@@ -46,7 +46,7 @@ const MORE: { key: Exclude<Filter, "function">; legend: string; options: readonl
 type Answer = { choice: Choice; found: FoundPacks } | { choice: Choice; problem: string };
 
 const asked = (c: Choice) => JSON.stringify(Object.values({ ...c, q: c.q.trim() }));
-const counted = (n: number) => `${n} ${n === 1 ? "Pack" : "Packs"}`;
+const counted = (n: number) => `${n} ${n === 1 ? "Starter Kit" : "Starter Kits"}`;
 const fromZiffr = (l: MarketplaceListing) => l.id.startsWith("ziffr/");
 /** The cards where nothing is suggested, of those listed and not installed. */
 const START_WITH = ["ziffr/sales-forecast", "ziffr/board-meeting", "ziffr/finance"];
@@ -139,7 +139,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
   const open = (l: MarketplaceListing) => startOpening(async () => {
     try {
       const res = unwrap(await readFromMarketplace(l.id, l.version));
-      if (!res.ok) throw new Refused(`The Marketplace's file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+      if (!res.ok) throw new Refused(`The Marketplace's file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
       openPack({
         preview: res.preview, listing: l, installed: installed.includes(l.id), viewer, numberStyle,
         // One tag at a time, and nothing else with it, so that every Pack with the tag shows.
@@ -170,7 +170,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
   const count = (fn: string) => byFit(newest, { ...choice, q: "", function: fn }).matches.length;
   const inMore = MORE.filter((m) => choice[m.key]).length;
   const total = result ? result.matches.length + result.open.length : 0;
-  const firstFifty = <p className="text-sm text-muted-foreground">Showing the first 50 Packs the Marketplace found. Narrow the search or choose a filter to see others.</p>;
+  const firstFifty = <p className="text-sm text-muted-foreground">Showing the first 50 Starter Kits the Marketplace found. Narrow the search or choose a filter to see others.</p>;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -178,7 +178,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
         <form role="search" className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); ask(choice); }}>
           <div className="relative min-w-0 flex-1 basis-40 sm:max-w-md">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" aria-label="Search Packs" placeholder="Search Packs" value={choice.q} maxLength={100} onChange={(e) => ask({ ...choice, q: e.target.value }, TYPING_PAUSE_MS)} className="h-11 pl-9 md:h-9" />
+            <Input type="search" aria-label="Search Starter Kits" placeholder="Search Starter Kits" value={choice.q} maxLength={100} onChange={(e) => ask({ ...choice, q: e.target.value }, TYPING_PAUSE_MS)} className="h-11 pl-9 md:h-9" />
           </div>
           <Button type="button" variant="outline" className="h-11 sm:h-9" aria-expanded={more} aria-controls="more-filters" onClick={() => setMore((v) => !v)}>
             <SlidersHorizontal aria-hidden /> <span className={cn("sm:hidden", filtering && "max-[359px]:sr-only")}>Filters</span><span className="max-sm:hidden">More filters</span>{inMore ? ` (${inMore})` : ""}
@@ -221,7 +221,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
 
       {!filtering ? (
         <>
-          {!newest.length && <p role="status" className="text-sm text-muted-foreground">The Marketplace lists no free Pack yet.</p>}
+          {!newest.length && <p role="status" className="text-sm text-muted-foreground">The Marketplace lists no free Starter Kit yet.</p>}
           {cards.length > 0 && (
             <section aria-labelledby="first-packs">
               <Heading id="first-packs" title={suggested.length ? "Suggested for you" : "Good to start with"}>
@@ -238,7 +238,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
           )}
           {rest.length > 0 && (
             <section aria-labelledby="more-packs" className="space-y-4">
-              <Heading id="more-packs" title={cards.length ? "More Packs" : "All Packs"}>
+              <Heading id="more-packs" title={cards.length ? "More Starter Kits" : "All Starter Kits"}>
                 {!cards.length && <>Suggestions come from your {profile}.</>}
               </Heading>
               {parts.map((part) => part.title === null ? <div key={part.id}>{rows(part.packs, "more-packs")}</div> : (
@@ -260,7 +260,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
           {waiting && <p role="status" className="text-sm text-muted-foreground">Asking the Marketplace&hellip;</p>}
           {result && total === 0 && !waiting && (
             <div className="stock flex flex-col items-center gap-3 rounded-[var(--radius-card)] px-4 py-12 text-center">
-              <p className="text-base font-medium">No Pack matches</p>
+              <p className="text-base font-medium">No Starter Kit matches</p>
               <p className="max-w-[46ch] text-sm text-muted-foreground">Try another word, or take a filter away.</p>
               <Button type="button" className="h-11 w-full sm:h-9 sm:w-auto" onClick={clear}>Clear</Button>
             </div>
@@ -273,7 +273,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
           )}
           {result && result.open.length > 0 && (
             <section aria-labelledby="open-packs">
-              <Heading id="open-packs" title="Not limited to your choice">{result.matches.length === 0 ? "No Pack is made for this choice. These name no limit." : "These name no limit, so they may fit too."}</Heading>
+              <Heading id="open-packs" title="Not limited to your choice">{result.matches.length === 0 ? "No Starter Kit is made for this choice. These name no limit." : "These name no limit, so they may fit too."}</Heading>
               {rows(lastOnes(result.open), "open-packs")}
             </section>
           )}

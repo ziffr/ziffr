@@ -192,8 +192,8 @@ function Brings({ closed, count, children }: { closed: boolean; count: number; c
  * from; Ziffr's server sends nothing. The address is built by the core from checked parts. */
 export function ReportLink({ href, name }: { href: string; name: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={`Report this Pack, ${name}, on the Marketplace (opens a new tab)`} className="inline-flex min-h-9 items-center gap-1 text-xs underline max-md:min-h-11">
-      <Flag aria-hidden className="size-3" /> Report this Pack
+    <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={`Report this Starter Kit, ${name}, on the Marketplace (opens a new tab)`} className="inline-flex min-h-9 items-center gap-1 text-xs underline max-md:min-h-11">
+      <Flag aria-hidden className="size-3" /> Report this Starter Kit
     </a>
   );
 }
@@ -207,7 +207,7 @@ export function ListingLink({ href, children, unsigned = false }: { href?: strin
   return (
     <span>
       <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc" className="inline-flex min-h-11 min-w-11 items-center underline sm:min-h-0 sm:min-w-0">{children}</a>
-      {unsigned && <span className="text-muted-foreground"> ({host}, given by the Pack, not checked by the Marketplace)</span>}
+      {unsigned && <span className="text-muted-foreground"> ({host}, given by the Starter Kit, not checked by the Marketplace)</span>}
     </span>
   );
 }
@@ -258,6 +258,6 @@ const detail = (i: PackPreviewItem): string => {
     case "deck": return `${plural(i.slides, "slide")}, ${plural(i.slots.length, "Slot")}`;
     case "workflow": return `Due ${i.body.dueWorkingDays ? `${plural(i.body.dueWorkingDays, "working day")} after the period` : "on the last day of the period"}, ${plural(i.body.steps.length, "step")}`;
     case "view": return `A View Design of ${plural(i.body.slots.length, "Slot")}`;
-    case "theme": return i.logo ? "A Theme: colours, fonts and slides, with the Pack’s logo" : "A Theme: colours, fonts and slides, no logo";
+    case "theme": return i.logo ? "A Theme: colours, fonts and slides, with the Starter Kit’s logo" : "A Theme: colours, fonts and slides, no logo";
   }
 };

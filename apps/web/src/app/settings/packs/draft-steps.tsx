@@ -24,11 +24,11 @@ export type StepSays = { todo: string; next: string };
 
 /** The heading and the "what comes next" line of each step. */
 export const STEP_SAYS: Record<DraftStep, StepSays> = {
-  1: { todo: "Check what is in your Pack", next: "Next: step 2, where you say what it is for." },
-  2: { todo: "Say what your Pack is, for the people who find it", next: "Next: step 3, the questions asked when someone sets it up." },
-  3: { todo: "Choose what is asked when someone sets your Pack up", next: "Next: step 4, a look at your Pack as others will see it." },
-  4: { todo: "Look at your Pack, then say what it is made for", next: "Next: step 5, publishing it." },
-  5: { todo: "Publish your Pack", next: "Next: a new tab with one button, which opens the Marketplace window." },
+  1: { todo: "Check what is in your Starter Kit", next: "Next: step 2, where you say what it is for." },
+  2: { todo: "Say what your Starter Kit is, for the people who find it", next: "Next: step 3, the questions asked when someone sets it up." },
+  3: { todo: "Choose what is asked when someone sets your Starter Kit up", next: "Next: step 4, a look at your Starter Kit as others will see it." },
+  4: { todo: "Look at your Starter Kit, then say what it is made for", next: "Next: step 5, publishing it." },
+  5: { todo: "Publish your Starter Kit", next: "Next: a new tab with one button, which opens the Marketplace window." },
 };
 
 /** A button with a whole sentence on it: it wraps on a narrow screen. */

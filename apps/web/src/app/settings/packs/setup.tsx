@@ -279,7 +279,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           <label className="mt-2 flex items-start gap-2"><NativeCheckbox checked={askMe} onChange={(e) => setAskMe(e.target.checked)} className="mt-0.5" /> Make me the Submitter of {options.positions ? "the values no Position covers" : "their values"}</label>
         )}
         {alsoAsk.length > 0 && (
-          <label className={`${uncovered ? "pl-6" : "mt-2"} flex items-start gap-2`}><NativeCheckbox checked={askElsewhere} onChange={(e) => setAskElsewhere(e.target.checked)} className="mt-0.5" /><span>Ask me also for {alsoAsk.join(", ")}<span className="block text-xs text-muted-foreground">The Pack says another system sends {alsoAsk.length === 1 ? "it" : "them"} or that {alsoAsk.length === 1 ? "it is" : "they are"} set as a target, so nobody is asked unless you tick this{options.positions ? ", and nobody else is asked either way" : ""}.</span></span></label>
+          <label className={`${uncovered ? "pl-6" : "mt-2"} flex items-start gap-2`}><NativeCheckbox checked={askElsewhere} onChange={(e) => setAskElsewhere(e.target.checked)} className="mt-0.5" /><span>Ask me also for {alsoAsk.join(", ")}<span className="block text-xs text-muted-foreground">The Starter Kit says another system sends {alsoAsk.length === 1 ? "it" : "them"} or that {alsoAsk.length === 1 ? "it is" : "they are"} set as a target, so nobody is asked unless you tick this{options.positions ? ", and nobody else is asked either way" : ""}.</span></span></label>
         )}
         {making.size > 0 && options.feeds.length > 0 && (
           <label className="mt-2 flex flex-wrap items-center gap-2">

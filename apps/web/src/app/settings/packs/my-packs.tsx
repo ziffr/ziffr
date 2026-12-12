@@ -49,11 +49,11 @@ export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; pu
     });
   };
   return (
-    <section aria-label="My Packs">
-      <NewDraft lead="Packs you are making. Only you see them.">
-        <Link href="/settings/packs/new" className={buttonVariants({ className: "h-11" })}>Create a Pack</Link>
+    <section aria-label="My Starter Kits">
+      <NewDraft lead="Starter Kits you are making. Only you see them.">
+        <Link href="/settings/packs/new" className={buttonVariants({ className: "h-11" })}>Create a Starter Kit</Link>
       </NewDraft>
-      {!left.length ? <p className="text-sm text-muted-foreground">No Pack Draft yet.</p> : (
+      {!left.length ? <p className="text-sm text-muted-foreground">No Starter Kit Draft yet.</p> : (
         <ul className="stock divide-y divide-[var(--border)] rounded-[var(--radius-card)]">
           {left.map((d) => <DraftRow key={d.id} draft={d} publishing={publishing} pending={pending} onCheck={check} onDelete={remove} />)}
         </ul>
@@ -65,7 +65,7 @@ export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; pu
 
 /** One Pack Draft: what it is and where it stands, its main action, and the rest under its menu. */
 function DraftRow({ draft: d, publishing, pending, onCheck, onDelete }: { draft: PackDraftSummary; publishing: boolean; pending: boolean; onCheck: (id: string) => void; onDelete: (id: string, name: string) => void }) {
-  const name = d.name ?? "Pack without a name";
+  const name = d.name ?? "Starter Kit without a name";
   const menu = useRowMenu(name);
   // Spec 0073: a draft never published is continued, a published one is updated.
   const open = d.published ? "Update" : "Continue";

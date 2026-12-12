@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 /** Where people read text: the pathspecs of the diff and of the baseline scan. */
-export const PLACES = ["apps/web/src/**/*.tsx", "apps/web/src/**/*.ts", "docs/user-guide/**/*.md", "packages/mcp/src/**/*.ts", "packages/sdk/src/**/*.ts"];
+export const PLACES = ["apps/web/src/**/*.tsx", "apps/web/src/**/*.ts", "docs/user-guide/*.md", "docs/user-guide/**/*.md", "packages/mcp/src/**/*.ts", "packages/sdk/src/**/*.ts"];
 const SKIP = /\.(test|spec)\.[tj]sx?$|\.generated\.ts$/;
 const BASELINE = new URL("./pack-word-baseline.txt", import.meta.url);
 /** Hits that keep the old word: the file format, its extension, the package, a board pack. */

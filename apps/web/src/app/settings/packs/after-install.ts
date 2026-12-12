@@ -18,7 +18,7 @@ function addedWords(items: readonly Pick<PackPreviewItem, "kind">[]): string {
     return n ? [`${n} ${ADDED[kind][n === 1 ? 0 : 1]}`] : [];
   });
   const added = parts.length ? `Added: ${parts.join(", ")}. ` : "";
-  const widgets = items.some((i) => i.kind === "widget") ? " Widgets are listed under the Pack’s name where you add a widget." : "";
+  const widgets = items.some((i) => i.kind === "widget") ? " Widgets are listed under the Starter Kit’s name where you add a widget." : "";
   return `${added}Entries are in the Metric Catalog; designs and Themes are where you start from them.${widgets}`;
 }
 

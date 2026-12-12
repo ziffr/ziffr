@@ -11,7 +11,7 @@ export default async function PackDraftPreviewPage({ params }: { params: Promise
   if (!draft) return <DraftRefused says={says!} />;
   const numberStyle = await numberStyleOf(actor.workspaceId);
   return (
-    <DraftFrame id={draft.id} name={draft.name || "Pack Draft"} step={4}>
+    <DraftFrame id={draft.id} name={draft.name || "Starter Kit Draft"} step={4}>
       <DraftPreview draft={draft} viewer={actor.personId} numberStyle={numberStyle} />
     </DraftFrame>
   );

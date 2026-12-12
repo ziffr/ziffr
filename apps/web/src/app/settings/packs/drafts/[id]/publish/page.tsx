@@ -23,17 +23,17 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
   const on = publishing === "on";
   const missing = draft.problems.length > 0;
   const heading = !on
-    ? { todo: "Download your Pack and upload it on the Marketplace", next: "Next: My Packs, where Download JSON saves the file." }
+    ? { todo: "Download your Starter Kit and upload it on the Marketplace", next: "Next: My Starter Kits, where Download JSON saves the file." }
     : missing ? { todo: "Finish what is missing, then publish", next: "Next, once the list is empty: a new tab with one button, which opens the Marketplace window." }
       : STEP_SAYS[5];
   return (
-    <DraftFrame id={draft.id} name={draft.name || "Pack Draft"} step={5} says={heading}>
+    <DraftFrame id={draft.id} name={draft.name || "Starter Kit Draft"} step={5} says={heading}>
       <div className="max-w-2xl space-y-4 text-sm [overflow-wrap:anywhere]">
         <WhereItStands id={draft.id} status={status} ask={on} />
         {!on ? (
           <>
             <p>{publishing === "practice" ? "This is a Practice Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
-            <Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Packs to download the file</Link>
+            <Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
           </>
         ) : (
           <>
@@ -49,10 +49,10 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
               <a href={`${stepPath(id, 5)}/send`} target="_blank" rel="noopener" className={cn(buttonVariants(), LONG_BUTTON)}>{publishButton(status?.state)}</a>
             )}
             <PublishSteps />
-            <p>The Marketplace lists your Pack as by <strong>{draft.preview?.manifest.author.name ?? "the author you name"}</strong>. It gets no value.</p>
+            <p>The Marketplace lists your Starter Kit as by <strong>{draft.preview?.manifest.author.name ?? "the author you name"}</strong>. It gets no value.</p>
             <details>
               <summary className="cursor-pointer py-3 font-medium">What the Marketplace gets, and the version number</summary>
-              <p className="text-muted-foreground">The Marketplace gets the Pack’s file. The file holds the author’s name and every text in the Pack. The Marketplace also gets the address of this Ziffr and your browser’s network address. It gets no value. Ziffr sets the version number and holds no Marketplace password.</p>
+              <p className="text-muted-foreground">The Marketplace gets the Starter Kit’s file. The file holds the author’s name and every text in the Starter Kit. The Marketplace also gets the address of this Ziffr and your browser’s network address. It gets no value. Ziffr sets the version number and holds no Marketplace password.</p>
             </details>
           </>
         )}

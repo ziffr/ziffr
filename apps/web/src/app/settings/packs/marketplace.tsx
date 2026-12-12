@@ -32,7 +32,7 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
   const run = (f: () => Promise<void>) => start(async () => { try { await f(); } catch (e) { toast.error("Not done", { description: shown(e) }); } });
   const read = () => run(async () => {
     const res = unwrap(await readPlan());
-    if (!res.ok) throw new Refused(`The file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+    if (!res.ok) throw new Refused(`The file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
     setOkAssistant(false);
     setPlan(res.plan);
   });

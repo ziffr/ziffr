@@ -45,7 +45,7 @@ export type AddingTo = {
 /** What a person has made of a Repeat, read from the record and held to the Workspace as it is. */
 export async function addingTo(actor: Actor, installId: number, repeat: string, metrics: Metric[], running?: number): Promise<AddingTo> {
   const record = await recordedSetups(actor, installId, running);
-  if (!record.lines.some((l) => l.repeat === repeat)) throw new Error("Nothing of this was set up from the Pack here yet. Set it up first.");
+  if (!record.lines.some((l) => l.repeat === repeat)) throw new Error("Nothing of this was set up from the Starter Kit here yet. Set it up first.");
   const active = new Map(metrics.filter((m) => !(m as { archived_at?: unknown }).archived_at).map((m) => [m.id, m]));
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   const given = new Map<string, Metric>();
@@ -150,7 +150,7 @@ export async function additionsFor(actor: Actor, to: AddingTo, places: PackPlace
     ...shared("dashboard").flatMap((t): [string, string[]][] => { const d = mine.get(t.id); const x = places.dashboards.find((y) => y.key === t.key); return d ? [[`the dashboard ${d.name}`, named([...(x?.viewers ?? []), ...(x?.editors ?? [])])]] : []; }),
     ...[...to.given].map(([k, m]): [string, string[]] => { const x = places.metrics.find((y) => y.key === k); return [`the Metric ${m.name}`, named([...(x?.viewers ?? []), ...(x?.editors ?? [])])]; }),
   ];
-  for (const [item, who] of proposals) if (who.length) out.byHand.push(`The Pack proposes to share ${item} with each ${listed(who)}: share it by hand if the new people should see it.`);
+  for (const [item, who] of proposals) if (who.length) out.byHand.push(`The Starter Kit proposes to share ${item} with each ${listed(who)}: share it by hand if the new people should see it.`);
   out.byHand = [...new Set(out.byHand)];
   return out;
 }
@@ -165,7 +165,7 @@ export async function packLineStart(actor: Actor, installId: number, repeat: str
   const p = await installedForSetup(actor, Number(installId));
   const record = await recordedSetups(actor, p.install.id);
   const lines = record.lines.filter((l) => l.repeat === String(repeat)).map((l) => l.name);
-  if (!lines.length) throw new Error("Nothing of this was set up from the Pack here yet. Set it up first.");
+  if (!lines.length) throw new Error("Nothing of this was set up from the Starter Kit here yet. Set it up first.");
   const made = (kind: MadeThing["kind"]) => [...new Set(record.made.filter((t) => t.kind === kind && t.line?.repeat === String(repeat)).map((t) => t.key))];
   // For each Position, the people of the latest Set up that put someone there. A Position for one person takes the
   // newest row only: the record may still name who held it before (noteHolder). Only those who approve are changed

@@ -318,7 +318,7 @@ With it on, this server, never a browser, asks the Marketplace for lists of Star
 
 ## My Starter Kits
 
-Whether Members and Owners can make their own Starter Kit Drafts (**My Packs**, see [Starter Kits](19-starter-kits.md#my-starter-kits)) is not a field on this page. It is the server variable `ZIFFR_PACK_DRAFTS`: set it to `1` to switch My Starter Kits on; without it, My Starter Kits is off.
+Whether Members and Owners can make their own Starter Kit Drafts (**My Starter Kits**, see [Starter Kits](19-starter-kits.md#my-starter-kits)) is not a field on this page. It is the server variable `ZIFFR_PACK_DRAFTS`: set it to `1` to switch My Starter Kits on; without it, My Starter Kits is off.
 
 ## Set on the server
 
