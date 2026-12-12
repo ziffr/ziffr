@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/emails/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
+<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/components/person-move.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/emails/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
 <!-- covers: packages/core/src/appearance.ts, packages/core/src/profile.ts, packages/core/src/deliveries.ts, packages/core/src/schedule.ts; terms: Delivery, Prompt -->
 # Signing in and your own settings
 
@@ -232,6 +232,12 @@ Lists your **Spreadsheet Links** in this Workspace: the private addresses you ma
 It holds nothing about other people. What you cannot see today, such as a Metric no longer shared with you or a Workspace you left, appears only as a date and what you did. The file itself lists what it leaves out and why.
 
 It asks for a sign-in from the last 10 minutes and can be made three times an hour. Nobody else can get it for you, and no key or assistant can. Without a Workspace, or after a trial has ended, use **Download my data** on the screen you see (in First Steps it is in your own menu, on a phone under **More**). Keep the file private.
+
+### Move your settings
+
+**Move your settings** (on **Your profile**) is a small file of your own settings for moving to another Ziffr: your delivery choices, your Alerts, the names of your Personal Webhooks and Starter Kit Drafts, and which Workspaces and Roles you hold. It has no sign-in method, secret, address or value.
+
+Sign in on the other Ziffr, choose the file and press **Check the file**. Ziffr says what it would do and changes nothing yet; press **Read it into my account** to go ahead. Alerts arrive paused and nothing is sent. Only Workspaces of the same name that you are already in are read, and only email delivery choices are set: connect Slack, Telegram, Teams or WhatsApp there first and choose them again. Webhooks and Drafts are listed to make again by hand. It asks for a sign-in from the last 10 minutes; only you can make or read it.
 
 ### Delete your account
 

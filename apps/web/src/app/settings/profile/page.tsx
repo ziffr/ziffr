@@ -14,6 +14,7 @@ import { myAccountDeletion, planAccountDeletion } from "@ziffr/core/account-dele
 import { DeleteAccountForm } from "./delete-account-form";
 import { myDataSignedInRecently } from "@ziffr/core/personal-data";
 import { MyDataDownload } from "@/components/my-data-download";
+import { PersonMove } from "@/components/person-move";
 import { sessionStartedAt } from "@/lib/session-start";
 import { mySpreadsheetLinks, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { MySpreadsheetLinks } from "./spreadsheet-links";
@@ -40,6 +41,7 @@ export default async function ProfilePage() {
       {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
       {spreadsheets && <MySpreadsheetLinks links={spreadsheets} />}
       {dataReady !== null && <section aria-labelledby="my-data" className="space-y-2"><h2 id="my-data" className="font-medium">Your data</h2><MyDataDownload signedInRecently={dataReady} /></section>}
+      {dataReady !== null && <section aria-labelledby="person-move" className="space-y-2"><h2 id="person-move" className="font-medium">Move your settings</h2><PersonMove signedInRecently={dataReady} /></section>}
       {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>
   );
