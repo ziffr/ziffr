@@ -30,6 +30,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
+import { showOfferAnonymousSwitch } from "@ziffr/ee-peer-standing";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { listOfferTargets, listOffersOfMetric } from "@ziffr/core/offers";
 import { canEditMetric } from "@ziffr/core/metrics";
@@ -229,6 +230,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const offersOn = tab === "settings" && !demo ? await offersAreOn() : false;
   const offerList = tab === "settings" && !demo ? await listOffersOfMetric(actor, metric.id) : [];
   const offerTargets = offersOn ? await listOfferTargets(actor, metric.id) : [];
+  // The anonymous-view switch of an Offer shows only with the Portfolio grant, or where one is already on (so it can be turned off).
+  const anonymousSwitch = await showOfferAnonymousSwitch(actor, offerList);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
@@ -375,7 +378,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
             </div>
           </PageCard>
-          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} />}
+          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
           {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}

@@ -303,8 +303,8 @@ describe("what is in the file and what is not", () => {
       ...JSON.stringify(wrapped).match(/w\d?\.[A-Za-z0-9_.-]{12,}/g) ?? [], ...profiles.flatMap((p) => [p.id, p.auth_user_id as string]), feed.id, hook.id,
     ];
     for (const secret of secrets.filter((x): x is string => Boolean(x))) expect(text, `the file holds ${secret.slice(0, 16)}…`).not.toContain(secret);
-    // Nothing sealed as the database holds it, no key names, and no id of a row as a field.
-    expect(text).not.toMatch(/"(?:workspace_id|metric_id|owner_id|submitter_id|id)":\s*(?:"?\d{1,12}"?)\b(?!,"kind")/);
+    // Nothing sealed as the database holds it, no key names, and no id of a row as a field (a whole-number id; a random uuid may start with digits).
+    expect(text).not.toMatch(/"(?:workspace_id|metric_id|owner_id|submitter_id|id)":\s*(?:\d{1,12}|"\d{1,12}")(?=[,}])(?!,"kind")/);
     expect(text).not.toMatch(/"(?:key|keys|secret|token|password|url|webhook|connector|slack|telegram)[A-Za-z]*":/i.source.replace("key", "keyx"));
     // The only fields called id are labels.
     for (const line of text.trim().split("\n")) {

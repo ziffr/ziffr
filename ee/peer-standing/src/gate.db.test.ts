@@ -9,6 +9,7 @@ import { featureAccess, setCloudFeatureAccount } from "@ziffr/core/feature-acces
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { PEER_STANDING_MAX_PEERS, peerAllowanceOf, peerLimitWords, peerPickerState } from "./peer-allowance";
 import { gatePeerStanding, PeerStandingLimit, peerStandingAllowance } from "./gate";
+import { holdsPortfolioGrant, showAnonymousControls } from "./anonymous-ui";
 
 describe("the allowance rules", () => {
   it("turns a Feature Access value into a number of peers", () => {
@@ -97,6 +98,20 @@ describe("the gate against the database", () => {
     expect(await peerStandingAllowance(actors.owner)).toBe(3);
     await expect(gatePeerStanding(actors.owner, ids(4))).rejects.toBeInstanceOf(PeerStandingLimit);
     expect((await featureAccess(actors.owner, "peer_standing_peers")).value).toBe(3);
+  });
+
+  it("shows the anonymous-view screens only with the Portfolio grant, or where one is already in use (spec 0097 ticket 9)", async () => {
+    const { owner, actors } = await team();
+    expect(await holdsPortfolioGrant(actors.owner)).toBe(false);
+    expect(await showAnonymousControls(actors.owner, false)).toBe(false);
+    expect(await showAnonymousControls(actors.owner, true)).toBe(true); // a switch that is on, or a published view, can still be ended
+    await grant(owner, 3);
+    expect(await holdsPortfolioGrant(actors.owner)).toBe(false); // the free taste is not the grant
+    await grant(owner, 10);
+    expect(await holdsPortfolioGrant(actors.owner)).toBe(true);
+    expect(await showAnonymousControls(actors.owner, false)).toBe(true);
+    await grant(owner, 0);
+    expect(await showAnonymousControls(actors.owner, false)).toBe(false);
   });
 
   it("counts the distinct peers of the list it is given, so a repeated id is one peer and a list cannot be understated", async () => {
