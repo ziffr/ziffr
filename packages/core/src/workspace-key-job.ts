@@ -279,7 +279,7 @@ async function verifyColumn(cipher: WorkspaceCipher, workspaceId: string, table:
 }
 
 /** The columns besides its id that a history or series number's place needs (see numberPlace). */
-const EXTRA_PLACE_COLUMNS: Partial<Record<OpenedTable, string[]>> = { observation_history: ["observation_id"], breakdown_history: ["row_id"], series_values: ["metric_id", "kind", "period_start"] };
+const EXTRA_PLACE_COLUMNS: Partial<Record<OpenedTable, string[]>> = { observation_history: ["observation_id"], breakdown_history: ["row_id"], series_values: ["metric_id", "kind", "period_start"], raw_records: ["observation_id"] };
 
 type Count = { table_name: string; column_name: string; total: number; plain: number; old_version: number };
 
