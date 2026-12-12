@@ -10,7 +10,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$(pwd)
 
-prefix="${UPGRADE_PORT_PREFIX:-554}"
+# Ports the stack publishes (supabase/config.toml, written for the default prefix 554). A prefix is free when none of
+# them answers on localhost; a try that fails to start picks another one (#2883: a taken port failed every try).
+ports=$(grep -oE '554[0-9]{2}' supabase/config.toml | sort -u)
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+prefix_free() { local p; for p in $ports; do if port_busy "${1}${p#554}"; then return 1; fi; done; return 0; }
+# The first free prefix among the arguments (the first one when none is free).
+pick_prefix() { local c; for c in "$@"; do if prefix_free "$c"; then echo "$c"; return 0; fi; done; echo "$1"; }
+# Below 600 so the ports stay outside the runner's ephemeral range (CI moves that to 60000+).
+candidates="${UPGRADE_PORT_PREFIX:-554} 554 555 556 557 558 559 574 584 594"
+if [ "${1:-}" = "--pick-prefix" ]; then shift; pick_prefix "$@"; exit 0; fi  # for the test of the picker
+prefix=$(pick_prefix $candidates)
 tag=$(git tag --list 'v[0-9]*' --merged HEAD | sort -V | tail -1)
 [ -n "$tag" ] || { echo "No release tag in this checkout (CI: fetch tags and history)."; exit 1; }
 echo "Upgrading from $tag to $(git rev-parse --short HEAD)"
@@ -22,7 +32,6 @@ migration_in_release() { git cat-file -e "$tag:supabase/migrations/$1" 2>/dev/nu
 setup_guide_migration=20270126120000_setup_guide.sql
 
 work=$(mktemp -d)
-project="ziffr-upgrade-$prefix"
 stack() { supabase "$@" --workdir "$work"; }
 cleanup() { stack stop --no-backup >/dev/null 2>&1 || true; rm -rf "$work"; }
 trap cleanup EXIT
@@ -30,9 +39,13 @@ trap cleanup EXIT
 # The release's own migrations and seed, with this branch's config (ports, services) under the chosen prefix.
 mkdir -p "$work/supabase"
 git archive "$tag" supabase/migrations supabase/seed.sql | tar -x -C "$work"
-sed -e "s/554/$prefix/g" -e "s/^project_id = \"[^\"]*\"/project_id = \"$project\"/" supabase/config.toml > "$work/supabase/config.toml"
+write_config() {
+  project="ziffr-upgrade-$prefix"
+  sed -e "s/554/$prefix/g" -e "s/^project_id = \"[^\"]*\"/project_id = \"$project\"/" supabase/config.toml > "$work/supabase/config.toml"
+}
+write_config
 
-# A runner sometimes has one of Supabase's ports taken for a moment: try again (as the core-db jobs do).
+# A runner sometimes has one of Supabase's ports taken, for a moment or for good: try again on free ports.
 started=false
 for try in 1 2 3 4 5; do
   if stack start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta; then started=true; break; fi
@@ -40,6 +53,9 @@ for try in 1 2 3 4 5; do
   stack stop --no-backup || true
   docker ps -aq --filter "name=_$project" | xargs -r docker rm -f >/dev/null || true
   sleep $((try * 10))
+  # The next try uses a prefix whose ports are free now, with its own project name.
+  prefix=$(pick_prefix $candidates)
+  write_config
 done
 $started || { echo "The local Supabase did not start."; exit 1; }
 
