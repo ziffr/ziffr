@@ -3,7 +3,7 @@
 // Runner compiles it) and what is stored. Read-only: nothing here writes. What a made-up person sees is read through the core's own
 // functions as that person (visibleMetricIds, visibleDashboards); what no person can see (Shares as rows, Offers, Themes, the
 // Organisation) is read with the service role. The caller has checked who may (the Runner's `verifyShowcase`).
-import type { ExpandedShowcase } from "@ziffr/showcase";
+import { isCalculatedOverOffered, type ExpandedShowcase } from "@ziffr/showcase";
 import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { db } from "./db";
 import { compareShowcase, type NotCompared, type SideDashboard, type SideDeck, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
@@ -225,7 +225,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
     read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
     getGroups(id, true),
-    getMetrics(id),
+    // A Metric calculated from offered numbers is the Runner's, not the import's: counted under "not compared", not here.
+    getMetrics(id).then((ms) => ms.filter((m) => !m.uses_offered_inputs)),
     getObservations(id),
     read<Row[]>(db().from("dashboards").select("id, name").eq("workspace_id", id).order("id"), "The dashboards"),
     read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),
@@ -369,6 +370,7 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     { what: "connectors", count: file.workspaces.reduce((n, w) => n + (w.connectors?.length ?? 0), 0), why: "not built (intent only)" },
     { what: "dashboard owners", count: file.workspaces.reduce((n, w) => n + (w.dashboards ?? []).filter((d) => d.owner).length, 0), why: "not built (a dashboard belongs to the Workspace's Owner)" },
     { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
+    { what: "Metrics calculated from offered numbers", count: file.workspaces.reduce((n, w) => n + w.metrics.filter(isCalculatedOverOffered).length, 0), why: "built after the Offers and worked out by the job; their values are not compared" },
     { what: "Offers whose Metric has no made-up owner", count: notMade, why: "not made by design" },
     { what: "notes on values", count: file.workspaces.reduce((n, w) => n + w.metrics.reduce((k, m) => k + (m.points ?? []).filter((p) => p.note).length, 0), 0), why: "built through the note store, not read back here" },
     { what: "Totals", count: file.workspaces.reduce((n, w) => n + w.metrics.filter((m) => m.totalOf).length, 0), why: "built; the parts are not read back here" },

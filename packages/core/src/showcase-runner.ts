@@ -7,9 +7,10 @@
 // SECURITY: who may is checked on every call (assertInstallationAdmin). Deleting is the one database step
 // delete_showcase_workspace / delete_showcase_organisation, each keyed on the Showcase's id: a Workspace or an Organisation
 // without that mark cannot be reached by it, whatever its name, and the demo and Practice Workspaces never carry one.
+import { offeredKey } from "./offered-overlay";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import { OFFERS_OFF_MESSAGE, type ExpandedShowcase } from "@ziffr/showcase";
+import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
 import { Forbidden, type Actor } from "./actor";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { visibleMetricIds } from "./access";
@@ -17,7 +18,9 @@ import { share, shareWithGroup } from "./sharing";
 import { placeWidget, removeWidget, saveLayout } from "./dashboards";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { makeOffer } from "./offers";
+import { makeOffer, setOfferAllowCalculations } from "./offers";
+import { createDerivedMetric } from "./derived-metrics";
+import { recomputeCalculatedMetric } from "./calculated-values";
 import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
@@ -43,7 +46,7 @@ import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again (the doctor prints it). */
-export const RUNNER_VERSION = 6;
+export const RUNNER_VERSION = 7;
 
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
@@ -92,8 +95,8 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 }
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
-function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
+function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown, sources: unknown = []): string {
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, k: [c.calculated, sources], h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -312,6 +315,58 @@ export function refusalWords(e: unknown, offersOn: boolean): string {
   return e instanceof Error ? e.message : "refused";
 }
 
+/** The Metrics of a Workspace that are calculated from offered numbers (spec 0104 decision 13), made through the core's own creation
+ * operation as the person who owns them (the Workspace's Owner when the file names none), so every refusal of the core applies to a
+ * Showcase too: a switch that is off, a chain, a Workspace that does not accept Offers. Their values are worked out at once. One the
+ * core refuses stops the build, with the core's sentence. A run again finds them made and only works the values out again.
+ * Nothing leaves the Showcase: the Offers are inside its Organisation and nothing is sent. */
+async function makeCalculated(showcase: string, owner: Actor, people: { id: string; email: string }[], c: CompiledWorkspace, names: Map<string, Map<string, string>>, ids: Map<string, string>, unmade: Set<string>, todo: string[]): Promise<void> {
+  for (const m of c.calculated) {
+    const blocked = formulaOfferedRefs(m.formula).find((r) => unmade.has(r));
+    if (blocked) { todo.push(`${c.slug}: the Metric “${m.name.slice(0, 80)}” is not made: the Offer of “${blocked.slice(0, 80)}” was not made.`); continue; }
+    const fail = (why: string): never => { throw new ShowcaseRefused(`${c.slug}: the Metric “${m.name}” calculated from offered numbers could not be made: ${why}`); };
+    const had = (await getMetrics(owner.workspaceId)).find((x) => x.name === m.name);
+    if (had) {
+      if (!had.uses_offered_inputs) fail("another Metric of the Workspace has this name.");
+      await recomputeCalculatedMetric(had.id);
+      continue;
+    }
+    // The formula as the core reads it: its own Metrics by their stored slug, offered ones as {offered:<id of the Metric in its Workspace>}.
+    const refs = new Map<string, string>();
+    for (const ref of formulaOfferedRefs(m.formula)) {
+      const from = ref.slice(0, ref.indexOf("/")), key = ref.slice(ref.indexOf("/") + 1);
+      const source = ids.get(from), name = names.get(from)?.get(key);
+      const found = source && name ? await metricByName(source, name) : null;
+      if (!found) fail(`“${ref}” was not built.`);
+      refs.set(ref, offeredKey(found!.id));
+    }
+    const mine = await getMetrics(owner.workspaceId);
+    const formula = m.formula.replace(/\{([^{}]*)\}/g, (all, k: string) => {
+      if (refs.has(k)) return `{${refs.get(k)}}`;
+      const own = names.get(c.slug)?.get(k);
+      const slug = own === undefined ? undefined : mine.find((x) => x.name === own)?.slug;
+      return slug === undefined ? all : `{${slug}}`;
+    });
+    // Acted as the made-up person who owns it; never as the Runner's own admin or anyone who signs in (see actorOwning).
+    const person = m.owner === null ? undefined : people.find((p) => p.id === m.owner);
+    let by: Actor | null = null;
+    if (person) {
+      const email = person.email.toLowerCase().replace(/\.invalid$/i, `.${showcase}.invalid`);
+      const { data, error } = await db().from("profiles").select("id").eq("email", email).eq("made_up_in", owner.workspaceId).maybeSingle();
+      if (error) throw new Error("The owner of a Metric could not be read.");
+      const acting = data ? await actorOwning(owner.workspaceId, data.id as string) : null;
+      if (acting && acting.role !== "guest") by = acting;
+    }
+    if (by === null) { todo.push(`${c.slug}: the Metric “${m.name.slice(0, 80)}” is not made: its owner is not a made-up person of this Showcase.`); continue; }
+    try {
+      const made = await createDerivedMetric(by, { name: m.name, formula, ...(m.period ? { period: m.period } : {}), ...(m.unit !== null ? { unit: m.unit, format: m.format ?? undefined } : {}), ...(m.polarity ? { polarity: m.polarity } : {}) });
+      await recomputeCalculatedMetric(made.id);
+    } catch (e) {
+      fail(refusalWords(e, await offersAreOn().catch(() => true)));
+    }
+  }
+}
+
 /** The dashboards that hold offered widgets (spec 0100 ticket 11), built after the Offers exist: every widget the import left on such a
  * dashboard is taken off and the declared ones are placed through the core's placing operation as the Workspace's Owner, so the core's
  * own rules and caps apply (never a raw insert). The source Metric of an offered reference is found by the name the file gave it in the
@@ -361,7 +416,11 @@ function compileOne(file: ExpandedShowcase, index: number, ctx: CompileContext) 
   const w = file.workspaces[index];
   if (!w) throw new ShowcaseRefused("The file has no such Workspace.");
   const c = compileWorkspace(file, w, ctx);
-  return { w, c, digest: digestOf(c, w.acceptsOffers === true, w.offers) };
+  // A Workspace that calculates from offered numbers is built again when a Workspace it reads from is: a rebuilt source holds new Metrics,
+  // and the calculation would be left reading the old ones (spec 0104 decision 13).
+  const from = [...new Set(c.calculated.flatMap((m) => formulaOfferedRefs(m.formula).map((r) => r.slice(0, r.indexOf("/")))))].sort();
+  const sources = from.map((slug) => { const sw = file.workspaces.find((x) => x.slug === slug); return sw ? digestOf(compileWorkspace(file, sw, ctx), sw.acceptsOffers === true, sw.offers) : slug; });
+  return { w, c, digest: digestOf(c, w.acceptsOffers === true, w.offers, sources) };
 }
 
 /** Builds or leaves one Workspace of the file (the unit of one step of the service's job): one unchanged and ready is left as it
@@ -428,6 +487,7 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   const asOwner = (slug: string): Actor => ({ personId: actor.personId, workspaceId: ids.get(slug)!, role: "owner" });
   for (const { w, c } of compiled) if (w.acceptsOffers === true) await setAcceptsOffers(asOwner(c.slug), true);
   const metricName = new Map(compiled.map(({ c }) => [c.slug, new Map(c.metrics.map((m) => [m.id, m.name]))]));
+  const unmade = new Set<string>(); // "<workspace>/<metric id>" of an Offer that is not made, so a calculation over it cannot be either
   for (const { w, c } of compiled) {
     for (const offer of w.offers ?? []) {
       for (const metric of offer.metrics) {
@@ -436,12 +496,15 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
         const by = await actorOwning(ids.get(c.slug)!, found.ownerId);
         if (by === null) {
           report.todo.push(`${c.slug}: Offer from “${metricName.get(c.slug)!.get(metric)!.slice(0, 80)}” not made: its owner is not a made-up person of this Showcase.`);
+          unmade.add(`${c.slug}/${metric}`);
           continue;
         }
         for (const to of offer.to) {
           const target = ids.get(to);
           if (!target) continue;
-          await makeOffer(by, { metricId: found.id, targetWorkspaceId: target });
+          const made = await makeOffer(by, { metricId: found.id, targetWorkspaceId: target });
+          // The switch is the Offer's own, off until the file says so (spec 0104 decision 13); set by the Metric's owner, as the core allows.
+          if (offer.allowCalculations === true) await setOfferAllowCalculations(by, made.offerId, true);
           report.offers++;
         }
       }
@@ -449,6 +512,8 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
     for (const d of w.dashboards ?? []) if (d.owner) report.todo.push(`${c.slug}: the dashboard “${d.name}” belongs to the Workspace's Owner; the owner “${d.owner}” is not built yet (the core has no hand-over for a dashboard).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }
+  // Metrics calculated from offered numbers next: they read Offers that allow it, so every Offer and its switch exist by now.
+  for (const { w, c } of compiled) await makeCalculated(showcase, asOwner(c.slug), w.people ?? [], c, metricName, ids, unmade, report.todo);
   // Dashboards of offered widgets last: every Offer to every Workspace exists by now (spec 0100 decision 18).
   for (const { c } of compiled) await placeOfferedWidgets(asOwner(c.slug), c, metricName, ids);
   report.organisationId = organisationId;

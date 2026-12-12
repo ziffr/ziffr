@@ -88,6 +88,16 @@ describe("the Showcase Runner", () => {
     const obs = (await must(db().from("observations").select("period_start").eq("workspace_id", alder.id).eq("metric_id", nrr!.id).order("period_start", { ascending: false }).limit(1))) as { period_start: string }[];
     expect(obs[0]!.period_start).toBe("2026-12-01");
 
+    // "ARR per head" is calculated from two numbers Alder offers (spec 0104 decision 13): made after the Offers through the core, worked out at once,
+    // and Alder's Offers carry the switch.
+    const perHead = (await getMetrics(fund.id)).find((m) => m.name === "ARR per head");
+    expect(perHead?.uses_offered_inputs).toBe(true);
+    const calculated = (await must(db().from("observations").select("value").eq("workspace_id", fund.id).eq("metric_id", perHead!.id))) as { value: number }[];
+    expect(calculated.length).toBeGreaterThan(0);
+    const allowing = (await must(db().from("offers").select("allow_calculations").eq("source_workspace_id", alder.id).eq("target_workspace_id", fund.id).is("withdrawn_at", null))) as { allow_calculations: boolean }[];
+    expect(allowing.length).toBeGreaterThan(0);
+    expect(allowing.every((o) => o.allow_calculations)).toBe(true);
+
     const again = await applyShowcase(admin, ID, file, ctx);
     expect(again.workspaces.every((w) => w.action === "unchanged")).toBe(true);
     expect((await ids(ID)).map((r) => r.id).sort()).toEqual(rows.map((r) => r.id).sort());
@@ -204,6 +214,18 @@ describe("the Showcase Runner", () => {
     const rows = await ids(ID);
     const offers = (await must(db().from("offers").select("id").eq("target_workspace_id", rows.find((r) => r.showcase_slug === "fund")!.id))) as { id: number }[];
     expect(offers.length).toBe(0);
+    await teardownShowcase(admin, ID);
+  });
+
+  it("makes no calculated Metric whose owner is not a made-up person, and says so", async () => {
+    const fund = file.workspaces.find((w) => w.slug === "fund")!;
+    const alder = file.workspaces.find((w) => w.slug === "alder-software")!;
+    // No made-up people: the Runner's own admin would own it, and the Runner never acts as that admin.
+    const noOwner = { ...fund, people: [], groups: [], shares: [], dashboards: [], decks: [], workflows: [], standIns: [], alerts: [], history: undefined, metrics: fund.metrics.filter((m) => m.name === "ARR per head").map((m) => ({ ...m, owner: undefined })) };
+    const report = await applyShowcase(admin, ID, { ...file, workspaces: [alder, noOwner] } as typeof file, ctx);
+    expect(report.todo.join("\n")).toContain("“ARR per head” is not made: its owner is not a made-up person of this Showcase");
+    const rows = await ids(ID);
+    expect((await getMetrics(rows.find((r) => r.showcase_slug === "fund")!.id)).some((m) => m.name === "ARR per head")).toBe(false);
     await teardownShowcase(admin, ID);
   });
 
