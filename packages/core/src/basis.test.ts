@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { basisFor, basisText, changes, detrended, trendsReliably } from "./basis";
+import { basisFor, basisText, changes, detrended, shareForCarryOver, trendsReliably } from "./basis";
 import { resolverFrom } from "./compare";
 import { basisLabel, correlate, rankCorrelations, strength } from "./correlation";
 import { JANUARY } from "./periods";
@@ -302,5 +302,17 @@ describe("two Metrics that only share a trend", () => {
     // Six values trend, but give only five changes.
     const six = resolverFrom([a, b], { revenue: months("2024-01", [1, 2, 3, 4, 5, 6]), headcount: months("2024-01", [2, 4, 7, 8, 10, 13]) });
     expect(correlate(a, b, six, { yearStart: JANUARY })).toMatchObject({ ok: false, why: "too-few", n: 5 });
+  });
+});
+
+describe("shareForCarryOver", () => {
+  it("cuts the count only where the carry-over is above one half", () => {
+    expect(shareForCarryOver(0.5)).toBe(1);
+    expect(shareForCarryOver(0.5000001)).toBeCloseTo(0.4999999 / 1.5000001, 12);
+    expect(shareForCarryOver(0.5000001)).toBeLessThan(1);
+    expect(shareForCarryOver(0)).toBe(1);
+    expect(shareForCarryOver(-0.9)).toBe(1);
+    expect(shareForCarryOver(Number.NaN)).toBe(1);
+    expect(shareForCarryOver(0.9)).toBeCloseTo(0.1 / 1.9, 12);
   });
 });

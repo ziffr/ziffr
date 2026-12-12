@@ -99,7 +99,11 @@ const STRONG_CARRY_OVER = 0.5;
 
 /** The share of the values that are worth independent ones, (1 − r) ÷ (1 + r) for the carry-over r (delay 1) of the values, where r is above one half; 1 otherwise. */
 function independentShare(left: Point[]): number {
-  const r = autocorrelations(left.map((p) => p.value), 1)[0];
+  return shareForCarryOver(autocorrelations(left.map((p) => p.value), 1)[0]);
+}
+
+/** The share for a carry-over r: (1 − r) ÷ (1 + r) where r is above one half (exactly one half still counts as gentle), 1 otherwise or where r is not a number. */
+export function shareForCarryOver(r: number): number {
   return Number.isFinite(r) && r > STRONG_CARRY_OVER ? (1 - r) / (1 + r) : 1;
 }
 
