@@ -311,6 +311,8 @@ What is older than the days set here goes by itself; what is younger is never re
 
 The **Marketplace** lists Starter Kits others made: ready-made Metric Catalog entries, templates, designs and Themes. The connection is off unless you turn it on; without it, Owners and Admins install Starter Kits from a file.
 
+Where the installation has a licence for paid Starter Kits, its page lists them under **Starter Kits** with a count.
+
 - **Connection**: `on` or `off`. "Working" next to the title means it is on and its address is accepted.
 - **Marketplace address**: empty for Ziffr's own. It starts with `https://`, has no user or `?` part, and is never inside this server's own network (unless the server allows it with `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`).
 

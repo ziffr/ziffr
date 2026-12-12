@@ -530,7 +530,7 @@ async function shareRecords(c: Ctx): Promise<void> {
 /** The records of Set ups from Packs stay behind, and the Owner is told: the file holds no Positions (spec 0058). */
 async function setUpRecordsStay(c: Ctx) {
   const { count } = await db().from("pack_setups").select("id", { count: "exact", head: true }).eq("workspace_id", c.ws);
-  if (count) c.skip("Set ups from Packs", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
+  if (count) c.skip("Set ups from Starter Kits", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
 }
 
 /** Reads everything but the numbers into records, as the actor, and says what does not fit. */

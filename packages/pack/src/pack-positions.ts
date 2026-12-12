@@ -97,18 +97,18 @@ export function checkPositions(p: Pack, sound: (item: object) => boolean, at: At
   const repeats = byKey(p.repeats ?? [], "repeats", at);
   const places = byKey(p.positions ?? [], "positions", at);
   (p.positions ?? []).forEach((x, i) => {
-    if (x.per !== undefined && !repeats.has(x.per)) at(`positions[${i}].per`, `names “${x.per}”, which is not a Repeat of this Pack.`);
+    if (x.per !== undefined && !repeats.has(x.per)) at(`positions[${i}].per`, `names “${x.per}”, which is not a Repeat of this Starter Kit.`);
   });
   // A place an item gives to a Position: `one` when it takes one person, `per` the item's own Repeat.
   const use = (path: string, key: string, one: boolean, per: string | undefined) => {
     const x = places.get(key);
-    if (!x) return at(path, `names “${key}”, which is not a Position of this Pack.`);
+    if (!x) return at(path, `names “${key}”, which is not a Position of this Starter Kit.`);
     if (!one) return;
     if (x.people === "several") at(path, `names “${key}”, a Position for several people, where one person is needed.`);
     else if (x.per !== undefined && x.per !== per) at(path, `names “${key}”, a Position of the Repeat “${x.per}”: outside that Repeat it means everyone in all its lines, and one person is needed here.`);
   };
   const repeated = (path: string, per: string | undefined) => {
-    if (per !== undefined && !repeats.has(per)) at(path, `names “${per}”, which is not a Repeat of this Pack.`);
+    if (per !== undefined && !repeats.has(per)) at(path, `names “${per}”, which is not a Repeat of this Starter Kit.`);
   };
   metricPlaces(p, use, repeated, at);
   const entries = new Map((p.contents.metrics ?? []).map((m) => [m.key, m]));
@@ -131,7 +131,7 @@ export function checkPositions(p: Pack, sound: (item: object) => boolean, at: At
     for (const r of refs.positions) use(`${here}.template.${r.path}`, r.key, r.one, w.per);
     for (const r of refs.dashboards) {
       const d = dashboards.get(r.key);
-      if (!d) at(`${here}.template.${r.path}`, `names “${r.key}”, which is not a Dashboard Template of this Pack.`);
+      if (!d) at(`${here}.template.${r.path}`, `names “${r.key}”, which is not a Dashboard Template of this Starter Kit.`);
       else if (d.per !== undefined && d.per !== w.per) at(`${here}.template.${r.path}`, `names “${r.key}”, a dashboard made once per “${d.per}”: only a Workflow of the same Repeat can send it.`);
     }
   });

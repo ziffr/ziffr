@@ -59,9 +59,9 @@ const SUGGESTION_TOTAL = 5;
 
 /** The three groups for the typed text: up to two of the person's own, up to two from Packs they added, and the
  * catalog filling up to five in all. Each group is shown in its own place, so a Metric they have comes first. */
-export function groupSuggestions<A, B, C>(query: string, own: readonly Candidate<A>[], catalog: readonly Candidate<B>[], packs: readonly Candidate<C>[]) {
+export function groupSuggestions<A, B, C>(query: string, own: readonly Candidate<A>[], catalog: readonly Candidate<B>[], kits: readonly Candidate<C>[]) {
   const mine = best(query, own, 2);
-  const inPacks = best(query, packs, 2);
+  const inPacks = best(query, kits, 2);
   const fromCatalog = best(query, catalog, Math.max(1, SUGGESTION_TOTAL - mine.length - inPacks.length));
   return { own: mine, catalog: fromCatalog, packs: inPacks.slice(0, Math.max(0, SUGGESTION_TOTAL - mine.length - fromCatalog.length)) };
 }

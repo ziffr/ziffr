@@ -340,13 +340,13 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
 /** What the schema cannot say: how many items, keys unique, each item by its own checks, references inside the Pack. */
 function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined, at: (path: string, message: string) => void) {
   if (ziffr && p.ziffr && versionBelow(ziffr, p.ziffr)) {
-    at("ziffr", `This Pack needs Ziffr ${p.ziffr.replace(/^>=/, "")} or later; this is Ziffr ${ziffr}.`);
+    at("ziffr", `This Starter Kit needs Ziffr ${p.ziffr.replace(/^>=/, "")} or later; this is Ziffr ${ziffr}.`);
     return;
   }
   if (p.audience !== undefined) checkAudience(p.audience, p.ziffr, at);
   if (p.tags !== undefined) {
     checkPackTags(p.tags, at);
-    if (p.ziffr === undefined || versionBelow(p.ziffr, TAGS_SINCE)) at(p.ziffr === undefined ? "tags" : "ziffr", `Pack Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”: an older Ziffr does not read them.`);
+    if (p.ziffr === undefined || versionBelow(p.ziffr, TAGS_SINCE)) at(p.ziffr === undefined ? "tags" : "ziffr", `Starter Kit Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”: an older Ziffr does not read them.`);
   }
   if (p.madeFor !== undefined) {
     checkMadeFor(p.madeFor, at);
@@ -361,7 +361,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   }
   const kinds = (Object.keys(KINDS) as PackKind[]).filter((k) => p.contents[k]);
   const total = kinds.reduce((n, k) => n + p.contents[k]!.length, 0);
-  if (total === 0) at("contents", "holds nothing: a Pack adds at least one thing.");
+  if (total === 0) at("contents", "holds nothing: a Starter Kit adds at least one thing.");
   if (total > PACK_LIMITS.items) at("contents", `holds ${total} items; at most ${PACK_LIMITS.items} are allowed.`);
   const seen = new Map<string, string>();
   // The items whose documents passed their own format's checks: only those are read for what they name, since a
@@ -382,7 +382,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
         ? checkThemeFileValue(doc, new Map(), p.logo === undefined ? "pack-without-logo" : "pack-with-logo")
         : (check as (v: unknown, l: Map<string, number>) => FormatCheck<unknown>)(doc, new Map());
       if (!r.ok) for (const x of r.problems) at(under(path, x).path, x.message);
-      else if (p.format === PACK_FORMAT && (doc as { format?: unknown }).format === WORKFLOW_TEMPLATE_FORMAT_2) at(`${path}.format`, `is ${WORKFLOW_TEMPLATE_FORMAT_2}, which a ${PACK_FORMAT} file does not hold: make the Pack “${PACK_FORMAT_2}”.`);
+      else if (p.format === PACK_FORMAT && (doc as { format?: unknown }).format === WORKFLOW_TEMPLATE_FORMAT_2) at(`${path}.format`, `is ${WORKFLOW_TEMPLATE_FORMAT_2}, which a ${PACK_FORMAT} file does not hold: make the Starter Kit “${PACK_FORMAT_2}”.`);
       else sound.add(it);
     });
   }
@@ -413,7 +413,7 @@ function credit(p: Pack, at: (path: string, message: string) => void) {
   });
   for (const k of Object.keys(p.contents) as PackKind[])
     p.contents[k]!.forEach((it, i) => {
-      if (it.from !== undefined && !ids.has(it.from)) at(`contents.${k}[${i}].from`, `names “${it.from}”, which is not a Pack listed in “basedOn”.`);
+      if (it.from !== undefined && !ids.has(it.from)) at(`contents.${k}[${i}].from`, `names “${it.from}”, which is not a Starter Kit listed in “basedOn”.`);
     });
 }
 
@@ -425,7 +425,7 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
   const what = { metrics: "a Metric Catalog entry", views: "a View Design", themes: "a Theme" };
   const named = (here: string, refs: Partial<Record<keyof typeof known, { path: string; key: string }[]>>) => {
     for (const k of Object.keys(refs) as (keyof typeof known)[])
-      for (const r of refs[k]!) if (!known[k].has(r.key)) at(`${here}.${r.path}`, `names “${r.key}”, which is not ${what[k]} of this Pack.`);
+      for (const r of refs[k]!) if (!known[k].has(r.key)) at(`${here}.${r.path}`, `names “${r.key}”, which is not ${what[k]} of this Starter Kit.`);
   };
   // A template may fill only entries of this Pack, and is named once, an entry once for it.
   const templates = new Set<string>();
@@ -434,7 +434,7 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
     templates.add(f.template);
     const once = new Set<string>();
     f.fills.forEach((k, j) => {
-      if (!known.metrics.has(k)) at(`feeds[${i}].fills[${j}]`, `names “${k}”, which is not ${what.metrics} of this Pack.`);
+      if (!known.metrics.has(k)) at(`feeds[${i}].fills[${j}]`, `names “${k}”, which is not ${what.metrics} of this Starter Kit.`);
       else if (metrics.some((m) => m.key === k && (m.metric.formula !== undefined || m.total !== undefined))) at(`feeds[${i}].fills[${j}]`, `names “${k}”, a Derived Metric: it is computed and takes no values, so a template cannot fill it.`);
       if (once.has(k)) at(`feeds[${i}].fills[${j}]`, `names “${k}” twice.`);
       once.add(k);

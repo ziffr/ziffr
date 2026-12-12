@@ -113,7 +113,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button size="lg" className="h-11 px-6" disabled={!ready || pending} onClick={press}>{guided ? "Use this pack" : "Add to my Workspace"}</Button>
+          <Button size="lg" className="h-11 px-6" disabled={!ready || pending} onClick={press}>{guided ? "Use this Starter Kit" : "Add to my Workspace"}</Button>
           <Button size="lg" variant="outline" className="h-11" onClick={panel.back}><ArrowLeft aria-hidden /> Back to the list</Button>
         </div>
       </div>

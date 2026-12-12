@@ -142,7 +142,7 @@ describe("Try it", () => {
     // No way out of the try leaves the page.
     expect(trying().querySelector("a[href]")).toBeNull();
 
-    await press("Use this pack");
+    await press("Use this Starter Kit");
     expect(headings()).toEqual(["Who provides these numbers?"]);
     // The people to pick are made up.
     expect(trying().textContent).toContain("Alex Example");

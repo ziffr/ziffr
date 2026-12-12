@@ -16,9 +16,9 @@ Choose **Dashboards** in the sidebar to see every dashboard you may open, in two
 
 Your Main dashboard carries a small **Main dashboard** mark. Each card has a **Pin** button at its right: it pins the dashboard to the sidebar (see [Pinning a dashboard](#pinning-a-dashboard)).
 
-Your dashboards come first. If you may create dashboards, one **New dashboard** button at the top opens a window with the three ways to start: **Empty** (name it, then fill it), **A template** and **From a Pack…** (see [Creating a dashboard](#creating-a-dashboard)). If Ziffr refuses, for example because your role may no longer create, the reason shows in the window. Below the list, **Browse the Gallery** leads to the [Gallery](#gallery) of ideas.
+Your dashboards come first. If you may create dashboards, one **New dashboard** button at the top opens a window with the three ways to start: **Empty** (name it, then fill it), **A template** and **From a Starter Kit…** (see [Creating a dashboard](#creating-a-dashboard)). If Ziffr refuses, for example because your role may no longer create, the reason shows in the window. Below the list, **Browse the Gallery** leads to the [Gallery](#gallery) of ideas.
 
-If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Whoever may use a Starter Kit finds **From a Pack…** in the **New dashboard** window, which opens [Starter Kits](19-starter-kits.md).
+If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Whoever may use a Starter Kit finds **From a Starter Kit…** in the **New dashboard** window, which opens [Starter Kits](19-starter-kits.md).
 
 ### Your Main dashboard
 
@@ -108,7 +108,7 @@ The window offers three ways to **Start with**, side by side (one below the othe
 | --- | --- |
 | **Empty** (add widgets yourself) | Give the dashboard a **Name** and press **Create dashboard**, then add Widgets with [Add widget](#adding-a-widget). |
 | **A template** (our layouts with your numbers) | Pick a Dashboard Template, fill its Slots, give the dashboard a **Name** and press **Create dashboard**. |
-| **A Starter Kit** (ready-made, with its numbers) | Pick one of up to six [Starter Kits](19-starter-kits.md) that make a dashboard, each with a picture drawn with **Sample Data**, and press **Set it up**. That opens the Starter Kit's own set-up, which names what it makes; nothing is written before you finish there. A Starter Kit your Workspace has already is marked **Installed** and listed last. **All Packs** opens the Starter Kits page. Only Owners and Admins have this way, and the demo does not offer it. A Starter Kit that holds a Theme is offered to Owners only, until your Workspace has it. |
+| **A Starter Kit** (ready-made, with its numbers) | Pick one of up to six [Starter Kits](19-starter-kits.md) that make a dashboard, each with a picture drawn with **Sample Data**, and press **Set it up**. That opens the Starter Kit's own set-up, which names what it makes; nothing is written before you finish there. A Starter Kit your Workspace has already is marked **Installed** and listed last. **All Starter Kits** opens the Starter Kits page. Only Owners and Admins have this way, and the demo does not offer it. A Starter Kit that holds a Theme is offered to Owners only, until your Workspace has it. |
 
 The Starter Kits come from where the Starter Kits page gets them: from the [Marketplace](19-starter-kits.md) while the connection is on, otherwise from Ziffr's own Starter Kits. If the Marketplace cannot be reached, the window says so; **Empty** and **A template** still work.
 
@@ -118,7 +118,7 @@ Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its 
 
 When you pick a template, it asks below the templates for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
 
-The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so, and to Owners and Admins also that they can choose **From a Pack…** instead. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
+The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so, and to Owners and Admins also that they can choose **From a Starter Kit…** instead. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
 
 ## Viewing and editing
 

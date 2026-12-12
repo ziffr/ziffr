@@ -31,7 +31,7 @@ describe("feeds in a Pack's manifest", () => {
     for (const template of ["https://evil.example/flow.json", "../x", "google-sheets-feed.json", "", 7, null]) {
       expect(problems([{ template, fills: ["mrr"] }]).length, String(template)).toBeGreaterThan(0);
     }
-    expect(problems([{ template: "google-sheets", fills: ["nope"] }])).toEqual(["feeds[0].fills[0]: names “nope”, which is not a Metric Catalog entry of this Pack."]);
+    expect(problems([{ template: "google-sheets", fills: ["nope"] }])).toEqual(["feeds[0].fills[0]: names “nope”, which is not a Metric Catalog entry of this Starter Kit."]);
     // `arpa` of the example Pack is computed from other entries: it takes no values.
     expect(problems([{ template: "google-sheets", fills: ["arpa"] }])[0]).toMatch(/Derived Metric/);
     expect(problems([{ template: "google-sheets", fills: ["mrr", "mrr"] }])).toEqual(["feeds[0].fills[1]: names “mrr” twice."]);

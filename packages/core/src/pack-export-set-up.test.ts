@@ -80,7 +80,7 @@ describe("the set-up questions of an exported Pack", () => {
     const many: Pack = { ...SALES_TEAM, contents: { metrics: [1, 2, 3, 4].map((n) => ({ key: `n${n}`, metric: { ...SALES_TEAM.contents.metrics![1].metric, name: `Number ${n}` } })) }, positions: [], repeats: [] };
     const picked = new Map([1, 2, 3, 4].map((n) => [`n${n}`, `metric:${n}`]));
     const four = setUpProblems(many, picked, { asks: Object.fromEntries([1, 2, 3, 4].map((n) => [`metric:${n}`, ask])) });
-    expect(four).toEqual([{ field: "asks.metric:4", message: `is one too many: a Pack asks at most ${L.asks} numbers at set-up.` }]);
+    expect(four).toEqual([{ field: "asks.metric:4", message: `is one too many: a Starter Kit asks at most ${L.asks} numbers at set-up.` }]);
   });
 
   it("takes only what the file holds, whatever a browser sends", () => {

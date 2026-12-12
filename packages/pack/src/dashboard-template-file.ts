@@ -182,7 +182,7 @@ export function checkDashboardTemplateFile(textIn: string): FormatCheck<Dashboar
 
 /** A template checked on its own, refused when it names Pack items: outside a Pack there is nothing to name. */
 export function refusedOutsidePack<T>(res: FormatCheck<T>, refs: { path: string; key: string }[], lines: Map<string, number>): FormatCheck<T> {
-  return refs.length ? { ok: false, problems: refs.map((r) => ({ path: r.path, line: lines.get(r.path) ?? null, message: `names “${r.key}”, which only a Pack holding it can give.` })) } : res;
+  return refs.length ? { ok: false, problems: refs.map((r) => ({ path: r.path, line: lines.get(r.path) ?? null, message: `names “${r.key}”, which only a Starter Kit holding it can give.` })) } : res;
 }
 
 /** Checks a Dashboard Template file already read from JSON; which Pack items it names is checked by its Pack. */

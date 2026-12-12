@@ -18,7 +18,7 @@ const ALLOWED = /board pack|ziffr\.pack|pack\.json|@ziffr\/pack|\/pack\b/gi;
 /** The pieces of one line that people read: JSX text and text attributes in code, the line without code font in Markdown. */
 export function readableText(path, line) {
   if (SKIP.test(path)) return [];
-  if (path.endsWith(".md")) return [line.replace(/`[^`]*`/g, "").replace(/\]\([^)]*\)/g, "]")];
+  if (path.endsWith(".md")) return [line.replace(/<!--.*?-->/g, "").replace(/`[^`]*`/g, "").replace(/\]\([^)]*\)/g, "]")];
   if (/^\s*(\/\/|\*|\/\*|import |export \* )/.test(line)) return [];
   const texts = [...line.matchAll(/>([^<>{}]*[a-z][^<>{}]*)</g), ...line.matchAll(/\b(?:label|title|placeholder|aria-label|description|message|text|summary|hint)\s*[=:]\s*(?:"([^"]+)"|'([^']+)'|`([^`]+)`)/g)];
   return texts.map((m) => m[1] ?? m[2] ?? m[3]);

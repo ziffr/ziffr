@@ -284,12 +284,12 @@ describe("a logo in a Pack file", () => {
   });
   it("lets a Theme say \"pack\" only in a Pack that has a logo", () => {
     expect(problems(withTheme({ logo: "pack", logoWidth: 120, logoPosition: "top-left" }, png(10, 10)))).toEqual([]);
-    expect(problems(withTheme({ logo: "pack" })).map((p) => p.message)).toEqual(["is “pack”, but this Pack has no logo."]);
+    expect(problems(withTheme({ logo: "pack" })).map((p) => p.message)).toEqual(["is “pack”, but this Starter Kit has no logo."]);
   });
   it("refuses \"pack\" in a Theme file on its own", () => {
     const r = checkThemeFile(JSON.stringify({ ...THEME, slides: { logo: "pack" } }, null, 2));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.problems[0]).toMatchObject({ path: "slides.logo", message: expect.stringContaining("a logo comes only from a Pack") });
+    if (!r.ok) expect(r.problems[0]).toMatchObject({ path: "slides.logo", message: expect.stringContaining("a logo comes only from a Starter Kit") });
     expect(checkThemeFile(JSON.stringify(THEME)).ok).toBe(true);
   });
   it("is reported by the command with its line", () => {

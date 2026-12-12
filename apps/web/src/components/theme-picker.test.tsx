@@ -36,7 +36,7 @@ describe("the Theme picker", () => {
   it("names whose logo it is and saves only after the person agrees", async () => {
     source.mockResolvedValueOnce({ pack: "board-deck", author: "Acme" });
     await mount(); await pick("2");
-    expect(dialogText()).toContain("Acme’s logo, from the Pack board-deck");
+    expect(dialogText()).toContain("Acme’s logo, from the Starter Kit board-deck");
     expect(onChange).not.toHaveBeenCalled();
     const ok = [...document.querySelectorAll("button")].find((b) => /Use this Theme/.test(b.textContent ?? "")) as HTMLElement;
     await act(async () => { ok.click(); });

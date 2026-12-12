@@ -124,8 +124,8 @@ describe("a Marketplace Starter Kit's page", () => {
   it("asks no tick for a Starter Kit that sets something up: the guided set-up confirms it, once", () => {
     const host = page();
     expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
-    expect(button(host, "Use this pack").disabled).toBe(false);
-    expect(button(page({ ...preview, blocked: "An Owner adds this Starter Kit." }), "Use this pack").disabled).toBe(true);
+    expect(button(host, "Use this Starter Kit").disabled).toBe(false);
+    expect(button(page({ ...preview, blocked: "An Owner adds this Starter Kit." }), "Use this Starter Kit").disabled).toBe(true);
   });
 
   it("adds a Starter Kit with nothing to set up from this page only after the tick, outside every closed part", () => {

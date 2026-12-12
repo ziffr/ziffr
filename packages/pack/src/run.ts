@@ -24,7 +24,7 @@ export function run(args: string[], read: (path: string) => string = (p) => read
   const res = checkPack(text, ziffr);
   if (!res.ok) return { out: res.problems.map((p) => `${file}${p.line ? `:${p.line}` : ""}: ${p.path ? `${p.path} ` : ""}${p.message}`), code: 1 };
   const out = [`${file}: ${res.pack.name} ${res.pack.version} is a valid Pack, ${res.items} item${res.items === 1 ? "" : "s"}.${res.needsOwner ? " It holds Themes: an Owner installs it." : ""}`];
-  for (const t of res.assistantTexts) out.push(`${file}${t.line ? `:${t.line}` : ""}: ${t.path} reads like an instruction to an AI assistant; Ziffr shows it to whoever installs the Pack: “${t.text}”`);
+  for (const t of res.assistantTexts) out.push(`${file}${t.line ? `:${t.line}` : ""}: ${t.path} reads like an instruction to an AI assistant; Ziffr shows it to whoever installs the Starter Kit: “${t.text}”`);
   return { out, code: 0 };
 }
 

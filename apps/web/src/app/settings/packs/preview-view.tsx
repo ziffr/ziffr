@@ -2,7 +2,7 @@
 // A Pack's Preview (specs 0030, 0058 and 0068; GLOSSARY: Pack, Preview, Sample Data, Slide-over): a view of its own,
 // opened over the list it came from, for a file, one of Ziffr's own Packs and a Pack from the Marketplace, on the Packs
 // page, and the first screen of a guided set-up, which brings its own button.
-// In this order: name and one sentence, the dashboard drawn with Sample Data, "Use this pack" (or "Add to my
+// In this order: name and one sentence, the dashboard drawn with Sample Data, "Use this Starter Kit" (or "Add to my
 // Workspace" where there is nothing to set up) with everything to confirm first, the guide closed behind "How it
 // works", then what the Pack brings.
 // Everything in a Pack is shown as text or drawn by Ziffr's own renderer; its only links are its listing's, shown as
@@ -54,7 +54,7 @@ export type PackUse = {
   drawing?: React.ReactNode; drawn?: string;
   /** The words under the Preview's own drawing, where the usual ones do not fit. */
   caption?: string;
-  /** "Use this pack" and what stands with it, in place of the view's own button and confirmations. */
+  /** "Use this Starter Kit" and what stands with it, in place of the view's own button and confirmations. */
   actions: React.ReactNode;
 };
 
@@ -142,7 +142,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" className="max-sm:h-11" onClick={panel.back}><ArrowLeft aria-hidden /> Back to the list</Button>
-              <Button className="max-sm:h-11" disabled={!ready || pending} onClick={press}>{setsUp(preview.items.map((i) => i.kind)) ? "Use this pack" : "Add to my Workspace"}</Button>
+              <Button className="max-sm:h-11" disabled={!ready || pending} onClick={press}>{setsUp(preview.items.map((i) => i.kind)) ? "Use this Starter Kit" : "Add to my Workspace"}</Button>
             </div>
           </>
         )}
