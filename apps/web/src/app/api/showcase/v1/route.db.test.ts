@@ -9,6 +9,7 @@ import { GET as statusRoute } from "./status/route";
 import { GET as listRoute } from "./showcases/route";
 import { GET as getShowcase } from "./showcases/[name]/route";
 import { POST as checkRoute } from "./check/route";
+import { POST as exchangeRoute } from "./auth/exchange/route";
 
 // The routes take (request, context); these have no context.
 const getStatus = (r: Request) => statusRoute(r, undefined);
@@ -76,5 +77,21 @@ describe("the read routes", () => {
     expect(streamed.status).toBe(400);
     const small = await check(new Request(URL_ + "check", { method: "POST", headers, body: JSON.stringify({ files: { "showcase.json": "{ nope" } }) }));
     expect(small.status).toBe(422);
+  });
+});
+
+describe("the CI exchange route", () => {
+  const post = (body: string, tls = true) => exchangeRoute(new Request("https://ziffr.test/api/showcase/v1/auth/exchange", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.44", ...(tls ? {} : { "x-forwarded-proto": "http" }) }, body }));
+  it("answers as if there were nothing there while it is off", async () => {
+    await fx.setOidc(false);
+    expect((await post(JSON.stringify({ token: "a.b.c", showcase: "fund" }))).status).toBe(404);
+  });
+  it("gives one 401 with one sentence for a bad token, a bad body and an oversized body", async () => {
+    await fx.setOidc(true);
+    for (const body of [JSON.stringify({ token: "a.b.c", showcase: "fund" }), "not json", JSON.stringify({ token: "x".repeat(20_000), showcase: "fund" })]) {
+      const res = await post(body);
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.message).toBe("The token is not accepted.");
+    }
   });
 });
