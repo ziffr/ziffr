@@ -320,8 +320,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_ways; practice_refused:profiles |
-| `ZF4Q1` | This person has the most Starter Kit Drafts one may have |
-| `ZF4Q2` | This person may have no Starter Kit Draft in this Workspace |
+| `ZF4Q1` | This person has the most Pack Drafts one may have |
+| `ZF4Q2` | This person may have no Pack Draft in this Workspace |
 | `ZF4S0` | showcase_mark_is_fixed |
 | `ZF4S1` | showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_person_unknown; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
 | `ZF4S2` | showcase_build_quota; showcase_bundle_gone; showcase_expect_live; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_pin_limit; showcase_total_quota; showcase_upload_quota; showcase_version_gone; showcase_version_state; showcase_version_unpinnable |
