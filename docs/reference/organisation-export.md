@@ -79,3 +79,9 @@ The **Person Move** is a small file for one person: their Delivery Preferences, 
 - A Workspace file is at most 200 MB compressed and 1 GB of text, as for the Workspace Export.
 - Every limit is checked before a record is read. A field named like a key, secret, token or sealed data is refused in words, and the import never follows a web address in a file.
 - A problem names its line, the field and the reason, as the Workspace Export checker does.
+
+## Reading it back (Organisation import)
+
+`previewOrganisationImport` and `importOrganisation` in `packages/core/src/organisation-import.ts` read an archive made by the export. The dry run checks the tar strictly (names, sizes, a digest per file against the manifest), runs the Workspace import's own dry run on every file and writes nothing; the confirm step needs the digest of that report. It makes the Organisation where the Installation can have more than one (the importer becomes its only Admin and the Owner of every Workspace), imports each file through the Workspace import, then makes the Offers again, and only then opens the Workspaces. If anything fails, every Workspace and the Organisation made by the import are removed.
+
+The manifest carries no Offers, no other Organisation Admins and no Organisation rules, so only the importer is made Admin, and Offers are rebuilt from the `offer` records of the Workspace files (made and live, matched by Metric name and the other Workspace's name, both in the archive); each target Workspace then accepts Offers. Offers that cannot be matched are listed in the report.

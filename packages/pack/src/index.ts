@@ -30,4 +30,4 @@ export { AUDIENCE_LIMITS, AUDIENCE_PARTS, AUDIENCE_SCHEMA, AUDIENCE_SINCE, COUNT
 export { checkPackTags, isPackTag, knownPackTags, PACK_TAG_LIMITS, PACK_TAG_SCHEMA, PACK_TAGS_SCHEMA, packTagKey, TAGS_SINCE, typedPackTags } from "./pack-tag.js";
 export { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, PACK_SIZE_SCHEMA, PACK_SIZES, type PackSize } from "./made-for.js";
 
-export { checkOrganisationExportManifest, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, ORGANISATION_EXPORT_COUNT_KEYS, type OrganisationExportManifest, type OrganisationExportManifestCheck, type OrganisationExportWorkspace, type OrganisationExportLeftOut } from "./organisation-export.js";
+export { checkOrganisationExportManifest, ORGANISATION_EXPORT_FILE, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, ORGANISATION_EXPORT_COUNT_KEYS, type OrganisationExportManifest, type OrganisationExportManifestCheck, type OrganisationExportWorkspace, type OrganisationExportLeftOut } from "./organisation-export.js";
