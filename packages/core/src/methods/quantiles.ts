@@ -16,7 +16,8 @@ import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { periodsBetween, type Span } from "../periods";
 import { usualChart } from "../result-charts";
 import { checkSuitability, levelShift } from "../suitability";
-import { emptyTakeaway, refusalTakeaway, sayIn, verdictLines, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { usualRangeJudgement } from "../takeaways/judging";
+import { emptyTakeaway, refusalTakeaway, sayIn, stamp, verdictLines, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 // The p-quantile (0 to 1) of values already read: at least one, all of them numbers. The Extension has no answer for values
@@ -99,6 +100,8 @@ function usualRangeWithin(name: string, points: Point[], span: Span, unit: Value
     basis: sayIn(seasonal ? "basis-season" : "basis-history", { n: found.n, span }, ctx),
     cautions: lines.cautions,
     notes: lines.notes,
+    // A value asked about is a claim (inside or outside), so it carries a state; the range alone is a description and carries none.
+    ...(where === null ? {} : stamp(usualRangeJudgement({ outside: where !== "within", n: found.n, caution: lines.cautions.length > 0 }))),
     figures: [
       { label: sayIn("numbers-low", {}, ctx), value: found.low, text: write(found.low) },
       { label: sayIn("numbers-high", {}, ctx), value: found.high, text: write(found.high) },
