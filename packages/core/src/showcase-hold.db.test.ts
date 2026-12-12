@@ -12,6 +12,7 @@ import { showcaseRunnerActor } from "./showcase-runner-actor";
 import { createShowcase, ShowcaseNotFound, showcaseIdForRunner } from "./showcase-service";
 import { queueShowcaseJob, ShowcaseConflict, uploadShowcase } from "./showcase-upload";
 import { Refused } from "./actor";
+import { addShowcaseTrust } from "./showcase-trusts";
 
 let fx: Awaited<ReturnType<typeof showcasePartners>>;
 const A = () => fx.A.admin;
@@ -95,6 +96,43 @@ describe("rollback, pin and hold", () => {
     await db().from("showcase_version_bundles").delete().eq("showcase_uuid", id).eq("digest", (await db().from("showcase_versions").select("digest").eq("showcase_uuid", id).eq("seq", 2).single()).data!.digest as string);
     await expect(rollbackShowcase(A(), NAME, 2)).rejects.toThrow(/no longer kept/);
     expect(await versions()).toEqual(before);
+  }, 60_000);
+
+  it("leaves the stored file as it was when a rollback is refused after the file was put", async () => {
+    const id = await uuid();
+    const stored = async () => (await db().from("showcase_bundles").select("digest").eq("showcase_uuid", id).single()).data!.digest as string;
+    const before = await stored();
+    const live = (await db().from("showcase_versions").select("seq").eq("showcase_uuid", id).eq("state", "live").single()).data!.seq as number;
+    const older = (await versions()).find((v) => v.seq !== live && v.state === "superseded" && v.seq !== 2)!.seq as number;
+    // The builds an hour run out: the put goes through, the queue refuses, the old file must be back.
+    await db().from("showcase_partners").update({ max_builds_per_hour: 0 }).eq("id", fx.A.id);
+    await expect(rollbackShowcase(A(), NAME, older)).rejects.toThrow();
+    await db().from("showcase_partners").update({ max_builds_per_hour: 1000 }).eq("id", fx.A.id);
+    expect(await stored()).toBe(before);
+    // A job still running: the file is not replaced either.
+    const running = await queueShowcaseJob(A(), NAME, "verify");
+    await expect(rollbackShowcase(A(), NAME, older)).rejects.toThrow();
+    expect(await stored()).toBe(before);
+    await drain(running.id);
+  }, 240_000);
+
+  it("refuses a CI key (ephemeral) to unhold or unpin, but not a person's key", async () => {
+    await holdShowcase(A(), NAME);
+    const trust = await addShowcaseTrust(A(), NAME, { repository: "acme/site", repositoryId: 1001, ownerId: 2002, refs: ["refs/heads/main"], workflow: ".github/workflows/showcase.yml@refs/heads/main" });
+    const sc = (await db().from("showcase_trusts").select("id, showcase_id").eq("partner_id", fx.A.id).limit(1).single()).data!;
+    const now = Date.now();
+    const key = async (kind: "ephemeral" | "standard", tag: string) => (await db().from("showcase_keys").insert({
+      partner_id: fx.A.id, person_id: A().personId, name: tag, prefix: tag, secret_hash: "a".repeat(64), kind,
+      ...(kind === "ephemeral" ? { trust_id: sc.id, showcase_id: sc.showcase_id, scopes: ["showcase:build"], created_at: new Date(now).toISOString(), expires_at: new Date(now + 600_000).toISOString() } : { scopes: ["showcase:build"], expires_at: new Date(now + 600_000).toISOString() }),
+    }).select("id").single()).data!.id as string;
+    void trust;
+    const asKey = async (keyId: string) => ({ ...A(), viaKey: { scopes: ["showcase:build"], onlyShowcase: null, keyId } });
+    const ci = await asKey(await key("ephemeral", "c1c1c1c1c1c1"));
+    await expect(unholdShowcase(ci, NAME)).rejects.toThrow(/pipeline/);
+    await expect(unpinShowcaseVersion(ci, NAME)).rejects.toThrow(/pipeline/);
+    expect((await db().from("showcases").select("held").eq("id", await uuid()).single()).data!.held).toBe(true);
+    const person = await asKey(await key("standard", "d2d2d2d2d2d2"));
+    expect(await unholdShowcase(person, NAME)).toMatchObject({ held: false });
   }, 60_000);
 
   it("shows another Partner no such Showcase", async () => {

@@ -61,13 +61,21 @@ async function reapply(actor: ShowcaseServiceActor, h: Held, name: string, file:
   if (quota) throw new ShowcaseRefused(quota);
   const { data: cap } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL").maybeSingle();
   const total = Number(String(cap?.value ?? "").trim());
+  // The file this Showcase builds from now, kept so that a refused queue (builds an hour, a stale expectLive, a job that began meanwhile)
+  // puts it back: a file stored but never applied must not be what a reset builds while the Showcase is held.
+  const { data: before } = await db().from("showcase_bundles").select("bytes, content_type, digest, workspaces, stored_by").eq("showcase_uuid", h.showcase.id).maybeSingle();
   const { error } = await db().rpc("showcase_bundle_put", {
     p_showcase: h.showcase.id, p_bytes: `\\x${Buffer.from(file.bytes).toString("hex")}`, p_type: file.type, p_digest: file.digest, p_workspaces: file.workspaces, p_by: actor.personId,
     p_uploads_per_hour: h.partner.max_uploads_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: Number.isInteger(total) && total >= 1 && total <= 1_000_000 ? total : 2000,
   });
   const plain = refusal(error, file.workspaces, h);
   if (plain) throw plain;
-  return await queueShowcaseJob(actor, name, "apply", expectLive === undefined ? {} : { expectLive }, internal);
+  try {
+    return await queueShowcaseJob(actor, name, "apply", expectLive === undefined ? {} : { expectLive }, internal);
+  } catch (e) {
+    if (before && before.digest !== file.digest) await db().from("showcase_bundles").update(before).eq("showcase_uuid", h.showcase.id);
+    throw e;
+  }
 }
 
 /** Applies the stored file of an older Version again, as a new Version (`restored from` the old one). The old Version stays as it was.
@@ -87,6 +95,14 @@ export async function rollbackShowcase(actor: ShowcaseServiceActor, name: string
   const job = await reapply(actor, h, name, file, { source: { kind: "rollback", restoredFrom: seq }, provenance: "verified" }, expectLive);
   await recordInstallationEvent(actor.personId, "showcase.rollback", h.showcase.showcaseId);
   return job;
+}
+
+/** A key the CI exchange made (ephemeral) may pin, hold and roll back, but never end a hold a person set: unpin and unhold refuse it. */
+async function assertNotPipelineKey(actor: ShowcaseServiceActor): Promise<void> {
+  if (!actor.viaKey) return;
+  const id = actor.viaKey.keyId;
+  const { data } = id ? await db().from("showcase_keys").select("kind").eq("id", id).maybeSingle() : { data: null };
+  if (!data || data.kind === "ephemeral") throw new ShowcaseRefused("A key made for a pipeline cannot end a hold. Ask a person to unhold or unpin.");
 }
 
 const pinsOf = async (showcaseUuid: string): Promise<number[]> =>
@@ -124,6 +140,7 @@ export async function pinShowcaseVersion(actor: ShowcaseServiceActor, name: stri
 
 /** Takes the pin of one Version away (or of all, when none is named). When no pin is left the hold ends, and a held Version waiting is applied. */
 export async function unpinShowcaseVersion(actor: ShowcaseServiceActor, name: string, version?: unknown): Promise<ShowcaseHoldState> {
+  await assertNotPipelineKey(actor);
   const h = await heldShowcase(actor, name);
   const { data: left, error } = await db().rpc("showcase_version_unpin", { p_showcase: h.showcase.id, p_seq: version === undefined || version === null ? null : versionNumber(version) });
   const plain = refusal(error);
@@ -145,6 +162,7 @@ export async function holdShowcase(actor: ShowcaseServiceActor, name: string): P
 
 /** Ends the hold and every pin, and applies the newest held Version once, if one waits. */
 export async function unholdShowcase(actor: ShowcaseServiceActor, name: string): Promise<ShowcaseHoldState> {
+  await assertNotPipelineKey(actor);
   const h = await heldShowcase(actor, name);
   const job = await release(actor, h, name);
   await db().rpc("showcase_version_unpin", { p_showcase: h.showcase.id, p_seq: null });

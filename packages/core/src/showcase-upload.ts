@@ -176,6 +176,15 @@ async function keepAsHeld(actor: ShowcaseServiceActor, h: Held, file: ExpandedSh
   return { ok: true, status: "held", digest: `sha256:${digest}`, workspaces, version };
 }
 
+/** Whether the stored file is the file of the live Version (it is, unless something stored a file that was never applied). */
+export async function storedIsLive(showcaseUuid: string): Promise<boolean> {
+  const [{ data: stored }, { data: live }] = await Promise.all([
+    db().from("showcase_bundles").select("digest").eq("showcase_uuid", showcaseUuid).maybeSingle(),
+    db().from("showcase_versions").select("digest").eq("showcase_uuid", showcaseUuid).eq("state", "live").maybeSingle(),
+  ]);
+  return Boolean(stored && live && stored.digest === live.digest);
+}
+
 /** The sentence an apply of a held Showcase is refused with: which Version stands and which waits. */
 export async function heldSentence(showcaseUuid: string): Promise<string> {
   const { data } = await db().from("showcase_versions").select("seq").eq("showcase_uuid", showcaseUuid).eq("state", "held").order("seq", { ascending: false }).limit(1).maybeSingle();
@@ -221,6 +230,8 @@ export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string
     }
     await assertExpectedLive(h.showcase.id, ask.expectLive);
   }
+  // While held, what is stored must be what is live: a file stored but never applied is not built by a reset (decision 22).
+  if (kind === "reset" && h.showcase.held && !(await storedIsLive(h.showcase.id))) throw new ShowcaseConflict(await heldSentence(h.showcase.id));
   if (kind === "apply" || kind === "reset") {
     const { data } = await db().from("showcase_bundles").select("digest").eq("showcase_uuid", h.showcase.id).maybeSingle();
     if (!data) throw new Refused("This Showcase has no file yet. Upload the Showcase File first.");
