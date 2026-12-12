@@ -176,7 +176,7 @@ export async function withdrawView(actor: Actor, viewId: unknown): Promise<{ cha
 }
 
 /** What a view shows, worked out once at its first read and kept (migration 20270710090000): rounded numbers only. Reading again never moves it, so a company cannot probe it by changing its own value; it moves only when the fund publishes anew (rate-limited). */
-export type Shown = { period: string; set: string; count: number; middle: number; q1: number; q3: number };
+export type Shown = { period: string; set: string; /** The company's own value and its band when the view was first read: the band is never worked out again from a later value. */ own: number; band: string; count: number; middle: number; q1: number; q3: number };
 
 /** A live view, loaded for one reader: ids included, so it never leaves ee/peer-standing. */
 export type LoadedView = { id: string; shown: Shown | null; fund: string; company: string; companyMetric: number; peers: number[]; minPeers: number; on: string | null; audience: "company" | "fund"; /** A current Owner of the fund, in whose context the peers are read. */ fundActor: Actor };
@@ -214,7 +214,7 @@ export async function loadView(actor: Actor, viewId: unknown): Promise<LoadedVie
   return { id: viewId.toLowerCase(), shown: isShown(v.shown) ? v.shown : null, fund: fund.id as string, company: company.id as string, companyMetric: v.company_metric_id as number, peers, minPeers: v.min_peers as number, on: (v.period_on as string | null) ?? null, audience, fundActor: { personId: owner, workspaceId: fund.id as string, role: "owner" } };
 }
 
-const isShown = (x: unknown): x is Shown => typeof x === "object" && x !== null && typeof (x as Shown).period === "string" && typeof (x as Shown).set === "string" && ["count", "middle", "q1", "q3"].every((k) => Number.isFinite((x as Record<string, unknown>)[k]));
+const isShown = (x: unknown): x is Shown => typeof x === "object" && x !== null && typeof (x as Shown).period === "string" && typeof (x as Shown).set === "string" && typeof (x as Shown).band === "string" && ["own", "count", "middle", "q1", "q3"].every((k) => Number.isFinite((x as Record<string, unknown>)[k]));
 
 /** Keeps what a view shows, once: the first writer wins and everyone reads the stored copy. */
 export async function freezeShown(view: LoadedView, shown: Shown): Promise<Shown> {

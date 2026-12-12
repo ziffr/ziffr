@@ -197,7 +197,7 @@ describe("differencing and probing", () => {
     expect(JSON.stringify(before)).not.toContain(String(VALUES[6]));
   });
 
-  it("keeps what is shown when the company changes its own value and reads again, until the fund publishes anew", async () => {
+  it("keeps what is shown, and leaves out the band, when the company changes its own value and reads again, until the fund publishes anew", async () => {
     const s = await published(7);
     const first = await readAnonymousStanding(s.company.actor, s.viewId);
     await must(db().from("observations").update({ value: 987654 } as never).eq("metric_id", s.company.metric).eq("period_start", PERIOD));
@@ -205,7 +205,9 @@ describe("differencing and probing", () => {
     if (!first.ok || !second.ok) throw new Error("not shown");
     expect({ ...second, own: null, band: null }).toEqual({ ...first, own: null, band: null });
     expect(second.own).toBe(987654);
-    expect(second.band).toBe("top quarter");
+    // The band is not worked out again from the new value: it is left out until the fund publishes anew, so the hidden edges cannot be found.
+    expect(first.band).not.toBeNull();
+    expect(second.band).toBeNull();
   });
 
   it("lets only one of two publishes at once through when one is left of the day's three", async () => {

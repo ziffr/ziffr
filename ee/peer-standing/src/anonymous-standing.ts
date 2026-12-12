@@ -58,7 +58,8 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
     // The Method's own arithmetic over anonymous inputs: the ids and names are placeholders that never leave this function.
     const standing = peerStandingOf(read.values.map((value, i) => ({ id: `p${i}`, name: `p${i}`, value, unit: read.measure.unit, format: read.measure.format, polarity: read.measure.polarity, period: read.period })));
     if (standing.kind !== "standing" || standing.quartiles === null) return unavailable();
-    shown = await freezeShown(view, { period: read.period, set, count: standing.counted, middle: roundedForShow(standing.middle, d), q1: roundedForShow(standing.quartiles.q1, d), q3: roundedForShow(standing.quartiles.q3, d) });
+    const edges = { middle: roundedForShow(standing.middle, d), q1: roundedForShow(standing.quartiles.q1, d), q3: roundedForShow(standing.quartiles.q3, d) };
+    shown = await freezeShown(view, { period: read.period, set, own: read.own, band: bandOf(read.own, edges, read.measure.polarity), count: standing.counted, ...edges });
   }
   if (shown.set !== set) return unavailable(view.audience === "fund" ? CHANGED_WORDS : undefined);
   // Below 7 companies a middle would be one company's own number (or the mean of two): only the band is shown.
@@ -70,7 +71,8 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
     middle: figures ? shown.middle : null,
     middleHalf: figures ? { low: shown.q1, high: shown.q3 } : null,
     own: view.audience === "company" ? read.own : null,
-    band: view.audience === "company" ? bandOf(read.own, shown, read.measure.polarity) : null,
+    // The band is the one kept at the first read; once the company's value has moved it is left out, never worked out again against the hidden edges.
+    band: view.audience === "company" && read.own === shown.own ? (shown.band as Band) : null,
     metric: view.audience === "company" ? read.ownName : null,
     measure: read.measure,
   };
@@ -82,7 +84,7 @@ function countBand(n: number): string {
 }
 
 /** The company's place as one of four steps against the kept edges of the middle half: it can only say which side of numbers already shown. */
-function bandOf(own: number, s: Shown, polarity: "higher" | "lower"): Band {
+function bandOf(own: number, s: Pick<Shown, "middle" | "q1" | "q3">, polarity: "higher" | "lower"): Band {
   const v = polarity === "higher" ? own : -own, [q1, mid, q3] = polarity === "higher" ? [s.q1, s.middle, s.q3] : [-s.q3, -s.middle, -s.q1];
   return v >= q3 ? "top quarter" : v >= mid ? "upper middle" : v >= q1 ? "lower middle" : "bottom quarter";
 }
