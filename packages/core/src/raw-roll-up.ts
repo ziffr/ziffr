@@ -6,7 +6,7 @@
 import { db } from "./db";
 import { openRow } from "./sealed-columns";
 import { periodEnd, type Span } from "./periods";
-import { foldKeepsFigure, summaryOf } from "./raw-fold";
+import { foldKeepsFigure, summaryOf, type Summary } from "./raw-fold";
 import { rawSettings } from "./raw-settings";
 import { aggregationOf, sealedFold } from "./record-value";
 import { workspaceCipher } from "./workspace-keys";
@@ -75,18 +75,23 @@ export async function rollUpJob(now = new Date()): Promise<RollUpResult> {
   }
 }
 
-/** Folds every live value of one period (an open one, or a locked one when `locked`), and its old summary, into one summary, if the period still holds more than the summary alone. False when there was nothing to fold, the fold would not keep the figure exactly (the Raw Records then stay as they are) or the period changed meanwhile. */
-export async function foldWhole(workspaceId: string, metricId: number, period: string, locked: boolean): Promise<boolean> {
+/** The live Raw Records of one period as the fold sees them: the loose values (oldest first), the one summary they would join and the newest id; `whole` is false when a summary is not whole or a value does not open (nothing is then guessed at). Reads sealed values to count and compute only; the caller decides who may be told what. */
+export async function liveRawOf(workspaceId: string, metricId: number, period: string): Promise<{ rows: { id: number; part: string | null; value: unknown }[]; values: number[]; summary: Summary | null; whole: boolean }> {
   const cipher = await workspaceCipher(workspaceId);
   const { data } = await db().from("raw_records").select("id, value, value_sealed, summary_part").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").order("id");
   const rows = ((data ?? []) as { id: number; summary_part: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
-  const values = rows.filter((r) => r.part === null);
-  if (!values.length) return false;
   const summary = summaryOf(rows.filter((r) => r.part !== null));
-  // A summary that is not whole, or a value that does not open, is left as it is: nothing is guessed at.
-  if (summary === undefined || !rows.every((r) => typeof r.value === "number")) return false;
+  const whole = summary !== undefined && rows.every((r) => typeof r.value === "number");
+  return { rows, values: rows.filter((r) => r.part === null).map((r) => r.value as number), summary: summary ?? null, whole };
+}
+
+/** Folds every live value of one period (an open one, or a locked one when `locked`), and its old summary, into one summary, if the period still holds more than the summary alone. False when there was nothing to fold, the fold would not keep the figure exactly (the Raw Records then stay as they are), the period changed meanwhile or, when `expect` is given, no longer holds the Raw Records the person was shown (same count, same newest id). */
+export async function foldWhole(workspaceId: string, metricId: number, period: string, locked: boolean, expect?: { live: number; max: number }): Promise<boolean> {
+  const cipher = await workspaceCipher(workspaceId);
+  const { rows, values: all, summary, whole } = await liveRawOf(workspaceId, metricId, period);
+  if (!all.length || !whole) return false;
+  if (expect && (rows.length !== expect.live || rows[rows.length - 1].id !== expect.max)) return false;
   const kind = await aggregationOf(metricId);
-  const all = values.map((r) => r.value as number);
   // The summary keeps the exact total as two doubles: a fold that would not give the same figure to the last digit is not made.
   if (!kind || !foldKeepsFigure(kind, summary, all, [])) return false;
   const fold = await sealedFold(cipher, rows.map((r) => r.id), summary, all);

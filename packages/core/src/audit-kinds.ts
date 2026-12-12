@@ -100,6 +100,7 @@ export const AUDIT_KINDS = {
   "metric.handed_over": "handed over the Metric",
   "metric.allowed_range_changed": "changed the allowed range of",
   "metric.archived": "archived the Metric",
+  "metric.readings_consolidated": "consolidated the readings of a period of",
   "metric.restored": "brought back the Metric",
   "metric.retention_set": "set the Retention of",
   "metric.retention_cancelled": "cancelled the Retention of",
