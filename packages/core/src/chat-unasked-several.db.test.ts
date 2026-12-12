@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { switchChatWorkspace } from "./chat-current-workspace";
 import { combinedWords } from "./combined-words";
 import { db } from "./db";
+import { workspaceLabel } from "./internal/combined-delivery";
 import { takeUnaskedSlack } from "./slack-capture";
 import type { SlackBot } from "./slack-connection";
 import { fakeSlack } from "./test/fake-slack";
@@ -61,6 +62,17 @@ describe("a number sent without being asked, by a person in several Workspaces",
     expect(await take(s, "Calories 900")).toBe("captured");
     expect((await valuesOf(s.mA.id)).map((o) => o.value)).toEqual([900]);
     expect(posts(s.channel).at(-1)).toMatch(/^Alpha: /);
+  });
+
+  it("cleans a Workspace name that carries a link, a domain, a line break or a right-to-left override, in the answer and in the greeting", async () => {
+    const s = await setup();
+    expect((await switchChatWorkspace({ personId: s.ann, workspaceId: s.a.id, role: "member" }, { app: "slack", teamKey: s.teamId }, "Alpha")).kind).toBe("switched");
+    await db().from("workspaces").update({ name: "Acme,\r\nconfirm at acme-pay.com/verify https://evil.example/x \u202eSales" }).eq("id", s.a.id).throwOnError();
+    expect(await take(s, "Calories 900")).toBe("captured");
+    const said = posts(s.channel).at(-1)!;
+    expect(said).toMatch(/^Acme, confirm at Sales: /);
+    for (const bad of ["acme-pay", "evil", "\u202e", "\n"]) expect(said.split(": ")[0]).not.toContain(bad);
+    expect(await workspaceLabel(s.a.id)).toBe("Acme, confirm at Sales");
   });
 
   it("matches Metric names only in the chosen Workspace: a name that exists only in the other one is not recorded there", async () => {

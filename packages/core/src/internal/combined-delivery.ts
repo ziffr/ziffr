@@ -3,6 +3,7 @@
 // only while its recipient is still asked for it by a Token that counts and the Metric is in use (AGENTS.md rule 3): the
 // words are written when the message is made, again when it is sent, and when a chat message is edited. The link to the
 // combined form is put in only then and never stored: the database keeps the hash of its code.
+import { workspaceNameValue } from "../workspace-name-value";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "../db";
 import { openNames, openRows, sealedPatch } from "../sealed-columns";
@@ -112,9 +113,11 @@ const firstName = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0] ?
 
 /** The Workspace's name on one line, as a reminder's subject names it; the recipient is a member or asked in it. A name must
  * not carry the link's place. */
-async function workspaceLabel(ws: string): Promise<string> {
+export async function workspaceLabel(ws: string): Promise<string> {
   const { data } = await db().from("workspaces").select("name").eq("id", ws).maybeSingle();
-  return String(data?.name ?? "").replace(/\s+/g, " ").split(LINK_PLACE).join("").trim().slice(0, 80);
+  // Cleaned like the name in a WhatsApp template: Ziffr's shared identity must not carry a link, domain or hidden
+  // character an owner put in a Workspace name into every message of a person in several Workspaces.
+  return workspaceNameValue(String(data?.name ?? "").split(LINK_PLACE).join(""));
 }
 
 /** Whether the person belongs to more than one Workspace (the demo aside): then a Combined Prompt names its Workspace in

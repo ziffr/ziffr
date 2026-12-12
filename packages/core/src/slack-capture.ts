@@ -22,6 +22,7 @@ import { senderWorkspaceOf, slackSenderOf } from "./slack-people";
 import { slackIdentityOf } from "./slack-identity";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { workspaceNameValue } from "./workspace-name-value";
 import { quickAddOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
 
@@ -101,7 +102,7 @@ export async function takeUnaskedSlack(
   bot = { ...bot, workspaceId: ws };
   const actor = await slackSenderOf(ws, bot.teamId, user);
   if (!actor || !(await quickAddOf(actor.workspaceId))) return null;
-  const said = (reply: CaptureReply): CaptureReply => (where.name ? { ...reply, text: inWorkspace(where.name, reply.text) } : reply);
+  const said = (reply: CaptureReply): CaptureReply => (where.name ? { ...reply, text: inWorkspace(workspaceNameValue(where.name), reply.text) } : reply);
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
   if (!(await takeCaptureTurn(actor, "slack"))) {
