@@ -182,10 +182,14 @@ describe("every picker result with a picture", () => {
     expect(best).toHaveLength(1);
     expect(Number(best[0].label)).toBe(num(row(t, /delay|lag/i)));
     expect(formatNumber(best[0].value, 2, "1,234.5")).toBe(row(t, /^r\b/i));
-    // Each bar is the plain Pearson r of the first Metric with the second shifted back by that many months.
+    // Each bar is the plain Pearson r of the first Metric with the second shifted back by that many months, on the values or, where the result says
+    // "growth removed" (basis.ts: both trend, issue 2608), on how each changed from the month before.
+    const byChange = /change/i.test(row(t, /compared on/i));
+    const diff = (a: number[]) => a.slice(1).map((v, i) => v - a[i]);
+    const on = (a: number[]) => (byChange ? diff(a) : a);
     for (const b of c.bars) {
       const lag = Number(b.label);
-      const [x, y] = [series.visits.slice(0, series.visits.length - lag).map((p) => p.value), delayed.series.price.slice(lag).map((p) => p.value)];
+      const [x, y] = [on(series.visits.map((p) => p.value)).slice(0, byChange ? series.visits.length - 1 - lag : series.visits.length - lag), on(delayed.series.price.map((p) => p.value)).slice(lag)];
       near(b.value, pearson(x, y), 1e-9);
     }
     // The strongest delay of all bars is the one marked.

@@ -10,6 +10,11 @@ export const insideOnly = <M extends { description: string; calculation_note?: s
   return cut as unknown as M;
 };
 
+/** The Allowed range taken off a Metric row (set to null), for a reader who must never carry it: a Guest and a link holder (spec 0107).
+ * Done in the loaders, so no component, deck or Snapshot made from what they return can carry the numbers. */
+export const withoutAllowedRange = <M extends { allowed_min?: number | null; allowed_max?: number | null }>(m: M): M =>
+  m.allowed_min === undefined && m.allowed_max === undefined ? m : { ...m, allowed_min: null, allowed_max: null };
+
 /** The same cut an own Metric gets, for an offered tile: `insideOnly`, and no Owner's name. Used by every link and Guest path. */
 export function forOutsiders<T extends { state: string }>(tile: T): T {
   const t = tile as unknown as { state: string; metric?: { description: string; owner_name: string | null } };
