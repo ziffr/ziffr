@@ -7,16 +7,23 @@
 import { assertNotMadeUp } from "./made-up-person";
 import { assertCan, type Actor } from "./actor";
 import { audit } from "./audit-log";
+import { organisationOfWorkspace, whatsAppHolderOf, workspacesUsingWhatsApp } from "./whatsapp-organisation";
+import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { callGraph, WhatsAppError } from "./whatsapp-api";
-import { whatsAppCredentials, type ChecklistItem, type WhatsAppCredentials } from "./whatsapp-connection";
+import { mayConnect, whatsAppCredentials, type ChecklistItem, type WhatsAppCredentials } from "./whatsapp-connection";
 
 /** The three templates: a Prompt, a reminder and news about a question, task or reply. */
-export type TemplateKind = "prompt" | "reminder" | "news";
+export type TemplateKind = "prompt" | "reminder" | "news" | "prompt_named" | "reminder_named" | "news_named";
 /** The kinds, in the order they are submitted and shown. */
 export const TEMPLATE_KINDS: readonly TemplateKind[] = ["prompt", "reminder", "news"];
+/** The second versions, which name the Workspace (spec 0112, ticket 6b): used only for a person with several Workspaces that
+ * share one WhatsApp number, and submitted only for an Organisation that has more than one Workspace's worth of them. */
+export const NAMED_TEMPLATE_KINDS: readonly TemplateKind[] = ["prompt_named", "reminder_named", "news_named"];
+/** The named version of a plain kind. */
+export const NAMED_OF: Record<"prompt" | "reminder" | "news", TemplateKind> = { prompt: "prompt_named", reminder: "reminder_named", news: "news_named" };
 
 /** What Ziffr submits for one kind: its name at Meta, the body with {{1}}... variables, an example for each and the buttons. */
 export type TemplateSpec = { kind: TemplateKind; name: string; label: string; body: string; examples: string[]; buttons: string[] };
@@ -24,10 +31,17 @@ export type TemplateSpec = { kind: TemplateKind; name: string; label: string; bo
 /** The templates as submitted. Plain and short; a variable never starts or ends the body, as Meta requires. The values are
  * for a Prompt and a reminder: the question, the Metric, the period and the form link; for news: its kind, the Metric, the link. */
 export const TEMPLATE_SPECS: Record<TemplateKind, TemplateSpec> = {
+  // The second versions put the Workspace's name first: "Ziffr asks in {{1}}: ...". Same buttons, same utility category.
+  prompt_named: { kind: "prompt_named", name: "ziffr_prompt_v2", label: "Prompt naming the Workspace", body: "Ziffr asks in {{1}}: {{2}} The number for {{3}}, period {{4}}, can be sent here: {{5}} Thank you.", examples: ["Sales", "What was the revenue?", "Revenue", "May 2027", "https://ziffr.example/f/abc"], buttons: ["Stop these"] },
+  reminder_named: { kind: "reminder_named", name: "ziffr_reminder_v2", label: "Reminder naming the Workspace", body: "Reminder from Ziffr in {{1}}: {{2}} Still open: {{3}}, period {{4}}. Your form: {{5}} Thank you.", examples: ["Sales", "What was the revenue?", "Revenue", "May 2027", "https://ziffr.example/f/abc"], buttons: ["Stop these"] },
+  news_named: { kind: "news_named", name: "ziffr_news_v2", label: "News naming the Workspace", body: "Ziffr news in {{1}}: a {{2}} about {{3}}. Open it here: {{4}} Thank you.", examples: ["Sales", "reply", "Revenue", "https://ziffr.example/a/abc"], buttons: [] },
   prompt: { kind: "prompt", name: "ziffr_prompt_v1", label: "Prompt", body: "Ziffr asks: {{1}} The number for {{2}}, period {{3}}, can be sent here: {{4}} Thank you.", examples: ["What was the revenue?", "Revenue", "May 2027", "https://ziffr.example/f/abc"], buttons: ["Stop these"] },
   reminder: { kind: "reminder", name: "ziffr_reminder_v1", label: "Reminder", body: "Reminder from Ziffr: {{1}} Still open: {{2}}, period {{3}}. Your form: {{4}} Thank you.", examples: ["What was the revenue?", "Revenue", "May 2027", "https://ziffr.example/f/abc"], buttons: ["Stop these"] },
   news: { kind: "news", name: "ziffr_news_v1", label: "News", body: "Ziffr news: a {{1}} about {{2}}. Open it here: {{3}} Thank you.", examples: ["reply", "Revenue", "https://ziffr.example/a/abc"], buttons: [] },
 };
+
+export { WORKSPACE_NAME_MAX, workspaceNameValue } from "./workspace-name-value";
+import { workspaceNameValue } from "./workspace-name-value";
 
 /** How long one value put into a template may be: Meta allows more, this is the conservative size. */
 export const TEMPLATE_VALUE_MAX = 120;
@@ -68,12 +82,41 @@ function whyNot(r: Row | undefined, spec: TemplateSpec, allowed: boolean): { sta
   return null;
 }
 
+/** The Workspace whose rows hold the templates: the one that holds the connection (templates belong to the Meta account,
+ * so to the Organisation's number), else the Workspace itself. */
+async function ownerOf(workspaceId: string): Promise<string> {
+  return (await whatsAppHolderOf(workspaceId)) ?? workspaceId;
+}
+
 async function loadRows(workspaceId: string): Promise<{ rows: Row[]; allowed: boolean }> {
+  const owner = await ownerOf(workspaceId);
   const [{ data }, { data: conn }] = await Promise.all([
-    db().from("whatsapp_templates").select("kind, name, category, status, note, checked_at").eq("workspace_id", workspaceId),
-    db().from("whatsapp_connections").select("marketing_allowed").eq("workspace_id", workspaceId).maybeSingle(),
+    db().from("whatsapp_templates").select("kind, name, category, status, note, checked_at").eq("workspace_id", owner),
+    db().from("whatsapp_connections").select("marketing_allowed").eq("workspace_id", owner).maybeSingle(),
   ]);
   return { rows: (data ?? []) as Row[], allowed: Boolean(conn?.marketing_allowed) };
+}
+
+/** Whether the named versions are wanted at all: only where the connection belongs to an Organisation that is not the
+ * Installation's implicit one, because only there can one number serve several Workspaces. */
+async function wantsNamed(workspaceId: string): Promise<boolean> {
+  const org = await organisationOfWorkspace(await ownerOf(workspaceId));
+  return Boolean(org && !org.implicit);
+}
+
+/** The Workspace name to put into a template for this person, or null when the plain template must be used. Non-null only
+ * when the person is a member of this Workspace now and of at least one more Workspace that uses the same WhatsApp
+ * number, so a message never names a Workspace the person is not a member of and never names one needlessly. The name is
+ * read here from the database (never from a message or a request) and made safe. */
+export async function workspaceNameForTemplate(workspaceId: string, personId: string): Promise<string | null> {
+  const holder = await whatsAppHolderOf(workspaceId);
+  if (!holder) return null;
+  const using = await workspacesUsingWhatsApp(holder);
+  if (!using.includes(workspaceId) || using.length < 2) return null;
+  const { data } = await db().from("memberships").select("workspace_id").eq("user_id", personId).in("workspace_id", using);
+  const mine = new Set((data ?? []).map((m) => m.workspace_id as string));
+  if (!mine.has(workspaceId) || mine.size < 2) return null;
+  return workspaceNameValue(await workspaceNameOf(workspaceId));
 }
 
 /** The template to send for a kind, or the plain reason it cannot be used yet: a template is usable only when Meta
@@ -95,19 +138,24 @@ export async function templateFor(workspaceId: string, kind: TemplateKind): Prom
 export type TemplatesView = { allowMarketing: boolean; items: { kind: TemplateKind; label: string; category: string | null; status: string; state: "done" | "waiting" | "todo"; text: string }[] };
 
 /** The templates' states for the page and the checklist item built from them. */
-export async function templatesView(workspaceId: string): Promise<{ view: TemplatesView; item: ChecklistItem }> {
+export async function templatesView(workspaceId: string, showWiring = true): Promise<{ view: TemplatesView; item: ChecklistItem }> {
   const { rows, allowed } = await loadRows(workspaceId);
-  const items = TEMPLATE_KINDS.map((k) => {
+  const named = await wantsNamed(workspaceId);
+  const build = (k: TemplateKind) => {
     const spec = TEMPLATE_SPECS[k];
     const r = rows.find((x) => x.kind === k);
     const why = whyNot(r, spec, allowed);
-    return { kind: k, label: spec.label, category: r && r.status !== "NOT_SUBMITTED" ? r.category : null, status: r?.status ?? "NOT_SUBMITTED", state: (why ? why.state : "done") as "done" | "waiting" | "todo", text: why?.reason ?? "Approved." };
-  });
+    return { kind: k, label: spec.label, category: r && r.status !== "NOT_SUBMITTED" ? r.category : null, status: r?.status ?? "NOT_SUBMITTED", state: (why ? why.state : "done") as "done" | "waiting" | "todo", text: (why && !showWiring && r?.note && why.reason === r.note ? "Ask an Organisation Admin." : why?.reason) ?? "Approved." };
+  };
+  // The checklist asks for the plain three only: the named versions are needed just for people with several Workspaces,
+  // and until Meta approves them those people's messages wait, which the Outbox says; the page still lists them.
+  const items = TEMPLATE_KINDS.map(build);
+  const shown = named ? [...items, ...NAMED_TEMPLATE_KINDS.map(build)] : items;
   const bad = items.find((i) => i.state === "todo");
   const wait = items.find((i) => i.state === "waiting");
   const label = "Message templates approved";
   const item: ChecklistItem = bad ? { key: "templates", label, state: "todo", fix: bad.text } : wait ? { key: "templates", label, state: "waiting", fix: `${wait.text} Messages outside a 24-hour chat wait until then.` } : { key: "templates", label, state: "done", fix: null };
-  return { view: { allowMarketing: allowed, items }, item };
+  return { view: { allowMarketing: allowed, items: shown }, item };
 }
 
 /** Reads Meta's list of templates and updates status and category of the ones Ziffr submitted; a template Meta no longer
@@ -126,7 +174,7 @@ export async function refreshWhatsAppTemplates(workspaceId: string, maxAgeSecond
   for (const r of submitted) {
     const m = list.find((x) => x.name === r.name);
     const patch = m ? { category: m.category, status: m.status, meta_template_id: m.id || null, checked_at: now } : { status: "DELETED", checked_at: now };
-    await db().from("whatsapp_templates").update(patch).eq("workspace_id", workspaceId).eq("kind", r.kind);
+    await db().from("whatsapp_templates").update(patch).eq("workspace_id", await ownerOf(workspaceId)).eq("kind", r.kind);
   }
 }
 
@@ -144,8 +192,10 @@ export async function submitWhatsAppTemplates(creds: WhatsAppCredentials): Promi
   let listed = true;
   try { atMeta = await listAtMeta(creds); } catch { listed = false; }
   const { rows } = await loadRows(creds.workspaceId);
+  const owner = creds.holderId ?? await ownerOf(creds.workspaceId);
   const now = new Date().toISOString();
-  for (const kind of TEMPLATE_KINDS) {
+  // The named versions are submitted under the Organisation's account only where an Organisation can have several Workspaces.
+  for (const kind of (await wantsNamed(creds.workspaceId)) ? [...TEMPLATE_KINDS, ...NAMED_TEMPLATE_KINDS] : TEMPLATE_KINDS) {
     const spec = TEMPLATE_SPECS[kind];
     const have = rows.find((r) => r.kind === kind);
     if (have && have.status !== "NOT_SUBMITTED" && have.status !== "DELETED") continue;
@@ -169,7 +219,7 @@ export async function submitWhatsAppTemplates(creds: WhatsAppCredentials): Promi
         row = { category: UTILITY, status: "NOT_SUBMITTED", meta_template_id: null, note: `The ${spec.label} template was not submitted: ${plain}`.slice(0, 400), checked_at: now };
       }
     }
-    await db().from("whatsapp_templates").upsert({ workspace_id: creds.workspaceId, kind, name: spec.name, language: "en", ...row }, { onConflict: "workspace_id,kind" });
+    await db().from("whatsapp_templates").upsert({ workspace_id: owner, kind, name: spec.name, language: "en", ...row }, { onConflict: "workspace_id,kind" });
   }
 }
 
@@ -177,6 +227,8 @@ export async function submitWhatsAppTemplates(creds: WhatsAppCredentials): Promi
 export async function resubmitWhatsAppTemplates(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
+  // The rows are written under the connection's holder: in a hosted Organisation only its Admin may do that (as for the marketing setting).
+  await mayConnect(actor);
   const creds = await whatsAppCredentials(actor.workspaceId);
   if (!creds) throw new Error("WhatsApp is not connected.");
   await submitWhatsAppTemplates(creds);
@@ -187,8 +239,9 @@ export async function resubmitWhatsAppTemplates(actor: Actor): Promise<void> {
 /** Allows or stops templates Meta classes as marketing, for an Owner or Admin. They cost more, so they are off until allowed. */
 export async function setWhatsAppMarketingAllowed(actor: Actor, allowed: boolean): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  mayManage(actor);
-  const { data, error } = await db().from("whatsapp_connections").update({ marketing_allowed: Boolean(allowed), changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).select("workspace_id");
+  // The setting is the Organisation's connection's, so for a hosted Organisation only its Admin may change it.
+  await mayConnect(actor);
+  const { data, error } = await db().from("whatsapp_connections").update({ marketing_allowed: Boolean(allowed), changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", (await whatsAppHolderOf(actor.workspaceId)) ?? actor.workspaceId).select("workspace_id");
   if (error) throw new Error("That could not be saved. Try again in a moment.");
   if (!data?.length) throw new Error("WhatsApp is not connected.");
   await audit(actor, { kind: "whatsapp.marketing_templates_changed", object: { type: "workspace", id: actor.workspaceId }, details: { allowed: Boolean(allowed) } });

@@ -28,6 +28,16 @@ export async function otherNamesOfMetrics(actor: Actor, metricIds: number[]): Pr
   return new Map((await nameRows(actor.workspaceId, ids)).map((m) => [m.id, otherNamesFrom(m.other_names)]));
 }
 
+/** The Other Names, by Metric id, of those Metrics of the Workspace that are among `visible` (the ids the caller got from
+ * visibleMetricIds for the person or key creator). Only Metrics that have any are listed; a Metric not in `visible` is
+ * never opened, so what a search compares holds nothing the person may not see. */
+export async function otherNamesOfSeen(workspaceId: string, visible: ReadonlySet<number>): Promise<Map<number, string[]>> {
+  const { data, error } = await db().from("metrics").select("id, slug, name, other_names, formula, total_targets, archived_at").eq("workspace_id", workspaceId).not("other_names", "is", null).order("id");
+  if (error) throw new Error("The Metrics' names could not be read.");
+  const rows = await openRows("metrics", workspaceId, ((data ?? []) as NameRow[]).filter((m) => visible.has(m.id)));
+  return new Map(rows.map((m) => [m.id, otherNamesFrom(m.other_names)] as const).filter(([, names]) => names.length));
+}
+
 /** One Metric a person sends values to, with everything it is called. */
 export type SubmittedMetricNames = { metricId: number; slug: string; name: string; otherNames: string[] };
 

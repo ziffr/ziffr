@@ -4,17 +4,11 @@
 // row says its place and its value in words, and the line and the shade are named under the chart. Plain rows (no chart library), so it reads on a phone.
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { RankedChart } from "@ziffr/core/result-chart";
+import { ordinal, standingChartLegend, standingChartTitle } from "@ziffr/core/takeaways/standing-words";
 import { written } from "./words";
 
-/** English ordinal of a place: 1st, 2nd, 3rd, 4th, 11th, 21st. */
-function ordinal(n: number): string {
-  const tail = n % 100;
-  if (tail >= 11 && tail <= 13) return `${n}th`;
-  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
-}
-
 /** The title of a ranked chart. */
-export const rankedTitle = (c: RankedChart): string => `${c.unit.name}: each peer's place, with the middle${c.half ? " and the middle half" : ""}`;
+export const rankedTitle = (c: RankedChart): string => standingChartTitle(c.unit.name, c.half !== null);
 
 /** Peers by place: see the file's header. */
 export function RankedView({ chart: c, style }: { chart: RankedChart; style: NumberStyle }) {
@@ -48,7 +42,7 @@ export function RankedView({ chart: c, style }: { chart: RankedChart; style: Num
         })}
       </ul>
       <p className="m-0 mt-2 text-xs text-muted-foreground">
-        The dark line is the middle ({text(c.middle)}).{c.half ? ` The shaded stretch is the middle half, ${text(c.half.lo)} to ${text(c.half.hi)}.` : ""}
+        {standingChartLegend(text(c.middle), c.half ? { lo: text(c.half.lo), hi: text(c.half.hi) } : null)}
       </p>
     </div>
   );

@@ -7,6 +7,7 @@
 // kept, nothing new is written. It acts for no person (the route is the job secret's); the owner of the Metric is only the one whose view of
 // the offered numbers is read, and when they are no longer a member the job writes nothing.
 import { type Actor } from "./actor";
+import { recordAudit } from "./audit-log";
 import { markCalculationStopped, targetServesOffers, tellStoppedCalculations } from "./calculated-stop";
 import { db } from "./db";
 import { evaluate, formulaInputs, offeredInputIds, usesPrevious } from "./formula";
@@ -105,6 +106,8 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
     if (part.length && Number(data) === 0) return { written, reason: "not-live" };
     written += Number(data) || 0;
   }
+  // The target's log (spec 0104 decision 8): one entry per run that wrote, with the count only, never a value.
+  if (written > 0) await recordAudit(ws, null, { kind: "offer.calculation_recalculated", object: { type: "metric", id: m.id, name: m.name }, details: { values: written } });
   return { written, reason: "ok" };
 }
 

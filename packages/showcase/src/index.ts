@@ -17,3 +17,5 @@ export { escapeData, escapeMarkdown, escapeProperty, githubAnnotations } from ".
 export { checkRepoConfig, folderProblem, REPO_CONFIG_FILE, REPO_ID_MAX, type RepoCheckResult, type RepoConfig, type RepoShowcase } from "./repo-config.js";
 export { diffPlans, plan, planText, PLAN_BYTES, PLAN_FORMAT, type ShowcasePlan } from "./plan.js";
 export { DEFAULT_SERVER, readKey, REMOTE_COMMANDS, runRemote, serverAddress, type RemoteDeps } from "./remote.js";
+export { SKILL_TEXT, SKILL_VERSION, STUB_TEXT } from "./skill.generated.js";
+export { runSkill, type SkillResult } from "./skill-cmd.js";

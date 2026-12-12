@@ -2,9 +2,12 @@
 # Pre-push verifier: runs only the checks that apply to what you changed, one PASS/FAIL/SKIP line each, exit 1 on any FAIL.
 # Why: the same few things kept turning CI red after the push. This is `pnpm ci:local` cut down to the relevant part (owner rule:
 # changed tests only, 2 workers at most, never whole suites). Repo only, no `gh`; labels and open pull requests are out of reach.
-#   scripts/verify-pr.sh [--db|--no-db] [--force] [--since <ref>]
+#   scripts/verify-pr.sh [--db|--no-db] [--force] [--since <ref>] [--labels no-release-note,no-docs-needed]
 # --db (default) runs the database tests once at the end through ~/.claude/ziffr-dbtest/dbtest.sh (it has a lock) when
 # headroom.sh says there is room (or --force); --no-db only prints what it would have run. --since <ref> replaces the merge base.
+# --labels (or env VERIFY_LABELS) names the labels the pull request WILL carry. CI waives two precheck steps for them: no-docs-needed
+# waives 'Public surface changes come with docs', no-release-note waives 'Changes people use or run come with a release note'.
+# When those are the ONLY failed precheck steps, they print as NOTE instead of FAIL; any other failed step stays a FAIL.
 # Changed files = merge-base(origin/main, HEAD)...HEAD plus the working tree and untracked files.
 # Check -> the CI failure it prevents:
 #   gitleaks            a secret-looking literal (secret scan job)         tsc per package   type errors in the packages you touched
@@ -18,12 +21,13 @@
 #   DB (end)            person-references, showcase-expiry, demo-final-guards, demo-read-only, changed *.db.test.ts
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
-db=1; force=0; since=""
+db=1; force=0; since=""; labels="${VERIFY_LABELS:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --db) db=1 ;; --no-db) db=0 ;; --force) force=1 ;;
     --since) since="${2:-}"; shift ;;
-    *) echo "usage: $0 [--db|--no-db] [--force] [--since <ref>]"; exit 2 ;;
+    --labels) labels="${2:-}"; shift ;;
+    *) echo "usage: $0 [--db|--no-db] [--force] [--since <ref>] [--labels a,b]"; exit 2 ;;
   esac
   shift
 done
@@ -56,13 +60,30 @@ for pkg in packages/core apps/web packages/showcase ee/*; do
   [ "$pkg" != packages/core ] && has '^packages/core/src/' && ! has "^$pkg/" && [ "$pkg" != packages/showcase ] && hit=1
   if [ $hit = 1 ]; then run "tsc $pkg" pnpm --dir "$pkg" exec tsc --noEmit; else skip "tsc $pkg" "no change"; fi
   files=$(list "^$pkg/.*\.(ts|tsx|mjs|js)$" | sed "s#^$pkg/##")
-  if [ -n "$files" ]; then
+  # Only a package with a lint script is linted by CI (pnpm -r --if-present lint); the ee/ packages have none and no eslint of their own.
+  if [ -n "$files" ] && grep -q '"lint"' "$pkg/package.json"; then
     # shellcheck disable=SC2086
     run "eslint $pkg" pnpm --dir "$pkg" exec eslint --no-warn-ignored $files
   fi
 done
 run "pnpm health (duplication ceiling)" pnpm health
-run "pnpm precheck" pnpm precheck
+precheck() {
+  pnpm precheck >"$log" 2>&1 && { pass "pnpm precheck"; return; }
+  local failed waived="" other=""
+  failed=$(grep '^✗ ' "$log" | sed 's/^✗ //')
+  while IFS= read -r step; do
+    case "$step" in
+      "Public surface changes come with docs") [[ ",$labels," == *,no-docs-needed,* ]] && waived="$waived no-docs-needed" || other=1 ;;
+      "Changes people use or run come with a release note") [[ ",$labels," == *,no-release-note,* ]] && waived="$waived no-release-note" || other=1 ;;
+      *) other=1 ;;
+    esac
+  done <<<"$failed"
+  if [ -z "$other" ] && [ -n "$waived" ]; then
+    note "pnpm precheck: only waived steps failed; the pull request MUST carry the label(s):$waived"
+    pass "pnpm precheck (waived by --labels)"
+  else fail "pnpm precheck"; tail -n 15 "$log" | sed 's/^/     /'; fi
+}
+precheck
 if [ -x ~/.claude/ziffr-dbtest/regen-check.sh ]; then run "regen-check" bash ~/.claude/ziffr-dbtest/regen-check.sh
 else skip regen-check "not installed here; run the generators in scripts/ (generate-reference-docs, generate-extensions, generate-included-packs) and commit"; fi
 run "client-imports" node .github/scripts/client-imports.mjs
@@ -107,7 +128,8 @@ if has '^apps/web/src/(app|components|middleware)'; then
 fi
 
 # Offered / peer standing visibility guards
-if grep -lEi 'offered|peer-standing|peerStanding' $(list '^(packages/core/src|ee/peer-standing/src)/.*\.tsx?$') 2>/dev/null | grep -q .; then
+offered_files=$(list '^(packages/core/src|ee/peer-standing/src)/.*\.tsx?$')
+if [ -n "$offered_files" ] && grep -lEi 'offered|peer-standing|peerStanding' $offered_files 2>/dev/null | grep -q .; then
   g=$(cd packages/core && exists src/offered-dashboards.guard.test.ts src/offered-saved-analysis.guard.test.ts src/offered-peer-standing.guard.test.ts src/offered-notes.guard.test.ts src/offered-overlay.guard.test.ts src/derived-offered.guard.test.ts src/peer-standing-gate.guard.test.ts)
   # shellcheck disable=SC2086
   run "offered guards" pnpm --dir packages/core exec vitest run --maxWorkers=2 $g

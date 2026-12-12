@@ -11,7 +11,12 @@ import { db } from "./db";
 import { recordInstallationEvent } from "./installation-admins";
 import { checkBundleBytes, type BundleCheck } from "./showcase-api";
 import { ShowcaseNotFound, showcaseGate, type ShowcaseServiceActor } from "./showcase-service";
+import { expectLiveRefusal, heldRefusal, linkedRefusal, type ApplyAsk } from "./showcase-apply-guard";
+import { RUNNER_VERSION } from "./showcase-runner";
+import { showcaseRunnerActor } from "./showcase-runner-actor";
 import { ShowcaseRefused } from "./showcase-switch";
+import { recordShowcaseVersion, SHOWCASE_MAX_PINS, type ShowcaseVersionSource } from "./showcase-versions";
+import type { ExpandedShowcase } from "@ziffr/showcase";
 
 /** A second job (or a new file) for a Showcase that has a job not finished: HTTP 409. */
 export class ShowcaseConflict extends ShowcaseRefused {
@@ -46,6 +51,8 @@ export type ShowcaseJobView = {
 /** What storing a file answers: stored or unchanged, the digest of its files and the number of Workspaces. */
 export type ShowcaseUploadResult =
   | { ok: true; status: "stored" | "unchanged"; digest: string; workspaces: number }
+  /** The Showcase is held: the file is kept as a held Showcase Version (its number here), not built (spec 0102 decision 22). */
+  | { ok: true; status: "held"; digest: string; workspaces: number; version: number }
   | { ok: false; check: BundleCheck };
 
 /** The most Workspaces all Showcases of this Installation may hold (decision 23; the setting ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL). */
@@ -55,17 +62,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DIGEST = /^(?:sha256:)?([0-9a-f]{64})$/;
 const KINDS: readonly string[] = ["apply", "verify", "reset", "delete"];
 
-type Held = { partner: { id: string; slug: string; max_workspaces: number; max_workspaces_per_showcase: number; max_uploads_per_hour: number; max_builds_per_hour: number }; showcase: { id: string; showcaseId: string } };
+/** The Partner and the Showcase a call is about. */
+export type Held = { partner: { id: string; slug: string; max_workspaces: number; max_workspaces_per_showcase: number; max_uploads_per_hour: number; max_builds_per_hour: number }; showcase: { id: string; showcaseId: string; sourceRepo: string | null; held: boolean } };
 
 /** The Partner's limits and the Showcase (its uuid and id), after the gate for building. The one door of this file. */
-async function held(actor: ShowcaseServiceActor, name: string): Promise<Held> {
-  const { partner } = await showcaseGate(actor, "builder", "showcase:build");
+export async function heldShowcase(actor: ShowcaseServiceActor, name: string, scope: "showcase:build" | "showcase:read" = "showcase:build"): Promise<Held> {
+  const { partner } = await showcaseGate(actor, "builder", scope);
   if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
-  const { data: showcase } = await db().from("showcases").select("id, showcase_id").eq("partner_id", partner.id).eq("name", name).maybeSingle();
+  const { data: showcase } = await db().from("showcases").select("id, showcase_id, source_repo, held").eq("partner_id", partner.id).eq("name", name).maybeSingle();
   if (!showcase) throw new ShowcaseNotFound();
   const { data: limits, error } = await db().from("showcase_partners").select("max_workspaces, max_workspaces_per_showcase, max_uploads_per_hour, max_builds_per_hour").eq("id", partner.id).single();
   if (error || !limits) throw new Error("The Partner's limits could not be read.");
-  return { partner: { id: partner.id, slug: partner.slug, ...limits } as Held["partner"], showcase: { id: showcase.id as string, showcaseId: showcase.showcase_id as string } };
+  return { partner: { id: partner.id, slug: partner.slug, ...limits } as Held["partner"], showcase: { id: showcase.id as string, showcaseId: showcase.showcase_id as string, sourceRepo: (showcase.source_repo as string | null) ?? null, held: showcase.held === true } };
 }
 
 async function installationWorkspaceCap(): Promise<number> {
@@ -75,7 +83,7 @@ async function installationWorkspaceCap(): Promise<number> {
 }
 
 /** The sentence for a database refusal of the upload or the queue; never the database's own words. */
-function refusal(error: { message?: string } | null, workspaces?: number, h?: Held, cap?: number): Error | null {
+export function refusal(error: { message?: string } | null, workspaces?: number, h?: Held, cap?: number): Error | null {
   if (!error) return null;
   const m = String(error.message ?? "");
   if (m.includes("showcase_job_active")) return new ShowcaseConflict("A job of this Showcase is still running or waiting. Wait for it to finish, or cancel it, and try again.");
@@ -84,17 +92,49 @@ function refusal(error: { message?: string } | null, workspaces?: number, h?: He
   const mine = /showcase_partner_quota (\d+)/.exec(m);
   if (mine && h) return new ShowcaseRefused(`Your Partner may have ${h.partner.max_workspaces} Workspaces in all; its other Showcases have ${mine[1]}${workspaces ? ` and this file makes ${workspaces}` : " and this one makes more"}. Tear one down or ask for more.`);
   if (m.includes("showcase_total_quota")) return new ShowcaseRefused(`This Installation may hold ${cap ?? SHOWCASE_WORKSPACES_TOTAL} Showcase Workspaces in all, and there is no room for ${workspaces ?? "these"} more now. Try again later or ask Ziffr.`);
+  if (m.includes("showcase_pin_limit")) return new ShowcaseRefused(`A Showcase may have ${SHOWCASE_MAX_PINS} pinned Versions. Unpin one first.`);
+  if (m.includes("showcase_version_gone")) return new ShowcaseRefused("This Showcase has no such Version.");
+  if (m.includes("showcase_version_unpinnable")) return new ShowcaseRefused("A Version that failed, or one that is only held, cannot be pinned.");
+  if (m.includes("showcase_bundle_gone")) return new ShowcaseRefused("The file of that Version is no longer kept, so it cannot be pinned. Its plan can still be read and compared.");
   if (m.includes("showcase_gone") || m.includes("showcase_job_gone")) return new ShowcaseNotFound();
   return new Error("The request could not be stored.");
+}
+
+/** The 64 hexadecimal digits a caller says its files have, or null when it says nothing; a badly written one is refused (400). */
+export function claimedDigestOf(claimed: string | null | undefined): string | null {
+  if (claimed == null) return null;
+  const m = DIGEST.exec(String(claimed).trim().toLowerCase());
+  if (!m) throw new ShowcaseBadDigest("The digest is sha256: and 64 hexadecimal digits.");
+  return m[1]!;
+}
+/** Refuses (400) a claimed digest that is not the digest of the files. */
+export function assertDigestMatches(claimed: string | null, digest: string): void {
+  if (claimed && claimed !== digest) throw new ShowcaseBadDigest("The digest does not match the files. Send the digest of the files in this bundle.");
+}
+
+const perShowcaseWords = (h: Held, workspaces: number) => `A Showcase of your Partner may have ${h.partner.max_workspaces_per_showcase} Workspaces; this file makes ${workspaces}. Take some out or ask for more.`;
+
+/** The sentence for the first quota a file of `workspaces` Workspaces would break, or null: the same arithmetic as an upload, read
+ * without a lock (a dry run's answer is a look, the upload's own check under the lock is the one that decides). */
+export async function quotaRefusal(h: Held, workspaces: number): Promise<string | null> {
+  if (workspaces > h.partner.max_workspaces_per_showcase) return perShowcaseWords(h, workspaces);
+  const mine = await db().rpc("showcase_claimed", { p_partner: h.partner.id, p_except: h.showcase.id });
+  if (typeof mine.data === "number" && mine.data + workspaces > h.partner.max_workspaces) return refusal({ message: `showcase_partner_quota ${mine.data}` }, workspaces, h)!.message;
+  const cap = await installationWorkspaceCap();
+  const all = await db().rpc("showcase_claimed", { p_partner: null, p_except: h.showcase.id });
+  if (typeof all.data === "number" && all.data + workspaces > cap) return refusal({ message: "showcase_total_quota" }, workspaces, h, cap)!.message;
+  return null;
 }
 
 /** Stores the Showcase File of one Showcase, after the same checks `check` runs. `claimedDigest` is the digest the caller says the
  * files have (sha256 of the sorted paths and bytes, as the kit writes it); when given, it must match. The same files again answer
  * `unchanged` and change nothing. A file with mistakes is not stored (`ok: false`, with each mistake in the kit's own sentences). */
-export async function uploadShowcase(actor: ShowcaseServiceActor, name: string, bytes: Uint8Array, contentType: string | undefined, claimedDigest?: string | null): Promise<ShowcaseUploadResult> {
-  const h = await held(actor, name);
-  const asked = claimedDigest == null ? null : DIGEST.exec(String(claimedDigest).trim().toLowerCase());
-  if (claimedDigest != null && !asked) throw new ShowcaseBadDigest("The digest is sha256: and 64 hexadecimal digits.");
+export async function uploadShowcase(actor: ShowcaseServiceActor, name: string, bytes: Uint8Array, contentType: string | undefined, claimedDigest?: string | null, source?: ShowcaseVersionSource): Promise<ShowcaseUploadResult> {
+  const h = await heldShowcase(actor, name);
+  // A Showcase linked to a repository takes a file only from it (spec 0102 decision 23).
+  const foreign = linkedRefusal(h.showcase.sourceRepo, source);
+  if (foreign) throw new ShowcaseRefused(foreign);
+  const asked = claimedDigestOf(claimedDigest);
   const result = checkBundleBytes(bytes, contentType);
   const { expanded, files } = result;
   const check: BundleCheck = { ...result };
@@ -103,19 +143,52 @@ export async function uploadShowcase(actor: ShowcaseServiceActor, name: string, 
   delete (check as { shape?: unknown }).shape;
   if (!result.ok || !expanded || !files) return { ok: false, check };
   const digest = (await digestOf(files)).replace(/^sha256:/, "");
-  if (asked && asked[1] !== digest) throw new ShowcaseBadDigest("The digest does not match the files. Send the digest of the files in this bundle.");
+  assertDigestMatches(asked, digest);
   const workspaces = expanded.workspaces.length;
   // The counts in the file against the Partner's limits, before anything is stored (decision 23).
-  if (workspaces > h.partner.max_workspaces_per_showcase) throw new ShowcaseRefused(`A Showcase of your Partner may have ${h.partner.max_workspaces_per_showcase} Workspaces; this file makes ${workspaces}. Take some out or ask for more.`);
+  if (workspaces > h.partner.max_workspaces_per_showcase) throw new ShowcaseRefused(perShowcaseWords(h, workspaces));
   const cap = await installationWorkspaceCap();
   // The shape the check actually read, never a guess from the first bytes.
   const type = result.shape === "zip" ? "application/zip" : "application/json";
+  if (h.showcase.held) return await keepAsHeld(actor, h, expanded, bytes, type, digest, source);
   const { data, error } = await db().rpc("showcase_bundle_put", { p_showcase: h.showcase.id, p_bytes: `\\x${Buffer.from(bytes).toString("hex")}`, p_type: type, p_digest: digest, p_workspaces: workspaces, p_by: actor.personId, p_uploads_per_hour: h.partner.max_uploads_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: cap });
   const plain = refusal(error, workspaces, h, cap);
   if (plain) throw plain;
   const status = data === "unchanged" ? "unchanged" : "stored";
   if (status === "stored") await recordInstallationEvent(actor.personId, "showcase.file_stored", h.showcase.showcaseId);
   return { ok: true, status, digest: `sha256:${digest}`, workspaces };
+}
+
+/** A file pushed to a held Showcase (decision 22): checked like any other, kept as the one held Version (the older held one goes) and
+ * not stored as the file to build, so a nightly reset still builds what is live. The same file as the live or the held one changes nothing. */
+async function keepAsHeld(actor: ShowcaseServiceActor, h: Held, file: ExpandedShowcase, bytes: Uint8Array, type: string, digest: string, source?: ShowcaseVersionSource): Promise<ShowcaseUploadResult> {
+  const workspaces = file.workspaces.length;
+  const { data: same } = await db().from("showcase_versions").select("seq").eq("showcase_uuid", h.showcase.id).eq("digest", digest).in("state", ["live", "held"]).limit(1);
+  if (same?.length) return { ok: true, status: "unchanged", digest: `sha256:${digest}`, workspaces };
+  // A held push costs a compile and a stored copy like an upload: one of the Partner's uploads an hour, counted under its lock.
+  const spent = await db().rpc("showcase_dry_run_spend", { p_partner: h.partner.id, p_uploads_per_hour: h.partner.max_uploads_per_hour });
+  const plain = refusal(spent.error, workspaces, h);
+  if (plain) throw plain;
+  const version = await recordShowcaseVersion(await showcaseRunnerActor(), {
+    showcaseUuid: h.showcase.id, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "held", by: actor.personId, ...(source ? { source, provenance: "stated" as const } : {}),
+  });
+  await recordInstallationEvent(actor.personId, "showcase.file_held", h.showcase.showcaseId);
+  return { ok: true, status: "held", digest: `sha256:${digest}`, workspaces, version };
+}
+
+/** Whether the stored file is the file of the live Version (it is, unless something stored a file that was never applied). */
+export async function storedIsLive(showcaseUuid: string): Promise<boolean> {
+  const [{ data: stored }, { data: live }] = await Promise.all([
+    db().from("showcase_bundles").select("digest").eq("showcase_uuid", showcaseUuid).maybeSingle(),
+    db().from("showcase_versions").select("digest").eq("showcase_uuid", showcaseUuid).eq("state", "live").maybeSingle(),
+  ]);
+  return Boolean(stored && live && stored.digest === live.digest);
+}
+
+/** The sentence an apply of a held Showcase is refused with: which Version stands and which waits. */
+export async function heldSentence(showcaseUuid: string): Promise<string> {
+  const { data } = await db().from("showcase_versions").select("seq").eq("showcase_uuid", showcaseUuid).eq("state", "held").order("seq", { ascending: false }).limit(1).maybeSingle();
+  return heldRefusal(await liveVersionSeq(showcaseUuid), (data?.seq as number | undefined) ?? null);
 }
 
 const asJob = (r: Record<string, unknown>, showcase: string): ShowcaseJobView => ({
@@ -125,18 +198,65 @@ const asJob = (r: Record<string, unknown>, showcase: string): ShowcaseJobView =>
 });
 const JOB_COLUMNS = "id, kind, state, progress, report, error, cancel_requested_at, created_at, started_at, finished_at";
 
+/** The number of the Version that is live now, or null when none is (a Showcase that has only been built by an older Runner). */
+export async function liveVersionSeq(showcaseUuid: string): Promise<number | null> {
+  const { data } = await db().from("showcase_versions").select("seq").eq("showcase_uuid", showcaseUuid).eq("state", "live").maybeSingle();
+  return (data?.seq as number | undefined) ?? null;
+}
+
+/** Refuses (409) when the Version the caller expected live is not the live one; nothing is queued or changed. */
+async function assertExpectedLive(showcaseUuid: string, expected: number | null | undefined): Promise<void> {
+  if (expected === undefined) return;
+  const words = expectLiveRefusal(expected, await liveVersionSeq(showcaseUuid));
+  if (words) throw new ShowcaseConflict(words);
+}
+
+/** What a rollback or an unhold says about the apply it queues: the source it records on the Version and how far that is to be believed. */
+export type InternalApply = {
+  source: Record<string, unknown>; provenance: "verified" | "stated";
+  /** The file to make the Showcase's file, stored and queued in one database step (nothing is stored when the queue refuses). */
+  file?: { bytes: Uint8Array; type: string; digest: string; workspaces: number };
+};
+
 /** Queues a job for one Showcase: `apply` builds from the stored file, `verify` checks what stands, `reset` builds again from nothing,
  * `delete` tears the Workspaces down and then the record. A job of this Showcase that is not finished answers 409; so does a
  * Partner past its builds an hour (429). Refused when there is no file to build from. */
-export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string, kind: ShowcaseJobKind): Promise<ShowcaseJobView> {
+export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string, kind: ShowcaseJobKind, ask: ApplyAsk = {}, internal?: InternalApply): Promise<ShowcaseJobView> {
   if (!KINDS.includes(kind)) throw new Refused("That job is not one of apply, verify, reset or delete.");
-  const h = await held(actor, name);
-  if (kind === "apply" || kind === "reset") {
+  const h = await heldShowcase(actor, name);
+  if (kind === "apply") {
+    // A rollback or an unhold (`internal`, only ever made by showcase-hold.ts, never read from a request) re-applies what the Showcase
+    // already holds: it is allowed on a linked and on a held Showcase (decisions 22 and 23).
+    if (!internal) {
+      const foreign = linkedRefusal(h.showcase.sourceRepo, ask.source);
+      if (foreign) throw new ShowcaseRefused(foreign);
+      if (h.showcase.held) throw new ShowcaseConflict(await heldSentence(h.showcase.id));
+    }
+    await assertExpectedLive(h.showcase.id, ask.expectLive);
+  }
+  // While held, what is stored must be what is live: a file stored but never applied is not built by a reset (decision 22).
+  if (kind === "reset" && h.showcase.held && !(await storedIsLive(h.showcase.id))) throw new ShowcaseConflict(await heldSentence(h.showcase.id));
+  if ((kind === "apply" || kind === "reset") && !internal?.file) {
     const { data } = await db().from("showcase_bundles").select("digest").eq("showcase_uuid", h.showcase.id).maybeSingle();
     if (!data) throw new Refused("This Showcase has no file yet. Upload the Showcase File first.");
   }
-  const { data: id, error } = await db().rpc("showcase_job_queue", { p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap() });
-  const plain = refusal(error, undefined, h);
+  // The precondition, the source and the claim are one step in the database, under the Showcase's lock: a mismatch never queues.
+  const applying = kind === "apply";
+  const queueArgs = {
+    p_showcase: h.showcase.id, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap(),
+    p_check_expect: applying && ask.expectLive !== undefined, p_expect: applying ? ask.expectLive ?? null : null,
+    p_source: applying ? internal?.source ?? ask.source ?? null : null, p_provenance: applying ? (internal ? internal.provenance : ask.source ? ask.provenance ?? "stated" : null) : null,
+  };
+  const file = applying ? internal?.file : undefined;
+  const { data: id, error } = file
+    ? await db().rpc("showcase_reapply", { ...queueArgs, p_bytes: `\\x${Buffer.from(file.bytes).toString("hex")}`, p_type: file.type, p_digest: file.digest, p_workspaces: file.workspaces, p_uploads_per_hour: h.partner.max_uploads_per_hour })
+    : await db().rpc("showcase_job_queue", { ...queueArgs, p_kind: kind });
+  const expectMiss = /showcase_expect_live (\d+|none)/.exec(String(error?.message ?? ""));
+  if (expectMiss) {
+    const words = expectLiveRefusal(ask.expectLive ?? null, expectMiss[1] === "none" ? null : Number(expectMiss[1]));
+    throw new ShowcaseConflict(words ?? "The live Version is not the one you expected. Nothing was applied.");
+  }
+  const plain = refusal(error, file?.workspaces, h);
   if (plain) throw plain;
   await recordInstallationEvent(actor.personId, `showcase.job_${kind}`, h.showcase.showcaseId);
   const { data: row } = await db().from("showcase_jobs").select(JOB_COLUMNS).eq("id", id as string).single();

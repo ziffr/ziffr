@@ -1,6 +1,7 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
 import { BackLink } from "@/components/back-link";
+import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -19,8 +20,7 @@ import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
-import { calculationStoppedAt } from "@ziffr/core/calculated-stop";
-import { CALCULATION_STOPPED_WORDS } from "@ziffr/core/calculated-words";
+import { calculationStopWords } from "@ziffr/core/calculated-stop";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
@@ -30,6 +30,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
+import { showOfferAnonymousSwitch } from "@ziffr/ee-peer-standing";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { listOfferTargets, listOffersOfMetric } from "@ziffr/core/offers";
 import { canEditMetric } from "@ziffr/core/metrics";
@@ -229,11 +230,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const offersOn = tab === "settings" && !demo ? await offersAreOn() : false;
   const offerList = tab === "settings" && !demo ? await listOffersOfMetric(actor, metric.id) : [];
   const offerTargets = offersOn ? await listOfferTargets(actor, metric.id) : [];
+  // The anonymous-view switch of an Offer shows only with the Portfolio grant, or where one is already on (so it can be turned off).
+  const anonymousSwitch = await showOfferAnonymousSwitch(actor, offerList);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
+  const range = await rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner);
   // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
-  const calculationStopped = metric.uses_offered_inputs && actor.role !== "guest" ? Boolean(await calculationStoppedAt(actor.workspaceId, metric.id)) : false;
+  const calculationStopWordsShown = metric.uses_offered_inputs && actor.role !== "guest" ? await calculationStopWords(actor.workspaceId, metric.id) : null;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
@@ -290,7 +294,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       <>
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
-        {calculationStopped && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={CALCULATION_STOPPED_WORDS} />}
+        {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
         {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
@@ -350,7 +354,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <div className="space-y-5 text-sm">
               <SettingsGroup title="About" first>
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
@@ -370,10 +374,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}
+              <AllowedRangeGroup facts={range} isOwner={isOwner} />
               <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
             </div>
           </PageCard>
-          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} />}
+          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
           {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}

@@ -11,6 +11,7 @@ import { addUp } from "./adding-up";
 import { numberPlace, openRow, reserveIds } from "./sealed-columns";
 import { isSealed, normaliseForIndex, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
+import { isInPeriodAggregation, planFigure } from "./period-aggregation";
 import type { Metric } from "./types";
 
 /** What recording a value did: the value's id, the outcome, what was there before and what is there now. */
@@ -46,7 +47,7 @@ type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?
 const asStored = (r: { value?: unknown; value_sealed?: unknown }): string => (typeof r.value_sealed === "string" ? r.value_sealed : String(r.value));
 
 /** A number written for a row (also by a Workspace import, which writes many values at once): sealed for its place where the Workspace seals, as a plain number where it does not. */
-export function written(cipher: WorkspaceCipher, table: "observations" | "breakdown_rows", id: number, v: number): { value: number | null; value_sealed: string | null } {
+export function written(cipher: WorkspaceCipher, table: "observations" | "breakdown_rows" | "raw_records", id: number, v: number): { value: number | null; value_sealed: string | null } {
   if (!cipher.sealing) return { value: v, value_sealed: null };
   const place = numberPlace(table, "value", { id }) as NonNullable<ReturnType<typeof numberPlace>>;
   return { value: null, value_sealed: cipher.seal(place, String(v)) };
@@ -57,10 +58,18 @@ type Existing = { id: number; label: string; label_index: string | null; value: 
 /** A row the recording writes: a new one, or one already there that grows. */
 type Working = { id: number; fresh: boolean; label: string; index: string | null; value: number; stored: string | null; parent: number | null };
 
-/** Records a value under its Metric's Submission Rule. For the demo's preview nothing is written (see submissions.ts). */
+/** The Metric's In-period Aggregation as stored (read here, not taken from the Metric the caller holds, which may be older); null when it cannot be read. */
+async function aggregationOf(metricId: number) {
+  const { data } = await db().from("metrics").select("in_period_aggregation").eq("id", metricId).maybeSingle();
+  return isInPeriodAggregation(data?.in_period_aggregation) ? data.in_period_aggregation : null;
+}
+
+/** Records a value under its Metric's Submission Rule and as a live Raw Record of its period; the figure is made from the
+ * period's live Raw Records by the Metric's In-period Aggregation (period-aggregation.ts), in the same transaction. For the demo's preview nothing is written (see submissions.ts). */
 export const recordObservation: Recording = async (workspaceId, metric, period, value, row, imported, rows) => {
   const cipher = await workspaceCipher(workspaceId);
-  const [[newId], rowIds] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[])]);
+  const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), aggregationOf(metric.id)]);
+  if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
   // The Metric's Allowed range, read once (it fails closed: a range that cannot be read refuses the write). Without one nothing changes.
   const range = await rangeForWrite(workspaceId, metric.id);
   const started = Date.now();
@@ -79,9 +88,25 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     if (latest && before === null && (rule === "add" || rule === "reject" || replacesFilledIn)) return { data: null, error: { message: "The period's value did not open." } };
     if (latest && rule === "reject" && !replacesFilledIn) return { data: { observation_id: latest.id, outcome: "rejected_duplicate", before, after: before!, earlier }, error: null };
     const op = !latest || (rule === "keep_both" && !replacesFilledIn) ? "insert" : replacesFilledIn || rule === "overwrite" ? "overwrite" : "add";
-    const after = op === "add" ? addUp(before!, value) : value;
+    // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
+    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
+    const rawRows = ((rawData ?? []) as { id: number }[]).map((r) => openRow(cipher, "raw_records", r as Record<string, unknown>));
+    const opens = rawRows.every((r) => typeof r.value === "number");
+    const plan = planFigure(aggregation, { stored: before, live: opens ? rawRows.map((r) => r.value as number) : null, value, replacesFilledIn });
+    const after = plan.after;
+    const [baselineId, rawId] = await reserveIds("raw_records", 2);
+    const rawNumber = written(cipher, "raw_records", rawId, value);
+    const baseNumber = plan.baseline === null ? null : written(cipher, "raw_records", baselineId, plan.baseline);
+    const raw = {
+      id: rawId, value: rawNumber.value, value_sealed: rawNumber.value_sealed, expect_live: rawRows.length, expect_max: rawRows.length ? Number(rawRows[rawRows.length - 1].id) : 0, supersede: plan.supersede,
+      baseline: baseNumber && { id: baselineId, value: baseNumber.value, value_sealed: baseNumber.value_sealed },
+    };
     const outcome = !latest ? "recorded" : op === "insert" ? "kept_both" : op === "overwrite" ? "overwritten" : "added";
-    const obs = written(cipher, "observations", op === "insert" ? newId : latest!.id, after);
+    // A value that equals the one it replaces changes nothing. A sealed value is a new ciphertext on every write, so the
+    // database's history trigger (which compares the stored text) would count the rewrite as a change and Undo would
+    // allow it; the stored text is kept when the opened value is the same, so sealed and plain agree (#2724).
+    const sameValue = op !== "insert" && before !== null && before === after && typeof latest!.value_sealed === "string";
+    const obs = sameValue ? { value: null, value_sealed: latest!.value_sealed as string } : written(cipher, "observations", op === "insert" ? newId : latest!.id, after);
 
     let existing: Existing[] = [];
     if (op === "add" && rows.length) {
@@ -107,6 +132,8 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       p_expect_rows: op === "add" && rows.length ? existing.length : null, p_rows: planned, p_entered_by: row.entered_by ?? null,
       // A value outside the range holds its period in the same transaction; one that fits releases a hold of the range.
       p_hold: check.hold, p_fits: check.fits,
+      // The value as a Raw Record of its period, with what the core read of the period's Raw Records (a change in between is a conflict).
+      p_raw: raw,
     });
     if (error?.code === CONFLICT) {
       await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1)));

@@ -30,7 +30,7 @@ describe("connecting Slack", () => {
     const sara = await w.person("owner");
     const url = await startSlackInstall(w.actor(sara));
     expect(new URL(url).pathname).toBe("/oauth/v2/authorize");
-    expect(new URL(url).searchParams.get("scope")).toBe("chat:write,chat:write.customize,im:write,im:history,users:read,users:read.email");
+    expect(new URL(url).searchParams.get("scope")).toBe("chat:write,chat:write.customize,im:write,im:history,commands,users:read,users:read.email");
     slack.newTeam();
     expect(await finishSlackInstall(w.actor(sara), { code: "code-1234567890", state: stateOf(url) })).toBe("connected");
     const exchange = slack.of("oauth.v2.access").at(-1)!;
@@ -60,7 +60,7 @@ describe("connecting Slack", () => {
     expect(await connect(w.actor(sara))).toBe("connected");
     const guest = await slackConnection(w.actor(gus, "guest"));
     expect(guest.canManage).toBe(false);
-    expect(guest.team).toEqual({ name: "", connectedAt: "", customizes: null });
+    expect(guest.team).toEqual({ name: "", connectedAt: "", customizes: null, slashCommand: null });
     expect(JSON.stringify(guest)).not.toContain("Acme");
     expect((await slackConnection(w.actor(sara))).team?.name).toBe("Acme");
   });

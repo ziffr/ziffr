@@ -106,6 +106,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics/revenue/target-series \
 
 - `PATCH /api/v1/metrics/{slug}` changes `polarity`, `target_min`, `target_max` and `attainment_method`; each left out stays, null clears an end of the Target Range. A lower end above the upper one answers 422. A Metric's name and description are changed only in Ziffr, since other people and their assistants read them. The Metric's history names the key.
 - `POST /api/v1/metrics/{slug}/target-series` and `/projections` take 1 to 500 items: a period's first day and a value, or null to remove that period. All or nothing: one refused item (not a period's first day, or a Projection for a period that is over) answers 422 and writes nothing, and setting and removing happen in one database step. Repeating a call is safe.
+- `allowed_min` and `allowed_max` on `PATCH` and `POST /api/v1/metrics` set a Metric's **Allowed range** (the lowest and highest value it can hold; a value outside it waits for an Approval). Only the Metric's owner sets them; null clears an end; a lower end above the upper one answers 422. A Metric's answer carries `allowed_range` with its `status` (`none` or `set`); `min` and `max` come only with the scope `metrics:read`, never to a key without it, and a Derived Metric has none.
 - `GET` on the same two addresses lists them with `metrics:read`, for any Metric the key's creator sees.
 - `GET /api/v1/metrics/{slug}/unusual-value-check` says what makes a value an **Unusual Value** in the Metric's Workflow (`change_pct`, `outside_target`), with the Workflow's name, whether the key's creator owns it and how many Metrics they see share it. `PATCH` on it changes that check: it changes the Workflow, so every Metric that shares it, and only the Workflow's owner may. A Metric without a Workflow, or a Workflow without a check step, answers 422; steps are added only in Ziffr.
 - Seen but not theirs to change answers 403 with the reason; a Guest has no keys, so a key stops working (401) when its creator becomes a Guest.
@@ -256,7 +257,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | --- | --- |
 | `ZF0O1` | A Workspace never moves to another Organisation. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
-| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
+| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF429` | metrics_per_day |
 | `ZF430` | metrics_per_trial |
 | `ZF431` | access_keys_per_trial |
@@ -306,7 +307,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF496` | This Offer does not allow sending the Metric outside the Workspace members |
 | `ZF497` | A canvas row on an Offered Metric is never moved; No live Offer of this Metric to this Workspace; Only a member of the Workspace keeps an Offered Metric on a canvas; The demo takes no part in an Offer |
 | `ZF498` | A pair with an Offered Metric has one Metric of its own Workspace; A pair with an Offered Metric is never moved; No live Offer of this Metric to this Workspace |
-| `ZF499` | A published view does not change; withdraw it and publish a new one; A withdrawn view does not change; Not a view; Too few |
+| `ZF499` | A published view does not change; withdraw it and publish a new one; A withdrawn view does not change; Not a view; Too few; Too often |
 | `ZF4A1` | installation_announcements_cap |
 | `ZF4A2` | workspace_announcements_cap |
 | `ZF4A3` | workspace_announcements_move |
@@ -323,7 +324,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
 | `ZF4S0` | showcase_mark_is_fixed |
 | `ZF4S1` | showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_person_unknown; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
-| `ZF4S2` | showcase_build_quota; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_total_quota; showcase_upload_quota; showcase_version_state |
+| `ZF4S2` | showcase_build_quota; showcase_bundle_gone; showcase_expect_live; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_pin_limit; showcase_total_quota; showcase_upload_quota; showcase_version_gone; showcase_version_state; showcase_version_unpinnable |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
 <!-- /generated:refusal-codes -->

@@ -20,6 +20,8 @@ Every value is written in the Workspace's **Number Style** (see the Workspace se
 
 ## The Metrics list
 
+If your fund has shown your company where it stands among its other companies, a card **Where you stand among peers** sits above the list: your own number, your place in one of four steps and, from 7 companies, a rounded middle. It names no other company and shows none of their numbers; if it cannot be shown safely it says only "Not available". How it is made is in [Offered Metrics](21-offered-metrics.md#where-a-company-stands-without-naming-anyone).
+
 The list shows every Metric you may see, one row each.
 
 | Column | What it shows |
@@ -316,6 +318,8 @@ On [Analyze](13-analyze.md), **Add earlier values** under a question with too li
 
 On a phone, **⋯** stays beside the Metric's name when you may neither change nor share the Metric. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.
 
+On the **Settings** tab, an **Allowed range** block shows the range in words to everyone who sees the Metric, how many recorded values are outside it ("3 recorded values are outside the allowed range") and, to the Metric Owner, a note when nobody else could approve a value they send outside it. A Guest does not see the range. Programs read it as `allowed_range` through the API, with the numbers only for a key that may read values.
+
 ## The Overview tab
 
 The tab starts with the numbers that matter, then the chart and the Comparisons. Beside them on a large screen, and below them on a smaller one, stand the open questions and tasks, the Breakdown and the latest values. On a phone, the open questions and tasks come higher: right under the chart, above the Comparisons.
@@ -514,6 +518,7 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | **Which way is good** | The Polarity. |
 | **Aggregation** | Sum, Average, Last value or Does not combine. |
 | **Target from**, **Target up to** | The Target Range, for every period without its own target. The lower end may not be above the upper one. A value Ziffr cannot read as a number is not saved, and Ziffr says so. |
+| **Lowest allowed**, **Highest allowed** | The **Allowed range**: the lowest and highest value this Metric can hold. Only the Metric Owner sees these two boxes (not for a calculated Metric or a Total). A value outside the range is not refused and not lost: it waits for an [Approval](15-actions.md#approving-a-value), and nothing on the charts is hidden. Widening the range lets the values that waited in; narrowing it leaves recorded values alone. Leave a box empty for no limit on that side. If nobody else can approve (no other person sees the Metric), the form says so: share the Metric with someone who can. |
 | **Attainment** | **As the workspace**, **By ratio** or **By distance**. Snapshots taken earlier keep the method they were taken with. |
 | **A second value for a period** | The Submission Rule. Not shown for a Derived Metric. |
 | **Ask for a note** | When it [asks for a note](#asking-for-a-note). Changed with **Edit details…** by the owner and Editors. Not shown for a Derived Metric or a Total. |
@@ -537,6 +542,8 @@ To make one, choose **New metric**, then **Calculated** at the top:
 **A longer period.** In **Period** you may choose a longer one than the Metrics it is calculated from, such as a week for daily values: the list offers only the period of those Metrics or a longer one. Under the list Ziffr says in words what that means: each Metric's days are first combined into the week the way that Metric is set to combine (added up, averaged or the last value), and then the formula is worked out. A week that is not over yet has no value, and a week counts once at least half of its days have one. To change how a Metric combines, change it on the Metric. A Metric set not to combine at all (none) cannot be combined, and `change( )` and `prev( )` cannot be used with a longer period; the form says so under the list. A starter kit may carry exactly what this form allows, and nothing more.
 
 You can only pick Metrics you own or edit. Someone who is only shown a Metric cannot calculate from it, because a calculated Metric shows its inputs' values to whoever it is shared with: ask its owner to make you an Editor, or to make the Metric. If you later lose the right to edit one of its Metrics, the calculated Metric shows no values ("Its owner can no longer share one of the Metrics it is calculated from") until you may again. An Editor who changes its formula may use only Metrics its owner may share as well. A formula that names a Metric you may not use is refused, as if it did not exist when you cannot see it at all. Ziffr refuses a formula with Metrics counted by different periods, or by a longer period than the Metric's own (a week cannot be split into days), with a Derived Metric among them, or with an input set to Aggregation none (except in the two functions below), and says why; nothing is made then.
+
+**Numbers offered by another Workspace.** Where [Offers](21-offered-metrics.md) are on, a formula may also use a number another Workspace of your Organisation offers you, but only when its Offer has **Allow use in calculated Metrics** switched on. Ziffr then keeps the worked-out values as your Workspace's own: they stay when the Offer ends and nothing is added after. The Metric's page says "Calculated from offered numbers. Uses numbers offered by" and names the Workspace, and after an end it says **Source withdrawn**, with **Resume** for its owner once the number is offered again. Only members of your Workspace see it, unless every offered number it uses reaches beyond the members. It cannot be offered on, has no Alert and is left out of a Pack. See [Offered Metrics](21-offered-metrics.md#who-in-the-target-can-see-it).
 
 **Compared with the period before.** Two functions reach back one period:
 
@@ -1032,3 +1039,5 @@ To stop, send `/stop` to the bot in Telegram; only then can the form connect ano
 Where the Workspace has Microsoft Teams connected (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)), the form also offers **Link my Teams account** to a Contact: send the Ziffr app the `link` message shown, then confirm from the email Ziffr sends, with the number the app shows. Removing the Ziffr app in Teams disconnects the account.
 
 A Stand-in's form link works only while they stand in, and for the periods they were asked about; its page says whom they answer for. A Feed has no form link; it sends values with its Feed Key. The form only works when the Web form is one of the Metric's Sources.
+
+Where a Metric is offered to another Workspace, its **Offers** card says how many calculated Metrics there use it ("used in 2 calculated Metrics"), a count only; see [Offered Metrics](21-offered-metrics.md).

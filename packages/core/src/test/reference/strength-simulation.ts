@@ -38,6 +38,10 @@ export const FAMILIES: Record<string, Family> = {
   walk: (n, z) => { let v = 100; return Array.from({ length: n }, () => (v += z())); },
   // A yearly season of a phase of its own and a straight trend, as the nightly wrong-model check draws it (issue 2496).
   "season plus trend": (n, z, u) => { const phase = 2 * Math.PI * u(); return Array.from({ length: n }, (_, k) => 100 + 0.6 * k + 8 * Math.sin((2 * Math.PI * k) / 12 + phase) + 3 * z()); },
+  // Two Metrics that only share a trend, of a strength drawn at random from none to steep (issue 2608): no season, nothing else in common.
+  "trend only": (n, z, u) => { const slope = 0.8 * u(); return Array.from({ length: n }, (_, k) => 100 + slope * k + 3 * z()); },
+  // The same under carry-over: a slope of 0.1 to 0.3 a month under AR(1) noise of 0.5, so each Metric wanders into a slope by itself (issue 2729).
+  "trend plus ar0.5": (n, z, u) => { const slope = 0.1 + 0.2 * u(); const noise = ar(0.5)(n, z, u); return noise.map((e, k) => 100 + slope * k + 3 * e); },
   seasonal: (n, z, u) => { const phase = 2 * Math.PI * u(); return Array.from({ length: n }, (_, k) => 100 + 5 * Math.sin((2 * Math.PI * k) / 12 + phase) + z()); },
 };
 

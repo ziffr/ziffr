@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { basisFor, basisText, changes, detrended } from "./basis";
+import { basisFor, basisText, changes, detrended, shareForCarryOver, trendsReliably } from "./basis";
 import { resolverFrom } from "./compare";
 import { basisLabel, correlate, rankCorrelations, strength } from "./correlation";
 import { JANUARY } from "./periods";
@@ -125,6 +125,43 @@ describe("basisFor", () => {
       }),
       { numRuns: numRuns * 5, seed },
     );
+  });
+  it("reads a slope beyond chance as a trend although it explains under half the variance, on monthly, weekly and daily series (issue 2608)", () => {
+    // A slope of 0.8 to 0.9 a period under noise of about 8 on 30 points: R² near 0.5 or less, so not a clear trend, yet beyond chance.
+    const noisy = (slope: number, phase: number) => at(Array.from({ length: 30 }, (_, i) => 100 + slope * i + 12 * Math.sin(i * 2.399 + phase)));
+    const [a, b] = [noisy(0.9, 0), noisy(0.8, 1)];
+    expect(referenceTrending(a.map((_, i) => i), a.map((p) => exactOf(p.value)))).toBe(false);
+    expect(trendsReliably(a, "month")).toBe(true);
+    expect(basisFor(a, b, "month")).toBe("changes");
+    for (const span of ["week", "day"] as const) expect(basisFor(a, b, span)).toBe("changes");
+    // No trend: the t test stays quiet, and under 6 values it is never asked.
+    const level = at(Array.from({ length: 30 }, (_, i) => 100 + 12 * Math.sin(i * 2.399)));
+    expect(trendsReliably(level, "month")).toBe(false);
+    expect(basisFor(a, level, "month")).toBe("values");
+    expect(trendsReliably(a.slice(0, 5), "month")).toBe(false);
+  });
+  it("counts a series that follows its own past as fewer independent values: a slope under AR(0.8) noise is not beyond chance, the same slope under white noise is (issue 2729)", () => {
+    const n = 36;
+    const rand = (seed: number) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296 - 0.5; }; };
+    const [wn, wn2] = [rand(7), rand(7)];
+    const white = at(Array.from({ length: n }, (_, i) => 100 + 0.4 * i + 3 * wn()));
+    let v = 0;
+    const carry = at(Array.from({ length: n }, (_, i) => { v = 0.8 * v + 3 * wn2() * 2; return 100 + 0.12 * i + v; }));
+    expect(trendsReliably(white, "month")).toBe(true);
+    expect(trendsReliably(carry, "month")).toBe(false);
+  });
+  it("keeps all n - 2 degrees of freedom where the carry-over is negative, and says no (not NaN) where it is near 1 or the series is constant", () => {
+    const zig = at(Array.from({ length: 24 }, (_, i) => 100 + 0.5 * i + (i % 2 ? 1 : -1)));
+    expect(trendsReliably(zig, "month")).toBe(true);
+    const walk = at(Array.from({ length: 30 }, (_, i) => 100 + 0.01 * i + (i < 15 ? 5 : -5) * 1e-3 * i + Math.sign(i - 14.5) * 40));
+    expect(trendsReliably(walk, "month")).toBe(false);
+    const nearOne = at(Array.from({ length: 30 }, (_, i) => 100 + 0.01 * i + (i < 15 ? 0 : 10)));
+    expect(trendsReliably(nearOne, "month")).toBe(false);
+    expect(trendsReliably(at(Array.from({ length: 24 }, () => 5)), "month")).toBe(false);
+  });
+  it("leaves a pair with a yearly pattern to the season step: values, not change, where the trend is only beyond chance", () => {
+    const seasonal = (slope: number) => at(Array.from({ length: 36 }, (_, i) => 100 + slope * i + 40 * Math.sin((2 * Math.PI * i) / 12 + 0.5) + 6 * Math.sin(i * 2.399)));
+    expect(basisFor(seasonal(0.7), seasonal(0.6), "month")).toBe("values");
   });
   it("chooses by what the series are: two growing ones by change, a flat, a zigzag or a seasonal one by value, worked out by hand", () => {
     const grow = (slope: number) => at(Array.from({ length: 12 }, (_, i) => 100 + slope * i + (i % 3) - 1));
@@ -265,5 +302,17 @@ describe("two Metrics that only share a trend", () => {
     // Six values trend, but give only five changes.
     const six = resolverFrom([a, b], { revenue: months("2024-01", [1, 2, 3, 4, 5, 6]), headcount: months("2024-01", [2, 4, 7, 8, 10, 13]) });
     expect(correlate(a, b, six, { yearStart: JANUARY })).toMatchObject({ ok: false, why: "too-few", n: 5 });
+  });
+});
+
+describe("shareForCarryOver", () => {
+  it("cuts the count only where the carry-over is above one half", () => {
+    expect(shareForCarryOver(0.5)).toBe(1);
+    expect(shareForCarryOver(0.5000001)).toBeCloseTo(0.4999999 / 1.5000001, 12);
+    expect(shareForCarryOver(0.5000001)).toBeLessThan(1);
+    expect(shareForCarryOver(0)).toBe(1);
+    expect(shareForCarryOver(-0.9)).toBe(1);
+    expect(shareForCarryOver(Number.NaN)).toBe(1);
+    expect(shareForCarryOver(0.9)).toBeCloseTo(0.1 / 1.9, 12);
   });
 });

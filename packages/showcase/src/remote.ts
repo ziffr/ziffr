@@ -1,5 +1,5 @@
 // The Showcase kit's remote mode (GLOSSARY: Showcase Key, Showcase Partner): `status`, `list`, `push`, `apply`, `verify`, `reset`,
-// `teardown`, `extend` and `link` talk to a Showcase service over its admin API (/api/showcase/v1; spec 0101). The machine holds a
+// `teardown`, `extend`, `link` and `login` talk to a Showcase service over its admin API (/api/showcase/v1; spec 0101). The machine holds a
 // Showcase Key and the server's address, never a database key. The key is read from a file that only its owner may read, from the
 // environment or from a prompt, never from the arguments; it is sent only as a bearer header over TLS (plain HTTP only to this
 // machine), and it is never printed, logged or put in an address. Everything the server says is untrusted text: it is cut short and
@@ -9,13 +9,16 @@ import { basename, join, resolve } from "node:path";
 import { digestOf, packBundle, readBundle } from "./bundle.js";
 import type { CheckResult } from "./check.js";
 import { readJsonText } from "./json-text.js";
+import { githubOutput } from "./github-format.js";
 import { mistakeLines } from "./mistake-lines.js";
+import { diffPlans, plan } from "./plan.js";
 import { checkFolder, type RunResult } from "./run.js";
 import { peopleToVisit } from "./wrapper.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
+import { ancestryRule, asPlan, clean, diffSide, liveAndNewest, readSource, readVersions, sideSeq, versionLine, type DiffSide, type GitSource, type SourceFlags, type VersionRow } from "./versions.js";
 
 /** The commands of the remote mode. */
-export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "run", "doctor"] as const;
+export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "versions", "diff", "rollback", "pin", "unpin", "hold", "unhold", "apply-from-git", "extend", "link", "login", "run", "doctor"] as const;
 
 /** The address used when none is given. */
 export const DEFAULT_SERVER = "https://showcase.ziffr.net";
@@ -34,6 +37,8 @@ export type RemoteDeps = {
   now: () => number;
   /** Whether the file mode of a key file can be trusted (not on Windows). */
   checkMode: boolean;
+  /** Asks git whether a commit is an ancestor of HEAD (`git merge-base --is-ancestor`): yes, no, or the commit is not in this checkout. Absent: not asked. */
+  gitIsAncestor?: (commit: string) => Promise<"yes" | "no" | "unknown">;
 };
 
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
@@ -47,14 +52,25 @@ const USAGE_REMOTE = [
   "  showcase list                         the Partner's Showcases, when each ends",
   "  showcase push <name> <folder>         check the folder, then store it as the Showcase File of <name> (the Showcase is made if it is new)",
   "  showcase apply <name> [<folder>]      build or bring up to date from the stored file (push <folder> first when it is given)",
+  "  showcase apply --dry-run <name> [<folder>]  say what an apply would do (which Workspaces would be built, rebuilt or left, what differs from the live Version) without changing anything",
+  "                                        --expect-live <n|none>: refuse unless Version <n> is the live one (none: no Version yet); --source <owner/name>@<commit>: the repository and commit the file comes from",
+  "  showcase apply-from-git <name> <folder>  for a CI job on the main branch: check, refuse an older commit than the live one, store with where it came from, apply, wait, read back; add --dry-run to only say what it would do",
+  "                                        the repository, commit, branch, run and actor are read from GitHub Actions or GitLab CI, or given as --source-repository <owner/name>, --source-commit, --source-ref, --source-run, --source-actor",
+  "  showcase versions <name>              the Versions, newest first, each with where it came from",
+  "  showcase diff <name> <a> <b>          what two Versions build differently, in plain words; a and b are a Version number, live, previous or a folder (showcase diff <folder> <folder> needs no server)",
   "  showcase verify <name>                read the live Showcase back against the stored file",
+  "  showcase rollback <name> <version>    apply the stored file of an older Version again, as a new Version",
+  "  showcase pin <name> <version>         keep that Version's file past the newest ten (three at most) and hold the Showcase",
+  "  showcase unpin <name> [<version>]     take a pin away (all when none is named); the last one ends the hold",
+  "  showcase hold <name> | unhold <name>  keep what is live while pushed files wait, unchecked by a build; unhold applies the newest waiting one",
   "  showcase reset <name>                 take it down and build it again from the stored file",
   "  showcase teardown <name>              take it down and delete it with its stored file",
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
   "  showcase link <name> <person>         a one-time sign-in link for one made-up person",
+  "  showcase login                        a one-time link that opens the Partner screen in your browser (works once, for ten minutes)",
   "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
   "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
-  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --json; --local keeps the old mode that builds on this machine (see the guide).",
+  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --oidc (in a GitHub Actions job with id-token: write: no key, the job's own token is exchanged for a 15-minute key; needs a Trust and the name of the Showcase; --partner <slug> or ZIFFR_SHOWCASE_PARTNER where the server hosts Partners), --json, --format github (the result as GitHub annotations, safe for a job summary); --local keeps the old mode that builds on this machine (see the guide).",
 ];
 
 /** A sentence for the person; ends the command with code 2. */
@@ -103,13 +119,37 @@ export async function readKey(keyFile: string | undefined, deps: RemoteDeps): Pr
   return key;
 }
 
+/** Asks GitHub for the job's ID token (audience: this server) and exchanges it for a Showcase Key that lasts 15 minutes. Neither the token nor
+ * the key is printed. The job needs `permissions: id-token: write`; the server needs a Trust for the repository (spec 0102 decision 26). */
+async function oidcKey(base: string, showcase: string, partner: string | undefined, deps: RemoteDeps): Promise<string> {
+  const [from, bearer] = [deps.env.ACTIONS_ID_TOKEN_REQUEST_URL, deps.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN];
+  if (!from || !bearer) throw new Misuse("No GitHub token. Give the job `permissions: id-token: write`, and run this inside GitHub Actions.");
+  let ask: URL;
+  try { ask = new URL(from); } catch { throw new Misuse("No GitHub token: the job's token address is not an address."); }
+  if (ask.protocol !== "https:") throw new Misuse("No GitHub token: the job's token address is not https.");
+  ask.searchParams.set("audience", base);
+  const post = async (url: string, init: RequestInit): Promise<Record<string, unknown>> => {
+    let res: Response;
+    try { res = await deps.fetch(url, { ...init, redirect: "error" }); } catch { throw new Failed("The token exchange did not get an answer."); }
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok || !body) throw new Failed(res.status === 401 ? "The server did not accept the token." : "The token exchange failed.");
+    return body;
+  };
+  const token = (await post(ask.toString(), { method: "GET", headers: { authorization: `Bearer ${bearer}`, accept: "application/json" } })).value;
+  if (typeof token !== "string" || !token) throw new Failed("GitHub gave no token.");
+  const made = await post(`${base}/api/showcase/v1/auth/exchange`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ token, showcase, ...(partner ? { partner } : {}) }) });
+  if (typeof made.key !== "string" || !KEY.test(made.key)) throw new Failed("The server sent no key.");
+  return made.key;
+}
+
 type Answer = { status: number; body: Record<string, unknown> | null; retryAfter?: number; serverDate?: number };
 
 /** One call to the API. The key is in the header only; a redirect is an error, so the key never goes elsewhere. */
-async function call(ctx: { base: string; key: string; deps: RemoteDeps }, method: string, path: string, body?: { bytes: Uint8Array | string; type: string; digest?: string }): Promise<Answer> {
+async function call(ctx: { base: string; key: string; deps: RemoteDeps }, method: string, path: string, body?: { bytes: Uint8Array | string; type: string; digest?: string; headers?: Record<string, string> }): Promise<Answer> {
   const headers: Record<string, string> = { authorization: `Bearer ${ctx.key}`, accept: "application/json" };
   if (body) headers["content-type"] = body.type;
   if (body?.digest) headers["x-showcase-digest"] = body.digest;
+  if (body?.headers) Object.assign(headers, body.headers);
   let res: Response;
   try {
     res = await ctx.deps.fetch(`${ctx.base}${path}`, { method, headers, redirect: "error", ...(body ? { body: body.bytes as never } : {}) });
@@ -187,28 +227,37 @@ const quotaLine = (q: unknown) => {
 };
 
 /** Checks the folder here, then stores it as the Showcase File of `name`; makes the Showcase when it is new. */
-async function push(ctx: Ctx, name: string, folder: string, json: boolean): Promise<RunResult> {
-  const { formats } = await serverStatus(ctx);
-  const file = join(resolve(folder), "showcase.json");
-  if (!existsSync(file) || !statSync(file).isFile()) return { out: [`${folder} has no showcase.json.`], code: 2 };
-  refuseFormat(formatOf(readFileSync(file, "utf8")), formats);
-  const checked = checkFolder(folder);
-  if (typeof checked === "string") return { out: [checked], code: 2 };
-  if (!checked.ok) return { out: [`${folder}/showcase.json has mistakes; nothing was sent.`, ...mistakeLines(`${folder}/showcase.json`, checked)], code: 1 };
-  const files = folderFiles(folder);
-  let body: Uint8Array;
-  try { body = packBundle(files, "zip"); } catch (e) { return { out: [`The folder cannot be sent: ${plain(e instanceof Error ? e.message : e)}`], code: 1 }; }
-  const read = readBundle(body, "application/zip");
-  if (!read.ok) return { out: ["The folder cannot be sent:", ...read.errors.flatMap((e) => [`  ${plain(e.message)}`, `  Fix: ${plain(e.fix)}`])], code: 1 };
+async function push(ctx: Ctx, name: string, folder: string, json: boolean, ask: Ask = {}): Promise<RunResult & { held?: boolean }> {
+  const prepared = await prepare(ctx, folder);
+  if ("result" in prepared) return prepared.result;
+  const { body, files } = prepared;
   const there = await call(ctx, "GET", `/api/showcase/v1/showcases/${encodeURIComponent(name)}`);
   if (there.status === 404) await must(ctx, "POST", "/api/showcase/v1/showcases", { bytes: JSON.stringify({ name }), type: "application/json" });
   else if (!ok(there)) throw new Failed(refusal(there));
-  const put = await call(ctx, "PUT", `/api/showcase/v1/showcases/${encodeURIComponent(name)}`, { bytes: body, type: "application/zip", digest: await digestOf(files) });
+  const put = await call(ctx, "PUT", `/api/showcase/v1/showcases/${encodeURIComponent(name)}`, { bytes: body, type: "application/zip", digest: await digestOf(files), headers: askHeaders({ source: ask.source, ...(ask.expectLive === undefined ? {} : { expectLive: ask.expectLive }) }) });
   if (put.status === 422 && put.body) return { out: serverMistakes(put.body), code: 1 };
   if (!ok(put)) throw new Failed(refusal(put));
   if (json) return { out: [JSON.stringify({ name, ...put.body })], code: 0 };
   const n = Number(put.body!.workspaces);
+  if (put.body!.status === "held") return { out: [`Kept as held Version ${Number(put.body!.version) || "?"}: ${name} is held, so it was checked but not built. Run showcase unhold ${name} to apply it.`], code: 0, held: true };
   return { out: [`${put.body!.status === "unchanged" ? "Already stored, unchanged" : "Stored"}: ${name}${Number.isFinite(n) ? ` (${n} Workspace${n === 1 ? "" : "s"})` : ""}.`], code: 0 };
+}
+
+/** Checks the folder here and packs it: the bundle to send, or the sentence that ends the command. */
+async function prepare(ctx: Ctx, folder: string): Promise<{ body: Uint8Array; files: Map<string, Uint8Array> } | { result: RunResult }> {
+  const { formats } = await serverStatus(ctx);
+  const file = join(resolve(folder), "showcase.json");
+  if (!existsSync(file) || !statSync(file).isFile()) return { result: { out: [`${folder} has no showcase.json.`], code: 2 } };
+  refuseFormat(formatOf(readFileSync(file, "utf8")), formats);
+  const checked = checkFolder(folder);
+  if (typeof checked === "string") return { result: { out: [checked], code: 2 } };
+  if (!checked.ok) return { result: { out: [`${folder}/showcase.json has mistakes; nothing was sent.`, ...mistakeLines(`${folder}/showcase.json`, checked)], code: 1 } };
+  const files = folderFiles(folder);
+  let body: Uint8Array;
+  try { body = packBundle(files, "zip"); } catch (e) { return { result: { out: [`The folder cannot be sent: ${plain(e instanceof Error ? e.message : e)}`], code: 1 } }; }
+  const read = readBundle(body, "application/zip");
+  if (!read.ok) return { result: { out: ["The folder cannot be sent:", ...read.errors.flatMap((e) => [`  ${plain(e.message)}`, `  Fix: ${plain(e.fix)}`])], code: 1 } };
+  return { body, files };
 }
 
 /** The mistakes the server found in a file, in the words `check` uses. */
@@ -297,10 +346,37 @@ async function makeLink(ctx: Ctx, path: string, person: string, workspace?: stri
   return safeLink(String((a.body as { link?: unknown; url?: unknown }).link ?? (a.body as { url?: unknown }).url ?? ""), ctx.base);
 }
 
+/** Asks what an apply would do, with the folder's bundle (or the stored file when no folder is given), and tells it. Changes nothing. */
+async function dryRun(ctx: Ctx, path: string, folder: string | undefined, ask: Ask, json: boolean): Promise<RunResult> {
+  let body: { bytes: Uint8Array; type: string; digest: string; headers: Record<string, string> } | undefined;
+  if (folder) {
+    const prepared = await prepare(ctx, folder);
+    if ("result" in prepared) return prepared.result;
+    body = { bytes: prepared.body, type: "application/zip", digest: await digestOf(prepared.files), headers: askHeaders(ask) };
+  }
+  const a = await call(ctx, "POST", `${path}/apply?dryRun=1`, body ?? { bytes: "", type: "application/json", headers: askHeaders(ask) });
+  if (a.status === 422 && a.body) return { out: serverMistakes(a.body), code: 1 };
+  if (!ok(a)) throw new Failed(refusal(a));
+  if (json) return { out: [JSON.stringify(a.body)], code: 0 };
+  const r = a.body as { wouldApply?: unknown; refusals?: unknown; workspaces?: unknown; removed?: unknown; changes?: unknown; newVersion?: unknown; live?: unknown };
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 100).map(plain) : []);
+  const spaces = (Array.isArray(r.workspaces) ? r.workspaces : []) as { slug?: unknown; action?: unknown }[];
+  const count = (k: string) => spaces.filter((w) => w.action === k).length;
+  const out = ["Dry run: nothing was changed.", `Would be built: ${count("built")} new, ${count("rebuilt")} rebuilt, ${count("unchanged")} unchanged Workspaces.`];
+  for (const w of spaces.slice(0, 100)) out.push(`  ${plain(w.slug)}: ${plain(w.action)}`);
+  const removed = list(r.removed);
+  if (removed.length) out.push(`Would be taken down: ${removed.join(", ")}.`);
+  out.push(r.newVersion ? "This would be a new Version." : "The file is the live Version already.", ...list(r.changes).map((c) => `  ${c}`));
+  const refusals = list(r.refusals);
+  if (refusals.length) out.push("An apply would be refused:", ...refusals.map((x) => `  ${x}`));
+  return { out, code: r.wouldApply === false ? 1 : 0 };
+}
+
 /** Queues one job (apply, verify, reset, teardown) from the stored file and follows it to its end. */
-async function runJob(ctx: Ctx, command: string, path: string, json: boolean): Promise<RunResult> {
+async function runJob(ctx: Ctx, command: string, path: string, json: boolean, ask: Ask = {}): Promise<RunResult> {
   const route = command === "teardown" ? { method: "DELETE", path } : { method: "POST", path: `${path}/${command}` };
-  const queued = await call(ctx, route.method, route.path);
+  const hasAsk = command === "apply" && (ask.expectLive !== undefined || ask.source);
+  const queued = await call(ctx, route.method, route.path, hasAsk ? { bytes: JSON.stringify(ask), type: "application/json" } : undefined);
   if (!ok(queued)) throw new Failed(refusal(queued));
   const job = (queued.body as { job?: Record<string, unknown> }).job;
   if (!job) throw new Failed("The server did not start a job.");
@@ -316,6 +392,32 @@ function takeFlag(args: string[], flag: string): string | undefined {
   if (v === undefined || v.startsWith("--")) throw new Misuse(`${flag} needs a value.`);
   return v;
 }
+
+/** What an apply or a dry run is told beyond the name: the Version it expects to be live and where the file came from. */
+type Ask = { expectLive?: number | null; source?: GitSource };
+
+/** Reads `--expect-live` and `--source` out of the arguments (a sentence for the person when one is badly written). */
+function takeAsk(args: string[]): Ask {
+  const expect = takeFlag(args, "--expect-live");
+  const source = takeFlag(args, "--source");
+  const ask: Ask = {};
+  if (expect !== undefined) {
+    if (expect !== "none" && !/^[1-9]\d{0,8}$/.test(expect)) throw new Misuse("--expect-live is the number of a Version, or none.");
+    ask.expectLive = expect === "none" ? null : Number(expect);
+  }
+  if (source !== undefined) {
+    const m = /^([A-Za-z0-9._-]{1,100}(?:\/[A-Za-z0-9._-]{1,100}){1,3})@([0-9a-fA-F]{7,64})$/.exec(source);
+    if (!m) throw new Misuse("--source is written owner/name@commit, with the commit in hexadecimal.");
+    ask.source = { kind: "git", repository: m[1]!, commit: m[2]!.toLowerCase() };
+  }
+  return ask;
+}
+
+/** The same two facts as request headers (the body of an upload or a dry run is the bundle). */
+const askHeaders = (ask: Ask): Record<string, string> => ({
+  ...(ask.expectLive === undefined ? {} : { "x-showcase-expect-live": ask.expectLive === null ? "none" : String(ask.expectLive) }),
+  ...(ask.source ? { "x-showcase-source": JSON.stringify(ask.source) } : {}),
+});
 
 type Given = { json: boolean; keyFile: string | undefined; server: string | undefined };
 
@@ -495,46 +597,206 @@ async function doctor(folder: string | undefined, given: Given, deps: RemoteDeps
   return { out, code: bad ? 1 : 0 };
 }
 
-/** Runs one remote command with its arguments (without `node` and the script). */
+
+/** The line of decision 17 for the live Version of a list (or nothing when there is none), as lines of `status` and `list`. */
+function versionLines(got: { rows: VersionRow[] } | undefined): string[] {
+  if (!got) return [];
+  const { live, newest } = liveAndNewest(got.rows);
+  return live ? [versionLine(live, newest)] : [];
+}
+
+/** The Versions of one Showcase, newest first (a wrong row is left out). */
+async function versionsOf(ctx: Ctx, path: string): Promise<{ rows: VersionRow[]; body: Record<string, unknown> }> {
+  const body = await must(ctx, "GET", `${path}/versions`);
+  return { rows: readVersions(body), body };
+}
+
+/** `showcase versions <name>`: one line per Version, with where it came from (decision 17). */
+async function versionsCommand(ctx: Ctx, path: string, json: boolean): Promise<RunResult> {
+  const { rows, body } = await versionsOf(ctx, path);
+  if (json) return { out: [JSON.stringify(body)], code: 0 };
+  if (!rows.length) return { out: ["No Version yet. The first apply makes one."], code: 0 };
+  const { newest } = liveAndNewest(rows);
+  return { out: rows.map((r) => `${r.seq}  ${r.state}${r.pinned ? " (pinned)" : ""}${r.bundleKept ? "" : " (file no longer kept)"}  ${versionLine(r, r.state === "live" ? newest : undefined)}`), code: 0 };
+}
+
+/** The plan one side of `diff` stands for: a Version's stored plan, or a folder's plan made here (offline, nothing of the folder runs). */
+async function planOfSide(ctx: Ctx, path: string, side: DiffSide, rows: VersionRow[]): Promise<{ label: string; plan: import("./plan.js").ShowcasePlan }> {
+  if (side.kind === "folder") {
+    const checked = checkFolder(side.folder);
+    if (typeof checked === "string") throw new Misuse(checked);
+    if (!checked.ok || !checked.expanded) throw new Failed(`${plain(side.folder)} has mistakes, so it cannot be compared yet. Run showcase check first.`);
+    return { label: `the folder ${plain(side.folder)}`, plan: plan(checked.expanded) };
+  }
+  const seq = sideSeq(side, rows);
+  if ("message" in seq) throw new Failed(seq.message);
+  const got = await must(ctx, "GET", `${path}/versions/${seq.seq}`);
+  const p = asPlan((got.version as { plan?: unknown } | undefined)?.plan);
+  if (!p) throw new Failed(`The server's plan of Version ${seq.seq} is not one this client reads. Update the client: npm install -g @ziffr/showcase@latest`);
+  return { label: `Version ${seq.seq}`, plan: p };
+}
+
+/** `showcase diff <name> <a> <b>`: what two Versions (or a Version and a folder) build differently, from their plans; no bundle is needed. */
+async function diffCommand(ctx: Ctx, path: string, a: string, b: string, json: boolean): Promise<RunResult> {
+  const sides = [diffSide(a), diffSide(b)] as const;
+  const rows = sides.some((x) => x.kind !== "folder") ? (await versionsOf(ctx, path)).rows : [];
+  const left = await planOfSide(ctx, path, sides[0], rows);
+  const right = await planOfSide(ctx, path, sides[1], rows);
+  const lines = diffPlans(left.plan, right.plan).map((l) => clean(l, 400));
+  if (json) return { out: [JSON.stringify({ from: left.label, to: right.label, changes: lines })], code: 0 };
+  return { out: [`${left.label} compared with ${right.label}:`, ...lines], code: 0 };
+}
+
+/** `showcase apply-from-git <name> <folder>` (spec 0102 decisions 7, 9, 10 and 21): the apply of a CI job on the main branch as one command. The file is
+ * data: nothing in the folder runs. The live Version's commit must be an ancestor of this checkout's HEAD, or the run is refused in words. */
+async function applyFromGit(ctx: Ctx, name: string, folder: string, source: GitSource, dry: boolean, json: boolean): Promise<RunResult> {
+  const path = `/api/showcase/v1/showcases/${encodeURIComponent(name)}`;
+  const { rows } = await versionsOf(ctx, path);
+  const decision = await ancestryRule(rows, source.repository, async (commit) => (ctx.deps.gitIsAncestor ? await ctx.deps.gitIsAncestor(commit) : "unknown"));
+  if (!decision.go) return { out: [decision.message], code: 1 };
+  const ask: Ask = { expectLive: decision.expectLive, source };
+  const out = decision.note ? [decision.note] : [];
+  if (dry) {
+    const r = await dryRun(ctx, path, folder, ask, json);
+    return { out: json ? r.out : [...out, ...r.out], code: r.code };
+  }
+  const pushed = await push(ctx, name, folder, false, ask);
+  if (pushed.code !== 0) return { out: [...out, ...pushed.out], code: pushed.code };
+  if (pushed.held) return { out: [...out, ...pushed.out], code: 0 };
+  for (const line of [...out, ...pushed.out]) ctx.deps.progress(line);
+  const applied = await runJob(ctx, "apply", path, false, ask);
+  if (applied.code !== 0) return { out: [...out, ...applied.out], code: applied.code };
+  const read = await runJob(ctx, "verify", path, false);
+  const after = liveAndNewest((await versionsOf(ctx, path)).rows);
+  const done = after.live ? `Version ${after.live.seq} is live: ${versionLine(after.live, after.newest)}.` : "Applied.";
+  if (json) return { out: [JSON.stringify({ name, version: after.live?.seq ?? null, verified: read.code === 0 })], code: read.code };
+  return { out: [...out, ...applied.out, ...read.out, ...(read.code === 0 ? [done] : [])], code: read.code };
+}
+
+/** Takes the five `--source-*` flags out of the arguments. */
+function takeSourceFlags(args: string[]): SourceFlags {
+  const f: SourceFlags = {};
+  for (const k of ["repository", "commit", "ref", "run", "actor"] as const) {
+    const v = takeFlag(args, `--source-${k}`);
+    if (v !== undefined) f[k] = v;
+  }
+  return f;
+}
+
+/** Runs one remote command with its arguments (without `node` and the script). `--format github` turns the result into annotations and summary lines. */
 export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunResult> {
+  const args = [...argv];
+  let github = false;
+  try { github = takeFlag(args, "--format") === "github"; } catch { return { out: ["--format takes github."], code: 2 }; }
+  if (args.includes("--format")) return { out: ["--format takes github."], code: 2 };
+  // In github mode the progress lines go through the same escaping as the result: one can name the live Version's repository, which the server sent.
+  const safe: RemoteDeps = github ? { ...deps, progress: (line) => { for (const l of githubOutput([line], 0)) deps.progress(l); } } : deps;
+  const r = await runRemoteInner(args, safe);
+  return github ? { out: githubOutput(r.out, r.code), code: r.code } : r;
+}
+
+/** `status [<name>]`: the Partner, the quota, the formats, and the line of decision 17 for the named Showcase. */
+async function statusCommand(ctx: Ctx, path: string, name: string | undefined, json: boolean): Promise<RunResult> {
+  const { s } = await serverStatus(ctx);
+  if (json) return { out: [JSON.stringify(s)], code: 0 };
+  const p = s.partner as { name?: unknown; slug?: unknown } | undefined;
+  const mine = name ? versionLines(await versionsOf(ctx, path).catch(() => undefined)) : [];
+  return { out: [`Showcase Partner: ${plain(p?.name)} (${plain(p?.slug)})`, quotaLine(s.quota) ?? "", `The server builds: ${(Array.isArray(s.formats) ? s.formats : []).map(plain).join(", ")} (Runner version ${Number(s.runnerVersion) || "unknown"}).`, ...mine].filter(Boolean), code: 0 };
+}
+
+/** `list`: each Showcase, and under the first twenty the line of decision 17 (a Showcase whose Versions cannot be read simply has none). */
+async function listCommand(ctx: Ctx, json: boolean): Promise<RunResult> {
+  const l = await must(ctx, "GET", "/api/showcase/v1/showcases");
+  if (json) return { out: [JSON.stringify(l)], code: 0 };
+  const rows = (Array.isArray(l.showcases) ? l.showcases : []) as { name?: unknown; state?: unknown; expiresAt?: unknown; warning?: unknown; attention?: unknown }[];
+  const out: string[] = [];
+  let asked = 0;
+  for (const r of rows) {
+    out.push(`${plain(r.name)}  ${plain(r.state)}  ends ${plain(r.expiresAt).slice(0, 10)}${r.attention ? `  NEEDS ATTENTION: ${plain(r.attention)}` : ""}${r.warning ? `  ${plain(r.warning)}` : ""}`);
+    if (asked++ < 20 && NAME.test(String(r.name))) out.push(...versionLines(await versionsOf(ctx, `/api/showcase/v1/showcases/${encodeURIComponent(String(r.name))}`).catch(() => undefined)).map((x) => `  ${x}`));
+  }
+  if (!rows.length) out.push("No Showcases yet. Make one with showcase push <name> <folder>.");
+  return { out: [...out, quotaLine(l.quota) ?? ""].filter(Boolean), code: 0 };
+}
+
+async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResult> {
   const args = [...argv];
   try {
     const json = args.includes("--json");
-    const rest = args.filter((a) => a !== "--json");
+    const rest = args.filter((a) => a !== "--json" && a !== "--oidc");
+    const partnerFlag = takeFlag(rest, "--partner");
     const keyFile = takeFlag(rest, "--key-file");
     const server = takeFlag(rest, "--server");
+    const sourceFlags = takeSourceFlags(rest);
+    const ask = takeAsk(rest);
+    // A CI job with no key of its own uses the job's identity token (decision 26): the key lasts 15 minutes and is never stored.
+    const noKey = !keyFile && !deps.env.ZIFFR_SHOWCASE_KEY && !deps.env.ZIFFR_SHOWCASE_KEY_FILE;
+    const oidc = args.includes("--oidc") || (rest[0] === "apply-from-git" && noKey && !!deps.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+    const partner = partnerFlag ?? (oidc ? deps.env.ZIFFR_SHOWCASE_PARTNER : undefined);
+    const dry = rest.includes("--dry-run");
+    if (dry) rest.splice(rest.indexOf("--dry-run"), 1);
+    const fromGit = rest[0] === "apply-from-git";
+    const sourceGiven = Object.keys(sourceFlags).length > 0;
+    if ((dry || ask.expectLive !== undefined || ask.source || sourceGiven) && rest[0] !== "apply" && !(fromGit && !ask.source && ask.expectLive === undefined)) return { out: ["--dry-run, --expect-live, --source and --source-* belong to showcase apply; apply-from-git takes --dry-run and --source-*."], code: 2 };
+    if (ask.source && sourceGiven) return { out: ["Give --source or the --source-* flags, not both."], code: 2 };
+    if (rest[0] === "apply" && sourceGiven) {
+      const made = readSource({}, sourceFlags);
+      if (!made.ok) return { out: [made.message], code: 2 };
+      ask.source = made.source;
+    }
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
-    const needsName = command !== "status" && command !== "list";
-    const wanted = command === "push" || command === "extend" || command === "link" ? 1 : 0;
+    const needsName = command !== "status" && command !== "list" && command !== "login";
+    const optionalName = command === "status";
+    const wanted = command === "diff" ? 2 : ["push", "extend", "link", "rollback", "pin", "apply-from-git"].includes(command) ? 1 : 0;
     const extras = [extra, ...more].filter((x) => x !== undefined).length;
-    if ((needsName && !name) || (!needsName && name) || (command === "apply" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
-    if (needsName && !NAME.test(name!)) return { out: ["A Showcase's name is lower-case letters, digits and hyphens, starting with a letter."], code: 2 };
+    if ((needsName && !name) || (!needsName && !optionalName && name) || (command === "apply" || command === "unpin" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
+    if ((needsName || (optionalName && name)) && !NAME.test(name!)) return { out: ["A Showcase's name is lower-case letters, digits and hyphens, starting with a letter."], code: 2 };
     const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
-    const ctx: Ctx = { base, key: await readKey(keyFile, deps), deps };
+    if (oidc && (!needsName || keyFile)) return { out: ["--oidc needs the name of one Showcase and no key file."], code: 2 };
+    if (fromGit) {
+      // The pipeline's own facts first, so a missing one is said before any key is asked for or any token is exchanged.
+      const source = readSource(deps.env, sourceFlags);
+      if (!source.ok) return { out: [source.message], code: 2 };
+      const folder = extra!;
+      if (!existsSync(join(resolve(folder), "showcase.json"))) return { out: [`${plain(folder)} has no showcase.json.`], code: 2 };
+      const key = oidc ? await oidcKey(base, name!, partner, deps) : await readKey(keyFile, deps);
+      return await applyFromGit({ base, key, deps }, name!, folder, source.source, dry, json);
+    }
+    const ctx: Ctx = { base, key: oidc ? await oidcKey(base, name!, partner, deps) : await readKey(keyFile, deps), deps };
     const path = `/api/showcase/v1/showcases/${encodeURIComponent(name ?? "")}`;
+    if (dry) return await dryRun(ctx, path, extra, ask, json);
     switch (command) {
-      case "status": {
-        const { s } = await serverStatus(ctx);
-        if (json) return { out: [JSON.stringify(s)], code: 0 };
-        const p = s.partner as { name?: unknown; slug?: unknown } | undefined;
-        return { out: [`Showcase Partner: ${plain(p?.name)} (${plain(p?.slug)})`, quotaLine(s.quota) ?? "", `The server builds: ${(Array.isArray(s.formats) ? s.formats : []).map(plain).join(", ")} (Runner version ${Number(s.runnerVersion) || "unknown"}).`].filter(Boolean), code: 0 };
-      }
-      case "list": {
-        const l = await must(ctx, "GET", "/api/showcase/v1/showcases");
-        if (json) return { out: [JSON.stringify(l)], code: 0 };
-        const rows = (Array.isArray(l.showcases) ? l.showcases : []) as { name?: unknown; state?: unknown; expiresAt?: unknown; warning?: unknown; attention?: unknown }[];
-        const out = rows.length ? rows.map((r) => `${plain(r.name)}  ${plain(r.state)}  ends ${plain(r.expiresAt).slice(0, 10)}${r.attention ? `  NEEDS ATTENTION: ${plain(r.attention)}` : ""}${r.warning ? `  ${plain(r.warning)}` : ""}`) : ["No Showcases yet. Make one with showcase push <name> <folder>."];
-        return { out: [...out, quotaLine(l.quota) ?? ""].filter(Boolean), code: 0 };
-      }
+      case "status": return await statusCommand(ctx, path, name, json);
+      case "list": return await listCommand(ctx, json);
+      case "versions": return await versionsCommand(ctx, path, json);
+      case "diff": return await diffCommand(ctx, path, extra!, more[0]!, json);
       case "push": return await push(ctx, name!, extra!, json);
+      case "rollback": case "pin": case "unpin": case "hold": case "unhold": {
+        if (extra !== undefined && !/^[1-9]\d{0,8}$/.test(extra)) return { out: ["The Version is its number, as showcase versions lists it."], code: 2 };
+        const done = await must(ctx, "POST", `${path}/${command}`, extra === undefined ? undefined : { bytes: JSON.stringify({ version: Number(extra) }), type: "application/json" });
+        if (command === "rollback") return await follow(ctx, done.job as Record<string, unknown>, json);
+        if (json) return { out: [JSON.stringify(done)], code: 0 };
+        const pins = (Array.isArray(done.pinned) ? done.pinned : []).map(Number).filter(Number.isInteger);
+        const line = `${name} is ${done.held === true ? "held" : "not held"}${pins.length ? `; pinned: Version ${pins.join(", ")}` : ""}.`;
+        if (!done.job) return { out: [line], code: 0 };
+        deps.progress(line);
+        return await follow(ctx, done.job as Record<string, unknown>, json);
+      }
       case "extend": {
         const days = Number(extra);
         if (!Number.isInteger(days) || days < 1 || days > 60) return { out: ["The days are a whole number from 1 to 60."], code: 2 };
         const r = await must(ctx, "PATCH", path, { bytes: JSON.stringify({ extendDays: days }), type: "application/json" });
         const s = r.showcase as { expiresAt?: unknown } | undefined;
         return { out: json ? [JSON.stringify(r)] : [`${name} now ends on ${plain(s?.expiresAt).slice(0, 10)}.`], code: 0 };
+      }
+      case "login": {
+        // The server answers {url, expiresAt}; the token is in the address after the # sign, so it is printed once and never logged.
+        const r = await must(ctx, "POST", "/api/showcase/v1/login");
+        const link = safeLink(String(r.url ?? ""), ctx.base);
+        if (!link) throw new Failed("The server did not send a link.");
+        return { out: json ? [JSON.stringify({ link, expiresAt: typeof r.expiresAt === "string" ? plain(r.expiresAt) : undefined })] : ["One-time sign-in link for your Partner screen. It works once and for ten minutes; do not share it:", link, "Open it, then press Sign in; the screen stays open for eight hours."], code: 0 };
       }
       case "link": {
         if (!/^[a-z][a-z0-9-]{0,39}$/.test(extra!)) return { out: ["A made-up person is named in lower-case letters, digits and hyphens, as in the Showcase File."], code: 2 };
@@ -545,11 +807,11 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
       default: {
         // apply, verify, reset, teardown: each queues a job from the stored file and follows it.
         if (command === "apply" && extra) {
-          const pushed = await push(ctx, name!, extra, false);
+          const pushed = await push(ctx, name!, extra, false, ask);
           if (pushed.code !== 0) return pushed;
           if (!json) for (const line of pushed.out) deps.progress(line);
         }
-        return await runJob(ctx, command, path, json);
+        return await runJob(ctx, command, path, json, ask);
       }
     }
   } catch (e) {

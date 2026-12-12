@@ -27,6 +27,8 @@ export type Metric = {
   aggregation: "sum" | "average" | "last" | "none";
   target_min: number | null;
   target_max: number | null;
+  /** Its Allowed range: the status always, the numbers only with scope metrics:read; absent while the range is not available. */
+  allowed_range?: { status: "none" | "set"; min?: number | null; max?: number | null };
   /** How its Attainment is computed: by ratio or by distance to the target; null follows the workspace's default. */
   attainment_method: "ratio" | "distance" | null;
   /** Ask for a note: when Ziffr asks whoever sent only a number what is behind it; null for a Derived Metric. */
@@ -165,6 +167,9 @@ export type NewMetric = {
   aggregation?: Metric["aggregation"];
   target_min?: number | null;
   target_max?: number | null;
+  /** The lowest and highest value it can hold (Allowed range); null for none. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   attainment_method?: Metric["attainment_method"];
   /** When Ziffr asks for a note after only a number came in; left out, always. */
   ask_for_note?: AskForNote;
@@ -204,6 +209,9 @@ export type MetricPatch = {
   polarity?: "higher" | "lower" | "target";
   target_min?: number | null;
   target_max?: number | null;
+  /** The lowest and highest value it can hold (Allowed range); null for none. Only the Metric's owner. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   attainment_method?: "ratio" | "distance" | null;
   /** When Ziffr asks for a note after only a number came in; not for a Derived Metric. */
   ask_for_note?: AskForNote;
@@ -338,8 +346,8 @@ export type Workspace = {
   reached_by: ("email" | "slack" | "teams" | "telegram")[];
 };
 
-/** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, not its name). */
-export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" };
+/** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, or "other_name" when one of its Other Names did, not its name). */
+export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" | "other_name" };
 
 /** One duty in a Schedule: a value to submit, an Approval waiting, or a Task or Question assigned to the person. */
 export type ScheduleEntry = {

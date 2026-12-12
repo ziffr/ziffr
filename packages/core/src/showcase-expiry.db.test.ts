@@ -149,13 +149,24 @@ describe("a Showcase past its expiry", () => {
 
   it("every table that holds a Showcase's or a Partner's rows is known to the expiry (a new one must be decided here)", async () => {
     const { data } = await db().rpc("showcase_tables_with_owner_columns");
-    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_partner_links", "showcase_partner_sessions", "showcase_bundles", "showcase_versions", "showcase_version_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "workspaces", "organisations"]);
+    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_partner_links", "showcase_partner_sessions", "showcase_bundles", "showcase_versions", "showcase_version_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "showcase_trusts", "showcase_oidc_tokens", "workspaces", "organisations"]);
     const found = ((data ?? []) as { table_name: string }[]).map((r) => r.table_name);
     expect(found.filter((t) => !known.has(t))).toEqual([]);
   });
 });
 
 describe("the nightly reset", () => {
+  it("does not build a file that was stored but never applied while the Showcase is held", async () => {
+    await built("heldnight");
+    await onlyThis("heldnight");
+    const id = (await row("heldnight"))!.id as string;
+    await db().from("showcases").update({ held: true }).eq("id", id);
+    // A file stored behind the live Version's back (the bypass a failed unhold used to leave): its digest is not the live one.
+    await db().from("showcase_bundles").update({ digest: "f".repeat(64) }).eq("showcase_uuid", id);
+    expect((await showcaseScheduleTick()).reset).toBe(0);
+    expect((await jobsOf(id)).filter((j) => j.kind === "reset")).toHaveLength(0);
+    await expect(queueShowcaseJob(A(), "heldnight", "reset")).rejects.toThrow(/held/);
+  }, 120_000);
   it("queues one reset of a ready Showcase, once a day, and keeps its report", async () => {
     await built("night");
     await onlyThis("night");

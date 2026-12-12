@@ -53,12 +53,17 @@ export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built
 /** What `apply` did, and what the file asks for that is not built yet. */
 export type ApplyReport = { showcase: string; organisationId: string; workspaces: ShowcaseWorkspaceReport[]; offers: number; todo: string[]; verified?: VerifyReport };
 
+/** Refuses an id that is not one a Showcase's mark allows. */
+function assertShowcaseId(showcase: unknown): void {
+  if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("A Showcase's id is lower-case letters, digits and hyphens, starting with a letter, at most 40 long.");
+}
+
 /** Who may run, and that the Installation has Showcases on, and that the id is one the mark allows. */
 async function allowed(actor: InstallationActor, showcase: string): Promise<void> {
   // The service's own Runner person (showcase-runner-actor.ts) is an object only the job code can make; no one signs in as it.
   if (!isShowcaseRunnerActor(actor)) await assertInstallationAdmin(actor);
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
-  if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("A Showcase's id is lower-case letters, digits and hyphens, starting with a letter, at most 40 long.");
+  assertShowcaseId(showcase);
 }
 
 /** Reads the live Showcase back and compares it with the file, item by item (spec 0098, Showcase verify); changes nothing.
@@ -443,6 +448,22 @@ export async function applyWorkspace(actor: InstallationActor, showcase: string,
     if (made) await removeWorkspace(made, showcase).catch((u) => console.error("A half-made Showcase Workspace could not be deleted:", (u as Error).message));
     throw e;
   }
+}
+
+/** What an apply of the file would do to what stands, without doing it (spec 0102 decision 21, the plan-only pass): per Workspace
+ * `built`, `rebuilt` or `unchanged`, by the very comparison `applyWorkspace` makes, and the Workspaces the file no longer lists.
+ * Reads only: it compiles the file and looks at the stored Workspaces' digests, writes nothing. No Installation Admin is asked for,
+ * because it changes nothing; the caller has already passed the Partner's gate for this Showcase. */
+export async function planShowcaseBuild(showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<{ workspaces: ShowcaseWorkspaceReport[]; removed: string[] }> {
+  assertShowcaseId(showcase);
+  const stored = await storedWorkspaces(showcase);
+  const workspaces = file.workspaces.map((_, i): ShowcaseWorkspaceReport => {
+    const { c, digest } = compileOne(file, i, ctx);
+    const had = stored.get(c.slug);
+    return { slug: c.slug, id: had?.id ?? "", action: had && had.ready && had.digest === digest ? "unchanged" : had ? "rebuilt" : "built" };
+  });
+  const listed = new Set(workspaces.map((w) => w.slug));
+  return { workspaces, removed: [...stored.keys()].filter((slug) => !listed.has(slug)) };
 }
 
 /** The last step of a build: Workspaces the file no longer lists go, then Accepts Offers, the Offers, the offered widgets and the

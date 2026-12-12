@@ -501,7 +501,7 @@ export async function valueOutlook(metricId: number, submitterId: string, entere
 }
 
 /** How a new value goes through its Metric's Workflow (onValue). */
-type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string; /** Do not wait for the Due Date of a running total. */ finish?: boolean };
+type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string; /** Do not wait for the Due Date of a running total. */ finish?: boolean; /** The person who just approved the value outside the Allowed range: their yes counts for the first Approval step too, if they may decide it (#2618, one decision). */ rangeApprovedBy?: string };
 
 /** A value came in (or was corrected): check it, then ask for Approval or publish. Returns what happened, in words.
  * An Unusual Value waits for the Approvers; with an Approve step for every value, every value does. An Import
@@ -664,6 +664,33 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     // Queued after the state is set, so a send can never see the value as published.
     if (reasons.length) await queueWebhookEvent(ctx.ws, "value.unusual", { type: "workflow" }, { metricId, period });
     return ["nobody else can approve it: its submitter checks it"];
+  }
+  // The range yes is bound to the VALUE it was given for: counted only while the latest recording of the period is the one
+  // that approval was recorded on (outside_approved_recording_id); a newer value, Correction or Undo asks the Approvers as usual.
+  const sameValue = async () => {
+    const { data: st, error } = await db().from("period_states").select("outside_approved_recording_id, outside_approved_by").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+    const { data: rec, error: e2 } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
+    if (error || e2 || !st?.outside_approved_recording_id || !rec?.[0]) return false;
+    return Number(rec[0].id) === Number(st.outside_approved_recording_id) && st.outside_approved_by === opts.rangeApprovedBy;
+  };
+  // Only when the Workflow approves EVERY value and holds none for Unusual-Value reasons: the range task names the range alone, so a
+  // yes on it never covers reasons its approver was not shown (spec 0107); with reasons the Approvers are asked as usual.
+  if (every && !reasons.length && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy && (await sameValue())) {
+    // ONE decision (#2618): the person who approved the value outside the range is the first Approver this Workflow would ask
+    // (approversFor already leaves out the submitter and whoever entered it, and takes only named Approvers or the Owners who see
+    // the Metric), so their yes counts for that step and they are not asked twice. Never anyone else: a range approver who may not
+    // decide the Workflow step is not in `approvers`, and the Workflow asks as it would for any value.
+    const by = opts.rangeApprovedBy;
+    await recordAudit(ctx.ws, by, { kind: "approval.given", object: { type: "metric", id: metricId, name: ctx.m.name }, details: { period, step: 1, entered_by: value.entered_by ?? null, with_range: true } });
+    if (approvers.length === 1) {
+      const counted = await publish(ctx, undos);
+      return counted ? [`approved once for the range and the Workflow; ${counted}`] : null;
+    }
+    const next = await askApproval(ctx, approvers[1],
+      (round) => requestApproval(ctx, approvers[1], submitterId, reasons, Number(value.value), opts.withheld, { ...round, row: { earlier_approvers: [by] } }),
+      async (actionId) => Boolean(await write({ state: "approval", approval_step: 1, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
+    if (!next.holder) return withdraw(next.actionId);
+    return [`approved once for the range and the Workflow, approval asked from ${next.holder}`];
   }
   if ((reasons.length || every) && approvers.length) {
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
@@ -831,7 +858,7 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   await recordAudit(ws, by, { kind: "self_check.corrected", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start, action_id: actionId } });
   // The corrected value meets the Allowed range like a new one: outside it, the period waits for that Approval, not the Self-check.
   if (heldFirst) await judgeCorrected(ws, a.metric_id, a.period_start, by, heldFirst);
-  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: null });
+  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: null, rejected: false });
   return (await onValue(a.metric_id, a.period_start, by, { selfChecked: was.id, finish: true })).join("; ");
 }
 
@@ -1051,7 +1078,7 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
     // The Workflow could not take the value on (an error, or it wrote nothing): the range hold and its task come back, so the
     // period never waits with nobody asked.
     let failed: unknown = null;
-    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, {}); } catch (e) { failed = e; }
+    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, { rangeApprovedBy: by }); } catch (e) { failed = e; }
     if (value) await restoreHold(ws, a.metric_id, a.period_start, sender, value.entered_by, Number(value.value)).catch((e) => console.error("The range hold could not be restored:", e instanceof Error ? e.message : e));
     if (failed) throw new Error("The approval was given, but the value could not be passed on to the Workflow. It waits for approval again.", { cause: failed });
   }
@@ -1110,7 +1137,8 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   return `Approved; ${published}.`;
 }
 
-/** Sends the value back to the submitter with what to check; the value stays, marked as not approved. */
+/** Sends the value back to the submitter with what to check; the value stays, marked as not approved and, like one the allowed
+ * range rejected, left out of every number (period_states.rejected, set in the same write as the state) until a new value comes. */
 export async function sendBack(ws: string, actionId: number, by: string, comment: string, source: ChangeSource = FROM_APP, batch?: SentBackBatch) {
   // The one rule for every route (screen, API, MCP, Thread reply from Slack or email): a note is required, at most 1000 characters.
   comment = String(comment ?? "").trim().slice(0, 1000);
@@ -1125,7 +1153,7 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   // Decided first, in one conditional update, so two presses at once send it back once.
   if (!(await changeActionState(ws, actionId, { to: "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: `Sent back: ${comment}` }]);
-  await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: sentBackNote(by, comment) });
+  await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: sentBackNote(by, comment), rejected: true });
   // The period only: the comment is a message and stays in the Thread.
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, name").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle()).data);
   await recordAudit(ws, by, { kind: "approval.sent_back", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start } });

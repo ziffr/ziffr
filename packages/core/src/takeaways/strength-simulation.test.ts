@@ -16,6 +16,8 @@ const SIZES = [12, 24, 36, 60];
 const LIMIT = (family: string, n: number): number | null => {
   if (family === "white" || family === "ar0.5") return 0.08;
   if (family === "ar0.8") return n >= 24 ? 0.08 : 0.09;
+  // Unrelated pairs that share only a trend: both are compared by change once each trend is beyond chance (basis.ts, issue 2608); about 5 % are given a word, 20 % to 30 % were.
+  if (family === "trend only" || family === "trend plus ar0.5") return 0.08;
   if (family === "ar0.95" || family === "walk") return 0.1;
   // Yearly seasons: with one cycle (12 months) or three, two series with the same season cannot be told apart from one that is shared.
   return n === 24 ? 0.1 : null;

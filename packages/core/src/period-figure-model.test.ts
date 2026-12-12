@@ -1,7 +1,7 @@
 // The reference model of Period Figures and its generator (spec 0110 "How we prove it", ticket H1): the oracle is
 // checked on its own, without a database, so that when a database run differs, the model is known to be right.
 import { describe, expect, it } from "vitest";
-import { AGGREGATIONS, aggregate, figureOfFolds, fold, generateOps, PeriodModel, seeded, SKIPPED_FINDINGS, skippedFinding } from "./test/period-figure-harness";
+import { AGGREGATIONS, aggregate, figureOfFolds, fold, generateOps, PeriodModel, seeded, shrinkOps, type Op } from "./test/period-figure-harness";
 
 describe("the reference model", () => {
   it("makes each aggregation from the live values, oldest first", () => {
@@ -71,17 +71,15 @@ describe("the model of a period under each Submission Rule", () => {
   });
 });
 
-describe("the steps left out on purpose", () => {
-  it("lists the sealed no-change Undo with its issue, and skips exactly that step", () => {
-    expect(SKIPPED_FINDINGS.map((f) => [f.name, f.issue])).toEqual([["sealed-no-change-undo", "#2724"]]);
-    const m = new PeriodModel("add");
-    m.apply({ kind: "submit", value: 5 });
-    m.apply({ kind: "submit", value: 0 });
-    expect(skippedFinding(m, { kind: "undo" }, true)).toBe("sealed-no-change-undo");
-    expect(skippedFinding(m, { kind: "undo" }, false)).toBeNull();
-    expect(skippedFinding(m, { kind: "submit", value: 1 }, true)).toBeNull();
-    const changed = new PeriodModel("add");
-    changed.apply({ kind: "submit", value: 5 });
-    expect(skippedFinding(changed, { kind: "undo" }, true)).toBeNull();
+describe("the shrinking of a failing sequence (the soak's)", () => {
+  it("keeps only the steps the failure needs", async () => {
+    const ops: Op[] = [{ kind: "submit", value: 1 }, { kind: "undo" }, { kind: "submit", value: 2 }, { kind: "lock" }, { kind: "restart" }, { kind: "submit", value: 3 }];
+    // "Fails" when a Lock comes after a submit of 2.
+    const fails = async (rest: readonly Op[]) => { const at = rest.findIndex((o) => o.kind === "submit" && o.value === 2); return at >= 0 && rest.slice(at).some((o) => o.kind === "lock"); };
+    expect(await shrinkOps(ops, fails)).toEqual([{ kind: "submit", value: 2 }, { kind: "lock" }]);
+  });
+  it("makes longer sequences when asked, and the same ones as before when not", () => {
+    expect(generateOps(7, { min: 30, max: 40 }).ops.length).toBeGreaterThanOrEqual(30);
+    expect(generateOps(7).ops.length).toBeLessThanOrEqual(14);
   });
 });
