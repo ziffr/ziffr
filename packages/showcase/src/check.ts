@@ -329,8 +329,7 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
         });
       };
       rows("targets");
-      rows("projections");
-      if (typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax) add(k, `${at}.allowedMin`, { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." });
+      rows("projections"); rangeProblem(m)?.forEach(([f, pr]) => add(k, `${at}${f}`, pr));
       for (const [field, max, length] of [["tags", LIMITS.tags, LIMITS.tagLength], ["otherNames", LIMITS.otherNames, LIMITS.otherNameLength]] as const) {
         const seen = new Set<string>();
         strings(m[field]).slice(0, max).forEach((t, j) => {
@@ -554,6 +553,12 @@ function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknow
   const calculatedIn = (ws: string, id: string): boolean => list(workspaces.find((x) => x.slug === ws)?.metrics, LIMITS.metricsPerWorkspace).some((m) => m.id === id && isCalculatedOverOffered({ key: str(m.key), formula: str(m.formula) }));
   const periodOfIn = (ws: string, id: string): string | undefined => { const m = list(workspaces.find((x) => x.slug === ws)?.metrics, LIMITS.metricsPerWorkspace).find((x) => x.id === id); return m === undefined ? undefined : m.key !== undefined ? undefined : str(m.period) ?? "month"; };
   return { calcAllowedTo, calculatedIn, periodOfIn };
+}
+
+/** The mistake of an allowed range whose lowest end is above the highest (spec 0107); the size and the type are the schema's. */
+function rangeProblem(m: Record<string, unknown>): [string, Omit<Mistake, "path">][] | undefined {
+  return typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax
+    ? [[".allowedMin", { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." }]] : undefined;
 }
 
 /** The ids of the Metrics that are calculated from offered numbers. */
