@@ -18,6 +18,8 @@ export async function slackCommandFixture(names: string[], of: number[], cleanup
     cleanups.push(async () => { await db().from("workspaces").delete().eq("id", wid); });
     ids.push(wid);
   }
+  // Each Workspace of a hosted Organisation switches Slack on for itself (spec 0112): only those are offered by /workspace.
+  await db().from("workspaces").update({ slack_used_at: new Date().toISOString() }).in("id", ids).throwOnError();
   const team = id("T");
   await db().from("slack_installations").insert({ workspace_id: first.id, team_id: team, team_name: "Acme", app_id: "A0TEST1", bot_user_id: "UBOT123", bot_token: "x".repeat(30) }).throwOnError();
   cleanups.push(async () => { await db().from("slack_installations").delete().eq("workspace_id", first.id); });
