@@ -10,7 +10,7 @@ Ziffr tells people things about their numbers: that two Metrics move together, t
 
 ## Every night
 
-Two runs, each with a new random seed that is printed, so a failure can be run again.
+Three runs, each with a new random seed that is printed, so a failure can be run again.
 
 1. **The numbers run** (`numbers.yml`): the references at full strength, and mutation testing of every calculation module.
 2. **The Methods run** (`methods-nightly.yml`), which asks the questions the references cannot: is the Method right when the data is not what it was made for?
@@ -19,6 +19,7 @@ Two runs, each with a new random seed that is printed, so a failure can be run a
    - **R.** Fixed monthly series are given to R (`cor.test`, `ppcor::pcor.test`, `forecast::ets`) and to Ziffr. The correlations must agree to nine decimals; the forecasts, whose start values differ by design, within half of R's typical miss.
    - **The demo's story.** The demo Workspace's three years of history have relations planted on purpose. Each must be found, with the right direction and at least a "moderate" word; pairs that were not planted must rarely get a word; forecasts must stay inside their bounds; and the figure a sentence prints is worked out again by plain arithmetic.
    - **The allowed range.** A Metric may have an allowed range, the lowest and highest value it can hold. A forecast, a What-if and a usual range are never cut or moved because of it; they only say, in a plain note, that a number lies outside it. On made-up series, with and without a range, the night checks that a Metric with no range gives output byte for byte as before, that a range no recorded value touches changes nothing, that any range changes only the notes, and that a forecast (or an end of its range) outside the range carries the note, one inside never does, and the note names the end as printed.
+3. **The Period Figure soak** (`soak-nightly.yml`, spec 0110 ticket H4): a model of a period's figure (`packages/core/src/test/period-figure-harness.ts`) is run against the real database through the core, with the secrets key set as in CI. It makes thousands of random sequences of 20 to 60 steps (values, Undo, Lock, restarts, decisions on Corrections) in up to 12 minutes, and after every step the stored figure must equal the model's. The seed comes from the date and is printed in the job summary. A failure prints the seed of the failing sequence and the shortest sequence that still differs, and opens an issue; replay it with `SOAK_SEED=<seed> SOAK_RUNS=1 pnpm --filter @ziffr/core test:soak` (needs `supabase start`), or with the seed as input of the workflow. `SOAK_RUNS`, `SOAK_MINUTES` and `SOAK_STEPS=<min>-<max>` change its size. The steps left out on purpose are named in `SKIPPED_FINDINGS` in the harness. The pull requests' own run of the same path (`period-figure-sequences.db.test.ts`) uses 200 short sequences.
 
 ## What a red night means
 
