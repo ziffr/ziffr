@@ -32,7 +32,7 @@ export default async function WorkspaceExportPage() {
       <PageHeader title="Workspace Export" sub={SUB} />
       <div className="max-w-2xl space-y-8 text-sm">
         <section className="space-y-2">
-          <p>The file is for another Ziffr to read as a new Workspace, or for you to keep. It is made while you download it, and Ziffr keeps no copy. <strong className="font-medium">It holds every value in the clear: keep it as private as the Workspace.</strong></p>
+          <p>The file is for another Ziffr to read as a new Workspace, or for you to keep. It is made while you download it, and Ziffr keeps no copy once the download has ended. A Workspace over the size limit is refused, and nothing is kept. <strong className="font-medium">It holds every value in the clear: keep it as private as the Workspace.</strong></p>
           <p className="text-muted-foreground">People are in it as invitations that send nothing until the new Owner chooses to. It holds no Access Key, Feed Key, Webhook address or secret and no Connector link: make those again where you run it. It holds what you may see, so a Metric nobody shared with you is not in it.</p>
         </section>
         <section aria-labelledby="holds-h" className="space-y-2">

@@ -730,7 +730,7 @@ export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?
   let complete = false;
   async function* counted() {
     try {
-      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip })) {
+      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true })) {
         bytes += chunk.byteLength;
         yield chunk;
       }

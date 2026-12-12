@@ -34,6 +34,9 @@ export const WORKSPACE_EXPORT_OFFERS_FORMAT = "ziffr.workspace-export/3";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
 export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT] as const;
 
+/** The only protection a file has today: none, the file is not encrypted. */
+export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
+
 /** The records of a file, in the order they must come: a record may name only records of an earlier or the same step,
  * and a file never goes back a step. This is what lets a reader check references while it streams. */
 export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "end"] as const;
@@ -91,7 +94,7 @@ type Counts = Record<Exclude<Counted, "total" | "offer">, number> & { total?: nu
 /** What the Workspace's Owner chose that travels in version 1. */
 export type WorkspaceExportSettings = { name: string; timeZone?: string; language?: string; yearStart?: number; attainmentMethod?: "ratio" | "distance"; /** The team's default Font Set, by its key. */ fontSet?: string };
 /** The first line: what the file is. */
-export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FORMATS)[number]; ziffr: string; exportedAt: string; workspace: WorkspaceExportSettings };
+export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FORMATS)[number]; ziffr: string; exportedAt: string; protection?: string; digest?: string; workspace: WorkspaceExportSettings };
 /** A Group: its name; its people name it on their own record. */
 export type GroupRecord = { kind: "group"; id: string; name: string };
 /** A Theme of the Workspace, as the Theme file format. */
@@ -207,6 +210,8 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
+      protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
+      digest: { type: "string", pattern: "^sha256:[0-9a-f]{64}$", description: "The SHA-256 of the text of everything after the header line (every later line with its line break), as `sha256:` and 64 hex digits. A reader checks it before it reads any record and refuses a file that was changed. Left out in older files." },
       workspace: obj({
         name: { ...appText(80), minLength: 1 },
         timeZone: { type: "string", maxLength: 64, pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$", description: "A time zone name such as “Europe/Berlin”." },
@@ -463,6 +468,7 @@ export class WorkspaceExportChecker {
     switch (r.kind) {
       case "header": {
         this.header = r;
+        if (r.protection !== undefined && r.protection !== WORKSPACE_EXPORT_PROTECTION_NONE) at("protection", `“${r.protection}” is a kind of protection this Ziffr does not know, so it cannot read this file. This Ziffr reads only files that are not protected (“none”): open the file with a newer Ziffr.`);
         if (!realInstant(r.exportedAt)) at("exportedAt", "is not a real moment between the years 1900 and 2200.");
         if (r.workspace.timeZone !== undefined && !zoneOk(r.workspace.timeZone)) at("workspace.timeZone", `“${r.workspace.timeZone}” is not a time zone this Ziffr knows.`);
         return;

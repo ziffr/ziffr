@@ -71,6 +71,13 @@ describe("a sound Workspace Export", () => {
 });
 
 describe("the order and the references", () => {
+  it("knows protection none only, and a digest of sha256 form", () => {
+    const head = (extra: object) => text([{ ...RECORDS[0], ...extra }, ...RECORDS.slice(1)]);
+    expect(checkWorkspaceExport(head({ protection: "none", digest: `sha256:${"a".repeat(64)}` })).ok).toBe(true);
+    expect(messages(head({ protection: "passphrase-1" })).join()).toContain("does not know");
+    expect(checkWorkspaceExport(head({ digest: "sha256:abc" })).ok).toBe(false);
+  });
+
   it("needs a header first, and only once", () => {
     expect(messages(text(RECORDS.slice(1)))[0]).toContain("1:kind The first line of a Workspace Export is its header.");
     expect(messages(text([RECORDS[0], RECORDS[0], ...RECORDS.slice(1)]))[0]).toContain("2:kind A second header");

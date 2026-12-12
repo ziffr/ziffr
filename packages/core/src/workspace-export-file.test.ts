@@ -1,6 +1,9 @@
 // The Workspace Export as bytes (GLOSSARY: Workspace Export): the writer and the reader round-trip a file, plain or
 // gzipped, and the reader holds an untrusted stream to its limits while it reads. No database.
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
@@ -188,5 +191,57 @@ describe("the reader on an untrusted stream", () => {
   });
   it("makes a writer error a problem, not a TypeError, for a record that is not an object", async () => {
     await expect(writeWorkspaceExportAll([RECORDS[0], null as never])).rejects.toBeInstanceOf(WorkspaceExportProblem);
+  });
+});
+
+describe("protection and digest", () => {
+  const spools = () => readdirSync(tmpdir()).filter((n) => n.startsWith("ziffr-export-"));
+  const sealed = async (gzip: boolean) => writeWorkspaceExportAll(RECORDS, { gzip, sealed: true });
+
+  it("writes a header with protection none and the digest of the rest, and reads it back; the temp folder is gone", async () => {
+    const before = spools().length;
+    for (const gzip of [false, true]) {
+      const file = await sealed(gzip);
+      const text = Buffer.from(gzip ? gunzipSync(file) : file).toString("utf8");
+      const [head, ...rest] = text.split("\n");
+      expect(JSON.parse(head)).toMatchObject({ protection: "none", digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) });
+      expect(JSON.parse(head).digest).toBe(`sha256:${createHash("sha256").update(rest.join("\n")).digest("hex")}`);
+      const read = await readWorkspaceExportAll(file);
+      expect(read.length).toBe(RECORDS.length + 1);
+    }
+    expect(spools().length).toBe(before);
+  });
+
+  it("refuses a changed or cut file before any record is read", async () => {
+    const text = Buffer.from(await sealed(false)).toString("utf8");
+    await expect(readWorkspaceExportAll(text.replace("Ada", "Eve"))).rejects.toThrow(/does not match the digest/);
+    await expect(readWorkspaceExportAll(text.split("\n").slice(0, -2).join("\n") + "\n")).rejects.toThrow(/does not match the digest/);
+  });
+
+  it("refuses a protection it does not know, even with no digest, and a malformed digest", async () => {
+    const plain = Buffer.from(await writeWorkspaceExportAll(RECORDS, { gzip: false })).toString("utf8").split("\n");
+    const withHeader = (extra: object) => [JSON.stringify({ ...RECORDS[0], ...extra }), ...plain.slice(1)].join("\n");
+    await expect(readWorkspaceExportAll(withHeader({ protection: "passphrase-1" }))).rejects.toThrow(/does not know/);
+    await expect(readWorkspaceExportAll(withHeader({ digest: "sha256:zz" }))).rejects.toThrow(/not a SHA-256 digest/);
+  });
+
+  it("still reads an old file with no protection and no digest", async () => {
+    const read = await readWorkspaceExportAll(await writeWorkspaceExportAll(RECORDS));
+    expect(read.length).toBe(RECORDS.length + 1);
+  });
+
+  it("refuses a Workspace over the size cap in plain words and leaves no temp folder", async () => {
+    const before = spools().length;
+    await expect(writeWorkspaceExportAll(RECORDS, { sealed: true, limits: { fileBytes: 1_000_000, textBytes: 400 } })).rejects.toThrow(/larger than 400 bytes/);
+    expect(spools().length).toBe(before);
+  });
+
+  it("deletes the temp folder when the download is cut off", async () => {
+    const before = spools().length;
+    const stream = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true });
+    await stream.next();
+    expect(spools().length).toBe(before + 1);
+    await stream.return(undefined);
+    expect(spools().length).toBe(before);
   });
 });

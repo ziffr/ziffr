@@ -8,7 +8,12 @@
 // checks, so it can never write a file the reader would refuse, and a secret field cannot be written at all.
 import { createGunzip, createGzip } from "node:zlib";
 import { Readable } from "node:stream";
-import { WORKSPACE_EXPORT_LIMITS, WorkspaceExportChecker, type WorkspaceExportReaderLimits, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdtemp, open, readdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { WORKSPACE_EXPORT_PROTECTION_NONE, WORKSPACE_EXPORT_LIMITS, WorkspaceExportChecker, type WorkspaceExportReaderLimits, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import type { Problem } from "@ziffr/pack/json-check";
 
 /** The sizes the reader holds a file to unless an Installation setting says otherwise. */
@@ -104,6 +109,56 @@ async function* textOf(input: AsyncIterable<Uint8Array>, limits: WorkspaceExport
   }
 }
 
+const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
+
+/**
+ * Checks the header's protection and digest BEFORE any record is read (spec 0111): reads the first line, refuses a
+ * protection this Ziffr does not know, and, when the header has a digest, hashes the text after the header line and
+ * refuses a file that differs (changed, cut off or mixed with another). A file with no digest (written before it
+ * existed) passes unchecked here and by the record checks. The input is read once and let go; read the file again for
+ * the records. Untrusted input: only two fields of the first line are looked at, nothing is built from them.
+ */
+export async function verifyWorkspaceExportDigest(input: AsyncIterable<Uint8Array>, limits: WorkspaceExportReaderLimits = DEFAULT_READER_LIMITS): Promise<void> {
+  let head = "";
+  let hash: ReturnType<typeof createHash> | null = null;
+  let expected = "";
+  for await (let text of textOf(input, limits)) {
+    if (!hash) {
+      head += head ? text : text.replace(/^﻿/, "");
+      const at = head.indexOf("\n");
+      if (at < 0) {
+        if (head.length > WORKSPACE_EXPORT_LIMITS.lineBytes) return refuse(`A line is longer than ${WORKSPACE_EXPORT_LIMITS.lineBytes.toLocaleString("en")} characters.`, 1);
+        continue;
+      }
+      let first: unknown;
+      try {
+        first = JSON.parse(head.slice(0, at));
+      } catch {
+        return; // not a header: the record checks refuse it with its line
+      }
+      const h = first !== null && typeof first === "object" && !Array.isArray(first) ? (first as Record<string, unknown>) : {};
+      if (h.protection !== undefined && h.protection !== WORKSPACE_EXPORT_PROTECTION_NONE) return refuse("This file is protected in a way this Ziffr does not know, so it cannot read it. Open it with a newer Ziffr.", 1);
+      if (h.digest === undefined) return;
+      if (typeof h.digest !== "string" || !DIGEST_PATTERN.test(h.digest)) return refuse("The digest in the header is not a SHA-256 digest (“sha256:” and 64 hex digits).", 1);
+      expected = h.digest.slice(7);
+      hash = createHash("sha256");
+      text = head.slice(at + 1);
+    }
+    if (text) hash.update(text, "utf8");
+  }
+  if (!hash) return; // a file of one unfinished line or none: the record checks say why
+  const got = hash.digest();
+  const want = Buffer.from(expected, "hex");
+  if (!timingSafeEqual(got, want)) refuse("The file does not match the digest in its header: it was changed, cut off or damaged after it was written. Download it again.", 1);
+}
+
+/** Reads a Workspace Export from a file or bytes that can be opened twice: the header's protection and digest first
+ * (before any record is parsed), then the records as `readWorkspaceExport` does. */
+export async function* readVerifiedWorkspaceExport(open: () => AsyncIterable<Uint8Array>, limits: WorkspaceExportReaderLimits = DEFAULT_READER_LIMITS): AsyncGenerator<ReadRecord> {
+  await verifyWorkspaceExportDigest(open(), limits);
+  yield* readWorkspaceExport(open(), limits);
+}
+
 /** One record of a file with the line it stands on. */
 export type ReadRecord = { record: WorkspaceExportRecord; line: number };
 
@@ -165,12 +220,13 @@ export async function* readWorkspaceExport(input: AsyncIterable<Uint8Array>, lim
 /** Reads a Workspace Export held as text or bytes (a small file, a test or a command), into all its records. */
 export async function readWorkspaceExportAll(file: string | Uint8Array, limits: WorkspaceExportReaderLimits = DEFAULT_READER_LIMITS): Promise<ReadRecord[]> {
   const out: ReadRecord[] = [];
-  for await (const r of readWorkspaceExport(Readable.from([typeof file === "string" ? new TextEncoder().encode(file) : file]), limits)) out.push(r);
+  const bytes = typeof file === "string" ? new TextEncoder().encode(file) : file;
+  for await (const r of readVerifiedWorkspaceExport(() => Readable.from([bytes]), limits)) out.push(r);
   return out;
 }
 
 /** What a writer is told: whether to gzip (the default, so large Workspaces fit) and the sizes it must stay within, which are the reader's. */
-export type WriterOptions = { gzip?: boolean; limits?: WorkspaceExportReaderLimits };
+export type WriterOptions = { gzip?: boolean; limits?: WorkspaceExportReaderLimits; sealed?: boolean };
 
 /** The records of a file as the lines of its text: each checked by the format's own checks as it passes, and the end
  * record written from what passed, so a file cannot be cut or miscounted by the code that makes it. The text's size is
@@ -200,12 +256,82 @@ async function* linesOf(records: AsyncIterable<WorkspaceExportRecord> | Iterable
   if (problems.length) throw new WorkspaceExportProblem(problems);
 }
 
+const SPOOL_PREFIX = "ziffr-export-";
+const SPOOL_MAX_AGE_MS = 6 * 3_600_000;
+
+/** Removes spool folders a crashed process left behind (only this module's own names, only old ones); best effort. */
+async function sweepSpools(): Promise<void> {
+  for (const name of await readdir(tmpdir()).catch(() => [] as string[])) {
+    if (!/^ziffr-export-[A-Za-z0-9]{6}$/.test(name)) continue;
+    const dir = join(tmpdir(), name);
+    const info = await stat(dir).catch(() => null);
+    if (info?.isDirectory() && Date.now() - info.mtimeMs > SPOOL_MAX_AGE_MS) await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Turns the checked lines of a file (header first) into its bytes with a digest in the header: the lines after the
+ * header go to a temporary file while they are hashed, then the header, now with `protection` and `digest`, and the
+ * lines are sent. The file is the person's own Workspace in the clear, so it lives in a folder of a random name made
+ * for this one export, readable by this process only (0600 in a 0700 folder), never holds more than the text limit
+ * (the export is refused in plain words past it) and is deleted however the stream ends: finished, failed, or cut off
+ * by the person closing the download (the generator's `finally`). No part of its name or place comes from outside.
+ */
+async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportReaderLimits): AsyncGenerator<Uint8Array> {
+  const encoder = new TextEncoder();
+  await sweepSpools();
+  const dir = await mkdtemp(join(tmpdir(), SPOOL_PREFIX));
+  try {
+    const path = join(dir, "body");
+    const handle = await open(path, "wx", 0o600);
+    const hash = createHash("sha256");
+    let header: Record<string, unknown> | null = null;
+    let size = 0;
+    let pending: string[] = [];
+    let pendingLength = 0;
+    const flush = async () => {
+      if (!pending.length) return;
+      const buf = Buffer.from(pending.join(""), "utf8");
+      pending = [];
+      pendingLength = 0;
+      await handle.write(buf);
+    };
+    try {
+      for await (const line of lines) {
+        if (!header) {
+          header = JSON.parse(line) as Record<string, unknown>;
+          continue;
+        }
+        size += Buffer.byteLength(line);
+        if (size > limits.textBytes) refuse(`The file would be larger than ${limits.textBytes.toLocaleString("en")} bytes of text, which is the most an Installation reads. Nothing was kept.`);
+        hash.update(line, "utf8");
+        pending.push(line);
+        pendingLength += line.length;
+        if (pendingLength > 65_536) await flush();
+      }
+      await flush();
+    } finally {
+      await handle.close();
+    }
+    if (!header) return refuse("The file has no header.");
+    // The header is checked once more as it will be written: the same checks the reader runs.
+    const sealed = JSON.stringify({ ...header, protection: WORKSPACE_EXPORT_PROTECTION_NONE, digest: `sha256:${hash.digest("hex")}` });
+    const again = new WorkspaceExportChecker().line(sealed);
+    if (!again.ok) throw new WorkspaceExportProblem(again.problems);
+    yield encoder.encode(`${sealed}\n`);
+    yield* createReadStream(path);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * Writes a Workspace Export as a stream of bytes, gzipped unless `gzip` is false, from a header and the records after
  * it, in the order the format needs. Nothing is held but the labels the checks keep. Throws a `WorkspaceExportProblem`
  * with the line when a record would not pass the reader or the file would pass its size limits (the file's bytes
  * after gzip, the text's before); the caller streaming it to a person must then end the response with an error
- * rather than a short file.
+ * rather than a short file. With `sealed` the header gets its `protection` (`none`) and the `digest` of what follows it,
+ * which needs the body kept in a temporary file until it is sent (see `spooled`); without it, nothing is kept.
  */
 export function writeWorkspaceExport(records: AsyncIterable<WorkspaceExportRecord> | Iterable<WorkspaceExportRecord>, options: WriterOptions = {}): AsyncGenerator<Uint8Array> {
   const limits = options.limits ?? DEFAULT_READER_LIMITS;
@@ -216,9 +342,11 @@ export function writeWorkspaceExport(records: AsyncIterable<WorkspaceExportRecor
     if (out > limits.fileBytes) refuse(`The file would be larger than ${limits.fileBytes.toLocaleString("en")} bytes, which is the most an Installation reads.`);
     return b;
   };
-  const plain = async function* () {
-    for await (const line of linesOf(records, limits)) yield encoder.encode(line);
-  };
+  const plain = options.sealed
+    ? () => spooled(linesOf(records, limits), limits)
+    : async function* () {
+        for await (const line of linesOf(records, limits)) yield encoder.encode(line);
+      };
   if (options.gzip === false) {
     return (async function* () {
       for await (const b of plain()) yield counted(b);
