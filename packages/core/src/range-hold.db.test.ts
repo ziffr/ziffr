@@ -264,6 +264,21 @@ describe("a Metric with a Workflow", () => {
     expect(next[0].assignee_id).toBe(eve);
   });
 
+  it("a newer value after the range yes does not count on that yes: nothing is published on it", async () => {
+    const { w, ed, m, ada, send, state, open, counted } = await flow();
+    await send("9");
+    await onValue(m.id, month(), ed);
+    const [t] = await open();
+    // The newer value arrives right after the range yes was recorded, before the Workflow looks at the value.
+    const real = db(); const orig = real.rpc.bind(real);
+    let injected = false;
+    const spyRpc = vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof orig>) => { const r = await orig(...a); if (a[0] === "decide_range_hold" && !injected) { injected = true; await send("3"); } return r; }) as never);
+    await approve(w.id, t.id, ada).catch(() => {});
+    spyRpc.mockRestore();
+    expect((await state())?.state).not.toBe("published");
+    expect(await counted()).toBe(0);
+  });
+
   it("Undo does not release a restored value that lies outside the range", async () => {
     const { w, sara, ed, m, send, state, counted } = await setup();
     await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 10 });

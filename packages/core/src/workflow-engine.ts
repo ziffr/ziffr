@@ -665,7 +665,15 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     if (reasons.length) await queueWebhookEvent(ctx.ws, "value.unusual", { type: "workflow" }, { metricId, period });
     return ["nobody else can approve it: its submitter checks it"];
   }
-  if ((reasons.length || every) && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy) {
+  // The range yes is bound to the VALUE it was given for: counted only while the latest recording of the period is the one
+  // that approval was recorded on (outside_approved_recording_id); a newer value, Correction or Undo asks the Approvers as usual.
+  const sameValue = async () => {
+    const { data: st, error } = await db().from("period_states").select("outside_approved_recording_id, outside_approved_by").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+    const { data: rec, error: e2 } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
+    if (error || e2 || !st?.outside_approved_recording_id || !rec?.[0]) return false;
+    return Number(rec[0].id) === Number(st.outside_approved_recording_id) && st.outside_approved_by === opts.rangeApprovedBy;
+  };
+  if ((reasons.length || every) && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy && (await sameValue())) {
     // ONE decision (#2618): the person who approved the value outside the range is the first Approver this Workflow would ask
     // (approversFor already leaves out the submitter and whoever entered it, and takes only named Approvers or the Owners who see
     // the Metric), so their yes counts for that step and they are not asked twice. Never anyone else: a range approver who may not
