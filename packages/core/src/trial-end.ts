@@ -144,7 +144,14 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
   if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
   // A hosted install this Workspace holds moves to another open Workspace of its Organisation, or ends with a revoked token.
-  else await endOrganisationSlackAfter(await handOverOrganisationSlack(workspaceId));
+  // Logged, not thrown, and only the error's name and message (never the token or row values): the rest of the cut-off must still happen.
+  else {
+    try {
+      await endOrganisationSlackAfter(await handOverOrganisationSlack(workspaceId));
+    } catch (e) {
+      console.error(`Slack: an ended trial's hand-over failed (${(e as Error).name}: ${(e as Error).message})`);
+    }
+  }
   await db().from("workspaces").update({ slack_used_at: null }).eq("id", workspaceId);
   await db().from("slack_links").delete().eq("workspace_id", workspaceId);
   await db().from("telegram_links").delete().eq("workspace_id", workspaceId);
