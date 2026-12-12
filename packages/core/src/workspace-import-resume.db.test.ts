@@ -14,14 +14,22 @@ import { endStaleImports, importStatus, resumeWorkspaceImport, startWorkspaceImp
 import { openRows } from "./sealed-columns";
 import { workspace } from "./test/db-fixtures";
 
-const crash = vi.hoisted(() => ({ after: null as number | null, calls: 0, keep: false, saved: null as { id: string; checkpoint: unknown } | null }));
+// A stalled process: when armed, the n-th write of values waits here (before it inserts) until the test lets it go, then goes on or fails.
+const gate = vi.hoisted(() => ({ armed: false, after: 0, calls: 0, reached: false, fail: false, wait: Promise.resolve(), open: () => undefined as void }));
+const crash = vi.hoisted(() => ({ after: null as number | null, calls: 0, keep: false, saved: null as { id: string; checkpoint: unknown; file_digest: string | null } | null }));
 vi.mock("./sealed-columns", async (orig) => {
   const real = await orig<typeof import("./sealed-columns")>();
   return { ...real, reserveIds: async (table: Parameters<typeof real.reserveIds>[0], n: number) => {
+    if (table === "observations" && gate.armed && gate.calls++ >= gate.after) {
+      gate.armed = false;
+      gate.reached = true;
+      await gate.wait;
+      if (gate.fail) throw new Error("the stalled process failed on something else");
+    }
     if (table === "observations" && crash.after !== null && crash.calls++ >= crash.after) {
       // A dead process leaves its last checkpoint; a failing one clears it. Keep a copy to put back, so the test can play the dead process.
       const { db } = await import("./db");
-      const { data } = await db().from("workspace_imports").select("id, checkpoint").not("checkpoint", "is", null).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      const { data } = await db().from("workspace_imports").select("id, checkpoint, file_digest").not("checkpoint", "is", null).order("updated_at", { ascending: false }).limit(1).maybeSingle();
       crash.saved = data as typeof crash.saved;
       throw new Error("the process stopped");
     }
@@ -36,7 +44,7 @@ vi.mock("./workspace-keys", async (orig) => {
 const cleanups: (() => Promise<void>)[] = [];
 const made: string[] = [];
 afterEach(async () => {
-  crash.after = null; crash.keep = false;
+  crash.after = null; crash.keep = false; gate.armed = false; gate.open();
   for (const id of made.splice(0)) {
     await db().from("observations").delete().eq("workspace_id", id);
     const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", id);
@@ -85,7 +93,7 @@ async function stopped(person: string, rs: WorkspaceExportRecord[], after: numbe
   const { id, done } = await startWorkspaceImport(person, await fileOf(rs), { checkpointEveryMs: everyMs });
   await done;
   crash.after = null; crash.keep = false;
-  if (crash.saved) await db().from("workspace_imports").update({ checkpoint: crash.saved.checkpoint }).eq("id", crash.saved.id);
+  if (crash.saved) await db().from("workspace_imports").update({ checkpoint: crash.saved.checkpoint, file_digest: crash.saved.file_digest }).eq("id", crash.saved.id);
   crash.saved = null;
   await db().from("workspace_imports").update({ status: "importing", problem: null, finished_at: null, temp_path: null, updated_at: new Date(Date.now() - 600_000).toISOString() }).eq("id", id);
   await endStaleImports();
@@ -113,6 +121,7 @@ describe("resuming a stopped import", () => {
     expect(end).toMatchObject({ status: "done", problem: null });
     expect(end.workspaceId).toBe(s.ws);
     expect(end.counts).toEqual(full.counts);
+    expect((await db().from("workspace_imports").select("file_digest, checkpoint").eq("id", s.id).single()).data).toEqual({ file_digest: null, checkpoint: null });
     expect(await shape(s.ws)).toEqual(await shape(full.workspaceId!));
     expect((await shape(s.ws)).out["Metric 3"]).toEqual({ n: 480, sum: 3000 * 480 + (479 * 480) / 2 });
     // Open for use, nothing left marked.
@@ -157,8 +166,61 @@ describe("resuming a stopped import", () => {
     await db().from("workspace_imports").update({ updated_at: new Date(Date.now() - (RESUME_WINDOW_SECONDS + 60) * 1000).toISOString() }).eq("id", s.id);
     await endStaleImports();
     const gone = (await db().from("workspace_imports").select("status, checkpoint").eq("id", s.id).single()).data;
+    // The digest of the whole file goes with the checkpoint: it could confirm a guessed file.
+    expect((await db().from("workspace_imports").select("file_digest").eq("id", s.id).single()).data?.file_digest).toBeNull();
     expect(gone).toEqual({ status: "failed", checkpoint: null });
     expect((await db().from("workspaces").select("id").eq("id", s.ws).maybeSingle()).data).toBeNull();
     await expect(resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(records(email)))).rejects.toThrow(/ended and undone/);
+  });
+  it.each([[false], [true]])("a stalled old process that wakes after the resume writes nothing and undoes nothing (it fails with another error: %s)", async (fail) => {
+    const { person, email } = await importer();
+    const whole = await startWorkspaceImport(person, await fileOf(records(email)));
+    await whole.done;
+    const full = (await importStatus(person, whole.id))!;
+    made.push(full.workspaceId!);
+
+    // The old process stalls just before its fourth batch; the sweep stops it, the person resumes, and only then does it wake.
+    gate.armed = true; gate.after = 3; gate.calls = 0; gate.reached = false; gate.fail = fail;
+    gate.wait = new Promise<void>((resolve) => { gate.open = resolve; });
+    const old = await startWorkspaceImport(person, await fileOf(records(email)), { checkpointEveryMs: 0 });
+    for (let i = 0; i < 1500 && !gate.reached; i++) await new Promise((r) => setTimeout(r, 20));
+    expect(gate.reached).toBe(true);
+    await db().from("workspace_imports").update({ updated_at: new Date(Date.now() - 600_000).toISOString() }).eq("id", old.id);
+    await endStaleImports();
+    const { data: row } = await db().from("workspace_imports").select("status, workspace_id").eq("id", old.id).single();
+    expect(row?.status).toBe("stopped");
+    const ws = row!.workspace_id as string;
+    made.push(ws);
+    const resumed = await resumeWorkspaceImport(asOwner(person, ws), old.id, await fileOf(records(email)), { checkpointEveryMs: 0 });
+    gate.open();
+    await Promise.all([resumed.done, old.done]);
+
+    expect(await importStatus(person, old.id)).toMatchObject({ status: "done", problem: null, counts: full.counts });
+    expect(await shape(ws)).toEqual(await shape(full.workspaceId!));
+    const { count } = await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
+    expect(count).toBe(2400);
+    // Open for use: the old process neither undid nor ended the resumed run's Workspace.
+    expect((await db().from("workspaces").select("importing_at").eq("id", ws).single()).data?.importing_at).toBeNull();
+  });
+
+  it("refuses to continue a Workspace that is no longer being imported", async () => {
+    const { person, email } = await importer();
+    const s = await stopped(person, records(email), 2, 0);
+    await db().from("workspaces").update({ importing_at: null }).eq("id", s.ws);
+    const file = await fileOf(records(email));
+    await expect(resumeWorkspaceImport(asOwner(person, s.ws), s.id, file)).rejects.toThrow(/no longer being imported/);
+    expect(existsSync(file)).toBe(false);
+    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
+  });
+
+  it("never deletes a file another person's job names when it refuses", async () => {
+    const { person, email } = await importer();
+    const stranger = await importer();
+    const mine = await stopped(person, records(email), 2, 0);
+    const theirs = await stopped(stranger.person, records(stranger.email), 2, 0);
+    const arriving = await fileOf(records(email, 1));
+    await db().from("workspace_imports").update({ temp_path: arriving }).eq("id", theirs.id);
+    await expect(resumeWorkspaceImport(asOwner(person, mine.ws), mine.id, arriving)).rejects.toThrow(/not the file the import started with/);
+    expect(existsSync(arriving)).toBe(true);
   });
 });

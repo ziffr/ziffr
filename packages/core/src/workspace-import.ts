@@ -13,7 +13,7 @@
 // upload route wrote within the size limit, which is deleted however the job ends.
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -286,11 +286,14 @@ const NOT_RESUMABLE = "There is no stopped import of yours that can be continued
  * made for an upload) and must have the very digest of the file the import started with; it is then checked from its first
  * line as on the first run (all of it is untrusted again). Values written after the last checkpoint are taken back, the rest is
  * counted against the checkpoint, and the writing goes on after it. Nothing is sent and Alerts stay paused, as on the first run.
- * The file is deleted when the job ends, whatever the outcome, and when the resume is refused.
+ * The file is deleted when the job ends, whatever the outcome, and when the resume is refused (unless another person's job names that path).
+ * The caller must pass only a path the server made for this person's upload, never one a browser gave: the path itself carries no person.
  */
 export async function resumeWorkspaceImport(actor: Actor, job: string, path: string, options: ImportOptions = {}): Promise<{ id: string; done: Promise<void> }> {
   const refuse = async (words: string): Promise<never> => {
-    await removeUpload(path);
+    // Never delete a file another person's job names (a path is not ours to remove when it is theirs): only a path no one else's job uses.
+    const { data: theirs } = await db().from("workspace_imports").select("id").eq("temp_path", String(path).slice(0, 300)).neq("created_by", actor.personId).limit(1);
+    if (!theirs?.length) await removeUpload(path);
     throw new Error(words);
   };
   if (typeof path !== "string" || dirname(path) !== tmpdir() || !/^ziffr-import-[0-9a-f-]{36}$/.test(basename(path))) throw new Error("The file is not in the place an upload is kept.");
@@ -315,10 +318,11 @@ export async function resumeWorkspaceImport(actor: Actor, job: string, path: str
   const text = typeof sealed === "string" ? (await workspaceCipher(j.workspace_id)).open({ table: "workspace_imports", column: "checkpoint", row: job }, sealed) : null;
   if (!text) return refuse(NOT_RESUMABLE);
   const opened = JSON.parse(text) as SavedCheckpoint;
-  // Claimed by the update (only a stopped job), so two resumes do not both run.
-  const { data: claimed, error } = await db().from("workspace_imports").update({ status: "importing", step: "Checking the file", temp_path: path.slice(0, 300), problem: null, finished_at: null, updated_at: new Date().toISOString() }).eq("id", job).eq("created_by", actor.personId).eq("status", "stopped").select("id");
+  // Claimed by the update (only a stopped job), so two resumes do not both run; it sets the new run token, so a stalled older process stops.
+  const run = randomUUID();
+  const { data: claimed, error } = await db().from("workspace_imports").update({ status: "importing", run_id: run, step: "Checking the file", temp_path: path.slice(0, 300), problem: null, finished_at: null, updated_at: new Date().toISOString() }).eq("id", job).eq("created_by", actor.personId).eq("status", "stopped").select("id");
   if (error || !claimed?.length) return refuse(error?.code === "23505" ? "You already have an import running. Wait until it ends." : NOT_RESUMABLE);
-  return { id: job, done: runImport(job, actor.personId, path, options.limits ?? importLimits(), options.confirmation, { checkpointEveryMs: options.checkpointEveryMs }, { workspaceId: j.workspace_id, checkpoint: opened, digest: j.file_digest }) };
+  return { id: job, done: runImport(job, actor.personId, path, options.limits ?? importLimits(), options.confirmation, { checkpointEveryMs: options.checkpointEveryMs }, { workspaceId: j.workspace_id, checkpoint: opened, digest: j.file_digest, run }) };
 }
 
 /** Takes back the values written after the checkpoint and counts the rest against it: what the stopped run left must be what it said. */
@@ -380,7 +384,7 @@ export async function endStaleImports(): Promise<void> {
         continue;
       }
       // Claimed by the update, so two readers do not both undo it.
-      const { data: claimed } = await db().from("workspace_imports").update({ status: "failed", checkpoint: null, problem: "The import stopped before it finished (the server was restarted). Nothing was kept.", finished_at: new Date().toISOString() }).eq("id", j.id).in("status", states).lt("updated_at", before).select("id");
+      const { data: claimed } = await db().from("workspace_imports").update({ status: "failed", checkpoint: null, file_digest: null, problem: "The import stopped before it finished (the server was restarted). Nothing was kept.", finished_at: new Date().toISOString() }).eq("id", j.id).in("status", states).lt("updated_at", before).select("id");
       if (!claimed?.length) continue;
       await removeUpload(j.temp_path);
       if (j.workspace_id) await undoWorkspace(j.workspace_id as string).catch((e) => console.error("A stopped import could not be undone:", (e as Error)?.name));
@@ -431,7 +435,7 @@ export async function undoWorkspace(workspaceId: string): Promise<void> {
   // One locked database step: only while the Workspace is still marked importing are its keys destroyed and its row deleted, so a
   // Workspace opened meanwhile keeps its keys. False when it is gone or live: its Contacts are not ours to take.
   // Nothing derived from the Workspace's values stays in its import job (a checkpoint holds sums and ranges): first, while the job still names the Workspace.
-  await db().from("workspace_imports").update({ checkpoint: null }).eq("workspace_id", workspaceId);
+  await db().from("workspace_imports").update({ checkpoint: null, file_digest: null }).eq("workspace_id", workspaceId);
   if (!(await undoImportingWorkspace(workspaceId))) return;
   // The Contacts' person rows belong to no one else: take them once the Workspace is gone, except a person who is also
   // a Contact of another Workspace (the guard the sealed-scope queries use). Done in two steps in TS, not a migration.
@@ -452,7 +456,7 @@ export async function undoWorkspace(workspaceId: string): Promise<void> {
 // The job.
 
 /** Keeps the job row current, at most every second or so, and as a sign of life. */
-function progressWriter(id: string) {
+function progressWriter(id: string, run?: string) {
   let last = 0;
   let lastCheckpoint = 0;
   let pending: Promise<unknown> = Promise.resolve();
@@ -461,7 +465,7 @@ function progressWriter(id: string) {
     async write(patch: Record<string, unknown>, soft = false): Promise<void> {
       if (soft && Date.now() - last < 1000) return;
       last = Date.now();
-      pending = pending.then(() => db().from("workspace_imports").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE));
+      pending = pending.then(() => { const q = db().from("workspace_imports").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE); return run ? q.eq("run_id", run) : q; });
       await pending;
     },
     /** Saves the checkpoint when `everyMs` have passed since the last one. Throws when the job is no longer running (it was stopped and may be resumed by another process), so this one stops writing. */
@@ -471,29 +475,33 @@ function progressWriter(id: string) {
       // Sealed under the Workspace's key (it holds sums and ranges of the values): when the Workspace is undone and its key destroyed, nothing derived from its values stays readable here.
       const cipher = await workspaceCipher(workspaceId);
       const patch = { checkpoint: { sealed: cipher.seal({ table: "workspace_imports", column: "checkpoint", row: id }, JSON.stringify(make())) }, updated_at: new Date().toISOString() };
-      pending = pending.then(() => db().from("workspace_imports").update(patch).eq("id", id).in("status", ACTIVE).select("id"));
+      pending = pending.then(() => { const q = db().from("workspace_imports").update(patch).eq("id", id).in("status", ACTIVE); return (run ? q.eq("run_id", run) : q).select("id"); });
       const { data } = (await pending) as { data: unknown[] | null };
       if (!data?.length) throw new Error("The import was ended before it finished.");
     },
     /** Removes the checkpoint: from here on the import writes what cannot be written twice, so a stop undoes it. */
     async dropCheckpoint(): Promise<void> {
-      await this.write({ checkpoint: null });
+      await this.write({ checkpoint: null, file_digest: null });
     },
-    /** Whether this process still owns the job: it is running with this file. A stopped job that was resumed has another file. */
-    async mine(path: string): Promise<boolean> {
-      const { data } = await db().from("workspace_imports").select("id").eq("id", id).eq("temp_path", path.slice(0, 300)).in("status", ACTIVE).maybeSingle();
+    /** Whether this process still owns the job: it is running and carries this run's token. A stopped job that was resumed carries another. */
+    async mine(): Promise<boolean> {
+      if (!run) return false;
+      const { data } = await db().from("workspace_imports").select("id").eq("id", id).eq("run_id", run).in("status", ACTIVE).maybeSingle();
       return !!data;
     },
   };
 }
 
 /** The whole job: check, create, write, finish, or undo and say why. Never throws: the job row says how it ended. */
-async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string }): Promise<void> {
-  const job = progressWriter(id);
+async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
+  const run = resume?.run ?? randomUUID();
+  const job = progressWriter(id, run);
   // A heartbeat, so a long step that writes no record is not taken for a dead job.
   const beat = setInterval(() => void job.write({}).catch(() => undefined), 20_000);
   let workspaceId: string | null = null;
   try {
+    // The run token of a first start (a resume's was set by its claim): from here only this process may write for the job.
+    if (!resume) await db().from("workspace_imports").update({ run_id: run }).eq("id", id).in("status", ACTIVE);
     // The whole file's digest, kept so the same file can be recognised when a stopped import is resumed (spec 0111 ticket 7).
     const digest = resume?.digest ?? (await fileDigest(path));
     const checked = await checkPass(path, limits, job);
@@ -509,31 +517,37 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
       await job.write({ workspace_id: workspaceId });
     }
     // An Organisation import's Workspaces are all or none: no checkpoint, so a stop undoes them with their siblings.
-    const keep = into.hold || into.organisationId ? undefined : { everyMs: into.checkpointEveryMs ?? CHECKPOINT_EVERY_MS, path, resume: resume?.checkpoint };
-    const counts = await writeImport(path, limits, personId, workspaceId, checked, job, keep);
+    const keep = into.hold || into.organisationId ? undefined : { everyMs: into.checkpointEveryMs ?? CHECKPOINT_EVERY_MS, job: id, run, resume: resume?.checkpoint };
+    const { counts, expected } = await writeImport(path, limits, personId, workspaceId, checked, job, keep);
     // Done: the Workspace stops being marked and appears in the Owner's list, only while the job is still running (a job
     // that was ended as stopped has its Workspace undone, never opened).
-    if (!(await job.mine(path))) throw new TakenOver();
+    if (!(await job.mine())) throw new TakenOver();
+    // Every value of the Workspace is one this run counted: a stalled older process that wrote after a resume would leave more.
+    const { count: held, error: heldError } = await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+    if (heldError) throw new Error("The values written could not be counted.");
+    if (held !== expected) throw new ImportProblem(`The Workspace holds ${held} values and the import wrote ${expected}. Nothing was kept.`);
     // Held (by the Organisation import): the caller opens it with its siblings or undoes them all.
     if (!into.hold) {
       const { error } = await db().from("workspaces").update({ importing_at: null }).eq("id", workspaceId);
       if (error) throw new Error("The Workspace could not be opened for use.");
       // A stale claim may have ended the job in the moment between: then the Workspace is marked again and undone.
-      const { data: after } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
+      const { data: after } = await db().from("workspace_imports").select("id").eq("id", id).eq("run_id", run).in("status", ACTIVE).maybeSingle();
       if (!after) {
         await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", workspaceId);
         throw new Error("The import was ended before it finished.");
       }
     }
     await audit({ personId, workspaceId, role: "owner" }, { kind: "workspace.imported", object: { type: "workspace", id: workspaceId }, details: { ...counts } });
-    await db().from("workspace_imports").update({ status: "done", checkpoint: null, step: "Done", counts, records_done: checked.records, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE);
+    await db().from("workspace_imports").update({ status: "done", checkpoint: null, file_digest: null, step: "Done", counts, records_done: checked.records, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).eq("run_id", run).in("status", ACTIVE);
   } catch (e) {
     // Another process resumed this job with another file: it owns the Workspace now, and this one must neither undo nor end it.
     if (e instanceof TakenOver) return;
+    // Any other error of a process that no longer carries the job's token (a resume took over) must not touch what the resumed run is making.
+    if (!(await job.mine().catch(() => false))) return;
     const words = wordsOf(e);
     if (!words) console.error("A Workspace import stopped on something unexpected:", (e as Error)?.name, (e as { code?: string })?.code);
     if (workspaceId) await undoWorkspace(workspaceId).catch((u) => console.error("A failed import could not be undone:", (u as Error)?.name));
-    await db().from("workspace_imports").update({ status: "failed", checkpoint: null, problem: (words ?? "The import stopped on something unexpected. Nothing was kept.").slice(0, 600), finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE);
+    await db().from("workspace_imports").update({ status: "failed", checkpoint: null, file_digest: null, problem: (words ?? "The import stopped on something unexpected. Nothing was kept.").slice(0, 600), finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).eq("run_id", run).in("status", ACTIVE);
   } finally {
     clearInterval(beat);
     await rm(path, { force: true });
@@ -666,6 +680,8 @@ export type WriteSource = {
   dropCheckpoint?: () => Promise<void>;
   /** Called after each batch of values: throws when this process no longer owns the job. */
   stillMine?: () => Promise<void>;
+  /** The job and run token every batch of values is written under: the write is refused (TakenOver) once the job carries another token. */
+  guard?: { job: string; run: string };
   /** Told now and then what is being written, and at the last step. */
   progress?: (step: string, line: number | null, counts?: ImportCounts) => Promise<void>;
 };
@@ -674,7 +690,7 @@ export type WriteSource = {
 export type Written = { figures: Map<string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number }>; counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
 
 /** An imported file's second pass: the Owner themself is who their address says; everyone else is a held invitation. */
-async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; path: string; resume?: SavedCheckpoint }): Promise<ImportCounts> {
+async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; job: string; run: string; resume?: SavedCheckpoint }): Promise<{ counts: ImportCounts; expected: number }> {
   const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
   const myEmail = typeof me?.email === "string" ? me.email.trim().toLowerCase() : "";
   const written = await writeInto(personId, workspaceId, checked.header, {
@@ -687,7 +703,8 @@ async function writeImport(path: string, limits: WorkspaceExportReaderLimits, pe
       checkpoint: (make: () => SavedCheckpoint) => job.checkpoint(workspaceId, make, keep.everyMs),
       dropCheckpoint: () => job.dropCheckpoint(),
       // A job stopped and resumed by another process has another file: this one must stop writing at once.
-      stillMine: async () => { if (!(await job.mine(keep.path))) throw new TakenOver(); },
+      stillMine: async () => { if (!(await job.mine())) throw new TakenOver(); },
+      guard: { job: keep.job, run: keep.run },
     } : {}),
     // The Owner themself joins their Groups now; everyone else is a held invitation.
     keepPeople: async (actor, people, groupOf) => {
@@ -701,7 +718,8 @@ async function writeImport(path: string, limits: WorkspaceExportReaderLimits, pe
     },
   });
   await verifyImport(workspaceId, written, checked.report);
-  return written.counts;
+  // The values this run counted (a derived Metric's are computed, not stored): what the Workspace must hold when it opens.
+  return { counts: written.counts, expected: [...written.figures.values()].reduce((n, f) => n + (f.derived ? 0 : f.count), 0) };
 }
 
 /** The checks after the writing (spec 0111, stage 4): for every Metric the values written are as many, and add up to as much,
@@ -767,7 +785,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     for (const f of formulas.splice(0)) await writeFormula(actor, { id: f.id, name: f.name }, withSlugs(f.formula, (k) => keys.get(k) ?? "-"));
   };
   const series = new SeriesBuffer(actor);
-  const values = new ValueWriter(workspaceId, source.keepSource === true);
+  const values = new ValueWriter(workspaceId, source.keepSource === true, source.guard);
   const snapshot = (): SavedState => ({
     groups: [...groups.map()], themes: [...themes.map()], metrics: [...metrics.map()], dashboards: [...dashboards.map()], decks: [...decks.map()], workflows: [...workflows.map()],
     keys: [...keys], figures: [...figures], ranges: [...ranges], counts: { ...counts }, tally: { ...tally },
@@ -1060,7 +1078,7 @@ export class ValueWriter {
   lastId = 0;
   /** Values waiting for the next batch. */
   get waiting(): number { return this.rows.length; }
-  constructor(private readonly workspaceId: string, private readonly keepSource = false) {}
+  constructor(private readonly workspaceId: string, private readonly keepSource = false, private readonly guard?: { job: string; run: string }) {}
   private channel(sourceId: ValueRecord["source"]): { source: string; imported: boolean } {
     return this.keepSource && sourceId && sourceId !== "import" && sourceId !== "whatsapp" ? { source: sourceId, imported: false } : { source: "web_form", imported: true };
   }
@@ -1085,18 +1103,25 @@ export class ValueWriter {
       // And who entered it for them, the same way (spec 0046): shown on the Metric page only, never to Guests.
       entered_by_name: b.r.enteredBy === undefined ? null : cipher.seal({ table: "observations", column: "entered_by_name", row: ids[i] }, b.r.enteredBy),
     }));
-    const { error } = await db().from("observations").insert(observations);
-    if (error) throw new Error("Values could not be written.");
-    this.lastId = Math.max(this.lastId, ...ids);
     const breakdown = batch.flatMap((b, i) => {
       if (!b.r.breakdown?.length) return [];
       const planned = planRows(cipher, false, [], b.r.breakdown, partIds.slice(next, (next += b.r.breakdown.length)));
       return planned.map((p, position) => ({ id: p.id, observation_id: ids[i], label: p.label, label_index: p.index, value: p.value, value_sealed: p.value_sealed, position, parent_id: p.parent ?? null }));
     });
-    for (let i = 0; i < breakdown.length; i += 1000) {
-      const { error: e2 } = await db().from("breakdown_rows").insert(breakdown.slice(i, i + 1000));
-      if (e2) throw new Error("Values could not be written.");
+    if (this.guard) {
+      // One database step: the job is checked (locked `for share`) and the values inserted in the same transaction, so a resume that took over cannot be written under.
+      const { data: ok, error } = await db().rpc("import_write_values", { p_job: this.guard.job, p_run: this.guard.run, p_observations: observations, p_breakdown: breakdown });
+      if (error) throw new Error("Values could not be written.");
+      if (ok !== true) throw new TakenOver();
+    } else {
+      const { error } = await db().from("observations").insert(observations);
+      if (error) throw new Error("Values could not be written.");
+      for (let i = 0; i < breakdown.length; i += 1000) {
+        const { error: e2 } = await db().from("breakdown_rows").insert(breakdown.slice(i, i + 1000));
+        if (e2) throw new Error("Values could not be written.");
+      }
     }
+    this.lastId = Math.max(this.lastId, ...ids);
   }
 }
 
