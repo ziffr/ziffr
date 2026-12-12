@@ -95,9 +95,33 @@ A key has one or more **scopes**:
 | `showcase:build` | Push, apply, verify, reset, teardown, extend and sign-in links. |
 | `showcase:words` | Make and revoke Access Words and read the visit log. |
 
-A key can be limited to one Showcase. It lasts 90 days unless asked otherwise, at most 365. To renew, make a new key. It stops working when it expires, is revoked, when its person leaves the Partner and when the Partner is suspended. A key cannot make other keys.
+A key can be limited to one Showcase. It lasts 90 days unless asked otherwise, at most 365. To renew, make a new key. It stops working when it expires, is revoked, when its person leaves the Partner and when the Partner is suspended. A key cannot make other keys. Keys made by a GitHub workflow (above) last 15 minutes and are not counted as keys of the Partner.
 
 A key that does not work gets one answer ("The key does not work.") whatever the reason, so it cannot be used to find out which keys exist. After 20 wrong keys in an hour from one network address, every key from that address is refused for a while.
+
+## Update from GitHub Actions without a key
+
+A workflow can update a linked Showcase without any key stored in GitHub. The Showcase needs a Showcase Trust (see the Trust commands above), and the Installation setting `ZIFFR_SHOWCASE_OIDC` must be on. The job proves who it is with the short token GitHub gives it; the server checks it against the Trust and hands back a key that lasts 15 minutes, for that one Showcase, with `showcase:build` only.
+
+```yaml
+name: showcase
+on:
+  push:
+    branches: [main]
+permissions:
+  id-token: write   # lets the job ask GitHub for its token
+  contents: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx @ziffr/showcase push fund ./showcase --oidc --partner your-partner
+        env:
+          ZIFFR_SHOWCASE_SERVER: https://showcase.example.com
+```
+
+`--partner <slug>` (or the variable `ZIFFR_SHOWCASE_PARTNER`) names the Partner where the server hosts several; leave it out on a single-Partner Installation. The token is accepted only when all of these match the Trust: the repository by its number (a renamed repository still works, a new repository with the old name does not), the branch it runs on, this exact workflow file on a trusted branch, and, when the Trust names one, the environment. Pull requests and forks never match. A token works once, and so does one workflow run. Anything that does not match gets the same answer ("The token is not accepted."); the reason (which claim) is written to the Installation log, never sent back. Wrong tries count against the caller's network address like wrong keys. The only thing the server fetches from outside is GitHub's public signing keys, from one fixed address, kept for an hour; when GitHub cannot be reached, the exchange refuses.
 
 ## The quotas
 

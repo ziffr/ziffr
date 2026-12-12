@@ -36,7 +36,7 @@ const FORMAT = /^zsk_([0-9a-f]{12})_[A-Za-z0-9_-]{43}$/;
 const hashOf = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 /** A key as the people who may see it see it: never the secret or its hash. */
-export type ShowcaseKeyInfo = { id: string; name: string; prefix: string; scopes: ShowcaseKeyScope[]; showcase: string | null; personId: string; expiresAt: string; revoked: boolean; lastUsedAt: string | null; createdBy: string | null; createdAt: string };
+export type ShowcaseKeyInfo = { id: string; name: string; /** "ephemeral" for a key the CI exchange made (spec 0102 decision 26). */ kind: "standard" | "ephemeral"; prefix: string; scopes: ShowcaseKeyScope[]; showcase: string | null; personId: string; expiresAt: string; revoked: boolean; lastUsedAt: string | null; createdBy: string | null; createdAt: string };
 /** What a key that works stands for. */
 export type ShowcaseKeyAuth = { keyId: string; prefix: string; partnerId: string; partnerSlug: string; personId: string; scopes: ShowcaseKeyScope[]; onlyShowcase: string | null };
 
@@ -48,9 +48,9 @@ export function showcaseKeyActor(auth: ShowcaseKeyAuth): ShowcaseServiceActor {
   return { personId: auth.personId, partnerId: auth.partnerId, viaKey: { scopes: [...auth.scopes], onlyShowcase: auth.onlyShowcase, keyId: auth.keyId } };
 }
 
-const KEY_COLUMNS = "id, name, prefix, scopes, showcase_id, person_id, expires_at, revoked_at, last_used_at, created_by, created_at, showcases(name)";
+const KEY_COLUMNS = "id, name, kind, prefix, scopes, showcase_id, person_id, expires_at, revoked_at, last_used_at, created_by, created_at, showcases(name)";
 const asInfo = (r: Record<string, unknown>): ShowcaseKeyInfo => ({
-  id: r.id as string, name: r.name as string, prefix: r.prefix as string, scopes: r.scopes as ShowcaseKeyScope[],
+  id: r.id as string, name: r.name as string, kind: r.kind as "standard" | "ephemeral", prefix: r.prefix as string, scopes: r.scopes as ShowcaseKeyScope[],
   showcase: ((r.showcases as { name?: string } | null)?.name) ?? null, personId: r.person_id as string, expiresAt: r.expires_at as string,
   revoked: Boolean(r.revoked_at), lastUsedAt: (r.last_used_at as string | null) ?? null, createdBy: (r.created_by as string | null) ?? null, createdAt: r.created_at as string,
 });
@@ -89,24 +89,29 @@ export async function makeShowcaseKey(
     showcaseRecord = s.id as string;
   }
   const now = new Date().toISOString();
-  const { count } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("partner_id", partner.id).eq("person_id", forPerson).is("revoked_at", null).gt("expires_at", now);
+  const { count } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("partner_id", partner.id).eq("person_id", forPerson).eq("kind", "standard").is("revoked_at", null).gt("expires_at", now);
   if ((count ?? 0) >= MAX_ACTIVE_KEYS) throw new Refused(`One person holds at most ${MAX_ACTIVE_KEYS} keys at once. Revoke one first.`);
-  const expiresAt = new Date(Date.now() + days * DAY).toISOString();
+  const made = await storeNewKey({ partner_id: partner.id, person_id: forPerson, name, scopes, showcase_id: showcaseRecord, expires_at: new Date(Date.now() + days * DAY).toISOString(), created_by: actor.personId }, now);
+  await recordInstallationEvent(actor.personId, "showcase.key_made", `${partner.slug}/${made.prefix}`);
+  return made;
+}
+
+/** Stores a new key row with a fresh secret and gives the secret back, once. The shared end of `makeShowcaseKey` and of the OIDC
+ * exchange (showcase-oidc.ts); every rule about who may have a key is checked before it, by the caller. */
+export async function storeNewKey(fields: Record<string, unknown>, now = new Date().toISOString()): Promise<{ id: string; prefix: string; secret: string; expiresAt: string }> {
   // A taken prefix is all but impossible (48 random bits); one more try covers it.
   for (let attempt = 0; attempt < 2; attempt++) {
     const prefix = randomBytes(6).toString("hex");
     const secret = `zsk_${prefix}_${randomBytes(32).toString("base64url")}`;
-    const { data, error } = await db().from("showcase_keys").insert({
-      partner_id: partner.id, person_id: forPerson, name, prefix, secret_hash: hashOf(secret), scopes, showcase_id: showcaseRecord, expires_at: expiresAt, created_by: actor.personId, created_at: now,
-    }).select("id").single();
-    if (data) {
-      await recordInstallationEvent(actor.personId, "showcase.key_made", `${partner.slug}/${prefix}`);
-      return { id: data.id as string, prefix, secret, expiresAt };
-    }
+    const { data, error } = await db().from("showcase_keys").insert({ ...fields, prefix, secret_hash: hashOf(secret), created_at: now }).select("id").single();
+    if (data) return { id: data.id as string, prefix, secret, expiresAt: fields.expires_at as string };
     if (error?.code !== "23505") break;
   }
   throw new Error("The key could not be created.");
 }
+
+/** The key of an address, as the wait for wrong tries counts it: a hash, never the address. */
+export const showcaseAddressKey = (address: string) => hashOf(`showcase-key-address:${address.slice(0, 64)}`);
 
 /** The keys the actor may see: a Builder's own, a Partner's Admin's all of the Partner's. Newest first; never a secret. A key lists none. */
 export async function listShowcaseKeys(actor: ShowcaseServiceActor): Promise<ShowcaseKeyInfo[]> {
@@ -148,7 +153,8 @@ export async function endKey(by: string | null, id: string, subject: string): Pr
   else await recordServiceEvent("Showcase operator", "showcase.key_revoked", subject);
 }
 
-async function wrongKeyLimit(): Promise<number> {
+/** Wrong tries one address may make in an hour (the Installation Setting, or the default). */
+export async function wrongKeyLimit(): Promise<number> {
   const { data } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR").maybeSingle();
   const n = Number(String(data?.value ?? "").trim());
   return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : SHOWCASE_WRONG_KEYS_PER_HOUR;
@@ -176,7 +182,7 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address: 
     // No address (no trusted proxy to say it): fail closed, with no note against any shared bucket, so one caller cannot lock the rest out.
     if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongKeyLimit();
-    const addressKey = hashOf(`showcase-key-address:${opts.address.slice(0, 64)}`);
+    const addressKey = showcaseAddressKey(opts.address);
     const { refused, noteWrong } = await wrongTryGate(addressKey, limit);
     if (refused) return await noteWrong();
     const m = typeof secret === "string" && secret.length <= 100 ? FORMAT.exec(secret) : null;
