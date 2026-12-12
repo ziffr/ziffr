@@ -5,6 +5,7 @@
 // Never a trial, never the demo, never a Workspace with a limit of its own. One sign-in or one value stops it. The
 // database decides each step under the Workspace's lock (claim_unused_warning, delete_unused_workspace).
 // A Workspace of a paying Organisation is never warned about or deleted (the database functions spare it).
+import { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } from "./whatsapp-connection";
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -126,10 +127,13 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
     db().from("contacts").select("person_id").eq("workspace_id", workspaceId),
     db().from("feeds").select("person_id").eq("workspace_id", workspaceId),
   ]);
+  // A hosted Organisation's WhatsApp held here moves to another Workspace of it, or ends once this one is really gone.
+  const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId);
   const { data: gone, error } = await decide();
   forgetWorkspaceKey(workspaceId);
   if (error) throw new Error("The Workspace could not be deleted.");
   if (gone !== true) return false;
+  await endOrganisationWhatsAppAfter(whatsAppHeld);
   // Contacts and Feeds are person rows made for this Workspace alone, never with a sign-in.
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {

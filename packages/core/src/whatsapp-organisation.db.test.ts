@@ -1,7 +1,8 @@
 // The WhatsApp app and number of an Organisation (spec 0112, ticket 6), against the database and a fake Graph API.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { connectWhatsApp, disconnectWhatsApp, getWhatsAppStatus, useWhatsAppHere, whatsAppCredentials } from "./whatsapp-connection";
+import { connectWhatsApp, disconnectWhatsApp, endWhatsAppConnection, endOrganisationWhatsAppAfter, getWhatsAppStatus, handOverOrganisationWhatsApp, useWhatsAppHere, whatsAppCredentials } from "./whatsapp-connection";
+import { setWhatsAppMarketingAllowed } from "./whatsapp-templates";
 import { randomUUID } from "node:crypto";
 import { createWorkspace } from "./page-data";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
@@ -30,6 +31,8 @@ async function pair() {
   const as = (personId: string, workspaceId: string, role: "owner" | "member" = "owner") => ({ personId, workspaceId, role });
   return { one: { id: one }, two: { id: two }, orgId, boss: as(boss, one), lee: as(lee, two), leeAtTwoAsMember: as(lee, two, "member") };
 }
+
+const getOrg = organisationIdOf;
 
 describe("WhatsApp of the Organisation", () => {
   it("lets only an Organisation Admin connect, seals under the Organisation, and keeps it to one number", async () => {
@@ -77,5 +80,43 @@ describe("WhatsApp of the Organisation", () => {
     await disconnectWhatsApp(boss);
     expect((await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", orgId)).data).toEqual([]);
     expect(await whatsAppCredentials(one.id)).toBeNull();
+  });
+
+  it("lets only an Organisation Admin change the marketing setting of the Organisation's connection", async () => {
+    const { boss, lee } = await pair();
+    await connectWhatsApp(boss, values(meta.account()));
+    await useWhatsAppHere(lee, true);
+    await expect(setWhatsAppMarketingAllowed(lee, true)).rejects.toThrow();
+    await setWhatsAppMarketingAllowed(boss, true);
+    const { data } = await db().from("whatsapp_connections").select("marketing_allowed").eq("organisation_id", (await getOrg(boss.workspaceId))).single();
+    expect(data?.marketing_allowed).toBe(true);
+  });
+
+  it("hands the connection to another Workspace that uses it when the holder stops, and ends it with the last one", async () => {
+    const { one, two, orgId, boss, lee } = await pair();
+    const a = meta.account();
+    await connectWhatsApp(boss, values(a));
+    await useWhatsAppHere(lee, true);
+    await endWhatsAppConnection(one.id);
+    const { data: row } = await db().from("whatsapp_connections").select("workspace_id, secrets_sealed_by").eq("organisation_id", orgId).single();
+    expect(row).toMatchObject({ workspace_id: two.id, secrets_sealed_by: "organisation" });
+    expect(await whatsAppCredentials(two.id)).toMatchObject({ appSecret: a.appSecret });
+    await endWhatsAppConnection(two.id);
+    expect((await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", orgId)).data).toEqual([]);
+  });
+
+  it("keeps the connection when the Workspace holding it is deleted while another uses it", async () => {
+    const { one, two, orgId, boss, lee } = await pair();
+    await connectWhatsApp(boss, values(meta.account()));
+    await useWhatsAppHere(lee, true);
+    expect(await handOverOrganisationWhatsApp(one.id)).toBeNull();
+    await db().from("workspaces").delete().eq("id", one.id).throwOnError();
+    const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", orgId).single();
+    expect(data?.workspace_id).toBe(two.id);
+    // With nobody else using it, the hand-over hands back what ends it after the Workspace is gone.
+    await useWhatsAppHere(lee, false);
+    const creds = await handOverOrganisationWhatsApp(two.id);
+    expect(creds).not.toBeNull();
+    await endOrganisationWhatsAppAfter(creds);
   });
 });

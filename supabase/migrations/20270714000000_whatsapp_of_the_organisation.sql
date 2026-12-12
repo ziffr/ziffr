@@ -39,7 +39,8 @@ begin
   if not exists (select 1 from organisations where id = new.organisation_id and implicit) then
     -- One at a time per Organisation, so two connections made together cannot both pass.
     perform pg_advisory_xact_lock(hashtextextended(new.organisation_id::text, 0));
-    if exists (select 1 from whatsapp_connections where organisation_id = new.organisation_id and workspace_id <> new.workspace_id) then
+    -- On a move the row being updated is not another connection: it is compared by its old Workspace.
+    if exists (select 1 from whatsapp_connections where organisation_id = new.organisation_id and workspace_id <> new.workspace_id and not (tg_op = 'UPDATE' and workspace_id = old.workspace_id)) then
       raise exception 'This Organisation already has a WhatsApp number connected.' using errcode = '23505';
     end if;
   end if;
@@ -120,3 +121,17 @@ revoke all on function seal_table(text) from public, anon, authenticated;
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('whatsapp_connections', 'secrets_sealed_by', 'not_a_person', null),
   ('whatsapp_connections', 'organisation_id', 'not_a_person', null);
+
+-- 4. Moving the connection to another Workspace of the Organisation (the holder is closing or going). A target that still
+-- holds a row of its own which is not connected is cleared first; the move itself is one statement, so both happen or neither.
+-- Returns whether a row really moved. An active row of the target is never touched (the move then fails and the caller stops).
+create function move_whatsapp_connection(p_from uuid, p_to uuid) returns boolean language plpgsql set search_path = public as $f$
+declare moved int;
+begin
+  delete from whatsapp_connections where workspace_id = p_to and status <> 'connected';
+  update whatsapp_connections set workspace_id = p_to where workspace_id = p_from and secrets_sealed_by = 'organisation';
+  get diagnostics moved = row_count;
+  return moved > 0;
+end $f$;
+revoke execute on function move_whatsapp_connection(uuid, uuid) from public, anon, authenticated;
+grant execute on function move_whatsapp_connection(uuid, uuid) to service_role;

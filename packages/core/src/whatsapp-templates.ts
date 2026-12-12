@@ -12,7 +12,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { callGraph, WhatsAppError } from "./whatsapp-api";
-import { whatsAppCredentials, type ChecklistItem, type WhatsAppCredentials } from "./whatsapp-connection";
+import { mayConnect, whatsAppCredentials, type ChecklistItem, type WhatsAppCredentials } from "./whatsapp-connection";
 
 /** The three templates: a Prompt, a reminder and news about a question, task or reply. */
 export type TemplateKind = "prompt" | "reminder" | "news";
@@ -188,7 +188,8 @@ export async function resubmitWhatsAppTemplates(actor: Actor): Promise<void> {
 /** Allows or stops templates Meta classes as marketing, for an Owner or Admin. They cost more, so they are off until allowed. */
 export async function setWhatsAppMarketingAllowed(actor: Actor, allowed: boolean): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  mayManage(actor);
+  // The setting is the Organisation's connection's, so for a hosted Organisation only its Admin may change it.
+  await mayConnect(actor);
   const { data, error } = await db().from("whatsapp_connections").update({ marketing_allowed: Boolean(allowed), changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", (await whatsAppHolderOf(actor.workspaceId)) ?? actor.workspaceId).select("workspace_id");
   if (error) throw new Error("That could not be saved. Try again in a moment.");
   if (!data?.length) throw new Error("WhatsApp is not connected.");

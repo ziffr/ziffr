@@ -86,7 +86,7 @@ const webhookAddress = (site: string, key: string) => `${site}/api/whatsapp/upda
 const id = (v: unknown, pattern = /^[0-9]{5,25}$/) => (typeof v === "string" && pattern.test(v) ? v : null);
 /** Who may connect or disconnect: an Owner or Admin where the Installation's implicit Organisation holds WhatsApp per
  * Workspace; an Organisation Admin where a hosted Organisation holds it (the same rule as Slack). Returns the Organisation. */
-async function mayConnect(actor: Actor) {
+export async function mayConnect(actor: Actor) {
   refuseInDemo(actor);
   return mayConnectChatApp(actor, needsOwnerOrAdmin(actor));
 }
@@ -270,11 +270,7 @@ export async function endWhatsAppConnection(workspaceId: string): Promise<void> 
     ]);
     if (results.some((r) => r.error)) throw new Error("WhatsApp could not be disconnected.");
     if (!me) return;
-    const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("whatsapp_used_at", "is", null).limit(1);
-    if (next?.length) {
-      const { error } = await db().from("whatsapp_connections").update({ workspace_id: next[0].id }).eq("workspace_id", workspaceId).eq("secrets_sealed_by", "organisation");
-      if (!error) return;
-    }
+    if (await moveToNextWorkspace(workspaceId, org.id)) return;
     const creds = await openHeld(workspaceId);
     if (creds) await unsubscribe(creds);
     const { error } = await db().from("whatsapp_connections").delete().eq("workspace_id", workspaceId);
@@ -285,6 +281,34 @@ export async function endWhatsAppConnection(workspaceId: string): Promise<void> 
   if (creds) await unsubscribe(creds);
   const results = await Promise.all(["whatsapp_link_codes", "whatsapp_links", "whatsapp_connections"].map((t) => db().from(t).delete().eq("workspace_id", workspaceId)));
   if (results.some((r) => r.error)) throw new Error("WhatsApp could not be disconnected.");
+}
+
+/** Hands the Organisation's connection, held by this Workspace's row, to another Workspace of it that uses WhatsApp, in one
+ * database step. False when there is no such Workspace (the caller ends the connection). Throws when the move cannot be made,
+ * so a connection is never ended by a failed move. Secrets still sealed under the Workspace are re-sealed under the
+ * Organisation first (opening them does it); if that cannot be done the connection is not moved. */
+async function moveToNextWorkspace(workspaceId: string, organisationId: string): Promise<boolean> {
+  const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", organisationId).neq("id", workspaceId).not("whatsapp_used_at", "is", null).limit(1);
+  if (!next?.length) return false;
+  await openHeld(workspaceId).catch(() => null);
+  const { data, error } = await db().rpc("move_whatsapp_connection", { p_from: workspaceId, p_to: next[0].id });
+  if (error || data !== true) throw new Error("WhatsApp could not be handed to another Workspace.");
+  return true;
+}
+
+/** Before a hosted Workspace goes: the Organisation's WhatsApp it holds moves to another Workspace that uses it. Returns the
+ * credentials to end the connection with once the Workspace is really gone, or null when nothing is left to end. */
+export async function handOverOrganisationWhatsApp(workspaceId: string): Promise<WhatsAppCredentials | null> {
+  const org = await organisationOfWorkspace(workspaceId);
+  if (!org || org.implicit) return null;
+  const { data: me } = await db().from("whatsapp_connections").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle();
+  if (!me || (await moveToNextWorkspace(workspaceId, org.id))) return null;
+  return openHeld(workspaceId);
+}
+
+/** After that Workspace is gone with no other to take the connection: Meta stops sending to Ziffr. Never throws. */
+export async function endOrganisationWhatsAppAfter(creds: WhatsAppCredentials | null): Promise<void> {
+  if (creds) await unsubscribe(creds).catch(() => console.error("WhatsApp: the webhook could not be removed at Meta"));
 }
 
 /** Switches the Organisation's WhatsApp on or off for the actor's Workspace, for an Owner or Admin of it (spec 0112, the
