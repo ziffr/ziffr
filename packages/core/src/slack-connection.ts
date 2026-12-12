@@ -18,14 +18,14 @@ import { refuseInDemo } from "./demo";
 import { assertWayOpen, wayOpen } from "./practice";
 
 /** The bot scopes the Slack app asks for: post, post under the Workspace's own name and logo, open a direct message, read direct messages, find people by address. */
-export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "im:history", "users:read", "users:read.email"];
+export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "im:history", "commands", "users:read", "users:read.email"];
 /** How long "Add to Slack" may take, from the click to Slack sending the person back. */
 const STATE_MINUTES = 10;
 
 /** The connected Slack workspace as a page may show it: its name and when, never its token. */
-/** `customizes` is null for a Guest: whether the Workspace changed the bot name is a fact about the Workspace. */
+/** `customizes` is null for a Guest: whether the Workspace changed the bot name is a fact about the Workspace; `slashCommand` is whether the install was granted the `commands` scope, so /workspace works in Slack (null for a Guest). */
 export type SlackConnectionView = {
-  enabled: boolean; canManage: boolean; team: { name: string; connectedAt: string; customizes: boolean | null } | null;
+  enabled: boolean; canManage: boolean; team: { name: string; connectedAt: string; customizes: boolean | null; slashCommand: boolean | null } | null;
   /** Set where the Workspace belongs to a hosted Organisation: the Organisation holds Slack, the Workspace switches it on. Null on a self-hosted Installation, where each Workspace connects its own. */
   organisation: SlackOrganisationRow | null;
 };
@@ -376,7 +376,7 @@ export async function slackConnection(actor: Actor): Promise<SlackConnectionView
   const { data } = hosted
     ? await db().from("slack_installations").select("team_name, installed_at, scopes").eq("organisation_id", hosted.id).is("revoked_at", null).maybeSingle()
     : await db().from("slack_installations").select("team_name, installed_at, scopes").eq("workspace_id", actor.workspaceId).is("revoked_at", null).maybeSingle();
-  const team = data ? (guest ? { name: "", connectedAt: "", customizes: null } : { name: data.team_name as string, connectedAt: data.installed_at as string, customizes: canCustomize(data.scopes) }) : null;
+  const team = data ? (guest ? { name: "", connectedAt: "", customizes: null, slashCommand: null } : { name: data.team_name as string, connectedAt: data.installed_at as string, customizes: canCustomize(data.scopes), slashCommand: String(data.scopes ?? "").split(",").map((x: string) => x.trim()).includes("commands") }) : null;
   let organisation: SlackOrganisationRow | null = null;
   // A Guest learns nothing of the Organisation: not its name, not how many Workspaces use Slack.
   if (hosted && !guest) {

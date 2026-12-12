@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { basisFor, basisText, changes, detrended } from "./basis";
+import { basisFor, basisText, changes, detrended, trendsReliably } from "./basis";
 import { resolverFrom } from "./compare";
 import { basisLabel, correlate, rankCorrelations, strength } from "./correlation";
 import { JANUARY } from "./periods";
@@ -125,6 +125,24 @@ describe("basisFor", () => {
       }),
       { numRuns: numRuns * 5, seed },
     );
+  });
+  it("reads a slope beyond chance as a trend although it explains under half the variance, on monthly, weekly and daily series (issue 2608)", () => {
+    // A slope of 0.8 to 0.9 a period under noise of about 8 on 30 points: R² near 0.5 or less, so not a clear trend, yet beyond chance.
+    const noisy = (slope: number, phase: number) => at(Array.from({ length: 30 }, (_, i) => 100 + slope * i + 12 * Math.sin(i * 2.399 + phase)));
+    const [a, b] = [noisy(0.9, 0), noisy(0.8, 1)];
+    expect(referenceTrending(a.map((_, i) => i), a.map((p) => exactOf(p.value)))).toBe(false);
+    expect(trendsReliably(a, "month")).toBe(true);
+    expect(basisFor(a, b, "month")).toBe("changes");
+    for (const span of ["week", "day"] as const) expect(basisFor(a, b, span)).toBe("changes");
+    // No trend: the t test stays quiet, and under 6 values it is never asked.
+    const level = at(Array.from({ length: 30 }, (_, i) => 100 + 12 * Math.sin(i * 2.399)));
+    expect(trendsReliably(level, "month")).toBe(false);
+    expect(basisFor(a, level, "month")).toBe("values");
+    expect(trendsReliably(a.slice(0, 5), "month")).toBe(false);
+  });
+  it("leaves a pair with a yearly pattern to the season step: values, not change, where the trend is only beyond chance", () => {
+    const seasonal = (slope: number) => at(Array.from({ length: 36 }, (_, i) => 100 + slope * i + 40 * Math.sin((2 * Math.PI * i) / 12 + 0.5) + 6 * Math.sin(i * 2.399)));
+    expect(basisFor(seasonal(0.7), seasonal(0.6), "month")).toBe("values");
   });
   it("chooses by what the series are: two growing ones by change, a flat, a zigzag or a seasonal one by value, worked out by hand", () => {
     const grow = (slope: number) => at(Array.from({ length: 12 }, (_, i) => 100 + slope * i + (i % 3) - 1));

@@ -316,6 +316,8 @@ On [Analyze](13-analyze.md), **Add earlier values** under a question with too li
 
 On a phone, **⋯** stays beside the Metric's name when you may neither change nor share the Metric. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.
 
+On the **Settings** tab, an **Allowed range** block shows the range in words to everyone who sees the Metric, how many recorded values are outside it ("3 recorded values are outside the allowed range") and, to the Metric Owner, a note when nobody else could approve a value they send outside it. A Guest does not see the range. Programs read it as `allowed_range` through the API, with the numbers only for a key that may read values.
+
 ## The Overview tab
 
 The tab starts with the numbers that matter, then the chart and the Comparisons. Beside them on a large screen, and below them on a smaller one, stand the open questions and tasks, the Breakdown and the latest values. On a phone, the open questions and tasks come higher: right under the chart, above the Comparisons.
@@ -514,6 +516,7 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | **Which way is good** | The Polarity. |
 | **Aggregation** | Sum, Average, Last value or Does not combine. |
 | **Target from**, **Target up to** | The Target Range, for every period without its own target. The lower end may not be above the upper one. A value Ziffr cannot read as a number is not saved, and Ziffr says so. |
+| **Lowest allowed**, **Highest allowed** | The **Allowed range**: the lowest and highest value this Metric can hold. Only the Metric Owner sees these two boxes (not for a calculated Metric or a Total). A value outside the range is not refused and not lost: it waits for an [Approval](15-actions.md#approving-a-value), and nothing on the charts is hidden. Widening the range lets the values that waited in; narrowing it leaves recorded values alone. Leave a box empty for no limit on that side. If nobody else can approve (no other person sees the Metric), the form says so: share the Metric with someone who can. |
 | **Attainment** | **As the workspace**, **By ratio** or **By distance**. Snapshots taken earlier keep the method they were taken with. |
 | **A second value for a period** | The Submission Rule. Not shown for a Derived Metric. |
 | **Ask for a note** | When it [asks for a note](#asking-for-a-note). Changed with **Edit details…** by the owner and Editors. Not shown for a Derived Metric or a Total. |

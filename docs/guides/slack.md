@@ -110,6 +110,12 @@ features:
   app_home:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
+  slash_commands:
+    - command: /workspace
+      url: https://ziffr.example.com/api/slack/commands
+      description: Say which Workspace your numbers go to
+      usage_hint: "[number or name]"
+      should_escape: false
 oauth_config:
   redirect_urls:
     - https://ziffr.example.com/api/slack/oauth
@@ -119,6 +125,7 @@ oauth_config:
       - chat:write.customize  # send them under the Workspace's own name and logo
       - im:write          # open the direct message with a person
       - im:history        # read replies in those direct messages
+      - commands          # the /workspace slash command
       - users:read        # needed with the next one
       - users:read.email  # find people by their email address
 settings:
@@ -139,6 +146,8 @@ settings:
 Ziffr must be reachable from the internet at that address before Slack accepts the event URL: Slack checks it with a signed `url_verification` request, which Ziffr answers once it has the signing secret (on the page or below). If Slack checked before that, choose **Verify** on the app's App Manifest page again. Keep token rotation off: Ziffr keeps the bot token Slack gives it and does not refresh it.
 
 To connect Slack workspaces other than the one that owns the app, turn on **Manage Distribution** for the app. A team that only connects its own Slack workspace does not need to.
+
+**The `/workspace` command.** A person who is in several Workspaces that use Slack types `/workspace` in their direct message with Ziffr: alone, it says which Workspace the next number sent without being asked goes to, lists their others and shows how to switch; `/workspace 2` or `/workspace Club` switches and confirms. The choice stays until it is changed. The answer is for that person alone and names only Workspaces they are a member of. Slack calls `POST /api/slack/commands`, signed like events and button presses. A Slack app made before this command existed needs the `commands` scope and the command added (or the manifest above pasted again), and then Slack added again once: the Slack panel in Ziffr says so.
 
 ### 2. Settings
 

@@ -46,9 +46,14 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
           Messages carry the Ziffr app&apos;s name and icon, not this Workspace&apos;s, because Slack&apos;s permission to change them is missing.{mayConnect ? " Reconnect to grant it. If that does not help, whoever runs this Ziffr adds the chat:write.customize scope to the Slack app (see the Slack guide)." : " Whoever connected it can reconnect it to grant that."}
         </p>
       )}
+      {team.slashCommand === false && (
+        <p role="status">
+          To say which Workspace your numbers go to with /workspace in Slack, Slack must be added again once, so that it can add the command.{mayConnect ? " Reconnect to do that." : org ? " An Organisation Admin can reconnect Slack to do that." : " An Owner or Admin can reconnect Slack to do that."}
+        </p>
+      )}
       {mayConnect && (
         <div className="flex flex-wrap items-center gap-3">
-          {team.customizes === false && <AnsweredForm action={connectSlack}><Button type="submit" size="sm" variant="outline" className={TAP} disabled={pending}>Reconnect Slack</Button></AnsweredForm>}
+          {(team.customizes === false || team.slashCommand === false) && <AnsweredForm action={connectSlack}><Button type="submit" size="sm" variant="outline" className={TAP} disabled={pending}>Reconnect Slack</Button></AnsweredForm>}
           <Button size="sm" variant="ghost" className={QUIET} disabled={pending} onClick={async () => { if (await confirm({ title: "Disconnect Slack?", description: org ? "Slack ends in every Workspace of your organisation: nobody gets messages there any more until it is connected again. Who was found on Slack is forgotten." : "Nobody gets messages there any more until it is connected again. Who was found on Slack is forgotten.", confirmLabel: "Disconnect Slack" })) run(() => disconnectSlack(), "Slack is disconnected"); }}>Disconnect Slack</Button>
         </div>
       )}
