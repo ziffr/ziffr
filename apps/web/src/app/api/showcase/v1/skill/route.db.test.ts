@@ -5,7 +5,6 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { db } from "@ziffr/core/db";
 import { makeShowcaseKey } from "@ziffr/core/showcase-keys";
 import { RICH_SKILL_MAX_BYTES, SKILL_FILE_SETTING } from "@ziffr/core/showcase-skill-tiers";
 import { showcasePartners } from "@ziffr/core/test/showcase-fixtures";
@@ -15,18 +14,15 @@ const FIXTURE = "---\nname: showcase-file\n---\nfakekey fixture for the richer t
 const get = (secret: string) => GET(new Request("http://ziffr.test/api/showcase/v1/skill", { headers: { authorization: `Bearer ${secret}`, "x-forwarded-for": "198.51.100.9" } }), undefined);
 const dir = mkdtempSync(join(tmpdir(), "skilltier-"));
 const file = (name: string, content: string | Buffer) => { const p = join(dir, name); writeFileSync(p, content); return p; };
-const setting = async (name: string, value: string | null) => { if (value === null) await db().from("installation_settings").delete().eq("name", name); else await db().from("installation_settings").upsert({ name, value }); };
+const setting = (name: string, value: string | null) => fx.setSetting(name, value);
 let fx: Awaited<ReturnType<typeof showcasePartners>>;
-const saved: Record<string, string | null> = {};
 const hops = process.env.ZIFFR_PROXY_HOPS;
 
 beforeAll(async () => {
   process.env.ZIFFR_PROXY_HOPS = "1";
-  for (const n of [SKILL_FILE_SETTING, "ZIFFR_SHOWCASE_READS_PER_MINUTE"]) saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
   fx = await showcasePartners();
 });
 afterAll(async () => {
-  for (const [n, v] of Object.entries(saved)) await setting(n, v);
   await fx.cleanup();
   if (hops === undefined) delete process.env.ZIFFR_PROXY_HOPS; else process.env.ZIFFR_PROXY_HOPS = hops;
 });
@@ -36,7 +32,7 @@ describe("the skill tiers", () => {
     await setting(SKILL_FILE_SETTING, file("rich.md", FIXTURE));
     const standard = await makeShowcaseKey(fx.A.admin, { name: "std" });
     const ci = await makeShowcaseKey(fx.A.admin, { name: "ci" });
-    await db().from("showcase_keys").update({ kind: "ephemeral" }).eq("id", ci.id);
+    await fx.makeEphemeral(ci.id);
     const rich = await (await get(standard.secret)).json();
     expect(rich.tier).toBe("partner");
     expect(rich.text).toBe(FIXTURE);
@@ -45,11 +41,10 @@ describe("the skill tiers", () => {
     expect(basic.tier).toBe("basic");
     expect(basic.text).not.toContain("fakekey");
     expect(basic.why).toContain("pipeline");
-    const { data } = await db().from("installation_audit_events").select("kind, subject").eq("kind", "showcase.skill_read").or(`subject.like.%/${standard.prefix} %,subject.like.%/${ci.prefix} %`);
-    const subjects = (data ?? []).map((e) => e.subject as string);
+    const subjects = await fx.skillAuditFor([standard.prefix, ci.prefix]);
     expect(subjects).toContainEqual(expect.stringMatching(new RegExp(`/${standard.prefix} partner ${rich.version}$`)));
     expect(subjects).toContainEqual(expect.stringMatching(new RegExp(`/${ci.prefix} basic ${basic.version}$`)));
-    expect(JSON.stringify(data)).not.toContain("fakekey");
+    expect(JSON.stringify(subjects)).not.toContain("fakekey");
   });
 
   it("falls back to the basic text, and says why, for a missing, oversized, empty or non-text file and for no setting", async () => {
