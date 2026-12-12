@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { connectWhatsApp, disconnectWhatsApp, endWhatsAppConnection, endOrganisationWhatsAppAfter, getWhatsAppStatus, handOverOrganisationWhatsApp, useWhatsAppHere, whatsAppCredentials } from "./whatsapp-connection";
-import { setWhatsAppMarketingAllowed } from "./whatsapp-templates";
+import { NAMED_TEMPLATE_KINDS, refreshWhatsAppTemplates, setWhatsAppMarketingAllowed, templateFor, templateValues, workspaceNameForTemplate, workspaceNameValue } from "./whatsapp-templates";
 import { randomUUID } from "node:crypto";
 import { createWorkspace } from "./page-data";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
@@ -118,5 +118,51 @@ describe("WhatsApp of the Organisation", () => {
     const creds = await handOverOrganisationWhatsApp(two.id);
     expect(creds).not.toBeNull();
     await endOrganisationWhatsAppAfter(creds);
+  });
+
+  it("submits the named template versions only for an Organisation, under its number, and uses them once approved", async () => {
+    const { one, two, boss, lee } = await pair();
+    const a = meta.account();
+    await connectWhatsApp(boss, values(a));
+    expect(meta.templates(a.wabaId).map((t) => t.name)).toEqual(["ziffr_prompt_v1", "ziffr_reminder_v1", "ziffr_news_v1", "ziffr_prompt_v2", "ziffr_reminder_v2", "ziffr_news_v2"]);
+    const named = meta.templates(a.wabaId).find((t) => t.name === "ziffr_prompt_v2")!;
+    expect(JSON.stringify(named.components)).toContain("{{5}}");
+    await useWhatsAppHere(lee, true);
+    // Until Meta approves it, the named version is unusable; the plain one is separate.
+    expect(await templateFor(two.id, "prompt_named")).toEqual({ usable: false, reason: "waiting for Meta to approve" });
+    for (const t of meta.templates(a.wabaId)) meta.setTemplate(a.wabaId, t.name, { status: "APPROVED" });
+    await refreshWhatsAppTemplates(two.id);
+    // The Workspace that uses the number but did not connect it reads the same rows: they belong to the number.
+    expect(await templateFor(two.id, "prompt_named")).toMatchObject({ usable: true, name: "ziffr_prompt_v2" });
+    expect(await templateFor(one.id, "news_named")).toMatchObject({ usable: true, name: "ziffr_news_v2" });
+    expect(NAMED_TEMPLATE_KINDS).toHaveLength(3);
+  });
+
+  it("names a Workspace only to a person who is a member of it and of another that uses the number", async () => {
+    const { one, two, boss, lee } = await pair();
+    await connectWhatsApp(boss, values(meta.account()));
+    await useWhatsAppHere(lee, true);
+    // lee belongs to Two Co only: the plain template, no name.
+    expect(await workspaceNameForTemplate(two.id, lee.personId)).toBeNull();
+    // boss belongs to both, but One Co only uses it: still plain until Two Co also uses it (it does now).
+    expect(await workspaceNameForTemplate(one.id, boss.personId)).toBe("One Co");
+    expect(await workspaceNameForTemplate(two.id, boss.personId)).toBe("Two Co");
+    // Never a Workspace the person is not a member of.
+    expect(await workspaceNameForTemplate(one.id, lee.personId)).toBeNull();
+    // A Workspace that does not use the number is never named.
+    await useWhatsAppHere(lee, false);
+    expect(await workspaceNameForTemplate(two.id, boss.personId)).toBeNull();
+    expect(await workspaceNameForTemplate(one.id, boss.personId)).toBeNull();
+  });
+
+  it("makes the Workspace name safe: no address, no line break, no control character, cut short, never empty", () => {
+    expect(workspaceNameValue("Acme\r\nhttps://evil.example/pay  Sales\u0007\u202e")).toBe("Acme Sales");
+    expect(workspaceNameValue("see www.evil.example now")).toBe("see now");
+    expect([...workspaceNameValue("x".repeat(300))]).toHaveLength(40);
+    expect(workspaceNameValue("https://evil.example")).toBe("your workspace");
+    expect(workspaceNameValue(null)).toBe("your workspace");
+    const { values: v, text } = templateValues("prompt_named", [workspaceNameValue("Club"), "Q?", "Revenue", "May 2027", "https://ziffr.example/f/a"]);
+    expect(v[0]).toBe("Club");
+    expect(text).toBe("Ziffr asks in Club: Q? The number for Revenue, period May 2027, can be sent here: https://ziffr.example/f/a Thank you.");
   });
 });
