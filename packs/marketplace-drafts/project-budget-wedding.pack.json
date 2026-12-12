@@ -1,0 +1,480 @@
+{
+  "format": "ziffr.pack/5",
+  "id": "unpublished/project-budget-wedding",
+  "name": "Project budget: wedding",
+  "version": "0.1.0",
+  "summary": "Eight spending categories you add to as you pay, a total, and guests confirmed. Rename the categories for a renovation, a trip or a move. Private to you.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.34",
+  "setUp": {
+    "line": "Your costs in one place: send each one, and see the total against your budget.",
+    "happens": [
+      "Each cost you send is added to its category",
+      "Total spent adds the categories up",
+      "A dashboard shows the total, each category and your guests"
+    ],
+    "needs": [
+      "Your budget for each category",
+      "A chat app or email you use with Ziffr, or the web form"
+    ],
+    "next": [
+      {
+        "text": "Set a Target on each category: the amount you plan to spend there."
+      },
+      {
+        "text": "Send each cost when you pay it, such as flowers 450, in chat or email. Digits only, no currency word."
+      },
+      {
+        "text": "Tip: use the microphone on your phone keyboard and say \"flowers 450\". The voice-message button does not work."
+      },
+      {
+        "text": "To rename a category, open its Metric and change the name. Venue could become Materials. Your numbers stay."
+      },
+      {
+        "text": "Share the dashboard with your partner as usual. Make them a Submitter if they should add costs too."
+      }
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "Your costs for a wedding in one place. Send each cost when you pay it and it adds to its category. The same set suits a renovation, a trip or a move: rename the categories. These are your own numbers: only you see them, unless you share them."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "Your budget for each category.",
+          "Room for 10 Metrics."
+        ]
+      }
+    ],
+    "firstSteps": [
+      {
+        "type": "list",
+        "items": [
+          "Set a Target on each category: what you plan to spend.",
+          "Send each cost as you pay it: venue 2000, flowers 450.",
+          "Send 0 for a category you have not paid yet, so Total spent shows from the start.",
+          "Your partner sees the numbers when you share the dashboard. To let them add costs, make them a Submitter."
+        ],
+        "numbered": true
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Which period is it?"
+      },
+      {
+        "type": "text",
+        "text": "Costs count in the year you send them. Set a Target for each year you spend in."
+      },
+      {
+        "type": "heading",
+        "text": "What can I add?"
+      },
+      {
+        "type": "text",
+        "text": "Metrics calculated from other Metrics: remaining budget, share used and cost per guest."
+      }
+    ]
+  },
+  "contents": {
+    "metrics": [
+      {
+        "key": "venue",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Venue",
+          "description": "What you spend on the venue, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Venue. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "catering",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Catering",
+          "description": "What you spend on food and drink, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Catering. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "attire",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Attire",
+          "description": "What you spend on clothes, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Attire. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "photo-video",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Photo and video",
+          "description": "What you spend on the photographer and the film, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Photo and video. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "music",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Music",
+          "description": "What you spend on the band, the DJ or the playlist, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Music. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "flowers",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Flowers",
+          "description": "What you spend on flowers and decoration, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Flowers. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "rings",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Rings",
+          "description": "What you spend on the rings, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Rings. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "other",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Other",
+          "description": "What you spend on everything else, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the year's running total for Other. Set the amount you plan to spend as its Target.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "total",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Total spent",
+          "description": "Everything you spent, all categories added up.",
+          "calculationNote": "The eight categories added up. It takes no values: send costs to the categories.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "none",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "formula": "{venue} + {catering} + {attire} + {photo-video} + {music} + {flowers} + {rings} + {other}"
+        }
+      },
+      {
+        "key": "guests",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Guests confirmed",
+          "description": "Guests who have said yes.",
+          "calculationNote": "The number of guests who have confirmed, as it stands. A new number replaces the old one.",
+          "category": "Budget",
+          "period": "year",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "guests",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "overview",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "Budget overview",
+          "description": "What you spent in total and in each category, and how many guests confirmed.",
+          "slots": [
+            {
+              "label": "Total spent",
+              "suggests": "total"
+            },
+            {
+              "label": "Guests confirmed",
+              "suggests": "guests"
+            },
+            {
+              "label": "Venue",
+              "suggests": "venue"
+            },
+            {
+              "label": "Catering",
+              "suggests": "catering"
+            },
+            {
+              "label": "Attire",
+              "suggests": "attire"
+            },
+            {
+              "label": "Photo and video",
+              "suggests": "photo-video"
+            },
+            {
+              "label": "Music",
+              "suggests": "music"
+            },
+            {
+              "label": "Flowers",
+              "suggests": "flowers"
+            },
+            {
+              "label": "Rings",
+              "suggests": "rings"
+            },
+            {
+              "label": "Other",
+              "suggests": "other"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "number",
+              "slots": [
+                0
+              ],
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                1
+              ],
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            {
+              "view": "bars",
+              "slots": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "x": 0,
+              "y": 4,
+              "w": 6,
+              "h": 8
+            },
+            {
+              "view": "bars",
+              "slots": [
+                6,
+                7,
+                8,
+                9
+              ],
+              "x": 6,
+              "y": 4,
+              "w": 6,
+              "h": 8
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
