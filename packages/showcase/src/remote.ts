@@ -47,6 +47,8 @@ const USAGE_REMOTE = [
   "  showcase list                         the Partner's Showcases, when each ends",
   "  showcase push <name> <folder>         check the folder, then store it as the Showcase File of <name> (the Showcase is made if it is new)",
   "  showcase apply <name> [<folder>]      build or bring up to date from the stored file (push <folder> first when it is given)",
+  "  showcase apply --dry-run <name> [<folder>]  say what an apply would do (which Workspaces would be built, rebuilt or left, what differs from the live Version) without changing anything",
+  "                                        --expect-live <n|none>: refuse unless Version <n> is the live one (none: no Version yet); --source <owner/name>@<commit>: the repository and commit the file comes from",
   "  showcase verify <name>                read the live Showcase back against the stored file",
   "  showcase reset <name>                 take it down and build it again from the stored file",
   "  showcase teardown <name>              take it down and delete it with its stored file",
@@ -130,10 +132,11 @@ async function oidcKey(base: string, showcase: string, partner: string | undefin
 type Answer = { status: number; body: Record<string, unknown> | null; retryAfter?: number; serverDate?: number };
 
 /** One call to the API. The key is in the header only; a redirect is an error, so the key never goes elsewhere. */
-async function call(ctx: { base: string; key: string; deps: RemoteDeps }, method: string, path: string, body?: { bytes: Uint8Array | string; type: string; digest?: string }): Promise<Answer> {
+async function call(ctx: { base: string; key: string; deps: RemoteDeps }, method: string, path: string, body?: { bytes: Uint8Array | string; type: string; digest?: string; headers?: Record<string, string> }): Promise<Answer> {
   const headers: Record<string, string> = { authorization: `Bearer ${ctx.key}`, accept: "application/json" };
   if (body) headers["content-type"] = body.type;
   if (body?.digest) headers["x-showcase-digest"] = body.digest;
+  if (body?.headers) Object.assign(headers, body.headers);
   let res: Response;
   try {
     res = await ctx.deps.fetch(`${ctx.base}${path}`, { method, headers, redirect: "error", ...(body ? { body: body.bytes as never } : {}) });
@@ -211,28 +214,36 @@ const quotaLine = (q: unknown) => {
 };
 
 /** Checks the folder here, then stores it as the Showcase File of `name`; makes the Showcase when it is new. */
-async function push(ctx: Ctx, name: string, folder: string, json: boolean): Promise<RunResult> {
-  const { formats } = await serverStatus(ctx);
-  const file = join(resolve(folder), "showcase.json");
-  if (!existsSync(file) || !statSync(file).isFile()) return { out: [`${folder} has no showcase.json.`], code: 2 };
-  refuseFormat(formatOf(readFileSync(file, "utf8")), formats);
-  const checked = checkFolder(folder);
-  if (typeof checked === "string") return { out: [checked], code: 2 };
-  if (!checked.ok) return { out: [`${folder}/showcase.json has mistakes; nothing was sent.`, ...mistakeLines(`${folder}/showcase.json`, checked)], code: 1 };
-  const files = folderFiles(folder);
-  let body: Uint8Array;
-  try { body = packBundle(files, "zip"); } catch (e) { return { out: [`The folder cannot be sent: ${plain(e instanceof Error ? e.message : e)}`], code: 1 }; }
-  const read = readBundle(body, "application/zip");
-  if (!read.ok) return { out: ["The folder cannot be sent:", ...read.errors.flatMap((e) => [`  ${plain(e.message)}`, `  Fix: ${plain(e.fix)}`])], code: 1 };
+async function push(ctx: Ctx, name: string, folder: string, json: boolean, ask: Ask = {}): Promise<RunResult> {
+  const prepared = await prepare(ctx, folder);
+  if ("result" in prepared) return prepared.result;
+  const { body, files } = prepared;
   const there = await call(ctx, "GET", `/api/showcase/v1/showcases/${encodeURIComponent(name)}`);
   if (there.status === 404) await must(ctx, "POST", "/api/showcase/v1/showcases", { bytes: JSON.stringify({ name }), type: "application/json" });
   else if (!ok(there)) throw new Failed(refusal(there));
-  const put = await call(ctx, "PUT", `/api/showcase/v1/showcases/${encodeURIComponent(name)}`, { bytes: body, type: "application/zip", digest: await digestOf(files) });
+  const put = await call(ctx, "PUT", `/api/showcase/v1/showcases/${encodeURIComponent(name)}`, { bytes: body, type: "application/zip", digest: await digestOf(files), headers: askHeaders({ source: ask.source }) });
   if (put.status === 422 && put.body) return { out: serverMistakes(put.body), code: 1 };
   if (!ok(put)) throw new Failed(refusal(put));
   if (json) return { out: [JSON.stringify({ name, ...put.body })], code: 0 };
   const n = Number(put.body!.workspaces);
   return { out: [`${put.body!.status === "unchanged" ? "Already stored, unchanged" : "Stored"}: ${name}${Number.isFinite(n) ? ` (${n} Workspace${n === 1 ? "" : "s"})` : ""}.`], code: 0 };
+}
+
+/** Checks the folder here and packs it: the bundle to send, or the sentence that ends the command. */
+async function prepare(ctx: Ctx, folder: string): Promise<{ body: Uint8Array; files: Map<string, Uint8Array> } | { result: RunResult }> {
+  const { formats } = await serverStatus(ctx);
+  const file = join(resolve(folder), "showcase.json");
+  if (!existsSync(file) || !statSync(file).isFile()) return { result: { out: [`${folder} has no showcase.json.`], code: 2 } };
+  refuseFormat(formatOf(readFileSync(file, "utf8")), formats);
+  const checked = checkFolder(folder);
+  if (typeof checked === "string") return { result: { out: [checked], code: 2 } };
+  if (!checked.ok) return { result: { out: [`${folder}/showcase.json has mistakes; nothing was sent.`, ...mistakeLines(`${folder}/showcase.json`, checked)], code: 1 } };
+  const files = folderFiles(folder);
+  let body: Uint8Array;
+  try { body = packBundle(files, "zip"); } catch (e) { return { result: { out: [`The folder cannot be sent: ${plain(e instanceof Error ? e.message : e)}`], code: 1 } }; }
+  const read = readBundle(body, "application/zip");
+  if (!read.ok) return { result: { out: ["The folder cannot be sent:", ...read.errors.flatMap((e) => [`  ${plain(e.message)}`, `  Fix: ${plain(e.fix)}`])], code: 1 } };
+  return { body, files };
 }
 
 /** The mistakes the server found in a file, in the words `check` uses. */
@@ -321,10 +332,37 @@ async function makeLink(ctx: Ctx, path: string, person: string, workspace?: stri
   return safeLink(String((a.body as { link?: unknown; url?: unknown }).link ?? (a.body as { url?: unknown }).url ?? ""), ctx.base);
 }
 
+/** Asks what an apply would do, with the folder's bundle (or the stored file when no folder is given), and tells it. Changes nothing. */
+async function dryRun(ctx: Ctx, path: string, folder: string | undefined, ask: Ask, json: boolean): Promise<RunResult> {
+  let body: { bytes: Uint8Array; type: string; digest: string; headers: Record<string, string> } | undefined;
+  if (folder) {
+    const prepared = await prepare(ctx, folder);
+    if ("result" in prepared) return prepared.result;
+    body = { bytes: prepared.body, type: "application/zip", digest: await digestOf(prepared.files), headers: askHeaders(ask) };
+  }
+  const a = await call(ctx, "POST", `${path}/apply?dryRun=1`, body ?? { bytes: "", type: "application/json", headers: askHeaders(ask) });
+  if (a.status === 422 && a.body) return { out: serverMistakes(a.body), code: 1 };
+  if (!ok(a)) throw new Failed(refusal(a));
+  if (json) return { out: [JSON.stringify(a.body)], code: 0 };
+  const r = a.body as { wouldApply?: unknown; refusals?: unknown; workspaces?: unknown; removed?: unknown; changes?: unknown; newVersion?: unknown; live?: unknown };
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 100).map(plain) : []);
+  const spaces = (Array.isArray(r.workspaces) ? r.workspaces : []) as { slug?: unknown; action?: unknown }[];
+  const count = (k: string) => spaces.filter((w) => w.action === k).length;
+  const out = ["Dry run: nothing was changed.", `Would be built: ${count("built")} new, ${count("rebuilt")} rebuilt, ${count("unchanged")} unchanged Workspaces.`];
+  for (const w of spaces.slice(0, 100)) out.push(`  ${plain(w.slug)}: ${plain(w.action)}`);
+  const removed = list(r.removed);
+  if (removed.length) out.push(`Would be taken down: ${removed.join(", ")}.`);
+  out.push(r.newVersion ? "This would be a new Version." : "The file is the live Version already.", ...list(r.changes).map((c) => `  ${c}`));
+  const refusals = list(r.refusals);
+  if (refusals.length) out.push("An apply would be refused:", ...refusals.map((x) => `  ${x}`));
+  return { out, code: r.wouldApply === false ? 1 : 0 };
+}
+
 /** Queues one job (apply, verify, reset, teardown) from the stored file and follows it to its end. */
-async function runJob(ctx: Ctx, command: string, path: string, json: boolean): Promise<RunResult> {
+async function runJob(ctx: Ctx, command: string, path: string, json: boolean, ask: Ask = {}): Promise<RunResult> {
   const route = command === "teardown" ? { method: "DELETE", path } : { method: "POST", path: `${path}/${command}` };
-  const queued = await call(ctx, route.method, route.path);
+  const hasAsk = command === "apply" && (ask.expectLive !== undefined || ask.source);
+  const queued = await call(ctx, route.method, route.path, hasAsk ? { bytes: JSON.stringify(ask), type: "application/json" } : undefined);
   if (!ok(queued)) throw new Failed(refusal(queued));
   const job = (queued.body as { job?: Record<string, unknown> }).job;
   if (!job) throw new Failed("The server did not start a job.");
@@ -340,6 +378,32 @@ function takeFlag(args: string[], flag: string): string | undefined {
   if (v === undefined || v.startsWith("--")) throw new Misuse(`${flag} needs a value.`);
   return v;
 }
+
+/** What an apply or a dry run is told beyond the name: the Version it expects to be live and where the file came from. */
+type Ask = { expectLive?: number | null; source?: { kind: "git"; repository: string; commit: string } };
+
+/** Reads `--expect-live` and `--source` out of the arguments (a sentence for the person when one is badly written). */
+function takeAsk(args: string[]): Ask {
+  const expect = takeFlag(args, "--expect-live");
+  const source = takeFlag(args, "--source");
+  const ask: Ask = {};
+  if (expect !== undefined) {
+    if (expect !== "none" && !/^[1-9]\d{0,8}$/.test(expect)) throw new Misuse("--expect-live is the number of a Version, or none.");
+    ask.expectLive = expect === "none" ? null : Number(expect);
+  }
+  if (source !== undefined) {
+    const m = /^([A-Za-z0-9._-]{1,100}(?:\/[A-Za-z0-9._-]{1,100}){1,3})@([0-9a-fA-F]{7,64})$/.exec(source);
+    if (!m) throw new Misuse("--source is written owner/name@commit, with the commit in hexadecimal.");
+    ask.source = { kind: "git", repository: m[1]!, commit: m[2]!.toLowerCase() };
+  }
+  return ask;
+}
+
+/** The same two facts as request headers (the body of an upload or a dry run is the bundle). */
+const askHeaders = (ask: Ask): Record<string, string> => ({
+  ...(ask.expectLive === undefined ? {} : { "x-showcase-expect-live": ask.expectLive === null ? "none" : String(ask.expectLive) }),
+  ...(ask.source ? { "x-showcase-source": JSON.stringify(ask.source) } : {}),
+});
 
 type Given = { json: boolean; keyFile: string | undefined; server: string | undefined };
 
@@ -529,6 +593,10 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
     const partner = takeFlag(rest, "--partner") ?? (oidc ? deps.env.ZIFFR_SHOWCASE_PARTNER : undefined);
     const keyFile = takeFlag(rest, "--key-file");
     const server = takeFlag(rest, "--server");
+    const ask = takeAsk(rest);
+    const dry = rest.includes("--dry-run");
+    if (dry) rest.splice(rest.indexOf("--dry-run"), 1);
+    if ((dry || ask.expectLive !== undefined || ask.source) && rest[0] !== "apply") return { out: ["--dry-run, --expect-live and --source belong to showcase apply."], code: 2 };
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
@@ -541,6 +609,7 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
     if (oidc && (!needsName || keyFile)) return { out: ["--oidc needs the name of one Showcase and no key file."], code: 2 };
     const ctx: Ctx = { base, key: oidc ? await oidcKey(base, name!, partner, deps) : await readKey(keyFile, deps), deps };
     const path = `/api/showcase/v1/showcases/${encodeURIComponent(name ?? "")}`;
+    if (dry) return await dryRun(ctx, path, extra, ask, json);
     switch (command) {
       case "status": {
         const { s } = await serverStatus(ctx);
@@ -579,11 +648,11 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
       default: {
         // apply, verify, reset, teardown: each queues a job from the stored file and follows it.
         if (command === "apply" && extra) {
-          const pushed = await push(ctx, name!, extra, false);
+          const pushed = await push(ctx, name!, extra, false, ask);
           if (pushed.code !== 0) return pushed;
           if (!json) for (const line of pushed.out) deps.progress(line);
         }
-        return await runJob(ctx, command, path, json);
+        return await runJob(ctx, command, path, json, ask);
       }
     }
   } catch (e) {

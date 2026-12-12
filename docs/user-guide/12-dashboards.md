@@ -178,6 +178,7 @@ Where [Offers](21-offered-metrics.md) are on and your Workspace accepts them, th
 
 - When the Offer ends, the widget says "No longer available" to the members of your Workspace. In a widget of several Metrics, the ones still offered are drawn and the widget says how many "are not available", never which.
 - A Guest, a View Link or an Access Key sees "Not available" and nothing else, unless the Offer was switched on for people beyond the members.
+- A calculated Metric that uses offered numbers is an ordinary Metric of your Workspace, so a widget draws it like any other and does not say "Offered by". Its own page says which Workspaces it uses; see [Calculated from other Metrics](10-metrics.md#calculated-from-other-metrics). After the Offer ends it keeps drawing the values it has and says "Source withdrawn".
 - Only some views can draw an offered Metric. If you pick one that cannot, the panel says so in words.
 
 ### Words in a widget's title
