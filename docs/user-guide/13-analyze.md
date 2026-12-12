@@ -87,7 +87,7 @@ The answer is not in the panel but directly under the canvas, so you read the Me
 - **Did it work?** The values with the day marked and two levels over the periods since: where the earlier trend pointed and where the Metric was, both on average.
 - **Did something change, and when?** The values with the date marked and the two straight lines the Method fitted, one before the date and one from it on; where nothing stands out, the values alone.
 - **Why did it change from last period?** A bar for what each row added or took away, going up to the right and down to the left (hatched), what the rows leave unexplained where they do not come to the Metric's change, and the total change.
-- **What is usual?** The values with the usual range as a band, the median and, where you gave one, your value.
+- **What is usual?** The values with the usual range as a band, the median and, where you gave one, your value. With your value, the answer also says whether it stands out and how sure that is; a range drawn from fewer than 12 values reads "Too early to tell" for a value inside it.
 - **How much do the biggest rows make up? / Which few rows make up most of it?** A bar for every row's share, largest first, the rows the sentence names solid and the others hatched, with the running total as a line.
 - **How do these Metrics move together?** A grid with a cell for every pair: the link number and its strength word.
 
@@ -215,6 +215,8 @@ Nothing you type in the Playground is kept unless it is added to the Workspace.
 ### Analysis Recipes
 
 The Library lists the built-in recipes by name. Everyone but Guests sees the list; only Owners and Admins are shown the way into the Playground to write one. On a phone the designs and the recipes stand one under the other, each card as wide as the screen.
+
+In the Playground, an Owner or Admin can add a recipe to the Workspace and export it as a Starter Kit under Settings.
 
 An **Analysis Recipe** is an Analysis written as steps of Ziffr's own functions: moving average, difference, growth, share, linear trend and slope, mean, standard deviation, z-score, seasonal index and correlation. A View Design can carry one under `analysis` and draw its results: as a line or bars (`recipe.` and the step's name), as a rule across a plot for one value, or as a number in its words. The recipe works on the Metrics in the design's first Slots, as the Widget shows them (by quarter, when it is shown by quarter), and on nothing else. Every number it gives is computed by Ziffr's verified functions, so it is as trustworthy as any other number in Ziffr.
 

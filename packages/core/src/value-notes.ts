@@ -194,6 +194,21 @@ export async function currentValueNotes(actor: Actor, metricId: number, periods:
   return Object.fromEntries(standing.map((x) => [x.period, x.threads.map((t) => shownNote(x.s, t, reader))]));
 }
 
+/** Every note of one Metric that stands for this person, as threads, each by the same sight rule as the screen (`sightsOf`
+ * and `stands`): none for a period whose value they may not see, none for a calculated Metric whose inputs are withheld,
+ * none that is removed, replaced, erased or about a value no longer there. Read in pages of periods, for a file (a Workspace Export). */
+export async function standingNoteThreads(actor: Actor, metricId: number): Promise<NoteThread[]> {
+  const entries = await noteEntries(actor.workspaceId, metricId);
+  const byPeriod = new Map<string, typeof entries>();
+  for (const e of entries) byPeriod.set(e.period_start, [...(byPeriod.get(e.period_start) ?? []), e]);
+  const periods = [...byPeriod.keys()];
+  const out: NoteThread[] = [];
+  for (let n = 0; n < periods.length; n += PERIODS_PER_LIST) {
+    for (const [period, s] of await sightsOf(actor, metricId, periods.slice(n, n + PERIODS_PER_LIST))) out.push(...noteThreads(byPeriod.get(period) ?? []).filter((t) => stands(s, t)));
+  }
+  return out;
+}
+
 /** The key of one Metric's period in what periodsWithNotes answers. */
 export const noteKey = (metricId: number, period: string) => `${metricId}:${period}`;
 

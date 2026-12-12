@@ -24,7 +24,7 @@ import { hostedByCloud } from "./installation-days";
 import { settingsInEffect } from "./settings-in-effect";
 import { sendingLimit } from "./sending-limit";
 import { assertMayOwnDefault, defaultLimitFrom } from "./workspace-limits";
-import { destroyWorkspaceKeys, ensureWorkspaceKey, workspaceCipher } from "./workspace-keys";
+import { ensureWorkspaceKey, undoImportingWorkspace, workspaceCipher } from "./workspace-keys";
 import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
@@ -54,10 +54,13 @@ import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
 import { assertWorkspaceRoom, organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
-import { installationIsHosted } from "./organisations";
+import { deleteOrganisationIfEmpty, installationIsHosted, organisationActor } from "./organisations";
 import { assertMayStart } from "./trials";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
+import { openRows } from "./sealed-columns";
+import { ReportBuilder, sumsAgree, type ImportReport } from "./workspace-import-report";
+import { emptyTally, writeAlert, writeContact, writeLock, writeNote } from "./workspace-import-after";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
 export const MAX_RUNNING_IMPORTS = 2;
@@ -93,6 +96,10 @@ export class Labels<T> {
     if (!this.rows.has(label)) throw new ImportProblem(`The file names the ${this.what} “${label}”, which it never lists.`);
     return this.rows.get(label)!;
   }
+  /** What a label became, or undefined: for a reference that is dropped and counted, never guessed. */
+  find(label: string): T | undefined {
+    return this.rows.get(label);
+  }
   /** Everything remembered, in the order it was set. */
   all(): IterableIterator<T> {
     return this.rows.values();
@@ -125,6 +132,11 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metr
   rangesLeftOut?: number;
   /** Restored values that lie outside their Metric's Allowed range: reported, never held or changed (a restore puts back what was exported; spec 0107). */
   valuesOutsideRange?: number;
+  /** Version 4 (spec 0111): what was brought in, and what a rule left out. Notes, Locks, Alerts (always paused) and Contacts (a name and an address). */
+  notes?: number; locks?: number; alerts?: number; contacts?: number;
+  notesLeftOut?: number; locksLeftOut?: number; alertsLeftOut?: number; contactsLeftOut?: number;
+  /** Records that named something the file never lists: dropped, never guessed. */
+  unknownReferences?: number;
 };
 
 /** An import as the progress page reads it. */
@@ -156,7 +168,7 @@ function wordsOf(e: unknown): string | null {
   if (e instanceof WorkspaceExportProblem) return e.message;
   // The Workspace and People Allowances refuse in the words a person gets when starting a Workspace.
   if (e instanceof Refused) return e.message;
-  if (e instanceof Error && e.message && (Object.getPrototypeOf(e) === Error.prototype || ["Forbidden", "LimitReached", "MetricKept", "DefaultWorkspaceTaken", "WorkflowRefused"].includes(e.name))) return e.message;
+  if (e instanceof Error && e.message && (Object.getPrototypeOf(e) === Error.prototype || ["Forbidden", "LimitReached", "MetricKept", "DefaultWorkspaceTaken", "WorkflowRefused", "AlertNotPausedError"].includes(e.name))) return e.message;
   return null;
 }
 
@@ -201,10 +213,38 @@ export async function dropUpload(personId: string, job: string, path?: string): 
   await db().from("workspace_imports").update({ status: "failed", problem: "The upload did not arrive. Nothing was kept.", finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", job).eq("created_by", personId).eq("status", "uploading");
 }
 
+/** What starts an import besides the file: the reader's sizes, and the confirmation of the dry-run report the person saw (a file of version 4 starts nothing without it). */
+export type ImportOptions = {
+  limits?: WorkspaceExportReaderLimits;
+  confirmation?: string;
+  /** For the Organisation import only (never from a browser): the Organisation, made by the caller with the person as its Admin, the Workspace is made in. */
+  organisationId?: string;
+  /** For the Organisation import only: leave the Workspace hidden (marked importing) when it is written, so the caller can undo it with its siblings. */
+  hold?: boolean;
+};
+
+/** The dry run (spec 0111 ticket 4): reads the file at `path` for a claimed place, checks everything the import checks
+ * and writes nothing, then answers with the report to show. The job row is removed and the file deleted however it ends. */
+export async function previewWorkspaceImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<ImportReport> {
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
+  const { data: began } = await db().rpc("begin_workspace_import", { p_job: job, p_person: personId, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
+  try {
+    if (began !== "ok") throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
+    return (await checkPass(path, options.limits ?? importLimits(), progressWriter(job))).report;
+  } catch (e) {
+    const words = wordsOf(e);
+    if (!words && !(e instanceof Error && e.message)) console.error("A dry run stopped on something unexpected:", (e as Error)?.name);
+    throw words ? new Error(words) : e;
+  } finally {
+    await removeUpload(path);
+    await db().from("workspace_imports").delete().eq("id", job).eq("created_by", personId);
+  }
+}
+
 /** Starts the import of the file at `path` for a claimed place and answers at once with the job's id and a promise that
  * settles when the job ends (the upload route ignores it; tests wait for it). The file is deleted when the job ends,
  * whatever the outcome. */
-export async function beginImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<{ id: string; done: Promise<void> }> {
+export async function beginImport(personId: string, job: string, path: string, options: ImportOptions = {}): Promise<{ id: string; done: Promise<void> }> {
   await assertNotMadeUp({ personId }, "do that in a Showcase");
   // Under the lock that counts the imports that run: the Installation's limit is held now, after the file has arrived.
   const { data: began } = await db().rpc("begin_workspace_import", { p_job: job, p_person: personId, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
@@ -212,11 +252,11 @@ export async function beginImport(personId: string, job: string, path: string, o
     await dropUpload(personId, job, path);
     throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
   }
-  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits()) };
+  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold }) };
 }
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
-export async function startWorkspaceImport(personId: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<{ id: string; done: Promise<void> }> {
+export async function startWorkspaceImport(personId: string, path: string, options: ImportOptions = {}): Promise<{ id: string; done: Promise<void> }> {
   await assertNotMadeUp({ personId }, "do that in a Showcase");
   let job: string;
   try {
@@ -240,7 +280,7 @@ export async function importStatus(personId: string, id: string): Promise<Import
 /** The person's latest import, for the New Workspace page to point to one that runs. */
 export async function latestImport(personId: string): Promise<ImportStatus | null> {
   await endStaleImports();
-  const { data } = await db().from("workspace_imports").select("*").eq("created_by", personId).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const { data } = await db().from("workspace_imports").select("*").eq("created_by", personId).eq("held_group", false).order("started_at", { ascending: false }).limit(1).maybeSingle();
   return data ? statusOf(data as JobRow) : null;
 }
 
@@ -265,7 +305,7 @@ export async function sweepUploads(): Promise<void> {
 /** Ends imports of any person whose process stopped (no sign of life for STALE_SECONDS), undoes what they made and
  * removes their upload; and tries again to undo a failed import whose half-made Workspace is still there (its key could
  * not be destroyed then). */
-async function endStaleImports(): Promise<void> {
+export async function endStaleImports(): Promise<void> {
   const stale = async (states: string[], seconds: number) => {
     const before = new Date(Date.now() - seconds * 1000).toISOString();
     const { data } = await db().from("workspace_imports").select("id, workspace_id, temp_path").in("status", states).lt("updated_at", before);
@@ -278,18 +318,61 @@ async function endStaleImports(): Promise<void> {
     }
   };
   await stale(ACTIVE, STALE_SECONDS);
+  await endStaleOrganisationImports();
   // Only those whose Workspace is still marked importing (inner join), oldest first, so finished ones never crowd them out.
   const { data: left } = await db().from("workspace_imports").select("workspace_id, workspaces!inner(importing_at)").eq("status", "failed").not("workspaces.importing_at", "is", null).order("started_at").limit(20);
   for (const j of left ?? []) await undoWorkspace(j.workspace_id as string).catch((e) => console.error("A failed import could not be undone:", (e as Error)?.name));
 }
 
+/**
+ * Undoes an Organisation import whose process died (#2879). Such an import writes ONE group row (`held_group`, status `done`) and
+ * keeps its `updated_at` fresh while it works; its Workspace jobs end `done` with the Workspace still hidden, which no other
+ * sweep sees. A group whose heartbeat is older than STALE_SECONDS is dead: every Workspace of its jobs still marked importing is
+ * undone (an opened Workspace is never touched: `undoWorkspace` refuses it), then the Organisation if this import made it and it
+ * holds no Workspace, then the row goes. The row is "claimed" by moving its heartbeat, not by clearing it, so a failure here is
+ * tried again by the next sweep and two sweeps do not both work on it. A live import (fresh heartbeat) and a finished one (row
+ * deleted at the end) are never matched.
+ */
+async function endStaleOrganisationImports(): Promise<void> {
+  const before = new Date(Date.now() - STALE_SECONDS * 1000).toISOString();
+  const { data } = await db().from("workspace_imports").select("id, organisation_id, made_organisation").eq("held_group", true).lt("updated_at", before).order("updated_at").limit(20);
+  for (const g of data ?? []) {
+    try {
+      // Locks the group row and marks it claimed in one step, before any key is destroyed: the live import's final open then refuses, so a stalled import and this sweep exclude each other.
+      const { data: claimed } = await db().rpc("claim_import_group", { p_group: g.id, p_before: before });
+      if (claimed !== true) continue;
+      const { data: jobs, error } = await db().from("workspace_imports").select("id, workspace_id, temp_path").eq("import_group", g.id);
+      if (error) throw new Error("The jobs could not be read.");
+      for (const j of jobs ?? []) {
+        await removeUpload(j.temp_path);
+        if (j.workspace_id) await undoWorkspace(j.workspace_id as string);
+      }
+      if (g.made_organisation && g.organisation_id) await deleteOrganisationIfEmpty(g.organisation_id as string);
+      await db().from("workspace_imports").delete().eq("id", g.id).eq("held_group", true);
+    } catch (e) {
+      console.error("A stopped Organisation import could not be undone:", (e as Error)?.name);
+    }
+  }
+}
+
 /** Deletes a Workspace that is being imported, with its key and the person rows made for it. Only one marked importing. */
-async function undoWorkspace(workspaceId: string): Promise<void> {
-  const { data: marked } = await db().from("workspaces").select("id").eq("id", workspaceId).not("importing_at", "is", null).maybeSingle();
-  if (!marked) return;
-  await destroyWorkspaceKeys(workspaceId);
-  const { error } = await db().from("workspaces").delete().eq("id", workspaceId).not("importing_at", "is", null);
-  if (error) throw new Error("The half-made Workspace could not be deleted.");
+export async function undoWorkspace(workspaceId: string): Promise<void> {
+  // One locked database step: only while the Workspace is still marked importing are its keys destroyed and its row deleted, so a
+  // Workspace opened meanwhile keeps its keys. False when it is gone or live: its Contacts are not ours to take.
+  if (!(await undoImportingWorkspace(workspaceId))) return;
+  // The Contacts' person rows belong to no one else: take them once the Workspace is gone, except a person who is also
+  // a Contact of another Workspace (the guard the sealed-scope queries use). Done in two steps in TS, not a migration.
+  const { data: rows, error: readError } = await db().from("profiles").select("id").eq("role", "Contact").eq("contact_workspace", workspaceId);
+  if (readError) throw new Error("The half-made Workspace's Contacts could not be read.");
+  const ids = (rows ?? []).map((r) => String(r.id));
+  if (!ids.length) return;
+  const { data: shared, error: sharedError } = await db().from("contacts").select("person_id").in("person_id", ids).neq("workspace_id", workspaceId);
+  if (sharedError) throw new Error("The half-made Workspace's Contacts could not be checked.");
+  const keep = new Set((shared ?? []).map((c) => String(c.person_id)));
+  const take = ids.filter((id) => !keep.has(id));
+  if (!take.length) return;
+  const { error: contactError } = await db().from("profiles").delete().eq("role", "Contact").in("id", take);
+  if (contactError) throw new Error("The half-made Workspace's Contacts could not be deleted.");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -311,28 +394,33 @@ function progressWriter(id: string) {
 }
 
 /** The whole job: check, create, write, finish, or undo and say why. Never throws: the job row says how it ended. */
-async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits): Promise<void> {
+async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean } = {}): Promise<void> {
   const job = progressWriter(id);
   // A heartbeat, so a long step that writes no record is not taken for a dead job.
   const beat = setInterval(() => void job.write({}).catch(() => undefined), 20_000);
   let workspaceId: string | null = null;
   try {
     const checked = await checkPass(path, limits, job);
+    // A file of version 4 brings in more than numbers: the person has seen this very report and said yes before anything is written.
+    if (checked.report.mustConfirm && confirmation !== checked.report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");
     await job.write({ status: "importing", step: "Creating the Workspace", records_done: 0, records_total: checked.records, workspace_name: checked.header.workspace.name });
-    workspaceId = await createPlace(personId, checked.header);
+    workspaceId = await createPlace(personId, checked.header, undefined, undefined, into.organisationId);
     await job.write({ workspace_id: workspaceId });
     const counts = await writeImport(path, limits, personId, workspaceId, checked, job);
     // Done: the Workspace stops being marked and appears in the Owner's list, only while the job is still running (a job
     // that was ended as stopped has its Workspace undone, never opened).
     const { data: still } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
     if (!still) throw new Error("The import was ended before it finished.");
-    const { error } = await db().from("workspaces").update({ importing_at: null }).eq("id", workspaceId);
-    if (error) throw new Error("The Workspace could not be opened for use.");
-    // A stale claim may have ended the job in the moment between: then the Workspace is marked again and undone.
-    const { data: after } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
-    if (!after) {
-      await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", workspaceId);
-      throw new Error("The import was ended before it finished.");
+    // Held (by the Organisation import): the caller opens it with its siblings or undoes them all.
+    if (!into.hold) {
+      const { error } = await db().from("workspaces").update({ importing_at: null }).eq("id", workspaceId);
+      if (error) throw new Error("The Workspace could not be opened for use.");
+      // A stale claim may have ended the job in the moment between: then the Workspace is marked again and undone.
+      const { data: after } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
+      if (!after) {
+        await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", workspaceId);
+        throw new Error("The import was ended before it finished.");
+      }
     }
     await audit({ personId, workspaceId, role: "owner" }, { kind: "workspace.imported", object: { type: "workspace", id: workspaceId }, details: { ...counts } });
     await db().from("workspace_imports").update({ status: "done", step: "Done", counts, records_done: checked.records, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE);
@@ -356,13 +444,15 @@ const records = (path: string, limits: WorkspaceExportReaderLimits) => readVerif
 /** The first pass: every line is checked by the reader (stopping at the first problem), then what only this
  * Installation knows: the time zone by its database too, and the counts against its limits. Returns the header, the
  * number of lines and the labels of the Metrics the file makes Totals: their `total` records come after them. */
-async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job: ReturnType<typeof progressWriter>): Promise<{ header: HeaderRecord; records: number; totals: Set<string> }> {
+async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job: ReturnType<typeof progressWriter>): Promise<{ header: HeaderRecord; records: number; totals: Set<string>; report: ImportReport }> {
   let header: HeaderRecord | null = null;
   let lines = 0;
   const counts = { persons: 0, metrics: 0, themes: 0 };
   const totals = new Set<string>();
+  const report = new ReportBuilder();
   for await (const { record, line } of records(path, limits)) {
     lines = line;
+    report.add(record);
     if (record.kind === "header") header = record;
     else if (record.kind === "person") counts.persons++;
     else if (record.kind === "metric") counts.metrics++;
@@ -382,7 +472,7 @@ async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job:
   if (counts.themes > MAX_WORKSPACE_THEMES - 1) throw new ImportProblem(`The file holds ${counts.themes} Themes; a Workspace keeps at most ${MAX_WORKSPACE_THEMES - 1} besides its starting Theme.`);
   const most = await sendingLimit("contactsPerWorkspace");
   if (counts.persons > most) throw new ImportProblem(`The file lists ${counts.persons.toLocaleString("en")} people; this Installation holds at most ${most.toLocaleString("en")} for a Workspace.`);
-  return { header, records: lines, totals };
+  return { header, records: lines, totals, report: report.build() };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -394,14 +484,16 @@ export type ShowcaseMark = { id: string; slug: string; organisationId: string };
 /** Makes the Workspace, marked importing, with its Owner, its key and the starting Theme: what createWorkspace makes,
  * and not shown to anyone until what fills it ends. The key is made before anything is written to it. `practiceFor`
  * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
-export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark): Promise<string> {
+export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark, intoOrganisation?: string): Promise<string> {
   // Where only Showcases live, the Runner's Workspaces (marked) are the only ones that may be made, whoever asks.
   refuseNewWorkspaceInShowcaseOnly(showcase !== undefined);
   await assertNotMadeUp({ personId }, "do that in a Showcase");
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
   // It lands where a Workspace the person starts would, so an import never goes round an allowance with a new Organisation.
   // A Showcase's Workspace is not counted either: it lands in the Showcase's own Organisation, marked at the insert (spec 0098).
-  const org = practiceFor || showcase ? null : await organisationOfNewWorkspace(personId);
+  // `intoOrganisation` is for the Organisation import, which made the Organisation for this person a moment ago: checked again here.
+  if (intoOrganisation) await organisationActor({ personId }, intoOrganisation);
+  const org = practiceFor || showcase ? null : intoOrganisation ?? (await organisationOfNewWorkspace(personId));
   const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(org ? { organisation_id: org } : {}), ...(practiceFor ? { practice_for: practiceFor } : {}), ...(showcase ? { organisation_id: showcase.organisationId, showcase_id: showcase.id, showcase_slug: showcase.slug } : {}) }).select("id").single();
   // As when starting one: a running trial's place counts where trials are kept (nothing on a self-hosted Installation).
   if (org) await assertMayStart(org);
@@ -447,10 +539,10 @@ export type WriteSource = {
 };
 
 /** What was written: the counts, and the row each label of the records became. */
-export type Written = { counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
+export type Written = { figures: Map<string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number }>; counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
 
 /** An imported file's second pass: the Owner themself is who their address says; everyone else is a held invitation. */
-async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string> }, job: ReturnType<typeof progressWriter>): Promise<ImportCounts> {
+async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport }, job: ReturnType<typeof progressWriter>): Promise<ImportCounts> {
   const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
   const myEmail = typeof me?.email === "string" ? me.email.trim().toLowerCase() : "";
   const written = await writeInto(personId, workspaceId, checked.header, {
@@ -469,7 +561,34 @@ async function writeImport(path: string, limits: WorkspaceExportReaderLimits, pe
       }
     },
   });
+  await verifyImport(workspaceId, written, checked.report);
   return written.counts;
+}
+
+/** The checks after the writing (spec 0111, stage 4): for every Metric the values written are as many, and add up to as much,
+ * as the file said, and reading them back from the database finds the same. A difference fails the import, which deletes what it made. */
+async function verifyImport(workspaceId: string, written: Written, report: ImportReport): Promise<void> {
+  // No imported Alert may be live: an Alert is an outside effect, so any not paused fails the import.
+  const { count: live, error: aliveError } = await db().from("alerts").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).neq("paused_by_person", true);
+  if (aliveError) throw new Error("The imported Alerts could not be checked.");
+  if (live) throw new ImportProblem("An imported Alert is not paused. Nothing was kept.");
+  const said = new Map(report.metrics.map((m) => [m.label, m]));
+  for (const [label, f] of written.figures) {
+    const m = said.get(label);
+    // A file larger than the report lists is checked by the writer's own figures only.
+    if (m && !f.derived && (m.values !== f.count || !sumsAgree(m.sum, f.sum, m.sumAbs))) throw new ImportProblem(`The Metric “${m.name}” does not add up after the import: the file holds ${m.values} values, ${f.count} were written. Nothing was kept.`);
+    if (f.derived) continue;
+    let count = 0;
+    let sum = 0;
+    for (let after = 0; ; ) {
+      const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", f.id).gt("id", after).order("id").limit(1000);
+      if (!data?.length) break;
+      for (const o of await openRows("observations", workspaceId, data as Record<string, unknown>[])) sum += Number(o.value);
+      count += data.length;
+      after = Number(data[data.length - 1]!.id);
+    }
+    if (count !== f.count || !sumsAgree(sum, f.sum, f.sumAbs)) throw new ImportProblem(`The Metric “${m?.name ?? label}” does not read back as it was written (${count} values found, ${f.count} written). Nothing was kept.`);
+  }
 }
 
 /** Writes records of a Workspace Export into a new Workspace through the core's ordinary operations, as its Owner, in
@@ -488,6 +607,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   const decks = new Labels<number>("deck");
   const workflows = new Labels<number>("Workflow");
   const keys = new Map<string, string>();
+  const tally = emptyTally();
+  const figures: Written["figures"] = new Map();
   // Allowed ranges of the file, by Metric id, set once the Metric's targets are in (a target outside would be refused), with how many of its values lie outside.
   const ranges = new Map<number, { range: AllowedRange; outside: number }>();
   const formulas: { id: number; name: string; formula: string }[] = [];
@@ -516,6 +637,26 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         return;
       // Offers are made again by the people who may make them: a file never makes one (spec 0088).
       case "offer":
+        return;
+      // Version 4 (spec 0111 ticket 4): notes, locks, the Owner's own Alerts (paused) and Contacts are written, after the values they belong to.
+      case "note":
+        await values.flush();
+        return writeNote(actor, r, metrics.find(r.metric)?.id, tally);
+      case "lock":
+        await values.flush();
+        return writeLock(actor, r, metrics.find(r.metric)?.id, tally);
+      case "alert":
+        await values.flush();
+        return writeAlert(actor, r, metrics.find(r.metric)?.id, people.find(r.person)?.self === true, tally);
+      case "contact":
+        return writeContact(actor, r, tally);
+      // Left out, and said so in the report the person confirmed (LEFT_OUT): a Retention can delete numbers, the rest wait for later tickets.
+      case "approval":
+      case "decision":
+      case "thread":
+      case "snapshot":
+      case "retention":
+      case "standin":
         return;
       case "group":
         groups.set(r.id, await createGroup(actor, r.name));
@@ -600,6 +741,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const held = ranges.get(m.id);
         if (held && judgeAgainstRange(held.range, r.value).verdict !== "inside") held.outside += 1;
         await values.add(m.id, r);
+        const f = figures.get(r.metric) ?? { id: m.id, derived: false, count: 0, sum: 0, sumAbs: 0 };
+        f.count += 1; f.sum += r.value; f.sumAbs += Math.abs(r.value);
+        figures.set(r.metric, f);
         return bump("values");
       }
     }
@@ -630,6 +774,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       else bump("rangesLeftOut");
     }
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
+    figures.set(r.id, { id: made.id, derived: computed, count: 0, sum: 0, sumAbs: 0 });
     metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite" });
     if (derived) formulas.push({ id: made.id, name: f.name, formula: f.formula! });
     if (r.tags?.length) {
@@ -678,12 +823,13 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
-  return { counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };
+  for (const [k, n] of Object.entries(tally)) if (n) counts[k as keyof ImportCounts] = n;
+  return { figures, counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };
 }
 
 /** The words of the step a kind of record belongs to, for the progress page. */
 const stepOf = (kind: WorkspaceExportRecord["kind"]): string =>
-  ({ header: "Reading the file", group: "Groups", theme: "Themes", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
+  ({ header: "Reading the file", group: "Groups", theme: "Themes", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", note: "Notes", lock: "Locks", approval: "Approvals", decision: "Decisions", thread: "Threads", snapshot: "Snapshots", alert: "Alerts", retention: "Retentions", contact: "Contacts", standin: "Stand-ins", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
 
 /** Target Series or Projection points of one Metric, held until a call can take them, in rising order as the file lists them. */
 class SeriesBuffer {

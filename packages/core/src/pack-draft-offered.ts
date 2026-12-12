@@ -19,5 +19,5 @@ export async function itemsWithOffersGone(actor: Actor, draft: PackDraft): Promi
 
 /** Refuses a draft that holds an item whose Offers no longer reach beyond the members, before its file leaves the server. */
 export async function assertDraftOffersStay(actor: Actor, draft: PackDraft): Promise<void> {
-  if ((await itemsWithOffersGone(actor, draft)).length) throw new Refused("This Pack Draft holds an item made from numbers that are for the members of this Workspace only. Take that item out, then try again.");
+  if ((await itemsWithOffersGone(actor, draft)).length) throw new Refused("This Starter Kit Draft holds an item made from numbers that are for the members of this Workspace only. Take that item out, then try again.");
 }

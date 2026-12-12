@@ -75,8 +75,8 @@ describe("a number that comes from elsewhere, held by a Position", () => {
     let plan = await planPackSetup(t.actor, t.id, t.input(t.lena));
     expect(plan.problems).toEqual([]);
     expect(plan.askMeAlso).toEqual([]);
-    expect(plan.notAsked.join(" ")).toMatch(/is not asked for Quota: the Pack says it is set as a target\./);
-    expect(plan.notAsked.join(" ")).toMatch(/is not asked for Sales, Munich: the Pack says another system sends it\./);
+    expect(plan.notAsked.join(" ")).toMatch(/is not asked for Quota: the Starter Kit says it is set as a target\./);
+    expect(plan.notAsked.join(" ")).toMatch(/is not asked for Sales, Munich: the Starter Kit says another system sends it\./);
     expect(plan.shares.filter((s) => s.keeps).map((s) => [s.item, s.role, s.suggested]).sort()).toEqual([["Quota", "viewer", true], ["Sales, Munich", "viewer", true]]);
     // With those ticked, the manager's dashboard shows no more, and is ticked with them.
     let ticked: string[] = [];

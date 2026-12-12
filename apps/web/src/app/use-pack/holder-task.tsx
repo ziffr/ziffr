@@ -62,7 +62,7 @@ export function HolderTask({ view, actions, done }: Props) {
   const [result, setResult] = useState<{ changed: string[]; byHand: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Packs</a>;
+  const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Starter Kits</a>;
   const alert = <p role="alert" className="text-sm text-destructive empty:hidden">{refusal}</p>;
 
   async function act(work: () => Promise<void>) {
@@ -92,7 +92,7 @@ export function HolderTask({ view, actions, done }: Props) {
   if (!view.positions.length) {
     return (
       <>
-        <ScreenHeading title="Nothing to change">Nothing of this Pack here has an Approver you may change.</ScreenHeading>
+        <ScreenHeading title="Nothing to change">Nothing of this Starter Kit here has an Approver you may change.</ScreenHeading>
         {back}
       </>
     );

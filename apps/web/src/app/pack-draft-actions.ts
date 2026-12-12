@@ -16,7 +16,7 @@ import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
 export async function createDraftFromPick(name: string, pick: PackDraftPick) {
   return attempt(async () => {
     const taken = await createPackDraftFromWorkspace(await currentActor(), { name: String(name ?? ""), pick });
-    revalidatePath("/settings/packs");
+    revalidatePath("/settings/starter-kits");
     return taken;
   });
 }
@@ -25,7 +25,7 @@ export async function createDraftFromPick(name: string, pick: PackDraftPick) {
 export async function addPickToDraft(id: string, pick: PackDraftPick) {
   return attempt(async () => {
     const taken = await addToPackDraft(await currentActor(), String(id ?? ""), pick);
-    revalidatePath("/settings/packs", "layout");
+    revalidatePath("/settings/starter-kits", "layout");
     return taken;
   });
 }
@@ -39,7 +39,7 @@ export async function previewRetake(id: string, key: string) {
 export async function takeItAgain(id: string, key: string, stamp: string) {
   return attempt(async () => {
     const done = await retakePackDraftItem(await currentActor(), String(id ?? ""), String(key ?? ""), String(stamp ?? ""));
-    revalidatePath("/settings/packs", "layout");
+    revalidatePath("/settings/starter-kits", "layout");
     return done;
   });
 }
@@ -53,7 +53,7 @@ export async function previewRemoval(id: string, key: string) {
 export async function removeDraftItem(id: string, key: string, stamp: string) {
   return attempt(async () => {
     const done = await removePackDraftItem(await currentActor(), String(id ?? ""), String(key ?? ""), String(stamp ?? ""));
-    revalidatePath("/settings/packs", "layout");
+    revalidatePath("/settings/starter-kits", "layout");
     return done;
   });
 }
@@ -62,7 +62,7 @@ export async function removeDraftItem(id: string, key: string, stamp: string) {
 export async function saveDraftAbout(id: string, input: PackDraftAboutInput) {
   return attempt(async () => {
     const done = await savePackDraftAbout(await currentActor(), String(id ?? ""), input);
-    if (done.saved) revalidatePath("/settings/packs", "layout");
+    if (done.saved) revalidatePath("/settings/starter-kits", "layout");
     return done;
   });
 }
@@ -71,7 +71,7 @@ export async function saveDraftAbout(id: string, input: PackDraftAboutInput) {
 export async function saveDraftSetUp(id: string, input: { seen: string; setUp: PackSetUpChoice }) {
   return attempt(async () => {
     const done = await savePackDraftSetUp(await currentActor(), String(id ?? ""), input);
-    if (done.saved) revalidatePath("/settings/packs", "layout");
+    if (done.saved) revalidatePath("/settings/starter-kits", "layout");
     return done;
   });
 }
@@ -80,7 +80,7 @@ export async function saveDraftSetUp(id: string, input: { seen: string; setUp: P
 export async function saveDraftMadeFor(id: string, input: { seen: string; sizes: string[]; looked: boolean }) {
   return attempt(async () => {
     await savePackDraftMadeFor(await currentActor(), String(id ?? ""), input);
-    revalidatePath("/settings/packs", "layout");
+    revalidatePath("/settings/starter-kits", "layout");
   });
 }
 
@@ -93,7 +93,7 @@ export async function prepareDraftHandOver(id: string) {
 export async function keepDraftStatusKey(id: string, nonce: string, statusKey: string) {
   return attempt(async () => {
     await keepPackStatusKey(await currentActor(), String(id ?? ""), { nonce: String(nonce ?? ""), statusKey: String(statusKey ?? "") });
-    revalidatePath("/settings/packs", "layout");
+    revalidatePath("/settings/starter-kits", "layout");
   });
 }
 
@@ -102,7 +102,7 @@ export async function keepDraftStatusKey(id: string, nonce: string, statusKey: s
 export async function checkDraftStatus(id: string) {
   return attempt(async () => {
     const status = await refreshPackStatus(await currentActor(), String(id ?? ""));
-    revalidatePath("/settings/packs", "layout");
+    revalidatePath("/settings/starter-kits", "layout");
     return status;
   });
 }
@@ -111,6 +111,6 @@ export async function checkDraftStatus(id: string) {
 export async function checkDraftStatuses() {
   return attempt(async () => {
     const changed = await refreshPackStatuses(await currentActor());
-    if (changed) revalidatePath("/settings/packs", "layout");
+    if (changed) revalidatePath("/settings/starter-kits", "layout");
   });
 }

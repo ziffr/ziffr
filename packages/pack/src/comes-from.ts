@@ -50,7 +50,7 @@ export function checkComesFrom(p: Pick<Pack, "contents">, at: (path: string, mes
     const c = m.comesFrom;
     if (!c) return;
     const here = `contents.metrics[${i}].comesFrom`;
-    if (m.metric.formula !== undefined || m.total !== undefined) return at(here, "is on a number Ziffr calculates: leave it out, the Pack's formula says where it comes from.");
+    if (m.metric.formula !== undefined || m.total !== undefined) return at(here, "is on a number Ziffr calculates: leave it out, the Starter Kit's formula says where it comes from.");
     if (c.by === "system" && c.system === undefined) at(here, "needs the field “system”: the kind of system that sends the number, such as “CRM”.");
     if (c.by !== "system" && c.system !== undefined) at(`${here}.system`, "is only for a number another system sends: leave it out, or set “by” to “system”.");
   });

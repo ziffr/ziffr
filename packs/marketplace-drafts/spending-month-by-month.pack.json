@@ -1,0 +1,551 @@
+{
+  "format": "ziffr.pack/5",
+  "id": "unpublished/spending-month-by-month",
+  "name": "Spending, month by month",
+  "version": "0.1.0",
+  "summary": "What you spend each month in five categories, with a total, and what your subscriptions cost, asked once a month. Private to you.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.34",
+  "setUp": {
+    "line": "Your spending in one place: send each cost, and see the month's total and what your subscriptions cost. Only you see it.",
+    "happens": [
+      "Each cost you send is added to its category for the month",
+      "Spent this month adds the categories up",
+      "Once a month Ziffr asks you for what your subscriptions cost",
+      "A dashboard shows the month, each category and your subscriptions"
+    ],
+    "needs": [
+      "Your planned amount for each category",
+      "A chat app or email you already use with Ziffr, or the web form",
+      "Room for 10 Metrics (the Free plan holds exactly 10)"
+    ],
+    "next": [
+      {
+        "text": "Set a Target on each category: the amount you plan to spend there each month."
+      },
+      {
+        "text": "Send each cost when you pay it, such as food 45, in chat or email. Digits only, no currency word."
+      },
+      {
+        "text": "Open the Workflow Monthly subscriptions and set when you want to be asked, such as the first days of the month."
+      },
+      {
+        "text": "Send your subscriptions once a month: subscriptions per month 54.90, active subscriptions 6."
+      },
+      {
+        "text": "Tip: say \"food 45\" with the microphone on your phone keyboard. Never send a bank login or an account number."
+      }
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "Your spending, month by month. Send each cost when you pay it and it adds to its category for the month; Spent this month adds the categories up. The same kit keeps what your subscriptions cost: a monthly total, how many you have, what that is over a year and what you saved by cancelling. These are your own numbers: only you see them, unless you share them. Rename a category if yours are different: open a Metric and change its name. Your numbers stay."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "Your planned amount for each category.",
+          "A chat app or email you use with Ziffr, or the web form.",
+          "Room for 10 Metrics. The Free plan holds exactly 10, so this Starter Kit fills it; with another Starter Kit next to it you need the Small plan. The four Metrics for subscriptions can be left out: delete them after set-up and the kit holds 6."
+        ]
+      }
+    ],
+    "firstSteps": [
+      {
+        "type": "list",
+        "numbered": true,
+        "items": [
+          "Set a Target on each category: what you plan to spend each month.",
+          "Send each cost as you pay it: home 800, food 45.",
+          "Once a month, send the subscriptions: subscriptions per month 54.90, active subscriptions 6.",
+          "When you cancel one, send what it cost per month: saved by cancelling 9.99.",
+          "Your partner sees the numbers when you share the dashboard. To let them add costs, make them a Submitter."
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Can I skip the subscriptions?"
+      },
+      {
+        "type": "text",
+        "text": "Yes. Never send them, or delete the four Metrics for subscriptions after set-up. The rest works on its own."
+      },
+      {
+        "type": "heading",
+        "text": "Does Ziffr read my bank?"
+      },
+      {
+        "type": "text",
+        "text": "No. Ziffr never asks for a bank login and never pulls from a bank. You send the amounts yourself. If you work from a bank export, add up each category in your own sheet and send only the totals; leave account numbers out."
+      },
+      {
+        "type": "heading",
+        "text": "Which period is it?"
+      },
+      {
+        "type": "text",
+        "text": "Costs count in the month you send them. Set a Target for each month you want to plan."
+      }
+    ]
+  },
+  "contents": {
+    "metrics": [
+      {
+        "key": "home",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Home",
+          "description": "What you spend on rent, bills and the home, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the month's running total for Home. Set the amount you plan to spend as its Target.",
+          "category": "Spending",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "food",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Food",
+          "description": "What you spend on groceries and eating out, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the month's running total for Food. Set the amount you plan to spend as its Target.",
+          "category": "Spending",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "getting-around",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Getting around",
+          "description": "What you spend on transport, fuel and travel, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the month's running total for Getting around. Set the amount you plan to spend as its Target.",
+          "category": "Spending",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "fun",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Fun",
+          "description": "What you spend on going out, hobbies and treats, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the month's running total for Fun. Set the amount you plan to spend as its Target.",
+          "category": "Spending",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "other",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Other",
+          "description": "Everything else you spend, added up as you pay.",
+          "calculationNote": "Each cost you send is added to the month's running total for Other. Set the amount you plan to spend as its Target.",
+          "category": "Spending",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "submissionRule": "add",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "total",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Spent this month",
+          "description": "Everything you spent this month, all categories added up.",
+          "calculationNote": "The five categories added up. It takes no values: send costs to the categories.",
+          "category": "Spending",
+          "period": "month",
+          "aggregation": "none",
+          "polarity": "lower",
+          "formula": "{home} + {food} + {getting-around} + {fun} + {other}"
+        }
+      },
+      {
+        "key": "subs-month",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 2,
+          "unit": "€",
+          "name": "Subscriptions per month",
+          "description": "What your subscriptions cost each month, all together.",
+          "calculationNote": "Add up what your subscriptions cost per month and send the total once a month. It replaces the earlier value.",
+          "category": "Subscriptions",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "lower",
+          "submissionRule": "overwrite"
+        }
+      },
+      {
+        "key": "subs-count",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "unit": "subscriptions",
+          "name": "Active subscriptions",
+          "description": "How many subscriptions you pay for.",
+          "calculationNote": "Count the subscriptions you pay for, such as streaming, apps, a gym or a magazine, and send the number once a month.",
+          "category": "Subscriptions",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "lower",
+          "submissionRule": "overwrite"
+        }
+      },
+      {
+        "key": "subs-year",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "unit": "€",
+          "name": "Subscriptions per year",
+          "description": "What your subscriptions cost over a year at this month's rate.",
+          "calculationNote": "Subscriptions per month times 12. It takes no values: send the monthly total.",
+          "category": "Subscriptions",
+          "period": "month",
+          "aggregation": "none",
+          "polarity": "lower",
+          "formula": "{subs-month} * 12"
+        }
+      },
+      {
+        "key": "subs-saved",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 2,
+          "unit": "€",
+          "name": "Saved by cancelling",
+          "description": "What you saved a month by cancelling a subscription.",
+          "calculationNote": "Each time you cancel a subscription, send what it cost per month. Cancellations in the same month add up.",
+          "category": "Subscriptions",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ],
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "submissionRule": "add"
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "overview",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "Spending",
+          "description": "The month's total, each category, and your subscriptions.",
+          "slots": [
+            {
+              "label": "Spent this month",
+              "suggests": "total"
+            },
+            {
+              "label": "Home",
+              "suggests": "home"
+            },
+            {
+              "label": "Food",
+              "suggests": "food"
+            },
+            {
+              "label": "Getting around",
+              "suggests": "getting-around"
+            },
+            {
+              "label": "Fun",
+              "suggests": "fun"
+            },
+            {
+              "label": "Other",
+              "suggests": "other"
+            },
+            {
+              "label": "Subscriptions per month",
+              "suggests": "subs-month"
+            },
+            {
+              "label": "Active subscriptions",
+              "suggests": "subs-count"
+            },
+            {
+              "label": "Subscriptions per year",
+              "suggests": "subs-year"
+            },
+            {
+              "label": "Saved by cancelling",
+              "suggests": "subs-saved"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "number",
+              "slots": [
+                0
+              ],
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                8
+              ],
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            {
+              "view": "bars",
+              "slots": [
+                1,
+                2,
+                3
+              ],
+              "x": 0,
+              "y": 4,
+              "w": 6,
+              "h": 8,
+              "settings": {
+                "window": 6
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                4,
+                5
+              ],
+              "x": 6,
+              "y": 4,
+              "w": 6,
+              "h": 8,
+              "settings": {
+                "window": 6
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                0
+              ],
+              "x": 0,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                6,
+                8
+              ],
+              "x": 6,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            },
+            {
+              "view": "number",
+              "slots": [
+                7
+              ],
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                9
+              ],
+              "x": 6,
+              "y": 18,
+              "w": 6,
+              "h": 4
+            }
+          ]
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "monthly-subscriptions",
+        "template": {
+          "format": "ziffr.workflow-template/1",
+          "name": "Monthly subscriptions",
+          "description": "Ziffr asks you once a month what your subscriptions cost and reminds you once. Skip a month if you like.",
+          "dueWorkingDays": 3,
+          "steps": [
+            {
+              "type": "remind",
+              "daysBefore": 0
+            },
+            {
+              "type": "publish",
+              "lock": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

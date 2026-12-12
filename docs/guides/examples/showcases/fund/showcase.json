@@ -161,6 +161,14 @@
           "submitters": [
             "associate"
           ]
+        },
+        {
+          // structure: calculated from two numbers a company offers, which needs its Offer to allow calculations (spec 0104); the Runner makes it after the Offers
+          "id": "arr-per-head",
+          "name": "ARR per head",
+          "formula": "{alder-software/arr} / {alder-software/headcount}",
+          "unit": "currency",
+          "owner": "partner"
         }
       ],
       "dashboards": [
@@ -445,7 +453,9 @@
             ],
             "to": [
               "fund"
-            ]
+            ],
+            // structure: the fund calculates ARR per head from ARR and headcount, so this Offer allows calculations (spec 0104 decision 13)
+            "allowCalculations": true
           }
         ],
         "connectors": [

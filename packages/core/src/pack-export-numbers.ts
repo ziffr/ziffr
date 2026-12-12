@@ -33,7 +33,7 @@ const answerFor = (choice: unknown, ref: string) => (choice && typeof choice ===
  * answer may not go into a Pack. */
 export function comesFromOf(choice: unknown, ref: string, name: string): PackComesFrom {
   const r = read(answerFor(choice, ref));
-  if ("why" in r) throw new Error(`The Pack cannot be made: “${name}”: ${r.why}`);
+  if ("why" in r) throw new Error(`The Starter Kit cannot be made: “${name}”: ${r.why}`);
   return r.value;
 }
 

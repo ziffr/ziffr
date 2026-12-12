@@ -26,7 +26,7 @@ export async function tryExportedPack(actor: Actor, manifest: ExportManifest, ch
   const { text } = await exportPack(actor, manifest, choice, chosen);
   // The file is read back as an installer's Ziffr reads it.
   const read = checkPack(text);
-  if (!read.ok) throw new Error("The Pack cannot be tried: its file did not pass the checks.");
+  if (!read.ok) throw new Error("The Starter Kit cannot be tried: its file did not pass the checks.");
   return tryOfChecked(read);
 }
 

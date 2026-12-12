@@ -51,7 +51,7 @@ export default async function LicensePage({ searchParams }: { searchParams: Prom
               <li>Ends: {date(status.endsAt)}, still counts until {date(status.graceEndsAt)}</li>
             )}
             {status.catalogue !== null && <li>Catalogue version: {status.catalogue}</li>}
-            {status.packs > 0 && <li>Packs: {status.packs}</li>}
+            {status.packs > 0 && <li>Starter Kits: {status.packs}</li>}
           </ul>
         )}
         {status.buildNewerThanLicense && (

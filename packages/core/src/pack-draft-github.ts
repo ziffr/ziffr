@@ -80,7 +80,7 @@ export async function checkPackDraftOnGithub(actor: Actor, id: string): Promise<
   const draft = await readPackDraft(actor, id);
   // Judged again: what the database holds decides a request no more freely than what a person types.
   const file = parseGithubFileAddress(draft.githubAddress);
-  if (!file) throw new Refused("This Pack Draft was not imported from GitHub.");
+  if (!file) throw new Refused("This Starter Kit Draft was not imported from GitHub.");
   const text = await readFile(actor, file.raw);
   const offer = await comparePackDraftUpload(actor, id, text);
   return { offer, text: offer.kind === "problems" ? "" : text };

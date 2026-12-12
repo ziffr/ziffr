@@ -6,7 +6,7 @@ You rarely have to start from an empty page in Ziffr. Several kinds of starting 
 
 ## Starter Kits
 
-A **Starter Kit** is a file of ready-made things to add to a Workspace: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Installing one copies its things into the Workspace and makes no Metric until a person sets it up. Where you make a Metric, a dashboard or a Workflow, Owners and Admins also find **From a Pack…** (on an empty page, **Start from a Pack**), which opens [Starter Kits](19-starter-kits.md).
+A **Starter Kit** is a file of ready-made things to add to a Workspace: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Installing one copies its things into the Workspace and makes no Metric until a person sets it up. Where you make a Metric, a dashboard or a Workflow, Owners and Admins also find **From a Starter Kit…** (on an empty page, **Start from a Starter Kit**), which opens [Starter Kits](19-starter-kits.md).
 
 ## The Metric Catalog
 

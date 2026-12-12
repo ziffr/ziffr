@@ -10,12 +10,12 @@ import { openVersionSnapshot, type VersionType } from "../versions";
 import { TRIAL_LIMIT_NAMES } from "../trial-limits";
 
 /** A workspace with an owner, made for one test; `cleanup` deletes everything in it and its people. */
-export async function workspace(name = "Test", options: { practice?: boolean } = {}) {
+export async function workspace(name = "Test", options: { practice?: boolean; organisation?: string } = {}) {
   const id = randomUUID();
   const people: string[] = [];
   // A Practice Workspace (spec 0063) is made for one person, who is its Owner: `practiceFor`, made with person("owner", { id }).
   const practiceFor = options.practice ? `t-${randomUUID()}` : null;
-  await must(db().from("workspaces").insert({ id, name, ...(practiceFor ? { practice_for: practiceFor } : {}) }));
+  await must(db().from("workspaces").insert({ id, name, ...(practiceFor ? { practice_for: practiceFor } : {}), ...(options.organisation ? { organisation_id: options.organisation } : {}) }));
   const person = async (role: "owner" | "admin" | "member" | "guest", over: { id?: string; email?: string; slack_handle?: string } = {}) => {
     const pid = over.id ?? `t-${randomUUID()}`;
     people.push(pid);

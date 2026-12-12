@@ -50,7 +50,7 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
       </div>
       {!done.widget && <p>You can&rsquo;t save this one as a widget yet.</p>}
       {/* The file is only spoken of where there is one to take. */}
-      {done.recipe && <p>The Analysis Recipe is this Method with its Slots left open. An Owner or Admin can add it to the Workspace from the Playground, and export it in a Pack under Settings.</p>}
+      {done.recipe && <p>The Analysis Recipe is this Method with its Slots left open. An Owner or Admin can add it to the Workspace from the Playground, and export it as a Starter Kit under Settings.</p>}
     </div>
   );
 }

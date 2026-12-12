@@ -16,16 +16,16 @@ const start = (over: Partial<StartChoices> = {}) => renderToStaticMarkup(<StartS
 describe("Where would you like to start?", () => {
   it("offers a trial's Owner all four choices", () => {
     const h = start();
-    for (const words of ["Where would you like to start?", "Create your first figure", "Install a Pack", "Try the example", "Continue setting up", "Ziffr asks you once a day how many cups of coffee you drank, so you see how it works."]) expect(h).toContain(words);
+    for (const words of ["Where would you like to start?", "Create your first figure", "Install a Starter Kit", "Try the example", "Continue setting up", "Ziffr asks you once a day how many cups of coffee you drank, so you see how it works."]) expect(h).toContain(words);
     expect(h).toContain('href="/metrics/new"');
-    expect(h).toContain('href="/settings/packs"');
+    expect(h).toContain('href="/settings/starter-kits"');
     expect(h).toContain('href="/first-steps?step=value"');
     expect(h).not.toContain("ask a colleague");
   });
   it("offers nothing a person cannot use", () => {
     const h = start({ pack: false, example: false, setup: null, askColleague: true });
     expect(h).toContain("Create your first figure");
-    for (const words of ["Install a Pack", "Try the example", "Continue setup", "coffee"]) expect(h).not.toContain(words);
+    for (const words of ["Install a Starter Kit", "Try the example", "Continue setup", "coffee"]) expect(h).not.toContain(words);
     expect(h).toContain("ask a colleague to share a dashboard with you");
   });
 });

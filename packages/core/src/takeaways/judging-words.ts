@@ -9,7 +9,7 @@ import type { Takeaway } from "./takeaway";
 import { say, type Language, type SayContext } from "./wording";
 
 /** What a result is about: a change over time, or a link between Metrics. The phrase of "found" differs; the other two states read the same. */
-export type JudgementFamily = "change" | "link";
+export type JudgementFamily = "change" | "link" | "spread";
 
 /** Above this many further periods the line gives no number: it says the change is too small to show (spec 0109, "What would make it clearer"). */
 export const HELP_CAP = 24;
@@ -21,7 +21,7 @@ export function surenessDots(s: Sureness): string {
 
 /** The state row of a claim: "Yes, something changed · ●●○ Fairly sure". No percent, no number. */
 export function stateRow(j: Judgement, family: JudgementFamily, ctx: SayContext): string {
-  const state = say(j.state === "found" ? (family === "change" ? "state-found-change" : "state-found-link") : j.state === "nothing" ? "state-nothing" : "state-too-early", {}, ctx);
+  const state = say(j.state === "found" ? (family === "change" ? "state-found-change" : family === "spread" ? "state-found-spread" : "state-found-link") : j.state === "nothing" ? "state-nothing" : "state-too-early", {}, ctx);
   return say("state-row", { state, dots: surenessDots(j.sureness), sure: say(`sure-${j.sureness}`, {}, ctx) }, ctx);
 }
 
@@ -55,8 +55,8 @@ export type JudgementWords = {
   sheet: { title: string; lines: string[] };
 };
 
-/** The words of a Takeaway's state and sureness, or null where it makes no claim (a refusal; a forecast and a what-if have the sureness only). Link results carry a strength word and read "they move together". */
-export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strength" | "range">, language: Language = "en"): JudgementWords | null {
+/** The words of a Takeaway's state and sureness, or null where it makes no claim (a refusal). A forecast and a what-if have the sureness only. Link results carry a strength word and read "they move together". */
+export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strength" | "range"> & { method?: Takeaway["method"] }, language: Language = "en"): JudgementWords | null {
   if (t.sureness == null) return null;
   const ctx: SayContext = { style: DEFAULT_NUMBER_STYLE, language };
   if (t.state == null) {
@@ -69,7 +69,7 @@ export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strengt
     };
   }
   const j: Judgement = { state: t.state, sureness: t.sureness };
-  const plain = stateRow(j, t.strength ? "link" : "change", ctx);
+  const plain = stateRow(j, t.strength ? "link" : t.method === say("numbers-method-usual", {}, ctx) ? "spread" : "change", ctx);
   const [state] = plain.split(" \u00b7 ");
   return {
     state,

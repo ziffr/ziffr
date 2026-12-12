@@ -16,7 +16,7 @@ The page lists every deck you made and every deck someone shared with you. Each 
 - **Open a deck** by choosing its card. If you may change it, a made deck opens on [its own page](#changing-a-made-deck); if you may only present it, it opens for presenting. A [deck made with the old editor](#decks-made-with-the-old-editor) opens on a page that lists its words.
 - **Make a deck from a Deck Template**: choose **From a Deck Template** (see [From a Deck Template](#from-a-deck-template)). The button shows when there is a Deck Template you can use, one your team saved or one a Starter Kit brought.
 - **Make a deck from a dashboard**: pick the dashboard in the list under **Dashboard to make a deck from** and choose **Make a deck from a dashboard** (see [From a dashboard](#from-a-dashboard)). On a dashboard the same is the button **Make a deck** beside **Present** (also in the **⋯** menu under **Make a deck…**).
-- **Start from a Starter Kit** (Owners and Admins): an empty page offers it, and it opens [Starter Kits](19-starter-kits.md). Once you have decks, the same link is called **From a Pack** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
+- **Start from a Starter Kit** (Owners and Admins): an empty page offers it, and it opens [Starter Kits](19-starter-kits.md). Once you have decks, the same link is called **From a Starter Kit** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
 
 If you follow a link to a deck that is not shared with you, Ziffr says "This deck isn't shared with you" and lets you ask its owner for access.
 

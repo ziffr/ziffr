@@ -95,7 +95,7 @@ describe("plan", () => {
     const one = (i: number) => ({
       slug: `big${i}`, name: `Big ${i}`, shares: [],
       metrics: Array.from({ length: 200 }, (_, k) => ({ id: `m${k}`, name: `Metric number ${k} with a long made-up name`, shape: "flat" })),
-      people: Array.from({ length: 20 }, (_, k) => ({ ...person(`p${k}`, "member"), name: `Person with a long made-up name ${k}` })),
+      people: Array.from({ length: 20 }, (_, k) => ({ ...person(`p${k}`, "member"), email: `p${k}.big${i}@example.invalid`, name: `Person with a long made-up name ${k}` })),
     });
     const many = Array.from({ length: 12 }, (_, i) => one(i));
     const a = base(); a.workspaces = many;

@@ -57,7 +57,7 @@ function Screen({ installId, data }: { installId: number; data: PackTaskData }) 
           <div className="space-y-5">
             <InvitePanel actions={invites} providersHref={afterHref(installId, "providers")} alone />
             {/* A plain link: what the app shows around the page is read anew. */}
-            <a href={PACKS_PAGE} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:h-9 sm:w-auto")}>Back to Packs</a>
+            <a href={PACKS_PAGE} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:h-9 sm:w-auto")}>Back to Starter Kits</a>
           </div>
         </>
       );
@@ -66,7 +66,7 @@ function Screen({ installId, data }: { installId: number; data: PackTaskData }) 
 
 /** The screen and the way out. */
 export function PackTask({ installId, data }: { installId: number; data: PackTaskData }) {
-  const ways = <a href={PACKS_PAGE} className={cn(buttonVariants({ variant: "ghost" }), FRAME_TAP)}>All packs</a>;
+  const ways = <a href={PACKS_PAGE} className={cn(buttonVariants({ variant: "ghost" }), FRAME_TAP)}>All Starter Kits</a>;
   return (
     <PackColumn ways={ways}>
       <Screen installId={installId} data={data} />

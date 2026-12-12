@@ -3,7 +3,8 @@
 // Runner compiles it) and what is stored. Read-only: nothing here writes. What a made-up person sees is read through the core's own
 // functions as that person (visibleMetricIds, visibleDashboards); what no person can see (Shares as rows, Offers, Themes, the
 // Organisation) is read with the service role. The caller has checked who may (the Runner's `verifyShowcase`).
-import type { ExpandedShowcase } from "@ziffr/showcase";
+import { expectedOutside } from "./allowed-range";
+import { isCalculatedOverOffered, type ExpandedShowcase } from "@ziffr/showcase";
 import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { db } from "./db";
 import { compareShowcase, type NotCompared, type SideDashboard, type SideDeck, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
@@ -62,9 +63,16 @@ function expectedWorking(c: CompiledWorkspace, email: Map<string, string>, nameO
   };
 }
 
-/** The range a Metric record of the file states, as the expected side: nothing when it states none. */
-const rangeStated = (r: { allowedMin?: number; allowedMax?: number }): { allowedMin?: number | null; allowedMax?: number | null } =>
-  r.allowedMin === undefined && r.allowedMax === undefined ? {} : { allowedMin: r.allowedMin ?? null, allowedMax: r.allowedMax ?? null };
+/** The range a Metric record of the file states, as the expected side: nothing when it states none, and nothing for a range the build leaves out
+ * (a Total or Derived Metric takes none; one its own Target Series or Target Range lies outside of is not kept), as the import counts them. */
+const rangeStated = (r: { allowedMin?: number; allowedMax?: number }, m: { formula: string | null; totalOf: string[] | null; targets: { value: number }[] }, targetRange: { targetMin?: number | null; targetMax?: number | null }): { allowedMin?: number | null; allowedMax?: number | null } => {
+  if (r.allowedMin === undefined && r.allowedMax === undefined) return {};
+  if (m.formula !== null || m.totalOf !== null) return {};
+  // The core's own rule (spec 0107 decision 5): no Target Series value and no Target Range end lies outside the range.
+  const range = { min: r.allowedMin ?? null, max: r.allowedMax ?? null };
+  if (m.targets.some((t) => expectedOutside(range, t.value)) || expectedOutside(range, targetRange.targetMin) || expectedOutside(range, targetRange.targetMax)) return {};
+  return { allowedMin: r.allowedMin ?? null, allowedMax: r.allowedMax ?? null };
+};
 
 /** The file's side of one Workspace, from what the Runner compiles. */
 function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number], offered: (ref: string) => string): SideWorkspace {
@@ -80,7 +88,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     return {
       name: m.name, unit: m.unit, format: m.format, decimals: f.decimals ?? null, unitPosition: f.unitPosition ?? null, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
       formula: m.formula, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null, owner: ownerEmail(metricRecord.get(m.id)!.owner), values: m.values,
-      ...rangeStated(metricRecord.get(m.id)!),
+      ...rangeStated(metricRecord.get(m.id)!, m, f),
       ...(m.sources.length ? { sources: Object.fromEntries(m.sources.map((s) => [s.period, s.source])) } : {}),
       ...(m.targets.length ? { targets: Object.fromEntries(m.targets.map((s) => [s.period, s.value])) } : {}),
       ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),
@@ -225,7 +233,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
     read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
     getGroups(id, true),
-    getMetrics(id),
+    // A Metric calculated from offered numbers is the Runner's, not the import's: counted under "not compared", not here.
+    getMetrics(id).then((ms) => ms.filter((m) => !m.uses_offered_inputs)),
     getObservations(id),
     read<Row[]>(db().from("dashboards").select("id, name").eq("workspace_id", id).order("id"), "The dashboards"),
     read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),
@@ -369,6 +378,7 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     { what: "connectors", count: file.workspaces.reduce((n, w) => n + (w.connectors?.length ?? 0), 0), why: "not built (intent only)" },
     { what: "dashboard owners", count: file.workspaces.reduce((n, w) => n + (w.dashboards ?? []).filter((d) => d.owner).length, 0), why: "not built (a dashboard belongs to the Workspace's Owner)" },
     { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
+    { what: "Metrics calculated from offered numbers", count: file.workspaces.reduce((n, w) => n + w.metrics.filter(isCalculatedOverOffered).length, 0), why: "built after the Offers and worked out by the job; their values are not compared" },
     { what: "Offers whose Metric has no made-up owner", count: notMade, why: "not made by design" },
     { what: "notes on values", count: file.workspaces.reduce((n, w) => n + w.metrics.reduce((k, m) => k + (m.points ?? []).filter((p) => p.note).length, 0), 0), why: "built through the note store, not read back here" },
     { what: "Totals", count: file.workspaces.reduce((n, w) => n + w.metrics.filter((m) => m.totalOf).length, 0), why: "built; the parts are not read back here" },

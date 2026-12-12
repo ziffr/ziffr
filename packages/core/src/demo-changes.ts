@@ -186,6 +186,9 @@ const OUTSIDE: readonly string[] = [
   "settings-actions:setAppearance",
   "try/n8n/actions:makeN8nKey",
   "workspace-import-actions:openImported",
+  // A Person Move file of the signed-in person: the demo has no account of its own, and the action refuses there itself.
+  "person-move-actions:previewPersonMoveAction",
+  "person-move-actions:importPersonMoveAction",
 ];
 
 /** What is refused, by why. */
@@ -440,6 +443,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     // The demo keeps no record of what was sent, so there is nothing to undo there.
     "series-actions:undoRecordedValue",
     "series-actions:undoRecordedValues",
+    // Raw Records are closed to the demo (visitors change figures through observations), so there are no readings to fold there.
+    "metrics/[slug]/consolidate-actions:consolidateReadings",
     // Quick add is off in the demo: nothing is recorded or kept, and no choice is remembered (spec 0077).
     "send/actions:sendQuickValue",
     "send/actions:finishKept",

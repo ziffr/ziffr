@@ -44,7 +44,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/team": <Users aria-hidden />,
   "/connectors": <Plug aria-hidden />,
   "/workflows": <Workflow aria-hidden />,
-  "/settings/packs": <Package aria-hidden />,
+  "/settings/starter-kits": <Package aria-hidden />,
   "/changes": <Activity aria-hidden />,
   "/settings/usage": <BarChart3 aria-hidden />,
   "/settings/plan": <CreditCard aria-hidden />,

@@ -147,7 +147,7 @@ describe("how much a Workspace holds from Packs", () => {
   it("refuses a Pack past the most Packs a Workspace keeps", async () => {
     const w = await ws(); const ann = await w.person("owner");
     await db().from("pack_installs").insert(Array.from({ length: PACK_CAPS.installs }, (_, i) => ({ workspace_id: w.id, pack_id: `someone/p${i}`, version: "1.0.0", license: "MIT", source: "upload", signed: false, manifest: {} })));
-    await expect(installPackFile(w.actor(ann), file(), yes)).rejects.toThrow(`at most ${PACK_CAPS.installs} Packs`);
+    await expect(installPackFile(w.actor(ann), file(), yes)).rejects.toThrow(`at most ${PACK_CAPS.installs} Starter Kits`);
   });
 });
 

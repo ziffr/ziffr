@@ -23,7 +23,7 @@ const PAGES: [string, () => Promise<{ default: (props: never) => Promise<unknown
   ["/settings/workspace", () => import("./settings/workspace/page"), "/metrics"],
   ["/settings/plan", () => import("./settings/plan/page"), "/metrics"],
   ["/settings/keys", () => import("./settings/keys/page"), "/metrics"],
-  ["/settings/packs", () => import("./settings/packs/page"), "/metrics"],
+  ["/settings/starter-kits", () => import("./settings/starter-kits/page"), "/metrics"],
   ["/settings/library", () => import("./settings/library/page"), "/metrics"],
   ["/settings/library/playground", () => import("./settings/library/playground/page"), "/metrics"],
   ["/themes", () => import("./themes/page"), "/metrics"],

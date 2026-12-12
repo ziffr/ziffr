@@ -26,15 +26,15 @@ Deleting: you can download all your numbers at any time, delete a single Metric,
 
 **Not for medical use.** This starter kit keeps your own daily numbers. It does not give medical advice and it is not a medical product.
 
-**Short line (under 140 characters):** Eight numbers about your day, asked each evening. Private to you.
+**Short line (under 140 characters):** Five numbers about your day and their weekly averages, asked each evening. Private to you.
 
 **Text:**
 
-Once a day, in the evening, Ziffr asks you for eight numbers: mood, energy, stress, sleep, exercise, water, weight and one good thing from the day. You answer in one message, by chat or email, for example "mood 4, energy 3, sleep 7". A dashboard shows how each number moves over weeks, and weeks show the average of the days.
+Once a day, in the evening, Ziffr asks you for five numbers: mood, energy, stress, sleep and exercise. You answer in one message, by chat or email, for example "mood 4, energy 3, sleep 7". A dashboard shows how each number moves, and a weekly average of each is worked out for you. Water, weight and one good thing from the day are in the optional starter kit Daily check-in extras.
 
 Only you see your numbers, unless you choose to share a dashboard. Health numbers are sensitive: read what we keep and who can see it in the privacy notice (link) before you start.
 
-**What you need:** a chat app or an email address you already use with Ziffr, or just the web form. Room for 8 Metrics: the Free plan holds 10, so this starter kit fits it. Together with the Project budget starter kit you need the Small plan.
+**What you need:** a chat app or an email address you already use with Ziffr, or just the web form. Room for 10 Metrics (five daily, five weekly averages): the Free plan holds 10, so this starter kit fills it. With the Daily check-in extras (3 more) or with the Project budget starter kit you need the Small plan.
 
 **Tip:** on your phone, use the microphone on the keyboard and say "mood 4". The voice-message button does not work.
 
@@ -57,6 +57,26 @@ Money numbers are sensitive. Ziffr keeps only the amounts you send, never a bank
 **What you need:** your planned amount for each category, and a chat app, an email address or the web form. Room for 10 Metrics: the Free plan holds 10, so this starter kit fills it. Together with the Daily check-in you need the Small plan.
 
 **Tip:** digits only, no currency word. Say "flowers 450" into the microphone on your phone keyboard; the voice-message button does not work.
+
+## 4. Marketplace page: Spending, month by month (with Subscriptions)
+
+**Title:** Spending, month by month
+
+**Short line (under 140 characters):** What you spend each month in five categories, and what your subscriptions cost. Private to you.
+
+**Text:**
+
+Send each cost when you pay it, for example "food 45", and Ziffr adds it to its category for the month. Spent this month adds the categories up. A dashboard shows the month, each category against the amount you planned, and your subscriptions.
+
+Once a month Ziffr asks what your subscriptions cost: the total per month and how many you pay for. It works out what that is over a year, and adds up what you saved by cancelling. Not using subscriptions? Leave those four Metrics out: the rest works on its own.
+
+Money numbers are sensitive. Ziffr keeps only the amounts you send, never a bank login and never an account number. If you start from a bank export, add up each category in your own sheet and send only the totals. Only you see your numbers, unless you share the dashboard with your partner; make them a Submitter if they should add costs too. Read what we keep and who can see it in the privacy notice (link).
+
+**What you need:** your planned amount for each category, and a chat app, an email address or the web form. Room for 10 Metrics: the Free plan holds 10, so this Starter Kit fills it (6 without the subscriptions). Together with another Starter Kit you need the Small plan.
+
+**Tip:** digits only, no currency word. Say "food 45" into the microphone on your phone keyboard; the voice-message button does not work.
+
+**Good to know:** the biggest category is not worked out for you: Ziffr's formulas have no "largest of" yet, so read it from the dashboard bars.
 
 ## Open points for the owner
 

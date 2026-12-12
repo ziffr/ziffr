@@ -192,11 +192,11 @@ Ziffr refuses the whole file and names each problem with its line and its place,
 | `by` in a Workflow Template that still says `/1` | `contents.workflows[0].template.steps[0].by is not a field here` | Change the template's format to `ziffr.workflow-template/2` |
 | `positions` in a `ziffr.pack/1` file | `positions is not a field here` | Change the Starter Kit's format to `ziffr.pack/2` or `/3` |
 | A `question` in a `ziffr.pack/2` file | `positions[0].question is not a field here` | Change the Starter Kit's format to `ziffr.pack/3` |
-| A key typed differently in `by` | `contents.workflows[0].template.steps[0].by[0] names “area-leed”, which is not a Position of this Pack.` | Copy the Position's `key` |
+| A key typed differently in `by` | `contents.workflows[0].template.steps[0].by[0] names “area-leed”, which is not a Position of this Starter Kit.` | Copy the Position's `key` |
 | `approvers` and `by` do not match | `contents.workflows[0].template.steps[0].by names 1 Position where “approvers” is 2: name one for each Approver, or none.` | One key in `by` for each Approver |
 | The Approver's Position is for several people | `contents.workflows[0].template.steps[0].by[0] names “area-lead”, a Position for several people, where one person is needed.` | `"people": "one"` |
 | The shop manager approves in a Workflow that has no `per` | `contents.workflows[0].template.steps[0].by[0] names “shop-manager”, a Position of the Repeat “shop”: outside that Repeat it means everyone in all its lines, and one person is needed here.` | Name a Position without `per`, or give the Workflow `"per": "shop"` |
-| `per` names no Repeat | `positions[1].per names “shops”, which is not a Repeat of this Pack.` | Copy the Repeat's `key` |
+| `per` names no Repeat | `positions[1].per names “shops”, which is not a Repeat of this Starter Kit.` | Copy the Repeat's `key` |
 | `people` left out | `positions[0] needs the field “people”.` | Add `"people"` |
 | A comma after the last field | `Expected a field name in double quotes.` | Delete that comma |
 | A Dashboard Template without `per` suggests a Metric made once per shop | `contents.dashboards[0].template.slots[0].suggests names “takings”, made once per “shop”: a dashboard outside that Repeat takes it only in a Slot with “multiple”: true.` | Give the dashboard `"per": "shop"`, or use a widget that shows several Metrics and set `"multiple": true` on its Slot |

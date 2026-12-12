@@ -89,7 +89,7 @@ describe("Set-up questions of an exported Pack", () => {
     const { w, actor, choice } = await setUp();
     const bad: PackSetUpChoice = { line: "Write to ana@example.test", happens: ["Fine."] };
     expect((await checkExportSetUp(actor, choice, bad)).map((p) => p.field)).toEqual(["line"]);
-    await expect(exportPack(actor, MANIFEST, choice, { setUp: bad })).rejects.toThrow("The Pack cannot be made: setUp.line");
+    await expect(exportPack(actor, MANIFEST, choice, { setUp: bad })).rejects.toThrow("The Starter Kit cannot be made: setUp.line");
     const gus = await w.person("guest");
     await expect(checkExportSetUp(w.actor(gus, "guest"), choice, bad)).rejects.toThrow(Forbidden);
   });
@@ -116,6 +116,6 @@ describe("Try it", () => {
     await expect(tryExportedPack(w.actor(gus, "guest"), MANIFEST, choice)).rejects.toThrow(Forbidden);
     await expect(tryExportedPack({ ...actor, key: { id: 1 } } as never, MANIFEST, choice)).rejects.toThrow(Forbidden);
     const other = await ws(); const eve = await other.person("owner");
-    await expect(tryExportedPack(other.actor(eve), MANIFEST, { metrics: [sales.id] })).rejects.toThrow("The Pack cannot be made");
+    await expect(tryExportedPack(other.actor(eve), MANIFEST, { metrics: [sales.id] })).rejects.toThrow("The Starter Kit cannot be made");
   });
 });
