@@ -155,7 +155,7 @@ describe("what ends a Trust, and the audit", () => {
     expect(kinds).toEqual(expect.arrayContaining(["showcase.trust_added", "showcase.trust_removed"]));
     const { data: un } = await db().from("installation_audit_events").select("kind, subject").eq("actor_id", ann).eq("kind", "showcase.unlinked");
     expect(un?.[0].subject).toBe(`a${tag}/fund`);
-    for (const e of [...(data ?? []), ...(un ?? [])]) expect(String(e.subject)).not.toMatch(/orion|123|456/);
+    for (const e of [...(data ?? []), ...(un ?? [])]) expect(String(e.subject).replace(tag, "")).not.toMatch(/orion|123|456/); // the random hex tag may hold digits; the check is for the repository and ids
   });
 });
 

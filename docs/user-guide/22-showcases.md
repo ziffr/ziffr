@@ -35,6 +35,8 @@ Every build of a Showcase is a **Version**. If the newest one is wrong, the Show
 
 `showcase pin <name> <version>` keeps a Version (three at most) and **holds** the Showcase: what is live stays, and a file pushed meanwhile is checked and kept, but not built. `showcase unpin` or `showcase unhold` ends the hold and builds the newest waiting file once.
 
+`showcase versions <name>` lists the Versions with where each came from, and `showcase diff <name> live previous` says in plain words what two of them build differently. A pipeline on the main branch uses `showcase apply-from-git`, which refuses a run older than the live Version.
+
 ## The Showcase skill that updates itself
 
 The skill that teaches Claude to write a Showcase File is installed once and never again. Run `showcase skill install` (in a project folder, or with `--user` for all your projects): it writes a tiny stub whose only job is to run `showcase skill print` and follow what it prints. That text is always the current one: with a Showcase Key at hand (key file or environment) the command asks the Showcase server for it, otherwise it prints the copy packaged with your installed command. If the server cannot be asked, you get the packaged copy and a note saying so. `showcase skill version` tells you which version is in use and where it came from. The text is only printed, never run by the command.

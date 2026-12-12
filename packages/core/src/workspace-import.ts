@@ -622,7 +622,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }, noEffects);
     keys.set(r.key, made.slug);
     // A Derived Metric or Total carries none. The ends of a file are checked once more here (finite, in order), as the file check does.
-    if (!computed && (f.formula === undefined) && (r.allowedMin !== undefined || r.allowedMax !== undefined)) {
+    // A range the file puts on a Total (or a Derived Metric) is not kept either, and is counted so the Owner is told.
+    if (computed && (r.allowedMin !== undefined || r.allowedMax !== undefined)) bump("rangesLeftOut");
+    else if (!computed && (r.allowedMin !== undefined || r.allowedMax !== undefined)) {
       const clean = cleanAllowedRange(r.allowedMin ?? null, r.allowedMax ?? null);
       if (clean.range && hasRange(clean.range)) ranges.set(made.id, { range: clean.range, outside: 0 });
       else bump("rangesLeftOut");

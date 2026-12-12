@@ -8,3 +8,5 @@ Pack files written for the Marketplace (spec 0072, Packs from the Marketplace) t
 | [`project-budget-wedding.pack.json`](project-budget-wedding.pack.json) | Eight spending categories that add up as costs arrive, Total spent as a Derived Metric, guests confirmed, a dashboard. Rename the categories for a renovation, a trip or a move. |
 
 Check a file with `pnpm --filter @ziffr/pack build`, then `node packages/pack/dist/cli.js check packs/marketplace-drafts/<file>`.
+
+Draft page texts and the privacy-notice line for both files: [`TEXT-DRAFTS.md`](TEXT-DRAFTS.md) (drafts, the owner edits).

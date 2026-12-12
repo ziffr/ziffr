@@ -20,6 +20,8 @@ Every value is written in the Workspace's **Number Style** (see the Workspace se
 
 ## The Metrics list
 
+If your fund has shown your company where it stands among its other companies, a card **Where you stand among peers** sits above the list: your own number, your place in one of four steps and, from 7 companies, a rounded middle. It names no other company and shows none of their numbers; if it cannot be shown safely it says only "Not available". How it is made is in [Offered Metrics](21-offered-metrics.md#where-a-company-stands-without-naming-anyone).
+
 The list shows every Metric you may see, one row each.
 
 | Column | What it shows |

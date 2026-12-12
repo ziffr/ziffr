@@ -18,7 +18,8 @@
     ],
     "needs": [
       "Your budget for each category",
-      "A chat app or email you use with Ziffr, or the web form"
+      "A chat app or email you use with Ziffr, or the web form",
+    "Room for 10 Metrics (the Free plan holds 10)"
     ],
     "next": [
       {
@@ -42,7 +43,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "Your costs for a wedding in one place. Send each cost when you pay it and it adds to its category. The same set suits a renovation, a trip or a move: rename the categories. These are your own numbers: only you see them, unless you share them."
+        "text": "Your costs for a wedding in one place. Send each cost when you pay it and it adds to its category. The same set suits a renovation, a trip or a move: rename the categories (open a Metric and change its name). These are your own numbers: only you see them, unless you share them."
       }
     ],
     "beforeYouStart": [
@@ -50,7 +51,7 @@
         "type": "list",
         "items": [
           "Your budget for each category.",
-          "Room for 10 Metrics."
+          "Room for 10 Metrics. The Free plan holds 10, the Small plan this and the Daily check-in."
         ]
       }
     ],
