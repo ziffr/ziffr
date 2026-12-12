@@ -77,6 +77,9 @@ The server's address is `--server <address>` or `ZIFFR_SHOWCASE_SERVER`. The def
 | `showcase list` | Your Showcases, their state and when each ends. |
 | `showcase push <name> <folder>` | Check the folder and store it as the file of `<name>`. The Showcase is made if it is new. |
 | `showcase apply <name> [<folder>]` | Build or bring up to date from the stored file (push first when you give a folder). |
+| `showcase versions <name>` | The Versions, newest first, each with where it came from. |
+| `showcase diff <name> <a> <b>` | What two Versions (a number, `live`, `previous`) or a folder build differently, in plain words. |
+| `showcase apply-from-git <name> <folder>` | For a CI job on the main branch: check, refuse an older commit than the live one, store, apply, wait and read back. Reads the repository and commit from GitHub or GitLab, or from `--source-*`. |
 | `showcase verify <name>` | Read the live Showcase back against the stored file. Changes nothing. |
 | `showcase reset <name>` | Take it down and build it again from the stored file. |
 | `showcase teardown <name>` | Take it down and delete it with its stored file. |
