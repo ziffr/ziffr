@@ -19,7 +19,7 @@ export async function rollUpAtLock(metricId: number, period: string): Promise<nu
     const { data: m } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
     const folded = m ? await foldWhole(m.workspace_id as string, metricId, period, true) : false;
     const { data, error } = await db().rpc("roll_up_locked_period", { p_metric: metricId, p_period: period });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("The period's Raw Records could not be rolled up.", { cause: error });
     return (Number(data) || 0) + (folded ? 1 : 0);
   } catch (e) {
     console.error("Roll-up at the Lock did not run; the nightly job does it:", e instanceof Error ? e.message : "unknown reason");
