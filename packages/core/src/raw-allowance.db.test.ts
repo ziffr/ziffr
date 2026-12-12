@@ -3,6 +3,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import "./workflow-engine";
 import { submitObservation, submitObservations } from "./api-submissions";
+import { submitValueTable } from "./api-value-table";
 import { addCorrectedValue } from "./replace-value";
 import { db } from "./db";
 import { periodStart, shiftPeriod, JANUARY } from "./periods";
@@ -114,6 +115,18 @@ describe("the allowance on Raw Records", () => {
     const r = await submitObservations(s.actor, [{ metric: s.m.slug, value: 1, period: periodAt(12) }, { metric: s.m.slug, value: 2, period: periodAt(13) }]);
     expect(r.results.every((x) => x.status === "refused" && x.code === "raw_allowance")).toBe(true);
     expect(r.untouched).toBe(true);
+  });
+
+  it("says a table refused whole by the allowance is untouched, and a table where one cell was recorded is not", async () => {
+    const s = await setup(12);
+    for (let i = 0; i < 11; i++) expect((await s.put(i)).ok).toBe(true);
+    const row = (i: number) => ({ period: periodAt(i), values: [i + 1] });
+    const mixed = await submitValueTable(s.actor, { metrics: [s.m.slug], rows: [row(11), row(12)] });
+    expect(mixed.results.map((x) => x.status)).toEqual(["refused", "recorded"]);
+    expect(mixed.untouched).toBe(false);
+    const whole = await submitValueTable(s.actor, { metrics: [s.m.slug], rows: [row(13), row(14)] });
+    expect(whole.results.every((x) => x.status === "refused" && x.code === "raw_allowance")).toBe(true);
+    expect(whole.untouched).toBe(true);
   });
 
   it("measures a sealed Raw Record (the number the spec records)", async () => {

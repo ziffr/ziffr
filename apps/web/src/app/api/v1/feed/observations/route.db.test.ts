@@ -8,9 +8,11 @@ import { accessLogOf, feedBatch, workspace } from "@ziffr/core/test/db-fixtures"
 import { POST } from "./route";
 import { GET } from "../route";
 import { GET as listMetrics } from "../../metrics/route";
-import { JANUARY, periodStart } from "@ziffr/core/periods";
+import { JANUARY, periodStart, shiftPeriod } from "@ziffr/core/periods";
 import { setYearStart } from "@ziffr/core/fiscal-year";
 import { updateMetricDetails } from "@ziffr/core/metrics";
+import { setRawAllowance } from "@ziffr/core/raw-allowance";
+import { installationAdmin } from "@ziffr/core/test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -18,6 +20,7 @@ const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().
 const call = (secret: string, body: unknown, headers: Record<string, string> = {}) => POST(new Request("http://ziffr.test/api/v1/feed/observations", {
   method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", ...headers },
 }), {} as never);
+const monthsAgo = (n: number) => shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", -n);
 const get = (secret: string, path = "/api/v1/feed") => new Request(`http://ziffr.test${path}`, { headers: { authorization: `Bearer ${secret}` } });
 
 async function setup() {
@@ -45,6 +48,32 @@ describe("POST /api/v1/feed/observations", () => {
     expect(again.headers.get("idempotent-replayed")).toBe("true");
     expect((await call(secret, { items: items.slice(1) }, { "idempotency-key": "run-1" })).status).toBe(409);
     expect((await accessLogOf(id)).map(({ status, submitted }) => ({ status, submitted }))).toEqual([{ status: 200, submitted: 1 }, { status: 200, submitted: 0 }, { status: 409, submitted: 0 }]);
+  });
+  it("does not keep a batch the Raw Record allowance refused whole: the same Idempotency-Key works once it is raised", async () => {
+    const { w, m, secret } = await setup();
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    await setRawAllowance(admin.actor, w.id, 1);
+    expect((await call(secret, { items: [{ metric: m.slug, value: 1, period: monthsAgo(3) }] })).status).toBe(200);
+    const items = [{ metric: m.slug, value: 5, period: monthsAgo(1) }];
+    const refused = await call(secret, { items }, { "idempotency-key": "allow-1" });
+    expect(refused.status).toBe(200);
+    expect((await refused.json()).results[0]).toMatchObject({ status: "refused", code: "raw_allowance" });
+    await setRawAllowance(admin.actor, w.id, 100);
+    const again = await call(secret, { items }, { "idempotency-key": "allow-1" });
+    expect(again.headers.get("idempotent-replayed")).toBeNull();
+    expect((await again.json()).results[0]).toMatchObject({ status: "recorded" });
+  });
+  it("keeps the key of a mixed batch (one recorded, one refused by the allowance), so it is never recorded twice", async () => {
+    const { w, m, secret } = await setup();
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    await setRawAllowance(admin.actor, w.id, 2);
+    expect((await call(secret, { items: [{ metric: m.slug, value: 1, period: monthsAgo(3) }] })).status).toBe(200);
+    const items = [{ metric: m.slug, value: 5, period: monthsAgo(1) }, { metric: m.slug, value: 6, period: monthsAgo(2) }];
+    const first = await call(secret, { items }, { "idempotency-key": "allow-2" });
+    const results = (await first.json()).results;
+    expect(results.map((r: { status: string }) => r.status)).toEqual(["recorded", "refused"]);
+    expect(results[1].code).toBe("raw_allowance");
+    expect((await call(secret, { items }, { "idempotency-key": "allow-2" })).headers.get("idempotent-replayed")).toBe("true");
   });
   it("answers 400 for a bad or oversized body", async () => {
     const { m, secret } = await setup();
