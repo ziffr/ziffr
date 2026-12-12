@@ -212,7 +212,11 @@ async function assertExpectedLive(showcaseUuid: string, expected: number | null 
 }
 
 /** What a rollback or an unhold says about the apply it queues: the source it records on the Version and how far that is to be believed. */
-export type InternalApply = { source: Record<string, unknown>; provenance: "verified" | "stated" };
+export type InternalApply = {
+  source: Record<string, unknown>; provenance: "verified" | "stated";
+  /** The file to make the Showcase's file, stored and queued in one database step (nothing is stored when the queue refuses). */
+  file?: { bytes: Uint8Array; type: string; digest: string; workspaces: number };
+};
 
 /** Queues a job for one Showcase: `apply` builds from the stored file, `verify` checks what stands, `reset` builds again from nothing,
  * `delete` tears the Workspaces down and then the record. A job of this Showcase that is not finished answers 409; so does a
@@ -232,23 +236,27 @@ export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string
   }
   // While held, what is stored must be what is live: a file stored but never applied is not built by a reset (decision 22).
   if (kind === "reset" && h.showcase.held && !(await storedIsLive(h.showcase.id))) throw new ShowcaseConflict(await heldSentence(h.showcase.id));
-  if (kind === "apply" || kind === "reset") {
+  if ((kind === "apply" || kind === "reset") && !internal?.file) {
     const { data } = await db().from("showcase_bundles").select("digest").eq("showcase_uuid", h.showcase.id).maybeSingle();
     if (!data) throw new Refused("This Showcase has no file yet. Upload the Showcase File first.");
   }
   // The precondition, the source and the claim are one step in the database, under the Showcase's lock: a mismatch never queues.
   const applying = kind === "apply";
-  const { data: id, error } = await db().rpc("showcase_job_queue", {
-    p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap(),
+  const queueArgs = {
+    p_showcase: h.showcase.id, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap(),
     p_check_expect: applying && ask.expectLive !== undefined, p_expect: applying ? ask.expectLive ?? null : null,
     p_source: applying ? internal?.source ?? ask.source ?? null : null, p_provenance: applying ? (internal ? internal.provenance : ask.source ? ask.provenance ?? "stated" : null) : null,
-  });
+  };
+  const file = applying ? internal?.file : undefined;
+  const { data: id, error } = file
+    ? await db().rpc("showcase_reapply", { ...queueArgs, p_bytes: `\\x${Buffer.from(file.bytes).toString("hex")}`, p_type: file.type, p_digest: file.digest, p_workspaces: file.workspaces, p_uploads_per_hour: h.partner.max_uploads_per_hour })
+    : await db().rpc("showcase_job_queue", { ...queueArgs, p_kind: kind });
   const expectMiss = /showcase_expect_live (\d+|none)/.exec(String(error?.message ?? ""));
   if (expectMiss) {
     const words = expectLiveRefusal(ask.expectLive ?? null, expectMiss[1] === "none" ? null : Number(expectMiss[1]));
     throw new ShowcaseConflict(words ?? "The live Version is not the one you expected. Nothing was applied.");
   }
-  const plain = refusal(error, undefined, h);
+  const plain = refusal(error, file?.workspaces, h);
   if (plain) throw plain;
   await recordInstallationEvent(actor.personId, `showcase.job_${kind}`, h.showcase.showcaseId);
   const { data: row } = await db().from("showcase_jobs").select(JOB_COLUMNS).eq("id", id as string).single();

@@ -20,7 +20,7 @@ const NAME = "holddemo";
 const file = (label: string) => ({ format: "ziffr.showcase/1", organisation: { name: "Hold" }, meta: { label, version: "1.0" }, workspaces: [{ slug: "w1", name: "Workspace 1", metrics: [{ id: "sales", name: `Sales ${label}` }] }] });
 const json = (v: unknown) => packBundle(new Map([["showcase.json", new TextEncoder().encode(JSON.stringify(v))]]), "json");
 const uuid = async () => ((await db().from("showcases").select("id").eq("name", NAME).eq("partner_id", fx.A.id).single()).data!.id as string);
-const versions = async () => (await db().from("showcase_versions").select("seq, state, source, restored_from, pinned").eq("showcase_uuid", await uuid()).order("seq")).data ?? [];
+const versions = async () => (await db().from("showcase_versions").select("seq, state, source, restored_from, pinned, digest").eq("showcase_uuid", await uuid()).order("seq")).data ?? [];
 async function drain(id: string) {
   for (let i = 0; i < 60; i++) {
     const row = await db().from("showcase_jobs").select("state").eq("id", id).maybeSingle();
@@ -115,6 +115,22 @@ describe("rollback, pin and hold", () => {
     expect(await stored()).toBe(before);
     await drain(running.id);
   }, 240_000);
+
+  it("lets only one of two rollbacks at once store its file and queue its job", async () => {
+    const id = await uuid();
+    const live = (await db().from("showcase_versions").select("seq").eq("showcase_uuid", id).eq("state", "live").single()).data!.seq as number;
+    const olds = (await versions()).filter((v) => v.seq !== live && v.state === "superseded" && v.seq !== 2).slice(0, 2);
+    expect(olds.length).toBe(2);
+    const both = await Promise.allSettled(olds.map((v) => rollbackShowcase(A(), NAME, v.seq as number)));
+    const won = both.flatMap((r, i) => (r.status === "fulfilled" ? [{ i, job: r.value }] : []));
+    expect(won).toHaveLength(1);
+    const lost = both.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(lost.reason).toBeInstanceOf(ShowcaseConflict);
+    // The stored file is the winner's, never the loser's.
+    const stored = (await db().from("showcase_bundles").select("digest").eq("showcase_uuid", id).single()).data!.digest as string;
+    expect(stored).toBe(olds[won[0]!.i]!.digest);
+    expect(await drain(won[0]!.job.id)).toBe("done");
+  }, 400_000);
 
   it("refuses a CI key (ephemeral) to unhold or unpin, but not a person's key", async () => {
     await holdShowcase(A(), NAME);

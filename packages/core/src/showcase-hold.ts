@@ -59,23 +59,9 @@ async function reapply(actor: ShowcaseServiceActor, h: Held, name: string, file:
   if (file.workspaces > h.partner.max_workspaces_per_showcase) throw new ShowcaseRefused(`A Showcase of your Partner may have ${h.partner.max_workspaces_per_showcase} Workspaces; this file makes ${file.workspaces}. Nothing was changed.`);
   const quota = await quotaRefusal(h, file.workspaces);
   if (quota) throw new ShowcaseRefused(quota);
-  const { data: cap } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL").maybeSingle();
-  const total = Number(String(cap?.value ?? "").trim());
-  // The file this Showcase builds from now, kept so that a refused queue (builds an hour, a stale expectLive, a job that began meanwhile)
-  // puts it back: a file stored but never applied must not be what a reset builds while the Showcase is held.
-  const { data: before } = await db().from("showcase_bundles").select("bytes, content_type, digest, workspaces, stored_by").eq("showcase_uuid", h.showcase.id).maybeSingle();
-  const { error } = await db().rpc("showcase_bundle_put", {
-    p_showcase: h.showcase.id, p_bytes: `\\x${Buffer.from(file.bytes).toString("hex")}`, p_type: file.type, p_digest: file.digest, p_workspaces: file.workspaces, p_by: actor.personId,
-    p_uploads_per_hour: h.partner.max_uploads_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: Number.isInteger(total) && total >= 1 && total <= 1_000_000 ? total : 2000,
-  });
-  const plain = refusal(error, file.workspaces, h);
-  if (plain) throw plain;
-  try {
-    return await queueShowcaseJob(actor, name, "apply", expectLive === undefined ? {} : { expectLive }, internal);
-  } catch (e) {
-    if (before && before.digest !== file.digest) await db().from("showcase_bundles").update(before).eq("showcase_uuid", h.showcase.id);
-    throw e;
-  }
+  // One database step stores the file and queues the apply: a refused queue (job running, builds an hour, quotas, a stale expectLive)
+  // stores nothing, so a file never applied is never what a reset builds.
+  return queueShowcaseJob(actor, name, "apply", expectLive === undefined ? {} : { expectLive }, { ...internal, file });
 }
 
 /** Applies the stored file of an older Version again, as a new Version (`restored from` the old one). The old Version stays as it was.
