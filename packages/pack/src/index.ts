@@ -29,3 +29,5 @@ export { BUSINESS_FUNCTIONS, BUSINESS_FUNCTION_LABELS, isBusinessFunction, type 
 export { AUDIENCE_LIMITS, AUDIENCE_PARTS, AUDIENCE_SCHEMA, AUDIENCE_SINCE, COUNTRIES, EMPLOYEE_BANDS, INDUSTRIES, REVENUE_BANDS, SEGMENTS, checkAudience, knownAudience, type AudiencePart, type EmployeeBand, type Industry, type PackAudience, type RevenueBand, type Segment } from "./audience.js";
 export { checkPackTags, isPackTag, knownPackTags, PACK_TAG_LIMITS, PACK_TAG_SCHEMA, PACK_TAGS_SCHEMA, packTagKey, TAGS_SINCE, typedPackTags } from "./pack-tag.js";
 export { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, PACK_SIZE_SCHEMA, PACK_SIZES, type PackSize } from "./made-for.js";
+
+export { checkOrganisationExportManifest, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, ORGANISATION_EXPORT_COUNT_KEYS, type OrganisationExportManifest, type OrganisationExportManifestCheck, type OrganisationExportWorkspace, type OrganisationExportLeftOut } from "./organisation-export.js";
