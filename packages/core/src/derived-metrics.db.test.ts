@@ -182,7 +182,7 @@ describe("createDerivedMetric", () => {
     await w.share(theirs.id, sara);
     await editShare(w, edited.id, sara);
     await createDerivedMetric(as, { name: "Twice", formula: "{visits} * 2" });
-    expect(await formulaChoices(as)).toEqual([{ slug: "visits", name: "Visits", period: "week", unit: "visits" }, { slug: "bonuses", name: "Bonuses", period: "month", unit: "EUR" }]);
+    expect(await formulaChoices(as)).toEqual([{ slug: "visits", name: "Visits", period: "week", unit: "visits", aggregation: expect.any(String) }, { slug: "bonuses", name: "Bonuses", period: "month", unit: "EUR", aggregation: expect.any(String) }]);
     await expect(formulaChoices(w.actor(await w.person("guest"), "guest"))).rejects.toBeInstanceOf(Forbidden);
   });
 
@@ -190,7 +190,7 @@ describe("createDerivedMetric", () => {
     const { w, sara, as } = await setup();
     const lena = await w.person("member");
     await w.metric(sara, { name: "A", slug: "a" });
-    await w.metric(sara, { name: "W", slug: "w", period: "week" });
+    await w.metric(sara, { name: "W", slug: "w", period: "quarter" });
     const secret = await w.metric(lena, { name: "Salaries", slug: "salaries" });
     const plain = await w.metric(sara, { name: "Plain", slug: "plain" });
     const d = await createDerivedMetric(as, { name: "Twice", formula: "{a} * 2" });
@@ -198,7 +198,7 @@ describe("createDerivedMetric", () => {
     expect((await row(w.id, d.id)).formula).toBe("change({a}) + 1");
     const refused = async (id: number, f: string) => (await setMetricFormula(as, id, f).catch((e) => e)) as Error;
     expect((await refused(d.id, "{salaries} * 2")).message).toBe("{salaries} is not a Metric of this Workspace.");
-    expect((await refused(d.id, "{w} * 2")).message).toMatch(/counted by week, it by month/);
+    expect((await refused(d.id, "{w} * 2")).message).toMatch(/counted by quarter, it by month/);
     expect((await refused(d.id, "{twice} * 2")).message).toMatch(/itself/);
     expect((await refused(d.id, "  ")).message).toMatch(/Write the formula/);
     expect((await refused(plain.id, "{a} * 2")).message).toBe("Only a Derived Metric has a formula.");

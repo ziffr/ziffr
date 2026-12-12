@@ -3,6 +3,7 @@
 // note, comment, dashboard or Thread, and being an Organisation Admin gives no Workspace Role, so every visibility rule (`visibleMetricIds`,
 // Shares, Groups) still sees such a person as nobody in a Workspace they are not a member of. Invisible foundation: no screen,
 // no API and no existing operation reads this yet. The tables are service role only.
+import { assertNotMadeUp } from "./made-up-person";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { hostedByCloud } from "./installation-days";
@@ -42,6 +43,7 @@ export type OrganisationWorkspaceRow = { id: string; name: string };
 
 /** Makes a new Organisation with the person as its first Organisation Admin. */
 export async function createOrganisation(person: { personId: string }, name: string): Promise<OrganisationSummary> {
+  await assertNotMadeUp(person, "do that in a Showcase");
   const clean = name.trim().slice(0, 120);
   if (!clean) throw new Refused("An Organisation needs a name.");
   // A self-hosted Installation has its one implicit Organisation and no others.
@@ -139,6 +141,7 @@ export async function listOrganisationWorkspaces(actor: OrganisationActor): Prom
 /** Makes another person an Organisation Admin. They must already hold a role (not Guest) in one of the Organisation's Workspaces:
  * an Admin never pulls an arbitrary person in. It gives them no Workspace Role and shows them no content. */
 export async function addOrganisationAdmin(actor: OrganisationActor, personId: string): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await organisationActor(actor, actor.organisationId);
   const { data: ws, error } = await db().from("workspaces").select("id").eq("organisation_id", actor.organisationId);
   if (error) throw new Error("The Workspaces could not be read.");
@@ -154,6 +157,7 @@ export async function addOrganisationAdmin(actor: OrganisationActor, personId: s
 
 /** An Organisation Admin steps down. The last one cannot: another has to be made first. */
 export async function leaveOrganisation(actor: OrganisationActor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   const { data, error } = await db().rpc("organisation_admin_leave", { p_organisation: actor.organisationId, p_person: actor.personId });
   if (error) throw new Error("The Organisation could not be left.");
   if (data === "not_admin") throw new Forbidden("Only an Organisation Admin may do that.");
@@ -209,6 +213,7 @@ async function mayRename(actor: { personId: string; key?: undefined }, organisat
  * of its Workspaces (the Organisation has none of its own), without a person (an Admin of the Organisation may not be a member
  * there). Who did it is kept on the Organisation, for its Admins only; the database ends the name's being a default. */
 export async function renameOrganisation(actor: { personId: string; key?: undefined }, organisationId: string, name: unknown): Promise<OrganisationSummary> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   const org = await mayRename(actor, organisationId);
   if (typeof name !== "string" || HIDDEN_CHARACTERS.test(name)) throw new Refused("Give the Organisation a name without hidden characters.");
   const clean = name.trim().replace(/\s+/g, " ");

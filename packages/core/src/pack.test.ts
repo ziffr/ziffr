@@ -6,7 +6,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
 import { aimsAtAssistant } from "./assistant-words";
-import { METRIC_FILE_2_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
+import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
 import { THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA } from "./theme-file";
 import { EXAMPLE as VIEW, WITH_RECIPE } from "./view-design.test";
@@ -107,13 +107,17 @@ const HOSTILE: [string, string, string, Where][] = [
   ["a formula naming an entry not in the Pack", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{revenue} / 2" } }] }), "{revenue} is not a Metric Catalog entry of this Pack", '"formula"'],
   ["a formula naming itself", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{arpa} + 1" } }] }), "{arpa} is this entry itself", '"formula"'],
   ["a formula of a Derived Metric", withContents({ metrics: [{ key: "a", metric: METRIC }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }, { key: "c", metric: { ...METRIC, formula: "{b} * 2" } }] }), "is a Derived Metric itself", '"formula": "{b} * 2"'],
-  ["a formula over another period", withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] }), "Its inputs are counted by week, it by month", '"formula"'],
+  ["a formula over a shorter period than its inputs", withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "quarter" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] }), "Its inputs are counted by quarter, it by month. An entry cannot be split into shorter periods", '"formula"'],
 ];
 
 /** The line a `Where` names: the line of the first place the text is found. */
 const lineOf = (file: string, where: Where) => (where === null ? null : file.slice(0, file.indexOf(where)).split("\n").length);
 
 describe("the Pack format", () => {
+  it("accepts a formula over a shorter period of its inputs, as the new-Metric form does (spec 0108)", () => {
+    const res = checkPack(text(withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] })));
+    expect(res.ok ? [] : res.problems.map((p) => p.message)).not.toContainEqual(expect.stringContaining("counted by"));
+  });
   it("passes a Pack with an item of every kind, naming each other", () => {
     const res = checkPack(text(PACK));
     expect(res.ok ? [] : res.problems).toEqual([]);
@@ -250,6 +254,7 @@ describe("the published schemas", () => {
     ["docs/reference/widget-template.schema.json", WIDGET_TEMPLATE_SCHEMA],
     ["docs/reference/metric.schema.json", METRIC_FILE_SCHEMA],
     ["docs/reference/metric-2.schema.json", METRIC_FILE_2_SCHEMA],
+    ["docs/reference/metric-3.schema.json", METRIC_FILE_3_SCHEMA],
     ["docs/reference/dashboard-template.schema.json", DASHBOARD_TEMPLATE_SCHEMA],
     ["docs/reference/theme.schema.json", THEME_FILE_SCHEMA],
     ["docs/reference/theme-2.schema.json", THEME_FILE_2_SCHEMA],

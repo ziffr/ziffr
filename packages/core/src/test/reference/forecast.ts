@@ -10,6 +10,7 @@
 // - Φ(z) by the Maclaurin series of erf in 150-digit fixed point (whole numbers only), so no cancellation reaches the
 //   result for any z the tests ask for; Φ(z) = ½ (1 + erf(z/√2)).
 // Starting values: the first season's mean, the second's, and a straight line through them (see methods/holt-winters.ts).
+import { referenceHolt } from "./analyses";
 import { exactOfDouble, fraction, minus, nearestDoubleOf, plus, type Exact } from "./exact";
 
 const [α, β, γ] = [fraction(1n, 2n), fraction(1n, 10n), fraction(3n, 10n)];
@@ -214,4 +215,42 @@ export function referenceHoltFactorClosed(h: number): Exact {
     factor = plus(factor, times(c, c));
   }
   return factor;
+}
+
+// Where a forecast's range crosses a bound its history never crossed (issue #2489), derived apart from methods/forecast-choice.ts: the
+// walk a person would do on paper, looking at every recorded value in turn. Nothing is a bound the Metric "cannot" pass; this only names a crossing.
+/** What a note says of a range from `low` to `high` as printed to `decimals` places: it goes below 0 (any Metric), or above 100 (a percentage), where no recorded value did.
+ * An end is below 0 as printed where it is at or beyond minus half of the last printed digit, and above 100 where it is beyond 100 plus half of it
+ * (the grid avoids ends that sit on a half in binary, where the two ways of rounding could differ). */
+export function referenceCrossings(recorded: readonly number[], low: number, high: number, isShare: boolean, decimals: number): { below: boolean; above: boolean } {
+  let everBelow = false;
+  let everAbove = false;
+  for (const v of recorded) {
+    if (v < 0) everBelow = true;
+    if (v > 100) everAbove = true;
+  }
+  const half = 0.5 * 10 ** -decimals;
+  return { below: low <= -half && !everBelow, above: isShare && high >= 100 + half && !everAbove };
+}
+
+/** Whether a step of a line is only what rounding does: no larger than the last digit (from the number of decimals), on a line that moves at least two digits over the whole series. */
+export const referenceRoundingOnly = (step: number, drift: number, decimals: number): boolean => Math.abs(step) <= 10 ** -decimals + 1e-12 && Math.abs(drift) >= 2 * 10 ** -decimals - 1e-12;
+
+/** The sizes of the misses of Holt's forecast `h` periods ahead, by the literal definition: from every prefix of at least `warm` values the forecast is made again from scratch and set against the value `h` on. */
+export function referenceMissesAhead(ys: readonly Exact[], h: number, warm: number): number[] {
+  const out: number[] = [];
+  for (let prefix = warm; prefix + h <= ys.length; prefix++) {
+    const forecast = referenceHolt(ys.slice(0, prefix), h).ahead[h - 1];
+    const miss = minus(ys[prefix + h - 1], forecast);
+    out.push(nearestDoubleOf(miss.num < 0n ? fraction(-miss.num, miss.den) : miss));
+  }
+  return out;
+}
+
+/** The size that at least ⌈4 (m + 1) / 5⌉ of the m sizes are within, found by counting (the smallest size with enough of them at or below it), or null below 4 sizes. */
+export function fourInFiveOnPaper(sizes: readonly number[]): number | null {
+  const m = sizes.length;
+  if (m < 4) return null;
+  const need = Math.ceil((4 * (m + 1)) / 5);
+  return Math.min(...sizes.filter((x) => sizes.filter((y) => y <= x).length >= need));
 }

@@ -4,14 +4,20 @@ A **Showcase File** describes one made-up Organisation: its Workspaces, people, 
 
 This guide is for people and for language models that write such files. Given this guide, `packages/showcase/schema/showcase.schema.json` and one of the four examples, you can write a valid file.
 
+To build a file on a Showcase service with a Showcase Key, and hand a prospect an Access Word, read [Running Showcases with a Showcase Key](showcase-service.md). To run such a service on your own Installation, read [Running a Showcase service yourself](showcase-self-hosted.md).
+
 The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
 
 ## Start with the interview
 
-Most people have no finished brief, and that is fine. Start with questions instead: 14 core questions, asked one at a time, in the order of the brief (who, Workspaces, people, the numbers that matter, the story, who decides, the look, the connections). Each has a suggested answer for a fund, a manufacturer, a regulated plant or a small rescue service, so the answer can be "yes".
+Most people have no finished brief, and that is fine. Start with questions instead: 15 topics (the business, the key numbers, numbers worked out from others, who reports them, how and when each number arrives, who sees what, reminders, alerts, approvals, dashboards, the story, the look, the connections), asked one question at a time, with "topic 3 of 15" to show where you are. A vague answer gets at most three follow-ups (another angle, an easier choice, then the exits: not decided, postponed, waiting on someone, or a default for now); it never becomes a long loop. Each has a suggested answer for a fund, a manufacturer, a regulated plant or a small rescue service, so the answer can be "yes".
 
 - With Claude: say "interview me" and open the folder. Claude asks the questions, offers the suggestion each time, pushes back on a vague answer ("what range is normal for OEE, and what would a bad month look like?"), and reads pasted research text (a website, call notes) to fill in what it can. It plays the brief back in about ten lines and writes `brief.md` only after you confirm. The file `showcase.json` comes after that.
 - Without Claude: `pnpm showcase new my-showcase --interview` adds `brief-interview.md`, the same questions as a checklist to answer by hand. `pnpm showcase questions` prints them (`--json` for a program).
+
+The brief ends as numbered requirements (R1, R2, each must, should or nice, read back and confirmed) and numbered open questions (O1, O2, each with a reason, an owner, an optional date and the assumption the file uses meanwhile, marked as a guess). The file repeats them in its `brief` block with a coverage map: each requirement points at the place in the file that builds it, or names a gap the format cannot express. `check` fails for a requirement with no result and never for an open question; in a file with a `brief` it warns about a Metric whose arrival (channel and schedule) is not stated. It does not compare a plain ratio's values with its inputs, so make margins, rates and totals Derived or Total Metrics.
+
+For the look, Claude looks up the company's own site (the tools never fetch anything), shows the colours, fonts and logo it found, builds only after you agree, and saves the logo into the folder. A Showcase that carries a real company's trademark stays private behind its Access Word.
 
 Everything stays made up: no real people, companies or figures, and every address ends in `.invalid`.
 
@@ -52,6 +58,8 @@ pnpm showcase handover my-showcase
 
 It writes `my-showcase/handover.md`: what the customer is looking at (a made-up company in their sector, with a note on every section that everything is invented), how to look around (each person with their role and what they see; a guided tour of 5 to 8 steps when the file has a `meta.tour` list, written for the customer), where each Metric's value would come from in their own company, what setting up the real Ziffr involves, next steps, and the author and licence from `meta`. It reads only the file, never `brief.md`; it never prints a seed, a comment, `meta.note` or the workarounds, so read it once before it goes out. The sign-in links are not in it: a person makes them with `pnpm showcase run` and sends them with the document.
 
+For the page to print or send as a PDF, `pnpm showcase handover my-showcase --html --base https://showcase.ziffr.net > summary.html` writes one standalone page in the customer's Theme. Each "Change this" link opens a real screen on the address you give (it must be an https address with no path; without `--base` the links point to a placeholder that opens nothing). The charts use the file's own numbers, built the same way as the Showcase. Open the page in a browser and choose Print, Save as PDF.
+
 ## The order to write a file in
 
 Work from the outside in. Run `pnpm showcase check <folder>` after each step; it lists every mistake at once with its line and a way to fix it.
@@ -81,6 +89,7 @@ Every field of the file, generated from the schema. A test fails when this block
 | --- | --- | --- |
 | `format` | exactly `ziffr.showcase/1`; required | Always ziffr.showcase/1. |
 | `meta` | object | Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it. See `meta`. |
+| `brief` | object | The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered. See `brief`. |
 | `mode` | exactly `showcase` | Only showcase (made-up people and numbers) exists for now. |
 | `organisation` | object; required | The one Organisation whose Workspaces the file makes. See `organisation`. |
 | `themes` | list of objects, at most 50 items | Looks that Workspaces may use. See `themes[]`. |
@@ -106,6 +115,46 @@ Who made the file, its version and licence. The Runner ignores it; `explain`, `r
 | --- | --- | --- |
 | `title` | text, 1 to 80 characters; required | The step's heading, such as Open the Group dashboard. |
 | `text` | text, 1 to 280 characters; required | What to do and what to notice, in plain words. |
+
+#### `brief`
+
+The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `version` | exactly `1`; required | The version of this block; 1. |
+| `requirements` | list of objects, at most 150 items | The numbered requirements the person confirmed. See `brief.requirements[]`. |
+| `openQuestions` | list of objects, at most 100 items | The numbered open questions, each with the guess used meanwhile. See `brief.openQuestions[]`. |
+| `coverage` | list of objects, at most 250 items | The coverage map: every requirement has a line with results or a named gap; an open question has one naming its assumption. See `brief.coverage[]`. |
+
+#### `brief.requirements[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `id` | text, matching `^R[1-9][0-9]{0,2}$`; required | R1, R2, ...: its number in the brief, never reused. |
+| `text` | text, 1 to 280 characters; required | What must be so, in one plain sentence the person confirmed. |
+| `level` | one of `must`, `should`, `nice`; required | must, should or nice. |
+| `topic` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The brief topic it came from, such as arrival or alerts. |
+
+#### `brief.openQuestions[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `id` | text, matching `^O[1-9][0-9]{0,2}$`; required | O1, O2, ...: its number in the brief, never reused. |
+| `text` | text, 1 to 280 characters; required | The question that is still open. |
+| `reason` | one of `unclear`, `postponed`, `waiting-on-someone`, `decided-later`; required | Why it is open: unclear, postponed, waiting-on-someone or decided-later. |
+| `owner` | text, 1 to 80 characters | Who must answer it, a person or a role. |
+| `date` | text, matching `^\d{4}-\d{2}-\d{2}$` | By when it is to be answered. |
+| `assumption` | text, 1 to 280 characters | The guess the file uses until it is answered. A guess, never a fact. |
+| `topic` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The brief topic it came from. |
+
+#### `brief.coverage[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `ref` | text, matching `^[RO][1-9][0-9]{0,2}$`; required | The requirement (R1) or open question (O1) this line covers. |
+| `results` | list of texts, 1 to 10 items | Where in the file it is built: places such as workspaces[0].metrics[2]. Each must exist. |
+| `gap` | text, 1 to 280 characters | Instead of results: what the format cannot express yet, and why. Named, never hidden. |
 
 #### `organisation`
 

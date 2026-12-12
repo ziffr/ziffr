@@ -8,7 +8,7 @@
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
 import { assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
 import { markTaskDone, reply, setActionStatus } from "./questions";
 import { openRows } from "./sealed-columns";
@@ -73,7 +73,7 @@ async function shape(actor: KeyActor, rows: Row[]): Promise<ApiAction[]> {
   if (!rows.length) return [];
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
-  const seen = await visibleMetricIds(ws, actor.personId, metrics);
+  const seen = await visibleToPrograms(ws, actor.personId, metrics);
   const byId = new Map(metrics.map((m) => [m.id, m]));
   const hideSystem = await systemTextFor(actor);
   const about = await checklistAbout(ws, rows);
@@ -97,7 +97,7 @@ async function readable(actor: KeyActor, rows: Row[]): Promise<Row[]> {
   const ws = actor.workspaceId;
   const [groups, metrics] = await Promise.all([getGroups(ws), getMetrics(ws)]);
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
-  const can = threadReader(actor.personId, groups, (id) => owners.get(id), ws, await visibleMetricIds(ws, actor.personId, metrics), actor.role);
+  const can = threadReader(actor.personId, groups, (id) => owners.get(id), ws, await visibleToPrograms(ws, actor.personId, metrics), actor.role);
   return rows.filter((a) => can(a));
 }
 
@@ -191,12 +191,12 @@ export async function selfCheckWithKey(actor: KeyActor, id: number, input: { dec
 /** Approves a value or sends it back as the creator (scope values:approve). Only a program's key, never an assistant's
  * connection (also checked here, whatever route reached it), and only as the Approver the Workflow names: nobody
  * approves their own value. */
-export async function decideApprovalWithKey(actor: KeyActor, id: number, input: { decision: "approve" } | { decision: "send_back"; comment: string }, source: ActionSource): Promise<ApiAction> {
+export async function decideApprovalWithKey(actor: KeyActor, id: number, input: { decision: "approve"; reason?: string } | { decision: "send_back"; comment: string }, source: ActionSource): Promise<ApiAction> {
   assertScope(actor, "values:approve");
   const { data: key } = await db().from("access_keys").select("kind, revoked_at").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!key || key.kind !== "program" || key.revoked_at) throw new Forbidden();
   const a = await load(actor, id);
   if (a.purpose !== "approval" || a.assignee_id !== actor.personId) throw new ActionRefused("This approval is not yours, or it is done.");
-  await refusing(async () => { if (input.decision === "approve") await approveValue(creatorOf(actor), a.id, source); else await sendValueBack(creatorOf(actor), a.id, input.comment, source); });
+  await refusing(async () => { if (input.decision === "approve") await approveValue(creatorOf(actor), a.id, source, input.reason ?? ""); else await sendValueBack(creatorOf(actor), a.id, input.comment, source); });
   return answer(actor, id);
 }

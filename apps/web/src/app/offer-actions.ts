@@ -6,7 +6,8 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { refuseInDemo } from "@ziffr/core/demo";
-import { makeOffer as coreMakeOffer, setOfferAllowCalculations, setOfferBeyondMembers, withdrawOffer as coreWithdrawOffer } from "@ziffr/core/offers";
+import { resumeCalculatedMetric } from "@ziffr/core/derived-metrics";
+import { makeOffer as coreMakeOffer, setOfferAllowCalculations, setOfferAnonymousStanding, setOfferBeyondMembers, withdrawOffer as coreWithdrawOffer } from "@ziffr/core/offers";
 
 /** Offers a Metric to another Workspace of the Organisation that accepts Offers. */
 export async function makeOffer(metricId: number, targetWorkspaceId: string) {
@@ -45,6 +46,18 @@ export async function setOfferBeyond(offerId: string, on: boolean) {
   });
 }
 
+/** The Metric Owner resumes a calculation that stopped when its Offer ended (spec 0104 decision 2). The core checks who and that every input is served again. */
+export async function resumeCalculation(metricId: number) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "offer-actions:resumeCalculation");
+    if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
+    const done = await resumeCalculatedMetric(actor, Number(metricId));
+    revalidatePath("/metrics", "layout");
+    return done;
+  });
+}
+
 /** Switches "Allow use in calculated Metrics" of an Offer (spec 0104): whether the target may keep a copy of the numbers in a
  * calculation. The core checks who may, the Workspaces and the ids, and records it in the source's Audit Log in one step. */
 export async function setOfferCalculations(offerId: string, on: boolean) {
@@ -53,6 +66,19 @@ export async function setOfferCalculations(offerId: string, on: boolean) {
     refuseInDemo(actor, "offer-actions:setOfferCalculations");
     if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
     const done = await setOfferAllowCalculations(actor, offerId, on);
+    revalidatePath("/metrics", "layout");
+    return done;
+  });
+}
+
+/** Switches "May count in the fund's anonymous view" of an Offer (spec 0097 Part B): whether the target may count this Metric, never named, among
+ * the peers of a view it publishes to this Workspace. The core checks who may and the ids, and records it in both Audit Logs in one step. */
+export async function setOfferAnonymous(offerId: string, on: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "offer-actions:setOfferAnonymous");
+    if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
+    const done = await setOfferAnonymousStanding(actor, offerId, on);
     revalidatePath("/metrics", "layout");
     return done;
   });

@@ -162,13 +162,19 @@ function readJsonBundle(bytes: Uint8Array): BundleRead {
   return errors.length > 0 ? { ok: false, errors } : read;
 }
 
+/** The shape `readBundle` reads these bytes as: the named content type, else a zip's first bytes. One rule for the check and the store. */
+export function bundleShapeOf(bytes: Uint8Array, contentType?: string): BundleShape {
+  const type = contentType?.split(";")[0].trim().toLowerCase();
+  const sniffZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+  return type === "application/zip" ? "zip" : type === "application/json" ? "json" : sniffZip ? "zip" : "json";
+}
+
 /** Reads a bundle body without trusting it. `contentType` is `application/zip` or `application/json` (parameters are ignored); without it the bytes decide. Never throws. */
 export function readBundle(bytes: Uint8Array, contentType?: string): BundleRead {
   if (bytes.length > BUNDLE_LIMITS.bodyBytes) return { ok: false, errors: [err("body_too_big", `The bundle is ${bytes.length.toLocaleString("en")} bytes; at most ${BUNDLE_LIMITS.bodyBytes.toLocaleString("en")} are allowed.`, "Make the logos smaller or leave out files.")] };
   const type = contentType?.split(";")[0].trim().toLowerCase();
   if (type !== undefined && type !== "application/zip" && type !== "application/json") return { ok: false, errors: [err("content_type", "The bundle must be sent as application/zip or application/json.", "Set the content type.")] };
-  const sniffZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b;
-  const shape: BundleShape = type === "application/zip" ? "zip" : type === "application/json" ? "json" : sniffZip ? "zip" : "json";
+  const shape = bundleShapeOf(bytes, contentType);
   if (shape === "json") return readJsonBundle(bytes);
   const caps: ZipCaps = { entries: BUNDLE_LIMITS.files, fileBytes: BUNDLE_LIMITS.fileBytes, totalBytes: BUNDLE_LIMITS.totalBytes, ratio: BUNDLE_LIMITS.ratio, ratioFloor: 65_536 };
   const zip = readZip(bytes, caps);

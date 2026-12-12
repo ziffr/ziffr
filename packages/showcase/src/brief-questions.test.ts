@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BRIEF_QUESTIONS, BRIEF_SECTIONS, coreQuestions, SECTORS } from "./brief-questions.js";
+import { BRIEF_QUESTIONS, BRIEF_SECTIONS, BRIEF_TOPICS, coreQuestions, FOLLOW_UP_STEPS, SECTORS, topicProgress } from "./brief-questions.js";
 import { run } from "./run.js";
 import { EXAMPLES } from "./wrapper.js";
 
@@ -33,9 +33,9 @@ const guide = readFileSync(fileURLToPath(new URL("../../../docs/guides/showcases
 const skill = readFileSync(fileURLToPath(new URL("../../../.claude/skills/showcase-file/SKILL.md", import.meta.url)), "utf8");
 
 describe("brief questions", () => {
-  it("has 10 to 14 core questions and every id once", () => {
-    expect(coreQuestions().length).toBeGreaterThanOrEqual(10);
-    expect(coreQuestions().length).toBeLessThanOrEqual(14);
+  it("has 15 to 18 core questions and every id once", () => {
+    expect(coreQuestions().length).toBeGreaterThanOrEqual(15);
+    expect(coreQuestions().length).toBeLessThanOrEqual(18);
     const ids = BRIEF_QUESTIONS.map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -84,6 +84,28 @@ describe("brief questions", () => {
     expect(skill).toContain("brief-questions.ts");
     expect(skill).toContain("showcase questions");
     expect(guide).toContain("## Start with the interview");
+  });
+});
+
+describe("the topics of the dialog", () => {
+  it("are 15, each question belongs to exactly one, and every named question exists", () => {
+    expect(BRIEF_TOPICS).toHaveLength(15);
+    const named = BRIEF_TOPICS.flatMap((t) => t.questions);
+    expect(new Set(named).size).toBe(named.length);
+    expect([...named].sort()).toEqual(BRIEF_QUESTIONS.map((q) => q.id).sort());
+    expect(new Set(BRIEF_TOPICS.map((t) => t.id)).size).toBe(15);
+    for (const t of BRIEF_TOPICS) expect(t.done.length).toBeGreaterThan(10);
+  });
+  it("asks a follow-up only after the question it hangs off", () => {
+    const order = BRIEF_TOPICS.flatMap((t) => t.questions);
+    BRIEF_QUESTIONS.forEach((q) => {
+      if (q.askIf) expect(order.indexOf(q.askIf.question), q.id).toBeLessThan(order.indexOf(q.id));
+    });
+  });
+  it("shows the progress and allows three follow-ups, the third offering the exits", () => {
+    expect(topicProgress(3)).toBe("Topic 3 of 15: The key numbers");
+    expect(FOLLOW_UP_STEPS).toHaveLength(3);
+    expect(FOLLOW_UP_STEPS[2]).toMatch(/postponed/);
   });
 });
 

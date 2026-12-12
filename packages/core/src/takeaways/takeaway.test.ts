@@ -49,15 +49,31 @@ describe("the strength words", () => {
   it("come from one table: above 0.7 strong, above 0.4 moderate, above 0.2 weak, else can't tell, each one step either side", () => {
     expect(STRENGTH).toEqual({ strong: 0.7, moderate: 0.4, weak: 0.2, chance: 1.959963984540054 });
     const word = (r: number) => strengthOf(r, 1000);
-    const next = (x: number) => x + Number.EPSILON * 4;
+    // The steps are judged on r as printed (2 decimals): the first value that prints above the edge is the first above it, and its negative the same.
     const table: [number, StrengthWord, StrengthWord][] = [[0.7, "moderate", "strong"], [0.4, "weak", "moderate"], [0.2, "cant-tell", "weak"]];
     for (const [edge, below, above] of table) {
       expect(word(edge), String(edge)).toBe(below);
-      expect(word(next(edge)), String(edge)).toBe(above);
+      expect(word(edge + 0.0049), String(edge + 0.0049)).toBe(below);
+      expect(word(edge + 0.0051), String(edge + 0.0051)).toBe(above);
+      expect(word(edge + 0.01), String(edge + 0.01)).toBe(above);
       expect(word(-edge), String(-edge)).toBe(below);
-      expect(word(-next(edge)), String(-edge)).toBe(above);
+      expect(word(-(edge + 0.0049)), String(-(edge + 0.0049))).toBe(below);
+      expect(word(-(edge + 0.0051)), String(-(edge + 0.0051))).toBe(above);
     }
     expect([0, 0.19, 1, -1].map(word)).toEqual(["cant-tell", "cant-tell", "strong", "strong"]);
+  });
+  it("never disagrees with the r a sentence prints: the word is the one the printed r (2 decimals) gets, for 20001 values of r", () => {
+    // Independent of the code: the word is read from the written text of r against the table's three edges.
+    const read = (text: string): StrengthWord => (Number(text) > 0.7 ? "strong" : Number(text) > 0.4 ? "moderate" : Number(text) > 0.2 ? "weak" : "cant-tell");
+    const bad: string[] = [];
+    for (let i = -10000; i <= 10000; i++) {
+      const r = i / 10000;
+      const printed = formatNumber(Math.abs(r), 2, "1,234.5");
+      if (strengthOf(r, 1000) !== read(printed)) bad.push(`${r} prints ${printed}`);
+    }
+    expect(bad).toEqual([]);
+    // The case of the review: 0.704 is written 0.70, and 0.70 is moderate wherever it is written.
+    expect([strengthOf(0.704, 1000), strengthOf(0.7, 1000), strengthOf(0.706, 1000)]).toEqual(["moderate", "moderate", "strong"]);
   });
   it("says nothing for a count of pairs that is not a number or under the 4 Fisher's z needs, including a fraction of a pair", () => {
     expect([NaN, 3.99, 3, 0, -5].map((n) => strengthOf(0.99, n))).toEqual(Array(5).fill("cant-tell"));
@@ -85,7 +101,7 @@ describe("the strength words", () => {
       expect(strengthOf(below, n), `n=${n} below`).toBe("cant-tell");
       expect(strengthOf(above, n), `n=${n} above`).not.toBe("cant-tell");
     }
-    // A strong r on 6 pairs is not told from chance; on 7 it is.
+    // A strong r on 6 pairs is not told from these numbers; on 7 it is.
     expect(strengthOf(0.71, 6)).toBe("cant-tell");
     expect(strengthOf(0.99, 7)).toBe("strong");
     // With 4 pairs only |r| of 0.96 or more can clear it; with 3, nothing.
@@ -110,7 +126,7 @@ describe("the wording", () => {
   const FIT: Slots = { ...SAMPLE, driver: "Visits", step: "1,000", direction: "gone up", effect: "2,400 €", lo: "1,800 €", hi: "3,000 €", held: ", with Price held the same", others: "Price and Cost", share: "about half", given: "Visits at 60,000", value: "54,000", goal: "120,000 €", compared: "12 % above today", outside: "This is higher than Visits has ever been (highest 51,000)", limit: "51,000", pct: "12 %", what: "The fit", strength: "strong", name: "Visits", names: "Visits, Price" };
   /** Each case with its slots and the sentence it must come to: a table of cases, per language that exists. */
   const TABLE: Record<Exclude<CaseKey, keyof typeof HEADS_UP_EN | keyof typeof HEADLINE_EN>, [Slots, string]> = {
-    "strength-strong": [{}, "strong"], "strength-moderate": [{}, "moderate"], "strength-weak": [{}, "weak"], "strength-cant-tell": [{}, "can't tell from chance"],
+    "strength-strong": [{}, "strong"], "strength-moderate": [{}, "moderate"], "strength-weak": [{}, "weak"], "strength-cant-tell": [{}, "can't tell from these numbers"],
     footer: [{}, FOOTER], "footer-forecast": [{}, "This carries the past forward; it is not a promise."],
     "basis-values": [{}, "compared by value"], "basis-changes": [{}, "compared by change, growth removed"],
     "basis-over": [SAMPLE, "compared by value, over 18 months"], "basis-combined": [SAMPLE, "compared by value, by month (18 months)"],
@@ -118,13 +134,13 @@ describe("the wording", () => {
     "corr-opposite": [SAMPLE, "Visits and Revenue tend to move in opposite directions over 18 months (strong)."],
     "corr-cant-tell": [SAMPLE, "Over 18 months, Visits and Revenue do not clearly move together: strong."],
     "drivers-some": [SAMPLE, "Over 18 months, Visits and Price moved with Revenue the most."],
-    "drivers-none": [SAMPLE, "Over 18 months, no Metric moved with Revenue clearly enough to tell from chance."],
+    "drivers-none": [SAMPLE, "Over 18 months, no Metric moved with Revenue clearly enough to show in these numbers."],
     "drivers-empty": [SAMPLE, "No other Metric has enough in common with Revenue to compare."],
     "drivers-row": [SAMPLE, "Visits: strong"], "list-and": [{}, " and "], "list-comma": [{}, ", "],
     // Fit, predict and needs (spec 0041, ticket 4).
     "moves-some": [SAMPLE, "Over 18 months, Visits and Price moved with Revenue the most, with the others held the same."],
     "moves-one": [SAMPLE, "Over 18 months, Visits and Price moved with Revenue the most."],
-    "moves-none": [SAMPLE, "Over 18 months, none of the other Metrics clearly moved with Revenue: can't tell from chance."],
+    "moves-none": [SAMPLE, "Over 18 months, none of the other Metrics clearly moved with Revenue: can't tell from these numbers."],
     "moves-row": [FIT, "Visits: about half of the movement in Revenue, strong"],
     "moves-all": [SAMPLE, "Over 18 months, Visits and Price all moved with Revenue, the first the most, with the others held the same."],
     "effect-per-step": [{ amount: "2,400 €", step: "1,000", name: "Visits" }, "2,400 € for each step of 1,000 in Visits"],
@@ -178,7 +194,7 @@ describe("the wording", () => {
     "whatif-row-worked-same": [SAMPLE, "Visits does not change: worked out from its formula."],
     "whatif-row-range": [{ name: "Revenue", moves: "go up", effect: "2,400 €", lo: "1,800 €", hi: "3,000 €", through: ", through Visits" }, "Revenue is estimated to go up by about 2,400 € (likely between 1,800 € and 3,000 €), through Visits."],
     "whatif-row-guess": [{ name: "Revenue", moves: "go up", effect: "2,400 €", through: "", outside: "This is higher than Visits has ever been (highest 51,000)" }, "Revenue is estimated to go up by about 2,400 €. This is higher than Visits has ever been (highest 51,000), so treat it as a guess."],
-    "whatif-row-unclear": [{ name: "Revenue", start: "Visits", through: "" }, "Revenue: it cannot be told from chance how it moves when Visits changes."],
+    "whatif-row-unclear": [{ name: "Revenue", start: "Visits", through: "" }, "Revenue: it cannot be told from these numbers how it moves when Visits changes."],
     "whatif-through": [SAMPLE, ", through Visits and Price"],
     "whatif-end-up": [{ amount: "300 €" }, "300 € up"], "whatif-end-down": [{ amount: "300 €" }, "300 € down"], "whatif-end-none": [{}, "no change"],
     "whatif-more": [SAMPLE, "18 more are in the numbers below."],
@@ -190,7 +206,7 @@ describe("the wording", () => {
     "note-what-if-formula": [SAMPLE, "Left out, as the formula of Visits and Price could not be used here."],
     "numbers-method-what-if": [{}, "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other"],
     "numbers-change-in": [SAMPLE, "Visits: the change"], "numbers-effect-on": [SAMPLE, "Visits: change"], "numbers-range-on": [SAMPLE, "Visits: likely between"],
-    "numbers-kind-on": [SAMPLE, "Visits: how it is known"], "numbers-kind-worked": [{}, "worked out from a formula"], "numbers-kind-estimated": [{}, "estimated from what has gone together"],
+    "numbers-kind-on": [SAMPLE, "Visits: how it is known"], "numbers-kind-worked": [{}, "worked out from a formula"], "numbers-kind-guess": [{}, "a guess: outside what has been seen"], "numbers-kind-estimated": [{}, "estimated from what has gone together"],
     "numbers-rests-on": [SAMPLE, "Visits: estimated effects it rests on"],
     "moves-effect": [FIT, "When Visits goes up by 1,000, Revenue has gone up by about 2,400 € (likely between 1,800 € and 3,000 €), with Price held the same."],
     "moves-held": [FIT, ", with Price and Cost held the same"],
@@ -255,6 +271,8 @@ describe("the wording", () => {
     "switch-first-pass": [SAMPLE, "8 Metrics are more than 9 months can weigh, so the 4 that matter most were chosen first and the others left out."],
     "refuse-controls": [{ ...SAMPLE, have: 5 }, "Visits and Cost need 1 to 4 other Metrics held the same: 5 were given."],
     "refuse-collinear": [{}, "The Metrics held the same move so closely together that they cannot be told apart, so nothing can be held the same."],
+    "refuse-season-empty": [{}, "Once the yearly pattern and the trend are taken out, nothing is left of one of these Metrics to compare: it is exactly its pattern and trend."],
+    "refuse-season-wide": [{}, "These values are too large to take their yearly pattern out of: use a smaller unit, or round them."],
     "refuse-explained": [SAMPLE, "Once the others are held the same, nothing of Visits or Cost is left to compare."],
     "refuse-season": [SAMPLE, "Visits has no values at that place in the season to go by."],
     "refuse-rows": [{ ...SAMPLE, have: 1, need: 2 }, "Visits: 1 of 2 rows needed."],
@@ -311,22 +329,40 @@ describe("the wording", () => {
     "refuse-tiny": [{ name: "Signups" }, "Signups: the difference is too small to write out."],
     "ba-lead-main": [{ since: "1 Mar 2026" }, "After 1 Mar 2026, "], "ba-lead-beside": [{}, "Set beside it, "],
     "ba-gap-above": [{ size: "12.0 %" }, "about 12.0 % above"], "ba-gap-below": [{ size: "12.0 %" }, "about 12.0 % below"],
-    "ba-clear": [{ lead: "After 1 Mar 2026, ", name: "Signups", gap: "about 12.0 % above", lo: "+4.0 %", hi: "+20.0 %" }, "After 1 Mar 2026, Signups ran about 12.0 % above where its trend pointed (likely between +4.0 % and +20.0 %; that range leaves out zero)."],
-    "ba-unclear": [{ lead: "After 1 Mar 2026, ", name: "Signups", gap: "about 3.0 % below", lo: "−9.0 %", hi: "+3.0 %" }, "After 1 Mar 2026, Signups ran about 3.0 % below where its trend pointed (likely between −9.0 % and +3.0 %; that range includes zero)."],
+    "ba-clear": [{ lead: "After 1 Mar 2026, ", name: "Signups", gap: "about 12.0 % above", lo: "+4.0 %", hi: "+20.0 %" }, "After 1 Mar 2026, Signups ran about 12.0 % above where its trend pointed (likely between +4.0 % and +20.0 %). That is further from the trend than its earlier ups and downs account for: a Metric with no change, whose ups and downs do not carry over from one period to the next, would be told this in about 1 case in 20."],
+    "ba-unclear": [{ lead: "After 1 Mar 2026, ", name: "Signups", gap: "about 3.0 % below", lo: "−9.0 %", hi: "+3.0 %" }, "After 1 Mar 2026, Signups ran about 3.0 % below where its trend pointed (likely between −9.0 % and +3.0 %). These numbers can't tell a change from its usual ups and downs, so no change is claimed."],
     "ba-level": [{ lead: "Set beside it, ", name: "Visits", lo: "−2.0 %", hi: "+2.0 %" }, "Set beside it, Visits ran exactly where its trend pointed (likely between −2.0 % and +2.0 %; that range includes zero)."],
+    "ba-clear-year": [{ lead: "After 1 Nov 2026, ", name: "Sales", gap: "about 10.0 above", lo: "+5.0", hi: "+15.0", back: "a year before" }, "After 1 Nov 2026, Sales ran about 10.0 above where its change from a year before pointed (likely between +5.0 and +15.0). That is further from it than its earlier ups and downs account for: a Metric with no change, whose ups and downs do not carry over from one period to the next, would be told this in about 1 case in 20."],
+    "ba-unclear-year": [{ lead: "After 1 Nov 2026, ", name: "Sales", gap: "about 1.0 below", lo: "−4.0", hi: "+2.0", back: "a week before" }, "After 1 Nov 2026, Sales ran about 1.0 below where its change from a week before pointed (likely between −4.0 and +2.0). These numbers can't tell a change from its usual ups and downs, so no change is claimed."],
+    "ba-straight": [{ lead: "After 1 Mar 2026, ", name: "Signups", gap: "about 3.0 % below", since: "1 Mar 2026" }, "After 1 Mar 2026, Signups ran about 3.0 % below where its trend pointed. The values before 1 Mar 2026 followed a perfectly straight line, so the check cannot judge the size of the gap and no change is claimed."],
+    "ba-straight-year": [{ lead: "After 1 Nov 2026, ", name: "Sales", gap: "about 1.0 below", since: "1 Nov 2026", back: "a year before", cycle: "year" }, "After 1 Nov 2026, Sales ran about 1.0 below where its change from a year before pointed. The change from year to year before 1 Nov 2026 followed a perfectly straight line, so the check cannot judge the size of the gap and no change is claimed."],
+    "ba-carry": [{ lead: "After 1 Mar 2026, ", name: "Signups", gap: "about 12.0 % above", lo: "+4.0 %", hi: "+20.0 %", since: "1 Mar 2026" }, "After 1 Mar 2026, Signups ran about 12.0 % above where its trend pointed (likely between +4.0 % and +20.0 %). Its ups and downs before 1 Mar 2026 carry over from one period to the next, so these numbers can't tell a change from them and no change is claimed."],
+    "ba-carry-year": [{ lead: "After 1 Nov 2026, ", name: "Sales", gap: "about 10.0 above", lo: "+5.0", hi: "+15.0", since: "1 Nov 2026", back: "a year before" }, "After 1 Nov 2026, Sales ran about 10.0 above where its change from a year before pointed (likely between +5.0 and +15.0). Its ups and downs before 1 Nov 2026 carry over from one period to the next, so these numbers can't tell a change from them and no change is claimed."],
+    "ba-level-year": [{ lead: "Set beside it, ", name: "Visits", lo: "−2.0", hi: "+2.0", back: "a year before" }, "Set beside it, Visits ran exactly where its change from a year before pointed (likely between −2.0 and +2.0; that range includes zero)."],
+    "ba-short": [{ lead: "After 1 Nov 2026, ", name: "Sales", gap: "about 10.0 above", lo: "−5.0", hi: "+25.0", pattern: "yearly" }, "After 1 Nov 2026, Sales ran about 10.0 above where its trend pointed (likely between −5.0 and +25.0), but a yearly pattern may be the whole reason, so this is no sign that anything changed."],
+    "caution-ba-short": [{ name: "Sales", since: "1 Nov 2026", cycle: "year", pattern: "yearly" }, "There is too little history to separate a yearly pattern from a change: Sales needs a year and 8 more periods of values before 1 Nov 2026, and until then no change is claimed."],
+    "caution-ba-maybe": [{ name: "Sales", since: "1 Nov 2026", pattern: "weekly", back: "a week before" }, "The values of Sales before 1 Nov 2026 may have a weekly pattern, too faint to set each period against the same period a week before, so the gap may be that pattern and not a change."],
+    "ba-basis-year": [{ n: 10, m: 2, since: "1 Nov 2026", span: "month", back: "a year before" }, "from how each of the 10 months before 1 Nov 2026 differed from the same month a year before, in a straight line, compared with the 2 months since"],
+    "ba-assumes-year": [{ since: "1 Nov 2026", cycle: "year" }, "This assumes the change from year to year before 1 Nov 2026 would have carried on, and that the ups and downs since are as large as those before and do not carry over from one period to the next."],
+    "ba-note-year": [{ name: "Sales", cycle: "year", back: "a year before" }, "Sales repeats a pattern through the year, so each period is set against the same period a year before, and the way that difference had been moving is carried on, not a straight line through all the values."],
+    "ba-note-year-left": [{ n: 2, since: "1 Nov 2026", span: "month", back: "a year before" }, "The 2 months since 1 Nov 2026 with no value a year before are left out."],
+    "caution-ba-fits-year": [{ since: "1 Nov 2026" }, "The change from year to year before 1 Nov 2026 lies exactly on a straight line, so the range has no spread to go by and may be too sure."],
     "ba-basis": [{ n: 12, m: 4, since: "1 Mar 2026", span: "month" }, "from a straight line through the 12 months before 1 Mar 2026, compared with the 4 months since"],
     "ba-assumes": [{ since: "1 Mar 2026" }, "This assumes the trend before 1 Mar 2026 would have carried on, and that the ups and downs since are as large as those before and do not carry over from one period to the next."],
     "ba-note-latest": [{ n: 120, since: "1 Mar 2026", span: "month" }, "Only the latest 120 months with a value before 1 Mar 2026 are used."],
     "ba-note-straddle": [{ from: "2026-03-01", since: "15 Mar 2026", span: "month" }, "The month of March 2026 began before 15 Mar 2026, so it is left out."],
     "ba-beside-refused": [{ name: "Visits" }, "Visits could not be set beside it."],
-    "caution-ba-beside-moved": [{ name: "Visits" }, "Visits, set beside it, also ran outside the same range around its own trend, which chance alone gives about 1 time in 5, so something else may have moved both, or it may be chance."],
+    "caution-ba-beside-moved": [{ name: "Visits" }, "Visits, set beside it, also ran further from its own trend than its earlier ups and downs account for. A Metric with no change does that in about 1 case in 20, and two Metrics whose ups and downs are not linked do it together in about 1 case in 400, so something else may have moved both."],
     "caution-ba-fits": [{ since: "1 Mar 2026" }, "The values before 1 Mar 2026 lie exactly on a straight line, so the range has no spread to go by and may be too sure."],
     "cp-found": [{ from: "2026-03-01", span: "month", name: "Signups", before: "up 120 a month", after: "down 40 a month", step: "its level was 300 lower than the earlier trend would have given" }, "Around March 2026, Signups changed: before, it went up 120 a month; since, down 40 a month; and at that point its level was 300 lower than the earlier trend would have given."],
     "cp-up": [{ size: "120", span: "month" }, "up 120 a month"], "cp-down": [{ size: "40", span: "week" }, "down 40 a week"], "cp-flat": [{}, "neither up nor down"],
     "cp-step-up": [{ size: "300" }, "its level was 300 higher than the earlier trend would have given"], "cp-step-down": [{ size: "300" }, "its level was 300 lower than the earlier trend would have given"], "cp-step-none": [{}, "its level was just where the earlier trend would have put it"],
     "cp-none": [{ n: 24, name: "Signups", span: "month" }, "Over 24 months, nothing in Signups stands out as a change in its level or in where it was heading."],
+    "cp-too-early": [{ n: 14, name: "Signups", span: "month" }, "Over 14 months, nothing in Signups stands out as a change yet."], "state-found-change": [{}, "Yes, something changed"], "state-found-link": [{}, "Yes, they move together"], "state-nothing": [{}, "Nothing stands out"], "state-too-early": [{}, "Too early to tell"],
+    "sure-3": [{}, "Quite sure"], "sure-2": [{}, "Fairly sure"], "sure-1": [{}, "Not very sure"], "state-row": [{ state: "Nothing stands out", dots: "\u25cf\u25cf\u25cb", sure: "Fairly sure" }, "Nothing stands out \u00b7 \u25cf\u25cf\u25cb Fairly sure"],
+    "sees-step": [{ n: 36, span: "month", size: "40 tickets" }, "With your 36 months, Ziffr sees a step of about 40 tickets or more most of the time."], "help-more": [{ more: 6, span: "month" }, "Check again after 6 more months."], "help-plain": [{ span: "month" }, "More months will help."], "help-cap": [{ span: "month" }, "A change this small will not show, even with more months."],
     "cp-basis": [{ n: 24, tries: 17, span: "month" }, "from a straight line before the date and another after it, over 24 months, and with 17 dates tried, a change must stand out more to count"],
-    "cp-assumes": [{}, "This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the ups and downs of each period are taken as not carrying over from the one before."],
+    "cp-assumes": [{}, "This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the check allows for ups and downs that carry over from one period to the next."],
     "footer-change-point": [{}, "This shows when the numbers changed, not what made them change."],
     "caution-carry-over": [{ name: "Signups", span: "month" }, "The ups and downs of Signups run in long swings from one month to the next, and a long swing can look like a change; read this with care, it may look more certain than it is."],
     "ba-note-first": [{ n: 120, since: "1 Mar 2026", span: "month" }, "Only the first 120 months with a value since 1 Mar 2026 are used."],
@@ -348,7 +384,7 @@ describe("the wording", () => {
     "fc-method-holt-winters": [{}, "the trend and the yearly pattern"],
     "fc-method-holt-winters-weekly": [{}, "the trend and the weekly pattern"],
     "fc-basis": [SAMPLE, "worked out with a plain trend, over 18 months"],
-    "fc-track": [SAMPLE, "Over the last 12 months, the range for the next month would have held 10 of 12 times."],
+    "fc-track": [SAMPLE, "Over the last 12 months, the model's own range for the next month would have held 10 of 12 times."],
     "fc-track-none": [SAMPLE, "Too few months yet to check how this forecast did on the past."],
     "fc-assumes": [{}, "This assumes the pattern of the past carries on."],
     "fc-note-holt-better": [SAMPLE, "A plain trend missed no more than the yearly pattern on the last third of the months, so the plain trend is used."],
@@ -360,6 +396,14 @@ describe("the wording", () => {
     "refuse-by-past": [SAMPLE, "That date is not ahead: the latest value is for March 2025."],
     "refuse-no-target": [SAMPLE, "Visits has no Target to reach."],
     "refuse-target-ends": [SAMPLE, "The Target of Visits cannot be read: its lower end is above its upper end, or an end is not a number."],
+    "fc-range-below": [{ name: "Visits", bound: { value: 0, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The range goes below 0. Visits has never been below 0."],
+    "fc-allowed-above": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The forecast is above the highest allowed value, 100. A new value above it would wait for approval."],
+    "fc-allowed-below": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The forecast is below the lowest allowed value, 100. A new value below it would wait for approval."],
+    "fc-allowed-end-above": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The upper end of the range is above the highest allowed value, 100."],
+    "fc-allowed-end-below": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The lower end of the range is below the lowest allowed value, 100."],
+    "outside-allowed-one": [{ name: "Score", value: { value: 7, unit: { decimals: 0, unit: "", unit_position: "after" } }, from: "2022-12-01", span: "month", range: "1 to 5" }, "One value of Score (7 in December 2022) is outside its allowed range of 1 to 5. It was approved, so it counts here."],
+    "outside-allowed-many": [{ name: "Score", n: 2, value: { value: 7, unit: { decimals: 0, unit: "", unit_position: "after" } }, from: "2022-12-01", span: "month", range: "1 to 5" }, "2 values of Score are outside its allowed range of 1 to 5, the latest 7 in December 2022. They were approved, so they count here."],
+    "fc-range-above": [{ name: "Share", bound: { value: 100, unit: { decimals: 0, unit: "%", unit_position: "after" } } }, "The range goes above 100 %. Share has never been above 100 %."],
     "refuse-huge": [SAMPLE, "The values of Visits are too large to look ahead from."],
     "numbers-method-holt": [{}, "Holt's linear trend"], "numbers-method-holt-winters": [{}, "Holt-Winters, additive"],
     "numbers-smoothing": [{}, "Smoothing (level, trend, pattern)"], "numbers-expected": [{}, "Expected"], "numbers-range": [{}, "Likely between"],
@@ -368,6 +412,10 @@ describe("the wording", () => {
     "numbers-third-holt": [{}, "Typical miss on the last third, plain trend"], "numbers-third-holt-winters": [{}, "Typical miss on the last third, with the pattern"], "numbers-third-n": [{}, "Periods compared"],
     "numbers-periods": [{}, "Periods"], "numbers-basis": [{}, "Compared on"], "numbers-strength": [{}, "Strength"],
     "numbers-effective": [{ span: "month" }, "Effective number of months"],
+    "basis-adjusted": [{}, "compared after taking out each Metric's yearly pattern and trend"],
+    "basis-rank-adjusted": [{}, "compared by rank after taking out each Metric's yearly pattern and trend"],
+    "basis-held-adjusted": [SAMPLE, "holding Price and Cost the same, after taking out each Metric's yearly pattern and trend"],
+    "note-season": [{ a: "Visits", b: "Revenue", n: 24, eff: "7.5", span: "month" }, "Visits and Revenue both rise and fall with the time of year, which makes two Metrics look alike whether or not they have anything to do with each other. So this compares what is left of each once its yearly pattern and its straight-line trend are taken out: 24 months, worth about 7.5 separate months. If they are alike only in their year, it says it cannot tell."],
     "note-effective": [{ a: "Visits", b: "Revenue", n: 24, eff: "7.5", span: "month" }, "Visits and Revenue each follow their own past, so these 24 months are worth about 7.5 separate months: how clearly they move together is judged on that, and it is weaker than 24 separate months would show."],
   };
   it.each(LANGUAGES)("%s: every case is in the table, and says what the table says", (language) => {
@@ -394,7 +442,7 @@ describe("the wording", () => {
     expect(say("basis-over", { basis: "x", n: 1, span: "month" }, ctx)).toBe("x, over 1 month");
     expect(say("caution-level-shift", { name: "A", from: "2025-03-01", span: "month" }, { ...ctx, yearStart: 4 })).toBe("The level of A changed around March 2025, so older values may mislead.");
     expect(say("caution-level-shift", { name: "A", from: "2025-04-01", span: "quarter" }, { ...ctx, yearStart: 4 })).toContain("Q1 FY 2025/26");
-    expect(say("caution-link-weaker", { latest: "cant-tell" }, ctx)).toBe("This link was stronger earlier than it has been since; the latest half reads can't tell from chance.");
+    expect(say("caution-link-weaker", { latest: "cant-tell" }, ctx)).toBe("This link was stronger earlier than it has been since; the latest half reads can't tell from these numbers.");
     expect(say("refuse-vary", { name: "Cost" }, { style: ctx.style, language: "en" })).toBe("Cost has hardly changed, so there is nothing to compare.");
     // A value in the Metric's unit goes through the same writer as everywhere (a unit stands on its side).
     expect(say("drivers-row", { name: { value: 1234.5, unit: { unit: "€", unit_position: "after", decimals: 0 } }, strength: 0.5 }, ctx)).toBe("1,235 €: 0.50");
@@ -411,7 +459,7 @@ describe("the wording", () => {
   it("says a far-off finding's result without them as a strength word judged on the pairs that are left", () => {
     // r = 0.7 clears chance on 10 pairs (moderate) and not on 6: 8 pairs less 2 left out are 6.
     const far = { refusals: [], cautions: [{ case: "caution-far-off" as const, slots: { count: 2, without: 0.7, span: "month" as const } }], switches: [] };
-    expect(verdictLines(far, ctx, 8).cautions).toEqual(["This result is pulled by 2 months far from the rest; without them it reads can't tell from chance."]);
+    expect(verdictLines(far, ctx, 8).cautions).toEqual(["This result is pulled by 2 months far from the rest; without them it reads can't tell from these numbers."]);
     expect(verdictLines(far, ctx, 12).cautions).toEqual(["This result is pulled by 2 months far from the rest; without them it reads moderate."]);
   });
   it("is the one footer, and it is the text of every Takeaway's footer", () => {
@@ -442,7 +490,7 @@ describe("a correlation's Takeaway", () => {
     expect(takeaway(ys, together.map((v) => -v)).sentence).toBe("Visits and Revenue tend to move in opposite directions over 24 months (strong).");
     const none = takeaway(wavy(24, 10, 7), random(3, 24));
     expect(none.strength).toBe("cant-tell");
-    expect(none.sentence).toMatch(/^Over 24 months, Visits and Revenue do not clearly move together: can't tell from chance\.$/);
+    expect(none.sentence).toMatch(/^Over 24 months, Visits and Revenue do not clearly move together: can't tell from these numbers\.$/);
     expect(none.footer).toBe(FOOTER);
   });
   it("says the Common Period when one Metric was combined to the other's, and growth removed where both grow", () => {
@@ -454,7 +502,7 @@ describe("a correlation's Takeaway", () => {
     const grows = (k: number, e: number) => Array.from({ length: 24 }, (_, i) => 100 + k * i + ((i * i * e) % 13));
     expect(takeaway(grows(10, 3), grows(3, 2)).basis).toBe("compared by change, growth removed, over 23 months");
   });
-  it("a Metric pair that only shares a trend is can't tell from chance, never strong (spec 0041)", () => {
+  it("a Metric pair that only shares a trend is can't tell from these numbers, never strong (spec 0041)", () => {
     const noise = (k: number, n: number) => Array.from({ length: n }, (_, i) => ((i * i * k * 7919 + 13 * i) % 97) / 10 - 5);
     const grow = (slope: number, e: number[]) => e.map((x, i) => 100 + slope * i + x);
     const t = takeaway(grow(10, noise(1, 24)), grow(3, noise(5, 24)));
@@ -463,7 +511,7 @@ describe("a correlation's Takeaway", () => {
   });
   it("is a refusal, with its words, where the Method found none, and where the checks refuse", () => {
     const few = correlationTakeaway(a, b, correlation([1, 2, 3], [3, 2, 1]), ctx);
-    expect(few).toEqual({ kind: "refusal", method: "Pearson's r", sentence: null, refusal: "Not enough months in common (3 of 6).", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] });
+    expect(few).toEqual({ kind: "refusal", method: "Pearson's r", sentence: null, refusal: "Not enough months in common (3 of 6).", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null });
     expect(few.refusal).toBe("Not enough months in common (3 of 6).");
     const flat = takeaway([4, 4, 4, 4, 4, 4, 4, 4], wavy(8));
     expect(flat.kind).toBe("refusal");
@@ -479,7 +527,7 @@ describe("a correlation's Takeaway", () => {
     zs[10] = 400;
     const t = takeaway(xs, zs);
     expect(t.kind).toBe("answer");
-    expect(t.cautions[0]).toMatch(/^This result is pulled by 1 month far from the rest; without them it reads (moderate|weak|can't tell from chance)\.$/);
+    expect(t.cautions[0]).toMatch(/^This result is pulled by 1 month far from the rest; without them it reads (moderate|weak|can't tell from these numbers)\.$/);
     expect(t.strength).not.toBe("strong");
     expect(t.strength).toBe("moderate");
   });
@@ -527,7 +575,7 @@ describe("allowing for a Metric following its own past (spec 0041, ticket 17)", 
   // Worked by hand on exact fractions (fixtures: none, the sums are small): x repeats 2, 5, 3, 6 and y is 3 5 4 7 2 6 3 7 3 5 4 6, 12 months
   // each, no trend, so they are compared by value. r = 0.95223 (Sxy ÷ √(Sxx·Syy)). The first 4 autocorrelations (a third of 12) of x are
   // 7/12 or so and of y alike; Σ ρx(k)·ρy(k) = 264617 ÷ 133560, so the 12 months are worth 12 ÷ (1 + 2 · 264617 ÷ 133560) = 801360 ÷ 331397 = 2.418
-  // separate ones: under the 4 Fisher's z needs, so "can't tell from chance" where 12 separate months would be "strong".
+  // separate ones: under the 4 Fisher's z needs, so "can't tell from these numbers" where 12 separate months would be "strong".
   const x = [2, 5, 3, 6, 2, 5, 3, 6, 2, 5, 3, 6];
   const y = [3, 5, 4, 7, 2, 6, 3, 7, 3, 5, 4, 6];
   it("turns a strong word into can't tell where the months are worth too few, says so, and still names the real number of months", () => {
@@ -537,7 +585,7 @@ describe("allowing for a Metric following its own past (spec 0041, ticket 17)", 
     expect(strengthOf(0.9522281997895218, 12)).toBe("strong");
     const t = takeaway(x, y);
     expect(t.strength).toBe("cant-tell");
-    expect(t.sentence).toBe("Over 12 months, Visits and Revenue do not clearly move together: can't tell from chance.");
+    expect(t.sentence).toBe("Over 12 months, Visits and Revenue do not clearly move together: can't tell from these numbers.");
     expect(t.basis).toBe("compared by value, over 12 months");
     expect(t.notes).toEqual(["Visits and Revenue each follow their own past, so these 12 months are worth about 2.4 separate months: how clearly they move together is judged on that, and it is weaker than 12 separate months would show."]);
     expect(t.numbers.map((n) => [n.label, n.text])).toContainEqual(["Effective number of months", "2.4"]);
@@ -552,10 +600,10 @@ describe("allowing for a Metric following its own past (spec 0041, ticket 17)", 
   });
   it("judges a far-off finding's result without them on the same allowance: 17 pairs left of 18, worth 17 × 16.40 ÷ 18 = 15.49, not 17", () => {
     // Worked in Python on exact fractions: r without the far-off month is 0.48562, the 18 months are worth 16.3987 (autocorrelations up to delay 6),
-    // z = atanh(0.48562) · √(15.49 − 3) = 1.92 is under 1.96 so "can't tell from chance", where 17 separate pairs (z = 1.97) would be "moderate".
+    // z = atanh(0.48562) · √(15.49 − 3) = 1.92 is under 1.96 so "can't tell from these numbers", where 17 separate pairs (z = 1.97) would be "moderate".
     const [fx, fy] = [[12, 9, 2, 8, -8, -3, -2, 15, 16, 213, 5, 1, 1, -3, -13, -27, -31, -20], [15, 6, -2, 7, 3, 0, 25, 19, 22, 208, 5, 0, 11, 8, 11, -7, -1, 14]];
     expect(strengthOf(0.4856184984268092, 17)).toBe("moderate");
-    expect(takeaway(fx, fy).cautions[0]).toBe("This result is pulled by 1 month far from the rest; without them it reads can't tell from chance.");
+    expect(takeaway(fx, fy).cautions[0]).toBe("This result is pulled by 1 month far from the rest; without them it reads can't tell from these numbers.");
   });
   it("writes the effective number in the Number Style, and the periods in the common period's name", () => {
     expect(takeaway(x, y, { style: "1.234,5" }).numbers.map((n) => [n.label, n.text])).toContainEqual(["Effective number of months", "2,4"]);
@@ -645,14 +693,14 @@ describe("Drivers' Takeaway", () => {
     expect(run([others[0]]).t.sentence).toBe("Over 24 months, Visits moved with Revenue the most.");
     expect(run([others[0], others[1]]).t.sentence).toMatch(/^Over 24 months, (Visits and Price|Price and Visits) moved with Revenue the most\.$/);
   });
-  it("names only the Metrics that can be told from chance, though the others are in the list", () => {
+  it("names only the Metrics that can be told from these numbers, though the others are in the list", () => {
     const t = run([others[0], others[2]]).t;
     expect(t.sentence).toBe("Over 24 months, Visits moved with Revenue the most.");
     expect(t.rows.map((r) => r.takeaway.strength)).toEqual(["strong", "cant-tell"]);
   });
-  it("names none when no Metric can be told from chance, and never a Metric that is a refusal", () => {
+  it("names none when no Metric can be told from these numbers, and never a Metric that is a refusal", () => {
     const t = run([others[2]]).t;
-    expect(t.sentence).toBe("Over 24 months, no Metric moved with Revenue clearly enough to tell from chance.");
+    expect(t.sentence).toBe("Over 24 months, no Metric moved with Revenue clearly enough to show in these numbers.");
     expect(t.strength).toBe("cant-tell");
   });
   it("is a refusal when there is nothing to compare, and a Metric whose own checks refuse stays out of the sentence", () => {

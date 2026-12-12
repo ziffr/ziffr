@@ -11,6 +11,7 @@ import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import type { PackTemplateRow, PackWidgetBody } from "./pack-export";
 import { openRows } from "./sealed-columns";
+import { offeredIdsOf, packSafeTemplates } from "./template-offered";
 import { fitsWidgetTemplate, widgetAsTemplate } from "./templates";
 import type { Metric, Slot, Widget } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
@@ -46,16 +47,19 @@ type Saved = { id: number; name: string; description: string; view: string; slot
 export async function savedWidgetTemplates(actor: Actor, seen: ReadonlyMap<number, Metric>): Promise<Saved[]> {
   const { data, error } = await db().from("team_templates").select("id, name, description, view, slots, body, w, h").eq("workspace_id", actor.workspaceId).eq("kind", "widget").is("pack_install_id", null);
   if (error) throw error;
-  return ((data ?? []) as Saved[]).filter((t) => (TEMPLATE_VIEWS as readonly string[]).includes(t.view) && t.slots.length > 0 && t.slots.every((s) => (s.exampleIds ?? []).every((id) => seen.has(id))));
+  // A template made from an Offered Metric goes to a Pack only while its Offers still reach beyond the members (asked again here, not taken from the save).
+  const safe = await packSafeTemplates(actor, (data ?? []) as Saved[]);
+  return safe.filter((t) => (TEMPLATE_VIEWS as readonly string[]).includes(t.view) && t.slots.length > 0 && t.slots.every((s) => (s.exampleIds ?? []).every((id) => seen.has(id))));
 }
 
-/** One widget as a row a Pack is made from, with what it cannot keep. Forbidden for one the actor may not take. */
-export async function draftWidgetRow(actor: Actor, source: PackWidgetSource, id: number, seen: ReadonlyMap<number, Metric>): Promise<{ row: Omit<PackTemplateRow, "pack_key">; notices: string[] }> {
+/** One widget as a row a Pack is made from, with what it cannot keep and the ids of the Offers it was made from (kept on the server only, never in the file).
+ * Forbidden for one the actor may not take. */
+export async function draftWidgetRow(actor: Actor, source: PackWidgetSource, id: number, seen: ReadonlyMap<number, Metric>): Promise<{ row: Omit<PackTemplateRow, "pack_key">; notices: string[]; offered: number[] }> {
   if (source === "saved-widget") {
     const t = (await savedWidgetTemplates(actor, seen)).find((x) => Number(x.id) === id);
     if (!t) throw new Forbidden();
-    return { row: { id, kind: "widget", source, name: t.name, description: t.description ?? "", slots: t.slots, body: { ...t.body, view: t.view, w: t.w, h: t.h } }, notices: [] };
+    return { row: { id, kind: "widget", source, name: t.name, description: t.description ?? "", slots: t.slots, body: { ...t.body, view: t.view, w: t.w, h: t.h } }, notices: [], offered: offeredIdsOf(t.body) ?? [] };
   }
   const t = await widgetAsTemplate(actor, id);
-  return { row: { id, kind: "widget", source, name: nameOf(t.widget, seen), description: "", slots: t.slots, body: t.body }, notices: t.notices };
+  return { row: { id, kind: "widget", source, name: nameOf(t.widget, seen), description: "", slots: t.slots, body: t.body }, notices: t.notices, offered: t.offered };
 }

@@ -100,7 +100,8 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
   });
   // One read of the values for all: from the oldest period offered to the newest, then each Metric takes its own.
   const all = spans.flatMap((s) => s.starts).sort();
-  const found = await getLatestObservations(ws, { metricIds: submits.map((m) => m.id), from: all[0], to: all[all.length - 1] });
+  // SECURITY: a value waiting for approval or rejected is shown to the person recording, never to a Guest (ticket #2595).
+  const found = await getLatestObservations(ws, { metricIds: submits.map((m) => m.id), from: all[0], to: all[all.length - 1], withHeld: actor.role !== "guest" });
   const values = new Map(spans.map(({ metric }) => [metric.id, new Map(found.filter((o) => o.metric_id === metric.id).map((o) => [o.period_start, Number(o.value)]))]));
   const asked = await oldestAsked(ws, person, spans.map(({ metric, starts }) => ({ metric, token: mine.get(metric.id)!, starts, has: values.get(metric.id)! })));
   const offers: Record<number, RecordingOffer> = {};

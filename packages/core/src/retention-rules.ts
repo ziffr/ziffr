@@ -4,10 +4,10 @@
 // Pure: it reads and writes nothing; storage, the preview and the job are later tickets. Reuses the Display Period
 // code (`periodCount`, `latestOfEach`, the combining rule) so the numbers stay spec 0022's one truth.
 import { format, subMonths } from "date-fns";
-import { displayPeriodsFor, isLonger, latestOfEach, periodCount, type DisplayPeriod } from "./display-periods";
+import { displayPeriodsFor, isLonger, latestOfEach, periodCount, periodsStartingIn, type DisplayPeriod } from "./display-periods";
 import { fractionOf } from "./exact";
 import { decimalText, sumOf, targetPartOf, valueOfParts, type Part, type TargetPart } from "./condensed-parts";
-import { isPeriodStart, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
+import { countDay, isPeriodStart, ownedStarts, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import type { Aggregation, Period, Point } from "./types";
 
 /** The shortest keep time, in months: a year-over-year Comparison and last year's span stay whole. */
@@ -110,8 +110,14 @@ export type RetentionPlan = {
 export function ownPeriodsOf(own: Period, span: string, into: DisplayPeriod, ys: YearStart): { first: string; last: string } {
   let first = periodStart(span, own, ys);
   if (first < span) first = shiftPeriod(first, own, 1);
-  const count = periodCount(own, span, periodEnd(span, into), ys);
+  // The periods starting in the span (a week by its Monday): what is stored for it. A week counted by most of its days may differ.
+  const count = periodsStartingIn(own, span, periodEnd(span, into), ys);
   return { first, last: shiftPeriod(first, own, count - 1) };
+}
+
+// Whether the periods counted in a span (`owned`) are exactly the ones starting in it, from `first` to `last`.
+function sameStarts(owned: readonly string[], first: string, last: string): boolean {
+  return owned.length > 0 && owned[0] === first && owned[owned.length - 1] === last;
 }
 
 /** What the Retention does to the periods a Metric holds on `today`: which are deleted, or which spans are condensed,
@@ -147,6 +153,8 @@ export function retentionPlan(retention: Retention, metric: RetentionMetric, sto
     if (periodEnd(last, metric.period) >= cutoff) continue;
     const periods = members.map((m) => m.period);
     if (members.some((m) => m.heldBack)) plan.heldBack.push(...periods);
+    // A week the span would count by most of its days (spec 0108 rule 7) but does not start in, or one it starts in but does not count: the month shown by a Display Period would not be the one condensed.
+    else if (metric.period === "week" && !sameStarts(ownedStarts(span, metric.period, into, yearStart), first, last)) plan.uneven.push(...periods);
     else if (displayPeriodsFor(metric.period).some((d) => isLonger(d, into) && periodStart(first, d, yearStart) !== periodStart(last, d, yearStart))) plan.uneven.push(...periods);
     else plan.condense.push({ period: span, periods, locked: members.every((m) => m.locked) });
   }
@@ -193,7 +201,7 @@ export type PartsPoint = { period: string; value: number; held: number; length: 
 export function seriesFromParts(aggregation: Aggregation, own: Period, display: DisplayPeriod, parts: readonly Part[], yearStart: YearStart): PartsPoint[] {
   const bySpan = new Map<string, Part[]>();
   for (const p of [...parts].sort(byPeriod)) {
-    const start = periodStart(p.period, display, yearStart);
+    const start = periodStart(countDay(p.period, own), display, yearStart);
     bySpan.set(start, [...(bySpan.get(start) ?? []), p]);
   }
   const out: PartsPoint[] = [];

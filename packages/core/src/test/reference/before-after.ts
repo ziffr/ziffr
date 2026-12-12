@@ -185,7 +185,59 @@ export function referenceTQuantile(p: number, nu: number): number {
   return (lo + hi) / 2;
 }
 
-/** The 80 % range's half-width of an exact squared spread: the t point times its square root, the root taken of the double nearest the exact variance. */
-export function referenceHalf(variance: Exact, nu: number): number {
-  return referenceTQuantile(0.9, nu) * Math.sqrt(nearestDoubleOf(variance));
+/** The half-width of a range of an exact squared spread: the t point (0.9 below it for the 80 % range, 0.975 for the 95 % bar of a claim) times its square root, the root taken of the double nearest the exact variance. */
+export function referenceHalf(variance: Exact, nu: number, below = 0.9): number {
+  return referenceTQuantile(below, nu) * Math.sqrt(nearestDoubleOf(variance));
+}
+
+/** Before and after read year on year (issue 2489, point 1), worked out from the definition and sharing nothing with src/methods/: the
+ * rows are positions in the calendar (months, say) with exact values, `start` the position the date falls on, `length` the periods in
+ * a year. The change of a period is its value less the value `length` positions earlier, which must lie before `start`. The straight
+ * line is fitted to the changes before `start` (`referenceAfter`), and the changes are read year on year only where
+ * 2 · SSE_changes ÷ (n_changes − 2) < SSE_values ÷ (n − 2) (the squared miss of the changes is under half that of the values), by
+ * cross-multiplying the two. The levels are put back by the mean of the values a year before the periods since. Null where the changes
+ * are not read, with the plain `referenceAfter` the answer then. */
+export function referenceYearOnYear(rows: { x: number; y: Exact }[], start: number, length: number) {
+  const [before, after] = [rows.filter((r) => r.x < start), rows.filter((r) => r.x >= start)];
+  const yearAgo = (r: { x: number }) => before.find((b) => b.x === r.x - length);
+  const changes = (of: { x: number; y: Exact }[]) => of.flatMap((r) => { const y = yearAgo(r); return y ? [{ x: r.x, y: minus(r.y, y.y) }] : []; });
+  const [dBefore, dAfter] = [changes(before), changes(after)];
+  if (dBefore.length < 3 || dAfter.length === 0) return null;
+  const plain = referenceLine(before.map((r) => r.x), before.map((r) => r.y));
+  const moved = referenceLine(dBefore.map((r) => r.x), dBefore.map((r) => r.y));
+  const lhs = times(times(whole(2), moved.sse), whole(before.length - 2));
+  const rhs = times(plain.sse, whole(dBefore.length - 2));
+  if (compareExact(lhs, rhs) >= 0) return null;
+  const base = divide(sumOf(dAfter.map((r) => yearAgo(r)!.y)), whole(dAfter.length));
+  const ref = referenceAfter(dBefore, dAfter);
+  return { ref, base, expected: plus(ref.expected, base), actual: plus(ref.actual, base), unmatched: after.length - dAfter.length };
+}
+
+/** The noise of a year-on-year gap by plain dense linear algebra, sharing nothing with `yearlyNoise` (issue 2504). Values v (`size` of them,
+ * each of noise σ²) give the changes c = D v (one row per change: +1 at `cur[i]`, −1 at `prev[i]`); the line is fitted to them at positions
+ * `x` by β = (XᵀX)⁻¹Xᵀc with X = [1, x]; the gap is the mean of m changes since (their own noise, plus the mean of the values `afterPrev` a
+ * year before) less the line read at `xAfter`. Returns tr(MC) with M = I − X(XᵀX)⁻¹Xᵀ and C = D Dᵀ (SSE ÷ it is σ̂²), tr(MCMC), the Satterthwaite
+ * degrees of freedom tr(MC)² ÷ tr(MCMC), and 1/m + aᵀa where a are the weights of the values v in the gap. */
+export function referenceYearlyNoise(x: number[], cur: number[], prev: number[], afterPrev: number[], xAfter: number, size: number) {
+  const k = x.length;
+  const m = afterPrev.length;
+  const D = x.map((_, i) => Array.from({ length: size }, (_, v) => (v === cur[i] ? 1 : 0) - (v === prev[i] ? 1 : 0)));
+  const mulM = (a: number[][], b: number[][]) => a.map((row) => b[0].map((_, j) => row.reduce((s, v, l) => s + v * b[l][j], 0)));
+  const tr = (a: number[][]) => a.reduce((s, row, i) => s + row[i], 0);
+  const X = x.map((v) => [1, v]);
+  const XtX = [[k, x.reduce((s, v) => s + v, 0)], [x.reduce((s, v) => s + v, 0), x.reduce((s, v) => s + v * v, 0)]];
+  const det = XtX[0][0] * XtX[1][1] - XtX[0][1] * XtX[1][0];
+  const inv = [[XtX[1][1] / det, -XtX[0][1] / det], [-XtX[1][0] / det, XtX[0][0] / det]];
+  const H = mulM(mulM(X, inv), X[0].map((_, j) => X.map((r) => r[j])));
+  const M = H.map((row, i) => row.map((v, j) => (i === j ? 1 : 0) - v));
+  const C = mulM(D, D[0].map((_, j) => D.map((r) => r[j])));
+  const MC = mulM(M, C);
+  const divisor = tr(MC);
+  const square = tr(mulM(MC, MC));
+  // The weights of the values in the gap: −(1/m)·[a value a year before a period since] − (1, xAfter)(XᵀX)⁻¹Xᵀ D.
+  const rowAfter = [1, xAfter];
+  const hat = [0, 1].map((r) => X.map((_, i) => inv[r][0] * X[i][0] + inv[r][1] * X[i][1]));
+  const h = X.map((_, i) => rowAfter[0] * hat[0][i] + rowAfter[1] * hat[1][i]);
+  const a = Array.from({ length: size }, (_, v) => -afterPrev.filter((p) => p === v).length / m - h.reduce((s, hi, i) => s + hi * D[i][v], 0));
+  return { divisor, square, df: (divisor * divisor) / square, factor: 1 / m + a.reduce((s, v) => s + v * v, 0) };
 }

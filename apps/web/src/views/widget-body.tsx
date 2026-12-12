@@ -12,7 +12,6 @@ import { OfferedTileBody } from "./offered-tile";
 import { drawsOffered } from "@ziffr/core/offered-limits";
 import { overlayData } from "@ziffr/core/offered-overlay";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
-import { OfferedSeriesChart, OfferedSeriesList, type ChartSeries } from "./offered-series-chart";
 import { templateOf } from "./templates";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
@@ -60,6 +59,8 @@ type Props = {
   onRowContext?: (metricId: number, label: string, period: string) => void;
   /** Draw the chart only when the widget is near the screen (a dashboard of many widgets); its box is there at once. */
   lazy?: boolean;
+  /** True only where a signed-in person has this widget on their own screen (a dashboard frame): a pinned standing is asked of the server for them. A link, a slide or a preview leaves it off. */
+  forPerson?: boolean;
 };
 
 /** The widget's Metrics that the viewer may see, in its order. */
@@ -74,7 +75,7 @@ function TagEmpty({ view }: { view?: Widget["settings"]["tagView"] }) {
 }
 
 /** A widget's body, drawn by its View. */
-export function WidgetBody({ widget, data: live, onPointContext, onRowContext, lazy }: Props) {
+export function WidgetBody({ widget, data: live, onPointContext, onRowContext, lazy, forPerson }: Props) {
   const Design = lazy ? LazyDesignView : DesignView;
   const Story = lazy ? LazyStoryBody : StoryBody;
   const later = (node: React.ReactNode) => (lazy ? <WhenSeen fallback={<ChartSkeleton />}>{node}</WhenSeen> : node);
@@ -99,7 +100,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
   // A pinned analysis works its own result out, own and offered inputs alike (spec 0100 ticket 7b).
-  if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} />);
+  if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} forPerson={forPerson} />);
   // An Offered Metric has its own block of data (never the Workspace's Metrics). It is laid over a copy of the data scoped to this
   // Widget only (spec 0100 decision 3), so the Metric list, search and every other reader still see nothing offered.
   const offeredIds = widgetMetricIds(widget.metric_ids, widget.settings).filter((id) => data.offered?.[id]);
@@ -117,23 +118,19 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
     return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No access to this metric. Ask its owner to share it.</div>;
   }
   // Every tile that draws an offered number names its source; a count (never a name) says how many were not served.
-  // A Widget of one Offered Metric gets the compare strip an own card has, worked out from the series already served (no read, no target);
+  // A Widget of one Offered Metric gets the compare strip an own card has, worked out from the series already served (no read);
   // several series show their newest values in the list instead, since a strip under many names would belong to none of them.
   const stripOf = over && over.shown.length === 1 && templateOf(widget).kind === "metric" && (d.series[over.shown[0].slug]?.length ?? 0) > 1 ? over.shown[0] : null;
   const framed = (node: React.ReactNode) => over ? (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="min-h-0 flex-1">{node}</div>
-      {stripOf && <div className="shrink-0 px-3 pb-1"><CompareStrip metric={stripOf} data={d} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={false} full={widget.settings.fullPeriods} /></div>}
-      <p className="shrink-0 break-words px-3 pb-1 text-[11px] text-muted-foreground">Offered by {over.sources.join(", ")}{over.unavailable ? `. ${over.unavailable} not available` : ""}</p>
+      {stripOf && <div className="shrink-0 px-3 pb-1"><CompareStrip metric={stripOf} data={d} keys={widget.settings.compare ?? DEFAULT_COMPARE} target full={widget.settings.fullPeriods} /></div>}
+      <p className="shrink-0 break-words px-3 pb-1 text-[11px] text-muted-foreground print:hidden">Offered by {over.sources.join(", ")}{over.unavailable ? `. ${over.unavailable} not available` : ""}</p>
     </div>
   ) : node;
   const m = mm[0];
-  // Several Offered Metrics in a View that draws one: each series is drawn and named by its label (core/offered-labels.ts).
-  if (over && over.shown.length > 1 && ["line", "bars", "number", "gauge", "table", "pareto"].includes(widget.template)) {
-    const series: ChartSeries[] = over.shown.map((x, i) => ({ metric: x, label: over.labels[i], points: d.series[x.slug] ?? [] }));
-    const kind = widget.template === "line" || widget.template === "bars" ? widget.template : null;
-    return framed(later(kind ? <OfferedSeriesChart series={series} kind={kind} numberStyle={d.numberStyle} yearStart={d.yearStart} /> : <OfferedSeriesList series={series} numberStyle={d.numberStyle} />));
-  }
+  // Several Offered Metrics in one View are drawn by the real View, like several own Metrics: its Target and polarity come from the Offer,
+  // and a repeated name is already the source's name in `shown` (core/offered-overlay.ts).
   // A Derived Metric whose inputs are counted by different periods has no value in any period: it says why. So does one
   // without values because a Metric it reads the target of has none to read.
   const broken = inputsProblem(m, d.metrics) ?? (d.series[m.slug]?.length ? null : targetProblem(m, d.metrics, d.targets));

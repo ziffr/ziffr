@@ -5,7 +5,7 @@
 // are named by slug, never by id; one the creator cannot see is "not found", the same as one that does not exist. Saving a
 // result as a widget is not here: the widget and recipe parts of the app's answer are left out.
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
-import { visibleMetricIds } from "./access";
+import { visibleToPrograms } from "./access";
 import { listPicker, readyFor, runPicker, MOST_PICKED, type EntryView } from "./analysis-picker";
 import { myHeadsUps } from "./heads-up-state";
 import type { HeadsUp } from "./methods/heads-up";
@@ -37,7 +37,7 @@ const NOT_FOUND = "That Metric was not found.";
 /** The Metrics of these slugs that the creator sees, by id and in order; any slug that is not one is "not found", whether it exists or not. */
 async function resolve(actor: Actor, slugs: string[]): Promise<{ id: number; slug: string; name: string }[]> {
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   return slugs.map((s) => {
     const m = typeof s === "string" ? metrics.find((x) => x.slug === s) : undefined;
     if (!m || !seen.has(m.id) || m.archived_at) throw new Forbidden(NOT_FOUND);

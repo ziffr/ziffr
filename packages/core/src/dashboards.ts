@@ -8,13 +8,12 @@ import { db } from "./db";
 import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from "./access";
-import { getMetrics } from "./workspace-data";
+import { getMetrics, heldPeriods } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
-import { entryOf } from "./method-picker";
-import { readRecipe, recipeMetricIds } from "./pinned-analysis";
+import { readRecipe, recipeMetricIds, recipeName } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -40,6 +39,7 @@ import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
 import { cleanNoteHeading, cleanNoteText, NOTE_HEADING_MAX, type NoteWords } from "./note-widget";
 import { explainedOf, markAfterRemoval } from "./canvas-roles";
+import { assertSharedMayShow } from "./derived-offered";
 
 /** What can be dropped onto a dashboard or saved to the Pool. */
 export type DropSource =
@@ -62,7 +62,7 @@ async function analysisTitle(actor: Actor, template: string, metricIds: number[]
   const recipe = readRecipe(settings?.analysis);
   if (!recipe) return text;
   if (!(await notOwn(actor.workspaceId, [...new Set([...metricIds, ...recipeMetricIds(recipe)])])).length) return text;
-  return title(entryOf(recipe.entry)?.name ?? "Analysis");
+  return title(recipeName(recipe));
 }
 /** The settings a pinned analysis keeps: its recipe and the plain display flags, never text a browser could add (headline, footnote,
  * kicker, subline, source, note, panels, callouts). A pinned analysis over Offered Metrics shows only what the Method computes. */
@@ -290,6 +290,8 @@ export async function placeWidget(actor: Actor, dashboardId: number, source: Dro
   await assertVisitorRoom(actor, dashboardId, spec.settings);
   // A dashboard that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "dashboard", dashboardId, widgetMetricIds(spec.metric_ids ?? [], spec.settings));
+  // A Dashboard a Guest holds takes no calculated Metric over offered numbers that are for members only (spec 0104 ticket 5, gate a).
+  await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings));
   await ensureBaseline("dashboard", dashboardId, actor.personId);
   let x = 0;
   let y = 0;
@@ -348,6 +350,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (metricIdsNow || newSettings) await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
   if (metricIdsNow || newSettings || patch.template) await assertOfferedFit(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), cur.dashboard_id, cur.id);
   if (metricIdsNow || newSettings) await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
+  if ((metricIdsNow || newSettings) && cur.dashboard_id !== null) await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));
@@ -537,7 +540,13 @@ export async function metricHistory(actor: Actor, metricId: number) {
   ]);
   // Values are sealed with the Workspace Key; one that does not open is left out, never shown as ciphertext.
   const opened = (rows: Record<string, unknown>[] | null, table: "observations" | "observation_history") => openRows(table, ws, rows).then((r) => r.filter((x) => typeof x.value === "number").map(({ submitted_by_name: _name, entered_by_name: _enteredName, ...rest }) => rest)); // eslint-disable-line @typescript-eslint/no-unused-vars
-  const [observations, history] = await Promise.all([opened(obs, "observations"), opened(superseded, "observation_history")]);
+  const [openedObs, openedHistory] = await Promise.all([opened(obs, "observations"), opened(superseded, "observation_history")]);
+  // A Guest is never shown a value nobody has vouched for (AGENTS.md rule 3, spec 0107): the values of a period waiting for
+  // approval or rejected, and their superseded values, stay out of what is sent to them. Members see the whole record.
+  const held = actor.role === "guest" ? await heldPeriods(ws, metricId) : null;
+  const notHeld = <T extends Record<string, unknown>>(rows: T[]) => (held ? rows.filter((r) => !held.has(String(r.period_start))) : rows);
+  const observations = notHeld(openedObs);
+  const history = notHeld(openedHistory);
   // A Guest does not see who submitted a value or who entered it for them (GLOSSARY: Guest): both ids go together.
   const forGuest = <T extends Record<string, unknown>>(rows: T[]) => (actor.role === "guest" ? rows.map(({ submitter_id: _s, entered_by: _e, ...rest }) => rest as unknown as T) : rows); // eslint-disable-line @typescript-eslint/no-unused-vars
   // The Value Notes of the periods the panel lists (spec 0064), as the note core gives them to this person. A calculated

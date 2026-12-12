@@ -1,0 +1,63 @@
+# The Methods on data they were not made for, every night with a new seed (docs/guides/how-we-know-the-numbers-are-right.md; ticket #2490):
+# wrong-model simulations (false alarms, range coverage), reach-chance calibration, the allowed range never leaking into a Method (#2613), the story check on the demo's history, and the Methods
+# against R on fixed datasets. Also runs on demand with a seed to reproduce a night. Its own file so a failure here is not mistaken for the Numbers run's.
+name: Methods nightly
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed to reproduce a night (printed in the job summary); empty = new"
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  methods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # R makes the expected values (fixtures/r/expected.R): cor.test, ppcor::pcor.test and forecast::ets on the committed datasets.
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          packages: |
+            any::jsonlite
+            any::ppcor
+            any::forecast
+          cache-version: 1
+      - name: Expected values from R
+        run: Rscript packages/core/src/test/reference/fixtures/r/expected.R packages/core/src/test/reference/fixtures/r
+      - name: Wrong-model simulations, reach-chance calibration, the demo's story and R
+        env:
+          NIGHTLY_RUNS: "1000"
+          NIGHTLY_SEED: ${{ inputs.seed }}
+          R_REQUIRED: "1"
+        run: pnpm --filter @ziffr/core test:nightly
+  report:
+    # Only this job may write issues; it runs no code of the repository and no third-party action.
+    needs: methods
+    if: always() && needs.methods.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Report a failed night
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The nightly Methods run failed"
+          body="The run of $(date -u +%Y-%m-%d) failed: $RUN. The job summary has the table with the seed (run it again with NIGHTLY_SEED=<seed>). A Method says more or less than it should on some kind of data, or a known fault (packages/core/src/nightly/known-faults.ts) stopped showing and its entry can go."
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number' || true)
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi

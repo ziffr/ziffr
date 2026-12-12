@@ -2,10 +2,11 @@
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
+import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { restsOnTotal } from "./totals";
@@ -23,6 +24,8 @@ import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInpu
 import { listRows, type ListedRow } from "./breakdown-parts";
 import type { Action, BreakdownRow, Metric } from "./types";
 import { otherNamesFrom } from "./other-names";
+import { yearStartOf } from "./fiscal-year";
+import { workspaceToday } from "./workspace-clock";
 
 /** At most this many items in one page of a list. */
 export const MAX_PAGE = 100;
@@ -40,6 +43,8 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
    * Metric or Total, which nobody sends values. */
   ask_for_note: AskNote | null;
   derived: boolean; archived: boolean; tags: string[];
+  /** Its Allowed range (GLOSSARY: Allowed range): the status always, the numbers only for a key that may read values; left out while the range is off. */
+  allowed_range?: ApiAllowedRange;
 } & ApiRetention;
 
 /** A Metric in the shape programs see it. `stored` is the row's Retention columns and its Other Names, opened
@@ -78,7 +83,7 @@ export async function listMetrics(actor: Actor | KeyActor, page: { after?: numbe
   const limit = clampLimit(page.limit);
   const after = Number.isInteger(page.after) ? (page.after as number) : 0;
   const metrics = await getMetrics(actor.workspaceId);
-  const visible = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const visible = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const archived = page.archived === true;
   // The filter is untrusted text, compared in memory over the Tags the creator sees: never a query filter.
   const asked = [...new Set((page.tags ?? []).slice(0, TAG_FILTERS_MAX).map(normaliseTagName).map(tagKey))];
@@ -86,7 +91,8 @@ export async function listMetrics(actor: Actor | KeyActor, page: { after?: numbe
   const rest = metrics.filter((m) => visible.has(m.id) && m.id > after && Boolean(m.archived_at) === archived && (!tagged || tagged.has(m.id))).sort((a, b) => a.id - b.id);
   const items = rest.slice(0, limit);
   const [stored, names] = await Promise.all([storedColumns(actor.workspaceId, items.map((m) => m.id)), metricTagNames(creatorOf(actor), items.map((m) => m.id))]);
-  return { items: items.map((m) => toApi(m, stored.get(m.id), names.get(m.id))), next: rest.length > limit ? items[items.length - 1].id : null };
+  const mayRead = mayReadRange(actor);
+  return { items: items.map((m) => ({ ...toApi(m, stored.get(m.id), names.get(m.id)), ...apiAllowedRange(m, mayRead) })), next: rest.length > limit ? items[items.length - 1].id : null };
 }
 
 /** A Tag as a program sees it: its name and how many Metrics the key's creator sees it on, in use and archived. */
@@ -109,7 +115,7 @@ const clampLimit = (limit: number) => Math.min(Math.max(Math.trunc(limit) || 1, 
 async function visibleMetric(actor: Actor | KeyActor, slug: string): Promise<{ metric: Metric; metrics: Metric[] }> {
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((m) => m.slug === slug);
-  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   return { metric, metrics };
 }
 
@@ -151,7 +157,7 @@ export type ApiMetricDeletion = {
 async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick<ApiMetricDetail, "formula" | "total">> {
   if (!metric.formula) return { formula: null };
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const loaded = metrics.find((m) => m.id === metric.id);
   if (loaded?.total) {
     const parts = (await readParts(actor.workspaceId))[metric.id] ?? [];
@@ -162,10 +168,13 @@ async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick
   return { formula: formulaInputs(metric.formula).every((s) => seen.has(bySlug.get(s) ?? -1)) ? metric.formula : null };
 }
 
+/** Whether the caller may be told the numbers of a range: a key with the scope to read values, never a Guest. Others get the status. */
+const mayReadRange = (actor: Actor | KeyActor): boolean => actor.role !== "guest" && (!actor.key || actor.key.scopes.includes("metrics:read"));
+
 /** A Metric the caller has checked the actor sees, with its Workflow facts. */
 export async function describeMetric(actor: Actor | KeyActor, metric: Metric): Promise<ApiMetricDetail> {
   const [stored, facts, names] = await Promise.all([storedColumns(actor.workspaceId, [metric.id]), workflowFacts(actor, metric), metricTagNames(creatorOf(actor), [metric.id])]);
-  return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), url: linkTo(`/metrics/${metric.slug}`), ...facts, ...(await calculated(actor, metric)) };
+  return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), ...apiAllowedRange(metric, mayReadRange(actor)), url: linkTo(`/metrics/${metric.slug}`), ...facts, ...(await calculated(actor, metric)) };
 }
 
 /** One Metric's description with its Workflow and next Due Date (scope metrics:read). */
@@ -212,7 +221,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const window = { from: lower, to: isDay(range.to) ? range.to : null };
   const observations = await getLatestObservations(ws, { metricIds: withInputs(metrics, [metric.id]), ...window });
   // A Total, and a formula that reads one, is worked out for what the key's creator sees (spec 0058).
-  const seen = restsOnTotal(metric) ? await visibleMetricIds(ws, actor.personId, metrics) : null;
+  const seen = restsOnTotal(metric) ? await visibleToPrograms(ws, actor.personId, metrics) : null;
   const totals = seen ? await totalParts(ws, metrics, { sees: (id) => seen.has(id) }) : undefined;
   const inRange = (p: { period: string }) => (!range.from || p.period >= range.from) && (!range.to || p.period <= range.to) && (!range.after || p.period > range.after);
   // The Condensed Values of a Metric the key's creator sees stand among its values as the span they were made for.
@@ -222,7 +231,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     return value === undefined ? [] : [{ period: c.period, value, condensed: c }];
   }).filter(inRange);
   // A period a Condensed Value stands for is listed once, as it, even while its originals are not deleted yet.
-  const points: { period: string; value: number; condensed?: CondensedPoint }[] = [...(buildSeries(metrics, observations, await formulaTargets(ws, metrics, withInputs(metrics, [metric.id])), totals)[metric.slug] ?? []).filter((p) => inRange(p) && !inCondensed(spans, p.period)), ...condensed].sort((a, b) => a.period.localeCompare(b.period));
+  const points: { period: string; value: number; condensed?: CondensedPoint }[] = [...(buildSeries(metrics, observations, await formulaTargets(ws, metrics, withInputs(metrics, [metric.id])), totals, await yearStartOf(ws), await workspaceToday(ws))[metric.slug] ?? []).filter((p) => inRange(p) && !inCondensed(spans, p.period)), ...condensed].sort((a, b) => a.period.localeCompare(b.period));
   const limit = clampLimit(range.limit);
   const page = points.slice(0, limit);
   if (!page.length) return { items: [], next: null };

@@ -19,6 +19,38 @@ const all = [calories, arr, weight, churn];
 const read = (message: string, figures: CaptureFigure[] = all, over: Partial<CaptureContext> = {}) => readCapture(message, figures, { ...ctx, ...over });
 const value = (f: CaptureFigure, v: number, period: string | null = null) => ({ kind: "value", figure: f.id, value: v, period });
 
+describe("a currency written as a word (#2531)", () => {
+  const flowers = figure("Flowers", { unit: "€", format: "currency", period: "day" });
+  const rent = figure("Rent", { unit: "£", format: "currency", period: "day" });
+  const kilos = figure("Mass", { unit: "kg" });
+  it.each([
+    ["flowers 450 euros", 450],
+    ["flowers 450 euro", 450],
+    ["flowers 450 EUR", 450],
+    ["flowers 450 €", 450],
+    ["flowers €450", 450],
+    ["flowers 450,50 euros", 450.5],
+    ["flowers 1.234,50 euros", 1234.5],
+    ["flowers 1 234,50 euros", 1234.5],
+    ["euros 450 flowers", 450],
+  ])("reads %s", (message, v) => {
+    const style = message.includes(",") ? "1.234,5" : "1,234.5";
+    expect(read(message, [flowers], { style })).toEqual(value(flowers, v));
+  });
+  it("reads pounds for a pound sign", () => {
+    expect(read("rent 900 pounds", [rent])).toEqual(value(rent, 900));
+  });
+  it("still asks about a currency word the Metric does not carry", () => {
+    expect(read("flowers 450 dollars", [flowers])).toMatchObject({ kind: "unclear" });
+    expect(read("mass 450 euros", [kilos])).toMatchObject({ kind: "unclear" });
+  });
+  it("asks about two values dictated with a comma in the way a number is written", () => {
+    const mood = figure("Mood");
+    const energy = figure("Energy");
+    expect(read("mood 4, energy 3", [mood, energy])).toMatchObject({ kind: "unclear" });
+  });
+});
+
 describe("naming a Metric", () => {
   it.each([
     ["1233 kcal", calories, 1233],
@@ -428,5 +460,97 @@ describe("the Metrics a reply mentions", () => {
 
   it.each(["", "42", "the churn was 5", "our revenue grew by 5", "carried 5 parcels", "calorie 5", `${"x ".repeat(CAPTURE_CHARS)}calories 5`])("%s mentions none", (message) => {
     expect(mentions(message)).toEqual([]);
+  });
+});
+
+describe("values dictated without separators (#2557)", () => {
+  const mood = figure("Mood");
+  const energy = figure("Energy");
+  const sleep = figure("Sleep", { otherNames: ["Schlaf"], unit: "h" });
+  const body = figure("Body weight", { unit: "kg" });
+  const weightOnly = figure("Weight", { unit: "kg" });
+  const flowers = figure("Flowers", { unit: "€", format: "currency" });
+  const three = [mood, energy, sleep];
+  const split = (message: string, figures: CaptureFigure[], over: Partial<CaptureContext> = {}) => {
+    const r = splitCapture(message, figures, { ...ctx, ...over });
+    return r.ok ? r.parts.map((p) => p.words) : r.why;
+  };
+  it.each<[string, CaptureFigure[], string[]]>([
+    ["mood 4 energy 3", [mood, energy], ["mood 4", "energy 3"]],
+    ["  Mood 4   ENERGY 3 ", [mood, energy], ["Mood 4", "ENERGY 3"]],
+    ["mood 4 energy 3 sleep 7.5 h", three, ["mood 4", "energy 3", "sleep 7.5 h"]],
+    ["mood 4 energy 3 schlaf 7", three, ["mood 4", "energy 3", "schlaf 7"]],
+    ["mood: 4 energy: 3", [mood, energy], ["mood: 4", "energy: 3"]],
+    ["mood 4 flowers 450 euros", [mood, flowers], ["mood 4", "flowers 450 euros"]],
+    ["mood 4.5 energy 3", [mood, energy], ["mood 4.5", "energy 3"]],
+    ["体重 81 energy 3", [figure("体重", { unit: "kg" }), energy], ["体重 81", "energy 3"]],
+  ])("cuts %s", (message, figures, parts) => {
+    expect(split(message, figures)).toEqual(parts);
+  });
+  it("cuts in the order of the message, and joins a Metric's names side by side", () => {
+    expect(split("energy 3 mood 4", [mood, energy])).toEqual(["energy 3", "mood 4"]);
+    const steps2 = figure("Steps", { otherNames: ["Schritte"] });
+    expect(split("calories 1200 kcal steps 9000", [calories, steps2])).toEqual(["calories 1200 kcal", "steps 9000"]);
+    expect(split("steps schritte 9000 mood 4", [steps2, mood])).toEqual(["steps schritte 9000", "mood 4"]);
+    expect(split("calories kcal 1200 steps 9000", [calories, steps2])).toEqual(["calories kcal 1200", "steps 9000"]);
+  });
+  it("gives each part no period of its own", () => {
+    expect(splitCapture("mood 4 energy 3", [mood, energy], ctx)).toEqual({
+      ok: true,
+      parts: [{ words: "mood 4", periodsElsewhere: [] }, { words: "energy 3", periodsElsewhere: [] }],
+    });
+  });
+  it("reads a message that names nothing, or a name inside another, whole", () => {
+    expect(split("hello 4 world 3", [mood, energy])).toEqual(["hello 4 world 3"]);
+    const swing = figure("Mood swing");
+    expect(split("mood swing 4 energy 3", [mood, swing, energy])).toEqual(["mood swing 4 energy 3"]);
+    expect(split("mood swing 4 mood 3", [mood, swing])).toEqual(["mood swing 4 mood 3"]);
+  });
+  it("reads each part as its own value", () => {
+    const r = splitCapture("mood 4 energy 3", [mood, energy], ctx);
+    expect(r.ok && r.parts.map((p) => readCapture(p.words, [mood, energy], ctx))).toEqual([value(mood, 4), value(energy, 3)]);
+  });
+  it.each<[string, CaptureFigure[]]>([
+    ["mood 4", [mood, energy]], // one value
+    ["4 mood 3 energy", [mood, energy]], // number first: which number is whose
+    ["mood energy 4 3", [mood, energy]], // no number beside the first name
+    ["mood 4 5 energy 3", [mood, energy]], // two numbers in one part
+    ["mood 4 energy 3 oops", [mood, energy]], // a word that may correct
+    ["mood 4 actually 5 energy 3", [mood, energy]],
+    ["mood 4 mood 5", [mood, energy]], // the same Metric twice
+    ["mood 4 energy 3 mood 5", [mood, energy]],
+    ["mood 4 energy 3 yesterday", [mood, energy]], // a period whose Metric is not clear
+    ["so mood 4 energy 3", [mood, energy]], // words before the first name
+    ["body weight 81 weight 80", [body, weightOnly]], // a name inside another name
+    ["body weight 81 energy 3", [body, weightOnly, energy]],
+    ["mood 4 energy", [mood, energy]], // a name without its number
+    ["mood 4 energy 3 flowers 4 euros dollars", [mood, energy, flowers]],
+  ])("does not cut %s, and reads it whole", (message, figures) => {
+    expect(split(message, figures)).toEqual([message]);
+  });
+  it("leaves a message with a separator to the old way", () => {
+    expect(split("mood 4, energy 3", [mood, energy])).toEqual(["mood 4", "energy 3"]);
+    expect(split("mood 4; energy 3", [mood, energy])).toEqual(["mood 4", "energy 3"]);
+    expect(split("mood 4\nenergy 3", [mood, energy])).toEqual(["mood 4", "energy 3"]);
+  });
+  it("does not cut a decimal comma: it is asked about, never recorded", () => {
+    const r = split("mood 4,5 energy 3", [mood, energy]);
+    expect(Array.isArray(r) ? r.map((w) => readCapture(w, [mood, energy], ctx).kind) : r).not.toContain("value");
+  });
+  it("never splits a euro amount from its Metric", () => {
+    expect(split("flowers 450 euros energy 3", [flowers, energy])).toEqual(["flowers 450 euros", "energy 3"]);
+    expect(split("flowers 450 euros 3 energy", [flowers, energy])).toEqual(["flowers 450 euros 3 energy"]);
+  });
+  it("bounds its work: too long, and more than ten values", () => {
+    expect(split("mood 4 energy 3 ".repeat(40), [mood, energy])).toBe("too_long");
+    const many = Array.from({ length: CAPTURE_VALUES + 1 }, (_, i) => figure(`Metric${String.fromCharCode(97 + i)}x`));
+    expect(split(many.map((m) => `${m.name} 1`).join(" "), many)).toBe("too_many");
+    const ten = many.slice(0, CAPTURE_VALUES);
+    expect(split(ten.map((m) => `${m.name} 1`).join(" "), ten)).toHaveLength(CAPTURE_VALUES);
+  });
+  it("copes with hostile text", () => {
+    const hostile = ["mood".repeat(120), "mood 4 energy 3" + "\u200d".repeat(50), "mood \u0000 4 energy 3", "mood 9".repeat(80), "😀mood 4 energy 3", "mood 4 energy 3 ".repeat(5) + "x".repeat(400)];
+    for (const message of hostile) expect(() => splitCapture(message, [mood, energy], ctx)).not.toThrow();
+    expect(split("😀mood 4 energy 3", [mood, energy])).toEqual(["😀mood 4 energy 3"]);
   });
 });

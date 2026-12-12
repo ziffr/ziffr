@@ -3,7 +3,7 @@
 // five minutes. A failed call is logged and tried at the next turn; the jobs themselves catch up on what was missed.
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { demoChangesOn, demoResetDue } from "./clock-schedule.mjs";
+import { demoChangesOn, demoResetDue, showcaseTurnGoesOn } from "./clock-schedule.mjs";
 
 const APP = process.env.ZIFFR_APP_URL || "http://app:3000";
 // Touched on every turn; the health check in docker/compose.yml looks at its age.
@@ -14,7 +14,8 @@ if (!SECRET || SECRET.length < 32) {
   process.exit(1);
 }
 
-async function call(job, quiet404 = false) {
+/** Calls one job; answers its JSON body (or null). `quietIdle`: a job that did nothing (`ran: false`) says nothing. */
+async function call(job, quiet404 = false, quietIdle = false) {
   try {
     const res = await fetch(`${APP}/api/jobs/${job}`, {
       method: "POST",
@@ -22,10 +23,29 @@ async function call(job, quiet404 = false) {
       signal: AbortSignal.timeout(10 * 60_000),
     });
     // A job for something this Installation does not offer (no demo, no trials) answers 404: nothing to say.
-    if (quiet404 && res.status === 404) return;
-    console.log(`${new Date().toISOString()} ${job}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    if (quiet404 && res.status === 404) return null;
+    const text = await res.text();
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* not JSON: logged below */ }
+    if (quietIdle && body?.ran === false) return body;
+    console.log(`${new Date().toISOString()} ${job}: ${res.status} ${text.slice(0, 200)}`);
+    return body;
   } catch (e) {
     console.error(`${new Date().toISOString()} ${job}: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
+}
+
+// Showcase jobs (spec 0101): every turn, one step of one job, and up to three more at once while there are steps to do. Where
+// Showcases are off the job answers 404 and the clock says nothing; with nothing queued it says nothing either.
+let showcaseBusy = false;
+async function showcaseTurn() {
+  if (showcaseBusy) return;
+  showcaseBusy = true;
+  try {
+    for (let steps = 1, answer = await call("showcase", true, true); showcaseTurnGoesOn(answer, steps); steps++) answer = await call("showcase", true, true);
+  } finally {
+    showcaseBusy = false;
   }
 }
 
@@ -44,7 +64,9 @@ const TRIAL_CLEANUP = process.env.ZIFFR_TRIAL_CLEANUP !== "0";
 // The Usage Feed (spec 0031) is a Feed, outside Ziffr (ADR 0006): a program of its own that the clock only starts, as
 // a cron would. Off unless both keys are in the clock's settings (docker/init.mjs writes them from the settings file
 // and nowhere else): no keys, no child, no outgoing request. It does not get the job secret.
-const USAGE_FEED = Boolean(process.env.ZIFFR_USAGE_KEY?.trim() && process.env.ZIFFR_USAGE_FEED_KEY?.trim());
+// A Showcase-only Installation calls nothing outside (spec 0101 decision 30): no keys there, and the Usage Feed stays off even if some are left.
+const SHOWCASE_ONLY = ["1", "true", "yes"].includes((process.env.ZIFFR_SHOWCASE_ONLY ?? "").trim().toLowerCase());
+const USAGE_FEED = !SHOWCASE_ONLY && Boolean(process.env.ZIFFR_USAGE_KEY?.trim() && process.env.ZIFFR_USAGE_FEED_KEY?.trim());
 
 /** Runs the Usage Feed once with a week of backfill and logs its summary line and exit code; a failed run is tried the next day. */
 function runUsageFeed() {
@@ -69,6 +91,7 @@ function runUsageFeed() {
 let last = -1;
 setInterval(() => {
   writeFileSync(ALIVE, "");
+  void showcaseTurn();
   const now = new Date();
   const minute = Math.floor(now.getTime() / 60_000);
   if (minute === last) return;
@@ -79,6 +102,9 @@ setInterval(() => {
   // Workspace Keys (spec 0028): every five minutes, two past, the rows still in clear are sealed a little at a time; a
   // turn with nothing to do is a few counts, and without ZIFFR_SECRETS_KEY it only answers that it waits.
   if (now.getUTCMinutes() % 5 === 2) void call("workspace-keys");
+  // Calculated Metrics over offered numbers (spec 0104): every five minutes, three past; a run with nothing new is a few counts, and
+  // without Offers switched on it writes nothing.
+  if (now.getUTCMinutes() % 5 === 3) void call("calculated");
   if (now.getUTCMinutes() === 0) void call("workflows");
   // Account and Workspace deletions (spec 0071): every five minutes, four past. Only requests whose day has come run;
   // without this call they wait for ever.
@@ -108,4 +134,4 @@ setInterval(() => {
   if (now.getUTCHours() === 2 && now.getUTCMinutes() === 40) void call("retention");
 }, 15_000);
 writeFileSync(ALIVE, "");
-console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
+console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered, Showcase jobs every 15 seconds where Showcases are on${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);

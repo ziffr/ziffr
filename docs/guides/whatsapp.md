@@ -10,7 +10,7 @@ If your Connectors page has no WhatsApp box, the preview is not switched on for 
 
 ### Who pays
 
-- **Ziffr provides the connection only.** Each Workspace brings its own Meta business account, its own WhatsApp Business account and its own phone number. **Meta charges that account** for the messages. Ziffr resells nothing, adds nothing and holds no number or credential of its own, hosted or self-hosted, so nobody running an Installation pays for a Workspace's messages.
+- **Ziffr provides the connection only.** Each Workspace brings its own Meta business account, its own WhatsApp Business account and its own phone number. **Meta charges your WhatsApp Business account** for the messages. Ziffr resells nothing, adds nothing and holds no number or credential of its own, hosted or self-hosted, so nobody running an Installation pays for a Workspace's messages.
 - **Ziffr states no prices**, because Meta changes them. See [Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing). The Connectors page says: "Meta charges your WhatsApp Business account for these messages. Ziffr adds nothing."
 - **A monthly cap per Workspace** keeps a mistake from becoming a bill. The default is 500 messages a calendar month; an Owner or Admin changes it. Every message Ziffr sends counts, hints and confirmations too. At the cap messages wait in the Outbox, and the Owners and Admins are emailed once a month.
 - **WhatsApp is never a fallback.** A Prompt goes by WhatsApp only where the person chose it, or the team default did. When another way fails, Ziffr does not turn to WhatsApp.
@@ -114,6 +114,17 @@ WhatsApp lets a business answer with free text for 24 hours after the person las
 - **A plain number without quoting** is taken when exactly one Prompt to that person is open. The reply names the Metric and period it was recorded for. With none or several open, Ziffr asks them to reply to the message they mean.
 - **No Approvals by WhatsApp.** An approval task arrives with a link and is decided in Ziffr. See [Trust and privacy](#trust-and-privacy) for why.
 - A Metric takes values by WhatsApp only if its Sources include **WhatsApp**; new Metrics do. Where it does not, the answer is the form link instead.
+
+### Say it instead of typing it
+
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
+
+1. Open your chat with Ziffr's WhatsApp number.
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
+3. **Do not use the hold-to-record voice message button in WhatsApp.** That sends a sound clip, and Ziffr does not read sound clips.
+4. Say the number as digits where you can, and read the text before you send it. Ziffr answers with what it recorded, so you see a mistake at once, and **Undo** takes it back. To answer a Prompt, quote it as you would a typed reply, or send the number alone when only one Prompt is waiting.
+
+More on what Ziffr can read, such as decimals, currency words and several values in one message: [Say it instead of typing it](../user-guide/10-metrics.md#say-it-instead-of-typing-it).
 
 ### Trust and privacy
 

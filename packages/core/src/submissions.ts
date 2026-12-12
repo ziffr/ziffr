@@ -10,6 +10,7 @@ import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
+import { afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
 import { otherNamesFrom } from "./other-names";
@@ -34,6 +35,7 @@ import { ownerFillStage, standInFillStage, standInLateRefusal, type Filled } fro
 import { enteredByWords, settleFilled } from "./fill-in-tell";
 import { personBlocked } from "./user-block";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
+import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED, writeRefusal, type ValuePlace } from "./replace-value";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
 import type { Action, Metric, Profile, SourceId, Token } from "./types";
@@ -320,6 +322,9 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
   const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
   if (limited) return log({ ...base, ok: false, ...limited });
+  // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
+  // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
+  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -332,11 +337,14 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     throw new Error("The value could not be recorded. Try again in a moment.");
   }
   const imported = mayImport && data.outcome === "recorded";
+  // A value outside the Allowed range waits for Approval, with no Workflow needed (range-hold.ts); a fitting one ends such a hold.
+  const heldNote = await afterRecording(workspaceId, metric.id, period, data, { sender: senderId, enteredBy: row.entered_by, preview });
   const before = data.before === null ? null : Number(data.before);
   // A Filled-in Value the submitter replaces with their own says so: who had entered it (a Guest is told "a colleague").
   const replacedBy = data.replacedFilledIn ? await enteredByWords(workspaceId, submitterId, data.replacedFilledIn, profiles) : null;
-  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink });
+  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink, hideEarlier });
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
+  if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
   if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
   // The one place every way in ends (Slack, mail, form, API, MCP, Feeds, Prompt replies): counted once per accepted value, never its words or number.
@@ -421,11 +429,34 @@ async function tokenFor(captured: Captured | undefined, ...rest: Parameters<type
   return { token, prompt: null, how: "metric named in the message" };
 }
 
+/** Whether the sender may not be shown the number there: not positively an Owner, Admin or member, and the period holds a value waiting for approval or rejected: then the reply must not
+ * name the value there. Asks the Guest question only when the period is held. */
+export async function guestMayNotSeeEarlier(ws: string, metricId: number, period: string, who: [{ by: string } | null | undefined, string | null | undefined] | string | null): Promise<boolean> {
+  // The reply goes to whoever typed the value: the one who filled it in, else the sender.
+  const personId = Array.isArray(who) ? who[0]?.by ?? who[1] : who;
+  // Fails closed: a read that fails, a sender with no id, a Contact or anyone without a membership row is told no number.
+  if (!personId) return true;
+  const { data: held, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
+  if (error) return true;
+  if (!held?.length) return false;
+  const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
+  return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
+}
+
 /** What a recording answers the sender, in words (the intake's reply). */
-function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean }): SubmissionResult {
+function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean }): SubmissionResult {
   const { metric, when, value, before, fv } = c;
   // An earlier period taken from a form link has its own words, should it be answered in the meantime (form-link-rules.ts).
   if (c.earlierByLink && before !== null) return answeredMeanwhile(data.outcome, `${fv(value)} recorded for ${metric.name}, ${when}.`);
+  // The earlier value of a held period is not named: the outcome stays, the number goes.
+  if (c.hideEarlier && before !== null) {
+    switch (data.outcome) {
+      case "added": return { ok: true, outcome: "added", detail: `${fv(value)} added to the value there for ${metric.name}, ${when}.`, imported: false };
+      case "overwritten": return { ok: true, outcome: "overwritten", detail: `${fv(value)} recorded for ${metric.name}, ${when}, in place of the value there.` };
+      case "kept_both": break;
+      default: return { ok: false, outcome: "rejected_duplicate", detail: `${metric.name} already has a value for ${when}, and its rule rejects a second value.` };
+    }
+  }
   switch (data.outcome) {
     case "recorded": return { ok: true, outcome: "recorded", detail: `${fv(value)} ${c.imported ? "imported" : "recorded"} for ${metric.name}, ${when} (via ${c.how}).`, imported: c.imported };
     case "added": return { ok: true, outcome: "added", detail: `${fv(before!)} + ${fv(value)} = ${fv(Number(data.after))} for ${metric.name}, ${when}.`, imported: false };
@@ -579,6 +610,7 @@ async function refusedByDatabase(error: { code?: string; message?: string } | nu
   if (error?.code === BREAKDOWN_REFUSED) return { outcome: "rejected_breakdown", detail: error.message ?? GENERIC_BREAKDOWN };
   if (error?.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(error?.code ?? "")) return { outcome: "rejected_breakdown", detail: GENERIC_BREAKDOWN };
   if (error?.code === ARCHIVED_CODE) return { outcome: "rejected_archived", detail: ARCHIVED_REFUSAL };
+  if (error?.code === CALCULATED_CODE) return { outcome: "rejected_derived", detail: CALCULATED_REFUSAL };
   if (error?.code === CONDENSED_CODE) return { outcome: "rejected_period_condensed", detail: await condensedWords(ws, metricId, period) };
   return null;
 }
@@ -855,13 +887,18 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // Decided once only: the status changes first and only if it was still proposed, so a second click does nothing.
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
+  let heldFirst: unknown = null;
   if (accept) {
     const place = { workspaceId: actor.workspaceId, metricId: act.metric_id, period: act.period_start };
     let written: WrittenCorrection;
+    // Where the Metric has a range, the period is held BEFORE the number is written and judged after: an outside value never
+    // counts, not even for a moment, and if the hold cannot be taken the Correction is not written (it stays proposed).
     try {
+      heldFirst = await holdBeforeCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id);
       written = await writeCorrection(place, msg as ProposedCorrection, { apply, target, beside });
     } catch (e) {
-      // Nothing was written (it changed, went or was refused in the meantime): the Correction stays proposed.
+      // Nothing was written (it changed, went or was refused in the meantime): the hold is lifted again, the Correction stays proposed.
+      await releaseAfterRefusedCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
       const { error } = await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
       if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
       throw e;
@@ -874,7 +911,9 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // A declined proposal takes its note with it: it never was a Value Note.
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);
   if (accept) {
-    await db().from("period_states").update({ state: "submitted" }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    // With a range the period is held and judged here (a fitting value is released as "submitted"); an outside one stays held.
+    if (heldFirst) await judgeCorrected(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
+    else await db().from("period_states").update({ state: "submitted", note: null }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }

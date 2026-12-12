@@ -126,8 +126,10 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
     return none("hint");
   }
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, created_at")
-    .eq("workspace_id", bot.workspaceId).eq("connector", "slack").eq("slack_channel", channel).eq("slack_ts", threadTs).maybeSingle();
+    .in("workspace_id", bot.workspaceIds ?? [bot.workspaceId]).eq("connector", "slack").eq("slack_channel", channel).eq("slack_ts", threadTs).maybeSingle();
   if (!d) return none("unknown_thread");
+  // From here on the Workspace the message was sent from, which is the installing one only where one Workspace holds the app.
+  bot = { ...bot, workspaceId: d.workspace_id as string };
   const at = (outcome: SlackOutcome) => ({ outcome, deliveryId: d.id as number });
   // An ended trial takes no reply and answers none, as if the message were too old (spec 0021).
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return at("expired");
@@ -199,8 +201,9 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): P
   // The buttons under a question stand on Ziffr's answer in the thread, not on the message itself.
   if (action.action_id === SLACK_ANSWER_BUTTONS.addNote || action.action_id === SLACK_ANSWER_BUTTONS.noNote) return questionPressed(bot, p, { id, channel, ts, presser, adds: action.action_id === SLACK_ANSWER_BUTTONS.addNote });
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, created_at")
-    .eq("id", id).eq("workspace_id", bot.workspaceId).eq("connector", "slack").eq("slack_channel", channel).eq("slack_ts", ts).maybeSingle();
+    .eq("id", id).in("workspace_id", bot.workspaceIds ?? [bot.workspaceId]).eq("connector", "slack").eq("slack_channel", channel).eq("slack_ts", ts).maybeSingle();
   if (!d) return "unknown_thread";
+  bot = { ...bot, workspaceId: d.workspace_id as string };
   if ((await personOfSlackUser(bot.workspaceId, bot.teamId, presser)) !== d.recipient_id) return "wrong_user";
   // An ended trial takes no reply and answers none, as if the message were too old (spec 0021).
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return "expired";
@@ -238,8 +241,9 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): P
 // replies; else why not.
 async function ownRequest(bot: SlackBot, id: number, user: string) {
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, prompt_id, combined, created_at, slack_channel, slack_ts")
-    .eq("id", id).eq("workspace_id", bot.workspaceId).eq("connector", "slack").eq("kind", "prompt").maybeSingle();
+    .eq("id", id).in("workspace_id", bot.workspaceIds ?? [bot.workspaceId]).eq("connector", "slack").eq("kind", "prompt").maybeSingle();
   if (!d?.slack_channel || !d.slack_ts) return { no: "unknown_thread" as const };
+  bot = { ...bot, workspaceId: d.workspace_id as string };
   if ((await personOfSlackUser(bot.workspaceId, bot.teamId, user)) !== d.recipient_id) return { no: "wrong_user" as const };
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return { no: "expired" as const };
   // A Blocked User records nothing (spec 0066), and a Practice Workspace shows its names to its own person only.
@@ -302,16 +306,19 @@ async function submitted(p: Obj, effects: SlackInteractionEffects): Promise<Slac
   const work = async (): Promise<SlackOutcome> => {
     const user = str(obj(p.user).id);
     const found = await ownRequest(bot, id, user);
+    let wbot: SlackBot = bot;
     let outcome: SlackOutcome;
     let deliveryId: number | null = null;
     if ("no" in found) outcome = found.no!;
     else {
       const { d } = found;
       deliveryId = d.id as number;
+      // The window answers in the Workspace the message came from.
+      wbot = { ...bot, workspaceId: d.workspace_id as string };
       // A window counts as a reply to its message, within the same limit.
       const { count } = await db().from("slack_events").select("id", { count: "exact", head: true }).eq("delivery_id", d.id).not("outcome", "in", "(expired,wrong_user,too_many)");
       outcome = (count ?? 0) >= (await repliesAllowed(d.id as number, MAX_SLACK_REPLIES_PER_DELIVERY)) ? "too_many"
-        : await takeWindow(bot, d, user, { values: obj(view.state).values, asked }, effects.submission);
+        : await takeWindow(wbot, d, user, { values: obj(view.state).values, asked }, effects.submission);
     }
     await db().from("slack_events").update({ outcome, delivery_id: deliveryId }).eq("id", claim.id);
     return outcome;

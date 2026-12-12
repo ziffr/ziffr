@@ -6,8 +6,10 @@
 // refused without being told who holds it. The DNS lookup is outside input and the answer is never shown: it is only
 // compared with the challenge. The name is checked first (public names only), the lookup has a time limit, and attempts are
 // counted per Owner and Workspace so that it cannot be used as a flood.
+import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Resolver } from "node:dns/promises";
+import { refuseWayOutInShowcaseOnly } from "@ziffr/core/showcase-switch";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
@@ -27,6 +29,8 @@ export type TxtResolver = (name: string) => Promise<string[][]>;
 
 /** The real lookup: one try, a time limit, and nothing but TXT records of the name asked for. */
 const dnsTxt: TxtResolver = async (name) => {
+  // A Showcase-only Installation asks nobody outside, not even DNS (spec 0101 decision 30).
+  refuseWayOutInShowcaseOnly();
   const resolver = new Resolver({ timeout: DNS_TIMEOUT_MS, tries: 1 });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), DNS_TIMEOUT_MS + 500); });
@@ -126,6 +130,7 @@ const plainRefusal = (e: unknown): never => {
  * feature. The Owner's own sign-in address must be on exactly this domain. Asking again for the same domain keeps the same
  * record (so one already added stays right); another domain replaces the claim and its record. */
 export async function startPublisherDomain(actor: Actor, input: { domain: string }): Promise<PublisherDomainView> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   let domain: string;
@@ -153,6 +158,7 @@ export async function startPublisherDomain(actor: Actor, input: { domain: string
  * missing record, a lookup that fails or takes too long, and a domain another Workspace holds all answer in plain words; the
  * last never says who holds it. The Owner's address is checked again, so a changed address cannot keep a claim going. */
 export async function verifyPublisherDomain(actor: Actor, deps: { resolveTxt?: TxtResolver } = {}): Promise<VerifyResult> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const claim = await ownClaim(actor);
@@ -235,6 +241,7 @@ export async function assertPublisherDomainLive(actor: Actor, deps: { resolveTxt
 /** Lets go of the claim, which frees the domain for another Workspace. Owner only; never needs the feature. Nothing already
  * published changes; inviting needs a new verification. */
 export async function removePublisherDomain(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const row = await ownRow(actor);
   if (!row || row.removed) return;

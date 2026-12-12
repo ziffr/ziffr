@@ -1,5 +1,6 @@
 // Who sees what in a Workspace (GLOSSARY: Share, Viewer, Editor, Group, Token, Thread). These load the facts of one
 // workspace only; the decisions are made by the pure rules in visibility.ts, which ignore rows from any other one.
+import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { checkViewDesignValue } from "./view-design";
@@ -20,6 +21,7 @@ import { attainmentMethodOf, numberStyleOf } from "./workspace-settings";
 import { withoutUnseenInputs } from "./formula";
 import { fontSet } from "./font-sets";
 import { teamsOffered } from "./teams-api";
+import { hiddenFromOutsiders } from "./derived-offered";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The Groups of a workspace with their members, Everyone filled in. */
@@ -144,13 +146,20 @@ async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[
     sharedDecks.length ? db().from("decks").select("document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [], error: null }),
   ]);
   if (strict && (widgetsError || docsError)) throw new Error(STRICT_WORDS);
-  return visibleMetricIdsFrom(ws, viewer, {
+  const seen = visibleMetricIdsFrom(ws, viewer, {
     metrics: metrics.map((m) => ({ ...m, workspace_id: (m as Metric & { workspace_id?: string }).workspace_id ?? "" })),
     tokens,
     shares,
     sharedDashboardWidgets: widgets ?? [],
     sharedDeckDocuments: docs ?? [],
   });
+  // A Guest never sees a calculated Metric over offered numbers that lack Beyond members (spec 0104 ticket 5). Only narrows; fails closed.
+  if (!metrics.some((m) => m.uses_offered_inputs)) return seen;
+  const role = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle();
+  if (role.error) throw new Error(STRICT_WORDS);
+  if (role.data?.role !== "guest") return seen;
+  for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
+  return seen;
 }
 
 /** What is not made yet, as its rows would be, under ids no stored row has (below 0): for saying who will see what
@@ -297,8 +306,9 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   ]);
   const teamFontSet = fontSet(look?.font_set)?.key;
   const ids = await visibleMetricIds(ws, viewer, metrics);
-  const visible = metrics.filter((m) => ids.has(m.id));
   const guest = !me || me.role === "guest";
+  // A Guest is never given the Allowed range (spec 0107): cut here, so no Dashboard, Deck or Snapshot made from this carries it.
+  const visible = metrics.filter((m) => ids.has(m.id)).map((m) => (guest ? withoutAllowedRange(m) : m));
   // A Guest's canvas names only themselves (peopleFor), not the Workspace.
   const named = await peopleFor({ workspaceId: ws, personId: viewer, role: guest ? "guest" : "member" }, people);
   const wanted = opts.seriesOf === undefined ? [...ids] : typeof opts.seriesOf === "function" ? opts.seriesOf(visible) : opts.seriesOf;
@@ -356,6 +366,12 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
  * with its added-up targets where it takes them, and why it shows them no number. A Total's list names only the Metrics
  * they see. */
 export async function allSeriesFor(actor: Actor, opts: { points?: number; slugs?: readonly string[] } = {}) {
+  const out = await allSeriesRead(actor, opts);
+  // A Guest is never given the Allowed range (spec 0107), here at the source of every page that reads Metrics and series.
+  return actor.role === "guest" ? { ...out, metrics: out.metrics.map(withoutAllowedRange) } : out;
+}
+
+async function allSeriesRead(actor: Actor, opts: { points?: number; slugs?: readonly string[] }) {
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
   if (!metrics.some((m) => m.total)) return getAllSeries(ws, opts);
@@ -449,4 +465,12 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   // is not named (the viewer's own id when it is theirs, otherwise none).
   const guest = role === "guest";
   return { owner: guest && obj.owner_id !== viewer ? "" : obj.owner_id, people: [...how.entries()].filter(([person]) => !guest || person === viewer).map(([person, h]) => ({ person, how: [...new Set(h)] })) };
+}
+
+/** The Metrics a program may read (an Access Key, MCP, a Personal Webhook): what the person sees, less calculated Metrics over offered
+ * numbers whose Offers lack Beyond members (spec 0104 decision 4). The one helper every key path uses instead of `visibleMetricIds`. Fails closed. */
+export async function visibleToPrograms(ws: string, personId: string, metrics: Metric[]): Promise<Set<number>> {
+  const seen = await visibleMetricIds(ws, personId, metrics);
+  for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
+  return seen;
 }

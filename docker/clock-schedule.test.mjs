@@ -36,9 +36,24 @@ test("ZIFFR_DEMO_RESET=0 turns it off", () => {
   assert.equal(demoResetDue(at("10:25"), { ...both, ZIFFR_DEMO_RESET: "0" }), false);
 });
 
+test("the Showcase job is called again in a turn only while it did a step, and at most four times", async () => {
+  const { SHOWCASE_STEPS_PER_TURN, showcaseTurnGoesOn } = await import("./clock-schedule.mjs");
+  assert.equal(SHOWCASE_STEPS_PER_TURN, 4);
+  assert.equal(showcaseTurnGoesOn({ ran: true }, 1), true);
+  assert.equal(showcaseTurnGoesOn({ ran: true }, 4), false);
+  assert.equal(showcaseTurnGoesOn({ ran: false }, 1), false);
+  assert.equal(showcaseTurnGoesOn(null, 0), false);
+});
+
+test("the clock calls the Showcase job every turn, quietly while idle or off", () => {
+  const clock = readFileSync(new URL("./clock.mjs", import.meta.url), "utf8");
+  assert.match(clock, /call\("showcase", true, true\)/);
+  assert.match(clock, /showcaseTurnGoesOn/);
+});
+
 test("the clock calls every job the app has, or says here why not", () => {
-  // feedback: hosted Ziffr only, not part of a Compose Installation. telegram-poll: only for the optional polling mode.
-  const elsewhere = ["feedback", "telegram-poll"];
+  // feedback: hosted Ziffr only, not part of a Compose Installation. telegram-poll: only for the optional polling mode. showcase-admin: called by hand by docker/showcase-admin.mjs.
+  const elsewhere = ["feedback", "telegram-poll", "showcase-admin"];
   const clock = readFileSync(new URL("./clock.mjs", import.meta.url), "utf8");
   const jobs = readdirSync(new URL("../apps/web/src/app/api/jobs/", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory());
   assert.deepEqual(jobs.map((d) => d.name).filter((j) => !elsewhere.includes(j) && !clock.includes(`call("${j}"`)), []);

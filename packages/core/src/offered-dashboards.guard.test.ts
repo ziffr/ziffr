@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 const root = join(__dirname, "../../..");
 const ALLOWED = new Set([
   "packages/core/src/offered-metrics.ts",
+  "packages/core/src/offered-notes.ts", // notes and Threads on an Offered Metric (issue #2524): audience member, a person for themselves only
   "packages/core/src/offered-canvas.ts", // the canvas on an Offered Metric (spec 0088 ticket 9): audience member, a person for themselves only
   "packages/core/src/alerts.ts", // Alerts on an Offered Metric (spec 0088 ticket 8): the list name and the creation read
   "packages/core/src/alert-firing.ts", // their fan-out reads the value
@@ -15,8 +16,14 @@ const ALLOWED = new Set([
   "packages/core/src/webhook-offered-alert.ts", // what a Personal Webhook hears of an offered Alert (spec 0088 ticket 11): read as `beyond`, after the member check
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/offered-overlay.ts", // type of an Offered Metric only (spec 0100); the overlay has its own guard
+  "packages/core/src/calculated-values.ts", // reads the offered inputs as a member of the target to store the calculated values (spec 0104 ticket 3); the only writer of them
   "packages/core/src/derived-offered.ts", // calculations over offered inputs (spec 0104 ticket 2): the acting person first, `member` only, only ids kept; no values yet
+  "packages/core/src/offered-metric-page.ts", // the page of one Offered Metric (spec 0100 ticket 12): acting person first, `member` only, one refusal
+  "packages/core/src/peer-standing-views.ts", // the fund Owner's publish step (spec 0097 ticket 7): the acting person first, `member` only, checks each peer is offered to this Workspace; reads names, never a value, and only ee/peer-standing imports it
   "packages/core/src/offered-picker.ts", // the picker list (spec 0100 ticket 3): the acting person first, `member` only, a cut list of names and ids
+  "packages/core/src/templates.ts", // saving a template that holds an Offered Metric (spec 0100): member read, Beyond members must be on
+  "packages/core/src/template-offered.ts", // the Beyond members check of templates and Pack paths, read as `beyond` (spec 0100)
+  "packages/core/src/sharing.ts", // sharing a Deck with a member uses the twin; a Guest recipient is read as `beyond` (spec 0100)
   "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
   "packages/core/src/offered-beyond.ts", // beyond members (spec 0088 ticket 7): links and Deck shares read as `beyond` only, through the switch
   "packages/core/src/heads-up-offered.ts", // Heads-ups (spec 0088 ticket 10): the target's scan and lists read offered Metrics as `member` or `beyond` only
@@ -28,6 +35,7 @@ const ALLOWED = new Set([
   "packages/core/src/types.ts", // the type of the block only
   "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
   "apps/web/src/views/offered-tile.tsx", // draws a tile, type only
+  "apps/web/src/app/dashboards/[id]/present/page.tsx", // Present mode of a person's own Dashboard: audience member (Guest: beyond)
   "apps/web/src/app/dashboards/[id]/page.tsx", // renders DashboardView: a person's own page, audience member
 ]);
 // Files that may name the readers by their exact path, not by a pattern on their file names: the Offers screens and logic.
@@ -35,6 +43,8 @@ const EXEMPT = new Set([
   "packages/core/src/offers.ts",
   "packages/core/src/workspace-export-offers.ts", // the Workspace Export lists received Offers by name only, gated, no values
   "packages/core/src/accepts-offers.ts",
+  "packages/core/src/calculated-sources.ts", // names of the Workspaces a calculation reads from, for target members only: the ordinary-Workspace helper, no Offered Metric value
+  "packages/core/src/calculated-stop.ts", // the stop of a calculated Metric: only the ordinary-Workspace helpers, no Offered Metric value is read
   "apps/web/src/app/offer-actions.ts",
   // The Sales Agent (spec 0099) is a separate service that imports nothing from the core; its digest builder only lists the user-guide page
   // docs/user-guide/21-offered-metrics.md by name, as text to read, so the file name matches the pattern without any reader involved.
@@ -77,16 +87,19 @@ describe("who may read Offered Metrics", () => {
       "packages/core/src/deck-read.ts", // the read itself
       "packages/core/src/demo-role-packs.ts", // reads a demo Deck as the demo's own lead, to check it, never sent
       "apps/web/src/decks/slides/made-drawing.ts", // the drawing and the link drawing (no offered block on a link)
-      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: marked offered, audited
-      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: marked offered
+      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: names no source, audited
+      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: names no source
       "apps/web/src/app/decks/[id]/present/made-present.tsx", // the member's own presentation, on screen
       "apps/web/src/app/decks/[id]/slides/page.tsx", // the member's own deck page, on screen
     ].includes(f))).toEqual([]);
   });
 
-  it("every saved file of a Deck is drawn with the offered marker", () => {
+  it("every saved file of a Deck is read as beyond members and drawn without the source Workspace's name (owner decision 2026-12-10)", () => {
     for (const f of ["apps/web/src/app/deck-file-actions.ts", "apps/web/src/app/decks/[id]/print/page.tsx"]) {
-      expect(readFileSync(join(root, f), "utf8")).toMatch(/drawMadeDeck\(.*offeredExport: true/);
+      const code = readFileSync(join(root, f), "utf8");
+      expect(code).toMatch(/drawMadeDeckFile\(/);
+      expect(code).toMatch(/readDeck\(.*forFile: true/); // a file is read as beyond members
+      expect(code).not.toMatch(/drawMadeDeck\(/);
     }
   });
 

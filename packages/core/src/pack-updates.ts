@@ -32,7 +32,8 @@ function stored(table: Table, r: Record<string, unknown>, ownThemes: ReadonlySet
     const row = Object.fromEntries(CATALOG_FIELDS.map((f) => [f, f === "target_min" || f === "target_max" ? n(r[f]) : f === "decimals" ? Number(r[f]) : r[f] ?? null]));
     // As installing hashed it: these fields are there only for an entry that brings Tags or a Calculation Note, or is
     // a Total (packs.ts storedItems).
-    return { ...row, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}) };
+    const range = r.allowed_min != null || r.allowed_max != null ? { allowed_min: n(r.allowed_min), allowed_max: n(r.allowed_max) } : {};
+    return { ...row, ...range, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}), ...(Array.isArray(r.other_names) && r.other_names.length ? { other_names: r.other_names } : {}) };
   }
   if (table === "templates") {
     // A Deck Template's Theme is the installed Theme's id, which the hash leaves out: it was not known when hashed. Any
@@ -59,7 +60,7 @@ async function installOf(actor: Actor, installId: number) {
 /** Every copy still marked as from this install, with its hash as installed and now. */
 async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
   const cols: Record<Table, string> = {
-    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, ${CATALOG_FIELDS.join(", ")}`,
+    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, other_names, allowed_min, allowed_max, ${CATALOG_FIELDS.join(", ")}`,
     templates: "id, pack_key, pack_hash, pack_offer, updated_at, kind, name, description, view, slots, body, w, h",
     designs: "id, pack_key, pack_hash, pack_offer, name, body",
     themes: "id, pack_key, pack_hash, pack_offer, updated_at, name, tokens, slides",
@@ -103,6 +104,10 @@ export type UpdateItem = {
   /** add: added; replace: the copy becomes the new version; offer: the copy stays, the new version waits beside it;
    * delete: removed with the Pack; unmark: kept, no longer from the Pack; skip: removed here, not added again; none. */
   outcome: "add" | "replace" | "offer" | "delete" | "unmark" | "skip" | "none";
+  /** A Metric entry whose new version suggests an Allowed range (spec 0107): the lowest and highest, either may be null.
+   * Only a suggestion kept on the Metric Catalog entry: no Metric is given a range by an update, and nothing applies one
+   * while the range is off for people. This plan is for Owners and Admins only (planUpdate). */
+  suggestedRange?: { min: number | null; max: number | null };
 };
 
 /** What updating to a file would do, before anything is written. */
@@ -194,6 +199,12 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
     }
   }
   for (const c of copies) if (!nextKeys.has(c.key)) leave(c, "removed");
+  // Say which entries suggest a range, so the update page can show it beside the item.
+  for (const n of nextItems) {
+    if (n.table !== "catalog" || (n.row.allowed_min == null && n.row.allowed_max == null)) continue;
+    const item = items.find((i) => i.key === n.key && i.kind === "metric");
+    if (item && item.change !== "same") item.suggestedRange = { min: (n.row.allowed_min as number | null) ?? null, max: (n.row.allowed_max as number | null) ?? null };
+  }
   const blocked = pack.id !== install.pack_id ? `This file is the Pack “${pack.id}”, not “${install.pack_id}”.`
     : (!versionBelow(install.version, pack.version) ? `This file is version ${pack.version}; ${install.version} is installed. An update needs a higher version.`
       : (copies.some((c) => c.table === "themes") || next.themes.length) && actor.role !== "owner" ? "This Pack holds Themes, and only Owners change Themes: an Owner updates it."

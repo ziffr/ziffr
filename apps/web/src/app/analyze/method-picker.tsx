@@ -11,6 +11,7 @@ import type { EntryView, PickerList } from "@ziffr/core/analysis-picker";
 import { pickerList, pickerRun } from "@/app/picker-actions";
 import { AskForm, startAnswers, titleOf, type Answers } from "./picker-ask";
 import { PickerGroups } from "./picker-list";
+import { StandingEntry } from "./standing-entry";
 import type { Done, ResultItem } from "./results";
 
 /** The names of the Metrics the answers name, once each, in the order of the Slots. */
@@ -61,10 +62,13 @@ export function MethodPicker({ ids, explains = null, writes = false, openEntry =
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">Pick the question you want answered. What fits the Metrics on the canvas comes first; a question that does not fit stays here, greyed, with the reason.</p>
+      {/* The stance statement (spec 0109): one link at the top, not repeated on every result. */}
+      <p className="text-xs"><a href="/guide/13-analyze#how-ziffr-judges-your-numbers" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">How Ziffr judges your numbers</a></p>
       {failed && <p role="alert" className="text-xs text-destructive">The list could not be loaded. Try again in a moment.</p>}
       {list?.notice && <p role="note" className="text-xs text-muted-foreground">{list.notice}</p>}
       {!list && !failed && <p className="text-xs text-muted-foreground">Loading the list…</p>}
       {list && <PickerGroups list={list} openId={openId} onPick={(id) => setOpenId((cur) => (cur === id ? null : id))} ask={(e) => <Open key={`${e.id}:${list.key}`} entry={e} list={list} onResult={onResult} />} />}
+      {list && <StandingEntry canvas={list.canvas} />}
       {/* Only those who may add a Method to the Workspace are shown the way to write one: for everyone else there is no link. */}
       {writes && <p className="border-t border-[var(--border)] pt-3 text-xs text-muted-foreground">Can&rsquo;t find the question you want? <Link href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Write your own method</Link></p>}
     </div>

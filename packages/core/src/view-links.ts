@@ -16,6 +16,7 @@ import { inFontSet } from "./font-sets";
 import { workspaceCipher } from "./workspace-keys";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { getCanvasData } from "./access";
+import { closedForOutsiders, hiddenFromOutsiders } from "./derived-offered";
 import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
 import { deckMetricIds } from "./visibility";
@@ -173,7 +174,10 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // Only the series this link can show are read; it filters them further below.
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds });
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
-  const ids = new Set(metricIds.filter((m) => full.metrics.some((x) => x.id === m) && (!allowed || allowed.includes(m))));
+  // A calculated Metric over offered numbers that lack Beyond members never goes out through a link (spec 0104 ticket 5).
+  // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
+  const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
+  const ids = new Set(metricIds.filter((m) => full.metrics.some((x) => x.id === m) && !closed.has(m) && (!allowed || allowed.includes(m))));
   // A slide naming a Metric the link does not show is left out whole, before anything on it is cut away: its typed
   // words are written around that number.
   if (type === "deck") slides = oldSlidesFor(slides, (m) => ids.has(m), false).document;
@@ -221,7 +225,9 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // Metric, so the rule below would let it pass: it is left out by name here.
   const asked = description.slides.filter((s) => s.type !== "snapshot" && !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))] });
-  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !allowed || allowed.includes(m)));
+  // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
+  const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
+  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !closed.has(m) && (!allowed || allowed.includes(m))));
   // Offered Metrics a slide lists: only while the Offer's beyond-members switch is on (spec 0088 D1), as `beyond`, and only those the link was made with.
   const off = await offeredDeckForLink(ws, obj.owner_id, new Set(asked.flatMap((s) => s.metrics).filter((m) => !allowed || allowed.includes(m))));
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
@@ -381,6 +387,8 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // withdrawn, its maker lost the right) turns dark at once: its stored values are dropped, the link stays for its other tiles.
     const offered = await frozenOffered(String(link.workspace_id), String(link.created_by), copy.offered);
     const dark = new Set(Object.entries(offered ?? {}).filter(([, t]) => t.state !== "available").map(([id]) => Number(id)));
+    // A calculation over offered numbers the source has not opened beyond members is judged now too, as the Offers stand (spec 0104 decision 4).
+    for (const id of await closedForOutsiders(String(link.workspace_id), frozen.data.metrics.map((m) => m.id))) dark.add(id);
     if (dark.size && isDescribed(document)) {
       const d = document as DeckDescription;
       document = { ...d, slides: d.slides.filter((sl) => !sl.metrics.some((m) => dark.has(m))) };
@@ -427,7 +435,9 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     const listed = (link.metric_ids ?? []).map(Number);
     const keptOffered = await keptBeyond(String(dash.workspace_id), String(link.created_by), s.offered);
     const offeredOut = keptOffered ? Object.fromEntries(Object.entries(keptOffered).filter(([id]) => listed.includes(Number(id)))) : undefined;
-    const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, s.widgets, s.data, s.themeId, await stillExisting(String(dash.workspace_id), listed), offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined);
+    // Read now, as every outside read is: a calculated Metric the Offers do not open beyond members is dropped from what the Snapshot shows.
+    const closedHere = await closedForOutsiders(String(dash.workspace_id), s.data.metrics.map((m) => m.id));
+    const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, s.widgets, s.data, s.themeId, await stillExisting(String(dash.workspace_id), listed.filter((id: number) => !closedHere.has(id))), offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined);
     return snapshotPayload(link.object_id, s, seen);
   }
   return buildView(link.object_type, link.object_id, link.metric_ids ?? [], link.widget_ids ?? null, link.shape_ids ?? null);
@@ -587,7 +597,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const viaOffer = new Set(Object.keys(view.data.offered ?? {}).map(Number));
   await assertSeesMetrics(actor, view.data.metrics.map((m) => m.id).filter((m) => !viaOffer.has(m)));
   // A link is outside the members: not for a calculation over offered numbers the source did not open beyond members (spec 0104 decision 4).
-  await assertOutsidersMayReceive(actor.workspaceId, view.data.metrics.map((m) => m.id));
+  await assertOutsidersMayReceive(actor.workspaceId, view.data.metrics.map((m) => m.id), actor.personId);
   const token = randomBytes(24).toString("base64url");
   // A frozen link keeps the words it shows, sealed for it with the Workspace Key (spec 0028), so its id is taken first.
   const [linkId] = await reserveIds("view_links", 1);
@@ -635,6 +645,8 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   // A Metric deleted since stays out of every link, whoever keeps it in the Snapshot (spec 0065).
   const shown = await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id));
   await assertSeesMetrics(actor, shown);
+  // A link is outside the members: a Snapshot that keeps a calculation over offered numbers not opened beyond members gets none (spec 0104 decision 4).
+  await assertOutsidersMayReceive(actor.workspaceId, shown, actor.personId);
   const token = randomBytes(24).toString("base64url");
   const [linkId] = await reserveIds("view_links", 1);
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, snapshot_id: snapshotId,

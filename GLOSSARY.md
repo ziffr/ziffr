@@ -11,7 +11,7 @@ A named, fully described number tracked over time. It must be defined before any
 _Avoid_: Number, KPI, measure, series
 
 **Metric Description**:
-Everything that defines a metric: name, Other Names, description, Calculation Note, unit and which side of the number it stands on, format, period, submission rule, sources, target range, polarity, how its Attainment is computed (or the Workspace's way), owner, its Tags, when it asks for a Value Note (**Ask for a note**: always, which is the default, only when off target or unusual, or never; not for a derived metric) and, for a derived metric, its formula.
+Everything that defines a metric: name, Other Names, description, Calculation Note, unit and which side of the number it stands on, format, period, submission rule, sources, target range, its **Allowed range** (lowest and highest value it can hold, set by its owner alone; a derived metric has none), polarity, how its Attainment is computed (or the Workspace's way), owner, its Tags, when it asks for a Value Note (**Ask for a note**: always, which is the default, only when off target or unusual, or never; not for a derived metric) and, for a derived metric, its formula.
 _Avoid_: Settings, config, schema
 
 **Calculation Note**:
@@ -19,7 +19,7 @@ How a Metric is calculated, in words; screens call it **How it is calculated**: 
 _Avoid_: Methodology, counting rules, business logic
 
 **Other Name**:
-Another word a Metric is known by, such as "kcal" or "Kalorien" for a Metric named "Calories"; screens call them **Other names**. A Metric has at most 10, each at most 60 characters, in any language and script. They are part of the Metric Description: its owner and Editors change them, each change is a Version, they are sealed with the Workspace Key, a Workspace Export carries them, and they are given to nobody who may not see the Metric, never on a View Link, in a Snapshot or in a Pack. An Other Name is shared by everyone who sees the Metric; it renames nothing and does not stand in the Metric's address.
+Another word a Metric is known by, such as "kcal" or "Kalorien" for a Metric named "Calories"; screens call them **Other names**. A Metric has at most 10, each at most 60 characters, in any language and script. They are part of the Metric Description: its owner and Editors change them, each change is a Version, they are sealed with the Workspace Key, a Workspace Export carries them, and they are given to nobody who may not see the Metric, and never on a View Link or in a Snapshot. A Workspace's own Other Names never go out in a Pack either: only the words a Pack's author wrote for an entry travel in it, public like the entry's description. A Metric made from that entry takes them like a person would add them, except a word another Metric of the Workspace already answers to, which is left out and said so, never taken over. An Other Name is shared by everyone who sees the Metric; it renames nothing and does not stand in the Metric's address.
 _Avoid_: Alias, synonym, nickname, abbreviation, keyword
 
 **Value Note**:
@@ -27,7 +27,7 @@ Words about one period's value of a Metric saying what is behind it, written by 
 _Avoid_: comment, annotation, remark, commentary
 
 **Period**:
-How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday; quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27"). Which one is running follows the day in the Workspace's time zone, never the server's. A program may name the period of a value by a **Period Word** instead (`current`, `last`, `today`, `last_week` and the like), which Ziffr resolves by that same day and Fiscal Year; a word of another unit than the Metric's Period is refused.
+How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday, and a week counts in the month holding most of its days (its Thursday's); quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27"). Which one is running follows the day in the Workspace's time zone, never the server's. A program may name the period of a value by a **Period Word** instead (`current`, `last`, `today`, `last_week` and the like), which Ziffr resolves by that same day and Fiscal Year; a word of another unit than the Metric's Period is refused.
 _Avoid_: Frequency, interval
 
 **Fiscal Year**:
@@ -35,7 +35,7 @@ The year a workspace reports in, starting in the month it sets (January unless s
 _Avoid_: Financial year, business year
 
 **Derived Metric**:
-A metric computed by a formula from other metrics. It never receives observations directly. Its inputs are counted by its own period and combine by an Aggregation other than none; a formula Ziffr cannot read whole is refused. It is made from a Pack, in the new-Metric flow ("Calculated from other Metrics") or by a program, only from Metrics its maker owns or edits, since it shows their values to whoever it is shared with; while its owner may not share one of them, it shows no values. A formula may reach one period back: `prev({x})` is the input's value in the period before, `change({x})` this period's value minus that one. Such a Derived Metric is shown by its own period only. It may also read an input's target: `target({x})` is x's Target Series value for the period, else the number of its Target Range where that holds one number (one bound, or two equal ones), else nothing, and only where x has a value in the period too. A changed target changes the results at once, past periods included; a Snapshot keeps what it showed.
+A metric computed by a formula from other metrics. It never receives observations directly. Its inputs share one period, its own or a shorter one (spec 0108): over a shorter one each input is first combined into the Derived Metric's period by its own Aggregation (which is then not none), a period counts once at least half of its input periods have values, a period not yet over has no value, a week counts in the month holding most of its days, and `prev` and `change` are refused; inputs counted by a longer period are refused; a formula Ziffr cannot read whole is refused. It is made from a Pack, in the new-Metric flow ("Calculated from other Metrics") or by a program, only from Metrics its maker owns or edits, since it shows their values to whoever it is shared with; while its owner may not share one of them, it shows no values. A formula may reach one period back: `prev({x})` is the input's value in the period before, `change({x})` this period's value minus that one. Such a Derived Metric is shown by its own period only. It may also read an input's target: `target({x})` is x's Target Series value for the period, else the number of its Target Range where that holds one number (one bound, or two equal ones), else nothing, and only where x has a value in the period too. A changed target changes the results at once, past periods included; a Snapshot keeps what it showed.
 _Avoid_: Calculated field, formula metric
 
 **Total**:
@@ -68,6 +68,10 @@ _Avoid_: Direction, trend preference
 **Target Range**:
 The band of values a metric should stay within.
 _Avoid_: Threshold, goal, limits, expected range
+
+**Allowed range**:
+The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants; a Target Range may not lie outside it. A Derived Metric has none.
+_Avoid_: Limit, bounds, threshold, valid range
 
 **Metric Owner**:
 The Member responsible for a Metric's description and for accepting Corrections to its observations; the Corrections, unlocking a Lock, Retention notices and the Escalation that "tells the Metric Owner" all follow whoever owns it now. Whoever creates a Metric owns it first. The Metric Owner can hand it over to another Member who already sees it, and an Owner or Admin can hand any Metric to any Member who can own things: never to a Guest, a Contact or an Access Key, and never by a program. The new owner is told through their Delivery Preference, after Quiet Hours; the previous owner stays on as Editor (told too, when an Owner or Admin did it), so they keep seeing and filling in the Metric until its new owner changes that, and if that Share ends their Derived Metrics, Alerts and Personal Webhooks on it stop; the Metric's Workflow stays with the Workflow's owner, and the open Questions waiting on the old owner as owner move to the new one; the Audit Log records from, to and by whom. A Metric never stays with someone who is no longer a Member: removing someone hands everything they own to the person picked in the removal screen (the Workspace's Owner is offered first), and a Member who owns Metrics cannot be made a Guest before they are handed over.
@@ -403,11 +407,11 @@ The MIT package `@ziffr/extension-kit`, which an author writes an Extension agai
 _Avoid_: Plugin framework, SDK (the SDK is for programs that talk to Ziffr)
 
 **Takeaway**:
-The result of an Analysis as Ziffr says it: one sentence in the Metrics' own words and units, a strength in four words (strong, moderate, weak, "can't tell from chance"), what it was compared on, and one footer line of its kind ("This shows what has gone together, not what caused what." for a link between Metrics, "This carries the past forward; it is not a promise." for a forecast, "This compares what happened with where the earlier trend pointed; it does not show what made the difference." for a before-and-after look, "This shows when the numbers changed, not what made them change." for a change point) Where the data does not suit the Method it carries one plain line above the sentence (a caution; a result with one is never strong) or, with too little data, is a refusal in words with no number. **Show the numbers** opens the numbers behind it. Every place a result is shown writes the same Takeaway. A forecast's Takeaway says where the Metric is expected to be with a "likely between" range (an 80 % range), with a Target how likely it is to be reached (in tenths), which Method worked it out and how its range for the next period would have held on the periods already known (its track record). A Takeaway about one Metric's own values, or a sum worked out exactly, makes no claim about what goes together and carries none.
+The result of an Analysis as Ziffr says it: one sentence in the Metrics' own words and units, a strength in four words (strong, moderate, weak, "can't tell from these numbers"), what it was compared on, and one footer line of its kind ("This shows what has gone together, not what caused what." for a link between Metrics, "This carries the past forward; it is not a promise." for a forecast, "This compares what happened with where the earlier trend pointed; it does not show what made the difference." for a before-and-after look, "This shows when the numbers changed, not what made them change." for a change point) Where the data does not suit the Method it carries one plain line above the sentence (a caution; a result with one is never strong) or, with too little data, is a refusal in words with no number. **Show the numbers** opens the numbers behind it. Every place a result is shown writes the same Takeaway. A forecast's Takeaway says where the Metric is expected to be with a "likely between" range (an 80 % range), with a Target how likely it is to be reached (in tenths), which Method worked it out and how its range for the next period would have held on the periods already known (its track record). A Takeaway about one Metric's own values, or a sum worked out exactly, makes no claim about what goes together and carries none.
 _Avoid_: Answer (an Answer is what someone replies to a Prompt), insight, verdict
 
 **Likely between**:
-The range a Takeaway gives for a number that has doubt: it holds the true number about four times in five (an 80 % range), and is worked out by the Method, never as a statistical level a person must choose. A number outside what its driver has been has no range, only the number and "treat it as a guess".
+The range a Takeaway gives for a number that has doubt: it holds the true number about four times in five (an 80 % range; a forecast's is read from its own past misses and measured, not assumed), and is worked out by the Method, never as a statistical level a person must choose. A number outside what its driver has been has no range, only the number and "treat it as a guess".
 _Avoid_: Confidence interval, margin of error, error bars
 
 **What-if**:
@@ -514,7 +518,7 @@ The act, by the Metric Owner (or an Owner of the source Workspace, or an Admin f
 _Avoid_: Publish, link, copy, import, sync
 
 **Offered Metric**:
-A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source. It can be drawn in widgets, in Decks and in analyses (also when an analysis is pinned as a widget), read live each time, and nowhere else: not in a formula, a Value Note, a Correction, a Thread, a Total or a Workflow.
+A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has a read-only page of its own in the target (`/metrics/offered/<id>`, marked "Offered by <Workspace>", for members only) but no Workflow, Submitters or Findings there, and the source's Threads stay in the source. Counts once, in the source. It can be drawn in widgets, in Decks and in analyses (also when an analysis is pinned as a widget), read live each time, and nowhere else: not in a formula, a Correction, a Total or a Workflow. The target's members can write Value Notes and Threads of their own on it (stored in the target, never sent to the source or to anyone outside the target's members, and hidden while the Offer is withdrawn).
 _Avoid_: Shared Metric, linked Metric, imported Metric, copied Metric
 
 **Accepts Offers**:
@@ -670,6 +674,30 @@ _Avoid_: Guest seats, viewer licences
 The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Practice Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.
 _Avoid_: Metric Allowance, quota
 
+**Anonymous standing**:
+A fund's answer, in a company's own Workspace, to "where do we stand among peers?" with no peer named and no number shown (spec 0097 Part B). It needs at least 5 companies that switched on "May count in the fund's anonymous view" on their Offer. The fund's Owner publishes and withdraws it.
+_Avoid_: benchmark, league table
+
+**Peers**:
+The Metrics of one Peer standing: the same figure of several units (every company's net revenue retention, every shop's margin), in one Unit and agreeing on which side is better. Three to 50. A Metric the person may not see is never one of them. Not a Group (a set of people).
+_Avoid_: cohort, benchmark set
+
+**Place**:
+Where a peer's value stands among the Peers in one period, best first, by each Metric's own direction: "4th of 12". Equal values share a place and say so. Not a rank across other customers: only Peers the person may see.
+_Avoid_: rank, percentile, league position
+
+**Middle**:
+The value in the middle of the Peers in one period: half are above, half below. Written "the middle" in every result.
+_Avoid_: median, average
+
+**Middle half**:
+The stretch of values in which the middle half of the Peers lie, from the first to the third quarter mark. Given from 5 Peers; with fewer, only the lowest, the highest and the middle are.
+_Avoid_: interquartile range, quartiles
+
+**Peer standing**:
+The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. It can be kept as a **saved widget** (an analysis widget whose recipe is the peers and an optional day, never the result), worked out on the server for the signed-in person only; links, decks, slides and Snapshots show "Not available", and one with offered peers marks its Snapshot "includes offered numbers" and is never kept as a Finding. Not a benchmark across other customers: only Metrics the person may already see.
+_Avoid_: benchmark, percentile rank, league table, leaderboard
+
 **Release List**:
 A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access. A list whose Owner was erased is **ended**: it keeps its Releases, publishes and tells nobody more, and Recipients see "This list has ended"; another Owner of the Workspace may still read it and withdraw a Release.
 _Avoid_: Subscription, mailing list, channel, feed
@@ -725,6 +753,10 @@ _Avoid_: Scenario file, seed script, fixture
 **Showcase Visit**:
 A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
 _Avoid_: Impersonation, login as, magic link
+
+**Access Word**:
+The twenty random characters (five groups of four, no letters easily mixed up) a visitor types on a Showcase Installation's front page (`/showcase`) to open one Showcase without an account. It belongs to one Showcase, opens as one made-up person of it and expires (30 days unless set); an Installation Admin makes it (`showcase word`, shown once, kept only as a hash), and so does a Showcase Builder or a Showcase Key with the scope `showcase:words` over the API, with a label, an expiry and an optional lookup tag (the Partner's own reference, never shown to a visitor); it can be revoked at once, which ends the visits it opened on their next request. A Showcase may have several. Each visit is noted in a visit log kept 90 days (the label, when it opened, the made-up people it was as, a count of pages per area, the duration and phone or computer; no address, no browser string), which the Partner reads and nobody else. Every word that fails gets the same answer, repeated wrong tries from one address are refused for longer, and the use is in the Audit Log without the word. Not a password (it belongs to a Showcase, not a person) and not an Access Key (that is for programs).
+_Avoid_: Passcode, invite code, demo password
 
 **Showcase Partner**:
 A business that runs Showcases on an Installation: Ziffr itself (the staff Partner) or a consulting firm, agency or reseller. It owns Showcases and nothing else. It is not a Workspace and not an Organisation (a Showcase's made-up Organisation is the story; the Partner is who tells it), and not an Installation Admin.
@@ -888,6 +920,14 @@ _Avoid_: Multi-workspace key, account link
 **Default Workspace**:
 The Workspace of an Assistant Connection that a read uses when the assistant names none. Set by the person on the consent screen and later under Connected assistants; it must be one where the connection still works, and it is empty when that Workspace's key ends.
 _Avoid_: Home workspace, main workspace
+
+**Chat Connection**:
+One person's account in one chat app (a Slack user, a Telegram account, a WhatsApp number) linked to their Ziffr person once, serving the Workspaces where they are a member and that use the app. Membership is read at every message, never remembered, so leaving a Workspace takes it away at once. Planned (spec 0112): until it is built, a chat link is still made per Workspace.
+_Avoid_: Session, integration, account link
+
+**Current Workspace**:
+The Workspace the next value sent without being asked goes to from a Chat Connection; kept per person and chat app (for Slack also per Slack team) and changed with `/workspace`. A reply in a thread, card or conversation always goes to the Workspace that asked, whatever this is. Not the Default Workspace of an Assistant Connection, which an assistant uses when it names none.
+_Avoid_: Active Workspace, context
 
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.

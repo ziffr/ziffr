@@ -2,6 +2,7 @@
 // Installation; each workspace's Owners and Admins turn Telegram on or off for it. Turning it on registers the
 // Installation's webhook (or leaves it to polling on a laptop). Pages get the bot's username and the switch, never
 // the token: it stays in the settings in effect and in telegram-api.ts.
+import { assertNotMadeUp } from "./made-up-person";
 import { assertCan, can, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -99,12 +100,15 @@ export async function registerTelegramWebhook(given?: Settings): Promise<"regist
     allowed_updates: TELEGRAM_UPDATES,
     max_connections: 10,
   }, 0, token);
+  // The command menu shows /workspace (spec 0112). A menu that could not be set changes nothing else.
+  await callTelegram("setMyCommands", { commands: [{ command: "workspace", description: "Which Workspace gets your numbers" }], scope: { type: "all_private_chats" } }, 0, token).catch(() => {});
   return "registered";
 }
 
 /** Turns Telegram on or off in the actor's workspace (Owners and Admins). Turning it on first makes sure Telegram
  * can reach this Ziffr; if that fails, it stays off. Turning it off keeps who linked themselves. */
 export async function setTelegramEnabled(actor: Actor, on: boolean): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   if (on) await assertWayOpen(actor.workspaceId, "telegram");
   if (!(await telegramOn())) throw new Error("Telegram is not set up for this Ziffr.");

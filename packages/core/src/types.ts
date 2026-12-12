@@ -62,6 +62,9 @@ export type MetricDescription = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The lowest and the highest value it can hold (GLOSSARY: Allowed range; spec 0107); null for no end. A Derived Metric has none. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   sources: SourceId[];
   /** How its Attainment is computed (GLOSSARY: Attainment); null follows the Workspace's default. */
   attainment_method: AttainmentMethod | null;
@@ -92,6 +95,8 @@ export type Metric = MetricDescription & {
   inputs_checked?: boolean;
   /** As stored (spec 0104): a Derived Metric that reads numbers offered by another Workspace. Never offered on (`carriesInOffer`). */
   uses_offered_inputs?: boolean;
+  /** As stored (spec 0104 decision 2): since when a calculated Metric over offered inputs takes no new values because its Offer ended. Read on its own, never sent on. */
+  calculation_stopped_at?: string | null;
   /** As stored: which offered inputs and Offers it rests on, `{ metric, offer }` each; the loader reads it, the application alone writes it. */
   offered_inputs?: { metric: number; offer: string }[];
 };

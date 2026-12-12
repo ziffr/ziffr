@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { execFileSync } from "node:child_process";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { currentRelease, releaseLine } from "./current-release.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const app = resolve(here, "..");
@@ -14,6 +15,8 @@ const out = join(app, "src/content/docs");
 const images = join(app, "src/assets/docs-images");
 const GITHUB = "https://github.com/ziffr/ziffr";
 const BRANCH = process.env.DOCS_REF ?? "main";
+/** The newest release tag (null where the checkout has none): the pages name it, and /version.json carries it (ticket #2458). */
+const release = currentRelease(repo);
 
 /** repo path -> [section, slug, order]; the order is the position in its section's sidebar. */
 const pages = new Map();
@@ -32,8 +35,9 @@ const guides = {
   api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], "github-feed": ["feeds", "github-feed"],
   webhooks: ["webhooks", "webhooks"], packs: ["packs-and-themes", "packs"], "powerpoint-to-pack": ["packs-and-themes", "powerpoint-to-pack"], "add-a-role": ["packs-and-themes", "add-a-role"], themes: ["packs-and-themes", "themes"],
   showcases: ["packs-and-themes", "showcases"], "view-designs": ["packs-and-themes", "view-designs"], "analysis-recipes": ["packs-and-themes", "analysis-recipes"],
-  "answer-languages": ["packs-and-themes", "answer-languages"], "calculation-tests": ["contributing", "calculation-tests"],
+  "answer-languages": ["packs-and-themes", "answer-languages"], "calculation-tests": ["contributing", "calculation-tests"], "how-we-know-the-numbers-are-right": ["contributing", "how-we-know-the-numbers-are-right"],
   documentation: ["contributing", "documentation"], "phone-screens": ["contributing", "phone-screens"], components: ["contributing", "components"],
+  "ways-in-and-out": ["ways", "ways-in-and-out"], "form-links": ["ways", "form-links"], "quick-add": ["ways", "quick-add"], "view-links": ["ways", "view-links"], "access-keys": ["ways", "access-keys"],
   "chat-apps": ["connect", "overview"], slack: ["connect", "slack"], teams: ["connect", "teams"], telegram: ["connect", "telegram"], whatsapp: ["connect", "whatsapp"],
 };
 Object.entries(guides).forEach(([name, [section, slug]], i) => add(`docs/guides/${name}.md`, section, slug, i));
@@ -92,7 +96,8 @@ function convert(file, page, text) {
   const here_ = pageUrl(page);
   const copied = new Set();
   let fenced = false;
-  const lines = text.replace(/<!--[\s\S]*?-->\n?/g, "").split("\n").map((line) => {
+  // The marker `<!-- current-release -->` becomes the line naming the newest release; invisible on GitHub, and nothing here when no release is known.
+  const lines = text.replace("<!-- current-release -->", releaseLine(release)).replace(/<!--[\s\S]*?-->\n?/g, "").split("\n").map((line) => {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     if (fenced) return line;
     // A page of the app (`[words](app:/path)`): never a link here, so no address of any Ziffr is made up.
@@ -125,7 +130,7 @@ for (const [file, page] of pages) {
   writeFileSync(dest, convert(file, page, readFileSync(join(repo, file), "utf8")));
 }
 // The landing page is the one file written here by hand.
-cpSync(join(app, "landing.mdx"), join(out, "index.mdx"));
+writeFileSync(join(out, "index.mdx"), readFileSync(join(app, "landing.mdx"), "utf8").replace("%%current-release%%", releaseLine(release)));
 // The tab icon is the brand mark itself.
 mkdirSync(join(app, "public"), { recursive: true });
 cpSync(join(repo, "packages/design-tokens/brand/ziffr-logo.svg"), join(app, "public/favicon.svg"));
@@ -140,6 +145,12 @@ for (const f of readdirSync(join(repo, "docs/reference")).filter((n) => n.endsWi
   if (id) writeFileSync(join(schemas, id), text);
 }
 // Editors in a browser may read them from any page.
-writeFileSync(join(app, "public/_headers"), "/schemas/*\n  Access-Control-Allow-Origin: *\n");
+// A small public file for a person's own script or monitoring: the newest release, its day and the link to its notes. It is
+// written at build time from the release tag, and the docs of a release are built only from the newest tag (docs.yml), so
+// it is current without anyone editing it. Nothing about the reader: it is a static file, with no cookie and no count.
+const versionFile = join(app, "public/version.json");
+rmSync(versionFile, { force: true });
+if (release) writeFileSync(versionFile, `${JSON.stringify({ version: release.version, released: release.date, notes: release.notes }, null, 2)}\n`);
+writeFileSync(join(app, "public/_headers"), "/schemas/*\n  Access-Control-Allow-Origin: *\n" + (release ? "/version.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=300\n" : ""));
 execFileSync(process.execPath, [join(here, "openapi.mjs")], { stdio: "inherit" });
 console.log(`docs: ${pages.size} pages synced`);

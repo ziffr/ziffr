@@ -17,19 +17,20 @@ import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
 import { setUpProblems, withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
 import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { checkSchema, type Schema } from "./json-check";
-import { PLAIN, SAVED_WORDS, WORDS, KEY } from "./file-text";
+import { SAVED_WORDS, WORDS, KEY } from "./file-text";
 import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./metric-file";
 import { checkDashboardTemplateFileValue, type DashboardTemplateFile, type WidgetSettingsFile } from "./dashboard-template-file";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_2, DECK_TEMPLATE_FORMAT_3, type DeckTemplateFile } from "./deck-template-file";
 import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
 import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, plain, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { fontSet } from "./font-sets";
+import { packSafeTemplates } from "./template-offered";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
 import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
 import { checkDescribedDeckTemplateFileValue, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECKS_SINCE } from "@ziffr/pack/described-deck-template";
@@ -55,10 +56,6 @@ export type ExportResult = { text: string; fileName: string; leftOut: { name: st
  * the app's own. Both say "does not fit" by an empty answer, and the caller says what was left out. */
 export type TextFit = { plain: (s: unknown, max: number) => string | null; words: (s: unknown, max: number) => string | undefined; /** A paragraph of a slide's text or box that names no Slots (formats /1 and /2). */ saved: (s: unknown, max: number) => string | undefined; /** A Slide Element's words, spaces kept; empty when the file may not hold them. */ slide: (s: string) => string };
 
-const plain = (s: unknown, max: number) => {
-  const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-  return checkSchema({ type: "string", pattern: PLAIN } as Schema, t).length ? null : t;
-};
 /** A Calculation Note as a Pack keeps it: on one line and whole. One the format does not take (too long, or holding such
  * a thing as a web address) is left out and said: half a definition would say something else. */
 function packNote(s: unknown, name: string, leftOut: ExportResult["leftOut"]): string | undefined {
@@ -102,12 +99,14 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   const [metrics, cat, tpl, des, thm] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
-    db().from("team_templates").select("id, kind, name").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
+    db().from("team_templates").select("id, kind, name, body").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
-  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind);
+  // A template made from an Offered Metric is listed only while its Offers still reach beyond the members.
+  const safeTpl = await packSafeTemplates(actor, tpl.data ?? []);
+  const of = (kind: string) => safeTpl.filter((r) => r.kind === kind);
   return {
     metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })),
     catalog: opt(cat.data, (r) => String(r.category)),
@@ -231,7 +230,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const designKey = new Map([...(from.designs ?? []), ...designs.map((d) => [canonical(d.r.body), d.key] as const)]);
 
   // Metrics and catalog entries: the entries a Pack holds. A formula names others by their key in this Pack.
-  const metricRows = ids("metrics").filter((id) => seen.has(id)).map((id) => seen.get(id)!);
+  // A Metric calculated from offered numbers is never in a Pack (spec 0104 decision 12): a Pack must work in a Workspace that has no such Offer. One that
+  // is calculated from it then says its input is not in the Pack, as for any left-out Metric.
+  const usable = leaveOutOfferedCalculations(ids("metrics"), seen, leftOut);
+  const metricRows = ids("metrics").filter((id) => usable.has(id)).map((id) => usable.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
   const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
   const entries = [
@@ -243,8 +245,8 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const seenTags = chosen?.tags === false || !metricRows.length ? new Map<number, string[]>() : (await tagSight(actor)).namesByMetric;
   const keyOfInput = new Map(entries.map((e) => [e.slugOrKey, e.key]));
   // Metrics the Pack has already are named by their keys, as long as the person still sees them.
-  const heldMetrics = held("metric").filter(([id]) => seen.has(id));
-  for (const [id, key] of heldMetrics) keyOfInput.set(seen.get(id)!.slug, key);
+  const heldMetrics = held("metric").filter(([id]) => usable.has(id));
+  for (const [id, key] of heldMetrics) keyOfInput.set(usable.get(id)!.slug, key);
   const metrics: Pack["contents"]["metrics"] = [];
   const picked = new Map<string, string>();
   for (const e of entries) {
@@ -296,7 +298,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   };
   const slotsOf = (slots: Slot[]) => slots.map((s, i) => { const sg = suggestFor(s); return { label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}), ...(sg ? { suggests: sg } : {}) }; });
 
-  const tpl: Row[] = from.templates ?? (await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key"));
+  const tpl: Row[] = from.templates ?? (await packSafeTemplates(actor, await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key")));
   const dashboards: Pack["contents"]["dashboards"] = [];
   const decks: Pack["contents"]["decks"] = [];
   const workflows: Pack["contents"]["workflows"] = [];
@@ -391,6 +393,13 @@ export function holdToContent(pack: { format: string; ziffr?: string; tags?: str
 }
 
 /** Tags for an entry of a Pack: those that meet the Pack's rules (plain text, the Tag rules), at most 5; what stays out is said. */
+/** The Metrics a person sees that a Pack may hold: those not calculated from offered numbers. The ones picked and left out are named in `leftOut`. */
+function leaveOutOfferedCalculations(picked: number[], seen: Map<number, Metric>, leftOut: ExportResult["leftOut"]): Map<number, Metric> {
+  const usable = new Map([...seen].filter(([, m]) => m.uses_offered_inputs !== true));
+  for (const id of picked) if (seen.has(id) && !usable.has(id)) leftOut.push({ name: String(seen.get(id)!.name), why: "It is calculated from numbers offered by another Workspace, so a Pack cannot carry it." });
+  return usable;
+}
+
 function packTags(raw: unknown, name: string, leftOut: ExportResult["leftOut"]): string[] {
   const kept: string[] = [];
   const out: string[] = [];

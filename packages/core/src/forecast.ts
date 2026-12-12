@@ -25,8 +25,8 @@ const BETA = f(3, 10);
 const ONE = f(1, 1);
 
 /** What Holt's method predicted for the value at `index` before it came, and the exact sum and count of the one-step errors
- * up to then: what a forecast made at that moment would have had (the track record reads these). */
-export type HoltStep = { index: number; predicted: Fraction; squares: Fraction; errors: number };
+ * up to then, and the level and trend it had before the value came (what a forecast made at that moment looked ahead from): what a forecast made at that moment would have had (the track record and the range's calibration read these). */
+export type HoltStep = { index: number; predicted: Fraction; squares: Fraction; errors: number; level: Fraction; trend: Fraction };
 
 /** Holt's method run over the values: the exact level and trend after the last, the sum of the squared one-step errors,
  * and, for every value from the second on, the prediction made before it came. Nothing here is rounded. */
@@ -38,7 +38,7 @@ export function holtFit(ys: Fraction[]): { level: Fraction; trend: Fraction; squ
   for (let t = 1; t < ys.length; t++) {
     // The one-step error: what came against what the level and trend predicted.
     const predicted = plus(level, trend);
-    steps.push({ index: t, predicted, squares, errors: t - 1 });
+    steps.push({ index: t, predicted, squares, errors: t - 1, level, trend });
     const error = minus(ys[t], predicted);
     squares = lowestTerms(plus(squares, times(error, error)));
     const prevLevel = level;
@@ -62,7 +62,8 @@ export function holtSpreadFactor(h: number): Fraction {
 /** Holt's linear trend (double exponential smoothing) with a widening ~95% band, for the points in their order. */
 export function forecast(points: Point[], period: Span, horizon = HORIZON[period]) {
   if (points.length < FORECAST_MIN_POINTS) return null;
-  const { level, trend, squares } = holtFit(points.map((p) => fractionOf(p.value)));
+  const ys = points.map((p) => fractionOf(p.value));
+  const { level, trend, squares, steps } = holtFit(ys);
   const sd = Math.sqrt(nearest({ num: squares.num, den: squares.den * BigInt(points.length - 1) }));
   const last = points[points.length - 1].period;
   const out: ForecastPoint[] = [];
@@ -71,5 +72,5 @@ export function forecast(points: Point[], period: Span, horizon = HORIZON[period
     const spread = 1.96 * sd * Math.sqrt(h);
     out.push({ period: shiftPeriod(last, period, h), value, lo: value - spread, hi: value + spread });
   }
-  return { points: out, trendPerPeriod: nearest(trend), sd, meanSquare: { num: squares.num, den: squares.den * BigInt(points.length - 1) } };
+  return { points: out, trendPerPeriod: nearest(trend), sd, ys, steps, meanSquare: { num: squares.num, den: squares.den * BigInt(points.length - 1) } };
 }

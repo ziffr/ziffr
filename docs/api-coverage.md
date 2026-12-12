@@ -18,6 +18,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's "N open" mark opens in the app; a program lists Actions through the API's actions endpoint
 - `recordDeckExport` (audit-log.ts): Deck export is noted in the Audit Log
 - `checkedFormula` (derived-metrics.ts): the check a restored Version's formula goes through, as a changed one does; Versions are restored in the app, and a program changes a formula through the API's update
+- `resumeCalculatedMetric` (derived-metrics.ts): the Owner's "Resume" on a calculated Metric whose Offer ended, in the app only; a program has no Offer to re-make and no stopped state to read (spec 0104)
 - `formulaChoices` (derived-metrics.ts): the list in the new-Metric form that builds a formula in the app; a program lists the Metrics it sees through the API and writes the formula itself
 - `sameNamedMetrics` (metric-name-check.ts): a form hint in the app that warns before a Metric gets a name that is taken; the API's create answers with the Metric
 - `sendableMetrics` (send-values-options.ts): the picker on Connectors → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
@@ -91,6 +92,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `marketplaceReportLinks` (marketplace.ts): the Marketplace
 - `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
 - `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
+- `otherNamesFromEntry` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (spec 0042 ticket #2507); the API reaches it through `createMetric`
+- `claimKitWords` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (#2590): takes the words in the database so two kits set up at once cannot share one; reached through `createMetric`
+- `releaseKitWords` (pack-other-names.ts): an internal step of `createMetric` (#2590): gives the claims back when the Metric was not made
 - `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
@@ -107,6 +111,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
 - `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `itemsWithOffersGone` (pack-draft-offered.ts): which items of a Pack draft are made from numbers whose Offer no longer reaches beyond the members, read for the draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `savedWidgetTemplates` (pack-draft-widgets.ts): the saved Widget Templates a Pack draft may take, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
 - `widgetAsTemplate` (templates.ts): a widget read as a Widget Template for a Pack Draft, in memory (spec 0073); no Access Key reaches a draft
 - `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft
@@ -233,12 +239,18 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `workflowFillIns` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for on the Workflows page, to draw the buttons in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
-- `showSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
+- `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
+- `offeredNotes` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `addOfferedNote` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `startOfferedThread` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `replyOfferedThread` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `deleteOfferedNote` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `offeredMetricPage` (offered-metric-page.ts): the read-only page of an Offered Metric, for a member of the Workspace it is offered to; changes nothing, and a key, its creator and a Guest get "not available" (spec 0100 ticket 12)
 - `writeOfferedCanvas` (offered-canvas.ts): puts an Offered Metric on a person's own Analysis Canvas; a canvas is for a person, a key and a Guest are refused (spec 0088 ticket 9)
 - `removeOfferedFromCanvas` (offered-canvas.ts): takes an Offered Metric off a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)
 - `clearOfferedCanvas` (offered-canvas.ts): clears the offered rows of a person's own canvas when they set it; a canvas is for a person only (spec 0088 ticket 9)
@@ -412,10 +424,19 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `teardownShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `verifyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `resetShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
+- `applyWorkspace` (showcase-runner.ts): one step of a Showcase build, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
+- `partnerSeatsOf` (showcase-partner-page.ts): which Showcase Partners the signed-in person belongs to, for the Partner's screen (spec 0101 ticket 13); a person's read by their own session, which no API route reaches (a Showcase Key already names its Partner)
+- `finishApply` (showcase-runner.ts): the last step of a Showcase build, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
+- `teardownSome` (showcase-runner.ts): one step of taking a Showcase down, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
 - `createPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `suspendPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `deletePartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `writeShowcaseHistory` (showcase-history.ts): called by the Showcase Runner only, and refuses any Workspace that is not a Showcase; never an API route
+- `makeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase word`), never an API route
+- `revokeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase revoke-word`), never an API route
+- `issueAccessWord` (showcase-word.ts): made only through the Showcase API (`POST /api/showcase/v1/showcases/{name}/words`, showcase-word-api.ts) or the command line, after the caller's role and the Showcase's owner are checked
+- `endAccessWord` (showcase-word.ts): revoked only through the Showcase API (`DELETE /api/showcase/v1/showcases/{name}/words/{id}`) or the command line, after the caller's role and the Showcase's owner are checked
+- `issueShowcaseLink` (showcase-visit.ts): made only through the Showcase API (`POST /api/showcase/v1/showcases/{name}/links`) or the command line, after the caller's role and the Showcase's owner are checked
 - `makeShowcaseLink` (showcase-visit.ts): a command-line step for Installation Admins (`pnpm showcase signin`), never an API route
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
@@ -455,11 +476,18 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `archiveForRoom` (make-room.ts): making room when a limit is reached
 - `startSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
+- `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
+- `useSlackHere` (slack-connection.ts): the Slack switch of one Workspace (web screen only, like the connection itself)
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `chatWorkspaceAnswer` (chat-workspace-command.ts): the /workspace command of Telegram and Teams (spec 0112 ticket 5), which tells or switches the Current Workspace of a chat account the chat app proved; chat apps only, no REST route, and a key never may
+- `switchChatWorkspace` (chat-current-workspace.ts): choosing the Current Workspace of a chat app (chat apps only, no REST route)
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
+- `useWhatsAppHere` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `getWhatsAppStatus` (whatsapp-connection.ts): the WhatsApp connection
 - `resubmitWhatsAppTemplates` (whatsapp-templates.ts): the WhatsApp message templates
 - `setWhatsAppMarketingAllowed` (whatsapp-templates.ts): the WhatsApp message templates
@@ -538,6 +566,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `setOfferBeyondMembers` (offers.ts): Offered Metrics, the beyond-members switch of an Offer, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 7)
 - `setOfferAllowCalculations` (offers.ts): Offered Metrics, the "Allow use in calculated Metrics" switch of an Offer, a person at the screen only (not a key), API and MCP stay closed (spec 0104 ticket 1)
+- `setOfferAnonymousStanding` (offers.ts): Offered Metrics, the "May count in the fund's anonymous view" switch of an Offer, a person at the screen only (not a key), API and MCP stay closed (spec 0097 ticket 7)
+- `viewCandidates` (peer-standing-views.ts): peer standing, the Metrics an Owner may pick for an anonymous view, a person at the screen only, API and MCP stay closed (spec 0097 ticket 7)
+- `publishView` (peer-standing-views.ts): peer standing, publishes an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
+- `withdrawView` (peer-standing-views.ts): peer standing, withdraws an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
@@ -677,12 +709,15 @@ To come through the API only, behind a scope of their own, never ticked by defau
 Ticketed. MCP follows where the ticket says so.
 
 - `ask` (questions.ts): Questions and Tasks for programs, #427
+- `setAllowedRange` (allowed-range-set.ts): the Allowed range of a Metric for programs, #2583 (spec 0107 ticket 3)
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
 - `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `askAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
+- `answerAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
 - `removeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `deleteValueNoteForGood` (value-notes.ts): Value Notes for programs, #1313
 
@@ -709,7 +744,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
 - `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
-- `recordedWidgets` (tag-widgets.ts): the same, for a deck or Snapshot that records the Metrics of the moment
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud
@@ -759,3 +793,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `exportContentRecord` (content-delete.ts): the one record download that unlocks a delete from the Content page (spec 0084 ticket C5, spec 0065); a person's read that no API or MCP route reaches and a key never may
 - `deleteContent` (content-delete.ts): deletes the ticked Decks and Deck Templates after the record was downloaded (spec 0084 ticket C5); a person's change that no API or MCP route reaches and a key never may
 - `listContent` (content-list.ts): the Content page's list of what people made (spec 0084 part C); a person's read for Owners, Admins and Members, which no API or MCP route reaches and a key never may
+- `peerValues` (peer-standing-peers.ts): the peers' final values for "Where does each stand?" on the Analysis Canvas (spec 0097 ticket 3), reached only through the gated `askStanding` of the paid feature; a person's read that no API or MCP route reaches yet (Offered peers, ticket 4, are read through the analysis adapter `offeredForPicker` as audience member and a person for themselves only; Part B comes later)
+- `groupHeldRows` (held-approvals.ts): folds a person's own held-value Approvals of one Metric into one row of Waiting for you (spec 0107, #2580); a person's read that no API or MCP route reaches and a key never may
+- `decideHeldValues` (held-approvals.ts): Approve all and Reject all for the held values a person was shown (spec 0107, #2580); each value is decided again by `approveValue` or `sendValueBack`, a person's change that no API or MCP route reaches and a key never may

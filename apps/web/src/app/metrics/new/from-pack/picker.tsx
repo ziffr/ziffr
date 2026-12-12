@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import Link from "next/link";
 import type { PickEntry, PickPack, PickResult } from "@ziffr/core/pack-pick";
+import { otherNamesLeftOutText } from "@ziffr/core/other-names";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
 import { pickMetrics } from "@/app/pack-setup-actions";
@@ -120,6 +121,7 @@ function Made({ made }: { made: PickResult }) {
           </ul>
         </>
       )}
+      {(made.otherNamesLeftOut ?? []).length > 0 && <p className="mt-2 text-xs">{otherNamesLeftOutText(made.otherNamesLeftOut ?? [])}</p>}
       {made.tagsLeftOut.length > 0 && <p className="mt-2 text-xs">Some Tags stayed off because of the Tag limits: {made.tagsLeftOut.map((l) => `${l.metric}: ${l.tags.join(", ")}`).join("; ")}.</p>}
     </div>
   );

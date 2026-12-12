@@ -22,7 +22,7 @@ import { PERSONAL_WEBHOOKS_PER_PERSON } from "./webhook-limits";
 import { type WebhookInfo } from "./webhooks";
 import { assertManagesWebhooks, checkedAddress, cleanEvents, cleanName, findWebhook, maskedHost, newSecret, rotateSecret, switchWebhook, WEBHOOK_COLUMNS, webhookInfo } from "./webhooks";
 import { daysNow } from "./keep-days";
-import { readableActions, visibleMetricIds } from "./access";
+import { readableActions, visibleToPrograms } from "./access";
 import { getMetrics } from "./workspace-data";
 import { checkedPickedMetrics } from "./personal-webhook-hearing";
 import { queueTestPing, type WebhookLogEntry } from "./webhook-log";
@@ -125,7 +125,7 @@ export async function listOwnPersonalWebhooks(actor: Actor): Promise<{ allowed: 
   const now = Date.now();
   // Only picks the person sees now leave the core; the rest are a count (rule 3: carry only what is needed).
   const picks = rows.flatMap((r) => ((r.metric_ids as number[] | null) ?? []).map(Number));
-  const seen = picks.length ? await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)) : new Set<number>();
+  const seen = picks.length ? await visibleToPrograms(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)) : new Set<number>();
   return { allowed, webhooks: rows.map((r) => {
     const all = ((r.metric_ids as number[] | null) ?? []).map(Number);
     const metricIds = all.filter((id) => seen.has(id));
@@ -153,7 +153,7 @@ export async function updatePersonalWebhook(actor: Actor, id: string, change: { 
   if (change.metricIds !== undefined) {
     // The page only knows the picks the person sees now: the ones they lost sight of stay on the Webhook until they are dropped by the person's own sight (never sent), so the list the person submits is merged with them.
     const current = await currentPicks(actor, String(row.id));
-    const seen = current.length ? await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)) : new Set<number>();
+    const seen = current.length ? await visibleToPrograms(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)) : new Set<number>();
     const keptHidden = current.filter((id) => !seen.has(id));
     patch.metric_ids = await checkedPickedMetrics(actor, [...new Set([...(Array.isArray(change.metricIds) ? change.metricIds : []), ...keptHidden])].slice(0, 100), current);
   }
@@ -171,7 +171,7 @@ export async function forgetHiddenPersonalMetrics(actor: Actor, id: string): Pro
   if (!(await personalWebhooksAllowed(actor.workspaceId))) throw new Forbidden(OFF);
   const { row } = await findOwn(actor, id);
   const current = await currentPicks(actor, String(row.id));
-  const seen = current.length ? await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)) : new Set<number>();
+  const seen = current.length ? await visibleToPrograms(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)) : new Set<number>();
   const kept = current.filter((m) => seen.has(m));
   if (kept.length === current.length) return 0;
   const { data, error } = await db().from("webhooks").update({ metric_ids: kept, updated_at: new Date().toISOString() }).eq("id", String(row.id)).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).select("id");
@@ -228,7 +228,7 @@ async function logOf(workspaceId: string, webhookId: string, limit: number, with
   let rowsOf = data ?? [];
   if (person) {
     const metrics = await getMetrics(workspaceId);
-    const seen = await visibleMetricIds(workspaceId, person, metrics);
+    const seen = await visibleToPrograms(workspaceId, person, metrics);
     const readable = new Set((await readableActions(workspaceId, person)).map((a) => a.id));
     rowsOf = rowsOf.flatMap((r) => {
       // Not sent because the Offer does not allow sending outside the members: the person's own Alert, shown with its reason, the Metric unnamed.

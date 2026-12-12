@@ -52,6 +52,17 @@ The app takes this only from a Slack user matched to you as for a reply, and onl
 
 This needs nothing new in the Slack app: an app made from Ziffr's manifest already sends direct messages and button presses to Ziffr.
 
+### Say it instead of typing it
+
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
+
+1. Open your direct message with the Ziffr app (not a thread).
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
+3. **Do not use the hold-to-record voice message button in Slack.** That sends a sound clip, and Ziffr does not read sound clips.
+4. Say the number as digits where you can, and read the text before you send it. Ziffr answers with what it recorded, so you see a mistake at once, and **Undo** takes it back.
+
+More on what Ziffr can read, such as decimals, currency words and several values in one message: [Say it instead of typing it](../user-guide/10-metrics.md#say-it-instead-of-typing-it).
+
 ### Stopping Prompts and reminders
 
 Every Prompt and reminder on Slack has a **Stop these on Slack** button. It stops Prompts and reminders on Slack for that person in that workspace, and the owners of the Metrics they submit to are told. Questions, tasks and replies in their Threads keep coming. The person can turn them on again on the Connectors page.
@@ -99,6 +110,12 @@ features:
   app_home:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
+  slash_commands:
+    - command: /workspace
+      url: https://ziffr.example.com/api/slack/commands
+      description: Say which Workspace your numbers go to
+      usage_hint: "[number or name]"
+      should_escape: false
 oauth_config:
   redirect_urls:
     - https://ziffr.example.com/api/slack/oauth
@@ -108,6 +125,7 @@ oauth_config:
       - chat:write.customize  # send them under the Workspace's own name and logo
       - im:write          # open the direct message with a person
       - im:history        # read replies in those direct messages
+      - commands          # the /workspace slash command
       - users:read        # needed with the next one
       - users:read.email  # find people by their email address
 settings:
@@ -128,6 +146,8 @@ settings:
 Ziffr must be reachable from the internet at that address before Slack accepts the event URL: Slack checks it with a signed `url_verification` request, which Ziffr answers once it has the signing secret (on the page or below). If Slack checked before that, choose **Verify** on the app's App Manifest page again. Keep token rotation off: Ziffr keeps the bot token Slack gives it and does not refresh it.
 
 To connect Slack workspaces other than the one that owns the app, turn on **Manage Distribution** for the app. A team that only connects its own Slack workspace does not need to.
+
+**The `/workspace` command.** A person who is in several Workspaces that use Slack types `/workspace` in their direct message with Ziffr: alone, it says which Workspace the next number sent without being asked goes to, lists their others and shows how to switch; `/workspace 2` or `/workspace Club` switches and confirms. The choice stays until it is changed. The answer is for that person alone and names only Workspaces they are a member of. Slack calls `POST /api/slack/commands`, signed like events and button presses. A Slack app made before this command existed needs the `commands` scope and the command added (or the manifest above pasted again), and then Slack added again once: the Slack panel in Ziffr says so.
 
 ### 2. Settings
 

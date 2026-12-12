@@ -10,9 +10,17 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
-if (["apply", "reset", "teardown", "verify", "signin", "run", "gate", "doctor"].includes(args[0] ?? "")) {
+// apply, reset, teardown and verify build on this machine (local mode) only with --as or --local; otherwise they are the remote commands
+// of the package (a Showcase Key against a Showcase service) and fall through to it below.
+const REMOTE_TOO = ["apply", "reset", "teardown", "verify"];
+const local = args.includes("--local") || args.includes("--as");
+// `run` builds on this machine only with --as or --local, and `doctor` too unless a Showcase Key or server is given; otherwise both are
+// the remote wrappers of the package (decision 49 of spec 0101).
+const hasKey = args.includes("--key-file") || args.includes("--server") || !!process.env.ZIFFR_SHOWCASE_KEY || !!process.env.ZIFFR_SHOWCASE_KEY_FILE;
+const localWrapper = (args[0] === "run" && local) || (args[0] === "doctor" && (local || !hasKey));
+if (["signin", "word", "words", "revoke-word", "gate"].includes(args[0] ?? "") || localWrapper || (REMOTE_TOO.includes(args[0] ?? "") && local)) {
   const isGate = args[0] === "gate" || (args[0] === "run" && args.includes("--conformance"));
-  const runnerArgs = args[0] === "gate" ? ["run", ...args.slice(1)] : args.filter((a) => a !== "--conformance");
+  const runnerArgs = (args[0] === "gate" ? ["run", ...args.slice(1)] : args).filter((a) => a !== "--conformance" && a !== "--local");
   const { createServer } = await import("vite");
   const server = await createServer({
     root, configFile: false, appType: "custom", logLevel: "error",

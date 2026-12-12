@@ -24,9 +24,9 @@ import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
 import { remindKeptTrials } from "./trial-kept-reminders";
+import { endOrganisationSlackAfter, handOverOrganisationSlack } from "./slack-connection";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
-import { endWhatsAppConnection } from "./whatsapp-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
 /** Days between a trial's end and its deletion unless the Installation sets otherwise (ZIFFR_TRIAL_GRACE_DAYS): time to
@@ -139,10 +139,25 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
   await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
-  await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
+  const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
+  if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  // A hosted install this Workspace holds moves to another open Workspace of its Organisation, or ends with a revoked token.
+  // Logged, not thrown, and only the error's name and message (never the token or row values): the rest of the cut-off must still happen.
+  else {
+    try {
+      await endOrganisationSlackAfter(await handOverOrganisationSlack(workspaceId));
+    } catch (e) {
+      console.error(`Slack: an ended trial's hand-over failed (${(e as Error).name}: ${(e as Error).message})`);
+    }
+  }
+  await db().from("workspaces").update({ slack_used_at: null }).eq("id", workspaceId);
+  await db().from("slack_links").delete().eq("workspace_id", workspaceId);
   await db().from("telegram_links").delete().eq("workspace_id", workspaceId);
   // Logged, not thrown: the Workspaces are already marked, so the rest of this batch is never looked at again.
   await endTeamsConnection(workspaceId).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
+  // Loaded here, not at the top: audit-log imports this file, and the WhatsApp connection's code reaches back to audit-log and the Action events, a cycle that left the real webhook queue in place of a test's stand-in.
+  const { endWhatsAppConnection } = await import("./whatsapp-connection");
   await endWhatsAppConnection(workspaceId).catch(() => console.error("WhatsApp: an ended trial's connection could not be removed"));
   // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
   await db().from("calendar_links").delete().eq("workspace_id", workspaceId);
@@ -209,10 +224,17 @@ async function deleteTrial(workspaceId: string): Promise<boolean> {
   if (claimed !== true) return false;
   // What is still open is closed, and everything queued is sent now: the send rows go with the Workspace, its key next.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
+  // A hosted Organisation's Slack and WhatsApp held here move to another Workspace of it (before the key goes), or end once this one is gone.
+  // Each on its own: a failure of one is logged (name and message only, never a token) and never holds back the other or the deletion.
+  const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
+  const slackHeld = await handOverOrganisationSlack(workspaceId).catch((e: Error) => { console.error(`Slack: the hand-over failed (${e.name}: ${e.message})`); return null; });
+  const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId).catch((e: Error) => { console.error(`WhatsApp: the hand-over failed (${e.name}: ${e.message})`); return null; });
   await sendWebhooksNow(workspaceId);
   await destroyWorkspaceKeys(workspaceId);
   const { data: gone, error } = await db().from("workspaces").delete().eq("id", workspaceId).not("trial_ends_at", "is", null).is("trial_kept_at", null).select("id");
   if (error || gone?.length !== 1) throw new Error("The trial could not be deleted.");
+  await endOrganisationSlackAfter(slackHeld).catch((e: Error) => console.error(`Slack: ending the install failed (${e.name}: ${e.message})`));
+  await endOrganisationWhatsAppAfter(whatsAppHeld).catch((e: Error) => console.error(`WhatsApp: ending the connection failed (${e.name}: ${e.message})`));
   // Contacts and Feeds are person rows made for this workspace alone, never with a sign-in.
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {
@@ -382,9 +404,9 @@ export async function valuesCsv(workspaceId: string, only: ReadonlySet<number> |
   return `${(await valueLines(workspaceId, only)).join("\r\n")}\r\n`;
 }
 
-/** The lines of valuesCsv, the header first and then one per value, for a caller that also counts them. A read that
+/** The lines of valuesCsv (`hideHeld`: leave out periods waiting for approval or rejected, for a Guest), the header first and then one per value, for a caller that also counts them. A read that
  * fails throws: a file is never handed out with values missing. For callers that checked who may read them. */
-export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null): Promise<string[]> {
+export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null, opts: { hideHeld?: boolean } = {}): Promise<string[]> {
   const [{ data: sealedRows, error: unread }, style] = await Promise.all([
     db().from("metrics").select("id, slug, name, period, unit, aggregation").eq("workspace_id", workspaceId),
     numberStyleOf(workspaceId),
@@ -401,11 +423,13 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   for (const m of metrics) {
     const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.
-    const states = await allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
+    const states = await allRows<{ period_start: string; state: string; so_far: boolean; rejected: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far, rejected").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
     const stateOf = new Map(states.map((s) => [s.period_start, s.state]));
     const soFar = new Set(states.filter((s) => s.so_far).map((s) => s.period_start));
+    // A Guest's download leaves out a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107); everyone else keeps the record with its state.
+    const held = new Set(opts.hideHeld ? states.filter((s) => s.state === "approval" || s.rejected).map((s) => s.period_start) : []);
     // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
-    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
+    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
     for (const c of condensed[m.id as number] ?? []) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
       // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.

@@ -8,7 +8,7 @@ import type { ViewPayload } from "@ziffr/core/view-links";
 import { Presenter } from "@/app/decks/[id]/present/presenter";
 import { DECK_DESIGNS } from "@ziffr/core/deck-drawing/designs";
 import { DECK, SAMPLES, slideOf, THEMES } from "./check/samples";
-import { drawLinkDeck, drawMadeDeck } from "./made-drawing";
+import { drawLinkDeck, drawMadeDeck, drawMadeDeckFile } from "./made-drawing";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -65,47 +65,39 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     expect(JSON.stringify(drawLinkDeck(view, "2026-11-30"))).not.toContain("downloaded");
   });
 
-  it("marks an exported slide that shows offered numbers, keeps the source name, and marks nothing on the screen or on a slide without them (spec 0100 ticket 5)", () => {
+  it("a member's saved file keeps the live offered numbers but marks nothing and names no source Workspace; the screen still says whose they are (owner decision 2026-12-10)", () => {
     const sample = SAMPLES.summary![0]!;
     const own = { ...slideOf("summary", { id: "sl_own" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
     const offeredSlide = { ...slideOf("summary", { ...sample.slide, id: "sl_off" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
-    const base = read([theme]);
-    const shown: ReadDeck = { ...base, deck: { ...base.deck, description: { ...base.deck.description, slides: [own, offeredSlide] } }, data: { ...base.data, ...sample.data, themes: [theme] } as ReadDeck["data"], offeredBy: { sl_off: "Alder, Birch" } };
-    const sources = (d: ReturnType<typeof drawMadeDeck>) => d!.slides.map((s) => JSON.stringify(s));
-    const exported = sources(drawMadeDeck(shown, "2026-11-30", { offeredExport: true }));
-    expect(exported[1]).toContain("Offered by Alder, Birch");
-    expect(exported[1]).toContain("may be withdrawn");
-    expect(exported[0]).not.toContain("Offered");
-    const onScreen = sources(drawMadeDeck(shown, "2026-11-30"));
-    expect(onScreen[1]).toContain("Offered by Alder, Birch");
-    expect(onScreen[1]).not.toContain("withdrawn");
-  });
-
-  it("marks an offered slide in a file under every design, keeps offered words off the cover, and does not list offered Metrics in About (spec 0100 ticket 5)", () => {
-    const sample = SAMPLES.summary![0]!;
-    const own = { ...slideOf("summary", { id: "sl_own" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
-    const offeredSlide = { ...slideOf("summary", { ...sample.slide, id: "sl_off", headline: "Secret figure 12345 reached" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
     const about = { ...slideOf("about", { id: "sl_about" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
     const base = read([theme]);
     const slideMetrics = (offeredSlide as { metrics: number[] }).metrics;
     const offeredMetrics = ((sample.data as { metrics: Metric[] }).metrics).filter((m) => slideMetrics.includes(m.id));
     const withoutOffered = ((sample.data as { metrics: Metric[] }).metrics).filter((m) => !slideMetrics.includes(m.id));
-    const manyBy = "Alder, Birch, Cedar, Dogwood, Elm, Fir, Gum, Hazel, Ivy, Juniper, Kauri, Larch, Maple, Nutmeg, Oak, Pine";
+    const sourceName = "Alder Holdings";
     for (const design of Object.keys(DECK_DESIGNS)) {
       const shown: ReadDeck = {
         ...base,
         deck: { ...base.deck, description: { ...base.deck.description, design, slides: [slide("cover"), own, offeredSlide, about] } as ReadDeck["deck"]["description"] },
         data: { ...base.data, ...(sample.data as object), metrics: withoutOffered, themes: [theme] } as ReadDeck["data"],
         offered: { metrics: offeredMetrics, series: {}, breakdowns: {} },
-        offeredBy: { sl_off: manyBy },
+        offeredBy: { sl_off: sourceName },
       };
-      const slides = drawMadeDeck(shown, "2026-11-30", { offeredExport: true })!.slides;
-      const byId = (id: string) => JSON.stringify(slides.find((s) => s.id === id));
-      expect(byId("sl_off"), design).toContain("Offered numbers, may be withdrawn");
-      expect(byId("sl_own"), design).not.toContain("Offered numbers");
-      expect(byId("sl_cover") + byId(slide("cover").id), design).not.toContain("Secret figure");
-      for (const m of offeredMetrics) expect(byId("sl_about"), design).not.toContain(m.name);
+      const file = JSON.stringify(drawMadeDeckFile(shown, "2026-11-30"));
+      expect(file, design).not.toMatch(/Offered by|Includes numbers offered|may be withdrawn|Alder/);
+      // The live offered numbers are still drawn: the slide is there, not left out.
+      expect(drawMadeDeckFile(shown, "2026-11-30")!.slides.map((x) => x.id), design).toContain("sl_off");
+      // The screen is not a file: it still says whose numbers they are.
+      expect(JSON.stringify(drawMadeDeck(shown, "2026-11-30")), design).toContain(`Offered by ${sourceName}`);
+      // About these slides never lists an offered Metric by name.
+      const aboutSlide = JSON.stringify(drawMadeDeckFile(shown, "2026-11-30")!.slides.find((x) => x.id === "sl_about"));
+      for (const m of offeredMetrics) expect(aboutSlide, design).not.toContain(m.name);
     }
+  });
+
+  it("a View Link render names no source Workspace and carries no offered slide: it is given none (the core reads Not available, tested in offered-dashboards.db.test.ts)", () => {
+    const view = { type: "deck", id: 1, name: "Review", themeId: null, data: read([theme]).data, footer: null, asOf: "2026-11-30T08:00:00Z", document: read([theme]).deck.description } as ViewPayload;
+    expect(JSON.stringify(drawLinkDeck(view, "2026-11-30"))).not.toMatch(/Offered by|may be withdrawn/);
   });
 
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {

@@ -1,21 +1,26 @@
 // What a change needs of CI (.github/workflows/ci.yml, job "what this change needs"): whether the slide check, its
 // pictures, the database tests (`core-db`) and the full verification of calculations (`numbers`) run. Only a pull request
 // may skip any of them, and only for paths named here; a push to main runs them all. When it cannot tell what changed,
-// everything runs, and a path nobody named runs everything too. Prints `name=true|false` lines for $GITHUB_OUTPUT.
+// everything runs, and a path nobody named runs everything too. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
 // Use: node .github/scripts/ci-scope.mjs <base ref>, with EVENT naming the event.
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 // Documents that no database test, app build or app test reads. Not here, because they are read there: README.md,
 // GLOSSARY.md, docs/guides and docs/user-guide (their examples run against the app, the guide is built into it), the
-// packages' READMEs and docs/automations (imported by the core). The unit tests that read documents run in `check`,
-// which is never skipped.
+// packages' READMEs and docs/automations (imported by the core). The unit tests that read documents still run
+// (see NO_UNIT for the few documents they do not read).
 const NO_DATABASE = [
   /^docs\/(adr|specs|reviews|security|reference)\/.+\.md$/,
   /^docs\/api-coverage\.md$/,
   /^\.changeset\/[^/]+\.md$/,
   /^(AGENTS|CHANGELOG|CLA|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|SECURITY)\.md$/,
 ];
+
+// Documents no unit test reads (checked with git grep: the only mentions are strings in tests of path rules, and the
+// agent's corpus walk leaves these folders out). Not here: .changeset, CHANGELOG, docs/api-coverage.md, docs/reference and
+// docs/security, which unit tests read. A pull request of only these files runs no unit tests, labelled or not.
+const NO_UNIT = [/^docs\/(specs|adr|reviews)\/.+\.md$/];
 
 // What cannot change how a slide is laid out. ci-scope.test.mjs holds this list against everything the browser tests and
 // the PowerPoint check import: none of those files may be on it.
@@ -29,7 +34,7 @@ const NO_SLIDES = [
   /^apps\/docs\//,
   /^apps\/web\/phone\//,
   /^apps\/web\/src\/app\/(?!.*\.css$)/,
-  /^packages\/(sdk|mcp|feed-kit|feed-sql)\//,
+  /^packages\/(sdk|mcp|feed-kit|feed-sql|showcase)\//,
   /\.db\.test\.ts$/,
 ];
 
@@ -53,6 +58,31 @@ export function scope({ event, files, calculates }) {
   return { slides: needs(NO_SLIDES), pictures, database: needs(NO_DATABASE), numbers: !known || calculates !== false };
 }
 
+/**
+ * The label rule on top of `scope`: on a pull request the heavy parts (database, numbers, slides) run only when the change
+ * touches code (any part wanted) and the label `full-checks` is set. Without it `unlabelled` is true and `core-db` and
+ * `numbers`, the required checks, fail. A change of documents only needs no label. The unit tests run unless every changed
+ * file is in NO_UNIT; on a change of code they also wait for the label. Other events run everything.
+ */
+export function gate(result, { event, labelled, files }) {
+  const code = result.slides || result.database || result.numbers;
+  if (event !== "pull_request") return { ...result, unit: true, code, unlabelled: false };
+  const run = code && labelled;
+  const known = Array.isArray(files) && files.length > 0;
+  const unit = !(known && files.every((file) => matches(NO_UNIT, file))) && (labelled || !code);
+  return { slides: result.slides && run, pictures: result.pictures, database: result.database && run, numbers: result.numbers && run, unit, code, unlabelled: code && !labelled };
+}
+
+/** Whether the label names (JSON, as the workflow passes them) include `full-checks`; anything unreadable means no. */
+export function hasFullChecks(json) {
+  try {
+    const names = JSON.parse(json ?? "[]");
+    return Array.isArray(names) && names.includes("full-checks");
+  } catch {
+    return false;
+  }
+}
+
 /** The paths that differ from the base, or null. Without renames, so a file moved among documents still names where it was. */
 function changedFiles(base) {
   const diff = (...range) => execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...range], { encoding: "utf8", maxBuffer: 1 << 26 });
@@ -68,6 +98,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = process.argv[2] || "origin/main";
   // Exit 1 is the script's "no calculation path changed"; anything else, a failure included, runs them.
   const calculates = spawnSync("bash", [fileURLToPath(new URL("calculation-paths-touched.sh", import.meta.url)), base], { stdio: ["ignore", 2, 2] }).status !== 1;
-  const result = scope({ event: process.env.EVENT, files: changedFiles(base), calculates });
+  const event = process.env.EVENT;
+  const files = changedFiles(base);
+  const result = gate(scope({ event, files, calculates }), { event, labelled: hasFullChecks(process.env.LABELS), files });
   for (const [name, value] of Object.entries(result)) console.log(`${name}=${value}`);
 }

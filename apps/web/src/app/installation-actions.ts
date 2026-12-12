@@ -40,13 +40,20 @@ function unforeseen(e: unknown): string {
 type Result = { error: string } | { ok: true; message?: string; warning?: string };
 
 async function run(f: (actor: admins.InstallationActor) => Promise<string | void | { notice: string | null; warning: string | null }>): Promise<Result> {
-  const actor = await installationActor();
-  if (!actor) return { error: "Sign in first." };
-  try {
+  return withInstallationActor(async (actor) => {
     const said = await f(actor);
     revalidatePath("/installation", "layout");
     if (said && typeof said === "object") return { ok: true, ...(said.notice ? { message: said.notice } : {}), ...(said.warning ? { warning: said.warning } : {}) };
     return said ? { ok: true, message: said } : { ok: true };
+  });
+}
+
+/** Runs `f` as the signed-in Installation Admin and answers the page's words when it is refused or fails. */
+async function withInstallationActor<T extends object>(f: (actor: admins.InstallationActor) => Promise<T>): Promise<T | { error: string }> {
+  const actor = await installationActor();
+  if (!actor) return { error: "Sign in first." };
+  try {
+    return await f(actor);
   } catch (e) {
     // A code older than 10 minutes (an Installation Admin already): say what to do, not "Not found" (spec 0084 B5).
     if (e instanceof admins.StaleSecondFactor) return { error: e.message };
@@ -132,17 +139,11 @@ export async function telegramTestStatus(): Promise<telegramTest.TelegramTestSta
 
 /** Runs an action that answers a secret this once: the secret, or what went wrong in the page's words. */
 async function secretOnce(make: (a: admins.InstallationActor) => Promise<{ secret: string }>): Promise<{ error: string } | { secret: string }> {
-  const actor = await installationActor();
-  if (!actor) return { error: "Sign in first." };
-  try {
+  return withInstallationActor(async (actor) => {
     const r = await make(actor);
     revalidatePath("/installation", "layout");
     return r;
-  } catch (e) {
-    if (e instanceof admins.StaleSecondFactor) return { error: e.message };
-    if (e instanceof Forbidden) return { error: "Not found." };
-    return { error: forPeople(e) ?? unforeseen(e) };
-  }
+  });
 }
 
 /** Makes a new signing secret for replies by email and answers it this once, for the inbound provider's forwarder. */

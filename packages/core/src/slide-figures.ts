@@ -88,15 +88,17 @@ function chartTitle(m: Metric, scale: SlideScale): string {
   return scaleUnit(m, scale) ? "{metric}, {scale}" : "{metric}";
 }
 
-/** Where a week stands in its quarter: the quarter's name, the week's number and how many weeks begin in the quarter.
- * A week belongs to the quarter its Monday is in. Null for anything but a weekly period. */
+/** Where a week stands in its quarter: the quarter's name, the week's number and how many weeks the quarter holds.
+ * A week belongs to the quarter most of its days are in, that of its Thursday (spec 0108 rule 7), as in every reader. Null for anything but a weekly period. */
 export function quarterWeeks(period: string, span: Period, yearStart: YearStart): { quarter: string; week: number | null; weeks: number | null } {
-  const start = periodStart(period, "quarter", yearStart);
+  const start = periodStart(span === "week" ? shiftPeriod(period, "day", 3) : period, "quarter", yearStart);
   const quarter = periodLabel(start, "quarter", yearStart).split(" ")[0];
   if (span !== "week") return { quarter, week: null, weeks: null };
-  const first = periodStart(start, "week", yearStart) < start ? shiftPeriod(periodStart(start, "week", yearStart), "week", 1) : start;
-  const end = periodEnd(start, "quarter");
-  const lastMonday = periodStart(end, "week", yearStart);
+  // The first week counted is the first whose Thursday is on or after the quarter's start, the last the one of the quarter's last day's week.
+  const lo = shiftPeriod(start, "day", -3);
+  const mon = periodStart(lo, "week", yearStart);
+  const first = mon < lo ? shiftPeriod(mon, "week", 1) : mon;
+  const lastMonday = periodStart(shiftPeriod(periodEnd(start, "quarter"), "day", -3), "week", yearStart);
   return { quarter, week: periodsBetween(first, period, "week") + 1, weeks: periodsBetween(first, lastMonday, "week") + 1 };
 }
 

@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/metrics/[slug]/offers-section.tsx, apps/web/src/app/settings/workspace/accepts-offers.tsx -->
-<!-- covers: packages/core/src/offers.ts, packages/core/src/offered-metrics.ts, packages/core/src/accepts-offers.ts; terms: Offer, Offered Metric, Accepts Offers, Organisation -->
+<!-- screens: apps/web/src/app/metrics/[slug]/offers-section.tsx, apps/web/src/app/settings/workspace/accepts-offers.tsx, apps/web/src/app/metrics/offered/[id]/page.tsx -->
+<!-- covers: packages/core/src/offers.ts, packages/core/src/offered-metrics.ts, packages/core/src/accepts-offers.ts, packages/core/src/offered-metric-page.ts; terms: Offer, Offered Metric, Accepts Offers, Organisation -->
 # Offered Metrics
 
 One number should live in one place, with one person responsible for it. When two Workspaces of the same **Organisation** need the same number, you do not copy it and you do not make a second Metric: the Workspace that owns it makes an **Offer**, and the other Workspace reads it live.
@@ -34,11 +34,21 @@ By default only the target's members: Owners, Admins and Members. Guests do not.
 
 Each Offer has a switch for people **beyond the members**. It is off by default, and the card warns you that Links and Guests who currently see the number will lose it when you switch it off. Switch it on only when the number may leave the target's members.
 
-Each Offer also has a switch, **Allow use in calculated Metrics**, off by default and set by whoever may make the Offer. It means the other Workspace may keep a copy of the numbers inside a calculation: a calculation over one number is an exact copy, and the copy stays with them even if you stop offering. Ziffr asks you to confirm before it turns on. Switching it off later only stops new numbers. Nothing can use the switch yet, and an offered number can never be offered on to a third Workspace.
+Each Offer also has a switch, **Allow use in calculated Metrics**, off by default and set by whoever may make the Offer. It means the other Workspace may keep a copy of the numbers inside a calculation: a calculation over one number is an exact copy, and the copy stays with them even if you stop offering. Ziffr asks you to confirm before it turns on. Switching it off later only stops new numbers. When an Offer ends, or the switch goes off, the other Workspace's calculated Metric keeps every value it has, takes no new ones and shows "Source withdrawn"; its Owner is told once and presses **Resume** after the number is offered again. While an Offer allows calculations, its line also says "used in 2 calculated Metrics", a count and nothing more. On your Offer you see only "n values kept", and you cannot delete them. Your Audit Log notes how many calculated Metrics stopped when an Offer ended or the switch went off; the other Workspace's Audit Log notes when a Metric was calculated from offered numbers, each time its values were worked out again, when it stopped, and when a Share of it was refused. Neither log holds a value, a formula or the name of the calculated Metric on the source's side. An offered number can never be offered on to a third Workspace.
+
+A calculated Metric is an ordinary Metric of your Workspace, so it works on Dashboards, in Decks and in Analysis. Its page says "Calculated from offered numbers. Uses numbers offered by" and names the Workspaces. Only members of your Workspace see it, unless every number it reads has **Beyond members** on; a Guest, a View Link or a key gets it only then. A Pack leaves it out, because another Workspace has no such Offer. A Workspace Export carries it as a plain Metric with the values it has kept and a note naming the Workspace, without its formula.
 
 ## What a Guest sees
 
 Nothing. A Guest of the target, a View Link, an Access Key and a Personal Webhook get "Not available" in place of an offered number, in a widget, a deck or an analysis, unless the Offer's switch for people beyond the members is on. An analysis over several offered numbers is as outward as its strictest one: unless every one of them reaches beyond the members, the whole result is "Not available".
+
+## Its page
+
+Members of the Workspace an Offer goes to find the number under **Offered to this Workspace** on the Metrics page, and by pressing its name in a Dashboard widget. Its page says **Offered by** the source Workspace and "This number belongs to it. You can read it and use it in your Dashboards, Decks and analyses, but not change it." It shows the latest value, the change, the Target, a chart and a table of the final values (the latest 1000; it says when older ones are left out), and who owns it. There is nothing to edit, no values to send and no Thread. Two buttons are all you can do: **Add to a Dashboard** and **Analyse**. Guests and Access Keys do not get the page. When the Offer has ended the page is "not found".
+
+## Notes and questions
+
+Members of the Workspace an Offer goes to can write notes on a period and ask questions on the Offered Metric's page, or reach it from a widget's menu with **Notes and questions**. Only the people in your own Workspace read them. The Workspace that offers the number never does, and neither do Guests, View Links or Access Keys. If the Offer ends they are hidden, and they come back if the number is offered again.
 
 ## When an Offer ends
 
@@ -50,8 +60,12 @@ An Alert set on an offered number works for as long as the Offer stands. When th
 
 ## Exports and links
 
-A member can download a Deck as PDF or PowerPoint for themselves. Every slide that shows an offered number says "Offered numbers, may be withdrawn · Offered by Alder, Birch" in its source line, so a copy is never mistaken for your own figures. Where a Deck or Dashboard is turned into a View Link, the screen says how many offered numbers it holds, without naming them; the link shows them only where the Offer reaches people beyond the members.
+A member can download a Deck as PDF or PowerPoint for themselves. A file leaves Ziffr, so it follows the same rule as a View Link: a slide that shows an offered number is in the file only where the Offer reaches people beyond the members, and then the number is there as at that moment, unmarked and without the name of the Workspace it comes from. Where it does not, the slide is left out of the file whoever downloads it; the deck on your screen is not changed. Where a Deck or Dashboard is turned into a View Link, the screen says how many offered numbers it holds, without naming them; the link shows them only where the Offer reaches people beyond the members.
+
+## Like any other number
+
+An offered Metric works where your own Metrics do, for the members of your Workspace. It is drawn when you present a Dashboard and on a Front page. A Deck that shows one can be shared with a colleague who is a member. A widget, Dashboard, Deck or slide layout that holds one can be saved as a template, and put in a Pack, only while the Offer has "Beyond members" on, as for a download or a View Link; otherwise Ziffr refuses without saying more. The template keeps no copy of the number and no id or name of the other Workspace (the Metric's name becomes a placeholder), and you pick the Metric again when you use it. A template saved earlier stays out of a Pack as soon as the switch is turned off or the Offer ends. Sharing with a Guest still needs the Offer to be switched on for people beyond the members. If the Offer ends, everything that used it goes dark and says "No longer available".
 
 ## What Offers do not stop
 
-A person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand. The card and the setting say so in one sentence. Offers also appear in a Workspace Export as names only, never as values.
+A person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand. The card and the setting say so in one sentence. Offers also appear in a Workspace Export as names only, never as values. The switch **May count in the fund's anonymous view** is off by default.

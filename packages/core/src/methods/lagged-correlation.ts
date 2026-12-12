@@ -7,13 +7,14 @@
 // rule at the higher bar for the number of lags tried (takeaways/strength.ts) and never takes a lag with too few pairs.
 import { readSeries, type Basis } from "../basis";
 import { pearson } from "../correlation";
-import { chanceCount } from "../effective-count";
+import { chanceCountOf } from "../effective-count";
 import { formatNumber } from "../format";
 import { shiftPeriod, type Span } from "../periods";
 import { checkSuitability } from "../suitability";
-import { strengthOf } from "../takeaways/strength";
+import { linkJudgement } from "../takeaways/judging";
+import { CHANCE_BY_TRIES, strengthOf } from "../takeaways/strength";
 import { lagChart } from "../result-charts";
-import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, wideRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, seasonAdjusted, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** The longest lag tried, in periods. */
@@ -61,14 +62,13 @@ export function laggedTakeaway(aName: string, bName: string, a: Point[], b: Poin
 // The Takeaway itself, on the latest periods the series have in common.
 function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span: Span, basis: Basis, ctx: TakeawayContext): Takeaway {
   const method = sayIn("numbers-method-lag", {}, ctx);
-  // Values too wide to work out exactly are refused before the exact arithmetic is started (work-bound.ts).
-  // Stryker disable next-line ArrayDeclaration,ArrowFunction: without these values the check below refuses with the same words; this only saves the exact work before it.
-  const wide = wideRefusal(method, [{ name: aName, values: readSeries(a).map((p) => p.value) }, { name: bName, values: readSeries(b).map((p) => p.value) }], ctx);
-  // Stryker disable next-line ConditionalExpression: without this return the check below refuses with the same words; this only saves the exact work before it.
-  if (wide) return wide;
-  const found = laggedCorrelation(a, b, span);
+  // Values too wide to work out exactly are refused before the exact arithmetic is started (work-bound.ts); where both Metrics have a yearly pattern, the delays are tried on what is left of each once it and the trend are taken out.
+  const adjusted = seasonAdjusted(method, { name: aName, points: a }, { name: bName, points: b }, span, ctx);
+  if (adjusted.refusal) return adjusted.refusal;
+  const { ua, ub, lost } = adjusted;
+  const found = laggedCorrelation(ua, ub, span);
   const tries = found.lags.filter((l) => Number.isFinite(l.r)).length;
-  const paired = found.best ? lagPairs(a, b, span, found.best.lag) : { x: readSeries(a), y: readSeries(b) };
+  const paired = found.best ? lagPairs(ua, ub, span, found.best.lag) : { x: readSeries(ua), y: readSeries(ub) };
   // The best delay's r with some pairs left out: the pairs need both series, so leaving a period out of the first is enough (with fewer than 6 pairs left there is no result without them).
   const verdict = checkSuitability("lag", {
     series: [{ name: aName, points: paired.x }, { name: bName, points: paired.y }],
@@ -82,7 +82,7 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
     },
   });
   // Months follow their own past, so the pairs of the best delay are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, and at the bar for the delays tried.
-  const nEff = chanceCount(paired.x.map((p) => p.value), paired.y.map((p) => p.value));
+  const nEff = chanceCountOf(paired.x, paired.y, lost);
   const bestN = found.best?.n ?? 0;
   const lines = verdictLines(verdict, ctx, bestN, (r, left) => strengthOf(r, left * (nEff / bestN), false, tries));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
@@ -90,13 +90,13 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
   const { lag, r, n } = found.best!;
   const capped = lines.cautions.length > 0;
   const strength = strengthOf(r, nEff, capped, tries);
-  const allowed = strength !== strengthOf(r, n, capped, tries);
+  const allowed = strength !== strengthOf(r, n, capped, tries) || lost > 0;
   const strengthText = strengthWordIn(strength, ctx);
-  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before the sign is looked at, so `<` and `<=` never differ.
+  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before the sign is looked at, so `<` and `<=` never differ.
   const opposite = r < 0;
   const key = strength === "cant-tell" ? "lag-cant-tell" : lag === 0 ? (opposite ? "lag-same-opposite" : "lag-same") : opposite ? "lag-leads-opposite" : "lag-leads";
-  const basisPhrase = sayIn(basis === "changes" ? "basis-changes" : "basis-values", {}, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, lag, longest: MAX_LAG, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span } } : {}) });
+  const basisPhrase = sayIn(lost > 0 ? "basis-adjusted" : basis === "changes" ? "basis-changes" : "basis-values", {}, ctx);
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, lag, longest: MAX_LAG, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, judged: linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[tries - 1], caution: capped }), ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span, season: lost > 0 } } : {}) });
   return {
     ...answer,
     figures: [{ label: sayIn("numbers-lag", {}, ctx), value: lag, text: formatNumber(lag, 0, ctx.style) }, ...answer.figures],

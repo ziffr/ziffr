@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 function EntryDetails({ e }: { e: EntryView }) {
   return (
     <div className="space-y-1.5 text-xs text-muted-foreground">
-      <p><span className="font-medium text-foreground">What it is.</span> {e.sentence} <span className="text-[0.7rem]">({e.technical})</span></p>
+      <p><span className="font-medium text-foreground">What it is.</span> {e.sentence}</p>
       <p><span className="font-medium text-foreground">Use it when.</span> {e.useWhen}</p>
       <div>
         <p className="font-medium text-foreground">Don&rsquo;t use it when.</p>
@@ -47,6 +47,8 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
           : <Lock aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground" />}
         <span className="min-w-0 flex-1">
           <span dir="auto" className={cn("break-words", ok ? "font-medium text-foreground" : "font-medium")}>{e.name}</span>
+          {/* The technical name, in small type under the question, for people who know it or want to look it up. */}
+          <span dir="auto" className="block break-words text-xs font-normal text-muted-foreground">{e.technical}</span>
           {!e.fit.ok && <span dir="auto" className="block break-words text-xs text-foreground/80" role="note">{e.short ? e.short.words : <><span className="font-medium">Not now.</span> {e.fit.reason}</>}</span>}
         </span>
       </Button>

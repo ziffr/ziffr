@@ -68,8 +68,14 @@ const REST = /^[\s\u0000:=,;.!。、،؛]*$/u;
 const UNSPACED = /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Script_Extensions=Thai}\p{Script_Extensions=Lao}\p{Script_Extensions=Khmer}\p{Script_Extensions=Myanmar}]/u;
 const WORDLY = /[\p{L}\p{M}\p{N}]/u;
 const DIGIT = /\p{N}/u;
-/** Units written two ways. A dollar sign is left alone: it names more than one currency. */
-const SAME_UNIT: Record<string, string> = { "€": "eur", eur: "€", "£": "gbp", gbp: "£" };
+/** Units written other ways too: the sign, the code and the word people say aloud ("450 euros", dictated). A dollar
+ * sign is left alone: it names more than one currency. Only the Metric's own unit opens these ways, never another's. */
+const SAME_UNIT: Record<string, string[]> = {
+  "€": ["eur", "euro", "euros"],
+  eur: ["€", "euro", "euros"],
+  "£": ["gbp", "pound", "pounds"],
+  gbp: ["£", "pound", "pounds"],
+};
 
 /** A text folded for comparing (compatibility forms and capitals aside, white space as one space), with the stretch of
  * the text each folded unit came from. */
@@ -153,7 +159,7 @@ function named(message: Folded, figure: Pick<CaptureFigure, "name" | "otherNames
 function unitsOf(figure: CaptureFigure): string[] {
   const unit = fold(figure.unit.normalize("NFC")).text.trim();
   const units = unit ? [unit] : [];
-  if (Object.hasOwn(SAME_UNIT, unit)) units.push(SAME_UNIT[unit]);
+  if (Object.hasOwn(SAME_UNIT, unit)) units.push(...SAME_UNIT[unit]);
   if (figure.format === "percent" && unit !== "%") units.push("%");
   return units;
 }
@@ -289,6 +295,42 @@ function mayCorrect(
   return again.includes(true) && parts.some((p) => !p.named && !p.numbered);
 }
 
+/** A message with no separator ("mood 4 energy 3", as dictation gives it) cut where each Metric's name starts, or null
+ * where that would be a guess. It is cut only when the message opens with a name, every Metric is named in one run
+ * (a name and its Other Names side by side), and each part holds one number and no other word than its own Metric's
+ * name and unit; a period's word is a word, so "yesterday" is asked about. Whatever else it is, the message is read
+ * whole, and asked about. A number written with a comma has a separator and is never cut here. */
+function splitAtNames(text: string, figures: readonly CaptureFigure[], ctx: CaptureContext): CaptureSplit | null {
+  const folded = fold(text);
+  const spans = figures
+    .flatMap((figure) => named(folded, figure).map((at) => ({ figure, ...at })))
+    .sort((a, b) => a.from - b.from);
+  if (spans.length < 2) return null;
+  // A name inside another ("body weight", "weight") ends the outer name's part before any number: it is asked about.
+  // `text` is trimmed, so anything before the first name is a word.
+  if (spans[0].from > 0) return null;
+  // Runs of one Metric's names, each ending where the next run's first name starts.
+  const runs: { figure: CaptureFigure; from: number; spans: Stretch[] }[] = [];
+  for (const s of spans) {
+    const last = runs[runs.length - 1];
+    if (last?.figure === s.figure) last.spans.push(s);
+    else runs.push({ figure: s.figure, from: s.from, spans: [s] });
+  }
+  if (new Set(runs.map((r) => r.figure)).size !== runs.length) return null;
+  const parts: CapturePart[] = [];
+  for (const [i, run] of runs.entries()) {
+    const to = runs[i + 1]?.from ?? text.length;
+    const rest = blank(text.slice(0, to), run.spans).slice(run.from);
+    // Units first: "81kg" is a number with its unit.
+    const unitless = blank(rest, unitPlaces(fold(rest), unitsOf(run.figure)));
+    const numbers = numbersIn(unitless, ctx.style);
+    if (numbers.length !== 1 || /\p{L}/u.test(blank(unitless, numbers))) return null;
+    parts.push({ words: text.slice(run.from, to).trim(), periodsElsewhere: [] });
+  }
+  if (parts.length > CAPTURE_VALUES) return { ok: false, why: "too_many" };
+  return { ok: true, parts };
+}
+
 /** Cuts a message into the parts that each hold one value, at line breaks, semicolons and commas. A separator inside a
  * name or a period's words cuts nothing, and neither does a comma between two digits. A comma after one number and
  * before another that names nothing of its own ("81, 5") may be a mark inside one number, so both stay together and are
@@ -300,7 +342,7 @@ export function splitCapture(message: string, figures: readonly CaptureFigure[],
   if (message.length > CAPTURE_CHARS) return { ok: false, why: "too_long" };
   const whole: CaptureSplit = { ok: true, parts: [{ words: message, periodsElsewhere: [] }] };
   const text = prepared(message);
-  if (!SEPARATOR.test(text)) return whole;
+  if (!SEPARATOR.test(text)) return splitAtNames(text, figures, ctx) ?? whole;
   const folded = fold(text);
   const mentions = figures.map((figure) => ({ figure, at: named(folded, figure) }));
   const names = mentions.flatMap((m) => m.at);

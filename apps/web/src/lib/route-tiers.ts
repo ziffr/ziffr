@@ -22,6 +22,7 @@ export const ROUTE_TIERS = {
   // A quick look, and recording a value.
   "/metrics": "phone-first",
   "/metrics/[slug]": "phone-first",
+  "/metrics/offered/[id]": "phone-first",
   "/metrics/[slug]/[period]": "phone-first",
   "/submit/[code]": "phone-first",
   "/submit/all/[code]": "phone-first",
@@ -38,6 +39,10 @@ export const ROUTE_TIERS = {
   "/actions/share/[id]": "phone-first",
   // Getting in.
   "/login": "phone-first",
+  "/showcase": "phone-first",
+  "/showcase/partner": "phone-ok",
+  "/showcase/partner/enter": "phone-ok",
+  "/showcase/partner/upload": "phone-ok",
   "/invite/[token]": "phone-first",
   "/welcome": "phone-first",
   "/closed": "phone-first",

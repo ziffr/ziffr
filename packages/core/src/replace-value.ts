@@ -5,6 +5,7 @@
 // between is never overwritten; otherwise it throws Ziffr's words and the database's stay in the server log.
 // Security: callers decide who may do this; the Workspace, Metric and period they pass bound every read and write.
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
+import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { CONDENSED_CODE, condensedWords } from "./condensed-values";
 import { db } from "./db";
 import { openRows, reserveIds, sealRow } from "./sealed-columns";
@@ -53,6 +54,7 @@ export async function readForReplacing({ workspaceId, metricId, period }: ValueP
 /** The database's refusal to write a value, in Ziffr's words, as the error to throw. */
 export async function writeRefusal({ workspaceId, metricId, period }: ValuePlace, error: { code?: string; message?: string }): Promise<Error> {
   if (error.code === ARCHIVED_CODE) return new Error(ARCHIVED_REFUSAL);
+  if (error.code === CALCULATED_CODE) return new Error(CALCULATED_REFUSAL);
   if (error.code === CONDENSED_CODE) return new Error(await condensedWords(workspaceId, metricId, period));
   console.error("A replaced value was not written:", error.message ?? error.code);
   return new Error(NOT_SAVED);
@@ -71,7 +73,13 @@ export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: n
   const asRead = "sealed" in was.stored ? target.eq("value_sealed", was.stored.sealed) : target.eq("value", was.stored.plain);
   const { data, error } = await asRead.select("id");
   if (error) throw await writeRefusal(place, error);
-  if (data?.length !== 1) throw new Error(VALUE_CHANGED);
+  if (data?.length !== 1) {
+    // A calculated Metric's value is never "changed meanwhile": it is refused whatever its stored number is, and the
+    // trigger only speaks for rows that matched, so the calculated words come before the stale-value ones.
+    const { data: m } = await db().from("metrics").select("uses_offered_inputs").eq("id", place.metricId).eq("workspace_id", place.workspaceId).maybeSingle();
+    if (m?.uses_offered_inputs === true) throw new Error(CALCULATED_REFUSAL);
+    throw new Error(VALUE_CHANGED);
+  }
 }
 
 /** Records a Correction's number as a value of its own and returns its id. With `onlyIfNone` the period must still

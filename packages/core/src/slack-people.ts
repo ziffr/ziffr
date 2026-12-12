@@ -4,6 +4,7 @@
 // by the address the workspace keeps for them. A stored Slack handle is never used: display names in Slack are
 // neither unique nor stable, and nobody proved one. A member is emailed when a Slack account becomes theirs, either
 // way, and whoever a code takes one from is emailed too (connection-notices.ts).
+import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { slackAccountName } from "./connection-notice-words";
@@ -95,7 +96,9 @@ async function keepMatch(row: { workspace_id: string; person_id: string; slack_u
 
 /** A Slack account as a notice names it, with the connected Slack workspace's name. */
 async function accountOf(workspaceId: string, slackUserId: string, user: unknown): Promise<string> {
-  const { data } = await db().from("slack_installations").select("team_name").eq("workspace_id", workspaceId).maybeSingle();
+  // By the team a Workspace's link is on: a hosted Organisation's install sits under whichever Workspace made it.
+  const { data: link } = await db().from("slack_links").select("team_id").eq("workspace_id", workspaceId).eq("slack_user_id", slackUserId).maybeSingle();
+  const { data } = link ? await db().from("slack_installations").select("team_name").eq("team_id", link.team_id).is("revoked_at", null).maybeSingle() : { data: null };
   return slackAccountName(user, slackUserId, data?.team_name);
 }
 
@@ -130,6 +133,7 @@ export async function slackSenderOf(workspaceId: string, teamId: string, slackUs
 /** A one-time code the actor sends the bot to link their Slack account, valid ten minutes. Members only: a Contact
  * has no login to make one. Making a new one ends the last. */
 export async function startSlackLink(actor: Actor): Promise<{ code: string; minutes: number }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (!(await slackBot(actor.workspaceId))) throw new Error("Slack is not connected here.");
   // 80 random bits: nobody on the Slack workspace can guess a code that is waiting, in ten minutes or ever.
   const bytes = randomBytes(10);
@@ -153,23 +157,25 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   const code = /\bZIF-[A-Z2-7]{16}\b/.exec(String(text).toUpperCase())?.[0];
   if (!code || !isSlackId(slackUserId)) return null;
   // Taken and removed in one step: a code works once.
-  const { data: taken } = await db().from("slack_link_codes").delete().eq("code", code).eq("workspace_id", bot.workspaceId).select("person_id, created_at");
+  const { data: taken } = await db().from("slack_link_codes").delete().eq("code", code).in("workspace_id", bot.workspaceIds ?? [bot.workspaceId]).select("person_id, created_at, workspace_id");
   const c = taken?.[0];
+  // The Workspace the code was made in is where the person is linked, not the Workspace that installed the app.
+  const ws = c?.workspace_id as string;
   if (!c || Date.now() - new Date(c.created_at).getTime() > CODE_MINUTES * 60_000) return null;
-  if (!(await isMember(bot.workspaceId, c.person_id))) return null;
+  if (!(await isMember(ws, c.person_id))) return null;
   // That Slack user was someone else here (found by address): now they are the person who proved it.
-  const { data: dropped } = await db().from("slack_links").delete().eq("workspace_id", bot.workspaceId).eq("slack_user_id", slackUserId).neq("person_id", c.person_id).select("person_id");
-  for (const d of dropped ?? []) await tellDisconnected({ workspaceId: bot.workspaceId, personId: d.person_id as string, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
-  const { data: before } = await db().from("slack_links").select("slack_user_id").eq("workspace_id", bot.workspaceId).eq("person_id", c.person_id).maybeSingle();
+  const { data: dropped } = await db().from("slack_links").delete().eq("workspace_id", ws).eq("slack_user_id", slackUserId).neq("person_id", c.person_id).select("person_id");
+  for (const d of dropped ?? []) await tellDisconnected({ workspaceId: ws, personId: d.person_id as string, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
+  const { data: before } = await db().from("slack_links").select("slack_user_id").eq("workspace_id", ws).eq("person_id", c.person_id).maybeSingle();
   const linkedAt = new Date();
-  const { error } = await db().from("slack_links").upsert({ workspace_id: bot.workspaceId, person_id: c.person_id, team_id: bot.teamId, slack_user_id: slackUserId, matched_by: "code", email: null, linked_at: linkedAt.toISOString() }, { onConflict: "workspace_id,person_id" });
+  const { error } = await db().from("slack_links").upsert({ workspace_id: ws, person_id: c.person_id, team_id: bot.teamId, slack_user_id: slackUserId, matched_by: "code", email: null, linked_at: linkedAt.toISOString() }, { onConflict: "workspace_id,person_id" });
   if (error) return null;
   if (before?.slack_user_id !== slackUserId) {
     // Only for the name in the email: a connection stands whether or not Slack gives it.
     const user = await callSlack("users.info", { user: slackUserId }, bot.token).then((r) => r.user, () => null);
-    await tellConnected({ workspaceId: bot.workspaceId, personId: c.person_id, service: "slack", accountId: `${bot.teamId}:${slackUserId}`, account: await accountOf(bot.workspaceId, slackUserId, user), by: "code", linkedAt });
+    await tellConnected({ workspaceId: ws, personId: c.person_id, service: "slack", accountId: `${bot.teamId}:${slackUserId}`, account: await accountOf(ws, slackUserId, user), by: "code", linkedAt });
   }
-  const { data: w } = await db().from("workspaces").select("name").eq("id", bot.workspaceId).maybeSingle();
+  const { data: w } = await db().from("workspaces").select("name").eq("id", ws).maybeSingle();
   return w?.name ?? "Ziffr";
 }
 
@@ -188,10 +194,20 @@ export async function slackOptedOut(actor: Actor): Promise<boolean> {
 
 /** The actor gets Prompts and reminders on Slack again in their workspace. Only they can: it was their choice. */
 export async function slackOptBackIn(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("slack_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
 
 /** Forgets the actor's link to Slack in their workspace; Slack messages then find them by address again, if at all. */
 export async function unlinkSlack(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
+}
+
+/** The one Workspace a Slack user is linked in among those that use this Slack team, for a value sent without being asked: null where they are linked in none, or in several (which one is meant is never guessed). */
+export async function senderWorkspaceOf(bot: SlackBot, slackUserId: string): Promise<string | null> {
+  const ids = bot.workspaceIds ?? [bot.workspaceId];
+  const found: string[] = [];
+  for (const id of ids) if (await personOfSlackUser(id, bot.teamId, slackUserId)) found.push(id);
+  return found.length === 1 ? found[0] : ids.length === 1 ? ids[0] : null;
 }

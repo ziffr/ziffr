@@ -51,7 +51,7 @@ export const WIDGETS_SINCE = "0.22";
  * format's limits. */
 export const PACK_LIMITS = { bytes: 1_048_576, depth: 20, items: 200, perKind: 50, name: 80, summary: 300, author: 80, address: 200, logoBytes: PACK_LOGO_MAX_BYTES, feeds: 10, feedFills: 50, basedOn: 10 } as const;
 /** The Automation Templates for Feeds a Pack may name (spec 0043): ids of the list Ziffr ships in docs/automations/feed-templates.json, and only those, so that everything that ends up in someone's n8n was reviewed here. A test holds this list and that file to each other. */
-export const FEED_TEMPLATE_IDS = ["google-sheets", "excel", "stripe", "hubspot", "bigquery", "snowflake", "hubspot-forecast", "salesforce-forecast", "pipedrive-forecast", "any"] as const;
+export const FEED_TEMPLATE_IDS = ["google-sheets", "excel", "stripe", "hubspot", "bigquery", "snowflake", "airtable", "hubspot-forecast", "salesforce-forecast", "pipedrive-forecast", "any"] as const;
 /** What Ziffr says of a Pack file from outside the Marketplace, in the spec's words. */
 export const UNSIGNED_WARNING = "Uploaded file. The Marketplace did not check it.";
 /** The licenses a Pack may carry: CC BY 4.0 or MIT for a free one, the Ziffr Pack License for a paid one. */
@@ -59,7 +59,7 @@ export const PACK_LICENSES = ["CC-BY-4.0", "MIT", "Ziffr-Pack-1.0"] as const;
 
 /** The kinds of things a Pack holds, each with the field its document is in and how that document is checked. */
 const KINDS = {
-  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1 or ziffr.metric/2", bytes: METRIC_FILE_LIMITS.bytes, check: checkMetricFileValue },
+  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3", bytes: METRIC_FILE_LIMITS.bytes, check: checkMetricFileValue },
   dashboards: { field: "template", what: "Dashboard Templates", format: "ziffr.dashboard-template/1", bytes: DASHBOARD_TEMPLATE_LIMITS.bytes, check: checkDashboardTemplateFileValue },
   views: { field: "design", what: "View Designs", format: "ziffr.view/1", bytes: VIEW_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<ViewDesign> => { const r = checkViewDesignValue(v, l); return r.ok ? { ok: true, value: r.design } : r; } },
   analyses: { field: "recipe", what: "Analysis Recipes", format: "ziffr.analysis/1 or ziffr.analysis/2", bytes: RECIPE_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<AnyAnalysisRecipe> => { const r = checkAnalysisRecipeValue(v, l); return r.ok ? { ok: true, value: r.recipe } : r; } },
@@ -446,6 +446,8 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
   // A Derived Metric's formula names the Pack's other entries by key, held to every rule a formula in a Workspace is.
   const inputs: FormulaEntry[] = metrics.map((m) => ({ key: m.key, name: m.metric.name, period: m.metric.period, aggregation: m.metric.aggregation, derived: m.metric.formula !== undefined }));
   metrics.forEach((m, i) => {
+    // A Total is a Derived Metric too: nobody sends it values, so it has no Allowed range (spec 0107).
+    if (m.total !== undefined && (m.metric.allowedMin !== undefined || m.metric.allowedMax !== undefined)) at(`contents.metrics[${i}].metric.allowedMin`, "A Total is computed; nobody sends it values, so it has no allowed range.");
     if (typeof m.metric.formula !== "string") return;
     const why = checkPackFormula(m.metric.formula, inputs, { key: m.key, period: m.metric.period });
     if (why) at(`contents.metrics[${i}].metric.formula`, why);

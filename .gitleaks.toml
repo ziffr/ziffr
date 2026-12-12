@@ -20,3 +20,28 @@ description = "Unit test fixture: base64 of a 'for a test only' string (View Lin
 condition = "AND"
 paths = ['''apps/web/src/app/v/\[token\]/route\.test\.ts$''']
 regexes = ['''Zm9yLWEtdGVzdC1vbmx5LW5vdC1hLXJlYWwtbGlu''']
+
+[[allowlists]]
+description = "Unit test fixture: an earlier version of the Showcase client test wrote a made-up Showcase Key out in full (packages/showcase remote.test.ts); the file now builds it, and history keeps the old text"
+condition = "AND"
+paths = ['''packages/showcase/src/remote\.test\.ts$''']
+regexes = ['''zsk_abcd1234_SECRETSECRETSECRET''']
+
+# Made-up test secrets. A fake key in a test must contain the word "fakekey"
+# (e.g. zsk_000000000000_fakekeyAAAA...) and is then ignored: stopwords match
+# when the found secret contains the word, in any case. Real keys never contain
+# it, so a real key is still reported. Nothing else is allowed through.
+[[allowlists]]
+description = "Made-up test secrets: any secret containing 'fakekey' or 'notreal' (see CONTRIBUTING.md)"
+stopwords = ["fakekey", "notreal"]
+
+# The scan reads every branch on the remote, so a made-up key in an open
+# branch turns the scan red for every pull request. The Showcase operator
+# command test shows a new key's secret on a line of its own; this value is
+# invented for the test (spec 0101 ticket 13). Both the path and the exact
+# text must match, so a real key in the same file is still reported.
+[[allowlists]]
+description = "Unit test fixture: made-up Showcase Key secret (docker/showcase-admin.test.mjs, branch showcase-admin-cli)"
+condition = "AND"
+paths = ['''docker/showcase-admin\.test\.mjs$''']
+regexes = ['''zsk_0123456789ab_S''']

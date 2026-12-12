@@ -16,6 +16,8 @@ export function normalizeMetric(m: Metric): Metric {
   delete rest.inputs_checked;
   // Which Offers a calculation rests on is the core's alone: browsers, links and Snapshots are given only whether it uses offered inputs.
   delete rest.offered_inputs;
+  // That a calculation has stopped is read on its own (calculated-stop.ts) by those who may see the Metric, not carried to links and Snapshots.
+  for (const column of ["calculation_stopped_at", "calculation_stop_told_at"]) delete (rest as Record<string, unknown>)[column];
   // Other Names are read on their own (submitted-names.ts), by those who may see the Metric: never on a View Link or in a
   // Snapshot, which are made of what this returns.
   delete rest.other_names;
@@ -23,6 +25,7 @@ export function normalizeMetric(m: Metric): Metric {
   for (const column of ["total_targets", "total_opened_at", "total_opened_by"]) delete (rest as Record<string, unknown>)[column];
   return {
     ...rest, target_min: m.target_min === null ? null : Number(m.target_min), target_max: m.target_max === null ? null : Number(m.target_max),
+    ...(m.allowed_min === undefined ? {} : { allowed_min: m.allowed_min === null ? null : Number(m.allowed_min) }), ...(m.allowed_max === undefined ? {} : { allowed_max: m.allowed_max === null ? null : Number(m.allowed_max) }),
     attainment_method: isAttainmentMethod(m.attainment_method) ? m.attainment_method : null,
     ...(m.ask_note === undefined ? {} : { ask_note: isAskNote(m.ask_note) ? m.ask_note : ASK_NOTE_DEFAULT }),
   };

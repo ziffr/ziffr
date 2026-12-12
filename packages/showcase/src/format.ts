@@ -6,7 +6,7 @@ import { z } from "zod";
 import {
   AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS,
   ALERT_DELIVERIES, ALERT_KINDS, ANSWER_SOURCES, APPROVAL_OUTCOMES, ASKING_DAYS, WORKFLOW_TEMPLATES,
-  LIMITS, NUMBER_STYLES, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
+  LIMITS, NUMBER_STYLES, OPEN_REASONS, REQUIREMENT_LEVELS, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
 } from "./vocabulary.js";
 
 const oneOf = <T extends string>(list: readonly T[]) => z.enum(list as unknown as [T, ...T[]]);
@@ -292,10 +292,52 @@ export const MetaSchema = z.strictObject({
   tour: z.array(z.strictObject({ title: z.string().min(1).max(LIMITS.name).describe("The step's heading, such as Open the Group dashboard."), text: z.string().min(1).max(LIMITS.text).describe("What to do and what to notice, in plain words.") })).min(5).max(8).optional().describe("The guided tour of the handover document: 5 to 8 steps written for the customer. Printed by `showcase handover`; never put sales intent in it."),
 });
 
+/** A requirement id of the brief: R1, R2, ... Never reused. */
+const requirementId = z.string().regex(/^R[1-9][0-9]{0,2}$/, "a requirement number such as R1");
+/** An open question id of the brief: O1, O2, ... Never reused. */
+const openQuestionId = z.string().regex(/^O[1-9][0-9]{0,2}$/, "an open question number such as O1");
+/** A place in the file, written as the check writes it: `workspaces[0].metrics[2]`. Letters and digits only, so it can name no inherited key. */
+export const COVERAGE_PATH = /^[a-z][A-Za-z0-9]{0,39}(\[[0-9]{1,4}\]|\.[a-z][A-Za-z0-9]{0,39})*$/;
+
+/** What the brief says must be so (spec 0098 coverage rule): confirmed by the person, then covered by the file or named as a gap. */
+export const RequirementSchema = z.strictObject({
+  id: requirementId.describe("R1, R2, ...: its number in the brief, never reused."),
+  text: z.string().min(1).max(LIMITS.text).describe("What must be so, in one plain sentence the person confirmed."),
+  level: oneOf(REQUIREMENT_LEVELS).describe("must, should or nice."),
+  topic: slug.optional().describe("The brief topic it came from, such as arrival or alerts."),
+});
+
+/** What the brief could not settle: it never blocks the file, and it names the guess used meanwhile. */
+export const OpenQuestionSchema = z.strictObject({
+  id: openQuestionId.describe("O1, O2, ...: its number in the brief, never reused."),
+  text: z.string().min(1).max(LIMITS.text).describe("The question that is still open."),
+  reason: oneOf(OPEN_REASONS).describe("Why it is open: unclear, postponed, waiting-on-someone or decided-later."),
+  owner: name.optional().describe("Who must answer it, a person or a role."),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a day as YYYY-MM-DD").optional().describe("By when it is to be answered."),
+  assumption: z.string().min(1).max(LIMITS.text).optional().describe("The guess the file uses until it is answered. A guess, never a fact."),
+  topic: slug.optional().describe("The brief topic it came from."),
+});
+
+/** One line of the coverage map: where in the file a requirement or an open question is built, or why it cannot be. */
+export const CoverageSchema = z.strictObject({
+  ref: z.string().regex(/^[RO][1-9][0-9]{0,2}$/, "R1 or O1: a requirement or an open question of this brief").describe("The requirement (R1) or open question (O1) this line covers."),
+  results: z.array(z.string().regex(COVERAGE_PATH, "a place in the file such as workspaces[0].metrics[2]").max(LIMITS.coveragePath)).min(1).max(LIMITS.coverageResults).optional().describe("Where in the file it is built: places such as workspaces[0].metrics[2]. Each must exist."),
+  gap: z.string().min(1).max(LIMITS.text).optional().describe("Instead of results: what the format cannot express yet, and why. Named, never hidden."),
+});
+
+/** The brief as the file carries it: version 1, numbered requirements, numbered open questions and the coverage map. Ignored by the Runner. */
+export const BriefSchema = z.strictObject({
+  version: z.literal(1).describe("The version of this block; 1."),
+  requirements: z.array(RequirementSchema).max(LIMITS.requirements).optional().describe("The numbered requirements the person confirmed."),
+  openQuestions: z.array(OpenQuestionSchema).max(LIMITS.openQuestions).optional().describe("The numbered open questions, each with the guess used meanwhile."),
+  coverage: z.array(CoverageSchema).max(LIMITS.coverage).optional().describe("The coverage map: every requirement has a line with results or a named gap; an open question has one naming its assumption."),
+});
+
 /** The whole file: `showcase.json`. */
 export const ShowcaseFileSchema = z.strictObject({
   format: z.literal(SHOWCASE_FORMAT).describe("Always ziffr.showcase/1."),
   meta: MetaSchema.optional().describe("Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it."),
+  brief: BriefSchema.optional().describe("The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered."),
   mode: z.literal("showcase").optional().describe("Only showcase (made-up people and numbers) exists for now."),
   organisation: z.strictObject({ name: name.describe("The made-up Organisation's name.") }).describe("The one Organisation whose Workspaces the file makes."),
   themes: z.array(ThemeSchema).max(LIMITS.themes).optional().describe("Looks that Workspaces may use."),

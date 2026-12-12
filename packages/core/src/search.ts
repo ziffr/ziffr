@@ -7,7 +7,7 @@
 // Metric names may be sealed (spec 0028, step 2): this searches the visible list in the app, after the core has opened
 // the names, never in the database, so it works the same sealed or plain.
 import { assertScope, type Actor, type KeyActor } from "./actor";
-import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
+import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds, visibleToPrograms } from "./access";
 import { yearStartOf } from "./fiscal-year";
 import { periodLabel, periodStart, type Span, type YearStart } from "./periods";
 import { nameScore, parseSearchQuery, recordTerms, type SearchQuery } from "./search-query";
@@ -190,7 +190,8 @@ export async function findMetrics(actor: Actor | KeyActor, query: unknown): Prom
   const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
   const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
   if (!q.all.length) return [];
-  const visible = await visibleMetricIds(ws, actor.personId, metrics);
+  // A key is a program, served as outside the members: a closed calculated Metric is not even listed to it.
+  const visible = actor.key ? await visibleToPrograms(ws, actor.personId, metrics) : await visibleMetricIds(ws, actor.personId, metrics);
   // A key sees what its creator sees (the same personId as above); tagSight reads nothing else of the actor.
   // If keys ever get limits narrower than their creator's sight, they must be applied here, where the key becomes a plain Actor.
   const { namesByMetric } = await tagSight({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });

@@ -2,6 +2,8 @@
 
 Ziffr is only useful if its numbers are right. So every calculation on values is held to an independent reference, not to a few examples (spec 0022, "Verification is the first requirement"). The [Calculation Catalogue](../reference/calculations.md) lists each calculation with its rule, its code, its reference and its tests. This guide says how the parts fit together, what to do when a test fails or a mutant survives, and how to add a case or a calculation.
 
+For what is checked each night beyond the references, and what is not, see [How we know the numbers are right](how-we-know-the-numbers-are-right.md).
+
 ## The parts
 
 - **The references** in `packages/core/src/test/reference/` work a result out a second way, as plainly as possible. They share nothing with the code they check except types:

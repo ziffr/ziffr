@@ -65,6 +65,9 @@ describe("Pick a question", () => {
     expect(host.querySelector("aside")!.textContent).not.toMatch(/Use it when|What it is/);
     // Greyed ones carry one line of reason beside the title, and are not buttons that open anything.
     expect(corr.querySelector("button")!.getAttribute("aria-expanded")).toBeNull();
+    // The technical name sits in small type under the question, and one link at the top says how Ziffr judges numbers.
+    expect(corr.querySelector("button")!.textContent).toContain("Correlation");
+    expect(host.querySelector('aside a[href$="#how-ziffr-judges-your-numbers"]')).not.toBeNull();
   });
 
   it("opens a title in place: what it is, Use it when / Don't use it when and its fields, one at a time, and closes it again", async () => {
@@ -131,7 +134,7 @@ describe("Pick a question", () => {
 
   it("shows the Takeaway of a result with Save as widget where the Method has a widget, and says so where it has none", async () => {
     await mount([fact(1, "Revenue", { hasTarget: true })]);
-    const takeaway = { kind: "answer", method: "Holt", sentence: "At this pace Revenue reaches 150 € in March: about 7 in 10.", refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: "This carries the past forward; it is not a promise.", figures: [], numbers: [] } as Takeaway;
+    const takeaway = { kind: "answer", method: "Holt", sentence: "At this pace Revenue reaches 150 € in March: about 7 in 10.", refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: "This carries the past forward; it is not a promise.", figures: [], numbers: [], state: null, sureness: null } as Takeaway;
     answer = { ok: true, entry: "reach-target", takeaway, recipe: null, widget: { template: "forecast", metricIds: [1], showTarget: true } };
     await act(async () => { card("Will Revenue reach its Target?").querySelector("button")!.click(); });
     await act(async () => { host.querySelector("form")!.requestSubmit(); });
@@ -150,7 +153,7 @@ describe("Pick a question", () => {
 
   it("says a result has no widget yet, and offers the Analysis Recipe file where the Method can be one", async () => {
     await mount([fact(1, "Revenue"), fact(2, "Visits")]);
-    const takeaway = { kind: "refusal", method: "Rank", sentence: null, refusal: "Not enough months yet: 4 of 6 needed.", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] } as Takeaway;
+    const takeaway = { kind: "refusal", method: "Rank", sentence: null, refusal: "Not enough months yet: 4 of 6 needed.", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null } as Takeaway;
     answer = { ok: true, entry: "rank", takeaway, recipe: { format: "ziffr.analysis/2", name: "x", slots: [{ label: "A" }], steps: [], outputs: [] }, widget: null };
     await act(async () => { card("Do Revenue and Visits rise").querySelector("button")!.click(); });
     await act(async () => { host.querySelector("form")!.requestSubmit(); });
@@ -163,7 +166,7 @@ describe("Pick a question", () => {
 });
 
 describe("the results under the canvas", () => {
-  const takeaway = (sentence: string) => ({ kind: "answer", method: "Rank", sentence, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] }) as Takeaway;
+  const takeaway = (sentence: string) => ({ kind: "answer", method: "Rank", sentence, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null }) as Takeaway;
   const runOne = async (name: string, sentence: string) => {
     answer = { ok: true, entry: "rank", takeaway: takeaway(sentence), recipe: null, widget: null };
     // A title already open stays open: choosing it again would close it.

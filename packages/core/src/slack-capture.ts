@@ -17,7 +17,7 @@ import { listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
 import { callSlack } from "./slack-api";
 import type { SlackBot } from "./slack-connection";
-import { slackSenderOf } from "./slack-people";
+import { senderWorkspaceOf, slackSenderOf } from "./slack-people";
 import { slackIdentityOf } from "./slack-identity";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -61,7 +61,10 @@ export async function takeUnaskedSlack(
 ): Promise<SlackCaptureOutcome | null> {
   const { user, channel, text, quiet } = input;
   if (bot.workspaceId === DEMO_WORKSPACE_ID) return null;
-  const actor = await slackSenderOf(bot.workspaceId, bot.teamId, user);
+  const ws = await senderWorkspaceOf(bot, user);
+  if (!ws) return null;
+  bot = { ...bot, workspaceId: ws };
+  const actor = await slackSenderOf(ws, bot.teamId, user);
   if (!actor || !(await quickAddOf(actor.workspaceId))) return null;
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
@@ -100,7 +103,10 @@ export async function pressedSlackCapture(
   // Only in a direct message, whose ids begin with D: never answered into a channel or group.
   const press = channel.startsWith("D") ? readCapturePress(data) : null;
   if (!press || bot.workspaceId === DEMO_WORKSPACE_ID) return "ignored";
-  const actor: Actor | null = await slackSenderOf(bot.workspaceId, bot.teamId, user);
+  const ws = await senderWorkspaceOf(bot, user);
+  if (!ws) return "wrong_user";
+  bot = { ...bot, workspaceId: ws };
+  const actor: Actor | null = await slackSenderOf(ws, bot.teamId, user);
   if (!actor) return "wrong_user";
   const destination = `${bot.teamId}:${user}`;
   const notice = async (outcome: SlackCaptureOutcome, text: string) => {

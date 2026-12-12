@@ -6,10 +6,11 @@
 // Rules held here: no number without enough data (a refusal carries no number, no strength and no range); a result with
 // a caution is never "strong"; a Method's numbers are written through the Workspace's Number Style; the same footer once;
 // nothing says what caused what.
-import { basisText } from "../basis";
+import { basisText, readSeries } from "../basis";
 import type { ResultChart } from "../result-chart";
 import { chartUnit, pairCharts } from "../result-charts";
-import { chanceCount } from "../effective-count";
+import { chanceCountOf } from "../effective-count";
+import { seasonTakenOut } from "../season-adjust";
 import { pearson, type Correlation, type Ranked } from "../correlation";
 import { formatNumber } from "../format";
 import type { NumberStyle } from "../number-style";
@@ -17,7 +18,8 @@ import type { Span, YearStart } from "../periods";
 import { checkSuitability, type Finding, type Verdict } from "../suitability";
 import type { Metric, Point } from "../types";
 import { latestCommon, wideColumns, withWork } from "../work-bound";
-import { strengthOf, type StrengthWord } from "./strength";
+import { combine, linkJudgement, type Judgement, type ResultState, type Sureness } from "./judging";
+import { CHANCE_BY_TRIES, strengthOf, type StrengthWord } from "./strength";
 import { say, type CaseKey, type Language, type SayContext, type Slots } from "./wording";
 
 /** How Takeaways are written: the Workspace's Number Style, the language and the Fiscal Year start. */
@@ -36,7 +38,7 @@ export type Takeaway = {
   sentence: string | null;
   refusal: string | null;
   strength: StrengthWord | null;
-  /** The strength as a person reads it: "strong", "moderate", "weak" or "can't tell from chance". */
+  /** The strength as a person reads it: "strong", "moderate", "weak" or "can't tell from these numbers". */
   strengthText: string | null;
   /** The range the Method gives ("likely between"); a correlation gives none. */
   range: { lo: number; hi: number; text: string } | null;
@@ -57,6 +59,10 @@ export type Takeaway = {
   numbers: NumberRow[];
   /** The picture of the result, drawn from the very numbers the sentence is written from (result-chart.ts); only where the context asked for it and the Method has one. */
   chart?: ResultChart;
+  /** Spec 0109: what the check found (found, nothing stands out, too early to tell); null on a refusal and on a Method that makes no claim (a forecast, a what-if, a description). */
+  state: ResultState | null;
+  /** Spec 0109: how sure, 1 "Not very sure" to 3 "Quite sure"; null exactly where `state` is. */
+  sureness: Sureness | null;
 };
 
 /** A Drivers result as one Takeaway, with one Takeaway for each Metric compared. */
@@ -89,8 +95,11 @@ function findingText(f: Finding, ctx: TakeawayContext, pairs: number, strength: 
   return say(f.case, f.slots, { ...ctxOf(ctx), result });
 }
 
+/** The `state` and `sureness` fields of a judgement, to spread into a Takeaway. */
+export const stamp = (j: Judgement | null): Pick<Takeaway, "state" | "sureness"> => ({ state: j?.state ?? null, sureness: j?.sureness ?? null });
+
 /** A Takeaway with nothing in it, for a Method to fill in: a refusal until it says otherwise. */
-export const emptyTakeaway = (method: string): Takeaway => ({ kind: "refusal", method, sentence: null, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] });
+export const emptyTakeaway = (method: string): Takeaway => ({ kind: "refusal", method, sentence: null, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null });
 const empty = emptyTakeaway;
 
 /** The start of an answer: nothing said yet, nothing refused. */
@@ -108,6 +117,32 @@ export function refusalTakeaway(method: string, lines: string[]): Takeaway {
 export function wideRefusal(method: string, columns: { name: string; values: readonly (number | null)[] }[], ctx: TakeawayContext): Takeaway | null {
   const wide = wideColumns(columns.map((c) => c.name), columns.map((c) => c.values));
   return wide.length > 0 ? refusalTakeaway(method, wide.map((f) => sayIn(f.case, f.slots, ctx))) : null;
+}
+
+/** `wideRefusal` of named series of points, read as they are given (before any season is taken out of them). */
+export function wideSeriesRefusal(method: string, series: { name: string; points: Point[] }[], ctx: TakeawayContext): Takeaway | null {
+  return wideRefusal(method, series.map((s) => ({ name: s.name, values: readSeries(s.points).map((p) => p.value) })), ctx);
+}
+
+/** The yearly pattern and trend taken out of the series (season-adjust.ts, issue 2496), or a refusal in words where nothing is left of one of them
+ * (a line that is exactly its trend and pattern) or the values are too wide to work out: never the raw values in their place. `gone` is null where
+ * the series have no yearly pattern to take out. */
+export function seasonStep(method: string, series: Point[][], span: Span, ctx: TakeawayContext): { refusal: Takeaway } | { refusal: null; gone: { series: Point[][]; removed: number } | null } {
+  const gone = seasonTakenOut(series, span);
+  if (gone?.problem) return { refusal: refusalTakeaway(method, [sayIn(gone.problem === "nothing-left" ? "refuse-season-empty" : "refuse-season-wide", {}, ctx)]) };
+  return { refusal: null, gone };
+}
+
+/** Two series ready for a correlation-type Method: a refusal in words where a value is too wide to work out exactly (read as given, before
+ * anything is taken out of it), else the series with their yearly pattern and trend taken out where both have one (season-adjust.ts,
+ * issue 2496), and how many numbers that took. */
+export function seasonAdjusted(method: string, a: { name: string; points: Point[] }, b: { name: string; points: Point[] }, span: Span, ctx: TakeawayContext): { refusal: Takeaway } | { refusal: null; ua: Point[]; ub: Point[]; lost: number } {
+  const refusal = wideSeriesRefusal(method, [a, b], ctx);
+  if (refusal) return { refusal };
+  const step = seasonStep(method, [a.points, b.points], span, ctx);
+  if (step.refusal) return step;
+  const { gone } = step;
+  return { refusal: null, ua: gone ? gone.series[0] : a.points, ub: gone ? gone.series[1] : b.points, lost: gone?.removed ?? 0 };
 }
 
 /** The Takeaway `f` works out under the work budget of work-bound.ts, or a refusal in words, with the Method's name, when the budget is spent first. */
@@ -142,7 +177,15 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   const method = say("numbers-method-pearson", {}, ctxOf(ctx));
   if (!c.ok) return refusalTakeaway(method, [c.reason]);
   const point = (side: "x" | "y") => c.pairs.map((p) => ({ period: p.period, value: p[side] }));
-  const [xs, ys] = [point("x"), point("y")];
+  const [xs0, ys0] = [point("x"), point("y")];
+  // Where both Metrics have a yearly pattern, what is left of each once it and the trend are taken out is compared (season-adjust.ts, issue 2496).
+  const step = seasonStep(method, [xs0, ys0], c.period, ctx);
+  if (step.refusal) return step.refusal;
+  const { gone } = step;
+  // Something is left of both once the season is taken out (seasonStep refuses otherwise), so there is an r of what is left.
+  const adjR = gone ? pearson(gone.series[0], gone.series[1])! : null;
+  const [xs, ys] = gone ? gone.series : [xs0, ys0];
+  const [r, lost] = gone ? [adjR!.r, gone.removed] : [c.r, 0];
   const verdict = checkSuitability("correlation", {
     series: [{ name: a.name, points: xs }, { name: b.name, points: ys }],
     span: c.period,
@@ -158,16 +201,16 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   // Monthly Metrics follow their own past, so n pairs are worth fewer independent ones (effective-count.ts): the chance rule is judged on
   // that count, over as many delays as the Heads-ups allow for and up to a third of the pairs (a year of months and more where there are
   // more months). The sentence and the basis still say the real number of periods.
-  const nEff = chanceCount(c.pairs.map((p) => p.x), c.pairs.map((p) => p.y));
+  const nEff = chanceCountOf(xs, ys, lost);
   const lines = verdictLines(verdict, ctx, c.n, (r, left) => strengthOf(r, left * (nEff / c.n)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   const capped = lines.cautions.length > 0;
-  const strength = strengthOf(c.r, nEff, capped);
+  const strength = strengthOf(r, nEff, capped);
   // Where allowing for it changed the word, it says so, and the numbers hold the count.
-  const allowed = strength !== strengthOf(c.r, c.n, capped);
+  const allowed = strength !== strengthOf(r, c.n, capped) || lost > 0;
   const [n, style] = [c.n, ctx.style];
-  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
-  const key: CaseKey = strength === "cant-tell" ? "corr-cant-tell" : c.r < 0 ? "corr-opposite" : "corr-together";
+  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
+  const key: CaseKey = strength === "cant-tell" ? "corr-cant-tell" : r < 0 ? "corr-opposite" : "corr-together";
   const strengthText = word(strength, ctx);
   const text = (k: CaseKey) => say(k, {}, ctxOf(ctx));
   const periods = c.pairs.map((p) => p.period);
@@ -177,18 +220,19 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
     sentence: say(key, { a: a.name, b: b.name, n, span: c.period, strength: strengthText }, ctxOf(ctx)),
     strength,
     strengthText,
-    basis: basisLine(c, ctx),
+    ...stamp(linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[0], caution: capped })),
+    basis: lost > 0 ? say("basis-over", { basis: say("basis-adjusted", {}, ctxOf(ctx)), n, span: c.period }, ctxOf(ctx)) : basisLine(c, ctx),
     cautions: lines.cautions,
-    notes: allowed ? [...lines.notes, say("note-effective", { a: a.name, b: b.name, n, eff: formatNumber(nEff, 1, style), span: c.period }, ctxOf(ctx))] : lines.notes,
+    notes: allowed ? [...lines.notes, say(lost > 0 ? "note-season" : "note-effective", { a: a.name, b: b.name, n, eff: formatNumber(nEff, 1, style), span: c.period }, ctxOf(ctx))] : lines.notes,
     footer: opts.footer === false ? null : footerText(ctx),
     figures: [{ label: text("numbers-pairs"), value: n, text: formatNumber(n, 0, style) }],
     numbers: [
       { label: text("numbers-method"), text: method },
-      { label: text("numbers-r"), text: formatNumber(c.r, 2, style) },
+      { label: text("numbers-r"), text: formatNumber(r, 2, style) },
       { label: text("numbers-pairs"), text: formatNumber(n, 0, style) },
       ...(allowed ? [{ label: say("numbers-effective", { span: c.period }, ctxOf(ctx)), text: formatNumber(nEff, 1, style) }] : []),
       { label: text("numbers-periods"), text: `${periods[0]} – ${periods[periods.length - 1]}` },
-      { label: text("numbers-basis"), text: basisText(c.basis) },
+      { label: text("numbers-basis"), text: lost > 0 ? say("basis-adjusted", {}, ctxOf(ctx)) : basisText(c.basis) },
       { label: text("numbers-strength"), text: strengthText },
     ],
     // The two Metrics over time and against each other, the very pairs the correlation was worked out on.
@@ -198,17 +242,18 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
 
 /** The answer of a Method that compares periods in pairs: the sentence, the strength, what it was compared on over how many
  * pairs, the lines of the suitability checks and the footer once. The caller adds its own `numbers` for Show the numbers. */
-export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; allowed?: { a: string; b: string; eff: number; span: Span } }): Takeaway {
+export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; judged: Judgement; allowed?: { a: string; b: string; eff: number; span: Span; /** The yearly pattern and trend were taken out first (season-adjust.ts). */ season?: boolean } }): Takeaway {
   return {
     ...emptyTakeaway(method),
     kind: "answer",
     sentence: o.sentence,
     strength: o.strength,
     strengthText: word(o.strength, ctx),
+    ...stamp(o.judged),
     basis: o.basis,
     cautions: o.lines.cautions,
     // Where allowing for Metrics that follow their own past changed the word, it says so (the same note as the plain correlation's).
-    notes: o.allowed ? [...o.lines.notes, say("note-effective", { a: o.allowed.a, b: o.allowed.b, n: o.n, eff: formatNumber(o.allowed.eff, 1, ctx.style), span: o.allowed.span }, ctxOf(ctx))] : o.lines.notes,
+    notes: o.allowed ? [...o.lines.notes, say(o.allowed.season ? "note-season" : "note-effective", { a: o.allowed.a, b: o.allowed.b, n: o.n, eff: formatNumber(o.allowed.eff, 1, ctx.style), span: o.allowed.span }, ctxOf(ctx))] : o.lines.notes,
     footer: footerText(ctx),
     figures: [{ label: say("numbers-pairs", {}, ctxOf(ctx)), value: o.n, text: formatNumber(o.n, 0, ctx.style) }],
   };
@@ -239,6 +284,8 @@ export function driversTakeaway(target: Metric, ranked: Ranked[], ctx: TakeawayC
     sentence: named.length > 0 ? say("drivers-some", { ...base, names: listOf(named, ctx) }, ctxOf(ctx)) : say("drivers-none", base, ctxOf(ctx)),
     strength: top.takeaway.strength,
     strengthText: top.takeaway.strengthText,
+    // One judgement for the whole answer from its rows, strongest first (judging.ts, `combine`).
+    ...stamp(combine(rows.flatMap((r) => (r.takeaway.state === null || r.takeaway.sureness === null ? [] : [{ state: r.takeaway.state, sureness: r.takeaway.sureness }])))),
     basis: top.takeaway.basis,
     footer: footerText(ctx),
     // Where the ranking ran out of work (work-bound.ts) the answer is among the Metrics that were compared, which is said.

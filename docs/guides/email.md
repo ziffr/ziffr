@@ -147,6 +147,17 @@ const signature = createHmac("sha256", process.env.ZIFFR_INBOUND_SECRET).update(
 
 Check the forwarder sends the message as received: changing it would break the provider's `Authentication-Results`.
 
+## Say it instead of typing it
+
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed. Ziffr does not read voice recordings or sound clips attached to an email.
+
+1. Open a new email to your own Quick add address (see [Your channels](../user-guide/17-your-settings.md#send-a-value-by-email)), or reply to the Prompt you received.
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number in the body, for example "Flowers 450", and send.
+3. Do not attach a recording: Ziffr does not read it.
+4. Say the number as digits where you can, and read the text before you send it. Ziffr answers by email with what it recorded, so you see a mistake at once, with a link to the Metric where you can undo.
+
+More on what Ziffr can read: [Say it instead of typing it](../user-guide/10-metrics.md#say-it-instead-of-typing-it).
+
 ## Links in emails
 
 Every email Ziffr sends has an HTML part and a plain-text part. In the HTML part the link Ziffr added is a button, the stop link is a few words at the foot, and no whole address shows as text. A link in words a person wrote (a name, a comment, a message) shows where it leads, as its host and the start of its path, and never becomes a button. In the plain-text part every address Ziffr added stands whole on a line of its own, between angle brackets, so mail apps do not cut it in two; a person's words stay as written. Addresses go straight to your Ziffr (sign-in links to its sign-in service): nothing is shortened, redirected or counted. In code, every send goes through `composed` in `packages/core/src/mail.ts`. A button is never looked for in the words: pass it as `action` to `sendMail` and `brandedParts`, or make a Delivery whose last line is the link Ziffr appends (`Open: <address>`, see `appendedLink` in `mail-links.ts`). Names put into a line of Ziffr's own that says who sent a message go through `unlinked`.

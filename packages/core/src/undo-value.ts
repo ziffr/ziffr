@@ -11,6 +11,7 @@ import { refuseInDemo } from "./demo";
 import { openRows } from "./sealed-columns";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { rejudgeRestored } from "./workflow-engine";
+import { holdRestoredIfOutside } from "./range-hold";
 import { getMetrics } from "./workspace-data";
 
 /** Why a value cannot be undone, by the code the database answers. */
@@ -109,6 +110,8 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
   // The restored total of an addition may be one its sender must not be told (#1524).
   if (answer.rejudge && typeof restored?.submitter_id === "string") {
     // The value is undone whatever happens here. The period stays held as not approved and a Workflow run looks again.
+    // Before the Workflow looks: a restored value outside the range is held again, and an error here is not swallowed.
+    if (await holdRestoredIfOutside(ws, metric.id, period, restored.submitter_id)) return reads ? { metric: slug, period, empty: false, value: typeof restored.value === "number" ? restored.value : null } : { metric: slug, period };
     await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" }).catch((e) => console.error("Undo: the restored value could not be checked yet:", e));
   }
   if (!reads) return { metric: slug, period };

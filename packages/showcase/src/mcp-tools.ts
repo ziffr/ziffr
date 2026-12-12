@@ -4,7 +4,7 @@
 // are checked here, first. Apply, reset, teardown, links and words are never tools (spec 0101 decision 47).
 import { checkShowcaseText } from "./check.js";
 import { explain } from "./explain.js";
-import { mistakeLines } from "./mistake-lines.js";
+import { mistakeLines, warningLines } from "./mistake-lines.js";
 import { vocabulary } from "./vocabulary.js";
 
 /** The most text a tool accepts, in bytes: more than the file limit allows a file, so the check itself names that mistake. */
@@ -29,7 +29,7 @@ export function showcaseCheck(text: unknown): ToolAnswer {
   const problem = textProblem(text);
   if (problem) return wrong(problem);
   const result = checkShowcaseText(text as string);
-  return { text: result.ok ? "showcase.json is a valid Showcase File." : mistakeLines("showcase.json", result).join("\n"), isError: false };
+  return { text: result.ok ? ["showcase.json is a valid Showcase File.", ...warningLines("showcase.json", result)].join("\n") : mistakeLines("showcase.json", result).join("\n"), isError: false };
 }
 
 /** showcase_explain: what a clean file builds, in plain words; a file with mistakes gets the mistakes instead. */

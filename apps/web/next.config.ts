@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // `next start` runs from the checkout, which standalone output does not support.
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const, outputFileTracingRoot: path.join(__dirname, "../..") } : {}),
   // The core, the SDK and the MCP Server (served at /mcp) ship as TypeScript source inside the monorepo.
-  transpilePackages: ["@ziffr/core", "@ziffr/ee-release-lists", "@ziffr/design-tokens", "@ziffr/extensions", "@ziffr/mcp", "@ziffr/figures", "@ziffr/pack", "@ziffr/sdk"],
+  transpilePackages: ["@ziffr/core", "@ziffr/ee-peer-standing", "@ziffr/ee-release-lists", "@ziffr/design-tokens", "@ziffr/extensions", "@ziffr/mcp", "@ziffr/figures", "@ziffr/pack", "@ziffr/sdk", "@ziffr/showcase"],
   // No image optimizer: Ziffr does not use next/image, and /_next/image would run sharp on request (docs/security).
   images: { unoptimized: true },
   // The user guide's chapters and the glossary are read from the checkout when a page is asked for; a traced build takes them along.
@@ -71,6 +71,8 @@ const nextConfig: NextConfig = {
     config.module.rules.push({ include: /packages[\\/]pack[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
     // The MCP Server imports its own modules the way its published build needs (".js"), which webpack maps to the source.
     config.module.rules.push({ include: /packages[\\/]mcp[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
+    // The Showcase kit too: the Showcase read routes reach it through the core, and it names its own modules with ".js".
+    config.module.rules.push({ include: /packages[\\/]showcase[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
     if (!isServer) {
       // pptxgenjs imports "node:fs" etc. for its Node build; its package.json `browser` field
       // maps them to false, but webpack rejects the node: scheme before reading that field.
