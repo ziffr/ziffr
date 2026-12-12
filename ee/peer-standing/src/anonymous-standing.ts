@@ -77,7 +77,7 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
 }
 
 /** The number of companies as a range, never the exact count. */
-export function countBand(n: number): string {
+function countBand(n: number): string {
   return n < 10 ? "5 to 9" : n < 20 ? "10 to 19" : "20 or more";
 }
 

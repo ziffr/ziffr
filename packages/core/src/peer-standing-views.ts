@@ -175,10 +175,10 @@ export async function withdrawView(actor: Actor, viewId: unknown): Promise<{ cha
   return { changed: data === true };
 }
 
-/** A live view, loaded for one reader: which Workspace is the fund and who reads it. Holds ids, so it never leaves ee/peer-standing. */
 /** What a view shows, worked out once at its first read and kept (migration 20270710090000): rounded numbers only. Reading again never moves it, so a company cannot probe it by changing its own value; it moves only when the fund publishes anew (rate-limited). */
 export type Shown = { period: string; set: string; count: number; middle: number; q1: number; q3: number };
 
+/** A live view, loaded for one reader: ids included, so it never leaves ee/peer-standing. */
 export type LoadedView = { id: string; shown: Shown | null; fund: string; company: string; companyMetric: number; peers: number[]; minPeers: number; on: string | null; audience: "company" | "fund"; /** A current Owner of the fund, in whose context the peers are read. */ fundActor: Actor };
 
 /** The Owner of a fund now, preferring the person who published; null when it has none. */
