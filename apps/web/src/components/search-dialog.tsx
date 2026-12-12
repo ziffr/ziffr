@@ -49,7 +49,7 @@ function itemOf(r: SearchRow): Item {
   const group = KIND_GROUP[r.kind];
   switch (r.kind) {
     case "period": return { key, group, label: `${r.name}${r.hint ? ` (${r.hint})` : ""} · ${r.label}`, hint: "Value", archived: r.archived, href: r.href };
-    case "metric": return { key, group, label: `${r.name}${r.hint ? ` (${r.hint})` : ""}`, hint: r.tag ? `Tag: ${r.tag}` : "Metric", archived: r.archived, href: r.href };
+    case "metric": return { key, group, label: `${r.name}${r.hint ? ` (${r.hint})` : ""}`, hint: r.tag ? `Tag: ${r.tag}` : r.otherName ? `Other name: ${r.otherName}` : "Metric", archived: r.archived, href: r.href };
     case "tag": return { key, group, label: `Tag: ${r.name} (${r.metrics} ${r.metrics === 1 ? "Metric" : "Metrics"})`, hint: "Tag", href: r.href };
     case "record": return { key, group, label: `Record a value for ${r.name}`, href: r.href };
     case "person": return { key, group, label: r.you ? `${r.name} (you)` : r.name, hint: r.contact ? "Contact" : "Member", href: r.href };

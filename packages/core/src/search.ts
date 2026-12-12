@@ -14,6 +14,7 @@ import { nameScore, parseSearchQuery, recordTerms, type SearchQuery } from "./se
 import { db } from "./db";
 import { tagSight } from "./tag-sight";
 import { tagKey } from "./tag-names";
+import { otherNamesOfSeen } from "./submitted-names";
 import { peopleIn } from "./submissions";
 import { answerReadingOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
@@ -24,8 +25,9 @@ import { workspaceToday } from "./workspace-clock";
 /** One thing found. A `period` result is one Metric's value for one period: `period` is its first day, `label` its
  * name ("March 2026"); it leads to the Period Record. */
 export type SearchResult =
-  // `tag` is the Tag that matched, when the Metric was found by one of its Tags and not by its name.
-  | { kind: "metric"; slug: string; name: string; archived: boolean; hint?: string; tag?: string }
+  // `tag` is the Tag that matched, when the Metric was found by one of its Tags and not by its name; `otherName` the
+  // Other Name (GLOSSARY: Other Name) that matched, when it was found by that.
+  | { kind: "metric"; slug: string; name: string; archived: boolean; hint?: string; tag?: string; otherName?: string }
   // A Tag the person sees (through a Metric they may see) that the words name; `metrics` counts those Metrics.
   | { kind: "tag"; name: string; metrics: number }
   | { kind: "period"; slug: string; name: string; archived: boolean; period: string; label: string; hint?: string }
@@ -74,6 +76,7 @@ export async function search(actor: Actor, query: unknown): Promise<SearchResult
   const sight = await tagSight(actor);
   const [workflows, people, groups, records] = await Promise.all([workflowResults(actor, visible, q.all), peopleResults(actor, q.all), groupResults(actor, q.all), recordResults(actor, metrics, visible, q.all)]);
   const seen = metrics.filter((m) => visible.has(m.id));
+  const otherNames = await otherNamesOfSeen(ws, visible);
   // Same-named Metrics among those the person sees (never one they may not) get a note that tells them apart. A Guest
   // sees no other people, so their notes name the period and unit only.
   const owners = actor.role === "guest" ? [] : await peopleIn(ws);
@@ -82,7 +85,7 @@ export async function search(actor: Actor, query: unknown): Promise<SearchResult
   const withNote = (r: SearchResult): SearchResult => ((r.kind === "metric" || r.kind === "period") && noteFor.has(r.slug) ? { ...r, hint: noteFor.get(r.slug) } : r);
   return [
     ...tagResults(sight.tags, q.all),
-    ...resultsFor(seen, q, yearStart, today, sight.namesByMetric).map(withNote),
+    ...resultsFor(seen, q, yearStart, today, sight.namesByMetric, otherNames).map(withNote),
     ...ranked(dashboards, q.all).map((d) => ({ kind: "dashboard" as const, id: d.id, name: d.name })),
     ...ranked(decks, q.all).map((d) => ({ kind: "deck" as const, id: d.id, name: d.name })),
     ...workflows, ...people, ...groups, ...records,
@@ -135,7 +138,7 @@ async function recordResults(actor: Actor, metrics: readonly Metric[], visible: 
 }
 
 /** The Metric and "Metric + period" results among Metrics the person sees. Not past: a period that has not begun. */
-function resultsFor(visible: readonly Metric[], q: SearchQuery, yearStart: YearStart, today: string, tagNames: ReadonlyMap<number, readonly string[]> = new Map()): SearchResult[] {
+function resultsFor(visible: readonly Metric[], q: SearchQuery, yearStart: YearStart, today: string, tagNames: ReadonlyMap<number, readonly string[]> = new Map(), otherNames: ReadonlyMap<number, readonly string[]> = new Map()): SearchResult[] {
   const byName = q.name.length ? matching(visible, q.name) : [];
   const periodResults: SearchResult[] = [];
   for (const m of byName) {
@@ -161,7 +164,28 @@ function resultsFor(visible: readonly Metric[], q: SearchQuery, yearStart: YearS
     seen.add(m.slug);
     plain.push({ kind: "metric", slug: m.slug, name: m.name, archived: Boolean(m.archived_at), tag });
   }
+  // After the Tags: Metrics whose Other Names fit the words. `visible` holds only Metrics the person sees (their names
+  // come open from getMetrics), so a hidden Metric's Other Name answers like a word nobody uses.
+  for (const { m, otherName } of matchingByOtherName(visible, q.all, otherNames)) {
+    if (seen.has(m.slug)) continue;
+    seen.add(m.slug);
+    plain.push({ kind: "metric", slug: m.slug, name: m.name, archived: Boolean(m.archived_at), otherName });
+  }
   return [...periodResults.slice(0, MAX_PERIOD_RESULTS), ...plain.slice(0, MAX_BY_KIND)];
+}
+
+/** The Metrics one of whose Other Names fits the words, each with its best-fitting Other Name, those in use before Archived Metrics. */
+function matchingByOtherName(metrics: readonly Metric[], terms: readonly string[], otherNames: ReadonlyMap<number, readonly string[]>): { m: Metric; otherName: string }[] {
+  const scored: { m: Metric; otherName: string; score: number }[] = [];
+  for (const m of metrics) {
+    let best: { otherName: string; score: number } | null = null;
+    for (const otherName of otherNames.get(m.id) ?? []) {
+      const score = nameScore(otherName, terms);
+      if (score !== null && (!best || score < best.score)) best = { otherName, score };
+    }
+    if (best) scored.push({ m, ...best });
+  }
+  return scored.sort((a, b) => Number(Boolean(a.m.archived_at)) - Number(Boolean(b.m.archived_at)) || a.score - b.score || a.m.name.localeCompare(b.m.name)).map(({ m, otherName }) => ({ m, otherName }));
 }
 
 /** The Metrics one of whose Tags fits the words, each with its best-fitting Tag, those in use before Archived Metrics. */
@@ -180,10 +204,10 @@ function matchingByTag(metrics: readonly Metric[], terms: readonly string[], tag
 
 /** What a program gets from `find`: a Metric, or Metric + period (`period` its first day); the slug and period are
  * what get_metric and the Period Record take. */
-export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" };
+export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" | "other_name" };
 
 /** The Metrics and Metric + period a key's creator may see that fit the words, period results first, then Metrics found
- * by a Tag (`matched_by: "tag"`). */
+ * by a Tag (`matched_by: "tag"`), then by an Other Name (`matched_by: "other_name"`). */
 export async function findMetrics(actor: Actor | KeyActor, query: unknown): Promise<Found[]> {
   assertScope(actor, "metrics:read");
   const ws = actor.workspaceId;
@@ -195,7 +219,8 @@ export async function findMetrics(actor: Actor | KeyActor, query: unknown): Prom
   // A key sees what its creator sees (the same personId as above); tagSight reads nothing else of the actor.
   // If keys ever get limits narrower than their creator's sight, they must be applied here, where the key becomes a plain Actor.
   const { namesByMetric } = await tagSight({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
-  return resultsFor(metrics.filter((m) => visible.has(m.id)), q, yearStart, today, namesByMetric).flatMap((r): Found[] =>
+  const otherNames = await otherNamesOfSeen(ws, visible);
+  return resultsFor(metrics.filter((m) => visible.has(m.id)), q, yearStart, today, namesByMetric, otherNames).flatMap((r): Found[] =>
     r.kind === "period" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: r.period, period_label: r.label }]
-      : r.kind === "metric" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: null, period_label: null, ...(r.tag ? { matched_by: "tag" as const } : {}) }] : []);
+      : r.kind === "metric" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: null, period_label: null, ...(r.tag ? { matched_by: "tag" as const } : r.otherName ? { matched_by: "other_name" as const } : {}) }] : []);
 }

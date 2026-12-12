@@ -1882,6 +1882,7 @@ Finds Metrics by name, and "Metric + period" when the words include a period ("c
 | `items[].archived` | boolean | yes | An Archived Metric: kept with its values, asked for nothing. |
 | `items[].period` | string or null | yes | The period's first day, YYYY-MM-DD, when the words named a period of this Metric; null for the Metric alone. Pass it as `from` and `to` to /metrics/{slug}/observations. |
 | `items[].period_label` | string or null | yes | The period's name, such as "March 2026"; null for the Metric alone. |
+| `items[].matched_by` | `"tag"`, `"other_name"` | no | Present when the words fit one of the Metric's Tags or Other Names and not its name. |
 
 **Errors**
 
