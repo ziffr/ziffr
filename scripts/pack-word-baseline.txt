@@ -1,0 +1,104 @@
+apps/web/src/app/analyze/results.tsx	{done.recipe && <p>The Analysis Recipe is this Method with its Slots left open. An Owner or Admin can add it to the Workspace from the Playground, and export it in a Pack under Settings.</p>}
+apps/web/src/app/api/v1/openapi.ts	description: "For a Usage Key only (spec 0031), made by an Installation Admin on the Installation Settings page: not an Access Key, and the job secret does not open it. One object per UTC day that has figures, oldest first, at most 400 days, the newest not later than yesterday: whole numbers of Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name or id, a person, a value or an address. Figures that split by kind or Source, and Packs, are left out where fewer than 3 Workspaces are behind them, and named in `withheld`. One Workspace may be left out of every figure by the Installation's settings. A Usage Key may call it 60 times an hour.",
+apps/web/src/app/dashboards/start-screen.tsx	<Words icon={<Package />} title="Install a Pack">Ready-made Metrics, Dashboards and Workflows for your kind of work.</Words>
+apps/web/src/app/installation/usage.tsx	{withheld.length > 0 && <p className="max-w-[62ch] text-xs text-muted-foreground">With fewer than 3 Workspaces, nothing is split by kind, Source or Pack; only totals are shown.</p>}
+apps/web/src/app/metrics/new/from-pack/page.tsx	title="Metrics from a Pack"
+apps/web/src/app/metrics/new/from-pack/page.tsx	trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>New metric</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>From a Pack</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>}
+apps/web/src/app/metrics/new/from-pack/page.tsx	{!packs.length && <p className="text-sm text-muted-foreground">No Pack with Metrics is added yet. Add one on the Packs page, then pick from it here.</p>}
+apps/web/src/app/settings/library/page.tsx	<h2 id="library-more" className="mb-1 text-base font-medium">Themes and Packs</h2>
+apps/web/src/app/settings/library/page.tsx	<p className="text-sm text-muted-foreground">Colors and fonts are on the <Link href="/themes" className="underline underline-offset-2 hover:text-foreground">Themes</Link> page. Ready-made designs, recipes and templates come in <PhoneAwareLink plain href="/settings/packs" className="underline underline-offset-2 hover:text-foreground">Packs</PhoneAwareLink>.</p>
+apps/web/src/app/settings/packs/after-set-up.tsx	{card?.finish === "someone" && <p className="text-muted-foreground">Someone else started setting this Pack up here. They can finish it.</p>}
+apps/web/src/app/settings/packs/describe-numbers.tsx	<p className="text-xs text-muted-foreground">Whoever gets the Pack sees this before installing, and nobody is asked for a number another system sends.</p>
+apps/web/src/app/settings/packs/describe-set-up.tsx	<Words field="line" label="In one sentence, what does this Pack do for them?" max={L.line} value={setUp.line} example="A weekly sales meeting, prepared for you." problems={problems}
+apps/web/src/app/settings/packs/describe-set-up.tsx	<p className="text-xs text-muted-foreground">Whoever gets your Pack answers a few questions, one on each screen, before anything is made. Write as you would ask a colleague. All of it is optional: where you write nothing, Ziffr uses its own words. Anyone who gets the file reads what you write, so leave out names and email addresses. A Pack with any of this needs a newer Ziffr.</p>
+apps/web/src/app/settings/packs/describe.tsx	<span>Put this guide into the Pack<span className="block text-xs text-muted-foreground">Ticked by itself when you write in a field. Without it, the Pack has no guide.</span></span>
+apps/web/src/app/settings/packs/draft-about.tsx	<p className="text-xs text-muted-foreground">It says what others may do with your Pack.</p>
+apps/web/src/app/settings/packs/draft-preview.tsx	<p className="text-muted-foreground">Drawn with Sample Data. Nothing here installs or publishes your Pack.</p>
+apps/web/src/app/settings/packs/draft-questions.tsx	<p className="text-muted-foreground">Walk through what whoever gets your Pack sees, with made-up people. It shows what is saved. Nothing is made or sent.</p>
+apps/web/src/app/settings/packs/draft-questions.tsx	<p>This Pack has no roles, such as who approves a number, and no lists, such as your shops. You add them in the file: download it, change it and upload it again. <a href={ADD_A_ROLE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Add a role<span className="sr-only"> (opens in a new tab)</span></a></p>
+apps/web/src/app/settings/packs/draft-questions.tsx	<p>Whoever sets your Pack up answers these, so that it fits their own team.</p>
+apps/web/src/app/settings/packs/draft-upload.tsx	if (file.size > PACK_LIMITS.bytes) return void toast.error("The file was not read", { description: "A Pack Draft holds at most 1 MiB." });
+apps/web/src/app/settings/packs/drafts/[id]/frame.tsx	<ListPage title="Pack Draft" trail={<PacksTrail page="Pack Draft" />}>
+apps/web/src/app/settings/packs/drafts/[id]/page.tsx	<p className="text-sm">Whoever installs your Pack gets what is listed here. Removing something changes only the draft, never your Workspace.</p>
+apps/web/src/app/settings/packs/drafts/[id]/page.tsx	<summary className="cursor-pointer py-3 text-sm font-medium">Add more to the Pack</summary>
+apps/web/src/app/settings/packs/drafts/[id]/publish/page.tsx	<Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Packs to download the file</Link>
+apps/web/src/app/settings/packs/drafts/[id]/publish/page.tsx	<p className="text-muted-foreground">The Marketplace gets the Pack’s file. The file holds the author’s name and every text in the Pack. The Marketplace also gets the address of this Ziffr and your browser’s network address. It gets no value. Ziffr sets the version number and holds no Marketplace password.</p>
+apps/web/src/app/settings/packs/drafts/[id]/publish/page.tsx	<p>The Marketplace lists your Pack as by <strong>{draft.preview?.manifest.author.name ?? "the author you name"}</strong>. It gets no value.</p>
+apps/web/src/app/settings/packs/drafts/[id]/publish/send/send-pack.tsx	<Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Packs to download the file</Link>
+apps/web/src/app/settings/packs/drafts/[id]/publish/send/send-pack.tsx	<p>This Ziffr is reached over plain http, so it cannot hand a Pack to the Marketplace. Download the draft’s file from My Packs and upload it on the Marketplace.</p>
+apps/web/src/app/settings/packs/export.tsx	<Button className={TEXT_BUTTON} disabled={pending} onClick={make}><FileDown aria-hidden /> Download Pack</Button>
+apps/web/src/app/settings/packs/export.tsx	<Button variant="outline" onClick={() => { setDescribing(false); setOpen(true); }}><PackagePlus aria-hidden /> Export as Pack…</Button>
+apps/web/src/app/settings/packs/export.tsx	<h2 id="export-pack" className="text-sm font-medium">Export as Pack</h2>
+apps/web/src/app/settings/packs/export.tsx	<p className="mb-2 text-sm text-muted-foreground">Make a Pack of things in this Workspace to share or publish. It holds their descriptions and layouts, never a value or a person.</p>
+apps/web/src/app/settings/packs/find.tsx	<Input type="search" aria-label="Search Packs" placeholder="Search Packs" value={choice.q} maxLength={100} onChange={(e) => ask({ ...choice, q: e.target.value }, TYPING_PAUSE_MS)} className="h-11 pl-9 md:h-9" />
+apps/web/src/app/settings/packs/find.tsx	<p className="text-base font-medium">No Pack matches</p>
+apps/web/src/app/settings/packs/find.tsx	const firstFifty = <p className="text-sm text-muted-foreground">Showing the first 50 Packs the Marketplace found. Narrow the search or choose a filter to see others.</p>;
+apps/web/src/app/settings/packs/find.tsx	{!newest.length && <p role="status" className="text-sm text-muted-foreground">The Marketplace lists no free Pack yet.</p>}
+apps/web/src/app/settings/packs/import-file.tsx	<input ref={input} type="file" accept="application/json,.json" aria-label="Pack file" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
+apps/web/src/app/settings/packs/import-file.tsx	<p className="font-medium">This file is not a Pack Ziffr can install:</p>
+apps/web/src/app/settings/packs/included.tsx	<h2 id="included-packs" className="text-sm font-medium">Ziffr&rsquo;s own Packs</h2>
+apps/web/src/app/settings/packs/included.tsx	? <a href={packSetUpPath(p.id)} className={PHONE_LINK_BUTTON}>Use this pack<span className="sr-only">: {p.name}</span></a>
+apps/web/src/app/settings/packs/logo-field.tsx	<p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Packs page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
+apps/web/src/app/settings/packs/logo-field.tsx	if (f.size > 128_000) { toast.error("Logo too big", { description: "A Pack's logo is at most 128 KB." }); return; }
+apps/web/src/app/settings/packs/made-for.tsx	<p className="text-muted-foreground">Whoever installs your Pack reads this as your statement. Changing what is in the Pack, its guide or its set-up clears the tick.</p>
+apps/web/src/app/settings/packs/manage.tsx	<DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Pack, such as Metrics or dashboards, changes.</DialogDescription>
+apps/web/src/app/settings/packs/manage.tsx	<div><p className="font-medium">Kept, no longer from the Pack</p>{leaving.keep.length ? <ul className="list-disc pl-5">{leaving.keep.map((k, i) => <li key={i}>{k.name} <span className="text-muted-foreground">({KIND[k.kind]}, {k.why === "changed" ? "changed here" : "in use"})</span></li>)}</ul> : <p className="text-muted-foreground">Nothing.</p>}</div>
+apps/web/src/app/settings/packs/marketplace-pack.tsx	return (view) => panel.open({ title: "Pack", description: "Drawn with Sample Data. Nothing is added until you press the button.", wide: true, content: <MarketplacePackView key={++openings} {...view} /> });
+apps/web/src/app/settings/packs/my-packs.tsx	<Link href="/settings/packs/new" className={buttonVariants({ className: "h-11" })}>Create a Pack</Link>
+apps/web/src/app/settings/packs/my-packs.tsx	<section aria-label="My Packs">
+apps/web/src/app/settings/packs/my-packs.tsx	{!left.length ? <p className="text-sm text-muted-foreground">No Pack Draft yet.</p> : (
+apps/web/src/app/settings/packs/new/page.tsx	<ListPage title="Create a Pack" sub="Pick what is in it. Only you see the draft." trail={<PacksTrail href="/settings/packs?view=mine" page="Create a Pack" />}>
+apps/web/src/app/settings/packs/pack-logo.tsx	<p className="mt-2 text-xs text-muted-foreground">Themes you did not change take the new logo. A Theme you changed keeps its own logo, a logo you set yourself is never replaced, and where you removed the Pack&rsquo;s logo it stays removed.</p>
+apps/web/src/app/settings/packs/page.tsx	<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Packs</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
+apps/web/src/app/settings/packs/page.tsx	<ListPage title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work."
+apps/web/src/app/settings/packs/publish-words.ts	case "held": return { title: "Held for a person: not listed yet", text: "Nothing more to do now. The Marketplace mailed you what you can change. You can close this tab; My Packs shows when this changes.", button: false };
+apps/web/src/app/settings/packs/publish-words.ts	case "published": return { title: "Published", text: "Your Pack is live on the Marketplace. You can close this tab and the Marketplace window.", button: false };
+apps/web/src/app/settings/packs/publish-words.ts	case "waiting-for-signer": return { title: "Confirmed: waiting to be listed", text: "Nothing more to do. The Marketplace signs it and then lists it. You can close this tab; My Packs shows when it is live.", button: false };
+apps/web/src/app/settings/packs/screen.tsx	<ul aria-label="Installed Packs to look at" className="space-y-2">
+apps/web/src/app/settings/packs/screen.tsx	{demo && <p className="text-sm text-muted-foreground">The demo installs no Packs: the Workspace is shared by everyone looking at it.</p>}
+apps/web/src/app/settings/packs/screen.tsx	{guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Packs.</p>
+apps/web/src/app/settings/packs/screen.tsx	{manages && <TabsTrigger value="find" className={TAB}>Find a Pack</TabsTrigger>}
+apps/web/src/app/settings/packs/setup-positions.tsx	<h5 className="text-xs font-medium">Shares the Pack proposes</h5>
+apps/web/src/app/settings/packs/trail.tsx	<BreadcrumbItem><BreadcrumbLink render={<Link href={href} />}>Packs</BreadcrumbLink></BreadcrumbItem>
+apps/web/src/app/settings/packs/try-it.tsx	<DialogDescription className="sr-only">The set-up as whoever gets this Pack sees it, with made-up people. Nothing is saved, made or sent.</DialogDescription>
+apps/web/src/app/settings/packs/try-it.tsx	<ScreenHeading title="There are no questions to try">This Pack has no dashboard, deck or Workflow, so nothing is asked: whoever gets it adds it to their Workspace.</ScreenHeading>
+apps/web/src/app/settings/packs/whats-in.tsx	<Label htmlFor="pack-name">Name of your Pack</Label>
+apps/web/src/app/settings/packs/whats-in.tsx	<Link className="inline-flex min-h-11 items-center underline" href="/settings/packs?view=mine">Back to Packs</Link>
+apps/web/src/app/settings/packs/whats-in.tsx	<p className="text-sm text-muted-foreground">One thing is enough. The Metrics a dashboard, deck or widget shows come along. A Pack holds no values and no people.</p>
+apps/web/src/app/settings/packs/whats-in.tsx	<p><span className="font-medium">In the Pack:</span> {taken.added.length ? taken.added.join(", ") : "nothing new"}</p>
+apps/web/src/app/settings/workspace/forms.tsx	description="Your Workspace Profile: what kind of business this is, so Ziffr can suggest the Metrics and Packs such teams use. Teams within the workspace are Groups, on Members and Groups."
+apps/web/src/app/setup/about-you.tsx	<Row id="about-function" label="What do you do here?" hint="So we can suggest Packs and who is asked for what. Only you and this Workspace's Owners and Admins see it.">
+apps/web/src/app/themes/screen.tsx	if (from && !(await confirm({ title: `Make ${current.name} the team default?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Pack ${from.pack}. The team default Theme also dresses your emails, forms, View Link pages and Slack messages.`, confirmLabel: "Make team default" }))) return;
+apps/web/src/app/use-pack/[ref]/[task]/page.tsx	export const metadata: Metadata = { title: "Your Pack" };
+apps/web/src/app/use-pack/[ref]/page.tsx	export const metadata: Metadata = { title: "Use this pack" };
+apps/web/src/app/use-pack/ask-owner.tsx	<p className="text-sm text-muted-foreground">Only an Owner or Admin of this Workspace can set up a Pack.</p>
+apps/web/src/app/use-pack/done.tsx	{result.templates.length === 0 && <p className="text-muted-foreground">This Pack has no ready template for it.</p>}
+apps/web/src/app/use-pack/holder-task.tsx	<ScreenHeading title="Nothing to change">Nothing of this Pack here has an Approver you may change.</ScreenHeading>
+apps/web/src/app/use-pack/holder-task.tsx	const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Packs</a>;
+apps/web/src/app/use-pack/next-steps.tsx	<p className="text-sm text-muted-foreground">These steps come from the Pack&rsquo;s author.</p>
+apps/web/src/app/use-pack/numbers-task.tsx	<ScreenHeading title="Nothing to set">This Pack asks no number you may change here.</ScreenHeading>
+apps/web/src/app/use-pack/numbers-task.tsx	const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Packs</a>;
+apps/web/src/app/use-pack/preview.tsx	{!step.setsUp && !blocked && <p className={NOTE}>There is nothing to set up: this Pack is in your Workspace.</p>}
+apps/web/src/app/use-pack/preview.tsx	{typeof exit === "string" ? <a href={exit} className={EXIT}>All packs</a> : <Button type="button" variant="link" size="text" onClick={exit} className={EXIT}>Close</Button>}
+apps/web/src/app/use-pack/providers-task.tsx	const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Packs</a>;
+apps/web/src/app/use-pack/task.tsx	<a href={PACKS_PAGE} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:h-9 sm:w-auto")}>Back to Packs</a>
+apps/web/src/app/use-pack/task.tsx	const ways = <a href={PACKS_PAGE} className={cn(buttonVariants({ variant: "ghost" }), FRAME_TAP)}>All packs</a>;
+apps/web/src/app/use-pack/unread.tsx	<a href={PACKS_PAGE} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Go to the Packs page</a>
+apps/web/src/app/use-pack/unread.tsx	<h1 className="text-[length:var(--text-2xl)] leading-tight">This Pack cannot be opened</h1>
+apps/web/src/components/new-dashboard-dialog.tsx	{ way: "pack", title: "From a Pack…", sub: "Ready-made, with its numbers" },
+apps/web/src/components/new-dashboard-packs.tsx	<Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline" })}><Package aria-hidden /> All Packs</Link>
+apps/web/src/components/new-dashboard-packs.tsx	<RadioGroup name="pack" aria-label="Packs with a dashboard" value={picked} onValueChange={(v) => onPick(v as string)}>
+apps/web/src/components/new-dashboard-packs.tsx	<ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Packs with a dashboard">
+apps/web/src/components/pack-guide-help.tsx	<h3 className="font-semibold">Guides from your Packs</h3>
+apps/web/src/components/pack-guide-help.tsx	<section aria-label="Guides from your Packs" className="rounded-[var(--radius-control)] border border-input p-3 [overflow-wrap:anywhere]">
+apps/web/src/components/pack-guide-help.tsx	return (installId) => panel.open({ title: "Help", description: "What an installed Pack says of itself.", widthToggle: true, content: <PackGuidePage key={installId} installId={installId} /> });
+apps/web/src/components/pack-guide-help.tsx	{state && "guide" in state && !state.guide && <p className="text-muted-foreground">There is nothing to read about this Pack, or you do not see it.</p>}
+apps/web/src/components/pack-guide.tsx	<section aria-label="Pack Guide" className="rounded-[var(--radius-control)] border border-input text-sm [overflow-wrap:anywhere]">
+apps/web/src/components/preview.tsx	export function PackWidgetPreview({ template, viewer, numberStyle, width, pack }: { template: Pick<WidgetTemplate, "view" | "body" | "slots" | "w" | "h">; viewer: string; numberStyle: NumberStyle; width: number; pack: ReturnType<typeof packSample> }) {
+apps/web/src/components/slide-preview.tsx	export function SlidesPreview({ deck, pack, viewer, numberStyle, most = 3 }: { deck: Pick<DeckTemplate, "slots" | "body">; pack: ReturnType<typeof packSample>; viewer: string; numberStyle: NumberStyle; most?: number }) {
+apps/web/src/components/theme-picker.tsx	if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? std?.name ?? "this Theme"}?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Pack ${from.pack}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this Theme", destructive: false }))) return;
+apps/web/src/lib/metric-match.ts	export function groupSuggestions<A, B, C>(query: string, own: readonly Candidate<A>[], catalog: readonly Candidate<B>[], packs: readonly Candidate<C>[]) {
+apps/web/src/lib/settings-links.ts	...(member ? [{ href: "/settings/packs", label: "Packs" }] : []),
+apps/web/src/lib/settings-links.ts	...(packs ? [{ href: "/settings/packs", label: "Packs" }] : []),
+apps/web/src/lib/settings-links.ts	{ label: "Design and content", links: [{ href: "/themes", label: "Themes" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }])] },
+apps/web/src/lib/widget-template-groups.ts	packs: names.map((pack) => ({ pack, title: `From the Pack “${pack}”`, items: templates.filter((t) => t.pack === pack) })),

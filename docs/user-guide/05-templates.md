@@ -1,5 +1,5 @@
 <!-- part: Understanding Ziffr -->
-<!-- covers: packages/core/src/templates.ts, packages/core/src/packs.ts, packages/core/src/pack.ts, packages/core/src/workflow-templates.ts, packages/core/src/dashboard-templates.ts, packages/core/src/deck-templates.ts, packages/core/src/widget-templates.ts, packages/core/src/standard-themes.ts; terms: Pack, Slot, Placeholder, Recipe, Theme -->
+<!-- covers: packages/core/src/templates.ts, packages/core/src/packs.ts, packages/core/src/pack.ts, packages/core/src/workflow-templates.ts, packages/core/src/dashboard-templates.ts, packages/core/src/deck-templates.ts, packages/core/src/widget-templates.ts, packages/core/src/standard-themes.ts; terms: Starter Kit, Slot, Placeholder, Recipe, Theme -->
 # Templates: starting points
 
 You rarely have to start from an empty page in Ziffr. Several kinds of starting points help you describe Metrics, draw them and build dashboards. All of them are copied when you use them: changing the starting point later does not change what you already made.

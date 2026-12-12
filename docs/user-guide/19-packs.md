@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/settings/packs/** -->
-<!-- covers: packages/core/src/pack*.ts; terms: Pack, Slot, Placeholder -->
+<!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Packs
 
 A **Pack** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes. It holds no code. Open **Packs** in the sidebar's **Workspace** group, between **Connectors** and **Settings**; on a phone it is in the Workspace part of **More**. The page shows the path Workspace > Packs. Owners and Admins have it there, and Members while [My Packs](#my-packs) is switched on. Other Members, and anyone looking at the demo, open it under **Workspace → Settings → Packs**. Guests have no way to it.

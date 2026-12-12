@@ -1,6 +1,6 @@
 <!-- part: Understanding Ziffr -->
 <!-- screens: apps/web/src/app/first-steps/**, apps/web/src/app/setup/**, apps/web/src/components/privacy-statement.tsx, apps/web/src/components/setup-line.tsx, apps/web/src/components/setup-panel.tsx, apps/web/src/components/home-screen-hint.tsx, apps/web/src/app/page.tsx, apps/web/src/app/home-parts/**, apps/web/src/lib/demo-tour-steps.ts -->
-<!-- covers: packages/core/src/workspace-profile.ts, packages/core/src/pack-start.ts; terms: Workspace, Pack -->
+<!-- covers: packages/core/src/workspace-profile.ts, packages/core/src/pack-start.ts; terms: Workspace, Starter Kit -->
 # Getting started
 
 This chapter takes you from nothing to a team that sees its numbers each month. First Steps, which opens when you start a Workspace, walks you through the beginning one question at a time; the routine then runs by itself.

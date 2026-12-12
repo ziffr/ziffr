@@ -19,7 +19,7 @@ How a Metric is calculated, in words; screens call it **How it is calculated**: 
 _Avoid_: Methodology, counting rules, business logic
 
 **Other Name**:
-Another word a Metric is known by, such as "kcal" or "Kalorien" for a Metric named "Calories"; screens call them **Other names**. A Metric has at most 10, each at most 60 characters, in any language and script. They are part of the Metric Description: its owner and Editors change them, each change is a Version, they are sealed with the Workspace Key, a Workspace Export carries them, and they are given to nobody who may not see the Metric, and never on a View Link or in a Snapshot. A Workspace's own Other Names never go out in a Pack either: only the words a Pack's author wrote for an entry travel in it, public like the entry's description. A Metric made from that entry takes them like a person would add them, except a word another Metric of the Workspace already answers to, which is left out and said so, never taken over. An Other Name is shared by everyone who sees the Metric; it renames nothing and does not stand in the Metric's address.
+Another word a Metric is known by, such as "kcal" or "Kalorien" for a Metric named "Calories"; screens call them **Other names**. A Metric has at most 10, each at most 60 characters, in any language and script. They are part of the Metric Description: its owner and Editors change them, each change is a Version, they are sealed with the Workspace Key, a Workspace Export carries them, and they are given to nobody who may not see the Metric, and never on a View Link or in a Snapshot. A Workspace's own Other Names never go out in a Starter Kit either: only the words a Starter Kit's author wrote for an entry travel in it, public like the entry's description. A Metric made from that entry takes them like a person would add them, except a word another Metric of the Workspace already answers to, which is left out and said so, never taken over. An Other Name is shared by everyone who sees the Metric; it renames nothing and does not stand in the Metric's address.
 _Avoid_: Alias, synonym, nickname, abbreviation, keyword
 
 **Value Note**:
@@ -35,7 +35,7 @@ The year a workspace reports in, starting in the month it sets (January unless s
 _Avoid_: Financial year, business year
 
 **Derived Metric**:
-A metric computed by a formula from other metrics. It never receives observations directly. Its inputs share one period, its own or a shorter one (spec 0108): over a shorter one each input is first combined into the Derived Metric's period by its own Aggregation (which is then not none), a period counts once at least half of its input periods have values, a period not yet over has no value, a week counts in the month holding most of its days, and `prev` and `change` are refused; inputs counted by a longer period are refused; a formula Ziffr cannot read whole is refused. It is made from a Pack, in the new-Metric flow ("Calculated from other Metrics") or by a program, only from Metrics its maker owns or edits, since it shows their values to whoever it is shared with; while its owner may not share one of them, it shows no values. A formula may reach one period back: `prev({x})` is the input's value in the period before, `change({x})` this period's value minus that one. Such a Derived Metric is shown by its own period only. It may also read an input's target: `target({x})` is x's Target Series value for the period, else the number of its Target Range where that holds one number (one bound, or two equal ones), else nothing, and only where x has a value in the period too. A changed target changes the results at once, past periods included; a Snapshot keeps what it showed. From an Offered Metric whose Offer allows it, a Derived Metric of the target may use it as an input (spec 0104); its values are then the target's own, kept per period, and it is shown to the target's members only unless every Offer behind it has Beyond members. It is never offered on and has no Alert.
+A metric computed by a formula from other metrics. It never receives observations directly. Its inputs share one period, its own or a shorter one (spec 0108): over a shorter one each input is first combined into the Derived Metric's period by its own Aggregation (which is then not none), a period counts once at least half of its input periods have values, a period not yet over has no value, a week counts in the month holding most of its days, and `prev` and `change` are refused; inputs counted by a longer period are refused; a formula Ziffr cannot read whole is refused. It is made from a Starter Kit, in the new-Metric flow ("Calculated from other Metrics") or by a program, only from Metrics its maker owns or edits, since it shows their values to whoever it is shared with; while its owner may not share one of them, it shows no values. A formula may reach one period back: `prev({x})` is the input's value in the period before, `change({x})` this period's value minus that one. Such a Derived Metric is shown by its own period only. It may also read an input's target: `target({x})` is x's Target Series value for the period, else the number of its Target Range where that holds one number (one bound, or two equal ones), else nothing, and only where x has a value in the period too. A changed target changes the results at once, past periods included; a Snapshot keeps what it showed. From an Offered Metric whose Offer allows it, a Derived Metric of the target may use it as an input (spec 0104); its values are then the target's own, kept per period, and it is shown to the target's members only unless every Offer behind it has Beyond members. It is never offered on and has no Alert.
 _Avoid_: Calculated field, formula metric
 
 **Total**:
@@ -78,11 +78,11 @@ The Member responsible for a Metric's description and for accepting Corrections 
 _Avoid_: Admin, maintainer
 
 **Metric Catalog**:
-A library of predefined metric descriptions: the entries every Workspace has, and the Workspace's own part, from the Packs it installed. Picking one copies its description into a new metric of your own, with no link back to the catalog.
+A library of predefined metric descriptions: the entries every Workspace has, and the Workspace's own part, from the Starter Kits it installed. Picking one copies its description into a new metric of your own, with no link back to the catalog.
 _Avoid_: Template library, presets
 
 **Origin**:
-Where a Metric came from, as the Metrics list shows and filters it: the installed Pack whose Metric Catalog entry it was made from, or **made here** for every other Metric, among them duplicates, imports, Metrics a program made and those whose Pack was uninstalled. A person is told it only for Metrics they see and only when they see the installed Packs, so never a Guest or an Access Key. Not a Source, which is how values arrive, and not Comes From, which says where a Pack's numbers come from.
+Where a Metric came from, as the Metrics list shows and filters it: the installed Starter Kit whose Metric Catalog entry it was made from, or **made here** for every other Metric, among them duplicates, imports, Metrics a program made and those whose Starter Kit was uninstalled. A person is told it only for Metrics they see and only when they see the installed Starter Kits, so never a Guest or an Access Key. Not a Source, which is how values arrive, and not Comes From, which says where a Starter Kit's numbers come from.
 _Avoid_: Provenance, source (for this)
 
 **Tag**:
@@ -178,7 +178,7 @@ A scheduled message asking a submitter for a metric's value for the current peri
 _Avoid_: Reminder, nudge
 
 **Combined Prompt**:
-One message that carries several Prompts to one person, with one form for all of them. Each value still answers its own Prompt. One run of asking (the Workspace's run, running Workflows by hand, Ask for missing values or one Set up from a Pack) puts what it asks one person by one way into one, new numbers and, in a reminder, those still missing. Its words are written when it is sent, from the numbers still open that the person is still asked for. One number is asked as an ordinary Prompt. Its link opens the **combined form**: one page, without sign-in, with a field for each number the message listed, for 30 days. That link is no Token: every number is still checked against its own. On Slack the message also has **Enter all**, a window with a number and a note for each (up to 40). The owner says "one request"; screens may say "your numbers". A text reply answers it with one line for each number ("1: 45").
+One message that carries several Prompts to one person, with one form for all of them. Each value still answers its own Prompt. One run of asking (the Workspace's run, running Workflows by hand, Ask for missing values or one Set up from a Starter Kit) puts what it asks one person by one way into one, new numbers and, in a reminder, those still missing. Its words are written when it is sent, from the numbers still open that the person is still asked for. One number is asked as an ordinary Prompt. Its link opens the **combined form**: one page, without sign-in, with a field for each number the message listed, for 30 days. That link is no Token: every number is still checked against its own. On Slack the message also has **Enter all**, a window with a number and a note for each (up to 40). The owner says "one request"; screens may say "your numbers". A text reply answers it with one line for each number ("1: 45").
 _Avoid_: Digest, batch, bundle, summary
 
 **Workflow**:
@@ -186,7 +186,7 @@ A named, reusable path a metric's value takes each period: ask the submitter, re
 _Avoid_: Process, pipeline, flow
 
 **Asking Schedule**:
-When a Workflow runs by itself: the time of day (a whole hour) and the days (every day, weekdays, chosen weekdays, every n-th day from a starting day, or a day of the month), in the Workspace's time zone. Without one, a Workflow runs with the Workspace's daily run. It decides only when Ziffr asks, reminds and escalates: a Due Date never moves with it, and a step that falls on a day the Workflow does not run goes out on the next run day. A run asks for the last period that ended, so a schedule sparser than a Metric's period skips the periods in between. Not the **Schedule** (what one person has to do), not a Metric's Period, and not carried by Workflow Templates or Packs.
+When a Workflow runs by itself: the time of day (a whole hour) and the days (every day, weekdays, chosen weekdays, every n-th day from a starting day, or a day of the month), in the Workspace's time zone. Without one, a Workflow runs with the Workspace's daily run. It decides only when Ziffr asks, reminds and escalates: a Due Date never moves with it, and a step that falls on a day the Workflow does not run goes out on the next run day. A run asks for the last period that ended, so a schedule sparser than a Metric's period skips the periods in between. Not the **Schedule** (what one person has to do), not a Metric's Period, and not carried by Workflow Templates or Starter Kits.
 _Avoid_: Cron, recurrence, frequency, timer
 
 **Checklist Item**:
@@ -303,7 +303,7 @@ A panel that walks from a start value through signed steps to an end value, eith
 _Avoid_: Waterfall, walk, cascade
 
 **Widget Template**:
-A starting point for a new widget or Finding: a view, its settings and, when the team saved it, its words and annotations, with the metrics left open as Slots. Ziffr ships built-in templates; anyone can save a widget as a team template, which only its creator edits. A Pack may bring some, which are offered under the Pack's name wherever a widget is added; as a file it is `ziffr.widget-template/1`. If none is chosen, the default template is used.
+A starting point for a new widget or Finding: a view, its settings and, when the team saved it, its words and annotations, with the metrics left open as Slots. Ziffr ships built-in templates; anyone can save a widget as a team template, which only its creator edits. A Starter Kit may bring some, which are offered under the Starter Kit's name wherever a widget is added; as a file it is `ziffr.widget-template/1`. If none is chosen, the default template is used.
 _Avoid_: Preset, widget type, blueprint
 
 **Dashboard Template**:
@@ -331,7 +331,7 @@ One metric drawn with a view and its settings, such as time window, target band 
 _Avoid_: Tile, card, panel, chart
 
 **Note Widget**:
-A widget that holds a person's own words instead of drawing a Metric, to explain the numbers beside it: an optional heading and plain text with line breaks and simple lists, plain or highlighted as a callout. A dashboard's owner and Editors write it on the dashboard; whoever sees the dashboard reads it, also in a Snapshot (as it was kept) and through a View Link. It reads no Metric, takes no number by itself, and is never markup or a link. Templates and Packs keep none. It belongs to its place on a canvas; a Value Note belongs to one period's value of a Metric and is another thing, so "note" never stands alone where either could be meant.
+A widget that holds a person's own words instead of drawing a Metric, to explain the numbers beside it: an optional heading and plain text with line breaks and simple lists, plain or highlighted as a callout. A dashboard's owner and Editors write it on the dashboard; whoever sees the dashboard reads it, also in a Snapshot (as it was kept) and through a View Link. It reads no Metric, takes no number by itself, and is never markup or a link. Templates and Starter Kits keep none. It belongs to its place on a canvas; a Value Note belongs to one period's value of a Metric and is another thing, so "note" never stands alone where either could be meant.
 _Avoid_: Text widget, text box (a box of words on a slide), comment, annotation, sticky note, Value Note (for this)
 
 **Free Layout**:
@@ -347,7 +347,7 @@ A Widget Template, Dashboard Template, saved widget or metric drawn small before
 _Avoid_: Thumbnail, mock-up
 
 **Sample Data**:
-Made-up metrics and values that a template's Preview draws, because a template has no metrics of its own; in a Pack's Preview, its Dashboard Templates are drawn under the Pack's own Metric names. The same for everyone and never a workspace's data.
+Made-up metrics and values that a template's Preview draws, because a template has no metrics of its own; in a Starter Kit's Preview, its Dashboard Templates are drawn under the Starter Kit's own Metric names. The same for everyone and never a workspace's data.
 _Avoid_: Dummy data, fake data, demo data
 
 **Dashboard**:
@@ -407,7 +407,7 @@ The list in the side panel opened by **Pick a question** on the Analysis Canvas,
 _Avoid_: Wizard, analysis chooser
 
 **Extension**:
-A Method, or later a mark that draws one kind of View Design, written by someone other than Ziffr as a folder of a fixed shape under `extensions/<author>/<name>`: a manifest, one pure file that Ziffr reads in full, a second implementation worked out another way, hand-worked cases, its entry for the Calculation Catalogue, its Takeaway wording and a LICENSE of its own. It is never loaded at run time. It is submitted as a pull request, read, checked and shipped inside a Ziffr release, and the registry lists the Extensions built into that release. Ziffr's own `quantile` and `topShare` are built in the same shape. It is not a Pack, which holds no code.
+A Method, or later a mark that draws one kind of View Design, written by someone other than Ziffr as a folder of a fixed shape under `extensions/<author>/<name>`: a manifest, one pure file that Ziffr reads in full, a second implementation worked out another way, hand-worked cases, its entry for the Calculation Catalogue, its Takeaway wording and a LICENSE of its own. It is never loaded at run time. It is submitted as a pull request, read, checked and shipped inside a Ziffr release, and the registry lists the Extensions built into that release. Ziffr's own `quantile` and `topShare` are built in the same shape. It is not a Starter Kit, which holds no code.
 _Avoid_: Plugin, add-on, integration, script, module
 
 **Extension Kit**:
@@ -492,7 +492,7 @@ Where things stand on every slide of a deck Ziffr makes: **band** (a headline ba
 _Avoid_: Layout, master, slide template, deck theme
 
 **Slide Element**:
-A part of a drawn slide of the old editor that named what it showed: words, a box, a figure, a column chart, a gap table, a metric table, definitions, a numbered list, a logo place or cover art. Ziffr no longer draws it; it is still read in stored decks, Deck Templates and Packs, for its words and the Metrics it names.
+A part of a drawn slide of the old editor that named what it showed: words, a box, a figure, a column chart, a gap table, a metric table, definitions, a numbered list, a logo place or cover art. Ziffr no longer draws it; it is still read in stored decks, Deck Templates and Starter Kits, for its words and the Metrics it names.
 _Avoid_: Block, component, shape (for this)
 
 **Snapshot Part**:
@@ -500,7 +500,7 @@ One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Sn
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
-A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures (its default, in whose place a Font Set may be picked), how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
+A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures (its default, in whose place a Font Set may be picked), how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Starter Kit may use the Starter Kit's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
 _Avoid_: Master, skin, style, brand kit, palette
 
 **Design Token**:
@@ -508,7 +508,7 @@ One named value of how Ziffr itself looks (a colour, a font, a size, a corner ra
 _Avoid_: Token (alone), style variable, theme variable
 
 **Font Set**:
-A named choice of fonts for headlines, text and figures, picked apart from the colours of a Theme, in a field labelled **Fonts**. Ziffr ships a fixed list: IBM Plex, Libre Franklin, Inter, Editorial, Office, Classic, Survey and Front page. A dashboard or a deck may have one of its own (whoever may change its Theme picks it) and the team a default one (Owners and Admins). The fonts drawn are the first of: the dashboard's or deck's own, the team default, the Theme's. The team default is picked on the Themes screen and also dresses emails and the form link, in headlines and text. A dashboard or a deck is drawn in them on screen, when presented and in print; a deck's downloads follow too, except that a made deck's PowerPoint or Keynote file uses Arial and Georgia, so there a Font Set changes only serif or sans. A View Link shows the fonts picked now (a frozen one those of its making); neither pick is sent along, nor to whoever may only view a deck. A deck's Versions keep its own pick, as a dashboard's do. A Snapshot keeps the name of the dashboard's own pick, as it keeps the Theme; without one it follows the team default of the day it is read. A saved Dashboard or Deck Template and a Workspace Export keep the pick; a Pack does not.
+A named choice of fonts for headlines, text and figures, picked apart from the colours of a Theme, in a field labelled **Fonts**. Ziffr ships a fixed list: IBM Plex, Libre Franklin, Inter, Editorial, Office, Classic, Survey and Front page. A dashboard or a deck may have one of its own (whoever may change its Theme picks it) and the team a default one (Owners and Admins). The fonts drawn are the first of: the dashboard's or deck's own, the team default, the Theme's. The team default is picked on the Themes screen and also dresses emails and the form link, in headlines and text. A dashboard or a deck is drawn in them on screen, when presented and in print; a deck's downloads follow too, except that a made deck's PowerPoint or Keynote file uses Arial and Georgia, so there a Font Set changes only serif or sans. A View Link shows the fonts picked now (a frozen one those of its making); neither pick is sent along, nor to whoever may only view a deck. A deck's Versions keep its own pick, as a dashboard's do. A Snapshot keeps the name of the dashboard's own pick, as it keeps the Theme; without one it follows the team default of the day it is read. A saved Dashboard or Deck Template and a Workspace Export keep the pick; a Starter Kit does not.
 _Avoid_: Font pairing, typography, typeface, font theme
 
 **Personal Data Download**:
@@ -558,7 +558,7 @@ A setting of a Workspace, switched on by an Owner of it and **off by default** e
 _Avoid_: Open Workspace, allow sharing
 
 **Trial Workspace**:
-A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. While it runs it has Release Lists with few Recipients (a Trial Limit); once it has ended they send nothing. At its end it is subscribed to (a Plan, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days; an Installation may instead keep it as an ordinary Workspace under the limits of an Organisation without a paid plan. In an Organisation that Ziffr Cloud says has a paid plan, no Workspace is a Trial Workspace: the trials it holds become ordinary Workspaces, all kept, and a new one is ordinary. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Pack or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
+A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. While it runs it has Release Lists with few Recipients (a Trial Limit); once it has ended they send nothing. At its end it is subscribed to (a Plan, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days; an Installation may instead keep it as an ordinary Workspace under the limits of an Organisation without a paid plan. In an Organisation that Ziffr Cloud says has a paid plan, no Workspace is a Trial Workspace: the trials it holds become ordinary Workspaces, all kept, and a new one is ordinary. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Starter Kit or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
 Screens may call its time the **Free trial**.
 _Avoid_: Sandbox, test workspace
 
@@ -567,7 +567,7 @@ One of the numbers that bound every Trial Workspace: people, invitation emails a
 _Avoid_: Plan limit, quota, entitlement
 
 **Practice Workspace**:
-A private Workspace an Installation Admin makes for themself to try Ziffr on made-up numbers (spec 0063). They are its Owner and its only real person; the others are Made-up People. Nothing reaches anyone but that person, or an address they entered themselves: messages to them arrive only by a way they switched on under Send to yourself, every other message stays in the Outbox, they may make View Links, Calendar Links and Webhooks, nobody can be invited or added as a Contact, and no Pack is published from it. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
+A private Workspace an Installation Admin makes for themself to try Ziffr on made-up numbers (spec 0063). They are its Owner and its only real person; the others are Made-up People. Nothing reaches anyone but that person, or an address they entered themselves: messages to them arrive only by a way they switched on under Send to yourself, every other message stays in the Outbox, they may make View Links, Calendar Links and Webhooks, nobody can be invited or added as a Contact, and no Starter Kit is published from it. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
 _Avoid_: Sandbox, test workspace, playground, demo copy
 
 **Made-up Person**:
@@ -575,7 +575,7 @@ A person of a Practice Workspace who does not exist: a member with a name, a Wor
 _Avoid_: Fake user, test user, dummy, bot
 
 **Workspace Export**:
-The file a Workspace's Owner downloads that holds the Workspace as the Owner may see it (its Metrics and their values, dashboards, decks, Workflows, Themes, Groups, Shares and people as invitations, but no secret, key or Connector link), so that another Installation can import it as a new Workspace (a Workspace made by an import is marked importing, and invisible to its Owner, until it is complete: a failed import deletes it with its key). It asks for a sign-in from the last 10 minutes, is made while it downloads and is never stored. What its format cannot carry is left out and said, never cut short. The people in it become invitations on hold, sent only when the new Owner presses Invite everyone. Its header says how the file is protected (`protection`): `none` today, so anyone who holds the file can read it, and the download page says to keep it private and delete it after the import. It is the file of a **Move**, never a backup. Not an Archived Metric, nor a Pack, which holds no values.
+The file a Workspace's Owner downloads that holds the Workspace as the Owner may see it (its Metrics and their values, dashboards, decks, Workflows, Themes, Groups, Shares and people as invitations, but no secret, key or Connector link), so that another Installation can import it as a new Workspace (a Workspace made by an import is marked importing, and invisible to its Owner, until it is complete: a failed import deletes it with its key). It asks for a sign-in from the last 10 minutes, is made while it downloads and is never stored. What its format cannot carry is left out and said, never cut short. The people in it become invitations on hold, sent only when the new Owner presses Invite everyone. Its header says how the file is protected (`protection`): `none` today, so anyone who holds the file can read it, and the download page says to keep it private and delete it after the import. It is the file of a **Move**, never a backup. Not an Archived Metric, nor a Starter Kit, which holds no values.
 _Avoid_: Backup, dump, archive
 
 **Organisation Export**:
@@ -587,7 +587,7 @@ Copying a Workspace, an Organisation or a person's own settings from one Install
 _Avoid_: Backup, restore, migration, sync, transfer, switch
 
 **Person Move**:
-The small file of what one person has that belongs to no Workspace: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Pack Drafts and which Workspaces and Roles they hold in a Move. Only that person downloads it, for themselves, signed in within the last 10 minutes, and only the same person reads it back, after signing in on the other Installation. It has no sign-in method, secret or address of a Personal Webhook. Not a Personal Data Download, which is for the person to keep, and not a Workspace Export.
+The small file of what one person has that belongs to no Workspace: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Starter Kit Drafts and which Workspaces and Roles they hold in a Move. Only that person downloads it, for themselves, signed in within the last 10 minutes, and only the same person reads it back, after signing in on the other Installation. It has no sign-in method, secret or address of a Personal Webhook. Not a Personal Data Download, which is for the person to keep, and not a Workspace Export.
 _Avoid_: Account move, account export, profile export
 
 **Workspace Deletion Request**:
@@ -603,7 +603,7 @@ The ZIP file of everything Ziffr keeps about some Metrics, which their Metric Ow
 _Avoid_: Backup, dump, archive, full export
 
 **First Steps**:
-The guided start of a new Workspace (spec 0067, 0093): four steps on one screen (your Workspace, your first number, which is a Metric or a ready-made set, sending its first value, who sends it from now on), ending with a first value the Owner sends in. It belongs to the Owners of the Workspace it made, at first the one who answered it: Admins, Members and Guests are never led to it. Not the section "First steps" of a Pack Guide.
+The guided start of a new Workspace (spec 0067, 0093): four steps on one screen (your Workspace, your first number, which is a Metric or a ready-made set, sending its first value, who sends it from now on), ending with a first value the Owner sends in. It belongs to the Owners of the Workspace it made, at first the one who answered it: Admins, Members and Guests are never led to it. Not the section "First steps" of a Starter Kit Guide.
 _Avoid_: Wizard, onboarding, tour
 
 **Setup Guide**:
@@ -611,7 +611,7 @@ The two steps a Member takes after joining a Workspace (About you, Ways in and o
 _Avoid_: Wizard, onboarding, tour, checklist
 
 **Business Function**:
-The part of a business a person works in, picked by that person from a fixed list (sales, marketing, finance, operations, customer support, people and HR, product and engineering, management, something else). Set per Workspace, optional, and seen only by the person and the Workspace's Owners and Admins. Ziffr uses it to suggest Packs and who is asked for what.
+The part of a business a person works in, picked by that person from a fixed list (sales, marketing, finance, operations, customer support, people and HR, product and engineering, management, something else). Set per Workspace, optional, and seen only by the person and the Workspace's Owners and Admins. Ziffr uses it to suggest Starter Kits and who is asked for what.
 _Avoid_: Department, team (that is a Group), role (that is a Workspace Role), job title
 
 **Screen Link**:
@@ -691,7 +691,7 @@ Everything Ziffr sells or gives, as Catalogue Entries, with one version number t
 _Avoid_: Price list, product list, plan list
 
 **Catalogue Entry**:
-One thing in the Catalogue: a code, a name, who it is for (a hosted Organisation, an Installation, or both), the Feature Access values it gives, optional Packs, and who sells it. A Plan is a Catalogue Entry that also sets the Workspace Limit.
+One thing in the Catalogue: a code, a name, who it is for (a hosted Organisation, an Installation, or both), the Feature Access values it gives, optional Starter Kits, and who sells it. A Plan is a Catalogue Entry that also sets the Workspace Limit.
 _Avoid_: Package, edition, bundle
 
 **License**:
@@ -774,16 +774,16 @@ _Avoid_: Subscriber, follower, guest, customer, reader
 The private service that runs hosted Ziffr's billing: Plans, prices, payments, invoices and the Marketplace. It sets Workspace Limits and Trial Limits through an API of its own, which can read a Workspace's count of Metrics and nothing of its data.
 _Avoid_: Billing service, SaaS, hosted edition
 
-**Pack**:
-A file of things to add to a Workspace, with no code: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes, with its name, version, author, license and optionally a logo. Installing one copies each thing into the Workspace, marked with the Pack and version; it makes no Metric until a person sets it up. New versions are offered, never applied by themselves, and uninstalling removes what nobody changed. Setting up from it keeps a record of what was made and who fills its Positions, which decides nothing and goes when the Pack is uninstalled. Ziffr's own Packs (the thirteen of the `packs` folder) come with each release and are installed from the Packs page by an Owner or Admin with no download and no Marketplace; they are recorded as installed from Ziffr's own Packs. While the Marketplace connection is on, they are not offered there: Packs come from the Marketplace or a file, and those installed from Ziffr's own Packs take their new versions from the Marketplace. It may say whom it is for (its Pack Audience), which ranks it in the Setup Guide. It may declare what its set-up shows and asks, in short plain text only: a line, what happens and what is needed, a question for each Position and Repeat, and numbers to be written as targets. It brings no screen, markup or code for it. Its author writes these when exporting it, as its set-up questions, and may try the set-up with made-up people, which writes nothing. **Use this pack** installs it where needed and sets it up one question at a time (the guided set-up), with nothing sent; **Add to my Workspace** installs a Pack with no Dashboard, Deck or Workflow Template; **Choose parts yourself** picks each part by hand.
-_Avoid_: Plugin, add-on, integration, app, bundle
+**Starter Kit**:
+A file of things to add to a Workspace, with no code (the file format, its extension `pack.json` and the package `@ziffr/pack` keep the name Pack; not a **Starter**, a ready-made request of the MCP Server): Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes, with its name, version, author, license and optionally a logo. Installing one copies each thing into the Workspace, marked with the Starter Kit and version; it makes no Metric until a person sets it up. New versions are offered, never applied by themselves, and uninstalling removes what nobody changed. Setting up from it keeps a record of what was made and who fills its Positions, which decides nothing and goes when the Starter Kit is uninstalled. Ziffr's own Starter Kits (the thirteen of the `packs` folder) come with each release and are installed from the Starter Kits page by an Owner or Admin with no download and no Marketplace; they are recorded as installed from Ziffr's own Starter Kits. While the Marketplace connection is on, they are not offered there: Starter Kits come from the Marketplace or a file, and those installed from Ziffr's own Starter Kits take their new versions from the Marketplace. It may say whom it is for (its Starter Kit Audience), which ranks it in the Setup Guide. It may declare what its set-up shows and asks, in short plain text only: a line, what happens and what is needed, a question for each Position and Repeat, and numbers to be written as targets. It brings no screen, markup or code for it. Its author writes these when exporting it, as its set-up questions, and may try the set-up with made-up people, which writes nothing. **Use this Starter Kit** installs it where needed and sets it up one question at a time (the guided set-up), with nothing sent; **Add to my Workspace** installs a Starter Kit with no Dashboard, Deck or Workflow Template; **Choose parts yourself** picks each part by hand.
+_Avoid_: Pack (in anything people read), template (for the whole), plugin, add-on, integration, app, bundle
 
-**Pack Audience**:
-The optional part of a Pack's manifest that says whom the Pack is for: industries, segments, Business Functions, employee bands, revenue bands and countries, each from Ziffr's fixed lists. Ziffr ranks Packs by it and never hides one for it; a filter a person chooses for a search narrows the list.
+**Starter Kit Audience**:
+The optional part of a Starter Kit's manifest that says whom the Starter Kit is for: industries, segments, Business Functions, employee bands, revenue bands and countries, each from Ziffr's fixed lists. Ziffr ranks Starter Kits by it and never hides one for it; a filter a person chooses for a search narrows the list.
 _Avoid_: Target group, persona, category
 
-**Pack Draft**:
-A Pack a person is making, kept in the Workspace until and after it is published: the Pack's file as it stands. It is that person's own: nobody else reads or changes it, an Owner included. Owners, Admins and Members may have drafts, Guests none, and no Access Key reaches one; each is at most 1 MiB, and a person has at most 20. It holds no value and no person, is deleted with its creator's account, with the Workspace and when its creator's membership of the Workspace ends (a change to Guest keeps it, hidden until they may have drafts again), is left out of a Workspace Export, and the demo keeps none. Listed under **My Packs** on the Packs page. A draft imported from a public file on GitHub keeps that file's address, and **Check GitHub for changes** reads it again only when its creator asks.
+**Starter Kit Draft**:
+A Starter Kit a person is making, kept in the Workspace until and after it is published: the Starter Kit's file as it stands. It is that person's own: nobody else reads or changes it, an Owner included. Owners, Admins and Members may have drafts, Guests none, and no Access Key reaches one; each is at most 1 MiB, and a person has at most 20. It holds no value and no person, is deleted with its creator's account, with the Workspace and when its creator's membership of the Workspace ends (a change to Guest keeps it, hidden until they may have drafts again), is left out of a Workspace Export, and the demo keeps none. Listed under **My Starter Kits** on the Starter Kits page. A draft imported from a public file on GitHub keeps that file's address, and **Check GitHub for changes** reads it again only when its creator asks.
 _Avoid_: Project, template pack, package
 
 **Showcase**:
@@ -791,7 +791,7 @@ A made-up Organisation with its Workspaces, people, Metrics, numbers, Dashboards
 _Avoid_: Scenario, sandbox, demo copy, mock data set
 
 **Showcase File**:
-The folder that describes a Showcase in a closed, declarative format (`ziffr.showcase/1`, a `showcase.json` with a brief and optional logo): no code, no secrets, only made-up people with `.invalid` addresses, bounded in size. Its check (`showcase check`) reports every mistake at once, each with its place, a plain sentence, what is allowed and a fix; a person can read what it will build with `showcase explain`. The Metric Catalog entries it names come from the Packs.
+The folder that describes a Showcase in a closed, declarative format (`ziffr.showcase/1`, a `showcase.json` with a brief and optional logo): no code, no secrets, only made-up people with `.invalid` addresses, bounded in size. Its check (`showcase check`) reports every mistake at once, each with its place, a plain sentence, what is allowed and a fix; a person can read what it will build with `showcase explain`. The Metric Catalog entries it names come from the Starter Kits.
 _Avoid_: Scenario file, seed script, fixture
 
 **Showcase Visit**:
@@ -839,39 +839,39 @@ An Installation that holds Showcases and nothing else (`ZIFFR_SHOWCASE_ONLY`), l
 _Avoid_: Demo server, sandbox, staging
 
 **Position**:
-A named place in a Pack that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric. It stays Position in the file and here; a screen for making a Pack may call it a "role" where "Position" would confuse.
+A named place in a Starter Kit that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric. It stays Position in the file and here; a screen for making a Starter Kit may call it a "role" where "Position" would confuse.
 _Avoid_: Role (except so on such a screen), seat, persona, job title
 
 **Repeat**:
-A named part of a Pack that Set up makes once for each entry of a list a person types, such as each salesperson, site or company: its own Metrics, and its own Positions, Workflow or dashboard where the Pack says so. It stays Repeat in the file and here; a screen for making a Pack may call it a "list" where "Repeat" would confuse.
+A named part of a Starter Kit that Set up makes once for each entry of a list a person types, such as each salesperson, site or company: its own Metrics, and its own Positions, Workflow or dashboard where the Starter Kit says so. It stays Repeat in the file and here; a screen for making a Starter Kit may call it a "list" where "Repeat" would confuse.
 _Avoid_: Instance, copy, segment, dimension
 
 **Total**:
-A Derived Metric that adds up a list of Metrics it keeps, its parts, such as the Commit of every salesperson. Parts are added and ended on the Total, never by editing a formula; each counts from a first period and, once ended, up to a last one. A period has a value only when every part counting in it has one, and it is shown only to people who may see all of those parts, unless the Total's owner opens it. A Pack may name one, and cannot open it; Ziffr does not make Totals yet (spec 0058). Not a formula, not an Aggregation (which combines one Metric's own periods) and not a Running total.
+A Derived Metric that adds up a list of Metrics it keeps, its parts, such as the Commit of every salesperson. Parts are added and ended on the Total, never by editing a formula; each counts from a first period and, once ended, up to a last one. A period has a value only when every part counting in it has one, and it is shown only to people who may see all of those parts, unless the Total's owner opens it. A Starter Kit may name one, and cannot open it; Ziffr does not make Totals yet (spec 0058). Not a formula, not an Aggregation (which combines one Metric's own periods) and not a Running total.
 _Avoid_: Roll-up, consolidation, group sum
 
-**Pack Guide**:
-What a Pack's creator tells people about it, in five set sections whose titles Ziffr writes: What it's for, What you need, First steps, Each part, and Questions. Headings, paragraphs, lists and bold words only; read before installing and, with the installed Pack, in Help. Not the user guide, which is Ziffr's own, not the Setup Guide, and not the summary of one or two sentences.
+**Starter Kit Guide**:
+What a Starter Kit's creator tells people about it, in five set sections whose titles Ziffr writes: What it's for, What you need, First steps, Each part, and Questions. Headings, paragraphs, lists and bold words only; read before installing and, with the installed Starter Kit, in Help. Not the user guide, which is Ziffr's own, not the Setup Guide, and not the summary of one or two sentences.
 _Avoid_: Readme, manual, documentation, tutorial
 
-**Pack Tag**:
-One of up to five words a publisher gives a Pack so people can find it, in the Pack's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
+**Starter Kit Tag**:
+One of up to five words a publisher gives a Starter Kit so people can find it, in the Starter Kit's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
 _Avoid_: Category, label, keyword, hashtag
 
 **Made For**:
-The sizes of screen a Pack was made for, desktop, phone or both, as its publisher says in the Pack's manifest after looking at them. Always the publisher's statement, never Ziffr's: nothing tests it. Shown before installing as "Checked by the publisher on desktop and phone". Not a Route Tier, which says how one of Ziffr's own screens works on a phone.
+The sizes of screen a Starter Kit was made for, desktop, phone or both, as its publisher says in the Starter Kit's manifest after looking at them. Always the publisher's statement, never Ziffr's: nothing tests it. Shown before installing as "Checked by the publisher on desktop and phone". Not a Route Tier, which says how one of Ziffr's own screens works on a phone.
 _Avoid_: Mobile-ready, responsive, compatible, certified, supported devices
 
-**Featured Pack**:
-A Pack the Marketplace's moderator puts at the top of Find a Pack, with one line saying why; at most three at a time, never a withdrawn one. Never paid for.
+**Featured Starter Kit**:
+A Starter Kit the Marketplace's moderator puts at the top of Find a Starter Kit, with one line saying why; at most three at a time, never a withdrawn one. Never paid for.
 _Avoid_: Pinned, promoted, sponsored, spotlight
 
 **Marketplace**:
-Ziffr's catalogue of Packs, checked before they are listed, and of programs outside Ziffr that work with it, such as Feeds. Packs are installed from it into a Workspace; programs outside Ziffr are only listed, and their creators bill for them themselves.
+Ziffr's catalogue of Starter Kits, checked before they are listed, and of programs outside Ziffr that work with it, such as Feeds. Starter Kits are installed from it into a Workspace; programs outside Ziffr are only listed, and their creators bill for them themselves.
 _Avoid_: Store, app store, gallery, hub
 
 **Signed Statement**:
-What a Marketplace signs about one file of one version of a Pack: its id, its version, a fingerprint of the file (SHA-256), the key used, the time and whether a moderator looked. Ziffr takes a file from a Marketplace only when the statement of a trusted Marketplace Key holds for it. It says where a file came from, not that the Pack is safe. A Marketplace signs a statement too when it withdraws a Pack or takes that back, numbered so that an older one never replaces a newer one.
+What a Marketplace signs about one file of one version of a Starter Kit: its id, its version, a fingerprint of the file (SHA-256), the key used, the time and whether a moderator looked. Ziffr takes a file from a Marketplace only when the statement of a trusted Marketplace Key holds for it. It says where a file came from, not that the Starter Kit is safe. A Marketplace signs a statement too when it withdraws a Starter Kit or takes that back, numbered so that an older one never replaces a newer one.
 _Avoid_: Certificate, stamp, seal
 
 **Marketplace Key**:
@@ -879,19 +879,19 @@ A public key whose Signed Statements Ziffr trusts, with its part: the signing ke
 _Avoid_: Publisher key, master key, certificate
 
 **New creator**:
-A Marketplace creator in the first days after their first publish, or after a report against them was upheld. Their Packs say so wherever they are listed; it changes their limits, never what a Pack may hold.
+A Marketplace creator in the first days after their first publish, or after a report against them was upheld. Their Starter Kits say so wherever they are listed; it changes their limits, never what a Starter Kit may hold.
 _Avoid_: Unverified, rookie, untrusted
 
-**Withdrawn Pack**:
-A Pack its Marketplace no longer offers: no new installs and no updates. Workspaces that installed it are told why in one line and keep everything they installed. A Marketplace withdraws a Pack, and takes that back, only with a Signed Statement; Ziffr believes the newest it has seen.
-_Avoid_: Banned, removed, recalled, deleted Pack
+**Withdrawn Starter Kit**:
+A Starter Kit its Marketplace no longer offers: no new installs and no updates. Workspaces that installed it are told why in one line and keep everything they installed. A Marketplace withdraws a Starter Kit, and takes that back, only with a Signed Statement; Ziffr believes the newest it has seen.
+_Avoid_: Banned, removed, recalled, deleted Starter Kit
 
 **Hand-over**:
-A person's browser giving one Pack file to a Marketplace to be published, from a page into a window of the Marketplace's own (Ziffr uses a tab that holds only this). It carries no sign-in of Ziffr's and publishes nothing by itself: the person reads what arrived and confirms with a code on the Marketplace's page. One nobody confirms is dropped after an hour.
+A person's browser giving one Starter Kit file to a Marketplace to be published, from a page into a window of the Marketplace's own (Ziffr uses a tab that holds only this). It carries no sign-in of Ziffr's and publishes nothing by itself: the person reads what arrived and confirms with a code on the Marketplace's page. One nobody confirms is dropped after an hour.
 _Avoid_: Submission, upload, push, sync
 
 **Status Key**:
-What a Marketplace's window gives back for one Hand-over, so that Ziffr can ask where it stands and why a version is held or refused. It reads that one Hand-over and allows nothing else: it publishes, changes and withdraws nothing. Ziffr keeps it with the Pack Draft, sealed, on the server.
+What a Marketplace's window gives back for one Hand-over, so that Ziffr can ask where it stands and why a version is held or refused. It reads that one Hand-over and allows nothing else: it publishes, changes and withdraws nothing. Ziffr keeps it with the Starter Kit Draft, sealed, on the server.
 _Avoid_: Token, API key, publisher key, session
 
 **Webhook**:
@@ -903,7 +903,7 @@ A Webhook that one person adds for themselves in one Workspace, once an Owner or
 _Avoid_: My webhook, user webhook, private webhook
 
 **Comes From**:
-What a Pack says of each of its numbers (a person is asked for it, another system sends it, or it is a target someone sets), with what Ziffr works out from the Pack: that it calculates a number, by which ways a number it says nothing of can arrive, which Automation Templates are delivered and what the installer still needs. Shown as "Where the numbers come from". Not a Source (the way a value arrives) and not a thing's origin.
+What a Starter Kit says of each of its numbers (a person is asked for it, another system sends it, or it is a target someone sets), with what Ziffr works out from the Starter Kit: that it calculates a number, by which ways a number it says nothing of can arrive, which Automation Templates are delivered and what the installer still needs. Shown as "Where the numbers come from". Not a Source (the way a value arrives) and not a thing's origin.
 _Avoid_: Provenance, data source, lineage
 
 **Automation Template**:
@@ -985,7 +985,7 @@ The program that lets an AI assistant read a workspace's metrics, submit values,
 _Avoid_: AI integration, plugin, connector (a Connector is how Ziffr reaches people)
 
 **Starter**:
-A ready-made request the MCP Server offers an assistant, which a person picks instead of writing it themselves, such as a weekly review of the Metrics, recording values from a sentence, or proposing a dashboard or sharing numbers. An assistant can fetch one too, to follow its steps when the person asked in their own words. It is only words for the assistant: it reaches Ziffr through the same tools and access key, so it can do nothing the person could not ask for. MCP calls it a prompt. Not a Dashboard Template, which a dashboard is built from.
+A ready-made request the MCP Server offers an assistant, which a person picks instead of writing it themselves, such as a weekly review of the Metrics, recording values from a sentence, or proposing a dashboard or sharing numbers. An assistant can fetch one too, to follow its steps when the person asked in their own words. It is only words for the assistant: it reaches Ziffr through the same tools and access key, so it can do nothing the person could not ask for. MCP calls it a prompt. Not a Dashboard Template, which a dashboard is built from. Not a Starter Kit, which is a file of things to add to a Workspace; the name stays because MCP and `get_starter` use it.
 _Avoid_: Prompt (a Prompt asks a submitter for a value), template, preset, recipe
 
 **Access Log**:
@@ -1171,5 +1171,5 @@ A secret an Installation Admin makes on the Installation Settings page. It reads
 _Avoid_: Admin key, telemetry key, API token
 
 **Usage Feed**:
-The Feed, in Ziffr's own repository, that reads an Installation's Usage totals and records them as Metrics in the operator's own Workspace. It runs outside Ziffr, from the Docker clock or any cron, only when its keys are set. With `--workspace` it reads one Workspace's own figures with an Access Key that has "Read usage figures" (an Owner's or Admin's, a program's only) and records them in that Workspace, as the Workspace usage Pack lays them out.
+The Feed, in Ziffr's own repository, that reads an Installation's Usage totals and records them as Metrics in the operator's own Workspace. It runs outside Ziffr, from the Docker clock or any cron, only when its keys are set. With `--workspace` it reads one Workspace's own figures with an Access Key that has "Read usage figures" (an Owner's or Admin's, a program's only) and records them in that Workspace, as the Workspace usage Starter Kit lays them out.
 _Avoid_: Telemetry, phone-home, reporting job
