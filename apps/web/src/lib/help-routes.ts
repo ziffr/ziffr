@@ -29,7 +29,7 @@ export const HELP_ROUTES: readonly (readonly [string, string])[] = [
   ["/settings/your-webhooks", "your-settings"],
   ["/settings/schedule", "your-settings"],
   ["/connectors/going-out/release-lists", "release-lists"],
-  ["/settings/packs", "packs"],
+  ["/settings/packs", "starter-kits"],
   ["/settings/library", "analyze"],
   ["/team", "workspace-settings"],
   ["/connectors", "workspace-settings"],

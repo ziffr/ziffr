@@ -6,6 +6,11 @@
 # AND carries the label `full-checks`: open a pull request for the quick checks; when it is ready to merge, add the label,
 # the heavy checks run, and you merge when green. A change to code without the label fails `core-db` and `numbers` (the
 # required checks) with a message, so it cannot merge unchecked; a change of documents only needs no label.
+# SHORT PATH (scripts/short-path.mjs, CONTRIBUTING.md): a pull request of at most 60 changed lines in 8 files, all Markdown
+# documents on its allow-list (no code, screen text included, no supabase/, .github/, scripts/, docker/, ee/, generated
+# reference, lockfile or binary), needs no label and skips core-db, numbers and the slides, which then report success. The
+# quick checks (hygiene, bookkeeping, static: guide chapter, release note, glossary, prose) and the unit tests, which read the
+# guide and the glossary, still run. Decided from the diff by the script on the BASE branch; a push to main and the merge queue never ask.
 name: CI
 on:
   # `labeled` starts a run when the label `full-checks` is added (see the rule above); the other types are the defaults.
