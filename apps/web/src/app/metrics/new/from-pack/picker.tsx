@@ -65,7 +65,7 @@ export function PackPicker({ pack, max, start = [] }: { pack: PickPack; max: num
                   {[PERIOD_LABEL[e.period as Period], e.unit].filter(Boolean).join(", ")}
                 </span>
                 {e.onePer !== null
-                  ? <span className="block text-xs text-muted-foreground">Made once for each {e.onePer}: use Choose parts yourself on the Packs page.</span>
+                  ? <span className="block text-xs text-muted-foreground">Made once for each {e.onePer}: use Choose parts yourself on the Starter Kits page.</span>
                   : e.needs.length > 0 && <span className="block text-xs text-muted-foreground">Calculated: also makes {e.needs.map(nameOf).join(", ")}.</span>}
                 {needed.has(e.key) && <span className="block text-xs">Needed by a ticked Metric.</span>}
               </span>

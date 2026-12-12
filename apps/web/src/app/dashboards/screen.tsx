@@ -127,7 +127,7 @@ function NoDashboards({ canCreate, onNew }: { canCreate: boolean; onNew: () => v
         <EmptyHeader>
           <EmptyMedia variant="icon"><LayoutDashboard aria-hidden /></EmptyMedia>
           <EmptyTitle>{canCreate ? "No dashboards yet" : "Nothing has been shared with you yet"}</EmptyTitle>
-          <EmptyDescription>{canCreate ? "Dashboards show numbers side by side. Start from a Pack or build one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</EmptyDescription>
+          <EmptyDescription>{canCreate ? "Dashboards show numbers side by side. Start from a Starter Kit or build one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</EmptyDescription>
         </EmptyHeader>
         {canCreate && <EmptyContent><Button onClick={onNew}>New dashboard</Button><DashboardFromPack /></EmptyContent>}
       </Empty>

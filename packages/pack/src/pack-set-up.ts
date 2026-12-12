@@ -80,7 +80,7 @@ export function checkSetUp(p: Pack, sound: (item: object) => boolean, at: At): v
   (p.contents.metrics ?? []).forEach((m, i) => {
     if (!m.ask) return;
     const here = `contents.metrics[${i}].ask`;
-    if (++asks > L.asks) at(here, `is one too many: a Pack asks at most ${L.asks} numbers at set-up.`);
+    if (++asks > L.asks) at(here, `is one too many: a Starter Kit asks at most ${L.asks} numbers at set-up.`);
     if (m.total) at(here, "is on a Total, which is computed from its parts: ask the number on the entry it adds up.");
     else if (m.metric.formula !== undefined) at(here, "is on a Derived Metric, which is computed: no number is asked for it.");
     if (sound(m) && LENGTH[m.metric.period] > LENGTH[m.ask.every]) at(`${here}.every`, `is “${m.ask.every}”, shorter than the Metric's period, ${m.metric.period}: ask for a span at least as long.`);

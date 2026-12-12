@@ -203,7 +203,7 @@ describe("what is never carried", () => {
   });
   it("refuses a Theme that brings a logo, and a dashboard that names an item of a Pack", () => {
     expect(messages(text(edit(at("theme"), (r) => ({ ...r, theme: { ...themeDoc, slides: { logo: "pack" } } })))).join()).toContain("theme.slides.logo");
-    expect(messages(text(edit(at("dashboard"), (r) => ({ ...r, dashboard: { ...dashDoc, slots: [{ label: "Orders", suggests: "orders" }] } })))).join()).toContain("only a Pack holding it can give");
+    expect(messages(text(edit(at("dashboard"), (r) => ({ ...r, dashboard: { ...dashDoc, slots: [{ label: "Orders", suggests: "orders" }] } })))).join()).toContain("only a Starter Kit holding it can give");
   });
 });
 

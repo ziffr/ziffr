@@ -27,7 +27,7 @@ export async function metricOrigins(actor: Actor): Promise<Map<number, MetricOri
     allRows<{ id: number; pack_install_id: number }>((from, to) => db().from("catalog_metrics").select("id, pack_install_id").eq("workspace_id", ws).not("pack_install_id", "is", null).order("id").range(from, to)),
     db().from("pack_installs").select("id, pack_id, name:manifest->>name").eq("workspace_id", ws),
   ]);
-  if (error) throw new Error("The installed Packs could not be read.");
+  if (error) throw new Error("The installed Starter Kits could not be read.");
   const packs = new Map(((installs ?? []) as unknown as { id: number; pack_id: string; name: string | null }[]).map((i) => [Number(i.id), { packId: String(i.pack_id), name: String(i.name ?? "") }]));
   const byEntry = new Map(entries.map((e) => [Number(e.id), packs.get(Number(e.pack_install_id))]));
   for (const m of made) {

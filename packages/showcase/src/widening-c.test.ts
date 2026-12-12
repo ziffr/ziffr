@@ -37,7 +37,7 @@ describe("the checker, widening C", () => {
   it("refuses a paid or Marketplace Pack: only Packs that come with Ziffr are installed", () => {
     const r = checkShowcase(file({ packs: [{ pack: "acme/paid-pack" }] }));
     const m = r.mistakes.find((x) => x.path.endsWith(".packs[0].pack"))!;
-    expect(m.message).toMatch(/paid Pack|Marketplace/);
+    expect(m.message).toMatch(/paid Starter Kit|Marketplace/);
   });
 
   it("refuses a deck whose owner does not see a Metric the deck shows", () => {

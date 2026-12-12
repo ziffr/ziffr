@@ -25,7 +25,7 @@ export async function offersReachBeyond(actor: Pick<Actor, "personId" | "workspa
 }
 
 /** The one answer for every refusal here; it names no Offer, Metric or Workspace. */
-export const OFFERS_STAY_MESSAGE = "This holds numbers that are for the members of this Workspace only, so it cannot be saved as a template or put in a Pack.";
+export const OFFERS_STAY_MESSAGE = "This holds numbers that are for the members of this Workspace only, so it cannot be saved as a template or put in a Starter Kit.";
 
 /** Refuses, naming nothing, when one of these Offers does not reach beyond the members: a template or Pack would carry the number past them. */
 export async function assertOffersReachBeyond(actor: Pick<Actor, "personId" | "workspaceId">, ids: readonly number[]): Promise<void> {

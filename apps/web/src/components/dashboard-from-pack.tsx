@@ -14,7 +14,7 @@ export function DashboardFromPack({ className }: { className?: string }) {
   if (!usePackOffered()) return null;
   return (
     <Link href={PACKS_PAGE} className={cn(buttonVariants({ variant: "outline" }), className)}>
-      <Package aria-hidden /> From a Pack…
+      <Package aria-hidden /> From a Starter Kit…
     </Link>
   );
 }
