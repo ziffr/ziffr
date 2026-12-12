@@ -23,7 +23,7 @@ vi.mock("@ziffr/core/showcase-keys", () => ({
 vi.mock("@ziffr/core/showcase-api", () => ({ admitShowcaseKeyCall: async () => { core.calls.push("admit"); return core.admit; } }));
 vi.mock("@ziffr/core/showcase-upload", () => ({ ShowcaseConflict: class ShowcaseConflict extends Error {}, ShowcaseSlowDown: class ShowcaseSlowDown extends Error {}, ShowcaseBadDigest: class ShowcaseBadDigest extends Error {} }));
 vi.mock("@ziffr/core/showcase-service", () => ({ ShowcaseNotFound: class ShowcaseNotFound extends Error { constructor() { super("No such Showcase."); } } }));
-vi.mock("@ziffr/core/actor", () => ({ Refused: class Refused extends Error {} }));
+vi.mock("@ziffr/core/actor", async (importOriginal) => ({ ...(await importOriginal<typeof import("@ziffr/core/actor")>()), Refused: class Refused extends Error {} }));
 vi.mock("@ziffr/core/installation-address", () => ({ connectingAddress: (h: { get(n: string): string | null }) => h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? null }));
 
 import { readBytesLimited, showcaseRoute } from "./showcase-api";

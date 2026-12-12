@@ -2,22 +2,35 @@
 
 When Ziffr looks at your numbers (which Metrics move together, what a Metric is heading for), it does not show you a table. It tells you in a sentence, in your own Metrics' words and units. That sentence is a **Takeaway**. This page says how to read one, in plain words. You need no statistics.
 
-## What a Takeaway holds
+## The three lines
 
-- **A sentence**, such as "Visits and Revenue tend to move together over 18 months (strong)."
-- **A strength word** in brackets: strong, moderate, weak, or can't tell from these numbers.
-- **What it is based on**: how many months (or weeks, or days) it looked at, and whether it compared the numbers themselves or how much they changed from one period to the next.
-- **A plain line under the sentence and what it is based on** when something about your data makes the reading rough. This is a caution. The sentence always comes first.
+Ziffr is careful on purpose: it would rather say "can't tell" than raise a false alarm, and it uses one setting for everybody. That has a price, which Ziffr says openly (see **How Ziffr judges your numbers** in the [Analyze chapter](../user-guide/13-analyze.md#how-ziffr-judges-your-numbers)): on a short history it can miss a small or recent change, so "Nothing stands out" never means "nothing happened". Every Takeaway that claims something is read in three lines, in this order:
+
+1. **What it found, and how sure.** One of three fixed phrases, with three dots and words beside them.
+   - "Yes, something changed" (or "Yes, they move together" for a link between Metrics, "Yes, one stands out" for a spread): the check cleared its bar. It does not say why.
+   - **Nothing stands out**: your history is long enough for the check to see a clear step, and none is there. A smaller step could be.
+   - **Too early to tell**: your history is too short for the check to see a clear step, and none was seen. It does not mean the answer will be yes later.
+
+   **Quite sure** (three dots), **Fairly sure** (two) and **Not very sure** (one) say how far to believe the thing is there. They are the same words and one colour everywhere, never a percentage, and never about why it happened. A result with a caution is never quite sure, and "Too early to tell" is always not very sure.
+2. **The sentence**, in your own Metrics' words and units, with what it is based on: how many months (or weeks, or days) it looked at, and whether it compared the numbers themselves or how much they changed from one period to the next. Where a caution applies, a plain line stands under the sentence.
+3. **What would help**: what the check can see with your own months ("With your 36 months, Ziffr sees a step of about 40 tickets or more most of the time"), and, where Ziffr can work it out, "Check again after 6 more months." Where it cannot, "More months will help." There is never an invented number.
+
+Under them, _How sure are we?_ opens a longer explanation with your own numbers and a coin example, then the **footer** and **Show the numbers**:
+
 - **A footer**: for a link between Metrics, "This shows what has gone together, not what caused what."; for a forecast, "This carries the past forward; it is not a promise."; for a change point, "This shows when the numbers changed, not what made them change."; for a before-and-after look, "This compares what happened with where the earlier trend pointed; it does not show what made the difference."; for a value that is unusual for the time of year, "This compares the value with the earlier ones at this time of year; it does not show what made it differ." A Takeaway about one Metric's own values read as they are (what is usual, a share of a whole) or a sum worked out exactly has none.
 - **Show the numbers**, a fold-out for people who want to check: the method, the exact figures and the periods used.
 
+A forecast and a what-if make no yes or no claim: they show how sure and what would help, and no phrase. A **refusal** (below) shows none of the three, only the reason.
+
 ## The four strength words
+
+On a link between Metrics the sentence also carries a strength word. It says how close the link is; how sure says whether to believe it is there. A weak link over 60 months can be quite sure, and a strong one over 8 months not very sure.
 
 | Word | What it means | What to do |
 | --- | --- | --- |
-| **Strong** | The two clearly moved together, much more than luck would give. | Worth acting on, and worth asking why. |
+| **Strong** | The two clearly moved together, far more than two unrelated Metrics usually do. | Worth acting on, and worth asking why. |
 | **Moderate** | They moved together noticeably, but with a lot of other things going on. | Worth a look. Do not lean on it alone. |
-| **Weak** | A little of a link, which could be real or could be luck. | Treat it as a hint, not a finding. |
+| **Weak** | A little of a link, which could be real or could be an accident of these months. | Treat it as a hint, not a finding. |
 | **Can't tell from these numbers** | The recorded numbers are too few or too mixed to show a link either way. | Do not read anything into it. This is an answer too: it says there is nothing to see in these numbers, or not enough to see it. |
 
 The last word appears as often as the others, on purpose. Two numbers that happen to wander the same way for a while are common, and it is better to be told so than to be shown a number that looks meaningful.
@@ -37,7 +50,7 @@ Some Takeaways have no strength word, because they do not say whether two things
 - **A Metric with a pattern through the year** (a peak every December, say) is set against the same months a year before, not against a straight line: "After 1 Nov 2026, Sales ran about 10.0 above where its change from a year before pointed". That is the gap to the same months a year before, less how much that gap had been growing or shrinking from year to year. The words say so, and no percentage is given. A daily Metric is set against the same day a week before, and says "a week before". It needs the same months a year earlier and at least three periods to go by; with less than that a pattern cannot be told from a change, so the Takeaway says "too little history to separate a yearly pattern from a change" and makes no claim. A pattern too faint to set against the year before gets a caution of its own and no claim either.
 - **A Metric set beside it**, one the change should not have touched, shows what ordinary ups and downs look like. If it moved too, the Takeaway says something else may have moved both.
 
-"Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month" says on which date a Metric's level or trend changed. It is the date that fits best; nearby dates may fit almost as well. It is only said when the change stands out from what luck would give among all the dates that were tried; otherwise the Takeaway says nothing stands out.
+"Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month" says on which date a Metric's level or trend changed. It is the date that fits best; nearby dates may fit almost as well. It is only said when the change stands out from what the ups and downs would give among all the dates that were tried; otherwise the Takeaway says "Nothing stands out", or "Too early to tell" when your history is too short for the check to see a clear step.
 
 ## A caution
 
@@ -64,7 +77,7 @@ A forecast, a what-if and some other results give a range: "expected 150,461 €
 
 Under a forecast, a line says how it did on the periods already known: "Over the last 12 months, the model's own range for the next month would have held 10 of 12 times." That counts the model's own range, the one the model gives before its past misses are read, so it can differ from the range shown above. It is meant to hold about 10 of 12 times; a record far below that means the model's range was often too narrow, so lean on it less.
 
-A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
+A likelihood such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
 
 ## Held the same
 
@@ -87,7 +100,7 @@ A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of read
 Some lines are about the data, not the result. Read them as the reason to wait or to look at the numbers yourself:
 
 - "Too few months to check the yearly pattern against a plain trend, so a plain trend is used." Ziffr needs two years of a Metric to look for a yearly pattern; it forecast with a straight trend instead.
-- "The past values fit this pattern with no miss at all, so the range and the chance may be too sure." The history was too tidy for Ziffr to know how far off it can be.
+- "The past values fit this pattern with no miss at all, so the range and the likelihood may be too sure." The history was too tidy for Ziffr to know how far off it can be.
 - "The ups and downs of Signups run in long swings from one month to the next, and a long swing can look like a change; read this with care." A slow wave can look like a turn. Wait for more months before acting.
 - "Pairs not scanned" under Show the numbers of a Heads-up: Ziffr ran out of working time for some pairs and did not look at them. It never makes a Heads-up from them, and the bar for the others is not lowered.
 

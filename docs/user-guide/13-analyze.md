@@ -104,7 +104,7 @@ The answer is a range, not a verdict: "After 1 Mar 2026, Signups ran about 12.0 
 
 The result carries its basis, what it assumes, and the footer "This compares what happened with where the earlier trend pointed; it does not show what made the difference." **Show the numbers** has the trend, where it pointed, what the values were and the typical miss of the line. Where Ziffr cannot answer it says why in words: a day that is not a day, fewer than six periods before it, nothing on or after it, a Metric that has hardly changed, or too many periods without a value.
 
-**Leave the day empty** and Ziffr looks for the day a Metric changed instead, with no day to start from: "Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month; and at that point its level was just where the earlier trend would have put it." It is the day that fits best; nearby days may fit almost as well. It says so only when the change stands out from what luck would give among all the days it tried (at least eight periods are needed); otherwise it says nothing stands out. See [Reading a Takeaway](../guides/reading-a-takeaway.md).
+**Leave the day empty** and Ziffr looks for the day a Metric changed instead, with no day to start from: "Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month; and at that point its level was just where the earlier trend would have put it." It is the day that fits best; nearby days may fit almost as well. It says so only when the change stands out from what ordinary ups and downs would give among all the days it tried (at least eight periods are needed); otherwise it says nothing stands out. See [Reading a Takeaway](../guides/reading-a-takeaway.md).
 
 ## Heads-ups
 
@@ -117,7 +117,7 @@ Under the title of Analyze, a block headed **Heads-ups** says how many there are
 
 Each one reads as a short sentence, says what it is based on, and ends with the line of its kind: "This shows what has gone together, not what caused what." for two Metrics, "This shows when the numbers changed, not what made them change." for a turn, "This carries the past forward; it is not a promise." for a Target, and "This compares the value with the earlier ones at this time of year; it does not show what made it differ." for a season. **Show the numbers** opens the numbers behind it. The strongest come first. See [Reading a Takeaway](../guides/reading-a-takeaway.md#heads-ups).
 
-Ziffr looks again every few hours and says nothing when nothing stands out: then there is no block. That is a result, not a fault: a Heads-up is only shown when it stands out from what chance alone gives among everything Ziffr looked at, so in a Workspace with many Metrics only a clear link is reported. A Heads-up about two Metrics is shown only if you can see both; one about a Metric, only if you can see it. It never asks anyone to approve anything and never changes a value.
+Ziffr looks again every few hours and says nothing when nothing stands out: then there is no block. That is a result, not a fault: a Heads-up is only shown when it stands out from what ordinary ups and downs give among everything Ziffr looked at, so in a Workspace with many Metrics only a clear link is reported. A Heads-up about two Metrics is shown only if you can see both; one about a Metric, only if you can see it. It never asks anyone to approve anything and never changes a value.
 
 Under each Heads-up in the panel:
 
@@ -126,6 +126,24 @@ Under each Heads-up in the panel:
 - **Mute** and the name of a Metric hide every Heads-up about that Metric, in the list and by message. You can undo it under **Emails**, where the muted Metrics are listed.
 
 You can turn Heads-ups off for yourself, or have the strongest ones sent to you by message, under **Heads-ups** on [Emails](17-your-settings.md#heads-ups). By message you get at most 3 a week, each one once, by your Delivery Preference for replies and updates, and not during your Quiet hours. The rest wait here. In the demo the list is read-only.
+
+## How Ziffr judges your numbers
+
+Ziffr is careful. It would rather say "can't tell" than raise a false alarm, and it uses the same setting for everybody, so two people looking at the same numbers read the same answer. You cannot turn this up or down.
+
+That care has a price. With a short history, Ziffr can miss a small or recent change. For example, with 24 months of numbers, a jump 5 times the size of the usual ups and downs is found in about 60 cases out of 100. And when Ziffr says something changed, it is wrong about 1 time in 20 on a Metric where nothing really changed. Ask the same question about 20 Metrics that have nothing to do with each other, and about one of them will show something by accident. Both numbers are Ziffr's own measurements on made-up series, and Ziffr keeps them up to date as its checks improve.
+
+So "Nothing stands out" does not mean "nothing happened". It means "nothing that Ziffr can see with this much history". Every result that claims something tells you three things, in the same words everywhere (on the canvas, in a Widget, in a View Link, in a deck and in a message):
+
+- **What it found.** One of three phrases: "Yes, something changed" (for a link between Metrics, "Yes, they move together"; for a spread, "Yes, one stands out"), **Nothing stands out**, or **Too early to tell**. The last two are told apart by one rule: can the check, with your history, see a clear step most of the time? If yes and none is there, it says **Nothing stands out**. If your history is too short for that, it says **Too early to tell**, and that is not an answer about your Metric but a limit of the history.
+- **How sure it is.** **Quite sure** (three dots), **Fairly sure** (two) or **Not very sure** (one). The words and the dots are the same everywhere, in one colour that is not red or green, since being sure is not good or bad news. It says how far to believe the thing is there, never why it happened. A result with a plain line of caution under it is never **Quite sure**, and **Too early to tell** is always **Not very sure**. It is not the strength word: "strong", "moderate" and "weak" say how close a link is, and a weak link over many months can still be **Quite sure**, while a strong one over 8 months is **Not very sure**.
+- **What would help.** With your own months: "With your 36 months, Ziffr sees a step of about 40 tickets or more most of the time. Nothing that big is there. A smaller one could be." And where Ziffr can work it out, how long to wait: "Check again after 6 more months." Where it cannot, it says "More months will help." and never makes up a number. A change too small to show even with more months says so.
+
+A **forecast** and a **what-if** make no yes or no claim, so they show how sure and what would help, and no phrase.
+
+_How sure are we?_, one line under every such result, opens a longer explanation with your own numbers and an everyday example: flip a coin 5 times and get 4 heads, and you would not yet call it a trick coin, since a fair coin does that about 1 time in 5; flip it 100 times and get 80 heads, and you would. Fourteen months of a Metric are like 14 flips: enough for a big change to show, not for a small one. It links back to this section. On a phone it opens from the bottom of the screen.
+
+Ziffr never says that something "proves" or "caused" something else. Even under the clearest result, the footer of its kind still says that it shows what has gone together, or when the numbers changed, not what made it happen. For how to read the pieces of a result, see [Reading a Takeaway](../guides/reading-a-takeaway.md); for how each check works and how it was measured, the [Methods guide](../guides/methods.md#how-ziffr-judges-your-numbers).
 
 ## Reading the results
 
@@ -165,7 +183,7 @@ A list of the other Metrics, the one that moves most closely with the one to exp
 
 Metrics of every period are compared, each on the longer of its own period and the one to explain's (see above). One combined to another period says so after its name, such as "· by month", and pointing at it shows "Compared by month (18 months)". Below the list, Ziffr names the Metrics it left out and why: an Aggregation of none, or too few periods in common. A derived Metric made from the one to explain, or one it is made from, is left out without a note, since it would move with it by its formula. If nothing is left to compare, the result says so.
 
-**Growth removed.** Two Metrics that both grow over time look closely related even when nothing links them. So where both have a trend (a straight line through each explains more than half of how it moves, or leans further than chance would explain, unless both also rise and fall with the time of year, which is then taken out instead), Drivers, the Correlation matrix and the Metric page compare how each changed from the period before, and say so: "Compared by change, growth removed". Otherwise they compare the values and say "Compared by value". The dot chart then shows each period's change, not its value. **Show the numbers** under the list (and on a Metric's Analysis tab) shows the link number and the periods for each Metric, and lets you compare on the values as they are instead, the way Ziffr used to.
+**Growth removed.** Two Metrics that both grow over time look closely related even when nothing links them. So where both have a trend (a straight line through each explains more than half of how it moves, or leans further than ordinary ups and downs would explain, unless both also rise and fall with the time of year, which is then taken out instead), Drivers, the Correlation matrix and the Metric page compare how each changed from the period before, and say so: "Compared by change, growth removed". Otherwise they compare the values and say "Compared by value". The dot chart then shows each period's change, not its value. **Show the numbers** under the list (and on a Metric's Analysis tab) shows the link number and the periods for each Metric, and lets you compare on the values as they are instead, the way Ziffr used to.
 
 ### Correlation matrix
 
