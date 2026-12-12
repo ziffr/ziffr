@@ -99,6 +99,16 @@ async function setJudgedState(metricId: number, period: string, undos: number, p
   return data === true;
 }
 
+/** Like setJudgedState, but the write also needs the range yes to still stand on the period's latest value: the database
+ * compares `recording` with the latest non-undone recording and with the one the yes was given on (given by `by`) under the
+ * period's lock (#2806). "undone": an Undo came first; "changed": a newer value or Correction came first. Nothing is written
+ * in either case. */
+async function setStateIfSameValue(metricId: number, period: string, undos: number, recording: number, by: string, patch: StatePatch): Promise<"written" | "undone" | "changed"> {
+  const { data, error } = await db().rpc("set_period_state_if_recording", { p_metric: metricId, p_period: period, p_undos: undos, p_recording: recording, p_by: by, p_state: await stateRow(metricId, period, patch) });
+  if (error || (data !== "written" && data !== "undone" && data !== "changed")) throw new Error("The period's state could not be saved.", { cause: error });
+  return data;
+}
+
 /** The Feeds among some submitters (GLOSSARY: Feed): they are never asked, and their missing values go to the owner. */
 async function feedsAmong(ids: string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
@@ -667,30 +677,43 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   }
   // The range yes is bound to the VALUE it was given for: counted only while the latest recording of the period is the one
   // that approval was recorded on (outside_approved_recording_id); a newer value, Correction or Undo asks the Approvers as usual.
-  const sameValue = async () => {
+  // Returns the recording the yes was given on when it is still the latest one, else null. Only a first look: the write below
+  // compares it again under the period's lock (setStateIfSameValue), so a value landing in between is never published on this yes.
+  const sameValue = async (): Promise<number | null> => {
     const { data: st, error } = await db().from("period_states").select("outside_approved_recording_id, outside_approved_by").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
     const { data: rec, error: e2 } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
-    if (error || e2 || !st?.outside_approved_recording_id || !rec?.[0]) return false;
-    return Number(rec[0].id) === Number(st.outside_approved_recording_id) && st.outside_approved_by === opts.rangeApprovedBy;
+    if (error || e2 || !st?.outside_approved_recording_id || !rec?.[0]) return null;
+    return Number(rec[0].id) === Number(st.outside_approved_recording_id) && st.outside_approved_by === opts.rangeApprovedBy ? Number(rec[0].id) : null;
   };
   // Only when the Workflow approves EVERY value and holds none for Unusual-Value reasons: the range task names the range alone, so a
   // yes on it never covers reasons its approver was not shown (spec 0107); with reasons the Approvers are asked as usual.
-  if (every && !reasons.length && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy && (await sameValue())) {
+  const approvedRecording = every && !reasons.length && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy ? await sameValue() : null;
+  if (approvedRecording !== null) {
     // ONE decision (#2618): the person who approved the value outside the range is the first Approver this Workflow would ask
     // (approversFor already leaves out the submitter and whoever entered it, and takes only named Approvers or the Owners who see
     // the Metric), so their yes counts for that step and they are not asked twice. Never anyone else: a range approver who may not
     // decide the Workflow step is not in `approvers`, and the Workflow asks as it would for any value.
-    const by = opts.rangeApprovedBy;
-    await recordAudit(ctx.ws, by, { kind: "approval.given", object: { type: "metric", id: metricId, name: ctx.m.name }, details: { period, step: 1, entered_by: value.entered_by ?? null, with_range: true } });
+    const by = opts.rangeApprovedBy as string;
+    const audit = () => recordAudit(ctx.ws, by, { kind: "approval.given", object: { type: "metric", id: metricId, name: ctx.m.name }, details: { period, step: 1, entered_by: value.entered_by ?? null, with_range: true } });
     if (approvers.length === 1) {
-      const counted = await publish(ctx, undos);
-      return counted ? [`approved once for the range and the Workflow; ${counted}`] : null;
+      // The publish itself checks, under the lock, that the yes still stands on the latest value (#2806); if a newer value came
+      // in, nothing is published and the Approvers are asked as for any value (below). The audit follows the write, never precedes it.
+      const next = await publication(ctx);
+      const done = await setStateIfSameValue(metricId, period, undos, approvedRecording, by, { ...next, approval_step: null, approval_action_id: null });
+      if (done === "undone") return null;
+      if (done === "written") {
+        if (next.state === "locked") await afterLock(ctx.ws, ctx.wf.id, period);
+        await audit();
+        return [`approved once for the range and the Workflow; ${publishedLabel(next.state)}`];
+      }
+    } else {
+      const next = await askApproval(ctx, approvers[1],
+        (round) => requestApproval(ctx, approvers[1], submitterId, reasons, Number(value.value), opts.withheld, { ...round, row: { earlier_approvers: [by] } }),
+        async (actionId) => Boolean(await write({ state: "approval", approval_step: 1, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
+      if (!next.holder) return withdraw(next.actionId);
+      await audit();
+      return [`approved once for the range and the Workflow, approval asked from ${next.holder}`];
     }
-    const next = await askApproval(ctx, approvers[1],
-      (round) => requestApproval(ctx, approvers[1], submitterId, reasons, Number(value.value), opts.withheld, { ...round, row: { earlier_approvers: [by] } }),
-      async (actionId) => Boolean(await write({ state: "approval", approval_step: 1, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
-    if (!next.holder) return withdraw(next.actionId);
-    return [`approved once for the range and the Workflow, approval asked from ${next.holder}`];
   }
   if ((reasons.length || every) && approvers.length) {
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
