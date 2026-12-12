@@ -67,4 +67,42 @@ describe("one decision publishes only on the value it was given for", () => {
     expect((await rpc(id, ada)).data).toBe("written");
     expect((await state())?.state).toBe("published");
   });
+
+  // A newer value lands between the same-value check and the write: the RPC is the first database call after the check,
+  // so the newer value is submitted just before it. Nothing is written on the old yes; the Approvers are asked as usual.
+  async function raced(twoApprovers: boolean) {
+    const t = await flow();
+    const { w, m, ada, send } = t;
+    const sara = (await db().from("metrics").select("owner_id").eq("id", m.id).single()).data!.owner_id as string;
+    const eve = await w.person("member");
+    await share(w.actor(sara), "metric", m.id, eve, "viewer");
+    if (twoApprovers) await setMetricWorkflow(w.actor(sara), m.id, await saveWorkflow(w.actor(sara), null, "Two", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [ada, eve], values: "every" }, { type: "publish", lock: false }] }));
+    await send("9");
+    const [task] = (await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open")).data!;
+    const client = db(); const real = client.rpc.bind(client);
+    const code = await w.token(m.id, ada);
+    const spy = vi.spyOn(client, "rpc").mockImplementation(((fn: string, args: never) => {
+      if (fn !== "set_period_state_if_recording") return real(fn, args);
+      spy.mockRestore();
+      return submitValue({ source: "web_form", sender: code, text: "3" }, effects()).then(() => real(fn, args));
+    }) as never);
+    await approve(w.id, task.id, ada);
+    spy.mockRestore();
+    const open = (await db().from("actions").select("id, assignee_id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open")).data ?? [];
+    return { ...t, open, eve };
+  }
+
+  it("a newer value between the check and the single-Approver publish is not published on the old yes", async () => {
+    const { state } = await raced(false);
+    expect((await state())?.state).not.toBe("published");
+  });
+
+  it("a newer value between the check and the step-1 write leaves no stray step-1 task: the first Approver is asked", async () => {
+    const { state, open, ada, eve } = await raced(true);
+    expect((await state())?.state).not.toBe("published");
+    expect(open.some((t) => t.assignee_id === eve)).toBe(false);
+    expect(open.length).toBe(1);
+    expect(open[0].assignee_id).toBe(ada);
+    expect((await db().from("period_states").select("approval_step").eq("period_start", month()).maybeSingle()).data?.approval_step).toBe(0);
+  });
 });

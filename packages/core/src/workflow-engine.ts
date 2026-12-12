@@ -707,12 +707,21 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
         return [`approved once for the range and the Workflow; ${publishedLabel(next.state)}`];
       }
     } else {
+      // The step-1 state is written under the same lock and comparison (#2806): a newer value in between leaves nothing
+      // written, the task just asked is closed and the Approvers are asked as for any value (below).
+      let outcome: "written" | "undone" | "changed" | null = null;
       const next = await askApproval(ctx, approvers[1],
         (round) => requestApproval(ctx, approvers[1], submitterId, reasons, Number(value.value), opts.withheld, { ...round, row: { earlier_approvers: [by] } }),
-        async (actionId) => Boolean(await write({ state: "approval", approval_step: 1, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
-      if (!next.holder) return withdraw(next.actionId);
-      await audit();
-      return [`approved once for the range and the Workflow, approval asked from ${next.holder}`];
+        async (actionId) => {
+          outcome = await setStateIfSameValue(metricId, period, undos, approvedRecording, by, { state: "approval", approval_step: 1, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") });
+          return outcome === "written";
+        });
+      if (next.holder) {
+        await audit();
+        return [`approved once for the range and the Workflow, approval asked from ${next.holder}`];
+      }
+      if (outcome === "changed") await withdraw(next.actionId);
+      else return withdraw(next.actionId);
     }
   }
   if ((reasons.length || every) && approvers.length) {
