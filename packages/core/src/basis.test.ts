@@ -140,6 +140,25 @@ describe("basisFor", () => {
     expect(basisFor(a, level, "month")).toBe("values");
     expect(trendsReliably(a.slice(0, 5), "month")).toBe(false);
   });
+  it("counts a series that follows its own past as fewer independent values: a slope under AR(0.8) noise is not beyond chance, the same slope under white noise is (issue 2729)", () => {
+    const n = 36;
+    const rand = (seed: number) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296 - 0.5; }; };
+    const [wn, wn2] = [rand(7), rand(7)];
+    const white = at(Array.from({ length: n }, (_, i) => 100 + 0.4 * i + 3 * wn()));
+    let v = 0;
+    const carry = at(Array.from({ length: n }, (_, i) => { v = 0.8 * v + 3 * wn2() * 2; return 100 + 0.12 * i + v; }));
+    expect(trendsReliably(white, "month")).toBe(true);
+    expect(trendsReliably(carry, "month")).toBe(false);
+  });
+  it("keeps all n - 2 degrees of freedom where the carry-over is negative, and says no (not NaN) where it is near 1 or the series is constant", () => {
+    const zig = at(Array.from({ length: 24 }, (_, i) => 100 + 0.5 * i + (i % 2 ? 1 : -1)));
+    expect(trendsReliably(zig, "month")).toBe(true);
+    const walk = at(Array.from({ length: 30 }, (_, i) => 100 + 0.01 * i + (i < 15 ? 5 : -5) * 1e-3 * i + Math.sign(i - 14.5) * 40));
+    expect(trendsReliably(walk, "month")).toBe(false);
+    const nearOne = at(Array.from({ length: 30 }, (_, i) => 100 + 0.01 * i + (i < 15 ? 0 : 10)));
+    expect(trendsReliably(nearOne, "month")).toBe(false);
+    expect(trendsReliably(at(Array.from({ length: 24 }, () => 5)), "month")).toBe(false);
+  });
   it("leaves a pair with a yearly pattern to the season step: values, not change, where the trend is only beyond chance", () => {
     const seasonal = (slope: number) => at(Array.from({ length: 36 }, (_, i) => 100 + slope * i + 40 * Math.sin((2 * Math.PI * i) / 12 + 0.5) + 6 * Math.sin(i * 2.399)));
     expect(basisFor(seasonal(0.7), seasonal(0.6), "month")).toBe("values");
