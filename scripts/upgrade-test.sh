@@ -54,6 +54,13 @@ insert into profiles (id, name, role, color, slack_handle, email)
 select create_trial_workspace('upgrade-test', 'Upgrade Test', 14, 100);
 -- The trial had opened the Trial Guide (spec 0052 moves its state into setup_guides).
 update workspaces set trial_guide_step = 'connect' where id <> 'd3e00000-0000-4000-8000-000000000001' and trial_ends_at is not null;
+-- Feed data as an Installation holds it (spec 0110): Metrics under each Submission Rule, several values to a period.
+insert into metrics (slug, name, owner_id, workspace_id, unit, format, decimals, period, submission_rule, polarity, sources)
+  select 'upgrade-' || r, 'Upgrade ' || r, 'upgrade-test', w.id, '', 'number', 0, 'month', r, 'higher', array['web_form']
+    from workspaces w, unnest(array['overwrite', 'add', 'reject', 'keep_both']) r where w.trial_ends_at is not null;
+insert into observations (metric_id, period_start, value, source, submitter_id, workspace_id)
+  select m.id, d, 10 + n, 'web_form', 'upgrade-test', m.workspace_id
+    from metrics m, generate_series(0, 1) n, lateral (select date '2026-01-01' + n * interval '1 month') p(d) where m.slug like 'upgrade-%';
 SQL
 
 echo "== This branch's migrations on top, as the image's migrate step applies them"
@@ -72,5 +79,19 @@ else
 fi
 [ "$(psql -tA -c "select count(*) from setup_guides where workspace_id = 'd3e00000-0000-4000-8000-000000000001'")" = 0 ] \
   || { echo "The demo Workspace must never have a Setup Guide."; exit 1; }
+
+echo "== Every stored value became a Raw Record, and the Submission Rules became In-period Aggregations (spec 0110)"
+# Release-specific: remove once the release has the migration.
+if migration_in_release "20270715000000_raw_records.sql"; then
+  echo "skipped: the last release already has the raw records migration"
+else
+  [ "$(psql -tA -c "select count(*) from observations o where not exists (select 1 from raw_records r where r.observation_id = o.id and r.value is not distinct from o.value and r.value_sealed is not distinct from o.value_sealed and r.metric_id = o.metric_id and r.period_start = o.period_start and r.state = 'live')")" = 0 ] \
+    || { echo "A value has no Raw Record that matches it."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from raw_records r where not exists (select 1 from observations o where o.id = r.observation_id)")" = 0 ] \
+    || { echo "A Raw Record has no value it came from."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%' and in_period_aggregation is distinct from case submission_rule when 'add' then 'sum' when 'reject' then 'first' else 'last' end")" = 0 ] \
+    || { echo "A Submission Rule was not mapped to its In-period Aggregation."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%'")" = 4 ] || { echo "The seeded Feed Metrics are missing."; exit 1; }
+fi
 
 echo "Upgrade test passed: $tag -> $(git rev-parse --short HEAD)."

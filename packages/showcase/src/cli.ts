@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { REMOTE_COMMANDS, runRemote, type RemoteDeps } from "./remote.js";
 import { run } from "./run.js";
+import { runSkill } from "./skill-cmd.js";
 
 const args = process.argv.slice(2);
 
@@ -31,6 +32,12 @@ const deps: RemoteDeps = {
   checkMode: process.platform !== "win32",
 };
 
+if (args[0] === "skill") {
+  const r = await runSkill(args.slice(1), deps, process.cwd());
+  for (const line of r.notes) console.error(line);
+  for (const line of r.out) (r.code === 0 ? console.log : console.error)(line);
+  process.exit(r.code);
+}
 if (REMOTE_COMMANDS.includes(args[0] as (typeof REMOTE_COMMANDS)[number]) && !args.includes("--local")) {
   const { out, code } = await runRemote(args, deps);
   if (tty) process.stderr.write("\r\x1b[K");

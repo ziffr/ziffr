@@ -24,6 +24,7 @@ let linkAnswer: string | undefined;
 let loginAnswer: ((res: import("node:http").ServerResponse) => void) | undefined;
 let evilReport: boolean;
 let evilMistake: boolean;
+let dryRefusals: string[];
 const ESC = "\u001b[31mX\u001b]0;pwn\u0007";
 let deps: RemoteDeps;
 let progress: string[];
@@ -32,7 +33,7 @@ const json = (res: import("node:http").ServerResponse, status: number, body: unk
 const read = (req: IncomingMessage) => new Promise<Buffer>((r) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); });
 
 beforeEach(async () => {
-  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; loginAnswer = undefined; evilReport = false; evilMistake = false; progress = [];
+  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; loginAnswer = undefined; evilReport = false; evilMistake = false; progress = []; dryRefusals = [];
   server = createServer(async (req, res) => {
     const body = await read(req);
     seen.push({ method: req.method!, url: req.url!, auth: req.headers.authorization, body });
@@ -49,6 +50,7 @@ beforeEach(async () => {
     if (u === "/api/showcase/v1/showcases/demo/links" && linkAnswer !== undefined) return json(res, 200, { link: linkAnswer });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT" && evilMistake) return json(res, 422, { ok: false, errors: [{ message: ESC, fix: ESC }], mistakes: [{ path: ESC, message: ESC, fix: ESC, line: ESC, allowed: [ESC], limit: ESC, didYouMean: ESC, extra: ESC }] });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT") return json(res, 201, { status: "stored", digest: req.headers["x-showcase-digest"], workspaces: 2 });
+    if (u === "/api/showcase/v1/showcases/demo/apply?dryRun=1") return json(res, 200, { ok: true, wouldApply: dryRefusals.length === 0, refusals: dryRefusals, workspaces: [{ slug: "a", action: "built" }, { slug: "b", action: "unchanged" }], removed: ["c"], changes: ["Added Workspace a."], newVersion: true, live: 3 });
     if (u === "/api/showcase/v1/showcases/demo/apply") return json(res, 202, { job: { id: JOB, kind: "apply", state: "queued" } });
     if (u === "/api/showcase/v1/showcases/demo/verify") return json(res, 202, { job: { id: JOB, kind: "verify", state: "queued" } });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "DELETE") return json(res, 202, { job: { id: JOB, kind: "delete", state: "queued" } });
@@ -90,6 +92,30 @@ describe("a folder from check to a built Showcase", () => {
     expect(progress.some((l) => l.startsWith("Built Workspace 1 of 2 (1 of 3)"))).toBe(true);
     for (const text of [everything(pushed), everything(applied)]) expect(text).not.toContain(PART);
     expect(seen.every((s) => !s.url.includes(PART) && s.auth === `Bearer ${KEY}`)).toBe(true);
+  });
+
+  it("--dry-run asks without queueing, tells the plan and ends 1 when an apply would be refused", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "sc-"));
+    cpSync(EXAMPLE, folder, { recursive: true });
+    const r = await go("apply", "--dry-run", "--expect-live", "2", "--source", "orion/showcases@9F3C2AB", "demo", folder);
+    expect(r.code, r.out.join("\n")).toBe(0);
+    expect(r.out).toEqual(["Dry run: nothing was changed.", "Would be built: 1 new, 0 rebuilt, 1 unchanged Workspaces.", "  a: built", "  b: unchanged", "Would be taken down: c.", "This would be a new Version.", "  Added Workspace a."]);
+    const asked = seen.find((s) => s.url.endsWith("?dryRun=1"))!;
+    expect(asked.method).toBe("POST");
+    expect(asked.body.subarray(0, 2).toString()).toBe("PK");
+    expect(seen.some((s) => s.method === "PUT" || s.url.includes("/jobs/"))).toBe(false);
+    dryRefusals = ["You expected Version 2 to be live, but Version 3 is live."];
+    const refused = await go("apply", "--dry-run", "demo");
+    expect(refused.code).toBe(1);
+    expect(refused.out.join("\n")).toContain("An apply would be refused:");
+  });
+
+  it("--expect-live and --source go with a real apply as its body; bad values and other commands are refused", async () => {
+    const r = await go("apply", "--expect-live", "none", "--source", "orion/showcases@9f3c2ab", "demo");
+    expect(r.code).toBe(0);
+    const queued = seen.find((s) => s.url.endsWith("/demo/apply"))!;
+    expect(JSON.parse(queued.body.toString())).toEqual({ expectLive: null, source: { kind: "git", repository: "orion/showcases", commit: "9f3c2ab" } });
+    for (const bad of [["apply", "--expect-live", "x", "demo"], ["apply", "--source", "nonsense", "demo"], ["verify", "--dry-run", "demo"]]) expect((await go(...bad)).code, bad.join(" ")).toBe(2);
   });
 
   it("refuses a file the server does not build, before sending it", async () => {
