@@ -18,7 +18,21 @@ const VERSION = /^[0-9a-f]{10}$/;
 export type SkillResult = { out: string[]; notes: string[]; code: number };
 
 /** Where the command found the text. */
-type Found = { version: string; text: string; from: "server" | "packaged"; note?: string };
+type Found = { version: string; text: string; from: "server" | "packaged"; tier?: "basic" | "partner"; note?: string; changed?: string };
+
+/** How long the client keeps the server's answer (milliseconds); the server itself keeps nothing. */
+const CACHE_MS = 5 * 60_000;
+type Cached = { at: number; server: string; version: string; tier: "basic" | "partner"; text: string };
+const cacheFile = (home: string) => join(home, ".cache", "ziffr-showcase", "skill.json");
+function readCache(home: string): Cached | null {
+  try {
+    const c = JSON.parse(readFileSync(cacheFile(home), "utf8")) as Cached;
+    return typeof c.at === "number" && typeof c.server === "string" && VERSION.test(c.version) && (c.tier === "basic" || c.tier === "partner") && typeof c.text === "string" && c.text.length <= MAX_TEXT ? c : null;
+  } catch { return null; }
+}
+function writeCache(home: string, c: Cached): void {
+  try { mkdirSync(dirname(cacheFile(home)), { recursive: true, mode: 0o700 }); writeFileSync(cacheFile(home), JSON.stringify(c), { mode: 0o600 }); } catch { /* a cache that cannot be written is only slower */ }
+}
 
 const USAGE = [
   "Usage:",
@@ -41,21 +55,28 @@ function takeFlag(args: string[], flag: string): string | undefined {
 }
 
 /** The text in use: from the server when a key is at hand, else (or when that fails, with a note) the packaged copy. */
-async function find(keyFile: string | undefined, server: string | undefined, offline: boolean, deps: RemoteDeps): Promise<Found> {
+async function find(keyFile: string | undefined, server: string | undefined, offline: boolean, deps: RemoteDeps, home: string): Promise<Found> {
   const haveKey = keyFile !== undefined || deps.env.ZIFFR_SHOWCASE_KEY_FILE !== undefined || deps.env.ZIFFR_SHOWCASE_KEY !== undefined;
   if (offline || !haveKey) return packaged();
   try {
     const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
+    const before = readCache(home);
+    if (before && before.server === base && deps.now() - before.at >= 0 && deps.now() - before.at < CACHE_MS) return { version: before.version, text: before.text, from: "server", tier: before.tier };
     const key = await readKey(keyFile, { ...deps, promptKey: undefined });
     const res = await deps.fetch(`${base}/api/showcase/v1/skill`, { method: "GET", headers: { authorization: `Bearer ${key}`, accept: "application/json" }, redirect: "error" });
     if (!res.ok) return packaged(`The server answered ${res.status}; using the copy packaged with this command (version ${SKILL_VERSION}).`);
     const raw = await res.text();
     if (raw.length > MAX_TEXT + 1000) return packaged(`The server's answer was too large; using the copy packaged with this command (version ${SKILL_VERSION}).`);
-    const body = JSON.parse(raw) as { version?: unknown; text?: unknown };
+    const body = JSON.parse(raw) as { version?: unknown; text?: unknown; tier?: unknown; why?: unknown };
     if (typeof body.version !== "string" || !VERSION.test(body.version) || typeof body.text !== "string" || body.text.length === 0 || body.text.length > MAX_TEXT) {
       return packaged(`The server's answer was not a skill text; using the copy packaged with this command (version ${SKILL_VERSION}).`);
     }
-    return { version: body.version, text: clean(body.text), from: "server" };
+    const tier = body.tier === "partner" ? "partner" : "basic";
+    const text = clean(body.text);
+    writeCache(home, { at: deps.now(), server: base, version: body.version, tier, text });
+    const why = tier === "basic" && typeof body.why === "string" ? ` ${clean(body.why).slice(0, 300)}` : "";
+    const changed = before && before.server === base && before.version !== body.version ? `The skill text changed since it was last fetched: version ${before.version} is now ${body.version}.` : undefined;
+    return { version: body.version, text, from: "server", tier, ...(why ? { note: `The server gave the basic text.${why}` } : {}), ...(changed ? { changed } : {}) };
   } catch {
     return packaged(`The server could not be asked; using the copy packaged with this command (version ${SKILL_VERSION}).`);
   }
@@ -72,13 +93,14 @@ export async function runSkill(argv: string[], deps: RemoteDeps, cwd: string, ho
     const [cmd, ...extra] = args;
     if (extra.length || args.some((a) => a.startsWith("--"))) return { out: USAGE, notes: [], code: 2 };
     if (cmd === "print") {
-      const f = await find(keyFile, server, offline, deps);
-      return { out: [f.text.replace(/\n+$/, "")], notes: f.note ? [f.note] : [], code: 0 };
+      const f = await find(keyFile, server, offline, deps, home);
+      return { out: [f.text.replace(/\n+$/, "")], notes: [...(f.tier ? [`Skill text: ${f.tier === "partner" ? "richer Partner text" : "basic text"}, version ${f.version}.`] : []), ...(f.changed ? [f.changed] : []), ...(f.note ? [f.note] : [])], code: 0 };
     }
     if (cmd === "version") {
-      const f = await find(keyFile, server, offline, deps);
-      const lines = [`Skill version ${f.version} (${f.from === "server" ? "from the server" : "packaged with this command"}).`];
-      if (f.from === "server" && f.version !== SKILL_VERSION) lines.push(`The copy packaged with this command is version ${SKILL_VERSION}.`);
+      const f = await find(keyFile, server, offline, deps, home);
+      const lines = [`Skill version ${f.version} (${f.from === "server" ? `from the server, ${f.tier === "partner" ? "richer Partner text" : "basic text"}` : "packaged with this command"}).`];
+      if (f.changed) lines.push(f.changed);
+      if (f.from === "server" && f.tier === "basic" && f.version !== SKILL_VERSION) lines.push(`The copy packaged with this command is version ${SKILL_VERSION}.`);
       return { out: lines, notes: f.note ? [f.note] : [], code: 0 };
     }
     if (cmd === "install") {

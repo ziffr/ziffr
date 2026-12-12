@@ -230,6 +230,7 @@ export const AUDIT_KINDS = {
   "showcase.signed_in": "signed in to a Showcase with a one-time link, as",
   "showcase.word_made": "made an Access Word for a Showcase, opening as",
   "showcase.word_revoked": "revoked an Access Word for a Showcase, opening as",
+  "showcase.skill_read": "fetched the Showcase skill text with a Showcase Key, as",
   "showcase.word_opened": "opened a Showcase with an Access Word, as",
   "announcement.created": "made the Announcement",
   "announcement.changed": "changed the Announcement",

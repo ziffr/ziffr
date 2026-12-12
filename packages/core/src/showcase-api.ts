@@ -4,7 +4,7 @@
 // Showcase. What comes back is only what the caller may see: their Partner's Showcases, words the kit prints for anyone.
 // SECURITY: a bundle is outside input. `readBundle` (packages/showcase) bounds it before anything else looks at it, and the answer
 // to a bad one is the kit's own sentences, never a stack, a path of this server or a database message.
-import { BUNDLE_LIMITS, bundleShapeOf, SKILL_TEXT, SKILL_VERSION, checkShowcaseText, explain, metaLine, readBundle, SHOWCASE_FORMAT, vocabulary, type BundleError, type BundleShape, type ExpandedShowcase, type Mistake } from "@ziffr/showcase";
+import { BUNDLE_LIMITS, bundleShapeOf, checkShowcaseText, explain, metaLine, readBundle, SHOWCASE_FORMAT, vocabulary, type BundleError, type BundleShape, type ExpandedShowcase, type Mistake } from "@ziffr/showcase";
 import { db } from "./db";
 import { RUNNER_VERSION } from "./showcase-runner";
 import type { ShowcaseKeyAuth } from "./showcase-keys";
@@ -21,12 +21,6 @@ const MAX_WAIT = 60;
 export type ShowcaseQuota = { used: number; max: number };
 /** What `check` and `explain` answer. `ok` is true only when there is no mistake of the bundle and none of the file. */
 export type BundleCheck = { ok: boolean; errors: BundleError[]; mistakes: Mistake[]; ignored: string[]; summary?: string[] };
-
-/** The current text of the showcase-file skill and its version. The same for every caller, so nothing here depends on the actor; it is asked for one so the key was checked first. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the actor is only the proof that the key was checked
-export function showcaseSkillAnswer(_actor: ShowcaseServiceActor): { version: string; text: string } {
-  return { version: SKILL_VERSION, text: SKILL_TEXT };
-}
 
 async function readsPerMinute(): Promise<number> {
   const { data } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASE_READS_PER_MINUTE").maybeSingle();
