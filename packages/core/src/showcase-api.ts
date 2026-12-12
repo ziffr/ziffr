@@ -23,6 +23,7 @@ export type ShowcaseQuota = { used: number; max: number };
 export type BundleCheck = { ok: boolean; errors: BundleError[]; mistakes: Mistake[]; ignored: string[]; summary?: string[] };
 
 /** The current text of the showcase-file skill and its version. The same for every caller, so nothing here depends on the actor; it is asked for one so the key was checked first. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the actor is only the proof that the key was checked
 export function showcaseSkillAnswer(_actor: ShowcaseServiceActor): { version: string; text: string } {
   return { version: SKILL_VERSION, text: SKILL_TEXT };
 }
