@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { createPartner, createShowcase } from "../showcase-service";
 
-const SETTINGS = ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API", "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR"];
+const SETTINGS = ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API", "ZIFFR_SHOWCASE_OIDC", "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR"];
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
 const setting = async (name: string, value: string | null) => {
   if (value === null) await db().from("installation_settings").delete().eq("name", name);
@@ -36,6 +36,8 @@ export async function showcasePartners() {
     async expireKey(keyId: string) { await must(db().from("showcase_keys").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", keyId)); },
     /** Switches the API off or on, or sets one quota column of Partner A (route tests may not touch the database). */
     async setApi(on: boolean) { await setting("ZIFFR_SHOWCASE_API", on ? "true" : "false"); },
+    /** Switches the CI token exchange off or on. */
+    async setOidc(on: boolean) { await setting("ZIFFR_SHOWCASE_OIDC", on ? "true" : "false"); },
     async setQuota(column: "max_workspaces_per_showcase" | "max_showcases", value: number) { await must(db().from("showcase_partners").update({ [column]: value }).eq("id", A.id)); },
     /** How many stored files the Installation holds. */
     async storedFiles() { return ((await db().from("showcase_bundles").select("digest")).data ?? []).length; },

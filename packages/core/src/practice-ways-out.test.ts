@@ -65,6 +65,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/feedback-github.ts": "feedback is refused from a Practice Workspace when it is written",
   "packages/core/src/trial-count.ts": "counts a started trial in the operator's own statistics: only the event's name and the Installation's own address, of no Workspace and no person, and only where ZIFFR_STATS_URL is set (never in the demo or a Practice Workspace, which start no trial)",
   "apps/web/src/lib/turnstile.ts": "the check against bots at sign-in, of no Workspace",
+  "packages/core/src/showcase-oidc-keys.ts": "the Showcase service's one fetch of GitHub's public signing keys: a fixed address, no data of any Workspace or person; used only by the CI exchange of a Showcase Partner (showcase-only-ways-out.test.ts)",
   // In the browser, to Ziffr itself.
   "apps/web/src/app/welcome/import/form.tsx": "the browser, to Ziffr",
   "apps/web/src/canvas/series-store.tsx": "the browser, to Ziffr",
