@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { changePointTakeaway } from "../methods/change-point";
 import type { ValueUnit } from "../format";
 import type { Point } from "../types";
-import { HELP_CAP, helpLine, seesLine, stateRow, surenessDots } from "./judging-words";
+import { HELP_CAP, helpLine, judgementWords, seesLine, stateRow, surenessDots } from "./judging-words";
 import type { Judgement } from "./judging";
 import type { TakeawayContext } from "./takeaway";
 import { LANGUAGES, WORDING } from "./wording";
@@ -80,5 +80,16 @@ describe("the wording table", () => {
     expect([w["state-found-change"], w["state-found-link"], w["state-nothing"], w["state-too-early"], w["sure-3"], w["sure-2"], w["sure-1"]]).toEqual([
       "Yes, something changed", "Yes, they move together", "Nothing stands out", "Too early to tell", "Quite sure", "Fairly sure", "Not very sure",
     ]);
+  });
+});
+
+describe("a result with no state (a forecast, a what-if)", () => {
+  it("is only the dots and the words of how sure, and its sheet says what the sureness is read from", () => {
+    const f = judgementWords({ state: null, sureness: 2, strength: null, range: { lo: 1, hi: 2, text: "1 – 2" } })!;
+    expect(f.state).toBeNull();
+    expect(f.plain).toBe("●●○ Fairly sure");
+    expect(f.sheet.lines[0]).toContain("range would have held");
+    expect(judgementWords({ state: null, sureness: 3, strength: null, range: null })!.sheet.lines[0]).toContain("worked out from a formula");
+    expect(judgementWords({ state: null, sureness: null, strength: null, range: null })).toBeNull();
   });
 });

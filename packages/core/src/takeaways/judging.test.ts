@@ -10,7 +10,7 @@ import { spearmanTakeaway } from "../methods/spearman";
 import { JANUARY } from "../periods";
 import { close, series } from "../test/reference/methods-fixture";
 import { metric, months } from "../test/fixtures";
-import { atMost, changePointJudgement, combine, gapJudgement, headsUpJudgement, judge, linkJudgement, RESULT_STATES, SEEN_RATIO, type Judgement } from "./judging";
+import { atMost, changePointJudgement, combine, forecastSureness, gapJudgement, whatIfSureness, headsUpJudgement, judge, linkJudgement, RESULT_STATES, SEEN_RATIO, type Judgement } from "./judging";
 import { correlationTakeaway, driversTakeaway, stamp, type Takeaway, type TakeawayContext } from "./takeaway";
 
 const ctx: TakeawayContext = { style: "1,234.5" };
@@ -211,5 +211,21 @@ describe("every Method and outcome has exactly one of the three states", () => {
   });
   it("close: the helper used above is the one the methods tests use", () => {
     expect(close(1, 1)).toBe(true);
+  });
+});
+
+describe("forecast and what-if sureness (spec 0109 ticket 8)", () => {
+  it("reads a forecast's sureness from how often its range held, never the top step with a caution, and 1 with no record", () => {
+    const at = (tested: number, inBand: number, caution = false) => forecastSureness({ tested, inBand }, caution);
+    expect([at(12, 10), at(12, 9), at(12, 8), at(12, 7), at(6, 4), at(5, 5), at(12, 10, true)]).toEqual([3, 3, 2, 2, 2, 1, 2]);
+    expect(forecastSureness(null, false)).toBe(1);
+  });
+  it("takes a what-if's sureness from its weakest row", () => {
+    const row = (kind: string, strength: string | null = null) => ({ kind, strength });
+    expect(whatIfSureness([row("worked-out")], false)).toBe(3);
+    expect(whatIfSureness([row("worked-out"), row("estimated", "moderate")], false)).toBe(2);
+    expect(whatIfSureness([row("estimated", "strong"), row("guess")], false)).toBe(1);
+    expect(whatIfSureness([row("estimated", "strong"), row("refused")], true)).toBe(2);
+    expect(whatIfSureness([], false)).toBe(1);
   });
 });

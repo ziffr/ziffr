@@ -20,6 +20,7 @@ import { periodsBetween, type Span } from "../periods";
 import { checkSuitability, minimumPeriods, SEASON_LENGTH, type Finding, type Rerun, type SuitabilityInputs } from "../suitability";
 import type { Metric, Point } from "../types";
 import { withWork } from "../work-bound";
+import { forecastSureness } from "./judging";
 import { answerTakeaway, refusalTakeaway, type Takeaway, type TakeawayContext } from "./takeaway";
 import { say, type CaseKey, type Slots } from "./wording";
 
@@ -110,6 +111,11 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
     const why = best.choice.why === "holt-only" ? "fc-note-start-gap" : best.choice.why === "too-few" ? "fc-note-too-few" : "fc-note-holt-better";
     notes.push(text(why, { pattern }));
   }
+  // Too few periods for the yearly (weekly) pattern to be checked: say how many it needs and when to look again, in the person's own periods.
+  if (season > 1 && !candidate) {
+    const need = minimumPeriods("seasonal", { seasonLength: season });
+    notes.push(text("fc-help-pattern", { n: rows.length, need, more: need - rows.length, pattern }));
+  }
   // Where the range goes past 0 (or 100 %) and no recorded value ever did, say so; the range itself is not cut, as "never was" is not "cannot".
   const range = { lo: target.value - Z80 * target.sd, hi: target.value + Z80 * target.sd };
   const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
@@ -199,6 +205,8 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
     assumptions: [text("fc-assumes")],
     cautions,
     notes,
+    // How sure: read from the track record of its own range; no state, as a forecast is not a claim.
+    sureness: forecastSureness(record, cautions.length > 0),
     track: record ? text("fc-track", { tested: record.tested, inside: record.inBand }) : text("fc-track-none"),
     footer: text("footer-forecast"),
     figures,

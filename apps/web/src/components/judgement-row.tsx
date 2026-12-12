@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 export function JudgementRow({ words: w }: { words: JudgementWords }) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-2 text-base text-foreground" data-testid="judgement-row">
-      <span className="font-medium">{w.state}</span>
+      {w.state && <span className="font-medium">{w.state}</span>}
       <span aria-hidden className="tracking-widest">{w.dots}</span>
       <span className="sr-only">{w.aria}</span>
       <span aria-hidden>{w.sure}</span>
