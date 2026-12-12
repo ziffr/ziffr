@@ -168,7 +168,7 @@ function wordsOf(e: unknown): string | null {
   if (e instanceof WorkspaceExportProblem) return e.message;
   // The Workspace and People Allowances refuse in the words a person gets when starting a Workspace.
   if (e instanceof Refused) return e.message;
-  if (e instanceof Error && e.message && (Object.getPrototypeOf(e) === Error.prototype || ["Forbidden", "LimitReached", "MetricKept", "DefaultWorkspaceTaken", "WorkflowRefused"].includes(e.name))) return e.message;
+  if (e instanceof Error && e.message && (Object.getPrototypeOf(e) === Error.prototype || ["Forbidden", "LimitReached", "MetricKept", "DefaultWorkspaceTaken", "WorkflowRefused", "AlertNotPausedError"].includes(e.name))) return e.message;
   return null;
 }
 
@@ -321,10 +321,22 @@ async function undoWorkspace(workspaceId: string): Promise<void> {
   const { data: marked } = await db().from("workspaces").select("id").eq("id", workspaceId).not("importing_at", "is", null).maybeSingle();
   if (!marked) return;
   await destroyWorkspaceKeys(workspaceId);
-  const { error } = await db().from("workspaces").delete().eq("id", workspaceId).not("importing_at", "is", null);
+  const { data: gone, error } = await db().from("workspaces").delete().eq("id", workspaceId).not("importing_at", "is", null).select("id");
   if (error) throw new Error("The half-made Workspace could not be deleted.");
-  // The Contacts' person rows belong to no one else: take them once the Workspace is gone.
-  const { error: contactError } = await db().from("profiles").delete().eq("role", "Contact").eq("contact_workspace", workspaceId);
+  // Opened meanwhile (nothing deleted): it is live now and its Contacts are not ours to take.
+  if (gone?.length !== 1) return;
+  // The Contacts' person rows belong to no one else: take them once the Workspace is gone, except a person who is also
+  // a Contact of another Workspace (the guard the sealed-scope queries use). Done in two steps in TS, not a migration.
+  const { data: rows, error: readError } = await db().from("profiles").select("id").eq("role", "Contact").eq("contact_workspace", workspaceId);
+  if (readError) throw new Error("The half-made Workspace's Contacts could not be read.");
+  const ids = (rows ?? []).map((r) => String(r.id));
+  if (!ids.length) return;
+  const { data: shared, error: sharedError } = await db().from("contacts").select("person_id").in("person_id", ids).neq("workspace_id", workspaceId);
+  if (sharedError) throw new Error("The half-made Workspace's Contacts could not be checked.");
+  const keep = new Set((shared ?? []).map((c) => String(c.person_id)));
+  const take = ids.filter((id) => !keep.has(id));
+  if (!take.length) return;
+  const { error: contactError } = await db().from("profiles").delete().eq("role", "Contact").in("id", take);
   if (contactError) throw new Error("The half-made Workspace's Contacts could not be deleted.");
 }
 
@@ -516,6 +528,10 @@ async function writeImport(path: string, limits: WorkspaceExportReaderLimits, pe
 /** The checks after the writing (spec 0111, stage 4): for every Metric the values written are as many, and add up to as much,
  * as the file said, and reading them back from the database finds the same. A difference fails the import, which deletes what it made. */
 async function verifyImport(workspaceId: string, written: Written, report: ImportReport): Promise<void> {
+  // No imported Alert may be live: an Alert is an outside effect, so any not paused fails the import.
+  const { count: live, error: aliveError } = await db().from("alerts").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).neq("paused_by_person", true);
+  if (aliveError) throw new Error("The imported Alerts could not be checked.");
+  if (live) throw new ImportProblem("An imported Alert is not paused. Nothing was kept.");
   const said = new Map(report.metrics.map((m) => [m.label, m]));
   for (const [label, f] of written.figures) {
     const m = said.get(label);

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { db } from "./db";
 import { workspaceCipher } from "./workspace-keys";
-import { writeWorkspaceExportAll } from "./workspace-export-file";
+import { WorkspaceExportProblem, writeWorkspaceExportAll } from "./workspace-export-file";
 import { claimUpload, importStatus, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
 import { workspace } from "./test/db-fixtures";
 
@@ -116,8 +116,13 @@ describe("the confirmation", () => {
 });
 
 /** Runs the check and returns what it said: a refusal is a thrown error. */
-const refusedAtCheck = async (person: string, rs: WorkspaceExportRecord[]): Promise<boolean> => {
-  try { await preview(person, rs); return false; } catch { return true; }
+const refusedAtCheck = async (person: string, rs: WorkspaceExportRecord[], words?: RegExp): Promise<boolean> => {
+  try { await preview(person, rs); return false; } catch (e) {
+    // A refusal in the file's own words (the check's problem), never a fault of ours.
+    expect((e as Error).name, `${(e as Error).message}`).toMatch(/Problem|Refused/);
+    if (words) expect((e as Error).message).toMatch(words);
+    return true;
+  }
 };
 const withHeader = (rs: WorkspaceExportRecord[], format: string) => rs.map((r) => (r.kind === "header" ? ({ ...r, format } as WorkspaceExportRecord) : r));
 
@@ -156,18 +161,13 @@ describe("a hostile file", () => {
     expect(alerts!.every((a) => a.paused_by_person === true)).toBe(true);
   });
   it("refuses a version 3 file that holds notes, Locks, Alerts or Contacts (a downgrade)", async () => {
-    const { person, email } = await importer();
+    const { email } = await importer();
     for (const kind of ["note", "lock", "alert", "contact"]) {
       const rs = withHeader(file(email).filter((r) => r.kind === "header" || r.kind === "person" || r.kind === "metric" || r.kind === "value" || r.kind === kind), "ziffr.workspace-export/3");
-      let refused = false;
-      try {
-        const { id, done } = await startWorkspaceImport(person, await path(rs), {});
-        await done;
-        const status = (await importStatus(person, id))!;
-        if (status.workspaceId) made.push(status.workspaceId);
-        refused = status.status === "failed";
-      } catch { refused = true; }
-      expect(refused, `version 3 with a ${kind}`).toBe(true);
+      // The file writer holds the same check as the importer and refuses to write the downgrade, in the file's own words.
+      const err = await path(rs).then(() => null, (e: unknown) => e);
+      expect(err, `version 3 with a ${kind}`).toBeInstanceOf(WorkspaceExportProblem);
+      expect((err as Error).message, `version 3 with a ${kind}`).toMatch(/ziffr\.workspace-export\/4/);
     }
   });
   it("queues nothing to be sent after an import: no Prompt, no delivery", async () => {
@@ -175,10 +175,17 @@ describe("a hostile file", () => {
     const rs = file(email);
     const status = await run(person, rs, (await preview(person, rs)).confirmation);
     expect(status.status).toBe("done");
-    for (const table of ["prompts", "deliveries", "webhooks"]) {
-      const { count } = await db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", status.workspaceId!);
-      expect(count ?? 0, table).toBe(0);
+    for (const table of ["prompts", "webhooks"]) {
+      const { count, error } = await db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", status.workspaceId!);
+      expect(error, table).toBeNull();
+      expect(count, table).toBe(0);
     }
+    // Deliveries have no Workspace column: they are linked by recipient, so look at everyone this import made or is.
+    const { data: people, error: peopleError } = await db().from("profiles").select("id").or(`contact_workspace.eq.${status.workspaceId},id.eq.${person}`);
+    expect(peopleError).toBeNull();
+    const { count: sent, error: sentError } = await db().from("deliveries").select("id", { count: "exact", head: true }).in("recipient_id", (people ?? []).map((p) => String(p.id)));
+    expect(sentError).toBeNull();
+    expect(sent).toBe(0);
   });
   it("takes the Contacts' person rows with a Workspace whose import was undone", async () => {
     const { person, email } = await importer();
@@ -190,5 +197,29 @@ describe("a hostile file", () => {
     await db().from("workspace_imports").update({ status: "importing", updated_at: "2020-01-01T00:00:00Z" }).eq("workspace_id", ws);
     await importStatus(person, status.id);
     expect(((await db().from("profiles").select("id").eq("contact_workspace", ws)).data ?? []).length).toBe(0);
+  });
+  it("undoing leaves Contacts of other Workspaces, and of a Workspace opened meanwhile, alone", async () => {
+    const { person, email } = await importer();
+    const rs = file(email);
+    const other = await run(person, rs, (await preview(person, rs)).confirmation);
+    const mine = await run(person, rs, (await preview(person, rs)).confirmation);
+    const contactsOf = async (ws: string) => ((await db().from("profiles").select("id").eq("role", "Contact").eq("contact_workspace", ws)).data ?? []).length;
+    expect(await contactsOf(other.workspaceId!)).toBe(1);
+    expect(await contactsOf(mine.workspaceId!)).toBe(1);
+    // Undo `mine` while `other` is live: only mine's Contact goes.
+    const undo = async (ws: string, importing: boolean) => {
+      await db().from("workspaces").update({ importing_at: importing ? new Date().toISOString() : null }).eq("id", ws);
+      await db().from("workspace_imports").update({ status: "importing", updated_at: "2020-01-01T00:00:00Z" }).eq("workspace_id", ws);
+    };
+    // First: opened meanwhile (importing_at null): the sweep must not touch its Contacts.
+    await undo(mine.workspaceId!, false);
+    await importStatus(person, mine.id);
+    expect(await contactsOf(mine.workspaceId!)).toBe(1);
+    expect((await db().from("workspaces").select("id").eq("id", mine.workspaceId!)).data).toHaveLength(1);
+    // Then really undone: its Contact goes, the other Workspace's stays.
+    await undo(mine.workspaceId!, true);
+    await importStatus(person, mine.id);
+    expect(await contactsOf(mine.workspaceId!)).toBe(0);
+    expect(await contactsOf(other.workspaceId!)).toBe(1);
   });
 });

@@ -33,8 +33,16 @@ const emptyTally = (): AfterTally => ({ notes: 0, locks: 0, alerts: 0, contacts:
 /** Who a record is about, as plain text: control characters out, cut short. */
 const nameOf = (by: string | undefined): string => (by ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "a former member";
 
+/** An imported Alert could neither be paused nor taken back: a fault, never a refusal, so the whole import stops and is undone. */
+export class AlertNotPausedError extends Error {
+  constructor() {
+    super("An imported Alert could not be paused or taken back. Nothing was kept.");
+    this.name = "AlertNotPausedError";
+  }
+}
+
 /** Errors that are a refusal in plain words (a rule or a limit), which leave one record out; anything else is a fault and stops the import. */
-const isRefusal = (e: unknown): boolean => e instanceof Error && (Object.getPrototypeOf(e) === Error.prototype || ["Refused", "Forbidden", "AlertRefused", "LimitReached"].includes(e.name));
+const isRefusal = (e: unknown): boolean => e instanceof Error && !(e instanceof AlertNotPausedError) && (Object.getPrototypeOf(e) === Error.prototype || ["Refused", "Forbidden", "AlertRefused", "LimitReached"].includes(e.name));
 
 /** Writes one Value Note under its Metric's value of the period, as the importing Owner, quoting the author as a name. */
 export async function writeNote(actor: Actor, r: Of<"note">, metricId: number | undefined, tally: AfterTally): Promise<void> {
@@ -81,7 +89,7 @@ export async function writeAlert(actor: Actor, r: Of<"alert">, metricId: number 
       await updateAlert(actor, id, { paused: true });
     } catch (pauseError) {
       const { error } = await db().from("alerts").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
-      if (error) throw new Error("An imported Alert could not be paused or taken back.");
+      if (error) throw new AlertNotPausedError();
       throw pauseError instanceof Error && isRefusal(pauseError) ? pauseError : new Error("An imported Alert could not be paused, so it was left out.");
     }
     tally.alerts++;
