@@ -94,7 +94,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     const opens = rawRows.every((r) => typeof r.value === "number");
     const plan = planFigure(aggregation, { stored: before, live: opens ? rawRows.map((r) => r.value as number) : null, value, replacesFilledIn });
     const after = plan.after;
-    const [rawId, baselineId] = await reserveIds("raw_records", 2);
+    const [baselineId, rawId] = await reserveIds("raw_records", 2);
     const rawNumber = written(cipher, "raw_records", rawId, value);
     const baseNumber = plan.baseline === null ? null : written(cipher, "raw_records", baselineId, plan.baseline);
     const raw = {

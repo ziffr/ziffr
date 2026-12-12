@@ -109,4 +109,15 @@ describe("the write path", () => {
     expect(fig).toEqual([taken.reduce((a, b) => a + b, 0)]);
     expect((await raws(s, m.id)).sort((a, b) => a - b)).toEqual([...taken].sort((a, b) => a - b));
   }, 60_000);
+
+  it("keeps the figure equal to the aggregate of the live Raw Records when writers race on an average and a most", async () => {
+    const s = await setup();
+    for (const kind of ["average", "max"] as const) {
+      const m = await metricOf(s, "overwrite", kind);
+      const results = await Promise.all(Array.from({ length: 12 }, (_, i) => submit(s, m.slug, (i * 7) % 11 + 1)));
+      expect(results.some((r) => r.ok)).toBe(true);
+      const live = await raws(s, m.id);
+      expect(await figure(s, m.id)).toEqual([figureOf(kind, live)]);
+    }
+  }, 60_000);
 });
