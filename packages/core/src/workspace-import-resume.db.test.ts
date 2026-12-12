@@ -14,11 +14,17 @@ import { endStaleImports, importStatus, resumeWorkspaceImport, startWorkspaceImp
 import { openRows } from "./sealed-columns";
 import { workspace } from "./test/db-fixtures";
 
-const crash = vi.hoisted(() => ({ after: null as number | null, calls: 0, keep: false }));
+const crash = vi.hoisted(() => ({ after: null as number | null, calls: 0, keep: false, saved: null as { id: string; checkpoint: unknown } | null }));
 vi.mock("./sealed-columns", async (orig) => {
   const real = await orig<typeof import("./sealed-columns")>();
   return { ...real, reserveIds: async (table: Parameters<typeof real.reserveIds>[0], n: number) => {
-    if (table === "observations" && crash.after !== null && crash.calls++ >= crash.after) throw new Error("the process stopped");
+    if (table === "observations" && crash.after !== null && crash.calls++ >= crash.after) {
+      // A dead process leaves its last checkpoint; a failing one clears it. Keep a copy to put back, so the test can play the dead process.
+      const { db } = await import("./db");
+      const { data } = await db().from("workspace_imports").select("id, checkpoint").not("checkpoint", "is", null).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      crash.saved = data as typeof crash.saved;
+      throw new Error("the process stopped");
+    }
     return real.reserveIds(table, n);
   } };
 });
@@ -79,6 +85,8 @@ async function stopped(person: string, rs: WorkspaceExportRecord[], after: numbe
   const { id, done } = await startWorkspaceImport(person, await fileOf(rs), { checkpointEveryMs: everyMs });
   await done;
   crash.after = null; crash.keep = false;
+  if (crash.saved) await db().from("workspace_imports").update({ checkpoint: crash.saved.checkpoint }).eq("id", crash.saved.id);
+  crash.saved = null;
   await db().from("workspace_imports").update({ status: "importing", problem: null, finished_at: null, temp_path: null, updated_at: new Date(Date.now() - 600_000).toISOString() }).eq("id", id);
   await endStaleImports();
   const { data: row } = await db().from("workspace_imports").select("status, workspace_id, checkpoint, file_digest").eq("id", id).single();
@@ -142,9 +150,14 @@ describe("resuming a stopped import", () => {
     await db().from("workspace_imports").update({ updated_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", s.id);
     await endStaleImports();
     expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
+    // The saved state holds sums and ranges of the values, so it is sealed: nothing readable in the row.
+    const kept = (await db().from("workspace_imports").select("checkpoint").eq("id", s.id).single()).data?.checkpoint as Record<string, unknown>;
+    expect(Object.keys(kept)).toEqual(["sealed"]);
+    expect(JSON.stringify(kept)).not.toMatch(/figures|ranges|sumAbs/);
     await db().from("workspace_imports").update({ updated_at: new Date(Date.now() - (RESUME_WINDOW_SECONDS + 60) * 1000).toISOString() }).eq("id", s.id);
     await endStaleImports();
-    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("failed");
+    const gone = (await db().from("workspace_imports").select("status, checkpoint").eq("id", s.id).single()).data;
+    expect(gone).toEqual({ status: "failed", checkpoint: null });
     expect((await db().from("workspaces").select("id").eq("id", s.ws).maybeSingle()).data).toBeNull();
     await expect(resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(records(email)))).rejects.toThrow(/ended and undone/);
   });
