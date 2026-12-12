@@ -210,7 +210,7 @@ describe("who sets up", () => {
   it("takes only keys of this Pack's entries and templates", async () => {
     const { w, sara, install } = await withPack("online-shop");
     for (const metrics of [["mrr"], ["__proto__"], ["constructor"], ["Orders"], Array.from({ length: 51 }, () => "orders")]) {
-      await expect(setUpFromPack(w.actor(sara), install, { metrics })).rejects.toThrow(/Pick entries of this Pack/);
+      await expect(setUpFromPack(w.actor(sara), install, { metrics })).rejects.toThrow(/Pick entries of this Starter Kit's Metric Catalog/);
     }
     await expect(setUpFromPack(w.actor(sara), install, { metrics: [], dashboard: { key: "saas-monthly" } })).rejects.toThrow(/Dashboard Templates/);
     await expect(setUpFromPack(w.actor(sara), install, { metrics: [], workflow: { key: "constructor", approvers: [] } })).rejects.toThrow(/Workflow Templates/);
