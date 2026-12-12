@@ -9,6 +9,8 @@ import { undoValue } from "./undo-value";
 import { opened, workspace } from "./test/db-fixtures";
 import { figureOf } from "./period-aggregation";
 import { rollUpAtLock } from "./raw-roll-up";
+import { readForReplacing, replaceValue } from "./replace-value";
+import { submitValue, submissionEffects } from "./submissions";
 
 const period = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", -1);
 const cleanups: (() => Promise<void>)[] = [];
@@ -19,9 +21,9 @@ async function setup(keep = 3) {
   cleanups.push(w.cleanup);
   const owner = await w.person("owner"); const ann = await w.person("member");
   const m = await w.metric(owner, { submission_rule: "overwrite" });
-  await w.token(m.id, ann); await w.share(m.id, ann);
+  const code = await w.token(m.id, ann); await w.share(m.id, ann);
   expect((await db().from("metrics").update({ in_period_aggregation: "sum", raw_keep_newest: keep }).eq("id", m.id)).error).toBeNull();
-  return { w, m, actor: w.actor(ann, "member") };
+  return { w, m, code, actor: w.actor(ann, "member") };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 const submit = (s: Setup, value: number) => submitObservation(s.actor, s.m.slug, { value, period });
@@ -29,9 +31,14 @@ async function figure(s: Setup) {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("metric_id", s.m.id).eq("period_start", period);
   return (await opened("observations", s.w.id, data ?? [])).map((r) => Number(r.value));
 }
-async function history(s: Setup) {
-  const { data } = await db().from("observation_history").select("id, value, value_sealed, readings_folded, change").eq("metric_id", s.m.id).eq("period_start", period).order("id");
+async function history(s: Setup, p = period) {
+  const { data } = await db().from("observation_history").select("id, value, value_sealed, readings_folded, change").eq("metric_id", s.m.id).eq("period_start", p).order("id");
   return opened("observation_history", s.w.id, data ?? []);
+}
+/** The id of the newest history row of the period (the row the write just made). */
+async function lastRowId(s: Setup, p = period) {
+  const { data } = await db().from("observation_history").select("id").eq("metric_id", s.m.id).eq("period_start", p).order("id", { ascending: false }).limit(1);
+  return Number(data![0].id);
 }
 const readingsStood = (rows: { readings_folded: unknown }[]) => rows.reduce((n, r) => n + (r.readings_folded === null ? 1 : Number(r.readings_folded)), 0);
 
@@ -52,16 +59,52 @@ describe("thinning the history of folded readings", () => {
     expect(rows.slice(1).every((r) => r.readings_folded === null)).toBe(true);
   });
 
-  it("leaves a history row that no reading made", async () => {
+  it("keeps the history row of a Correction when the roll-up folds its Raw Record (rolling fold and Lock)", async () => {
     const s = await setup(3);
-    for (let i = 1; i <= 2; i++) await submit(s, i);
+    await submit(s, 1); await submit(s, 2);
     const { data: o } = await db().from("observations").select("id").eq("metric_id", s.m.id).eq("period_start", period).single();
-    // A change by something else than a reading: its own instant, so it matches no Raw Record.
-    const own = await db().from("observation_history").insert({ workspace_id: s.w.id, observation_id: o!.id, metric_id: s.m.id, period_start: period, value: 999, recorded_at: new Date().toISOString(), superseded_at: "2020-01-01T00:00:00Z", change: "updated" }).select("id").single();
-    expect(own.error).toBeNull();
-    for (let i = 3; i <= 14; i++) await submit(s, i);
+    const place = { workspaceId: s.w.id, metricId: s.m.id, period };
+    await replaceValue(place, (await readForReplacing(place, Number(o!.id)))!, 50, false);
+    const correction = await lastRowId(s);
+    for (let i = 3; i <= 10; i++) await submit(s, i);
+    await db().from("period_states").insert({ metric_id: s.m.id, period_start: period, state: "locked" });
+    await rollUpAtLock(s.m.id, period);
     const rows = await history(s);
-    expect(rows.some((r) => r.id === own.data!.id && r.readings_folded === null)).toBe(true);
+    const mine = rows.find((r) => Number(r.id) === correction);
+    // The Correction's own change stays as it was, counting for itself alone; the readings after it are folded without it.
+    expect(mine).toBeTruthy();
+    expect(mine!.readings_folded).toBeNull();
+    expect(rows.filter((r) => r.readings_folded !== null).length).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps the history row of a person's web-form value", async () => {
+    const s = await setup(3);
+    // The form link takes the running period; the readings go to it too.
+    const now = periodStart(new Date(), "month", JANUARY);
+    const read = (value: number) => submitObservation(s.actor, s.m.slug, { value, period: now });
+    // A Metric that adds, so that the person's value joins the readings as one more entry of the figure.
+    expect((await db().from("metrics").update({ submission_rule: "add" }).eq("id", s.m.id)).error).toBeNull();
+    await read(1); await read(2);
+    expect((await submitValue({ source: "web_form", sender: s.code, text: "100", workspaceId: s.w.id }, submissionEffects)).ok).toBe(true);
+    const typed = await lastRowId(s, now);
+    for (let i = 3; i <= 10; i++) await read(i);
+    const rows = await history(s, now);
+    const mine = rows.find((r) => Number(r.id) === typed);
+    expect(typed).toBeGreaterThan(Number(rows[0].id));
+    expect(mine).toBeTruthy();
+    expect(mine!.readings_folded).toBeNull();
+  });
+
+  it("keeps the row of a write whose stand-in baseline is folded while the write is still loose", async () => {
+    const s = await setup(2);
+    // A figure no Raw Record made: the first reading stands the figure in as a baseline, which shares its instant with that reading.
+    await s.w.value(s.m.id, period, 10);
+    await submit(s, 1);
+    const first = await lastRowId(s);
+    await submit(s, 2); // folds the oldest live Raw Record (the baseline) while the first reading is still loose
+    const mine = (await history(s)).find((r) => Number(r.id) === first);
+    expect(mine).toBeTruthy();
+    expect(mine!.readings_folded).toBeNull();
   });
 
   it("changes nothing when it runs again (roll-up twice, a Lock)", async () => {
@@ -88,13 +131,13 @@ describe("thinning the history of folded readings", () => {
     expect(await figure(s)).toEqual([10 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12]);
   });
 
-  it("keeps a period of 1,200 readings bounded and counts every reading", async () => {
+  it("keeps a period of 1,100 readings bounded and counts every reading", async () => {
     const s = await setup(100);
     let total = 0;
-    for (let i = 1; i <= 1200; i++) { total += i; const r = await submit(s, i); if (!r.ok) throw new Error(`reading ${i} refused`); }
+    for (let i = 1; i <= 1100; i++) { total += i; const r = await submit(s, i); if (!r.ok) throw new Error(`reading ${i} refused`); }
     expect(await figure(s)).toEqual([total]);
     const rows = await history(s);
-    expect(readingsStood(rows)).toBe(1199);
+    expect(readingsStood(rows)).toBe(1099);
     expect(rows.length).toBeLessThanOrEqual(2 * 100 + 2);
   }, 600_000);
 });

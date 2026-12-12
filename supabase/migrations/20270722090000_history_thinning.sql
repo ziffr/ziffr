@@ -2,9 +2,9 @@
 -- into the summary (the rolling fold, the roll-up at the Lock or after N days, the manual consolidation: all go through apply_fold),
 -- the history entries those readings made are folded too. Every reading that changed the figure left one observation_history row,
 -- written in the same transaction as the reading's Raw Record, so the two carry the same instant (both default now()). A history row
--- is a reading's own when a folded loose Raw Record of the period has its instant; the rows of one observation are merged into
+-- is a reading's own when a folded loose Raw Record of the period made by a Feed or the API (source 'api') has its instant; the rows of one observation are merged into
 -- the OLDEST one, which says in readings_folded how many readings it stands for (earlier merged entries count in). A row made by anything
--- else (a person's overwrite, a Correction, Undo, a Feed's whole-period set) carries no such instant and stays. The figure itself
+-- else (a person's overwrite or web-form value, a Correction, Undo, a Feed's whole-period set) stays: a Raw Record of such a write is folded without its instant. The figure itself
 -- is never touched. Added-up readings that still have a loose Raw Record keep their rows, so the rows stay bounded by the rule that
 -- bounds the records. Idempotent: a second run finds no new instants. Rows of readings folded BEFORE this migration cannot be told
 -- from other changes any more (their instants are gone) and stay.
@@ -60,8 +60,11 @@ declare v_ids bigint[]; v_n int; v_times timestamptz[];
 begin
   select coalesce(array_agg(x::bigint), '{}') into v_ids from jsonb_array_elements_text(coalesce(p_fold->'delete_ids', '[]'::jsonb)) x;
   with d as (delete from raw_records where metric_id = p_metric and period_start = p_period and state = 'live' and id = any(v_ids)
-             returning created_at, summary_part)
-    select count(*), array_agg(created_at) filter (where summary_part is null) into v_n, v_times from d;
+             returning created_at, summary_part, source)
+    -- Only a Feed's or the API's own reading may thin its history row. A Correction, a person's web-form value, a Filled-in replacement, a stand-in
+    -- baseline and anything else write a history row of their own at the same instant as their Raw Record: those rows are changes of the figure, and stay.
+    -- An unknown source is kept (the safe side).
+    select count(*), array_agg(created_at) filter (where summary_part is null and source = 'api') into v_n, v_times from d;
   if v_n is distinct from coalesce(array_length(v_ids, 1), 0) then
     raise exception 'The period''s raw records changed meanwhile.' using errcode = 'ZF409';
   end if;
