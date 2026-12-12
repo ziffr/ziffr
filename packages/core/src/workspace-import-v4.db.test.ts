@@ -5,13 +5,20 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { db } from "./db";
 import { workspaceCipher } from "./workspace-keys";
 import { WorkspaceExportProblem, writeWorkspaceExportAll } from "./workspace-export-file";
 import { claimUpload, importStatus, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
 import { workspace } from "./test/db-fixtures";
+
+// A hook on the key destruction, the step between the importing check and the delete, to open the Workspace "meanwhile".
+const hook = vi.hoisted(() => ({ before: null as null | (() => Promise<void>) }));
+vi.mock("./workspace-keys", async (orig) => {
+  const real = await orig<typeof import("./workspace-keys")>();
+  return { ...real, destroyWorkspaceKeys: async (id: string) => { const f = hook.before; hook.before = null; if (f) await f(); return real.destroyWorkspaceKeys(id); } };
+});
 
 const cleanups: (() => Promise<void>)[] = [];
 const made: string[] = [];
@@ -197,6 +204,40 @@ describe("a hostile file", () => {
     await db().from("workspace_imports").update({ status: "importing", updated_at: "2020-01-01T00:00:00Z" }).eq("workspace_id", ws);
     await importStatus(person, status.id);
     expect(((await db().from("profiles").select("id").eq("contact_workspace", ws)).data ?? []).length).toBe(0);
+  });
+  it("undoing one Workspace leaves a person who is a Contact of another Workspace too, with the other link", async () => {
+    const { person, email } = await importer();
+    const rs = file(email);
+    const other = await run(person, rs, (await preview(person, rs)).confirmation);
+    const mine = await run(person, rs, (await preview(person, rs)).confirmation);
+    // One person row linked through `contacts` to both Workspaces (its home is `mine`).
+    const shared = `t-${randomUUID()}`;
+    await db().from("profiles").insert({ id: shared, name: "Shared contact", role: "Contact", color: "#000", contact_workspace: mine.workspaceId! });
+    await db().from("contacts").insert([{ workspace_id: mine.workspaceId!, person_id: shared, email: "shared@example.test" }, { workspace_id: other.workspaceId!, person_id: shared, email: "shared@example.test" }]);
+    cleanups.push(async () => { await db().from("profiles").delete().eq("id", shared); });
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", mine.workspaceId!);
+    await db().from("workspace_imports").update({ status: "importing", updated_at: "2020-01-01T00:00:00Z" }).eq("workspace_id", mine.workspaceId!);
+    await importStatus(person, mine.id);
+    expect((await db().from("workspaces").select("id").eq("id", mine.workspaceId!)).data).toHaveLength(0);
+    expect((await db().from("profiles").select("id").eq("id", shared)).data).toHaveLength(1);
+    expect((await db().from("contacts").select("person_id").eq("workspace_id", other.workspaceId!).eq("person_id", shared)).data).toHaveLength(1);
+    // The Contacts of `mine` itself are gone, its own import's person with them.
+    expect((await db().from("contacts").select("person_id").eq("workspace_id", mine.workspaceId!)).data).toHaveLength(0);
+    expect((await db().from("profiles").select("id").eq("role", "Contact").eq("contact_workspace", mine.workspaceId!).neq("id", shared)).data).toHaveLength(0);
+  });
+  it("keeps the Contacts when the Workspace is opened between the check and the delete", async () => {
+    const { person, email } = await importer();
+    const rs = file(email);
+    const status = await run(person, rs, (await preview(person, rs)).confirmation);
+    const ws = status.workspaceId!;
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", ws);
+    await db().from("workspace_imports").update({ status: "importing", updated_at: "2020-01-01T00:00:00Z" }).eq("workspace_id", ws);
+    // The check passes (still importing); then the job finishes and opens it, so the delete matches no row.
+    hook.before = async () => { await db().from("workspaces").update({ importing_at: null }).eq("id", ws); };
+    await importStatus(person, status.id);
+    expect(hook.before).toBeNull();
+    expect((await db().from("workspaces").select("id").eq("id", ws)).data).toHaveLength(1);
+    expect(((await db().from("profiles").select("id").eq("role", "Contact").eq("contact_workspace", ws)).data ?? []).length).toBe(1);
   });
   it("undoing leaves Contacts of other Workspaces, and of a Workspace opened meanwhile, alone", async () => {
     const { person, email } = await importer();
