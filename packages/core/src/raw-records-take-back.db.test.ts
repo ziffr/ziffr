@@ -53,18 +53,20 @@ async function correct(s: Setup, metricId: number, value: number) {
 }
 
 describe("Undo voids the Raw Records the value made", () => {
-  for (const [rule, kind] of [["add", "sum"], ["add", "average"], ["add", "min"], ["add", "max"], ["overwrite", "last"]] as const) {
+  // The value taken back must have changed the figure: a value that changes nothing cannot be undone (#2787), so under min the
+  // first value is the larger one and the second (taken back) lowers the figure.
+  for (const [rule, kind, first, second] of [["add", "sum", 10, 20], ["add", "average", 10, 20], ["add", "min", 20, 10], ["add", "max", 10, 20], ["overwrite", "last", 10, 20]] as const) {
     it(`under ${kind} (rule ${rule}): the figure equals the model after Undo and after the next value`, async () => {
       const s = await setup();
       const m = await metricOf(s, rule, kind);
-      await submit(s, m.slug, 10); await submit(s, m.slug, 20);
+      await submit(s, m.slug, first); await submit(s, m.slug, second);
       await undoValue(s.actor, { metric: m.slug, period });
       await expectModel(s, m.id, kind);
-      expect(await raws(s, m.id, "voided")).toContain(20);
+      expect(await raws(s, m.id, "voided")).toContain(second);
       await submit(s, m.slug, 30);
       await expectModel(s, m.id, kind);
       // No stand-in: the live Raw Records are the values that count, nothing else.
-      if (rule === "add") expect(await raws(s, m.id)).toEqual([10, 30]);
+      if (rule === "add") expect(await raws(s, m.id)).toEqual([first, 30]);
     });
   }
 });
