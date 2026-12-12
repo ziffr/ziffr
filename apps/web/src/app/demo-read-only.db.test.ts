@@ -97,6 +97,8 @@ const CASES: Record<string, Case> = {
   "showcase/partner/actions:revokeKeyAction": { outside: "a Showcase Partner's own Showcases, Keys and Access Words on a Showcase Installation, never the demo Workspace; refused in the demo" },
   "showcase/partner/actions:makeWordAction": { outside: "a Showcase Partner's own Showcases, Keys and Access Words on a Showcase Installation, never the demo Workspace; refused in the demo" },
   "showcase/partner/actions:revokeWordAction": { outside: "a Showcase Partner's own Showcases, Keys and Access Words on a Showcase Installation, never the demo Workspace; refused in the demo" },
+  "showcase/partner/upload/actions:uploadShowcaseAction": { outside: "a Showcase Partner's own Showcase File and build jobs on a Showcase Installation, never the demo Workspace; refused in the demo" },
+  "showcase/partner/upload/actions:jobStateAction": { outside: "a Showcase Partner's own Showcase File and build jobs on a Showcase Installation, never the demo Workspace; refused in the demo" },
   "workspace-import-actions:openImported": { outside: "opens a Workspace of one's own that an import made, never the demo" },
   "first-steps/actions:makeWorkspace": { outside: "First Steps makes a Workspace of one's own, never the demo" },
   "first-steps/actions:savePicks": { outside: "First Steps sends the demo away; the core refuses it (saveFirstStepsPicks)" },

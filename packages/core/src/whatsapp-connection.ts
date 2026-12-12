@@ -284,16 +284,21 @@ export async function endWhatsAppConnection(workspaceId: string): Promise<void> 
 }
 
 /** Hands the Organisation's connection, held by this Workspace's row, to another Workspace of it that uses WhatsApp, in one
- * database step. False when there is no such Workspace (the caller ends the connection). Throws when the move cannot be made,
- * so a connection is never ended by a failed move. Secrets still sealed under the Workspace are re-sealed under the
- * Organisation first (opening them does it); if that cannot be done the connection is not moved. */
+ * database step. False when there is no such Workspace, or when the move cannot be made (the secrets will not re-seal under
+ * the Organisation, say): the caller then ends the connection, so a deletion or an ended trial is never held up by a
+ * connection that cannot be handed on. Only the error's name and message are logged, never a secret. */
 async function moveToNextWorkspace(workspaceId: string, organisationId: string): Promise<boolean> {
   const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", organisationId).neq("id", workspaceId).not("whatsapp_used_at", "is", null).limit(1);
   if (!next?.length) return false;
-  await openHeld(workspaceId).catch(() => null);
-  const { data, error } = await db().rpc("move_whatsapp_connection", { p_from: workspaceId, p_to: next[0].id });
-  if (error || data !== true) throw new Error("WhatsApp could not be handed to another Workspace.");
-  return true;
+  try {
+    await openHeld(workspaceId);
+    const { data, error } = await db().rpc("move_whatsapp_connection", { p_from: workspaceId, p_to: next[0].id });
+    if (error || data !== true) throw new Error("WhatsApp could not be handed to another Workspace.");
+    return true;
+  } catch (e) {
+    console.error("WhatsApp: the connection could not be handed on, so it ends:", e instanceof Error ? `${e.name}: ${e.message}` : "unknown error");
+    return false;
+  }
 }
 
 /** Before a hosted Workspace goes: the Organisation's WhatsApp it holds moves to another Workspace that uses it. Returns the
@@ -364,6 +369,10 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
     organisation = { name: org.name, held: Boolean(row?.length), usedHere: Boolean(w?.whatsapp_used_at), canConnect: !actor.viaKey && (await isOrganisationAdmin(actor.personId, org.id)), canSwitch: canManage };
   }
   const withOrg = { ...base, organisation };
+  // In a hosted Organisation the address, the verify token and Meta's errors are the Organisation Admin's: a Workspace Admin
+  // who is not one learns whether it works, not how it is wired.
+  const hosted = Boolean(org && !org.implicit);
+  const showWiring = !hosted || Boolean(organisation?.canConnect);
   const holder = await whatsAppHolderOf(actor.workspaceId);
   if (!holder) return withOrg;
   const { data } = await db().from("whatsapp_connections").select("display_number, webhook_key, verify_token, webhook_state, monthly_cap, status, last_error, last_sent_at, last_send_error").eq("workspace_id", holder).maybeSingle();
@@ -373,16 +382,16 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
   const templates = await templatesView(actor.workspaceId);
   const attention = data.status === "needs_attention";
   const checklist: ChecklistItem[] = [
-    { key: "credentials", label: "Meta accepts the app and the token", state: attention ? "todo" : "done", fix: attention ? String(data.last_error ?? "Meta no longer accepts the token. Make a new one and connect again.") : null },
+    { key: "credentials", label: "Meta accepts the app and the token", state: attention ? "todo" : "done", fix: attention ? (showWiring ? String(data.last_error ?? "Meta no longer accepts the token. Make a new one and connect again.") : "Meta no longer accepts the token. Ask an Organisation Admin to connect again.") : null },
     { key: "number", label: `Number ${data.display_number || "chosen"}`, state: "done", fix: null },
     data.webhook_state === "set"
       ? { key: "webhook", label: "Meta sends answers to Ziffr", state: "done", fix: null }
-      : { key: "webhook", label: "Meta sends answers to Ziffr", state: "todo", fix: "Meta did not take the address. Paste the address and verify token below into the App Dashboard, under WhatsApp, Configuration." },
+      : { key: "webhook", label: "Meta sends answers to Ziffr", state: "todo", fix: showWiring ? "Meta did not take the address. Paste the address and verify token below into the App Dashboard, under WhatsApp, Configuration." : "Meta did not take the address. Ask an Organisation Admin." },
     templates.item,
-    data.last_send_error ? { key: "last_send", label: "Last message sent", state: "todo", fix: String(data.last_send_error) }
+    data.last_send_error ? { key: "last_send", label: "Last message sent", state: "todo", fix: showWiring ? String(data.last_send_error) : "The last message could not be sent. Ask an Organisation Admin." }
       : data.last_sent_at ? { key: "last_send", label: "Last message sent", state: "done", fix: null } : { key: "last_send", label: "Last message sent", state: "waiting", fix: "Nothing sent yet." },
   ];
-  return { ...withOrg, connected: true, displayNumber: data.display_number || null, checklist, templates: templates.view, monthlyCap: data.monthly_cap, paste: data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
+  return { ...withOrg, connected: true, displayNumber: data.display_number || null, checklist, templates: templates.view, monthlyCap: data.monthly_cap, paste: showWiring && data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
 }
 
 /** The credentials that serve the Workspace, with the secrets opened, for the core's WhatsApp code only; null when nothing

@@ -28,9 +28,11 @@ function unguardedLines(src: string): number[] {
 /** What a locking file's source must contain. */
 const ASKS_THE_SWITCH = /refuseWayOutInShowcaseOnly\(|showcaseOnly\(|SHOWCASE_ONLY_REFUSED/;
 
-type How = { lock: boolean; how: string };
+type How = { lock: boolean; how: string; allowed?: boolean };
 const lock = (how: string): How => ({ lock: true, how });
 const via = (how: string): How => ({ lock: false, how });
+/** The ONE way out a Showcase-only Installation keeps (spec 0102 decision 37): a fixed address, checked by its own test below. */
+const allowed = (how: string): How => ({ lock: false, allowed: true, how });
 const BROWSER = via("runs in the browser and calls Ziffr itself, never an address outside; the Installation sends nothing");
 
 const KEPT_BY: Record<string, How> = {
@@ -49,6 +51,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/feedback-github.ts": lock("the default fetch refuses; feedback is also refused from a Showcase Workspace when it is written"),
   "apps/web/src/lib/turnstile.ts": lock("the check is closed (false) without a call"),
   "apps/web/src/app/auth-actions.ts": lock("no sign-in link by email and no provider sign-in (that would be a sign-up and a mailed link); a Builder's sign-in is a one-time link"),
+  "packages/core/src/showcase-oidc-keys.ts": allowed("the only allowed way out: one GET of GitHub's key set at a fixed address, with no data, a timeout, a size cap and no redirect; called only through the exchange, which is off unless ZIFFR_SHOWCASE_OIDC is on"),
   // Callers of a locked call, kept out by it and by heldBack / mayAnswer, which are true / false on this Installation.
   "packages/core/src/account-deletion-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/tips-send.ts": via("sendMail only: refused as 'Email is not set up'"),
@@ -98,6 +101,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),
   // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
   "docker/clock.mjs": via("calls only its own app (ZIFFR_APP_URL); the Usage Feed child is not started when ZIFFR_SHOWCASE_ONLY is on, and docker/init.mjs refuses its keys"),
+  "docker/showcase-admin.mjs": via("the operator's command: it calls only its own app (ZIFFR_APP_URL, else 127.0.0.1) with the job secret"),
   "docker/migrate.mjs": via("calls only the stack's own Supabase (SUPABASE_URL) to apply and seed"),
   "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
   "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
@@ -123,6 +127,25 @@ function sources(dir: string): string[] {
     return e.isDirectory() ? sources(path) : /\.(ts|tsx|mjs|js)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : [];
   });
 }
+
+describe("the one allowed way out of a Showcase-only Installation", () => {
+  const file = "packages/core/src/showcase-oidc-keys.ts";
+  const src = readFileSync(join(root, file), "utf8");
+  it("calls the fixed address and nothing else, once", () => {
+    const calls = wayOutLines(src).map((i) => src.split("\n")[i]).filter((l) => PRIMITIVE.test(l) && !/^\s*(import\b|(export\s+)?(async\s+)?function\b)/.test(l));
+    // The test double may replace the fetch; the one call is of the fixed address.
+    const real = calls.filter((l) => !l.includes("deps.fetch ?? globalThis.fetch"));
+    expect(real.filter((l) => !l.includes("fetchImpl(JWKS_URL,"))).toEqual([]);
+    expect(real.length).toBe(1);
+    expect(src.match(/https?:\/\/[^\s"'`]+/g)?.filter((u) => u.includes("well-known"))).toEqual(["https://token.actions.githubusercontent.com/.well-known/jwks"]);
+    expect(src).toContain('redirect: "error"');
+  });
+  it("is imported only by the exchange", () => {
+    const users = ["packages/core/src", "apps/web/src", "packages/sdk/src", "packages/mcp/src", "extensions", "ee"].flatMap((d) => sources(join(root, d)))
+      .filter((f) => /from\s+["'][^"']*showcase-oidc-keys["']/.test(readFileSync(f, "utf8"))).map((f) => relative(root, f));
+    expect(users).toEqual(["packages/core/src/showcase-oidc.ts"]);
+  });
+});
 
 describe("the ways out of a Showcase-only Installation", () => {
   const found = ["packages/core/src", "apps/web/src", "extensions", "ee", "packages/feed-usage/src", "packages/sdk/src", "packages/extension-kit/src", "packages/feed-kit/src", "packages/feed-sql/src", "packages/feed-github/src", "packages/mcp/src", "packages/pack/src", "packages/showcase/src", "docker"].flatMap((d) => sources(join(root, d)))

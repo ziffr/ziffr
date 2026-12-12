@@ -48,6 +48,7 @@ A switch is on for `true`, `1` or `yes`, and off otherwise. A value that cannot 
 | --- | --- | --- |
 | `ZIFFR_SHOWCASES` | Switches Showcases on: the front page where a visitor types an Access Word, the Showcase jobs and the Runner. The clock calls the Showcase jobs every 15 seconds while it is on. Off, those pages answer with a bare 404. | off |
 | `ZIFFR_SHOWCASE_API` | Switches on the service's admin API at `/api/showcase/v1`, the one the Showcase commands talk to. It answers only where `ZIFFR_SHOWCASES` is on too, and answers 404 otherwise, so no Installation shows it by accident. | off |
+| `ZIFFR_SHOWCASE_OIDC` | Lets a GitHub Actions workflow with a Showcase Trust exchange its token for a 15-minute key (`/api/showcase/v1/auth/exchange`). It needs `ZIFFR_SHOWCASE_API` too. This is the one thing a Showcase-only Installation may fetch from outside: GitHub's public signing keys, from one fixed address. | off |
 | `ZIFFR_SHOWCASE_PARTNERS` | Makes the Installation host several Showcase Partners. Leave it off: the next section says why. | off |
 | `ZIFFR_SHOWCASE_RESET_HOUR` | The quiet hour, 0 to 23, at which the nightly reset starts. | `3` |
 | `ZIFFR_SHOWCASE_TIMEZONE` | The time zone the reset hour is read in, for example `Europe/Berlin`. A name that is not a time zone means UTC. | `UTC` |

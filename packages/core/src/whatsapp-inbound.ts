@@ -12,8 +12,9 @@ import { handleWhatsAppMessage, quotedDelivery } from "./whatsapp-reply";
 import { sendWhatsAppText } from "./whatsapp-send";
 import { trialEnded } from "./trials";
 import { openCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./whatsapp-connection";
-import { workspacesUsingWhatsApp } from "./whatsapp-organisation";
-import { chatWorkspacesOf, currentChatWorkspace, switchChatWorkspace } from "./chat-current-workspace";
+import { organisationOfWorkspace, workspacesUsingWhatsApp } from "./whatsapp-organisation";
+import { chatWorkspacesOf, currentChatWorkspace, switchChatWorkspace, whatsappKeyOf } from "./chat-current-workspace";
+import { chooseWorkspaceHint, chosenChatWorkspace } from "./chat-workspace-command";
 
 /** The most a webhook body may hold. */
 export const WHATSAPP_BODY_BYTES = 3 * 1024 * 1024;
@@ -166,7 +167,9 @@ async function handleMany(holder: string, reach: string[], m: Msg): Promise<void
   // One person speaks from one account: the first link's person; their own Workspaces only.
   const personId = linked[0].personId;
   const mine = linked.filter((l) => l.personId === personId);
-  const place = { app: "whatsapp" as const, workspaceIds: mine.map((l) => l.ws) };
+  // The choice is kept per Organisation of this connection, so two Organisations never overwrite each other's.
+  const org = await organisationOfWorkspace(holder);
+  const place = { app: "whatsapp" as const, teamKey: org ? whatsappKeyOf(org.id) : undefined, workspaceIds: mine.map((l) => l.ws) };
   const actor = { personId, workspaceId: mine[0].ws, role: "member" as const };
   const answer = async (ws: string, words: string) => { const link = await whatsAppLinkOf(ws, personId); if (link) await sendWhatsAppText(ws, link, words.slice(0, 1500)); };
   const menu = MENU.exec(text);
@@ -186,7 +189,18 @@ async function handleMany(holder: string, reach: string[], m: Msg): Promise<void
   // A reply to a message goes to the Workspace that sent it; anything else to the Current Workspace.
   let target = null as { ws: string; personId: string } | null;
   if (m.quoted) for (const l of mine) if (await quotedDelivery(l.ws, l.personId, m.quoted)) { target = l; break; }
-  if (!target) { const cur = await currentChatWorkspace(actor, place); target = mine.find((l) => l.ws === cur?.workspace.id) ?? mine[0]; }
+  if (!target && mine.length === 1) target = mine[0];
+  if (!target) {
+    // Only a Workspace the person chose themselves (and may still use) takes an unasked value; a Contact has no list to
+    // choose from. Nothing is guessed: with none chosen it is refused, nothing is recorded, and the person is told how to choose.
+    const chosen = await chosenChatWorkspace(actor, place);
+    target = mine.find((l) => l.ws === chosen?.id) ?? null;
+  }
+  if (!target) {
+    await answer(mine[0].ws, chooseWorkspaceHint("Or reply to a request of Ziffr.").replace("send /workspace", "send workspace"));
+    await db().from("whatsapp_messages").update({ outcome: "hint" }).eq("workspace_id", holder).eq("message_id", m.id);
+    return;
+  }
   const done = await handleWhatsAppMessage(target.ws, target.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
   await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", holder).eq("message_id", m.id);
 }

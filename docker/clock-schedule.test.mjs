@@ -52,8 +52,8 @@ test("the clock calls the Showcase job every turn, quietly while idle or off", (
 });
 
 test("the clock calls every job the app has, or says here why not", () => {
-  // feedback: hosted Ziffr only, not part of a Compose Installation. telegram-poll: only for the optional polling mode.
-  const elsewhere = ["feedback", "telegram-poll"];
+  // feedback: hosted Ziffr only, not part of a Compose Installation. telegram-poll: only for the optional polling mode. showcase-admin: called by hand by docker/showcase-admin.mjs.
+  const elsewhere = ["feedback", "telegram-poll", "showcase-admin"];
   const clock = readFileSync(new URL("./clock.mjs", import.meta.url), "utf8");
   const jobs = readdirSync(new URL("../apps/web/src/app/api/jobs/", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory());
   assert.deepEqual(jobs.map((d) => d.name).filter((j) => !elsewhere.includes(j) && !clock.includes(`call("${j}"`)), []);

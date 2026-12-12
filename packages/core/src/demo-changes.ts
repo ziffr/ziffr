@@ -110,6 +110,8 @@ const OUTSIDE: readonly string[] = [
   "showcase/partner/actions:revokeKeyAction",
   "showcase/partner/actions:makeWordAction",
   "showcase/partner/actions:revokeWordAction",
+  "showcase/partner/upload/actions:uploadShowcaseAction",
+  "showcase/partner/upload/actions:jobStateAction",
   "first-steps/actions:makeWorkspace",
   "first-steps/actions:saveAnswers",
   "first-steps/actions:savePicks",

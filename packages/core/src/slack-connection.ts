@@ -17,13 +17,13 @@ import { refuseInDemo } from "./demo";
 import { assertWayOpen, wayOpen } from "./practice";
 
 /** The bot scopes the Slack app asks for: post, post under the Workspace's own name and logo, open a direct message, read direct messages, find people by address. */
-export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "im:history", "users:read", "users:read.email"];
+export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "im:history", "commands", "users:read", "users:read.email"];
 /** How long "Add to Slack" may take, from the click to Slack sending the person back. */
 const STATE_MINUTES = 10;
 
 /** The connected Slack workspace as a page may show it: its name and when, never its token. */
-/** `customizes` is null for a Guest: whether the Workspace changed the bot name is a fact about the Workspace. */
-export type SlackConnectionView = { enabled: boolean; canManage: boolean; team: { name: string; connectedAt: string; customizes: boolean | null } | null };
+/** `slashCommand` is whether the install was granted the `commands` scope, so /workspace works in Slack (null for a Guest). `customizes` is null for a Guest: whether the Workspace changed the bot name is a fact about the Workspace. */
+export type SlackConnectionView = { enabled: boolean; canManage: boolean; team: { name: string; connectedAt: string; customizes: boolean | null; slashCommand: boolean | null } | null };
 
 /** The bot of a workspace's connected Slack workspace, with its token opened. Only for the core's Slack code; null
  * when nothing is connected, it was disconnected, or the token does not open (another ZIFFR_SECRETS_KEY). */
@@ -206,7 +206,7 @@ export async function slackConnection(actor: Actor): Promise<SlackConnectionView
   // A Guest only needs to know that Slack is connected, to link their own account: never the Slack workspace's name or
   // when it was connected, which are facts about the Workspace (AGENTS.md rule 3).
   const guest = actor.role === "guest";
-  return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: null } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) }) : null };
+  return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: null, slashCommand: null } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes), slashCommand: String(data.scopes ?? "").split(",").map((x: string) => x.trim()).includes("commands") }) : null };
 }
 
 /** Whether a Workspace's Slack bot may be handed out at all: none for the demo, none while Slack is off, none for a
