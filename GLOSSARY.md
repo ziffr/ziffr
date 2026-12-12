@@ -161,6 +161,14 @@ _Avoid_: Backfill, migration, sync
 The standing permission that links one submitter to one metric. Every incoming value is checked against a token, which is usually invisible and implied by who sent the value and where. On the personal form link, which needs no sign-in, it records the current period or one that was asked for from it.
 _Avoid_: Key, code, credential
 
+**Raw Record**:
+One submitted value of a period, kept as it came (spec 0110). The Period Figure is worked out from a period's live Raw Records by the Metric's In-period Aggregation. A Raw Record is live, superseded, voided or folded; only live ones count. Ticket 1 only converts every stored value into one; nothing reads them yet.
+_Avoid_: Row, entry, submission
+
+**In-period Aggregation**:
+How a Metric's live Raw Records become the Period Figure: Last, First, Sum, Average, Min or Max. It replaces the Submission Rule (overwrite and keep both become Last, add up becomes Sum, reject becomes First). Not the Aggregation between periods (how periods roll up into a year).
+_Avoid_: Update mode, combine rule
+
 **Submission Rule**:
 Part of a metric's description that sets its period and what happens when a second value arrives for the same period: reject, overwrite, add up, or keep both. With **add up** and a Workflow, a period's value is a **running total**, shown **so far**, until it becomes final after its Due Date: only then is it checked, approved, published and locked. **Close the period** finishes the total of an ended period sooner.
 _Avoid_: Dedup rule, overwrite policy

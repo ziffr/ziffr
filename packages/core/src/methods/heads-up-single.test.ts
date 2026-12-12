@@ -324,11 +324,11 @@ describe("a Target is out of reach", () => {
     expect(said({ ends: { min: 600, max: 900 } }).takeaway.sentence).toBe("Revenue is unlikely to land between 600 € and 900 € in January 2023 (about 1 in 10).");
     expect(said().takeaway.numbers.map((n) => [n.label, n.text])).toEqual([
       ["Method", "Target out of reach: the forecast's chance, and a straight line through the latest periods read against the Target, corrected for the Metrics looked at"],
-      ["Chance of reaching the Target", "12 %"],
+      ["How likely the Target is", "12 %"],
       ["Periods left", "1"],
       ["Straight line, at that period", "555 €"],
       ["Checks looked at", "7"],
-      ["Chance of this by luck, after correcting for the checks looked at", "0.0123"],
+      ["How often this happens with nothing going on, after correcting for the checks looked at", "0.0123"],
     ]);
     expect(said().through).toBe("2022-12-01");
   });
@@ -375,7 +375,7 @@ describe("a change of direction", () => {
       ["Gap between the two trends at the latest period", "−100 €"],
       ["Typical miss", "0 €"],
       ["Checks looked at", "2"],
-      ["Chance of this by luck, after correcting for the checks looked at", "under 0.0001"],
+      ["How often this happens with nothing going on, after correcting for the checks looked at", "under 0.0001"],
     ]);
     expect(up.takeaway.figures.map((f) => [f.value, f.text])).toEqual([[10, "10 €"], [10, "10 €"]]);
   });
@@ -415,7 +415,7 @@ describe("a Target out of reach", () => {
     expect(rest.filter((u) => u.kind === "target-out-of-reach")).toEqual([]);
     expect(up).toMatchObject({ key: "target-out-of-reach:2", kind: "target-out-of-reach", metrics: [2], span: "month", through: "2022-12-01" });
     expect(up.takeaway).toMatchObject({ sentence: "Revenue is unlikely to reach 600 € or more in March 2023 (under 1 in 20).", footer: FOOTER.forecast, notes: [], refusal: null });
-    expect(up.takeaway.numbers.map((n) => [n.label, n.text]).slice(1, 5)).toEqual([["Chance of reaching the Target", "1 %"], ["Periods left", "3"], ["Straight line, at that period", "430 €"], ["Checks looked at", "3"]]);
+    expect(up.takeaway.numbers.map((n) => [n.label, n.text]).slice(1, 5)).toEqual([["How likely the Target is", "1 %"], ["Periods left", "3"], ["Straight line, at that period", "430 €"], ["Checks looked at", "3"]]);
     expect(up.takeaway.figures).toEqual([{ label: "Target, at least", value: 600, text: "600 €" }]);
   });
   it("reads a Target of at most for a lower-is-better Metric, and a band for closer-is-better", () => {
@@ -457,7 +457,7 @@ describe("a value unusual for its season", () => {
     expect(up).toMatchObject({ key: "unusual-for-season:3", kind: "unusual-for-season", metrics: [3], span: "month", through: "2028-10-01", takeaway: { footer: "This compares the value with the earlier ones at this time of year; it does not show what made it differ.", strength: null, refusal: null } });
     expect(up.takeaway.sentence).toMatch(/^Visits's 1\d\d € in October 2028 is high for this time of year: it is usually between \d+ € and \d+ €\.$/);
     expect(up.takeaway.basis).toBe("from the 8 values at the same place in the season");
-    expect(up.takeaway.numbers.map((n) => n.label)).toEqual(["Method", "Middle", "Usual range", "Values used", "Checks looked at", "Chance of this by luck, after correcting for the checks looked at"]);
+    expect(up.takeaway.numbers.map((n) => n.label)).toEqual(["Method", "Middle", "Usual range", "Values used", "Checks looked at", "How often this happens with nothing going on, after correcting for the checks looked at"]);
   });
   it("is reported low for a dip, on the side of the mean, and not for a value within the usual range", () => {
     expect(ups([{ metric: visits, points: series(seasonal(106, -40)) }], { today: month(107) })[0].takeaway.sentence).toContain("is low for this time of year");

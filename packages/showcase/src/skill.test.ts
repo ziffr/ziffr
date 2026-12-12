@@ -1,9 +1,9 @@
 // The skill is generated (GLOSSARY: Showcase File): the committed files must be what the generator writes, and say
 // nothing the check would refuse. SHOWCASE_WRITE_SKILL=1 rewrites them (pnpm --filter @ziffr/showcase generate).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_SKILL_FILE, SHORT_LIST, skillText, SKILL_FILE } from "./skill-text.js";
+import { GENERATED_MODULE, generatedModuleSource, PLUGIN_STUB_FILE, REPO_SKILL_FILE, SHORT_LIST, skillText, SKILL_FILE, stubText } from "./skill-text.js";
 import { vocabulary } from "./vocabulary.js";
 
 const text = skillText();
@@ -13,6 +13,9 @@ if (process.env.SHOWCASE_WRITE_SKILL === "1") {
     mkdirSync(dirname(f), { recursive: true });
     writeFileSync(f, text);
   }
+  mkdirSync(dirname(PLUGIN_STUB_FILE), { recursive: true });
+  writeFileSync(PLUGIN_STUB_FILE, stubText());
+  writeFileSync(GENERATED_MODULE, generatedModuleSource(text));
 }
 
 describe("the showcase-file skill", () => {
@@ -33,5 +36,18 @@ describe("the showcase-file skill", () => {
   it("tells a model to check and not to build", () => {
     expect(text).toContain("showcase_check");
     expect(text).toContain("a person runs the folder");
+  });
+  it("keeps the generated module and the plugin's stub in step", () => {
+    expect(readFileSync(GENERATED_MODULE, "utf8")).toBe(generatedModuleSource(text));
+    expect(readFileSync(PLUGIN_STUB_FILE, "utf8")).toBe(stubText());
+  });
+  it("has a plugin manifest with no pinned version, so the commit decides", () => {
+    const manifest = JSON.parse(readFileSync(join(dirname(PLUGIN_STUB_FILE), "..", "..", ".claude-plugin", "plugin.json"), "utf8"));
+    expect(manifest.name).toMatch(/^[a-z][a-z0-9-]*$/);
+    expect(manifest).not.toHaveProperty("version");
+  });
+  it("has a stub that only points at the command", () => {
+    expect(stubText()).toContain("showcase skill print");
+    expect(stubText().length).toBeLessThan(1200);
   });
 });
