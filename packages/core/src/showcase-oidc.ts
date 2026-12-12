@@ -58,8 +58,10 @@ async function trustOf(partnerSlug: string, showcase: string) {
 
 /** How many keys made by the exchange are alive for a Trust. */
 async function liveKeys(trustId: string, nowIso: string): Promise<number> {
-  const { count } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("trust_id", trustId).is("revoked_at", null).gt("expires_at", nowIso);
-  return count ?? 0;
+  const { count, error } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("trust_id", trustId).is("revoked_at", null).gt("expires_at", nowIso);
+  // Fail closed: a count that could not be read is an error (the exchange is refused), never "none alive".
+  if (error || count === null) throw new Error("The live keys could not be counted.");
+  return count;
 }
 
 /** Marks the token and its run as used; refuses a second use of either. Also clears a few of the old rows. */
