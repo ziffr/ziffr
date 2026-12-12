@@ -175,7 +175,7 @@ export async function withdrawView(actor: Actor, viewId: unknown): Promise<{ cha
   return { changed: data === true };
 }
 
-/** What a view shows, worked out once at its first read and kept (migration 20270710090000): rounded numbers only. Reading again never moves it, so a company cannot probe it by changing its own value; it moves only when the fund publishes anew (rate-limited). */
+/** What a view shows, worked out once at its first read and kept (migration 20270712090000): rounded numbers only. Reading again never moves it, so a company cannot probe it by changing its own value; it moves only when the fund publishes anew (rate-limited). */
 export type Shown = { period: string; set: string; /** The company's own value and its band when the view was first read: the band is never worked out again from a later value. */ own: number; band: string; count: number; middle: number; q1: number; q3: number };
 
 /** A live view, loaded for one reader: ids included, so it never leaves ee/peer-standing. */
