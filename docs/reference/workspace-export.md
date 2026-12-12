@@ -2,6 +2,8 @@
 
 A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record) and `/3` (version 2 with the `offer` record), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
+Moving a Workspace, an Organisation or a person's own settings between Installations, and the records and file header planned for it, are described in [Organisation Export and the records of a Move](organisation-export.md).
+
 A Workspace Export is as private as the Workspace was: it holds every value in the clear. Ziffr never stores one; it is built while it downloads.
 
 ## The file
