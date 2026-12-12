@@ -85,7 +85,7 @@ export function trendsClearly(points: Point[], span: Span): boolean {
 export function trendsReliably(points: Point[], span: Span): boolean {
   const { s, sxy, sxx, syy } = line(points, span);
   // A series that follows its own past (carry-over) wanders into slopes by itself: the t test counts only the values worth independent ones,
-  // n · (1 − r) ÷ (1 + r) for the leftovers' carry-over r from one period to the next (a Metric that is a line under white noise: r about 0).
+  // n · (1 − r) ÷ (1 + r) for the leftovers' carry-over r from one period to the next, where r is above one half (a Metric that is a line under white noise: r about 0).
   const df = Math.floor(s.length * independentShare(detrended(points, span))) - 2;
   if (df < 4) return false;
   const c = 2.576 + 5 / df + 10 / (df * df);
@@ -94,10 +94,13 @@ export function trendsReliably(points: Point[], span: Span): boolean {
   return a.num * b.den > b.num * a.den;
 }
 
-/** The share of the values that are worth independent ones, (1 − r) ÷ (1 + r) for the carry-over r (delay 1) of the values; 1 where there is none or less than none. */
+// Only a strong carry-over cuts the count: a gentler one (up to one half) leaves a real, steady slope still found, so two Metrics that share one are still compared by change (measured, methods guide).
+const STRONG_CARRY_OVER = 0.5;
+
+/** The share of the values that are worth independent ones, (1 − r) ÷ (1 + r) for the carry-over r (delay 1) of the values, where r is above one half; 1 otherwise. */
 function independentShare(left: Point[]): number {
   const r = autocorrelations(left.map((p) => p.value), 1)[0];
-  return Number.isFinite(r) && r > 0 ? (1 - r) / (1 + r) : 1;
+  return Number.isFinite(r) && r > STRONG_CARRY_OVER ? (1 - r) / (1 + r) : 1;
 }
 
 /** The basis two series are compared on: "changes" where both trend clearly, or beyond chance where they have no yearly pattern to take out (a pair with

@@ -48,14 +48,14 @@ const T_AT_1_PERCENT = [4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169, 3.106, 
 export function referenceSlopeBeyondChance(xs: readonly number[], ys: readonly Exact[]): boolean {
   const fit = referenceLine(xs, ys);
   const r2 = fit?.r2;
-  // The leftovers' carry-over r (delay 1) cuts the values to n · (1 − r) ÷ (1 + r) worth independent ones (a series that follows its own past wanders into slopes).
+  // Where the leftovers' carry-over r (delay 1) is above one half, the values count only as n · (1 − r) ÷ (1 + r) independent ones (a series that follows its own past wanders into slopes); a gentler carry-over counts every value.
   const e = (fit?.leftovers ?? []).map(nearestDoubleOf);
   const m = e.reduce((a, b) => a + b, 0) / (e.length || 1);
   const ss = e.reduce((a, b) => a + (b - m) ** 2, 0);
   let lag = 0;
   for (let t = 0; t + 1 < e.length; t++) lag += (e[t] - m) * (e[t + 1] - m);
   const r = ss > 0 ? lag / ss : 0;
-  const df = Math.floor(xs.length * (r > 0 ? (1 - r) / (1 + r) : 1)) - 2;
+  const df = Math.floor(xs.length * (r > 0.5 ? (1 - r) / (1 + r) : 1)) - 2;
   if (!r2 || df < 4) return false;
   const c = exactOf(String(T_AT_1_PERCENT[df - 4]));
   return compareExact(times(r2, whole(df)), times(times(c, c), minus(whole(1), r2))) > 0;
