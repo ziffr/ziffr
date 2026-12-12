@@ -283,6 +283,8 @@ Three fonts, one by one. Not with `fontSet`.
 | `projections` | list of objects, at most 120 items | A projection for the period at that position; may lie after the newest value. See `workspaces[].metrics[].projections[]`. |
 | `tags` | list of texts, at most 12 items | Tags, such as Region or Stage. |
 | `otherNames` | list of texts, at most 10 items | Other Names the Metric is known by. |
+| `allowedMin` | number, -1000000000000 to 1000000000000 | The lowest value the Metric can hold (its allowed range). Leave it out when you do not know it. Not above `allowedMax`. A Total or a Derived Metric takes no range: it is left out when the Showcase is built, and so is one the Metric's own `targets` lie outside of. |
+| `allowedMax` | number, -1000000000000 to 1000000000000 | The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it. |
 | `totalOf` | list of texts, 1 to 50 items | Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own. |
 | `submitters` | list of texts, at most 100 items | People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started. |
 | `workflow` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started. |

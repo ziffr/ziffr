@@ -62,3 +62,20 @@ describe("valueFacts", () => {
     expect(gaps.some((g) => g <= 4)).toBe(true);
   });
 });
+
+describe("the allowed range of a Metric (spec 0107)", () => {
+  it("accepts a range, one end alone, and a file that states none", () => {
+    expect(checkShowcase(file({ values: [1], allowedMin: 0, allowedMax: 100 })).mistakes).toEqual([]);
+    expect(checkShowcase(file({ values: [1], allowedMax: 5 })).mistakes).toEqual([]);
+    expect(checkShowcase(file({ values: [1] })).mistakes).toEqual([]);
+  });
+  it("refuses the lowest above the highest", () => {
+    expect(paths(file({ values: [1], allowedMin: 10, allowedMax: 5 }))).toContain("workspaces[0].metrics[0].allowedMin");
+  });
+  it("refuses anything that is not a plain number of reasonable size", () => {
+    for (const bad of ["5", null, true, [1], { a: 1 }, 1e13, -1e13, Number.POSITIVE_INFINITY]) {
+      expect(checkShowcase(file({ values: [1], allowedMin: bad })).ok, String(bad)).toBe(false);
+      expect(checkShowcase(file({ values: [1], allowedMax: bad })).ok, String(bad)).toBe(false);
+    }
+  });
+});

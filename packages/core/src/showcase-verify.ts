@@ -62,9 +62,14 @@ function expectedWorking(c: CompiledWorkspace, email: Map<string, string>, nameO
   };
 }
 
-/** The range a Metric record of the file states, as the expected side: nothing when it states none. */
-const rangeStated = (r: { allowedMin?: number; allowedMax?: number }): { allowedMin?: number | null; allowedMax?: number | null } =>
-  r.allowedMin === undefined && r.allowedMax === undefined ? {} : { allowedMin: r.allowedMin ?? null, allowedMax: r.allowedMax ?? null };
+/** The range a Metric record of the file states, as the expected side: nothing when it states none, and nothing for a range the build leaves out
+ * (a Total or Derived Metric takes none; one its own Targets lie outside of is not kept), as the import counts them. */
+const rangeStated = (r: { allowedMin?: number; allowedMax?: number }, m: { formula: string | null; totalOf: string[] | null; targets: { value: number }[] }): { allowedMin?: number | null; allowedMax?: number | null } => {
+  if (r.allowedMin === undefined && r.allowedMax === undefined) return {};
+  if (m.formula !== null || m.totalOf !== null) return {};
+  if (m.targets.some((t) => (r.allowedMin !== undefined && t.value < r.allowedMin) || (r.allowedMax !== undefined && t.value > r.allowedMax))) return {};
+  return { allowedMin: r.allowedMin ?? null, allowedMax: r.allowedMax ?? null };
+};
 
 /** The file's side of one Workspace, from what the Runner compiles. */
 function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number], offered: (ref: string) => string): SideWorkspace {
@@ -80,7 +85,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     return {
       name: m.name, unit: m.unit, format: m.format, decimals: f.decimals ?? null, unitPosition: f.unitPosition ?? null, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
       formula: m.formula, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null, owner: ownerEmail(metricRecord.get(m.id)!.owner), values: m.values,
-      ...rangeStated(metricRecord.get(m.id)!),
+      ...rangeStated(metricRecord.get(m.id)!, m),
       ...(m.sources.length ? { sources: Object.fromEntries(m.sources.map((s) => [s.period, s.source])) } : {}),
       ...(m.targets.length ? { targets: Object.fromEntries(m.targets.map((s) => [s.period, s.value])) } : {}),
       ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),

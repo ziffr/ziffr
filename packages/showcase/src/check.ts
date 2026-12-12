@@ -329,7 +329,7 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
         });
       };
       rows("targets");
-      rows("projections");
+      rows("projections"); rangeProblem(m)?.forEach(([f, pr]) => add(k, `${at}${f}`, pr));
       for (const [field, max, length] of [["tags", LIMITS.tags, LIMITS.tagLength], ["otherNames", LIMITS.otherNames, LIMITS.otherNameLength]] as const) {
         const seen = new Set<string>();
         strings(m[field]).slice(0, max).forEach((t, j) => {
@@ -545,7 +545,7 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
 }
 
 /** The Metric fields a Metric calculated from offered numbers cannot hold: it takes no values, no people and no Workflow, and the Runner does not build targets, tags or Other Names on it yet. */
-const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow"] as const;
+const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow", "allowedMin", "allowedMax"] as const;
 
 /** What the file's Workspaces say about calculated Metrics (spec 0104 decision 13): which Metrics an Offer lets the receiver calculate from (`allowCalculations` is on, and off when not said), which Metrics are calculated, and a Metric's period. */
 function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknown, max?: number) => Record<string, unknown>[]) {
@@ -553,6 +553,12 @@ function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknow
   const calculatedIn = (ws: string, id: string): boolean => list(workspaces.find((x) => x.slug === ws)?.metrics, LIMITS.metricsPerWorkspace).some((m) => m.id === id && isCalculatedOverOffered({ key: str(m.key), formula: str(m.formula) }));
   const periodOfIn = (ws: string, id: string): string | undefined => { const m = list(workspaces.find((x) => x.slug === ws)?.metrics, LIMITS.metricsPerWorkspace).find((x) => x.id === id); return m === undefined ? undefined : m.key !== undefined ? undefined : str(m.period) ?? "month"; };
   return { calcAllowedTo, calculatedIn, periodOfIn };
+}
+
+/** The mistake of an allowed range whose lowest end is above the highest (spec 0107); the size and the type are the schema's. */
+function rangeProblem(m: Record<string, unknown>): [string, Omit<Mistake, "path">][] | undefined {
+  return typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax
+    ? [[".allowedMin", { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." }]] : undefined;
 }
 
 /** The ids of the Metrics that are calculated from offered numbers. */

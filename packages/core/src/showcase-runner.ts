@@ -49,7 +49,9 @@ const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 export const RUNNER_VERSION = 7;
 
 /** What one run did to one Workspace of the file. */
-export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
+export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged";
+  /** How many allowed ranges of the file the build left out (a Total takes none; a range the Metric's own Targets lie outside of is not kept). */
+  rangesLeftOut?: number };
 /** What `apply` did, and what the file asks for that is not built yet. */
 export type ApplyReport = { showcase: string; organisationId: string; workspaces: ShowcaseWorkspaceReport[]; offers: number; todo: string[]; verified?: VerifyReport };
 
@@ -216,7 +218,7 @@ async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written,
 }
 
 /** Builds one Workspace of the file, still marked importing, then opens it. Returns its id. A half-made one is deleted. */
-async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void): Promise<string> {
+async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void): Promise<{ id: string; rangesLeftOut: number }> {
   const mark = { id: showcase, slug: c.slug, organisationId };
   const workspaceId = await createPlace(actor.personId, c.header, undefined, mark);
   made(workspaceId);
@@ -272,7 +274,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   await setDefaultTheme(owner, themeId);
   const { error } = await db().from("workspaces").update({ importing_at: null, showcase_digest: digest }).eq("id", workspaceId).eq("showcase_id", showcase);
   if (error) throw new Error("The Workspace could not be opened for use.");
-  return workspaceId;
+  return { id: workspaceId, rangesLeftOut: written.counts.rangesLeftOut ?? 0 };
 }
 
 /** The one database step that deletes a Showcase's Workspace; false for anything that does not carry the Showcase's mark. */
@@ -441,8 +443,8 @@ export async function applyWorkspace(actor: InstallationActor, showcase: string,
   const organisationId = await ensureOrganisation(showcase, file.organisation.name);
   let made: string | null = null;
   try {
-    const id = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
-    return { slug: c.slug, id, action: had ? "rebuilt" : "built" };
+    const { id, rangesLeftOut } = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
+    return { slug: c.slug, id, action: had ? "rebuilt" : "built", ...(rangesLeftOut > 0 ? { rangesLeftOut } : {}) };
   } catch (e) {
     // Nothing half-made is kept.
     if (made) await removeWorkspace(made, showcase).catch((u) => console.error("A half-made Showcase Workspace could not be deleted:", (u as Error).message));
@@ -474,6 +476,8 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   const organisationId = await ensureOrganisation(showcase, file.organisation.name);
   const stored = await storedWorkspaces(showcase);
   const report: ApplyReport = { showcase, organisationId, workspaces, offers: 0, todo: [] };
+  // Said like the import says it: an allowed range of the file the build did not keep, so the file and the Workspace are not thought equal.
+  for (const w of workspaces) if (w.rangesLeftOut) report.todo.push(`${w.slug}: ${w.rangesLeftOut} allowed ${w.rangesLeftOut === 1 ? "range was" : "ranges were"} left off: a Total or Derived Metric takes none, or the range did not fit the Metric's own targets.`);
   const listed = new Set(compiled.map((x) => x.c.slug));
   for (const [slug, s] of stored) if (!listed.has(slug)) await removeWorkspace(s.id, showcase);
   const ids = new Map<string, string>();
