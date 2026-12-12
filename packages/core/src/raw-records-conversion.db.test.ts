@@ -68,8 +68,8 @@ describe("conversion to Raw Records", () => {
     const keep = raw.filter((r) => r.metric_id === metrics.keep_both.id && r.period_start === day(1)).map((r) => r.id);
     expect(keep).toEqual([...keep].sort((a, b) => a - b));
 
-    // The rules became In-period Aggregations (the same mapping the migration ran, on Metrics made since); the Submission Rule stays.
-    expect(Number((await db().rpc("map_submission_rules", { p_workspace: w.id })).data)).toBe(2);
+    // The rules became In-period Aggregations (a trigger on Metrics keeps them in step since ticket 2, so nothing is left to map); the Submission Rule stays.
+    expect(Number((await db().rpc("map_submission_rules", { p_workspace: w.id })).data)).toBe(0);
     for (const [rule, aggregation] of RULES) {
       const m = (await db().from("metrics").select("submission_rule, in_period_aggregation").eq("id", metrics[rule].id).single()).data;
       expect(m).toEqual({ submission_rule: rule, in_period_aggregation: aggregation });
