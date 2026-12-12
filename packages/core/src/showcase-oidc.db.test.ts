@@ -92,18 +92,6 @@ describe("the CI exchange", () => {
     await refused(ask({ run_id: "30" }, {}, bad));
     await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", "1000");
   });
-  it("makes no key for a suspended Partner or after the Trust is ended, and none when it is switched off", async () => {
-    await suspendPartner({ personId: ctx.staff }, ctx.A.id, true);
-    await refused(ask({ run_id: "40" }));
-    await suspendPartner({ personId: ctx.staff }, ctx.A.id, false);
-    await setting("ZIFFR_SHOWCASE_OIDC", "false");
-    await expect(ask({ run_id: "41" })).rejects.toBeInstanceOf(ShowcaseOidcOff);
-    await setting("ZIFFR_SHOWCASE_OIDC", "true");
-    const made = await ask({ run_id: "42" });
-    await removeShowcaseTrust(admin(), "fund");
-    expect(await authenticateShowcaseKey(made.key, { address: "192.0.2.251" })).toBeNull();
-    await refused(ask({ run_id: "43" }));
-  });
   it("never passes the cap of live keys, also when many exchanges run at once", async () => {
     await db().from("showcase_keys").update({ revoked_at: new Date().toISOString() }).eq("partner_id", ctx.A.id).not("trust_id", "is", null);
     const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => ask({ run_id: `${500 + i}`, jti: `race-${i}-${tag}` })));
@@ -121,5 +109,17 @@ describe("the CI exchange", () => {
   it("keeps the database shape: an ephemeral key needs a Trust, one Showcase and build only", async () => {
     const { error } = await db().from("showcase_keys").insert({ partner_id: ctx.A.id, person_id: ctx.A.admin.personId, name: "x", prefix: `x${tag}`.slice(0, 12), secret_hash: "0".repeat(64), kind: "ephemeral", scopes: ["showcase:read"], expires_at: new Date(NOW + 60_000).toISOString() });
     expect(error).not.toBeNull();
+  });
+  it("makes no key for a suspended Partner or after the Trust is ended, and none when it is switched off", async () => {
+    await suspendPartner({ personId: ctx.staff }, ctx.A.id, true);
+    await refused(ask({ run_id: "40" }));
+    await suspendPartner({ personId: ctx.staff }, ctx.A.id, false);
+    await setting("ZIFFR_SHOWCASE_OIDC", "false");
+    await expect(ask({ run_id: "41" })).rejects.toBeInstanceOf(ShowcaseOidcOff);
+    await setting("ZIFFR_SHOWCASE_OIDC", "true");
+    const made = await ask({ run_id: "42" });
+    await removeShowcaseTrust(admin(), "fund");
+    expect(await authenticateShowcaseKey(made.key, { address: "192.0.2.251" })).toBeNull();
+    await refused(ask({ run_id: "43" }));
   });
 });
