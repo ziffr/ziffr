@@ -6,6 +6,7 @@ import { SHOWCASE_BODY_BYTES } from "@ziffr/core/showcase-api";
 import { makeShowcaseKey, revokeShowcaseKey } from "@ziffr/core/showcase-keys";
 import { showcasePartners } from "@ziffr/core/test/showcase-fixtures";
 import { GET as statusRoute } from "./status/route";
+import { GET as skillRoute } from "./skill/route";
 import { GET as listRoute } from "./showcases/route";
 import { GET as getShowcase } from "./showcases/[name]/route";
 import { POST as checkRoute } from "./check/route";
@@ -32,6 +33,16 @@ afterAll(async () => {
 });
 
 describe("the read routes", () => {
+  it("serve the skill text with its version to a good key, and one 401 to a wrong one", async () => {
+    const res = await skillRoute(get("skill", good.secret), undefined);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
+    const body = await res.json();
+    expect(body.version).toMatch(/^[0-9a-f]{10}$/);
+    expect(body.text).toContain("name: showcase-file");
+    expect((await skillRoute(get("skill", "zsk_wrongwrongwrong"), undefined)).status).toBe(401);
+    expect((await skillRoute(get("skill"), undefined)).status).toBe(401);
+  });
   it("answer a good key with its own Partner's Showcases only", async () => {
     const res = await listShowcases(get("showcases", good.secret));
     expect(res.status).toBe(200);

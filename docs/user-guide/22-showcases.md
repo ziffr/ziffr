@@ -28,3 +28,9 @@ A Showcase Builder may extend or delete any of the Partner's Showcases, not only
 4. When it is done, open the Showcase to make Access Words and read its visits.
 
 Your Partner's limits hold here as everywhere: the number of uploads and builds an hour, and of Workspaces. A refusal says which one. A Showcase that is not your Partner's cannot be chosen.
+
+## The Showcase skill that updates itself
+
+The skill that teaches Claude to write a Showcase File is installed once and never again. Run `showcase skill install` (in a project folder, or with `--user` for all your projects): it writes a tiny stub whose only job is to run `showcase skill print` and follow what it prints. That text is always the current one: with a Showcase Key at hand (key file or environment) the command asks the Showcase server for it, otherwise it prints the copy packaged with your installed command. If the server cannot be asked, you get the packaged copy and a note saying so. `showcase skill version` tells you which version is in use and where it came from. The text is only printed, never run by the command.
+
+Without the command, a Claude Code plugin with the same stub (`packages/showcase/plugin`) can be hosted by a marketplace repository and installed once. Leave its version out of the manifest so the commit decides; the stub keeps the text current either way.
