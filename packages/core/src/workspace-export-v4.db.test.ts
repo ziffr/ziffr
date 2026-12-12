@@ -16,10 +16,13 @@ import { takeSnapshot } from "./snapshots";
 import { createPersonalWebhook, setPersonalWebhooksAllowed } from "./personal-webhooks";
 import { deleteValueNoteForGood, removeValueNote, writeValueNote } from "./value-notes";
 import { afterRecords } from "./workspace-export-after";
-import { WORKSPACE_EXPORT_LIMITS } from "@ziffr/pack/workspace-export";
+import { WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_LIMITS as L } from "@ziffr/pack/workspace-export";
 import { workspace } from "./test/db-fixtures";
+import { openRows } from "./sealed-columns";
 import type { Actor } from "./actor";
 
+// Wraps openRows so the test can see how many rows each call opened.
+vi.mock("./sealed-columns", async (orig) => { const m = await orig<typeof import("./sealed-columns")>(); return { ...m, openRows: vi.fn(m.openRows) }; });
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 120_000 });
 const saved = process.env.ZIFFR_SECRETS_KEY;
 const cleanups: (() => Promise<void>)[] = [];
@@ -200,5 +203,29 @@ describe("a Workspace Export of version 4", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("reads and opens at most the cap plus one replies of a Thread, however many it has, and says how many stay behind", async () => {
+    const ws = await workspace("Long thread");
+    cleanups.push(async () => { forgetWorkspaceKey(ws.id); await ws.cleanup(); });
+    const owner = await ws.person("owner", { email: `o-${randomUUID().slice(0, 6)}@example.com` });
+    await account(owner);
+    const metric = await ws.metric(owner, { name: "Orders" });
+    const actionId = await ws.action({ metric_id: metric.id, period_start: "2026-01-01", asker_id: owner, assignee_id: owner, question: "Why the dip?" });
+    const extra = 50;
+    const rows = [];
+    for (let i = 0; i < L.threadMessages + extra; i++) rows.push({ workspace_id: ws.id, action_id: actionId, author_id: owner, body: `reply ${i}` });
+    const { error } = await db().from("thread_messages").insert(rows);
+    if (error) throw error;
+    const spy = vi.mocked(openRows);
+    spy.mockClear();
+    const f = await download(ws.actor(owner, "owner"));
+    const thread = f.records.find((r) => r.kind === "thread") as { messages: { text: string }[]; repliesLeftOut?: number };
+    expect(thread.messages).toHaveLength(L.threadMessages);
+    expect(thread.messages[0].text).toBe("reply 0");
+    expect(thread.repliesLeftOut).toBe(extra);
+    const opened = spy.mock.calls.filter((c) => c[0] === "thread_messages").map((c) => (c[2] ?? []).length);
+    expect(opened.length).toBeGreaterThan(0);
+    expect(Math.max(...opened)).toBeLessThanOrEqual(L.threadMessages + 1);
   });
 });

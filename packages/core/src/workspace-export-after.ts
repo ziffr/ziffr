@@ -129,10 +129,20 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
     for (let n = 0; n < actions.length; n += 10) {
       const chunk = actions.slice(n, n + 10);
       const messages = new Map<number, Row[]>();
+      const beyond = new Map<number, number>();
       const threadIds = chunk.filter((a) => a.purpose !== "approval").map((a) => Number(a.id));
       if (threadIds.length) {
-        const rows = await allRows<Row>((from, to) => db().from("thread_messages").select("id, action_id, author_id, body, correction_value, created_at").eq("workspace_id", ws).in("action_id", threadIds).order("id").range(from, to));
-        for (const r of await openRows("thread_messages", ws, rows)) messages.set(Number(r.action_id), [...(messages.get(Number(r.action_id)) ?? []), r as Row]);
+        // Per Thread only its oldest cap+1 replies are read and opened (the extra one tells the Thread is longer), however many a Member
+        // posted: memory stays bounded. How many more there are is counted by a query that returns no rows.
+        await Promise.all(threadIds.map(async (id) => {
+          const rows = ok(await db().from("thread_messages").select("id, action_id, author_id, body, correction_value, created_at").eq("workspace_id", ws).eq("action_id", id).order("id").limit(L.threadMessages + 1)) as Row[];
+          messages.set(id, (await openRows("thread_messages", ws, rows)) as Row[]);
+          if (rows.length > L.threadMessages) {
+            const { count, error } = await db().from("thread_messages").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("action_id", id);
+            if (error) throw error;
+            beyond.set(id, Math.max(0, (count ?? rows.length) - rows.length));
+          }
+        }));
       }
       await names([...chunk.flatMap((a) => [a.asker_id, a.assignee_id]), ...[...messages.values()].flat().map((m) => m.author_id)].filter(Boolean).map(String));
       for (const a of chunk) {
@@ -162,7 +172,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
         // scripts must not make the checker refuse the whole file, so what does not fit is counted and left out, never cut half way.
         let size = bytes(head) + 20;
         const replies: { by?: string; text: string; at: string }[] = [];
-        let left = 0;
+        let left = beyond.get(Number(a.id)) ?? 0;
         for (const m of all) {
           if (m.correction_value !== null && m.correction_value !== undefined) corrections++;
           const body = line(m.body, L.threadText);
