@@ -87,6 +87,8 @@ const CASES: Record<string, Case> = {
   "auth-actions:sendSignInLink": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInWith": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInAgainForExport": { outside: "signs the Owner out to sign in again before a Workspace Export; the demo cannot be exported" },
+  "person-move-actions:previewPersonMoveAction": { outside: "checks a Person Move file of the signed-in person; the demo has no account of its own and refuses" },
+  "person-move-actions:importPersonMoveAction": { outside: "reads a Person Move file into the signed-in person's account; the demo has no account of its own and refuses" },
   "auth-actions:signInAgainForMyData": { outside: "signs the person out to sign in again before downloading their data; the demo offers no download" },
   "auth-actions:signInAgainForSecondFactor": { outside: "signs an Installation Admin out to sign in again before setting up a Second Factor; the demo has none" },
   "auth-actions:signOut": { outside: "signing out, not the demo Workspace" },

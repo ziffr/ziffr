@@ -186,6 +186,9 @@ const OUTSIDE: readonly string[] = [
   "settings-actions:setAppearance",
   "try/n8n/actions:makeN8nKey",
   "workspace-import-actions:openImported",
+  // A Person Move file of the signed-in person: the demo has no account of its own, and the action refuses there itself.
+  "person-move-actions:previewPersonMoveAction",
+  "person-move-actions:importPersonMoveAction",
 ];
 
 /** What is refused, by why. */
