@@ -42,7 +42,7 @@ export async function showcasePartners() {
     /** Sets (or, with null, removes) an Installation setting for a test; it is put back by `cleanup` when it was saved at the start. */
     async setSetting(name: string, value: string | null) { if (!(name in saved)) saved[name] = ((await db().from("installation_settings").select("value").eq("name", name).maybeSingle()).data?.value as string | undefined) ?? null; await setting(name, value); },
     /** Makes a key a pipeline key, as the CI exchange does. */
-    async makeEphemeral(keyId: string) { await must(db().from("showcase_keys").update({ kind: "ephemeral" }).eq("id", keyId)); },
+    async makeEphemeral(keyId: string) { await must(db().from("showcase_keys").update({ kind: "ephemeral", expires_at: new Date(Date.now() + 30 * 60_000).toISOString() }).eq("id", keyId)); },
     /** The subjects of the audit lines of the skill route that name one of these key prefixes. */
     async skillAuditFor(prefixes: string[]) { return ((await db().from("installation_audit_events").select("subject").eq("kind", "showcase.skill_read")).data ?? []).map((e) => e.subject as string).filter((x) => prefixes.some((p) => x.includes(`/${p} `))); },
     /** How many stored files the Installation holds. */
