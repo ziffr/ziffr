@@ -78,9 +78,9 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
  * made before it was kept per Organisation sits under the empty key: it is read only when none is kept under the
  * Organisation's own key, and a caller checks it against its list, so a choice from another Organisation is never used. */
 export async function storedChoice(personId: string, at: { app: ChatApp; teamKey: string }): Promise<string | null> {
-  const keys = at.app === "whatsapp" && at.teamKey ? [at.teamKey, ""] : [at.teamKey];
-  const { data } = await db().from("chat_current_workspaces").select("current_workspace_id, team_key").eq("person_id", personId).eq("app", at.app).in("team_key", keys);
-  const row = data?.find((r) => r.team_key === at.teamKey) ?? data?.[0];
+  // Two reads, not one `in`: an empty key does not survive a list filter.
+  const read = async (key: string) => (await db().from("chat_current_workspaces").select("current_workspace_id").eq("person_id", personId).eq("app", at.app).eq("team_key", key).maybeSingle()).data;
+  const row = (await read(at.teamKey)) ?? (at.app === "whatsapp" && at.teamKey ? await read("") : null);
   return (row?.current_workspace_id as string | undefined) ?? null;
 }
 
@@ -92,7 +92,8 @@ export async function currentChatWorkspace(actor: Actor, place: ChatPlace): Prom
   if (!at) return null;
   const list = await chatWorkspacesOf(actor, place);
   if (!list.length) return null;
-  const chosen = list.find((w) => w.id === (await storedChoice(actor.personId, at))) ?? list[0];
+  const stored = await storedChoice(actor.personId, at);
+  const chosen = list.find((w) => w.id === stored) ?? list[0];
   return { workspace: chosen, others: list.filter((w) => w.id !== chosen.id) };
 }
 

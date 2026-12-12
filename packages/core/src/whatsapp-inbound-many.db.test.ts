@@ -8,7 +8,7 @@ import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { createWorkspace } from "./page-data";
 import { currentChatWorkspace, switchChatWorkspace, whatsappKeyOf } from "./chat-current-workspace";
-import { connectWhatsApp, endWhatsAppConnection, getWhatsAppStatus, handOverOrganisationWhatsApp, useWhatsAppHere } from "./whatsapp-connection";
+import { connectWhatsApp, endWhatsAppConnection, getWhatsAppStatus, useWhatsAppHere } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
 import { startWhatsAppLink } from "./whatsapp-people";
 import { fakeWhatsApp } from "./test/fake-whatsapp";
@@ -164,8 +164,10 @@ describe("WhatsApp messages on the connection of an Organisation", () => {
     await useWhatsAppHere(as(boss, two), true);
     // Secrets that cannot be sealed again under the Organisation: the hand-over cannot be made.
     await db().from("whatsapp_connections").update({ secrets_sealed_by: "workspace" }).eq("workspace_id", one).throwOnError();
-    await expect(handOverOrganisationWhatsApp(one)).resolves.toBeDefined();
-    await endWhatsAppConnection(one);
+    // ...and the key that would open them is gone.
+    const key = process.env.ZIFFR_SECRETS_KEY;
+    delete process.env.ZIFFR_SECRETS_KEY;
+    try { await endWhatsAppConnection(one); } finally { process.env.ZIFFR_SECRETS_KEY = key; }
     expect((await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", orgId)).data).toEqual([]);
   });
 });

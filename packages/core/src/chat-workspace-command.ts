@@ -7,7 +7,6 @@
 // reason, so nothing says whether a Workspace exists. The text after the command never decides who the person is.
 import type { Actor } from "./actor";
 import { chatWorkspacesOf, currentChatWorkspace, storedChoice, switchChatWorkspace, type ChatPlace, type ChatWorkspace } from "./chat-current-workspace";
-import { db } from "./db";
 
 /** What became of a command, for logs and tests. */
 export type ChatWorkspaceOutcome = "listed" | "switched" | "refused" | "ambiguous";
