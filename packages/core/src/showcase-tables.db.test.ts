@@ -27,7 +27,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "release_import_links", "release_list_items", "release_list_reminders",
   "release_lists", "release_notices", "releases",
   "remembered_choices", "reply_offers", "retention_runs", "retention_state",
-  "series_values", "setup_guide_people", "setup_guides", "shares",
+  "raw_records", "series_values", "setup_guide_people", "setup_guides", "shares",
   "slack_events", "slack_opt_outs", "tags", "team_templates",
   "teams_opt_outs", "telegram_opt_outs", "telegram_updates", "tell_states",
   "tell_stops", "themes", "thread_messages",
