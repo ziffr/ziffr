@@ -23,7 +23,7 @@ import { callGraph, plainGraphError, WhatsAppError } from "./whatsapp-api";
 import { settingsInEffect } from "./settings-in-effect";
 import { siteOf, whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
 import { markOwedWhatsAppSent, owedWhatsAppMessages, whatsAppLinkOf, whatsAppWorkspaceName, type OwedWhatsApp } from "./whatsapp-people";
-import { refreshWhatsAppTemplates, sanitiseTemplateValue, templateFor, templateValues, type TemplateKind } from "./whatsapp-templates";
+import { NAMED_OF, refreshWhatsAppTemplates, sanitiseTemplateValue, templateFor, templateValues, workspaceNameForTemplate, type TemplateKind } from "./whatsapp-templates";
 
 /** WhatsApp messages one account may get in an hour; the rest wait. */
 export const WHATSAPP_PER_RECIPIENT_PER_HOUR = 20;
@@ -226,13 +226,19 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   else {
     // The reminder template asks for a number (question, Metric, period, form), so only a reminder about a Prompt takes it. A
     // task's reminder is news; its Delivery kind stays "reminder", so "Stop these" above still holds it back.
-    const kind: TemplateKind = d.kind === "prompt" ? "prompt" : d.kind === "reminder" && d.prompt_id ? "reminder" : "news";
+    const plain: "prompt" | "reminder" | "news" = d.kind === "prompt" ? "prompt" : d.kind === "reminder" && d.prompt_id ? "reminder" : "news";
+    // A person with several Workspaces behind this number gets the version that names the Workspace (spec 0112); anyone else
+    // keeps the plain one. The name comes from the database only, and only for a Workspace the person is a member of.
+    const named = await workspaceNameForTemplate(d.workspace_id, d.recipient_id);
+    const kind: TemplateKind = named ? NAMED_OF[plain] : plain;
     const choice = await templateFor(d.workspace_id, kind);
     if (!choice.usable) {
       if (Date.now() - Date.parse(String(d.created_at)) > TEMPLATE_WAIT_DAYS * 86_400_000) return never(`Not sent: no approved template within ${TEMPLATE_WAIT_DAYS} days (${choice.reason}).`);
+      // The state shown in the Outbox: it waits for the new template and goes by the person's other ways meanwhile.
+      if (named) return wait(`Waiting: needs the new template that names the Workspace; it is ${choice.reason}.`, 30);
       return wait(`Waiting: outside the 24-hour chat, only an approved template can be sent, and it is ${choice.reason}.`, 30);
     }
-    const { values } = templateValues(kind, valuesFor(kind, d.kind, text, site));
+    const { values } = templateValues(kind, named ? [named, ...valuesFor(plain, d.kind, text, site)] : valuesFor(plain, d.kind, text, site));
     message = { to: link.waId, type: "template", template: { name: choice.name, language: { code: choice.language }, components: [{ type: "body", parameters: values.map((v) => ({ type: "text", text: v })) }] } };
   }
   const trial = await claimTrialSend(id);
