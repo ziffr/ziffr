@@ -2,6 +2,7 @@
 // Lock, Feed).
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
+import { rollUpAtLock } from "./raw-roll-up";
 import { awayAmong } from "./away-counts";
 import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
@@ -88,6 +89,8 @@ async function stateRow(metricId: number, period: string, patch: StatePatch): Pr
 /** Writes the Workflow state of one period. */
 async function setState(metricId: number, period: string, patch: StatePatch) {
   await db().from("period_states").upsert(await stateRow(metricId, period, patch), { onConflict: "metric_id,period_start", ignoreDuplicates: false });
+  // The Lock rolls the period's Raw Records up (spec 0110, ticket 4); a roll-up that fails is caught up by the nightly job.
+  if (patch.state === "locked") await rollUpAtLock(metricId, period);
 }
 
 /** Writes the state a judged value leads to, unless a value of the period was undone since `undos` was counted: the
@@ -96,6 +99,7 @@ async function setState(metricId: number, period: string, patch: StatePatch) {
 async function setJudgedState(metricId: number, period: string, undos: number, patch: StatePatch): Promise<boolean> {
   const { data, error } = await db().rpc("set_period_state_unless_undone", { p_metric: metricId, p_period: period, p_undos: undos, p_state: await stateRow(metricId, period, patch) });
   if (error) throw new Error("The period's state could not be saved.", { cause: error });
+  if (data === true && patch.state === "locked") await rollUpAtLock(metricId, period);
   return data === true;
 }
 

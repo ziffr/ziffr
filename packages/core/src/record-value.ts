@@ -12,6 +12,8 @@ import { numberPlace, openRow, reserveIds } from "./sealed-columns";
 import { isSealed, normaliseForIndex, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { isInPeriodAggregation, planFigure } from "./period-aggregation";
+import { foldInto, partsOf, summaryOf, SUMMARY_PARTS, type Summary } from "./raw-fold";
+import { rawSettings } from "./raw-settings";
 import type { Metric } from "./types";
 
 /** What recording a value did: the value's id, the outcome, what was there before and what is there now. */
@@ -58,6 +60,13 @@ type Existing = { id: number; label: string; label_index: string | null; value: 
 /** A row the recording writes: a new one, or one already there that grows. */
 type Working = { id: number; fresh: boolean; label: string; index: string | null; value: number; stored: string | null; parent: number | null };
 
+/** A fold for the database: the Raw Records it deletes (the named live values and the old summary's parts) and the new summary's parts, each sealed for the id reserved for it. `older` is the old summary, `folded` the values it takes in, oldest first. */
+export async function sealedFold(cipher: WorkspaceCipher, deleteIds: number[], older: Summary | null, folded: readonly number[]) {
+  const ids = await reserveIds("raw_records", SUMMARY_PARTS.length);
+  const parts = partsOf(foldInto(older, folded)).map((p, i) => ({ id: ids[i], part: p.part, ...written(cipher, "raw_records", ids[i], p.value) }));
+  return { delete_ids: deleteIds, parts };
+}
+
 /** The Metric's In-period Aggregation as stored (read here, not taken from the Metric the caller holds, which may be older); null when it cannot be read. */
 async function aggregationOf(metricId: number) {
   const { data } = await db().from("metrics").select("in_period_aggregation").eq("id", metricId).maybeSingle();
@@ -89,17 +98,28 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     if (latest && rule === "reject" && !replacesFilledIn) return { data: { observation_id: latest.id, outcome: "rejected_duplicate", before, after: before!, earlier }, error: null };
     const op = !latest || (rule === "keep_both" && !replacesFilledIn) ? "insert" : replacesFilledIn || rule === "overwrite" ? "overwrite" : "add";
     // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
-    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-    const rawRows = ((rawData ?? []) as { id: number }[]).map((r) => openRow(cipher, "raw_records", r as Record<string, unknown>));
-    const opens = rawRows.every((r) => typeof r.value === "number");
-    const plan = planFigure(aggregation, { stored: before, live: opens ? rawRows.map((r) => r.value as number) : null, value, replacesFilledIn });
+    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
+    const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+    // What an earlier fold left of the period's older values (a summary that is not whole, or a value that does not open, is not trusted: the stored figure then stands in, as for any live Raw Records that do not make it).
+    const summary = summaryOf(rawRows.filter((r) => r.part !== null));
+    const valueRows = rawRows.filter((r) => r.part === null);
+    const opens = summary !== undefined && rawRows.every((r) => typeof r.value === "number");
+    const plan = planFigure(aggregation, { stored: before, live: opens ? valueRows.map((r) => r.value as number) : null, summary: opens ? summary : null, value, replacesFilledIn });
     const after = plan.after;
     const [baselineId, rawId] = await reserveIds("raw_records", 2);
     const rawNumber = written(cipher, "raw_records", rawId, value);
     const baseNumber = plan.baseline === null ? null : written(cipher, "raw_records", baselineId, plan.baseline);
+    // The write that crosses K folds the oldest values, with the old summary, into the new summary: same transaction, so no reader sees the period half folded.
+    // A period with fewer than two values never folds (K is at least 2), so the settings are read only for a longer one.
+    const keep = plan.supersede || valueRows.length < 2 ? Infinity : (await rawSettings(workspaceId, metric.id)).keepNewest;
+    const over = valueRows.length + 1 - keep;
+    const fold = over > 0 && opens
+      ? await sealedFold(cipher, [...valueRows.slice(0, over).map((r) => Number(r.id)), ...rawRows.filter((r) => r.part !== null).map((r) => Number(r.id))], summary ?? null, valueRows.slice(0, over).map((r) => r.value as number))
+      : null;
     const raw = {
       id: rawId, value: rawNumber.value, value_sealed: rawNumber.value_sealed, expect_live: rawRows.length, expect_max: rawRows.length ? Number(rawRows[rawRows.length - 1].id) : 0, supersede: plan.supersede,
       baseline: baseNumber && { id: baselineId, value: baseNumber.value, value_sealed: baseNumber.value_sealed },
+      fold,
     };
     const outcome = !latest ? "recorded" : op === "insert" ? "kept_both" : op === "overwrite" ? "overwritten" : "added";
     // A value that equals the one it replaces changes nothing. A sealed value is a new ciphertext on every write, so the
