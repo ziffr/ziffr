@@ -99,14 +99,14 @@ async function stateOf(showcaseUuid: string, job: ShowcaseJobView | null): Promi
   return { held: data?.held === true, pinned: await pinsOf(showcaseUuid), job };
 }
 
-/** Ends the hold. When a held Version waits (the newest pushed file), it is applied through an ordinary apply; the hold ends once that
- * apply is queued, so a refused one (a job still running) leaves the Showcase held. */
+/** Ends the hold. When a held Version waits (the newest pushed file), it is applied through an ordinary apply; the hold ends in the same
+ * database step that queues it, so a refused one (a job still running) leaves the Showcase held and a failure after cannot split them. */
 async function release(actor: ShowcaseServiceActor, h: Held, name: string): Promise<ShowcaseJobView | null> {
   const { data: waiting } = await db().from("showcase_versions").select("seq, digest, state, source, provenance").eq("showcase_uuid", h.showcase.id).eq("state", "held").order("seq", { ascending: false }).limit(1).maybeSingle();
   let job: ShowcaseJobView | null = null;
   if (waiting) {
     const file = await storedVersionFile(h.showcase.id, waiting as VersionRow);
-    job = await reapply(actor, h, name, file, { source: cleanSource(waiting.source as never) as unknown as Record<string, unknown>, provenance: waiting.provenance === "verified" ? "verified" : "stated" });
+    job = await reapply(actor, h, name, file, { source: cleanSource(waiting.source as never) as unknown as Record<string, unknown>, provenance: waiting.provenance === "verified" ? "verified" : "stated", endHold: true });
   }
   const { error } = await db().rpc("showcase_hold_set", { p_showcase: h.showcase.id, p_held: false, p_by: actor.personId });
   const plain = refusal(error);
