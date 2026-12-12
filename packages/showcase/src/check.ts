@@ -9,7 +9,7 @@ import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
 import { CATALOG_KEYS, LIMITS, OFFERED_WIDGET_VIEWS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
-import { defaultOwner, resolveShares } from "./owners.js";
+import { defaultOwner, metricOwner, resolveShares } from "./owners.js";
 import { didYouMean, quoted } from "./words.js";
 
 export type { Mistake } from "./expand.js";
@@ -664,6 +664,50 @@ function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], ou
   });
 }
 
+/** Where a Workspace of the expanded file stands in the file as written (a loop's template when it came from a loop). */
+function workspaceAt(origins: Origin[], k: number): string {
+  const o = origins[k];
+  return o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+}
+
+/** Three slips the Runner would only meet while building (and could say little about): a made-up person's address used in more than one
+ * Workspace (one address is one sign-in record, so the second Workspace cannot add it), an Alert by a person who cannot see its Metric
+ * (the Alert is made as that person, and a Workspace Owner does not see members' Metrics either), and a Derived Metric made from
+ * another Derived Metric (the core allows one level only). Each is told where it is and how to mend it. */
+function buildRefusals(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  const firstUse = new Map<string, number>();
+  file.workspaces.forEach((w, k) => {
+    const at = workspaceAt(origins, k);
+    (w.people ?? []).forEach((p, j) => {
+      const email = p.email.toLowerCase();
+      const first = firstUse.get(email);
+      if (first === undefined) { firstUse.set(email, k); return; }
+      if (first === k) return;
+      const [local, domain] = email.split("@");
+      out.push({ path: `${at}.people[${j}].email`, message: `${s80(p.name)} has the address ${s80(email)}, which is also used in the Workspace “${s80(file.workspaces[first].slug)}”. One address is one made-up person, so it can be added to one Workspace only.`, fix: `Give the person a different address in each Workspace, such as ${s80(`${local}.${w.slug}@${domain}`)}.` });
+    });
+
+    const groups = new Map((w.groups ?? []).map((g) => [g.name, new Set(g.members)]));
+    const shares = resolveShares(w);
+    (w.alerts ?? []).forEach((a, i) => {
+      const m = w.metrics.find((x) => x.id === a.metric);
+      const by = a.by ?? (m ? metricOwner(w, m) : undefined);
+      if (!m || by === undefined) return;
+      const sees = metricOwner(w, m) === by || (m.submitters ?? []).includes(by)
+        || shares.some((sh) => sh.of.kind === "metric" && sh.of.id === m.id && ((sh.with.kind === "person" && sh.with.id === by) || (sh.with.kind === "group" && groups.get(sh.with.id)?.has(by))));
+      if (sees) return;
+      out.push({ path: `${at}.alerts[${i}].by`, message: `Alert ${i + 1}: ${s80(by)} cannot see the Metric “${s80(m.id)}”, so cannot make an Alert on it.`, fix: `Name as \`by\` the Metric's owner, a submitter or a person it is shared with (also through a Group), or share the Metric with ${s80(by)}.` });
+    });
+
+    const derived = new Set(w.metrics.filter((m) => typeof m.formula === "string" && !m.key).map((m) => m.id));
+    w.metrics.forEach((m, i) => {
+      if (typeof m.formula !== "string" || m.key) return;
+      const inner = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]))].filter((r) => r !== m.id && derived.has(r));
+      if (inner.length > 0) out.push({ path: `${at}.metrics[${i}].formula`, message: `The formula of “${s80(m.id)}” uses {${s80(inner[0])}}, which is a Derived Metric itself. A Derived Metric is made from plain Metrics or Totals only.`, fix: `Write the formula of “${s80(m.id)}” with the Metrics {${s80(inner[0])}} is made of.` });
+    });
+  });
+}
+
 /** Reads a place such as `workspaces[0].metrics[2]` from a value, along own keys only; undefined when there is nothing there. */
 function placeAt(root: unknown, place: string): unknown {
   // Only the built parts of the file can cover a requirement: never the brief itself, `meta` or `format`.
@@ -770,6 +814,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
   if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) buildRefusals(parsed.data, expansion.origins, mistakes);
   const warnings: Mistake[] = [];
   if (parsed.success) { briefCoverage(parsed.data, mistakes, warnings); if (parsed.data.brief) arrivalWarnings(parsed.data, expansion.origins, warnings); }
 
