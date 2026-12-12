@@ -6,6 +6,7 @@
 import { readLimited } from "./limited-body";
 import { Refused } from "@ziffr/core/actor";
 import { connectingAddress } from "@ziffr/core/installation-address";
+import { readApplyAsk, type ApplyAskResult } from "@ziffr/core/showcase-apply-guard";
 import { admitShowcaseKeyCall } from "@ziffr/core/showcase-api";
 import { ShowcaseBadDigest, ShowcaseConflict, ShowcaseSlowDown } from "@ziffr/core/showcase-upload";
 import { authenticateShowcaseKey, noteShowcaseKeyWrite, showcaseKeyActor, SHOWCASE_KEY_DOES_NOT_WORK, type ShowcaseKeyAuth, type ShowcaseKeyScope } from "@ziffr/core/showcase-keys";
@@ -80,3 +81,17 @@ export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope, handler: (ac
 
 /** A JSON answer that is never cached. */
 export const showcaseJson = (body: unknown, status = 200): Response => Response.json(body, { status, headers: HEADERS });
+
+/** The two facts of a dry run or an upload, read from headers `x-showcase-expect-live` and `x-showcase-source` (the body is the bundle). Bad JSON or a bad number is the same one answer. */
+export function askFromHeaders(req: Request): ApplyAskResult {
+  const raw: Record<string, unknown> = {};
+  const expect = req.headers.get("x-showcase-expect-live");
+  if (expect !== null) raw.expectLive = expect === "none" ? null : /^\d{1,9}$/.test(expect) ? Number(expect) : "bad";
+  const source = req.headers.get("x-showcase-source");
+  if (source !== null) {
+    if (source.length > 2048) return { ok: false, message: "x-showcase-source is longer than it may be." };
+    try { raw.source = JSON.parse(source); } catch { return { ok: false, message: "x-showcase-source is JSON." }; }
+  }
+  return readApplyAsk(raw);
+}
+
