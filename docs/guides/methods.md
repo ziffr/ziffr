@@ -99,7 +99,7 @@ Function: `rankCorrelations` in `packages/core/src/correlation.ts`; its Takeaway
 
 **Use it when.** You have a Metric you care about and want a short list of where to look first.
 
-**Don't use it when.** You want to know what would happen if one Metric changed, or what drives what: Drivers only shows what has gone together. It is a ranking of pairs, so with many Metrics some will look related by chance; the Takeaway says "can't tell from these numbers" where the data cannot rule that out.
+**Don't use it when.** You want to know what would happen if one Metric changed, or what drives what: Drivers only shows what has gone together. It is a ranking of pairs, so with many Metrics some will look related only by accident; the Takeaway says "can't tell from these numbers" where the data cannot rule that out.
 
 **Minimums and checks.** As for Correlation, for each pair.
 
@@ -265,7 +265,7 @@ Function: `backtest` in `packages/core/src/methods/track-record.ts`; the rule th
 
 **Use it when.** You want to know how far to trust a forecast.
 
-**Don't use it when.** You take it for a promise: a test cannot prove that a forecast comes true, and the past is not the future.
+**Don't use it when.** You take it for a promise: a test cannot show that a forecast will come true, and the past is not the future.
 
 **Minimums and checks.** The plain trend needs 4 values before the first period tested, the seasonal forecast two full seasons; only a period whose period before has a value counts. Fewer periods can be tested than 12 where the series is short, and the Takeaway says how many.
 
@@ -283,7 +283,7 @@ Function: `reachChance` in `packages/core/src/methods/reach-chance.ts`.
 
 **Use it when.** You want a sense of whether a Target is within reach at the present pace.
 
-**Don't use it when.** You read it as the chance the Metric really gets there: it is as good as the track record says. A past that fitted with no miss at all gives exactly 1 or 0, and the Takeaway says the chance may be too sure. A Metric with no Target Range has nothing to reach.
+**Don't use it when.** You read it as how likely the Metric really is to get there: it is as good as the track record says. A past that fitted with no miss at all gives exactly 1 or 0, and the Takeaway says the likelihood may be too sure. A Metric with no Target Range has nothing to reach.
 
 **Minimums and checks.** As the forecast it comes from; at least one end of the Target.
 

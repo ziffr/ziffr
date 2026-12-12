@@ -480,10 +480,12 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
 - `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `chatWorkspaceAnswer` (chat-workspace-command.ts): the /workspace command of Telegram and Teams (spec 0112 ticket 5), which tells or switches the Current Workspace of a chat account the chat app proved; chat apps only, no REST route, and a key never may
 - `switchChatWorkspace` (chat-current-workspace.ts): choosing the Current Workspace of a chat app (chat apps only, no REST route)
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
+- `useWhatsAppHere` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `getWhatsAppStatus` (whatsapp-connection.ts): the WhatsApp connection
 - `resubmitWhatsAppTemplates` (whatsapp-templates.ts): the WhatsApp message templates
 - `setWhatsAppMarketingAllowed` (whatsapp-templates.ts): the WhatsApp message templates

@@ -26,7 +26,6 @@ import { daysSetting, hostedByCloud } from "./installation-days";
 import { remindKeptTrials } from "./trial-kept-reminders";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
-import { endWhatsAppConnection } from "./whatsapp-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
 /** Days between a trial's end and its deletion unless the Installation sets otherwise (ZIFFR_TRIAL_GRACE_DAYS): time to
@@ -143,6 +142,8 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   await db().from("telegram_links").delete().eq("workspace_id", workspaceId);
   // Logged, not thrown: the Workspaces are already marked, so the rest of this batch is never looked at again.
   await endTeamsConnection(workspaceId).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
+  // Loaded here, not at the top: audit-log imports this file, and the WhatsApp connection's code reaches back to audit-log and the Action events, a cycle that left the real webhook queue in place of a test's stand-in.
+  const { endWhatsAppConnection } = await import("./whatsapp-connection");
   await endWhatsAppConnection(workspaceId).catch(() => console.error("WhatsApp: an ended trial's connection could not be removed"));
   // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
   await db().from("calendar_links").delete().eq("workspace_id", workspaceId);
@@ -209,10 +210,14 @@ async function deleteTrial(workspaceId: string): Promise<boolean> {
   if (claimed !== true) return false;
   // What is still open is closed, and everything queued is sent now: the send rows go with the Workspace, its key next.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
+  // A hosted Organisation's WhatsApp held here moves to another Workspace of it (before the key goes), or ends once this one is gone.
+  const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
+  const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId);
   await sendWebhooksNow(workspaceId);
   await destroyWorkspaceKeys(workspaceId);
   const { data: gone, error } = await db().from("workspaces").delete().eq("id", workspaceId).not("trial_ends_at", "is", null).is("trial_kept_at", null).select("id");
   if (error || gone?.length !== 1) throw new Error("The trial could not be deleted.");
+  await endOrganisationWhatsAppAfter(whatsAppHeld);
   // Contacts and Feeds are person rows made for this workspace alone, never with a sign-in.
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {
