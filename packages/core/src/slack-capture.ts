@@ -73,6 +73,8 @@ async function unaskedWorkspace(bot: SlackBot, user: string): Promise<{ ws: stri
   const ws = await senderWorkspaceOf(bot, user);
   if (ws) return { ws, name: null };
   const among = await sendersAmong(bot, user);
+  // A link left over from a Workspace the person has since left proves nothing: one that still holds is the only one.
+  if (among.length === 1) return { ws: among[0].workspaceId, name: null };
   if (among.length < 2) return null;
   const on = await Promise.all(among.map((a) => quickAddOf(a.workspaceId)));
   const open = among.filter((_, i) => on[i]);
