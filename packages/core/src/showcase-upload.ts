@@ -184,21 +184,20 @@ export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string
     const { data } = await db().from("showcase_bundles").select("digest").eq("showcase_uuid", h.showcase.id).maybeSingle();
     if (!data) throw new Refused("This Showcase has no file yet. Upload the Showcase File first.");
   }
-  const { data: id, error } = await db().rpc("showcase_job_queue", { p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap() });
+  // The precondition, the source and the claim are one step in the database, under the Showcase's lock: a mismatch never queues.
+  const applying = kind === "apply";
+  const { data: id, error } = await db().rpc("showcase_job_queue", {
+    p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap(),
+    p_check_expect: applying && ask.expectLive !== undefined, p_expect: applying ? ask.expectLive ?? null : null,
+    p_source: applying ? ask.source ?? null : null, p_provenance: applying && ask.source ? ask.provenance ?? "stated" : null,
+  });
+  const expectMiss = /showcase_expect_live (\d+|none)/.exec(String(error?.message ?? ""));
+  if (expectMiss) {
+    const words = expectLiveRefusal(ask.expectLive ?? null, expectMiss[1] === "none" ? null : Number(expectMiss[1]));
+    throw new ShowcaseConflict(words ?? "The live Version is not the one you expected. Nothing was applied.");
+  }
   const plain = refusal(error, undefined, h);
   if (plain) throw plain;
-  if (kind === "apply" && (ask.source || ask.expectLive !== undefined)) {
-    // What the apply said about itself goes with the job, to be copied to the Version when the build ends (decision 15).
-    if (ask.source) {
-      const { error: kept } = await db().from("showcase_jobs").update({ source: ask.source, provenance: ask.provenance ?? "stated" }).eq("id", id as string);
-      if (kept) throw new Error("The request could not be stored.");
-    }
-    // The precondition again now that this job holds the Showcase's one place: no other build can change what is live from here on.
-    try { await assertExpectedLive(h.showcase.id, ask.expectLive); } catch (e) {
-      await db().rpc("showcase_job_cancel", { p_job: id as string, p_partner: h.partner.id });
-      throw e;
-    }
-  }
   await recordInstallationEvent(actor.personId, `showcase.job_${kind}`, h.showcase.showcaseId);
   const { data: row } = await db().from("showcase_jobs").select(JOB_COLUMNS).eq("id", id as string).single();
   return asJob(row as Record<string, unknown>, name);

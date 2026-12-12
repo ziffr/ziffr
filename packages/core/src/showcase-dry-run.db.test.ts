@@ -108,12 +108,23 @@ describe("the cost of a dry run", () => {
   });
 });
 
+describe("who may dry-run", () => {
+  it("a read-only key may dry-run the stored file but not send a file", async () => {
+    const reader = { ...A(), viaKey: { scopes: ["showcase:read"], onlyShowcase: null } } as never;
+    expect((await dryRunShowcase(reader, NAME, null)).ok).toBe(true);
+    await expect(dryRunShowcase(reader, NAME, { bytes: json(file("Two")), contentType: "application/json" })).rejects.toThrow();
+  });
+});
+
 describe("expectLive", () => {
   it("a wrong number changes nothing, 409; the right one is applied and records the stated source", async () => {
     await db().from("showcases").update({ source_repo: null }).eq("id", await uuid());
     await uploadShowcase(A(), NAME, json(file("Three")), "application/json");
     const before = await rows();
     await expect(queueShowcaseJob(A(), NAME, "apply", { expectLive: 5 })).rejects.toThrow(ShowcaseConflict);
+    // The database itself refuses, so a mismatch can never have queued a job.
+    const { count } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).in("state", ["queued", "running"]);
+    expect(count ?? 0).toBe(0);
     await expect(queueShowcaseJob(A(), NAME, "apply", { expectLive: null })).rejects.toThrow(/expected/);
     expect(await rows()).toEqual(before);
     const source = { kind: "git" as const, repository: "orion/showcases", commit: "9f3c2ab", ref: "main" };

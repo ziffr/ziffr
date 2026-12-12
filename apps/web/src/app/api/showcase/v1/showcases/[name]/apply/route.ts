@@ -36,5 +36,5 @@ const dryRun = showcaseRoute<Ctx>("showcase:read", async (actor, req, ctx) => {
   return result.ok ? showcaseJson(result) : showcaseJson(result.check, 422);
 });
 
-/** Queues an apply (key with showcase:build), or with `?dryRun=1` tells what it would do (key with showcase:read). */
+/** Queues an apply (key with showcase:build), or with `?dryRun=1` tells what it would do (key with showcase:read; sending a file takes showcase:build too). */
 export const POST = (req: Request, ctx: Ctx): Promise<Response> => (new URL(req.url).searchParams.get("dryRun") === "1" ? dryRun(req, ctx) : apply(req, ctx));

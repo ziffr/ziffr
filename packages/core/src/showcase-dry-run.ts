@@ -35,7 +35,8 @@ async function spendDryRun(partner: { id: string; max_uploads_per_hour: number }
 
 /** Tells what an apply of the file would do to this Showcase now. Changes nothing anywhere. */
 export async function dryRunShowcase(actor: ShowcaseServiceActor, name: string, sent: DryRunFile | null, ask: ApplyAsk = {}): Promise<ShowcaseDryRunResult> {
-  const h = await heldShowcase(actor, name, "showcase:read");
+  // A file that is sent costs a compile and an upload of the Partner's hour, so it takes the build scope; the stored file only reads.
+  const h = await heldShowcase(actor, name, sent ? "showcase:build" : "showcase:read");
   let file, files, digest: string;
   if (sent) {
     await spendDryRun(h.partner);
