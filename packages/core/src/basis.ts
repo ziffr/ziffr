@@ -5,6 +5,7 @@
 // - `basisFor`: "changes" where both series have a trend (the straight line through each explains more than
 //   half of its variance, or its slope is beyond chance where there is no yearly pattern, issue 2608), else "values". A function of the two series and their period, nothing else, so a Metric's
 //   page, Drivers, the correlation matrix and every later Analysis agree.
+import { autocorrelations } from "./effective-count";
 import { fractionOf, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "./exact";
 import { periodsBetween, type Span } from "./periods";
 import { seasonTakenOut } from "./season-adjust";
@@ -83,12 +84,27 @@ export function trendsClearly(points: Point[], span: Span): boolean {
  * `trendsClearly` asks for still gives two unrelated Metrics a strength word by what their trends have in common, so it counts here. Fewer than 6 values: no. */
 export function trendsReliably(points: Point[], span: Span): boolean {
   const { s, sxy, sxx, syy } = line(points, span);
-  const df = s.length - 2;
+  // A series that follows its own past (carry-over) wanders into slopes by itself: the t test counts only the values worth independent ones,
+  // n · (1 − r) ÷ (1 + r) for the leftovers' carry-over r from one period to the next, where r is above one half (a Metric that is a line under white noise: r about 0).
+  const df = Math.floor(s.length * independentShare(detrended(points, span))) - 2;
   if (df < 4) return false;
   const c = 2.576 + 5 / df + 10 / (df * df);
   const [explained, left] = [times(sxy, sxy), minus(times(sxx, syy), times(sxy, sxy))];
   const [a, b] = [times(whole(df), explained), times(fractionOf(c * c), left)];
   return a.num * b.den > b.num * a.den;
+}
+
+// Only a strong carry-over cuts the count: a gentler one (up to one half) leaves a real, steady slope still found, so two Metrics that share one are still compared by change (measured, methods guide).
+const STRONG_CARRY_OVER = 0.5;
+
+/** The share of the values that are worth independent ones, (1 − r) ÷ (1 + r) for the carry-over r (delay 1) of the values, where r is above one half; 1 otherwise. */
+function independentShare(left: Point[]): number {
+  return shareForCarryOver(autocorrelations(left.map((p) => p.value), 1)[0]);
+}
+
+/** The share for a carry-over r: (1 − r) ÷ (1 + r) where r is above one half (exactly one half still counts as gentle), 1 otherwise or where r is not a number. */
+export function shareForCarryOver(r: number): number {
+  return Number.isFinite(r) && r > STRONG_CARRY_OVER ? (1 - r) / (1 + r) : 1;
 }
 
 /** The basis two series are compared on: "changes" where both trend clearly, or beyond chance where they have no yearly pattern to take out (a pair with
