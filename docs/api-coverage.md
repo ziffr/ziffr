@@ -802,3 +802,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `writeLock` (workspace-import-after.ts): locks one period inside the import of a Workspace Export of version 4 through `lockPeriod`; reached only by the import, and a key never imports
 - `writeAlert` (workspace-import-after.ts): makes the importing Owner's own Alert, paused, inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
 - `writeContact` (workspace-import-after.ts): makes a Contact with a name and an address inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
+- `consolidationPreview` (consolidate-period.ts): the preview of folding a period's readings by hand, on the period page; folding readings is a decision for a person looking at the preview, so a program does not do it (spec 0110)
+- `consolidatePeriod` (consolidate-period.ts): confirms that preview; same reason, and the nightly roll-up and the Lock already fold readings without anyone asking
