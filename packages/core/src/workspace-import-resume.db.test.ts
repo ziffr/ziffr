@@ -1,0 +1,151 @@
+// Resuming a stopped Workspace import from its checkpoint (spec 0111 ticket 7, #2772; GLOSSARY: Workspace Export, Import).
+// A "crash" is made by letting the writer fail after some batches while the undo is held back: the job is then put back as a
+// running one whose process died, and the sweep stops it. A resume must end exactly as an uninterrupted import does.
+import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { db } from "./db";
+import { writeWorkspaceExportAll } from "./workspace-export-file";
+import { endStaleImports, importStatus, resumeWorkspaceImport, startWorkspaceImport, RESUME_WINDOW_SECONDS } from "./workspace-import";
+import { openRows } from "./sealed-columns";
+import { workspace } from "./test/db-fixtures";
+
+const crash = vi.hoisted(() => ({ after: null as number | null, calls: 0, keep: false }));
+vi.mock("./sealed-columns", async (orig) => {
+  const real = await orig<typeof import("./sealed-columns")>();
+  return { ...real, reserveIds: async (table: Parameters<typeof real.reserveIds>[0], n: number) => {
+    if (table === "observations" && crash.after !== null && crash.calls++ >= crash.after) throw new Error("the process stopped");
+    return real.reserveIds(table, n);
+  } };
+});
+vi.mock("./workspace-keys", async (orig) => {
+  const real = await orig<typeof import("./workspace-keys")>();
+  return { ...real, undoImportingWorkspace: async (id: string) => (crash.keep ? false : real.undoImportingWorkspace(id)) };
+});
+
+const cleanups: (() => Promise<void>)[] = [];
+const made: string[] = [];
+afterEach(async () => {
+  crash.after = null; crash.keep = false;
+  for (const id of made.splice(0)) {
+    await db().from("observations").delete().eq("workspace_id", id);
+    const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", id);
+    await db().from("workspaces").delete().eq("id", id);
+    if (contacts?.length) await db().from("profiles").delete().in("id", contacts.map((c) => c.person_id));
+  }
+  for (const c of cleanups.splice(0)) await c();
+});
+
+const metricDoc = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" } as const;
+/** Five Metrics with 480 monthly values each (2,400 values: five batches of 500), the importer, and one more person who submits and owns. */
+const records = (email: string, tweak = 0): WorkspaceExportRecord[] => [
+  { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Big" } },
+  { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+  { kind: "person", id: "ada", name: "Ada", email: "ada@example.com", role: "member" },
+  ...[1, 2, 3, 4, 5].map((n): WorkspaceExportRecord => ({ kind: "metric", id: `m${n}`, key: `k${n}`, metric: { ...metricDoc, name: `Metric ${n}` }, owner: "ada", submitters: ["me", "ada"] })),
+  ...[1, 2, 3, 4, 5].flatMap((n) => Array.from({ length: 480 }, (_, i): WorkspaceExportRecord => ({ kind: "value", metric: `m${n}`, period: `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: n * 1000 + i + (n === 5 && i === 479 ? tweak : 0) }))),
+];
+async function fileOf(rs: WorkspaceExportRecord[]) {
+  const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+  await writeFile(path, await writeWorkspaceExportAll(rs));
+  return path;
+}
+async function importer() {
+  const w = await workspace("Home");
+  cleanups.push(w.cleanup);
+  const email = `owner-${randomUUID().slice(0, 8)}@example.test`;
+  return { person: await w.person("owner", { email }), email };
+}
+/** Per Metric name: how many values and what they add up to, and the invitation's plan of the other person. */
+async function shape(ws: string) {
+  const { data: ms } = await db().from("metrics").select("id, name").eq("workspace_id", ws).order("id");
+  const out: Record<string, { n: number; sum: number }> = {};
+  for (const m of await openRows("metrics", ws, (ms ?? []) as Record<string, unknown>[])) {
+    const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", Number(m.id)).limit(5000);
+    const rows = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
+    out[String(m.name)] = { n: rows.length, sum: rows.reduce((s, o) => s + Number(o.value), 0) };
+  }
+  const { data: inv } = await db().from("invitations").select("import_plan").eq("workspace_id", ws);
+  const plan = (inv?.[0]?.import_plan ?? {}) as { submits?: unknown[]; owns?: unknown[] };
+  return { out, submits: plan.submits?.length, owns: plan.owns?.length };
+}
+/** An import that wrote `after` batches and whose process then died; the sweep has stopped it. */
+async function stopped(person: string, rs: WorkspaceExportRecord[], after: number, everyMs: number) {
+  crash.after = after; crash.calls = 0; crash.keep = true;
+  const { id, done } = await startWorkspaceImport(person, await fileOf(rs), { checkpointEveryMs: everyMs });
+  await done;
+  crash.after = null; crash.keep = false;
+  await db().from("workspace_imports").update({ status: "importing", problem: null, finished_at: null, temp_path: null, updated_at: new Date(Date.now() - 600_000).toISOString() }).eq("id", id);
+  await endStaleImports();
+  const { data: row } = await db().from("workspace_imports").select("status, workspace_id, checkpoint, file_digest").eq("id", id).single();
+  made.push(row!.workspace_id as string);
+  return { id, ws: row!.workspace_id as string, row: row! };
+}
+const asOwner = (person: string, ws: string) => ({ personId: person, workspaceId: ws, role: "owner" as const });
+
+describe("resuming a stopped import", () => {
+  it.each([[0], [1e9]])("ends as an uninterrupted import does (checkpoint every %i ms), with no value twice", async (everyMs) => {
+    const { person, email } = await importer();
+    const whole = await startWorkspaceImport(person, await fileOf(records(email)));
+    await whole.done;
+    const full = (await importStatus(person, whole.id))!;
+    expect(full.status).toBe("done");
+    made.push(full.workspaceId!);
+
+    const s = await stopped(person, records(email), 3, everyMs);
+    expect(s.row.status).toBe("stopped");
+    expect(s.row.checkpoint).toBeTruthy();
+    const resumed = await resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(records(email)), { checkpointEveryMs: everyMs });
+    await resumed.done;
+    const end = (await importStatus(person, s.id))!;
+    expect(end).toMatchObject({ status: "done", problem: null });
+    expect(end.workspaceId).toBe(s.ws);
+    expect(end.counts).toEqual(full.counts);
+    expect(await shape(s.ws)).toEqual(await shape(full.workspaceId!));
+    expect((await shape(s.ws)).out["Metric 3"]).toEqual({ n: 480, sum: 3000 * 480 + (479 * 480) / 2 });
+    // Open for use, nothing left marked.
+    expect((await db().from("workspaces").select("importing_at").eq("id", s.ws).single()).data?.importing_at).toBeNull();
+  });
+
+  it("refuses a different file, and the same one still works afterwards", async () => {
+    const { person, email } = await importer();
+    const s = await stopped(person, records(email), 2, 0);
+    const other = await fileOf(records(email, 1));
+    await expect(resumeWorkspaceImport(asOwner(person, s.ws), s.id, other)).rejects.toThrow(/not the file the import started with/);
+    expect(existsSync(other)).toBe(false);
+    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
+    const again = await resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(records(email)));
+    await again.done;
+    expect((await importStatus(person, s.id))?.status).toBe("done");
+  });
+
+  it("refuses another person, a non-owner, a key and a place that is not an upload", async () => {
+    const { person, email } = await importer();
+    const stranger = await importer();
+    const s = await stopped(person, records(email), 2, 0);
+    const file = () => fileOf(records(email));
+    await expect(resumeWorkspaceImport(asOwner(stranger.person, s.ws), s.id, await file())).rejects.toThrow(/no stopped import of yours/);
+    await expect(resumeWorkspaceImport({ ...asOwner(person, s.ws), role: "admin" }, s.id, await file())).rejects.toThrow(/no stopped import of yours/);
+    await expect(resumeWorkspaceImport({ ...asOwner(person, s.ws), viaKey: true }, s.id, await file())).rejects.toThrow(/not an Access Key/);
+    await expect(resumeWorkspaceImport({ ...asOwner(person, s.ws), key: { id: "k", scopes: ["write"] } } as never, s.id, await file())).rejects.toThrow(/not an Access Key/);
+    await expect(resumeWorkspaceImport(asOwner(person, s.ws), s.id, "/etc/passwd")).rejects.toThrow(/place an upload is kept/);
+    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
+  });
+
+  it("is refused plainly after the sweep undid it, and is not undone before the window ends", async () => {
+    const { person, email } = await importer();
+    const s = await stopped(person, records(email), 2, 0);
+    await db().from("workspace_imports").update({ updated_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", s.id);
+    await endStaleImports();
+    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
+    await db().from("workspace_imports").update({ updated_at: new Date(Date.now() - (RESUME_WINDOW_SECONDS + 60) * 1000).toISOString() }).eq("id", s.id);
+    await endStaleImports();
+    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("failed");
+    expect((await db().from("workspaces").select("id").eq("id", s.ws).maybeSingle()).data).toBeNull();
+    await expect(resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(records(email)))).rejects.toThrow(/ended and undone/);
+  });
+});
