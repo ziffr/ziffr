@@ -675,7 +675,7 @@ The most Metrics all Workspaces of one Organisation may hold together, in place 
 _Avoid_: Metric Allowance, quota
 
 **Anonymous standing**:
-A fund's answer, in a company's own Workspace, to "where do we stand among peers?" with no peer named and no peer's number shown (spec 0097 Part B): the company sees its own value, a rounded middle and middle half, and a band (top, upper middle, lower middle or bottom quarter). It needs at least 5 companies that switched on "May count in the fund's anonymous view" on their Offer, counted afresh at every read; below that it says "Not available". The fund's Owner publishes and withdraws it.
+A fund's answer, in a company's own Workspace, to "where do we stand among peers?" with no peer named and no peer's number shown (spec 0097 Part B): the company sees its own value, how many companies as a range, a band (top, upper middle, lower middle or bottom quarter) and, from 7 companies, a rounded middle and middle half. What is shown is fixed at the first read and changes only when the fund publishes again. It needs at least 5 companies that switched on "May count in the fund's anonymous view" on their Offer, counted afresh at every read; below that it says "Not available". The fund's Owner publishes and withdraws it.
 _Avoid_: benchmark, league table
 
 **Peer standing**:

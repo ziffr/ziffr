@@ -41,15 +41,16 @@ const asMember = async (c: Company): Promise<Actor> => { const personId = await 
 
 describe("the reduced result for the company", () => {
   for (const n of [5, 6, 12]) {
-    it(`with ${n} companies shows the count, a rounded middle and middle half, its own value and a band, and nothing of any other company`, async () => {
+    it(`with ${n} companies shows the count as a range, a rounded middle and middle half (from 7 companies), its own value and a band, and nothing of any other company`, async () => {
       const s = await published(n);
       const r = await readAnonymousStanding(s.company.actor, s.viewId);
-      expect(r).toMatchObject({ ok: true, count: n, own: VALUES[0], metric: "Revenue 0", period: PERIOD });
+      expect(r).toMatchObject({ ok: true, companies: n < 10 ? "5 to 9" : "10 to 19", own: VALUES[0], metric: "Revenue 0", period: PERIOD });
       if (!r.ok) return;
       expect(["top quarter", "upper middle", "lower middle", "bottom quarter"]).toContain(r.band);
       const sorted = [...VALUES.slice(0, n)].sort((a, b) => a - b);
       const mid = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
-      expect(r.middle).toBe(roundedForShow(mid, 0));
+      if (n < 7) expect(r).toMatchObject({ middle: null, middleHalf: null });
+      else expect(r.middle).toBe(roundedForShow(mid, 0));
       const out = JSON.stringify(r);
       // No other company's value, name, id or Workspace, no minimum, maximum, rank or list.
       for (const [i, c] of s.companies.entries()) {
@@ -76,7 +77,7 @@ describe("the reduced result for the company", () => {
   it("is the fund Owner's too, without the company's own value or band, and shows why a group is too small", async () => {
     const s = await published(6, 6, 6);
     const r = await readAnonymousStanding(s.owner, s.viewId);
-    expect(r).toMatchObject({ ok: true, count: 6, own: null, band: null, metric: null });
+    expect(r).toMatchObject({ ok: true, companies: "5 to 9", own: null, band: null, metric: null });
     expect(JSON.stringify(r)).not.toContain(String(VALUES[0]));
     await setOfferAnonymousStanding(s.companies[5].actor, s.companies[5].offer, false);
     expect(await readAnonymousStanding(s.owner, s.viewId)).toEqual({ ok: false, message: "Too few companies to show this without naming one." });
@@ -84,13 +85,15 @@ describe("the reduced result for the company", () => {
   });
 });
 
-describe("counted afresh at every read", () => {
-  it("shows the new count when a company leaves but the group stays above the minimum, without saying who", async () => {
-    const s = await published(7);
+describe("counted afresh at every read, and kept from the first", () => {
+  it("shows nothing when a company leaves after the first read, and tells only the fund's Owner why, without saying who", async () => {
+    const s = await published(8);
+    const first = await readAnonymousStanding(s.company.actor, s.viewId);
+    expect(first.ok).toBe(true);
     await setOfferAnonymousStanding(s.companies[6].actor, s.companies[6].offer, false);
-    const r = await readAnonymousStanding(s.company.actor, s.viewId);
-    expect(r).toMatchObject({ ok: true, count: 6 });
-    expect(JSON.stringify(r)).not.toContain(s.companies[6].id);
+    expect(await readAnonymousStanding(s.company.actor, s.viewId)).toEqual(NOT_AVAILABLE);
+    const owner = await readAnonymousStanding(s.owner, s.viewId);
+    expect(owner).toEqual({ ok: false, message: "The group has changed since this view was first shown. Publish it again." });
   });
 
   it("answers Not available the moment a company's switch goes off below the minimum, though the stored list still has every peer", async () => {
@@ -98,7 +101,7 @@ describe("counted afresh at every read", () => {
     await setOfferAnonymousStanding(s.companies[3].actor, s.companies[3].offer, false);
     expect(await readAnonymousStanding(s.company.actor, s.viewId)).toEqual(NOT_AVAILABLE);
     await setOfferAnonymousStanding(s.companies[3].actor, s.companies[3].offer, true);
-    expect(await readAnonymousStanding(s.company.actor, s.viewId)).toMatchObject({ ok: true, count: 6 });
+    expect(await readAnonymousStanding(s.company.actor, s.viewId)).toMatchObject({ ok: true, companies: "5 to 9" });
   });
 
   it("drops a withdrawn Offer and an archived Metric at once", async () => {
@@ -122,7 +125,7 @@ describe("counted afresh at every read", () => {
     expect(await readAnonymousStanding(s.companies[0].actor, row!.id as string)).toEqual(NOT_AVAILABLE);
     await must(db().from("peer_standing_views").update({ withdrawn_at: new Date().toISOString() } as never).eq("id", row!.id as string));
     const five = await must(db().from("peer_standing_views").insert({ fund_workspace_id: s.fund.id, company_workspace_id: s.companies[0].id, company_metric_id: s.companies[0].metric, peers: [...s.companies.slice(0, 5).map((c) => c.metric), extra.id], min_peers: 5, created_by: s.fundOwner } as never).select("id").single());
-    expect(await readAnonymousStanding(s.companies[0].actor, five!.id as string)).toMatchObject({ ok: true, count: 5 });
+    expect(await readAnonymousStanding(s.companies[0].actor, five!.id as string)).toMatchObject({ ok: true, companies: "5 to 9" });
   });
 
   it("looks at the newest period enough companies have a value in, and Not available when none has", async () => {
@@ -132,7 +135,7 @@ describe("counted afresh at every read", () => {
     await Promise.all(s.companies.slice(0, 4).map((c, i) => c.w.value(c.metric, PERIOD, VALUES[i], c.owner)));
     await on(s.companies);
     const { id } = await publishAnonymousView(s.owner, request(s.companies));
-    expect(await readAnonymousStanding(s.companies[0].actor, id)).toMatchObject({ ok: true, count: 5, period: "2026-02-01" });
+    expect(await readAnonymousStanding(s.companies[0].actor, id)).toMatchObject({ ok: true, companies: "5 to 9", period: "2026-02-01" });
     // A day inside the period asked for says Not available when it has too few.
     const { id: asked } = await (async () => { await withdrawAnonymousView(s.owner, id); return publishAnonymousView(s.owner, request(s.companies, { on: "2026-03-15" })); })();
     expect(await readAnonymousStanding(s.companies[0].actor, asked)).toEqual(NOT_AVAILABLE);
@@ -179,21 +182,38 @@ describe("who may read it", () => {
 });
 
 describe("differencing and probing", () => {
-  it("shows only rounded figures and bands, so two views differing by one company do not give that company's value", async () => {
+  it("shows only rounded figures, and never a result that differs by one company: it is the same or suppressed", async () => {
     const s = await published(7, 7, 5);
     const before = await readAnonymousStanding(s.company.actor, s.viewId);
+    expect(before).toMatchObject({ ok: true, companies: "5 to 9" });
+    if (!before.ok || before.middle === null || before.middleHalf === null) throw new Error("not shown");
+    for (const v of [before.middle, before.middleHalf.low, before.middleHalf.high]) { expect(v).toBe(roundedForShow(v, 0)); expect(VALUES.slice(0, 7)).not.toContain(v); }
+    // One company leaves: the shown result is not recomputed without it. Back again: the same as before.
     const leaver = s.companies[6];
     await setOfferAnonymousStanding(leaver.actor, leaver.offer, false);
-    const after = await readAnonymousStanding(s.company.actor, s.viewId);
-    expect(before).toMatchObject({ ok: true, count: 7 });
-    expect(after).toMatchObject({ ok: true, count: 6 });
-    if (!before.ok || !after.ok) return;
-    const shown = [before.middle, before.middleHalf.low, before.middleHalf.high, after.middle, after.middleHalf.low, after.middleHalf.high];
-    // Every figure is rounded to 3 significant figures; none is a company's exact 4-digit value, least of all the leaver's.
-    for (const v of shown) { expect(v).toBe(roundedForShow(v, 0)); expect(VALUES.slice(0, 7)).not.toContain(v); }
-    // What the change of the middle could give away is no finer than the rounding: it is not the leaver's value.
-    expect(Math.abs(before.middle - after.middle)).not.toBe(VALUES[6]);
-    expect(JSON.stringify([before, after])).not.toContain(String(VALUES[6]));
+    expect(await readAnonymousStanding(s.company.actor, s.viewId)).toEqual(NOT_AVAILABLE);
+    await setOfferAnonymousStanding(leaver.actor, leaver.offer, true);
+    expect(await readAnonymousStanding(s.company.actor, s.viewId)).toEqual(before);
+    expect(JSON.stringify(before)).not.toContain(String(VALUES[6]));
+  });
+
+  it("keeps what is shown when the company changes its own value and reads again, until the fund publishes anew", async () => {
+    const s = await published(7);
+    const first = await readAnonymousStanding(s.company.actor, s.viewId);
+    await must(db().from("observations").update({ value: 987654 } as never).eq("metric_id", s.company.metric).eq("period_start", PERIOD));
+    const second = await readAnonymousStanding(s.company.actor, s.viewId);
+    if (!first.ok || !second.ok) throw new Error("not shown");
+    expect({ ...second, own: null, band: null }).toEqual({ ...first, own: null, band: null });
+    expect(second.own).toBe(987654);
+    expect(second.band).toBe("top quarter");
+  });
+
+  it("lets only one of two publishes at once through when one is left of the day's three", async () => {
+    const s = await setup(6);
+    await on(s.companies);
+    for (let i = 0; i < 2; i++) await withdrawAnonymousView(s.owner, (await publishAnonymousView(s.owner, request(s.companies))).id);
+    const both = await Promise.allSettled([publishAnonymousView(s.owner, request(s.companies)), publishAnonymousView(s.owner, request(s.companies))]);
+    expect(both.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   });
 
   it("limits a fund to 3 views a day to one company, withdrawn ones counted, and still lets others in", async () => {
@@ -209,11 +229,11 @@ describe("differencing and probing", () => {
 });
 
 describe("rounding", () => {
-  it("rounds to 3 significant figures and to the Metric's decimals, whichever is coarser", () => {
-    expect(roundedForShow(1234567, 0)).toBe(1230000);
-    expect(roundedForShow(105.4, 1)).toBe(105);
+  it("rounds to 2 significant figures and to the Metric's decimals, whichever is coarser", () => {
+    expect(roundedForShow(1234567, 0)).toBe(1200000);
+    expect(roundedForShow(105.4, 1)).toBe(110);
     expect(roundedForShow(3.14159, 1)).toBe(3.1);
-    expect(roundedForShow(3.14159, 3)).toBe(3.14);
+    expect(roundedForShow(3.14159, 3)).toBe(3.1);
     expect(roundedForShow(-0.00004, 2)).toBe(-0);
     expect(roundedForShow(0, 2)).toBe(0);
   });

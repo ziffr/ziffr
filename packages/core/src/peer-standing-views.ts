@@ -36,6 +36,8 @@ export const REPUBLISH_LIMIT = 3;
 /** The words for a group below the minimum: shown only to the fund's Owner, who is publishing. */
 export const TOO_FEW_WORDS = "Too few companies to show this without naming one.";
 
+/** The republish limit in words; the database judges it again under a lock. */
+const TOO_OFTEN = "This company has been given a view several times today already. Try again tomorrow.";
 const READ_FAILED = "Anonymous views could not be read. Try again in a moment.";
 const NOT_ALLOWED = "Only an Owner of this Workspace may publish or withdraw an anonymous view.";
 const NOT_OFFERED = "Each Metric must be offered to this Workspace with \"May count in the fund's anonymous view\" switched on, and each from a company of its own.";
@@ -128,7 +130,7 @@ export async function publishView(actor: Actor, raw: unknown): Promise<{ id: str
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const recent = await db().from("peer_standing_views").select("id", { count: "exact", head: true }).eq("fund_workspace_id", fund.id as string).eq("company_workspace_id", company.source_workspace_id).gte("created_at", since);
   if (recent.error) throw new Error(READ_FAILED);
-  if ((recent.count ?? 0) >= REPUBLISH_LIMIT) throw new Forbidden("This company has been given a view several times today already. Try again tomorrow.");
+  if ((recent.count ?? 0) >= REPUBLISH_LIMIT) throw new Forbidden(TOO_OFTEN);
   const rows = await workspaceRows([company.source_workspace_id, ...on.map((o) => o.source_workspace_id)]);
   if (![...new Set(on.map((o) => o.source_workspace_id))].every((id) => rows.get(id) && isOrdinaryWorkspace(rows.get(id)!))) throw new Forbidden(NOT_OFFERED);
   const companyRow = rows.get(company.source_workspace_id)!;
@@ -144,6 +146,7 @@ export async function publishView(actor: Actor, raw: unknown): Promise<{ id: str
   if (error) {
     // The database repeats the rules and locks the Offers: a switch turned off a moment ago lands here.
     if (error.message.includes("Too few")) throw new Forbidden(TOO_FEW_WORDS);
+    if (error.message.includes("Too often")) throw new Forbidden(TOO_OFTEN);
     if (error.code === "23505") throw new Forbidden("This view is already published.");
     if (error.message.includes("Not a view")) throw new Forbidden(NOT_OFFERED);
     throw new Error("The view could not be published. Nothing was changed.");
@@ -173,7 +176,10 @@ export async function withdrawView(actor: Actor, viewId: unknown): Promise<{ cha
 }
 
 /** A live view, loaded for one reader: which Workspace is the fund and who reads it. Holds ids, so it never leaves ee/peer-standing. */
-export type LoadedView = { fund: string; company: string; companyMetric: number; peers: number[]; minPeers: number; on: string | null; audience: "company" | "fund"; /** A current Owner of the fund, in whose context the peers are read. */ fundActor: Actor };
+/** What a view shows, worked out once at its first read and kept (migration 20270710090000): rounded numbers only. Reading again never moves it, so a company cannot probe it by changing its own value; it moves only when the fund publishes anew (rate-limited). */
+export type Shown = { period: string; set: string; count: number; middle: number; q1: number; q3: number };
+
+export type LoadedView = { id: string; shown: Shown | null; fund: string; company: string; companyMetric: number; peers: number[]; minPeers: number; on: string | null; audience: "company" | "fund"; /** A current Owner of the fund, in whose context the peers are read. */ fundActor: Actor };
 
 /** The Owner of a fund now, preferring the person who published; null when it has none. */
 async function ownerOf(fundId: string, prefer: string | null): Promise<string | null> {
@@ -188,7 +194,7 @@ async function ownerOf(fundId: string, prefer: string | null): Promise<string | 
 export async function loadView(actor: Actor, viewId: unknown): Promise<LoadedView | null> {
   if (typeof viewId !== "string" || !UUID.test(viewId) || actor.key !== undefined || actor.viaKey !== undefined || typeof actor.personId !== "string" || typeof actor.workspaceId !== "string") return null;
   if (!(await offersAreOn())) return null;
-  const { data: v, error } = await db().from("peer_standing_views").select("fund_workspace_id, company_workspace_id, company_metric_id, peers, min_peers, period_on, created_by").eq("id", viewId.toLowerCase()).is("withdrawn_at", null).maybeSingle();
+  const { data: v, error } = await db().from("peer_standing_views").select("fund_workspace_id, company_workspace_id, company_metric_id, peers, min_peers, period_on, created_by, shown").eq("id", viewId.toLowerCase()).is("withdrawn_at", null).maybeSingle();
   if (error) throw new Error(READ_FAILED);
   const peers = v && Array.isArray(v.peers) && v.peers.every(isId) ? (v.peers as number[]) : null;
   if (!v || !peers || (actor.workspaceId !== v.fund_workspace_id && actor.workspaceId !== v.company_workspace_id)) return null;
@@ -205,7 +211,18 @@ export async function loadView(actor: Actor, viewId: unknown): Promise<LoadedVie
   }
   const owner = audience === "fund" ? actor.personId : await ownerOf(fund.id as string, v.created_by as string | null);
   if (owner === null) return null;
-  return { fund: fund.id as string, company: company.id as string, companyMetric: v.company_metric_id as number, peers, minPeers: v.min_peers as number, on: (v.period_on as string | null) ?? null, audience, fundActor: { personId: owner, workspaceId: fund.id as string, role: "owner" } };
+  return { id: viewId.toLowerCase(), shown: isShown(v.shown) ? v.shown : null, fund: fund.id as string, company: company.id as string, companyMetric: v.company_metric_id as number, peers, minPeers: v.min_peers as number, on: (v.period_on as string | null) ?? null, audience, fundActor: { personId: owner, workspaceId: fund.id as string, role: "owner" } };
+}
+
+const isShown = (x: unknown): x is Shown => typeof x === "object" && x !== null && typeof (x as Shown).period === "string" && typeof (x as Shown).set === "string" && ["count", "middle", "q1", "q3"].every((k) => Number.isFinite((x as Record<string, unknown>)[k]));
+
+/** Keeps what a view shows, once: the first writer wins and everyone reads the stored copy. */
+export async function freezeShown(view: LoadedView, shown: Shown): Promise<Shown> {
+  if (view.shown !== null) return view.shown;
+  await db().from("peer_standing_views").update({ shown } as never).eq("id", view.id).is("shown", null);
+  const { data, error } = await db().from("peer_standing_views").select("shown").eq("id", view.id).maybeSingle();
+  if (error) throw new Error(READ_FAILED);
+  return isShown(data?.shown) ? data.shown : shown;
 }
 
 /** How the peers' numbers are written, and what the Metrics are. Shared by all of them (a view with peers that differ is not shown). */
@@ -213,14 +230,14 @@ export type ViewMeasure = { unit: string; unit_position: UnitPosition; format: F
 
 /** What a read of a view found. `values` are the contributing companies' values, one per company, unnamed and in no meaningful order. */
 export type ViewValues =
-  | { kind: "values"; period: string; values: number[]; own: number; ownName: string; measure: ViewMeasure }
+  | { kind: "values"; period: string; /** The contributing Workspaces, for a fingerprint only: never shown. */ sources: string[]; values: number[]; own: number; ownName: string; measure: ViewMeasure }
   | { kind: "too_few" }
   | { kind: "none" };
 
 /** The peers of a view as they stand NOW (spec 0097 Part B, rules 2, 4, 6): counted afresh from live Offers to the fund with the company's
  * switch on, a Metric not archived (`readOfferedMetrics` judges the Offer, its maker and the Metric), one Metric per source Workspace, and
  * a value in the period. The count is compared with the view's own minimum, never with the stored list. The caller has passed the gate. */
-export async function readViewValues(view: LoadedView): Promise<ViewValues> {
+export async function readViewValues(view: LoadedView, frozenPeriod?: string): Promise<ViewValues> {
   const { data: offers, error } = await db().from("offers").select("metric_id, source_workspace_id").eq("target_workspace_id", view.fund).eq("anonymous_standing", true).is("withdrawn_at", null).in("metric_id", view.peers);
   if (error) throw new Error(READ_FAILED);
   const read = await readOfferedMetrics(view.fundActor, view.peers, "member");
@@ -240,7 +257,8 @@ export async function readViewValues(view: LoadedView): Promise<ViewValues> {
   const levels = new Map(metrics.map((m) => [m.id, new Map(m.series.map((p) => [p.period, p.value]))]));
   const have = (at: string) => metrics.filter((m) => levels.get(m.id)!.has(at));
   let period: string;
-  if (view.on !== null) period = periodStart(view.on, own.period as Span, await yearStartOf(view.fund));
+  if (frozenPeriod !== undefined) period = frozenPeriod;
+  else if (view.on !== null) period = periodStart(view.on, own.period as Span, await yearStartOf(view.fund));
   else {
     // The newest period the company has a value in and enough companies share.
     const found = [...levels.get(own.id)!.keys()].sort().reverse().find((at) => have(at).length >= view.minPeers);
@@ -249,7 +267,7 @@ export async function readViewValues(view: LoadedView): Promise<ViewValues> {
   }
   const valued = have(period);
   if (!levels.get(own.id)!.has(period) || valued.length < view.minPeers) return { kind: "too_few" };
-  return { kind: "values", period, values: valued.map((m) => levels.get(m.id)!.get(period)!).sort((a, b) => a - b), own: levels.get(own.id)!.get(period)!, ownName: own.name, measure: { unit: own.unit, unit_position: own.unit_position, format: own.format, decimals: Math.min(...metrics.map((m) => m.decimals)), polarity: own.polarity, period: own.period } };
+  return { kind: "values", period, sources: [...chosen.entries()].filter(([, id]) => levels.get(id)!.has(period)).map(([src]) => src).sort(), values: valued.map((m) => levels.get(m.id)!.get(period)!).sort((a, b) => a - b), own: levels.get(own.id)!.get(period)!, ownName: own.name, measure: { unit: own.unit, unit_position: own.unit_position, format: own.format, decimals: Math.min(...metrics.map((m) => m.decimals)), polarity: own.polarity, period: own.period } };
 }
 
 /** The ids of the live views given to this person's Workspace as a company, for them to be read one by one (`loadView` judges each again).
