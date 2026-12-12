@@ -1,7 +1,10 @@
 // Connectors → Apps → one app (specs 0021, 0095; GLOSSARY: Connector): the Workspace's setup of the app and the person's own link.
 // AI assistants have their own place, Connected assistants. Security: only an app that apps-data.ts gives this person a
 // row for opens here; anything else, also a made-up name, goes back to the tab.
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { SLACK_HOLDER_COOKIE } from "@/lib/slack-holder-cookie";
+import { organisationNameForMember } from "@ziffr/core/slack-connection";
 import { signedInActor } from "@/lib/installation";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { installationHref } from "@ziffr/core/admin-address";
@@ -27,12 +30,32 @@ import { WhatsAppPanel } from "../../whatsapp-panel";
 
 const SLACK_OUTCOME: Record<string, string> = {
   connected: "Slack is connected.",
+  enabled: "Slack is switched on in this Workspace. Your organisation had already connected it.",
+  other_team: "Your organisation already has another Slack workspace connected. Disconnect that one first, then add this one.",
   cancelled: "Slack was not connected.",
   refused: "That did not work: start “Add to Slack” again from here.",
-  elsewhere: "That Slack workspace is already connected to another Ziffr workspace.",
+  elsewhere: "That Slack workspace is already connected to another Ziffr organisation. Ask an Organisation Admin there, or your Slack admin.",
   org_install: "Connect one Slack workspace, not a whole Enterprise organisation.",
   failed: "Slack did not answer as expected. Try again in a moment.",
 };
+
+/** Reads the holder cookie and keeps only what the person is a member of now. */
+async function slackHolderFromCookie(mine: { id: string; name: string }[], currentWorkspaceId: string, demo: boolean): Promise<{ holder?: { id: string; name: string }; organisation?: { name: string } }> {
+  if (demo) return {};
+  const raw = (await cookies()).get(SLACK_HOLDER_COOKIE)?.value;
+  if (!raw) return {};
+  let v: { w?: unknown; o?: unknown };
+  try { v = JSON.parse(decodeURIComponent(raw)); } catch { return {}; }
+  if (typeof v.w === "string") {
+    const w = mine.find((m) => m.id === v.w && m.id !== currentWorkspaceId);
+    return w ? { holder: { id: w.id, name: w.name } } : {};
+  }
+  if (typeof v.o === "string" && /^[0-9a-f-]{36}$/.test(v.o)) {
+    const o = await organisationNameForMember(await viewerId(), v.o);
+    return o ? { organisation: { name: o.name } } : {};
+  }
+  return {};
+}
 
 export default async function AppPage({ params, searchParams }: { params: Promise<{ app: string }>; searchParams: Promise<{ slack?: string }> }) {
   const [{ app }, { slack: outcome }, view, demo] = await Promise.all([params, searchParams, appsView(), isDemo()]);
@@ -58,7 +81,11 @@ export default async function AppPage({ params, searchParams }: { params: Promis
     if (id === "slack") {
       if (!hasSlack) return unoffered(id);
       const [link, stopped] = await Promise.all([mySlackLink(actor), slackOptedOut(actor)]);
-      return <SlackPanel connection={slack} link={link} stopped={stopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} head={head(id)} />;
+      // Who holds the Slack workspace comes only from the cookie the install callback set from the core's answer, never from
+      // the address, and is checked again here: a Workspace must be one of the person's own, an Organisation one the core
+      // finds them a member of. A made-up cookie names nothing they are not part of.
+      const held = outcome === "elsewhere" ? await slackHolderFromCookie(mine, actor.workspaceId, demo) : {};
+      return <SlackPanel connection={slack} link={link} stopped={stopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} holder={held.holder} organisation={held.organisation} head={head(id)} />;
     }
     if (id === "teams") return hasTeams ? <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={await teamsOptedOut(actor)} head={head(id)} /> : unoffered(id);
     if (id === "telegram") {

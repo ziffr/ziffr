@@ -2,7 +2,7 @@
 // limits, and the result is worked out again over what the viewer was given, from own and offered inputs alike.
 import { describe, expect, it } from "vitest";
 import { ENTRIES } from "./method-picker";
-import { MOST_PINNED_INPUTS, readPinned, readRecipe, recipeMetricIds } from "./pinned-analysis";
+import { MOST_PINNED_INPUTS, readPinned, readRecipe, recipeMetricIds, recipeName, standingRecipe } from "./pinned-analysis";
 import { NOT_AVAILABLE_SAVED } from "./offered-saved-analysis";
 import { OFFERED_WINDOW } from "./offered-limits";
 import { metric } from "./test/fixtures";
@@ -58,5 +58,21 @@ describe("readPinned", () => {
     expect(r.ok && r.takeaway.notes.join(" ")).toContain(`latest ${OFFERED_WINDOW} values only`);
     const short = readPinned(data(), readRecipe(usual)!, new Set());
     expect(short.ok && short.takeaway.notes.join(" ")).not.toContain("values only");
+  });
+});
+
+describe("a pinned standing", () => {
+  const ok = { entry: "standing", slots: { peers: [4, 5, 6] }, settings: {} };
+  it("keeps 3 to 50 distinct whole ids and at most the day, and drops anything else", () => {
+    expect(readRecipe({ ...ok, extra: 1 })).toEqual(ok);
+    expect(readRecipe({ ...ok, settings: { on: "2026-05-14", junk: 1 } })).toEqual({ ...ok, settings: { on: "2026-05-14" } });
+    for (const bad of [{ ...ok, slots: { peers: [4, 5] } }, { ...ok, slots: { peers: [4, 4, 5] } }, { ...ok, slots: { peers: [4, 5, 1.5] } }, { ...ok, slots: { peers: [4, 5, "6"] } }, { ...ok, slots: { peers: Array.from({ length: 51 }, (_, i) => i + 1) } }, { ...ok, slots: {} }, { ...ok, settings: { on: "2026-02-30" } }, { ...ok, settings: [] }]) expect(readRecipe(bad)).toBeNull();
+    expect(readRecipe({ ...ok, slots: { peers: Array.from({ length: 50 }, (_, i) => i + 1) } })).not.toBeNull();
+  });
+  it("is made by standingRecipe, names its Metrics for the checks, says the generic question and is never worked out in the browser", () => {
+    expect(standingRecipe([4, 5, 6], null)).toEqual(ok);
+    expect(recipeMetricIds(standingRecipe([4, 5, 6], "2026-05-14"))).toEqual([4, 5, 6]);
+    expect(recipeName(ok as never)).toBe("Where does each stand?");
+    expect(readPinned({ metrics: [], series: {} } as never, ok as never, new Set())).toEqual({ ok: false, message: "Not available" });
   });
 });

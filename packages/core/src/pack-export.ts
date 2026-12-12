@@ -17,14 +17,14 @@ import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
 import { setUpProblems, withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
 import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { checkSchema, type Schema } from "./json-check";
-import { PLAIN, SAVED_WORDS, WORDS, KEY } from "./file-text";
+import { SAVED_WORDS, WORDS, KEY } from "./file-text";
 import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./metric-file";
 import { checkDashboardTemplateFileValue, type DashboardTemplateFile, type WidgetSettingsFile } from "./dashboard-template-file";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_2, DECK_TEMPLATE_FORMAT_3, type DeckTemplateFile } from "./deck-template-file";
 import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
 import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, plain, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -56,10 +56,6 @@ export type ExportResult = { text: string; fileName: string; leftOut: { name: st
  * the app's own. Both say "does not fit" by an empty answer, and the caller says what was left out. */
 export type TextFit = { plain: (s: unknown, max: number) => string | null; words: (s: unknown, max: number) => string | undefined; /** A paragraph of a slide's text or box that names no Slots (formats /1 and /2). */ saved: (s: unknown, max: number) => string | undefined; /** A Slide Element's words, spaces kept; empty when the file may not hold them. */ slide: (s: string) => string };
 
-const plain = (s: unknown, max: number) => {
-  const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-  return checkSchema({ type: "string", pattern: PLAIN } as Schema, t).length ? null : t;
-};
 /** A Calculation Note as a Pack keeps it: on one line and whole. One the format does not take (too long, or holding such
  * a thing as a web address) is left out and said: half a definition would say something else. */
 function packNote(s: unknown, name: string, leftOut: ExportResult["leftOut"]): string | undefined {

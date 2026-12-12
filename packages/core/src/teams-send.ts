@@ -7,7 +7,7 @@
 // (Practice, trial, Blocked User, opt-out, Archived Metric) is asked before anything is sent. Only an error code of
 // Microsoft's is kept.
 import { db } from "./db";
-import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
+import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
 import { heldBack, PRACTICE_HELD } from "./practice";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
@@ -52,13 +52,10 @@ async function cardParts(d: { workspace_id: string; kind: string; action_id: num
 
 /** Sends one queued Teams Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendTeamsDelivery(id: number): Promise<SendResult> {
-  const maxAttempts = await sendingLimit("sendAttempts");
-  const d = await queuedChatDelivery(id, "teams", maxAttempts);
-  if (!d) return "skipped";
-  // What never goes out, whatever the limits: it is marked failed for good, if it is still queued.
+  const start = await startChatSend(id, "teams");
+  if ("done" in start) return start.done;
+  const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
-  const gone = await neverGoesOut(id, d);
-  if (gone) return gone;
   // A Practice Workspace (spec 0063) sends nothing by Teams.
   if (await heldBack(d.workspace_id, "teams", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.

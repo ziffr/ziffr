@@ -12,7 +12,7 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
-import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, recordCalculationMade, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
 import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
@@ -132,12 +132,13 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
     throw new Error("The Metric could not be made.");
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Calculated from other Metrics" });
+  await recordCalculationMade(actor, { id: made.id, name: self!.name }, offered);
   return { id: made.id, slug: made.slug, name: self!.name, period, defaults };
 }
 
 /** A Metric a new Derived Metric may be calculated from, as the new-Metric form lists it: only what the person needs to
  * pick it (never values, owners or Shares). */
-export type FormulaChoice = { slug: string; name: string; period: Period; unit: string };
+export type FormulaChoice = { slug: string; name: string; period: Period; unit: string; aggregation: Metric["aggregation"] };
 
 /** The Metrics the actor may share that can be an input (their own and those they edit): not Archived, not a Derived Metric itself (a formula reads Metrics
  * that take values), oldest first. Guests are given nothing, as they create nothing. */
@@ -145,7 +146,7 @@ export async function formulaChoices(actor: Actor): Promise<FormulaChoice[]> {
   assertCan(actor, "create");
   const all = await getMetrics(actor.workspaceId);
   const mayShare = await shareableBy(actor.workspaceId, actor.personId, all);
-  return all.filter((m) => mayShare.has(m.id) && !m.formula && !m.archived_at).map((m) => ({ slug: m.slug, name: m.name, period: m.period, unit: m.unit }));
+  return all.filter((m) => mayShare.has(m.id) && !m.formula && !m.archived_at).map((m) => ({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, aggregation: m.aggregation }));
 }
 
 /** Changes the formula of a Derived Metric the actor may edit (its owner and Editors), with the checks of creating one:
@@ -189,6 +190,7 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   }
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });
+  await recordCalculationMade(actor, { id: m.id, name: m.name }, offered);
 }
 
 /** A formula as it may be written into the Derived Metric `m` by the actor, trimmed, or `Refused` with the reason: read

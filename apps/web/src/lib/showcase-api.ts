@@ -3,6 +3,7 @@
 // bare 404), the key is sent over TLS and is right (else ONE answer, 401), the key holds the scope, the key is within its limit
 // (else 429), and only then is a body read, with a ceiling. A refusal of the core is told in its own plain words; anything else is a
 // bare "went wrong", never a stack, a path or a database message. Answers carry only what the caller may see and are never cached.
+import { readLimited } from "./limited-body";
 import { Refused } from "@ziffr/core/actor";
 import { connectingAddress } from "@ziffr/core/installation-address";
 import { admitShowcaseKeyCall } from "@ziffr/core/showcase-api";
@@ -25,7 +26,7 @@ const notFound = () => new Response(null, { status: 404, headers: HEADERS });
  * rightmost entry of X-Forwarded-Proto, the one the proxy nearest Ziffr wrote; entries further left are whatever the client sent
  * and are never believed. The hop count is not used: proxies set Proto to one value, not one per hop. A missing header falls
  * back to the request's own scheme, which is plain HTTP behind a proxy, so it is refused. */
-function overTls(req: Request): boolean {
+export function overTls(req: Request): boolean {
   if (process.env.NODE_ENV !== "production") return true;
   const chain = (req.headers.get("x-forwarded-proto") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
   const own = chain.length ? chain[chain.length - 1] : undefined;
@@ -33,6 +34,20 @@ function overTls(req: Request): boolean {
 }
 
 export { readBytesLimited } from "./limited-body";
+
+/** Reads a small JSON object body, with a ceiling of `maxBytes` (`tooBig` names it in the refusal); a refusal comes back as `response`. */
+export async function readJsonObject(req: Request, maxBytes: number, tooBig: string): Promise<{ body: Record<string, unknown> } | { response: Response }> {
+  const text = await readLimited(req, maxBytes);
+  if (text === null) return { response: showcaseError(400, "body_too_big", `The request is larger than ${tooBig}.`) };
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return { response: showcaseError(400, "bad_json", "The request is not JSON.") };
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { response: showcaseError(400, "bad_json", "The request is an object.") };
+  return { body: body as Record<string, unknown> };
+}
 
 /** Wraps a route: it runs `handler` only for a key that works, holds `scope` and is within its limit. */
 export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope, handler: (actor: ShowcaseServiceActor, req: Request, ctx: C, auth: ShowcaseKeyAuth) => Promise<Response>) {

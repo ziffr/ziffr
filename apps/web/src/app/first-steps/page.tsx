@@ -12,6 +12,7 @@ import { newWorkspaceOffer, trialEnded, trialEndsAt } from "@ziffr/core/trials";
 import { trialWelcome } from "@ziffr/core/trial-welcome";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
+import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { currentActor, myWorkspaces } from "@/lib/viewer";
 import { cleanSlate } from "./clean";
 import { FirstStepsFlow } from "./flow";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "First steps" };
 const AFTER_NUMBERS = ["value", "sender", "done"];
 
 export default async function FirstStepsPage({ searchParams }: { searchParams: Promise<{ another?: string; unsaved?: string; step?: string }> }) {
-  if (demoOnly()) redirect("/login");
+  if (demoOnly() || showcaseOnly()) redirect("/login");
   if (await isDemo()) redirect("/");
   const user = await sessionUser();
   if (!user) redirect("/login");

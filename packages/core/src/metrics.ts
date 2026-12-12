@@ -18,8 +18,8 @@ import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
 import { deliverPrompt, type PromptOutcome } from "./deliveries";
 import { audit } from "./audit-log";
-import { cleanAllowedRange, rangeOf } from "./allowed-range";
-import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInside } from "./allowed-range-check";
+import { cleanAllowedRange, hasRange, rangeOf } from "./allowed-range";
+import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInside, RANGE_CHANGED_WORDS } from "./allowed-range-check";
 import { formulaInputs } from "./formula";
 import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
@@ -409,8 +409,9 @@ async function upsertSeries(ws: string, metricId: number, kind: "target" | "proj
   const ok = [...new Map(rows.map((r) => [r.period, r])).values()];
   if (ok.length) {
     // A Target outside the Allowed range is refused before anything is written (spec 0107).
-    await assertTargetSeriesInside(ws, metricId, kind, ok.map((r) => r.value));
-    const { error } = await db().rpc("set_series_values", { p_metric: metricId, p_kind: kind, p_saves: await sealedSeriesSaves(ws, metricId, kind, ok), p_removes: [], p_note: String(note ?? "").slice(0, 120) });
+    const stamp = await assertTargetSeriesInside(ws, metricId, kind, ok.map((r) => r.value));
+    const { error } = await db().rpc("set_series_values", { p_metric: metricId, p_kind: kind, p_saves: await sealedSeriesSaves(ws, metricId, kind, ok), p_removes: [], p_note: String(note ?? "").slice(0, 120), p_range: stamp });
+    if (error?.code === "ZF481") throw new Refused(RANGE_CHANGED_WORDS);
     if (error) throw new Error("The series could not be saved.");
   }
   return ok.length;
@@ -668,6 +669,14 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
   const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
   if (error) throw new Error("The change could not be saved.");
+  // Narrowing the range while an Editor saves a Target: the Target save refuses a range that moved under it (set_series_values),
+  // and a Target saved just before this write is found here, so the old range comes back (#2594).
+  if (rangeNext !== rangeNow && hasRange(rangeNext)) {
+    try { await assertRangeFitsTargets(ws, { id: metricId }, rangeNext); } catch (e) {
+      await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, { allowed_min: rangeNow.min, allowed_max: rangeNow.max })).eq("id", metricId).eq("workspace_id", ws);
+      throw e;
+    }
+  }
   await recordVersion("metric", metricId, actor.personId, { message: changeMessage(m, update) });
   if (rangeNext !== rangeNow) await audit(actor, { kind: "metric.allowed_range_changed", object: { type: "metric", id: metricId, name: String(update.name ?? m.name) }, details: { from_lowest: rangeNow.min, from_highest: rangeNow.max, to_lowest: rangeNext.min, to_highest: rangeNext.max } });
 }

@@ -18,7 +18,7 @@ import { periodStart } from "./periods";
 import { openRows } from "./sealed-columns";
 import { isLocked, peopleToHide } from "./submissions";
 import { restsOnTotal } from "./totals";
-import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread } from "./value-note-store";
+import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread, saidOfAtWrite } from "./value-note-store";
 import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
 import type { Metric } from "./types";
 
@@ -122,7 +122,7 @@ const stands = (s: Sight, t: NoteThread) => !isPast(t) && (s.metric.formula ? tr
 
 // Names and words as this person reads them. A Guest is told only their own name (peopleFor), and no Feed's, neither
 // as an author nor inside the words.
-async function readerOf(actor: Actor): Promise<{ me: string; who: (id: string) => string; hide: (text: string) => string }> {
+async function readerOf(actor: Actor): Promise<{ me: string; admin: boolean; who: (id: string) => string; hide: (text: string) => string }> {
   const ws = actor.workspaceId;
   const guest = actor.role === "guest";
   const [inWorkspace, { data: feeds }, hidden] = await Promise.all([
@@ -133,6 +133,7 @@ async function readerOf(actor: Actor): Promise<{ me: string; who: (id: string) =
   const names = new Map<string, string>([...(feeds ?? []).map((f) => [f.person_id as string, f.name as string] as const), ...inWorkspace.map((p) => [p.id, p.name] as const)]);
   return {
     me: actor.personId,
+    admin: actor.role === "owner" || actor.role === "admin",
     who: (id) => names.get(id) ?? (guest ? "Someone" : "A former member"),
     hide: guest ? nameHider(hidden.filter((p) => p.id !== actor.personId)) : (text) => text,
   };
@@ -140,13 +141,17 @@ async function readerOf(actor: Actor): Promise<{ me: string; who: (id: string) =
 
 // Whether this person is told the number a note was said of. An earlier sum of a Total (or of a formula that reads
 // one) may have counted a Metric they were never shown, so there only the Metric Owner is told it.
-const toldNumbers = (s: Sight, personId: string) => !restsOnTotal(s.metric) || s.metric.owner_id === personId;
+// Nor is anyone but an Owner, an Admin or the Metric Owner told the number of a value that is no longer a current one
+// (replaced, or never approved: a replaced value may have been held or rejected, and a note keeps what it was said of).
+const toldNumbers = (s: Sight, who: { me: string; admin: boolean }, observationId: number | null) =>
+  (!restsOnTotal(s.metric) || s.metric.owner_id === who.me)
+  && (who.admin || s.metric.owner_id === who.me || observationId === null || s.contributions.some((c) => c.id === observationId));
 
 // The part of a current note that is read, in this reader's names and words.
-const shownNote = (s: Sight, t: NoteThread, { me, who, hide }: Awaited<ReturnType<typeof readerOf>>): ShownNote => ({
-  id: t.first.id, words: hide(t.latest.words ?? ""), author: who(t.first.author_id), correctedBy: t.latest.id === t.first.id ? null : who(t.latest.author_id),
+const shownNote = (s: Sight, t: NoteThread, reader: Awaited<ReturnType<typeof readerOf>>): ShownNote => ({
+  id: t.first.id, words: reader.hide(t.latest.words ?? ""), author: reader.who(t.first.author_id), correctedBy: t.latest.id === t.first.id ? null : reader.who(t.latest.author_id),
   at: t.latest.created_at, addedLater: t.latest.added_later,
-  writtenWhenItShowed: s.calculated !== null && t.first.said_of !== s.calculated && toldNumbers(s, me) ? t.first.said_of : null,
+  writtenWhenItShowed: s.calculated !== null && t.first.said_of !== s.calculated && toldNumbers(s, reader, t.first.observation_id) ? t.first.said_of : null,
 });
 
 /** The notes of one Metric's period for a person who sees its value; null for anyone else, so that a period that is
@@ -172,7 +177,7 @@ export async function periodValueNotes(actor: Actor, metricId: number, period: s
   });
   const history = currentOnly ? [] : threads.flatMap((t) => t.entries.map((e): ValueNoteEntry => {
     const words = wordsShown(e, t);
-    return { noteId: t.first.id, kind: e.kind, words: words === null ? null : reader.hide(words), saidOf: toldNumbers(s, actor.personId) ? e.said_of : null, author: reader.who(e.author_id), at: e.created_at, source: e.source, addedLater: e.added_later, replaced: t.replaced, deletedForGood: t.erased };
+    return { noteId: t.first.id, kind: e.kind, words: words === null ? null : reader.hide(words), saidOf: toldNumbers(s, reader, t.first.observation_id) ? e.said_of : null, author: reader.who(e.author_id), at: e.created_at, source: e.source, addedLater: e.added_later, replaced: t.replaced, deletedForGood: t.erased };
   }));
   return { current, history: history.sort((a, b) => a.at.localeCompare(b.at)), mayWrite, mayDeleteForGood: owner };
 }
@@ -247,7 +252,7 @@ export async function writeValueNote(actor: Actor, input: { metricId: number; pe
   const target = input.observationId === undefined ? own.at(-1) : own.find((c) => c.id === input.observationId);
   if (s.metric.formula ? !s.editor || input.observationId !== undefined : !target) throw new Forbidden(NOT_YOURS);
   const words = wordsOf(input.words);
-  const saidOf = target ? target.value : s.calculated!;
+  const saidOf = await saidOfAtWrite(ws, s.metric.id, input.period, target ? target.value : s.calculated!);
   const entries = await noteEntries(ws, s.metric.id, input.period);
   const there = noteThreads(entries).find((t) => stands(s, t) && t.latest.words === words && t.latest.said_of === saidOf && t.first.observation_id === (target?.id ?? null));
   if (there) return { id: there.first.id };

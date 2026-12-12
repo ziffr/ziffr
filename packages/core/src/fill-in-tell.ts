@@ -16,20 +16,21 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { periodLabel } from "./periods";
 import { closePrompt } from "./prompt-ways";
 import { getMetrics } from "./workspace-data";
-import type { FillInRole } from "./fill-in-rules";
+import { isSeeingRole, type FillInRole } from "./fill-in-rules";
 import type { Metric, Profile, SourceId } from "./types";
 
-/** Whether a person is a Guest of the Workspace. */
+/** Whether a person is a Guest, or has a role that is not positively an Owner, Admin or member (fails closed). Someone with no
+ * membership at all is a Contact, who may stand in and keeps their own way: not a Guest. */
 export async function isGuest(ws: string, personId: string): Promise<boolean> {
   const { data } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
-  return data?.role === "guest";
+  return Boolean(data) && !isSeeingRole(data?.role);
 }
 
 /** Who entered a value, in words for its submitter: their name, or "a colleague" where the submitter may not read names
  * (a Guest, who sees only their own, or a Contact, who is no member). */
 export async function enteredByWords(ws: string, submitterId: string, enteredBy: string, people: Pick<Profile, "id" | "name">[]): Promise<string> {
   const { data } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", submitterId).maybeSingle();
-  if (!data || data.role === "guest") return "a colleague";
+  if (!isSeeingRole(data?.role)) return "a colleague";
   return people.find((p) => p.id === enteredBy)?.name ?? "a former member";
 }
 
@@ -54,7 +55,7 @@ export async function tellFilledIn(ws: string, f: { metric: Metric; period: stri
     const token = tokens?.[0];
     if (!token) return;
     if (membership && !(await visibleMetricIds(ws, f.forId, await getMetrics(ws))).has(f.metric.id)) return;
-    const named = membership && membership.role !== "guest";
+    const named = isSeeingRole(membership?.role);
     const [who] = named ? await openNames(ws, (await db().from("profiles").select("id, name").eq("id", f.by)).data) : [];
     const by = who?.name ? String(who.name) : "A colleague";
     const when = periodLabel(f.period, f.metric.period, await yearStartFor(ws, f.metric.period));
@@ -83,6 +84,6 @@ export async function settleFilled(ws: string, f: { metric: Metric; period: stri
   await tellFilledIn(ws, { metric: f.metric, period: f.period, value: f.value, forId: f.forId, by: f.by, as: f.as, awayBy: f.awayBy, observationId: f.observationId });
   // The person who entered it reads the submitter's name only as a member who is no Guest; a Guest or a Contact reads "your colleague".
   const reader = (await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", f.by).maybeSingle()).data;
-  const who = reader && reader.role !== "guest" ? (f.forName ?? "the submitter") : "your colleague";
+  const who = isSeeingRole(reader?.role) ? (f.forName ?? "the submitter") : "your colleague";
   return `Entered for ${who}: ${f.detail}`;
 }

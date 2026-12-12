@@ -16,13 +16,13 @@ import { Forbidden, type Actor } from "./actor";
 import { tellConnected } from "./connection-notices";
 import { whatsappAccountName } from "./connection-notice-words";
 import { belongs, formContact, workspaceNameOf } from "./chat-people";
+import { whatsAppHolderOf } from "./whatsapp-organisation";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
-import { addressIn, headerSafe, mailOn } from "./mail";
-import { heldBack } from "./practice";
+import { headerSafe, mailOn } from "./mail";
+import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 import { openRows, sealRow } from "./sealed-columns";
-import { trialHoldsBack } from "./trials";
 import { normaliseForIndex, workspaceCipher } from "./workspace-keys";
 import { whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
 
@@ -43,8 +43,9 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** The digits of the number the Workspace's WhatsApp connection answers on, or null where WhatsApp is not connected. */
 async function numberDigits(workspaceId: string): Promise<string | null> {
-  if (!whatsAppPreviewOn() || !(await whatsAppCredentials(workspaceId))) return null;
-  const { data } = await db().from("whatsapp_connections").select("display_number").eq("workspace_id", workspaceId).maybeSingle();
+  const creds = whatsAppPreviewOn() ? await whatsAppCredentials(workspaceId) : null;
+  if (!creds) return null;
+  const { data } = await db().from("whatsapp_connections").select("display_number").eq("workspace_id", creds.holderId ?? workspaceId).maybeSingle();
   const digits = String(data?.display_number ?? "").replace(/\D/g, "");
   return /^\d{5,20}$/.test(digits) ? digits : null;
 }
@@ -89,10 +90,7 @@ export async function startWhatsAppLink(actor: Actor): Promise<{ url: string; mi
 export async function whatsAppConfirmationAddress(workspaceId: string, personId: string): Promise<{ address: string } | { help: string }> {
   const cannot = "WhatsApp cannot be connected from this page";
   if (!(await mailOn())) return { help: `${cannot}: Ziffr cannot send the email that confirms it. Whoever runs this Ziffr can set up email.` };
-  if (await heldBack(workspaceId, "email", { recipientId: personId })) return { help: `${cannot}: nothing is sent from a Practice Workspace.` };
-  if (await trialHoldsBack(workspaceId, personId)) return { help: `${cannot}: this trial workspace sends nothing to Contacts.` };
-  const address = await addressIn(workspaceId, personId);
-  return address ? { address } : { help: `${cannot}: Ziffr has no email address for you to confirm it with. Ask an Owner or Admin of the workspace, or the person who asks you for these numbers, for help.` };
+  return confirmationAddressOrHelp(workspaceId, personId, "email", cannot);
 }
 
 async function isLinked(workspaceId: string, personId: string): Promise<boolean> {
@@ -151,7 +149,7 @@ async function connect(workspaceId: string, personId: string, who: WhatsAppSende
   await db().from("whatsapp_links").delete().eq("workspace_id", workspaceId).eq("person_id", personId);
   const now = new Date().toISOString();
   // The number it is made under, so connecting another number later removes it (whatsapp-connection.ts).
-  const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", workspaceId).maybeSingle();
+  const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", (await whatsAppHolderOf(workspaceId)) ?? workspaceId).maybeSingle();
   const row = await sealRow("whatsapp_links", workspaceId, { id: randomUUID(), workspace_id: workspaceId, person_id: personId, phone_number_id: conn?.phone_number_id ?? null, wa_id: who.waId, wa_index: current, phone: who.phone, linked_at: now, opted_in_at: now, last_inbound_at: now, confirmation_owed_at: now });
   const { error } = await db().from("whatsapp_links").insert(row);
   return error ? null : { at: new Date(now), index: current };
@@ -232,11 +230,11 @@ async function askContactToConfirm(workspaceId: string, personId: string, who: W
       ].join("\n\n"),
       link: `/api/confirm-whatsapp/${secret}`,
     });
-    if (delivery) state = (await db().from("deliveries").select("mail_state").eq("id", delivery).eq("workspace_id", workspaceId).maybeSingle()).data?.mail_state;
+    if (delivery) state = await mailStateOf(workspaceId, delivery);
   } catch {
     // Nothing left: the request ends below.
   }
-  if (state !== "sent" && state !== "sending" && state !== "queued") {
+  if (!mailOnItsWay(state)) {
     await db().from("whatsapp_link_codes").delete().eq("code_hash", hash);
     return { linked: false, why: "no_email" };
   }

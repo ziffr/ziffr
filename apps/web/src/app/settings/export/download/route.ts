@@ -6,7 +6,7 @@ import { currentActor } from "@/lib/viewer";
 import { Forbidden } from "@ziffr/core/actor";
 import { exportWorkspace, SignInTooOld, WorkspaceExportLimit } from "@ziffr/core/workspace-export";
 import { SITE_URL } from "@/lib/sign-in";
-import { ownOrigins } from "@/lib/own-origins";
+import { refuseOtherSites } from "@/lib/own-origins";
 import { sessionStartedAt } from "@/lib/session-start";
 
 const NO_STORE = { "cache-control": "no-store, private" };
@@ -14,9 +14,8 @@ const NO_STORE = { "cache-control": "no-store, private" };
 /** Streams the file. Anyone but the Owner gets 404; an Owner who signed in too long ago is sent back to the page. */
 export async function POST(req: Request) {
   // Only from this site's own page: a page of another site, or of a sibling subdomain, cannot start a download.
-  const origin = req.headers.get("origin");
-  const site = req.headers.get("sec-fetch-site");
-  if ((origin !== null && !ownOrigins(new URL(req.url).origin).has(origin)) || (site && site !== "same-origin")) return new Response("Not from this site.", { status: 403, headers: NO_STORE });
+  const refused = refuseOtherSites(req, NO_STORE);
+  if (refused) return refused;
   let file: Awaited<ReturnType<typeof exportWorkspace>>;
   try {
     let actor;
