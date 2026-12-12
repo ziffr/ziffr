@@ -40,6 +40,10 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `items[].aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
 | `items[].target_min` | number or null | yes | The low end of its target, if any. |
 | `items[].target_max` | number or null | yes | The high end of its target, if any. |
+| `items[].allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
+| `items[].allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
+| `items[].allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
+| `items[].allowed_range.max` | number or null | no | The highest allowed value; only with the scope metrics:read. |
 | `items[].attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `items[].ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
 | `items[].sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric. |
@@ -89,8 +93,10 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | no | Default sum. |
 | `target_min` | number or null | no |  |
 | `target_max` | number or null | no |  |
+| `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold; null for none. A value below it waits for Approval. |
+| `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold; null for none. A value above it waits for Approval. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; left out or null, it follows the workspace's default. |
-| `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. Left out, always. |
+| `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value. Left out, always. |
 | `submit` | boolean | no | Make the key's creator its Submitter, so the key can submit values to it at once. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` (at most 7) | no | Its Sources, the ways values may arrive; left out, every one. |
 | `submitters` | array of string, at most 64 characters (at most 20) | no | Who submits: ids from GET /people (people, Contacts) and GET /feeds (Feeds), at most 20. Each gets a first Prompt. Needs metrics:edit as well. |
@@ -116,6 +122,10 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
 | `target_min` | number or null | yes | The low end of its target, if any. |
 | `target_max` | number or null | yes | The high end of its target, if any. |
+| `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
+| `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
+| `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
+| `allowed_range.max` | number or null | no | The highest allowed value; only with the scope metrics:read. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric. |
@@ -265,6 +275,10 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
 | `target_min` | number or null | yes | The low end of its target, if any. |
 | `target_max` | number or null | yes | The high end of its target, if any. |
+| `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
+| `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
+| `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
+| `allowed_range.max` | number or null | no | The highest allowed value; only with the scope metrics:read. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric. |
@@ -356,8 +370,10 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `polarity` | `"higher"`, `"lower"`, `"target"` | no | Whether higher or lower values are better, or a range (target). |
 | `target_min` | number, -1000000000000000 to 1000000000000000 or null | no | The low end of its Target Range; null for none. |
 | `target_max` | number, -1000000000000000 to 1000000000000000 or null | no | The high end of its Target Range; null for none. |
+| `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold (Allowed range); null for none. Only its owner. |
+| `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold (Allowed range); null for none. Only its owner. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; null follows the workspace's default. |
-| `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. Not for a Derived Metric. |
+| `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value. Not for a Derived Metric. |
 | `workflow` | integer or string, at most 120 characters or null | no | One of your own Workflows, by id or exact name (GET /workflows), or null for none. Only the Metric's owner; not for a Derived Metric. A Workflow with an Approve or Tell step, or leaving one, only with workflows:people on a program's key. |
 | `tags` | array of string, at most 100 characters (at most 10) | no | Its Tags, the whole set (at most 10 words of at most 32 characters; no comma, markup or control characters): the Metric carries exactly these afterwards. A word that exists is the same Tag Workspace-wide, a new one is made (at most 200 Tags in a Workspace). Renaming, merging and deleting Tags is done in Ziffr, not here. [] takes all of them off. |
 
@@ -379,6 +395,10 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
 | `target_min` | number or null | yes | The low end of its target, if any. |
 | `target_max` | number or null | yes | The high end of its target, if any. |
+| `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
+| `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
+| `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
+| `allowed_range.max` | number or null | no | The highest allowed value; only with the scope metrics:read. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric. |
@@ -508,6 +528,10 @@ Archives a Metric as the key's creator, when they are an Owner or Admin of the w
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
 | `target_min` | number or null | yes | The low end of its target, if any. |
 | `target_max` | number or null | yes | The high end of its target, if any. |
+| `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
+| `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
+| `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
+| `allowed_range.max` | number or null | no | The highest allowed value; only with the scope metrics:read. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric. |
@@ -556,6 +580,10 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
 | `target_min` | number or null | yes | The low end of its target, if any. |
 | `target_max` | number or null | yes | The high end of its target, if any. |
+| `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
+| `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
+| `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
+| `allowed_range.max` | number or null | no | The highest allowed value; only with the scope metrics:read. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric. |
@@ -753,6 +781,8 @@ The analyses Ziffr already works out for one Metric, as its page shows them: its
 | `takeaways[].takeaway.notes` | array of string | yes |  |
 | `takeaways[].takeaway.track` | string or null | yes |  |
 | `takeaways[].takeaway.footer` | string or null | yes |  |
+| `takeaways[].takeaway.state` | `"found"`, `"nothing"`, `"too-early"` or null | yes | What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if). |
+| `takeaways[].takeaway.sureness` | integer, 1 to 3 or null | yes | How sure, 1 (not very sure) to 3 (quite sure). Null exactly where state is. |
 | `takeaways[].takeaway.figures` | array of object | yes |  |
 | `takeaways[].takeaway.figures[].label` | string | yes |  |
 | `takeaways[].takeaway.figures[].value` | number | yes |  |
@@ -860,6 +890,8 @@ Runs one Method of GET /analyses on the Metrics named for its Slots, with its se
 | `takeaway.notes` | array of string | yes |  |
 | `takeaway.track` | string or null | yes |  |
 | `takeaway.footer` | string or null | yes |  |
+| `takeaway.state` | `"found"`, `"nothing"`, `"too-early"` or null | yes | What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if). |
+| `takeaway.sureness` | integer, 1 to 3 or null | yes | How sure, 1 (not very sure) to 3 (quite sure). Null exactly where state is. |
 | `takeaway.figures` | array of object | yes |  |
 | `takeaway.figures[].label` | string | yes |  |
 | `takeaway.figures[].value` | number | yes |  |
@@ -911,6 +943,8 @@ What Ziffr noticed that the key's creator may want to know: two Metrics that sta
 | `items[].takeaway.notes` | array of string | yes |  |
 | `items[].takeaway.track` | string or null | yes |  |
 | `items[].takeaway.footer` | string or null | yes |  |
+| `items[].takeaway.state` | `"found"`, `"nothing"`, `"too-early"` or null | yes | What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if). |
+| `items[].takeaway.sureness` | integer, 1 to 3 or null | yes | How sure, 1 (not very sure) to 3 (quite sure). Null exactly where state is. |
 | `items[].takeaway.figures` | array of object | yes |  |
 | `items[].takeaway.figures[].label` | string | yes |  |
 | `items[].takeaway.figures[].value` | number | yes |  |

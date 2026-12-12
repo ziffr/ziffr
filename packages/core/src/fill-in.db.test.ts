@@ -7,6 +7,7 @@ import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { DemoReadOnly } from "./demo";
 import { fillInValue } from "./fill-in";
+import { enteredByWords, isGuest } from "./fill-in-tell";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
 import { setMyQuietHours } from "./quiet-hours";
@@ -234,6 +235,19 @@ describe("telling the submitter", () => {
     }
     // The Contact's message carries their personal form link, put in as it is sent.
     expect(rows.find((d) => d.recipient_id === contact)!.body).toContain("[your personal form link]");
+  });
+
+  it("fails closed on who may be named: only an Owner, Admin or member, never a Guest, a Contact or nobody", async () => {
+    const { w, ben, m } = await setup();
+    const guest = await w.person("guest", { email: mail("gus") }); await w.share(m.id, guest);
+    const contact = await w.contact({ email: mail("cat") });
+    const people = [{ id: ben, name: "Ben" }];
+    expect(await isGuest(w.id, ben)).toBe(false);
+    // A Contact has no membership and may stand in, so is no Guest; a Guest is one; none of them is named to.
+    expect(await isGuest(w.id, guest)).toBe(true);
+    expect(await isGuest(w.id, contact)).toBe(false);
+    for (const id of [guest, contact, "00000000-0000-4000-8000-000000000000"]) expect(await enteredByWords(w.id, id, ben, people)).toBe("a colleague");
+    expect(await enteredByWords(w.id, ben, ben, people)).toBe("Ben");
   });
 
   it("waits out the submitter's Quiet Hours", async () => {
