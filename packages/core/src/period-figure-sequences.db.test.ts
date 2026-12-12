@@ -8,7 +8,7 @@
 // failure: PERIOD_FIGURE_SEED=<seed it printed> PERIOD_FIGURE_RUNS=1.
 import { describe, expect, it } from "vitest";
 import { fixture, todaysPath } from "./test/period-figure-path";
-import { generateOps, PeriodModel, skippedFinding, sequenceRun } from "./test/period-figure-harness";
+import { generateOps, PeriodModel, sequenceRun } from "./test/period-figure-harness";
 
 describe("Period Figure sequences on today's Submission Rules", () => {
   const { runs, seed } = sequenceRun();
@@ -23,10 +23,7 @@ describe("Period Figure sequences on today's Submission Rules", () => {
       const model = new PeriodModel(rule);
       const path = await todaysPath(fx, rule);
       const said: string[] = [];
-      const sealed = Boolean(process.env.ZIFFR_SECRETS_KEY);
       for (const op of ops) {
-        // Today's code differs from the model here on purpose (SKIPPED_FINDINGS): the sequence stops before this step, every other step is checked.
-        if (skippedFinding(model, op, sealed)) break;
         const expected = model.apply(op);
         const got = await path.apply(op);
         said.push(`${JSON.stringify(op)} -> ${got}`);
