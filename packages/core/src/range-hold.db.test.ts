@@ -14,6 +14,7 @@ import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { createGroup, setGroupMember } from "./team";
 import { undoValue } from "./undo-value";
 import { approvedOutsideMarkers, recheckWorkspaceHeld } from "./range-hold";
+import { auditLog, recordAudit } from "./audit-log";
 import { workspace } from "./test/db-fixtures";
 import { getLatestObservations } from "./workspace-data";
 
@@ -207,7 +208,7 @@ describe("a Metric with a Workflow", () => {
     return { ...t, ada, open, ed };
   }
 
-  it("asks the Workflow's Approver first, folds the Workflow's own task into the range task, and needs both approvals", async () => {
+  it("asks the Workflow's Approver first, folds the Workflow's own task into the range task, and ONE yes of that Approver counts for both", async () => {
     const { w, ed, m, ada, send, state, open, counted } = await flow();
     await send("3");
     await onValue(m.id, month(), ed);
@@ -220,13 +221,47 @@ describe("a Metric with a Workflow", () => {
     expect(tasks.length).toBe(1);
     expect(tasks[0].held_recording_id).not.toBeNull();
     expect(tasks[0].assignee_id).toBe(ada);
-    // The range approval alone does not publish: the Workflow asks next.
+    // Ada is the Workflow's only Approver: her one yes counts for the range and the Workflow, nobody is asked twice.
     await approve(w.id, tasks[0].id, ada);
+    expect((await state())?.state).toBe("published");
+    expect(await counted()).toBe(1);
+    expect((await open()).length).toBe(0);
+  });
+
+  it("a range approver who is the first Approver of two counts once and the second Approver is asked", async () => {
+    const { w, sara, ed, m, ada, send, state, open } = await flow();
+    const eve = await w.person("member");
+    await share(w.actor(sara), "metric", m.id, eve, "viewer");
+    const wfId = await saveWorkflow(w.actor(sara), null, "Two", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [ada, eve], values: "every" }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(w.actor(sara), m.id, wfId);
+    await send("9");
+    await onValue(m.id, month(), ed);
+    const [t] = await open();
+    expect(t.assignee_id).toBe(ada);
+    await approve(w.id, t.id, ada);
+    const next = await open();
+    expect(next.length).toBe(1);
+    expect(next[0].assignee_id).toBe(eve);
+    expect((await state())?.state).toBe("approval");
+    expect((await state())?.approval_step).toBe(1);
+  });
+
+  it("a range approver who may not decide the Workflow step is still asked for it", async () => {
+    const { w, sara, ed, m, send, state, open, counted } = await flow();
+    // Eve is the Workflow's Approver but does not see the Metric, so the range task goes to its Owner (Sara).
+    const eve = await w.person("member");
+    const wfId = await saveWorkflow(w.actor(sara), null, "Eve", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [eve], values: "every" }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(w.actor(sara), m.id, wfId);
+    await send("9");
+    await onValue(m.id, month(), ed);
+    const [t] = await open();
+    expect(t.assignee_id).toBe(sara);
+    await approve(w.id, t.id, sara);
     expect((await state())?.state).toBe("approval");
     expect(await counted()).toBe(0);
     const next = await open();
     expect(next.length).toBe(1);
-    expect(next[0].held_recording_id).toBeNull();
+    expect(next[0].assignee_id).toBe(eve);
   });
 
   it("Undo does not release a restored value that lies outside the range", async () => {
@@ -290,5 +325,21 @@ describe("a Metric with a Workflow", () => {
     spyFrom.mockRestore(); spyRpc.mockRestore();
     expect((await state())?.held_for_range).toBe(true);
     expect(await counted()).toBe(0);
+  });
+});
+
+describe("the audit event of an approval outside the range", () => {
+  it("shows the range only to a reader who sees the Metric now, also for events stored before", async () => {
+    const { w, sara, m } = await setup();
+    const admin = await w.person("admin");
+    // The admin approved it, then lost sight of the Metric (not shared with them); the event keeps its range in the store.
+    await recordAudit(w.id, admin, { kind: "value.approved_outside_range", object: { type: "metric", id: m.id, name: "Satisfaction" }, details: { period: "2027-01-01", range: "1 to 5" } });
+    const read = async (who: string, role: "owner" | "admin") => (await auditLog(w.actor(who, role), { kind: "value.approved_outside_range" })).events[0];
+    const ownerSees = await read(sara, "owner");
+    expect(ownerSees.details.range).toBe("1 to 5");
+    const adminSees = await read(admin, "admin");
+    expect(adminSees.kind).toBe("value.approved_outside_range");
+    expect(adminSees.details.range).toBeUndefined();
+    expect(JSON.stringify(adminSees)).not.toContain("1 to 5");
   });
 });
