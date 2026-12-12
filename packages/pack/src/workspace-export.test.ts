@@ -62,7 +62,7 @@ describe("a sound Workspace Export", () => {
     expect(checkWorkspaceExport("﻿" + text(RECORDS).replace(/\n/g, "\r\n")).ok).toBe(true);
   });
   it("is held to by the published schema: every kind is a branch", () => {
-    expect(WORKSPACE_EXPORT_SCHEMA.oneOf).toHaveLength(15);
+    expect(WORKSPACE_EXPORT_SCHEMA.oneOf).toHaveLength(25);
   });
   it("names the line of each problem", () => {
     const t = text(edit(at("person"), (r) => ({ ...r, email: "not an address" })));
@@ -270,8 +270,8 @@ describe("hostile files", () => {
     expect(problems(withRows([...many, { label: "R200", value: 1, parent: "R0" }]))).not.toHaveLength(0);
   });
   it("refuses a newer format by name, an unknown record and a wrong kind", () => {
-    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/4" }))))[0]).toContain("This file is in format ziffr.workspace-export/4; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
-    expect(messages(text(edit(at("group"), (r) => ({ ...r, kind: "alert" }))))[0]).toContain("is not a record this Ziffr reads");
+    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/5" }))))[0]).toContain("This file is in format ziffr.workspace-export/5; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
+    expect(messages(text(edit(at("group"), (r) => ({ ...r, kind: "gizmo" }))))[0]).toContain("is not a record this Ziffr reads");
     expect(messages(text([RECORDS[0], "[]"]))[0]).toContain("must be an object");
     expect(messages(text([RECORDS[0], '{"id":"x"}']))[0]).toContain("needs the field “kind”");
     expect(messages(text([RECORDS[0], "not json"]))[0]).toContain("2:");
@@ -421,5 +421,40 @@ describe("an Offer", () => {
     expect(problems(file([{ ...made, state: "ended" }])).length).toBeGreaterThan(0);
     expect(problems(file([{ ...made, endedAt: "2026-12-03T09:00:00Z" }])).length).toBeGreaterThan(0);
     expect(checkWorkspaceExport(file([{ ...made, state: "ended", endedAt: "2026-12-03T09:00:00Z" }])).ok).toBe(true);
+  });
+});
+
+describe("version 4: what lives inside the Workspace", () => {
+  const v4 = (extra: Record<string, unknown>[], counts: Record<string, number> = {}) => {
+    const rs = RECORDS.filter((r) => r.kind !== "end").map((r) => (r.kind === "header" ? { ...r, format: "ziffr.workspace-export/4" } : r));
+    const end = { kind: "end", counts: { group: 1, theme: 1, person: 1, metric: 3, dashboard: 1, deck: 1, workflow: 1, share: 1, target: 1, projection: 1, value: 1, ...counts } };
+    // The new kinds come after the values (step 7), then the end.
+    return [...rs, ...extra, end];
+  };
+  const NOTE = { kind: "note", metric: "m1", period: "2026-01-01", text: "Includes the late order", by: "Ada Lovelace", at: "2026-02-02T08:00:00Z" };
+  const LOCK = { kind: "lock", metric: "m1", period: "2026-01-01" };
+
+  it("accepts the new kinds in a version 4 file, counted only where present", () => {
+    expect(messages(text(v4([NOTE, LOCK], { note: 1, lock: 1 })))).toEqual([]);
+    expect(messages(text(v4([])))).toEqual([]);
+  });
+
+  it("refuses a new kind in a file that says it is an older version", () => {
+    const rs = v4([NOTE], { note: 1 }).map((r) => (r.kind === "header" ? { ...r, format: "ziffr.workspace-export/3" } : r));
+    expect(messages(text(rs)).length).toBeGreaterThan(0);
+  });
+
+  it("refuses a note about a Metric the file does not hold, and a secret-looking field", () => {
+    expect(messages(text(v4([{ ...NOTE, metric: "m9" }], { note: 1 }))).length).toBeGreaterThan(0);
+    expect(messages(text(v4([{ ...NOTE, token: "x" }], { note: 1 }))).length).toBeGreaterThan(0);
+  });
+
+  it("refuses a count that does not match, and a stand-in who stands in for themselves", () => {
+    expect(messages(text(v4([NOTE], { note: 2 }))).length).toBeGreaterThan(0);
+    expect(messages(text(v4([{ kind: "standin", metric: "m1", submitter: "p1", standIn: "p1" }], { standin: 1 }))).length).toBeGreaterThan(0);
+  });
+
+  it("reads versions 1 to 3 as before", () => {
+    expect(messages(text(RECORDS))).toEqual([]);
   });
 });

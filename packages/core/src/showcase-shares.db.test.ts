@@ -60,7 +60,11 @@ describe("Showcase owners and Shares", () => {
     expect(arr.owner_id).toBe(await person(fund, "partner"));
     expect(heads.owner_id).toBe(await person(fund, "analyst"));
     const partner = await person(fund, "partner"), analyst = await person(fund, "analyst");
-    expect((await seenMetrics(fund, partner)).sort()).toEqual([arr.id, heads.id].sort());
+    // The partner also owns "ARR per head", the Metric calculated from Alder's offered numbers (spec 0104 ticket 8), so it is rightly theirs;
+    // the analyst has no Share on it and does not see it.
+    const perHead = fundMetrics.find((m) => m.name === "ARR per head")!;
+    expect(perHead.owner_id).toBe(partner);
+    expect((await seenMetrics(fund, partner)).sort()).toEqual([arr.id, heads.id, perHead.id].sort());
     expect((await seenMetrics(fund, analyst)).sort()).toEqual([arr.id, heads.id].sort());
     expect((await must(db().from("shares").select("role").eq("workspace_id", fund).eq("object_type", "metric").eq("object_id", arr.id).eq("user_id", analyst)))).toEqual([{ role: "editor" }]);
     expect((await visibleDashboards(fund, analyst, await sharesRows(fund), true)).length).toBe(2); // Portfolio overview and the Fund Portfolio of offered widgets

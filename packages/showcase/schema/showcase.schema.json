@@ -1148,7 +1148,7 @@
                       ]
                     },
                     "formula": {
-                      "description": "Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold.",
+                      "description": "Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. It names Metrics of this Workspace as `{id}`; a number another Workspace offers to this one, with `allowCalculations` on its Offer, as `{<workspace-slug>/<metric-id>}`. Such a calculated Metric takes no values, targets, tags or people of its own, and is not drawn or shared in the file yet.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 400
@@ -1716,6 +1716,10 @@
                         "pattern": "^[a-z][a-z0-9-]{0,39}$"
                       },
                       "description": "Workspace slugs; each must accept Offers."
+                    },
+                    "allowCalculations": {
+                      "description": "Whether the receiving Workspaces may keep a copy of these numbers inside a calculated Metric (the switch \"Allow use in calculated Metrics\", spec 0104). Default false. A calculated Metric of a Workspace names the number as `{<workspace-slug>/<metric-id>}` in its `formula`, and only where this is true.",
+                      "type": "boolean"
                     }
                   },
                   "required": [

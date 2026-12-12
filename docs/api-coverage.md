@@ -597,6 +597,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportWorkspace` (workspace-export.ts): the Workspace Export download, for the Owner at the screen after a fresh sign-in; a key never exports a Workspace
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
+- `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page

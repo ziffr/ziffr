@@ -66,7 +66,7 @@ With the offline MCP tool of this package (`ziffr-showcase-mcp`) you do not need
 - Never write a secret, key, token or password. Feeds and Connectors are intent only; the file holds no key.
 - A Derived Metric's formula names Metrics by `id`: `{gross-profit}`.
 - Metrics owned and shared: say nothing and everyone sees their Workspace; write `shares` only for exceptions.
-- Offers between Workspaces are built. An offered Metric on a widget (`"<workspace>/<metric>"`) is built by the Runner on a Dashboard widget (spec 0100): the Offer must exist and the receiving Workspace must be a member; see the Fund example. Decks and analyses are not built yet.
+- Offers between Workspaces are built. An offered Metric on a widget (`"<workspace>/<metric>"`) is built by the Runner on a Dashboard widget (spec 0100): the Offer must exist and the receiving Workspace must be a member; see the Fund example. Decks and analyses are not built yet. An Offer may carry `"allowCalculations": true`; then a Metric of the receiving Workspace may have a `formula` with `{<workspace>/<metric>}` (for example ARR per head). It needs the switch, may not be offered on or carry an Alert, and cannot yet sit on a Dashboard, Deck or Share.
 - Workflows, Alerts and `history` are records; nothing is sent.
 - Use GLOSSARY words: Workspace, Organisation, Metric, Offer, Share, Owner, Approver, Stand-in, Prompt, Theme, Pack.
 - Limits: file at most 1,000,000 bytes, logo at most 150 KB (PNG or JPEG), at most 50 Workspaces, 5,000 Metrics in all, 200 Metrics and 200 people per Workspace, 24 widgets per Dashboard. `check` names every other limit with the mistake.

@@ -101,6 +101,17 @@ describe("values of very different size", () => {
   });
 });
 
+describe("the keep-newest cap", () => {
+  it("refuses a setting above 5000 on a Metric and on a Workspace, and takes 5000", async () => {
+    const s = await setup();
+    const m = await metricOf(s, "sum");
+    expect((await db().from("metrics").update({ raw_keep_newest: 5001 }).eq("id", m.id)).error).not.toBeNull();
+    expect((await db().from("metrics").update({ raw_keep_newest: 5000 }).eq("id", m.id)).error).toBeNull();
+    expect((await db().from("workspaces").update({ raw_keep_newest: 5001 }).eq("id", s.w.id)).error).not.toBeNull();
+    expect((await db().from("workspaces").update({ raw_keep_newest: 5000 }).eq("id", s.w.id)).error).toBeNull();
+  });
+});
+
 describe("rolling up", () => {
   it("removes every Raw Record of a locked period and keeps the figure", async () => {
     const s = await setup();
