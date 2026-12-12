@@ -10,7 +10,7 @@ import { spearmanTakeaway } from "../methods/spearman";
 import { JANUARY } from "../periods";
 import { close, series } from "../test/reference/methods-fixture";
 import { metric, months } from "../test/fixtures";
-import { atMost, changePointJudgement, combine, gapJudgement, headsUpJudgement, judge, linkJudgement, RESULT_STATES, SEEN_RATIO, type Judgement } from "./judging";
+import { atMost, changePointJudgement, combine, gapJudgement, headsUpJudgement, judge, linkJudgement, RESULT_STATES, SEEN_RATIO, usualRangeJudgement, type Judgement } from "./judging";
 import { correlationTakeaway, driversTakeaway, stamp, type Takeaway, type TakeawayContext } from "./takeaway";
 
 const ctx: TakeawayContext = { style: "1,234.5" };
@@ -216,5 +216,21 @@ describe("every Method and outcome has exactly one of the three states", () => {
   });
   it("close: the helper used above is the one the methods tests use", () => {
     expect(close(1, 1)).toBe(true);
+  });
+});
+
+describe("usualRangeJudgement (every branch)", () => {
+  it("outside is found, how sure follows the count, and a caution never gives the top step", () => {
+    expect(usualRangeJudgement({ outside: true, n: 11, caution: false })).toEqual({ state: "found", sureness: 1 });
+    expect(usualRangeJudgement({ outside: true, n: 12, caution: false })).toEqual({ state: "found", sureness: 2 });
+    expect(usualRangeJudgement({ outside: true, n: 24, caution: false })).toEqual({ state: "found", sureness: 3 });
+    expect(usualRangeJudgement({ outside: true, n: 24, caution: true })).toEqual({ state: "found", sureness: 2 });
+    expect(usualRangeJudgement({ outside: true, n: 12, caution: true })).toEqual({ state: "found", sureness: 2 });
+  });
+  it("inside is nothing standing out from the fairly step, and too early below it", () => {
+    expect(usualRangeJudgement({ outside: false, n: 11, caution: false })).toEqual({ state: "too-early", sureness: 1 });
+    expect(usualRangeJudgement({ outside: false, n: 12, caution: false })).toEqual({ state: "nothing", sureness: 2 });
+    expect(usualRangeJudgement({ outside: false, n: 30, caution: false })).toEqual({ state: "nothing", sureness: 3 });
+    expect(usualRangeJudgement({ outside: false, n: 30, caution: true })).toEqual({ state: "nothing", sureness: 2 });
   });
 });

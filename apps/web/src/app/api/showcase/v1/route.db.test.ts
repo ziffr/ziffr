@@ -36,9 +36,10 @@ describe("the read routes", () => {
   it("serve the skill text with its version to a good key, and one 401 to a wrong one", async () => {
     const res = await skillRoute(get("skill", good.secret), undefined);
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
+    expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json();
     expect(body.version).toMatch(/^[0-9a-f]{10}$/);
+    expect(body.tier).toBe("basic");
     expect(body.text).toContain("name: showcase-file");
     expect((await skillRoute(get("skill", "zsk_wrongwrongwrong"), undefined)).status).toBe(401);
     expect((await skillRoute(get("skill"), undefined)).status).toBe(401);

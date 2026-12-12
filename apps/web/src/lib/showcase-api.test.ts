@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const core = vi.hoisted(() => ({
   on: true,
-  auth: null as null | { keyId: string; prefix: string; partnerId: string; partnerSlug: string; personId: string; scopes: string[]; onlyShowcase: string | null },
+  auth: null as null | { keyId: string; prefix: string; kind?: string; partnerId: string; partnerSlug: string; personId: string; scopes: string[]; onlyShowcase: string | null },
   admit: { ok: true } as { ok: true } | { ok: false; retryAfter: number },
   calls: [] as string[],
 }));

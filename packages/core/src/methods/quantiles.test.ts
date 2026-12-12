@@ -9,6 +9,7 @@ import { close, FIXTURE, series } from "../test/reference/methods-fixture";
 import { referenceQuantile } from "../test/reference/methods";
 import type { TakeawayContext } from "../takeaways/takeaway";
 import { formatValue, type ValueUnit } from "../format";
+import { judgementWords } from "../takeaways/judging-words";
 import { quantile, standing, usualRange, usualRangeTakeaway } from "./quantiles";
 
 const { numRuns, seed } = runs();
@@ -181,6 +182,18 @@ describe("the Takeaway of a usual range", () => {
     expect(take(history, { value: got.low - 100 }).sentence).toMatch(/ is below that\.$/);
     expect(take(history, { value: got.median }).sentence).toMatch(/ is within that\.$/);
     expect(take(history, { value: got.median }).figures.at(-1)).toMatchObject({ label: "Value asked about", value: got.median });
+  });
+  it("gives a value asked about a state and how sure (spec 0109): outside stands out, inside does not, a thin range is too early, no value no claim", () => {
+    const got = usualRange(series(history), "month")!;
+    expect(take(history, { value: got.high + 100 })).toMatchObject({ state: "found", sureness: 3 });
+    expect(take(history, { value: got.median })).toMatchObject({ state: "nothing", sureness: 3 });
+    const short = wavy(10);
+    const s = usualRange(series(short), "month")!;
+    expect(take(short, { value: s.median })).toMatchObject({ state: "too-early", sureness: 1 });
+    expect(take(short, { value: s.high + 100 })).toMatchObject({ state: "found", sureness: 1 });
+    expect(take(wavy(12), { value: usualRange(series(wavy(12)), "month")!.median })).toMatchObject({ state: "nothing", sureness: 2 });
+    expect(take(history)).toMatchObject({ state: null, sureness: null });
+    expect(judgementWords(take(history, { value: got.high + 100 }))?.plain).toBe("Yes, one stands out · ●●● Quite sure");
   });
   it("goes by the values at the same point of the year, and says so, or says there are none there", () => {
     const years = Array.from({ length: 36 }, (_, i) => 100 + 7 * ((i * 5) % 11) + (i % 12 === 0 ? 300 : 0));
