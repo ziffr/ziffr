@@ -152,7 +152,7 @@ export type ApprovalRecord = { kind: "approval"; metric: string; period: string;
 /** An Approval that was decided: the period, who decided it as a name and when. `hold` says it was a value held outside its Allowed range. Version 4. */
 export type DecisionRecord = { kind: "decision"; metric: string; period: string; by?: string; at: string; hold?: boolean };
 /** A Thread (GLOSSARY: Thread): the question or task of an Action and its replies, as names and plain text. Version 4. */
-export type ThreadRecord = { kind: "thread"; metric: string; period: string; text: string; by?: string; assignee?: string; status: "open" | "answered" | "closed"; at: string; messages?: { by?: string; text: string; at: string }[] };
+export type ThreadRecord = { kind: "thread"; metric: string; period: string; text: string; by?: string; assignee?: string; status: "open" | "answered" | "closed"; at: string; messages?: { by?: string; text: string; at: string }[]; repliesLeftOut?: number };
 /** A Snapshot (GLOSSARY: Snapshot) of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. Version 4. */
 export type SnapshotRecord = { kind: "snapshot"; dashboard: string; label: string; start: string; end: string; takenAt: string; shown: boolean; name?: string; intro?: string; figures: { metric: string; period: string; value: number }[] };
 /** One of the exporting Owner's own Alerts (GLOSSARY: Alert), never anybody else's. No Webhook travels. Version 4. */
@@ -324,6 +324,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       metric: ref("the Metric"), period: PERIOD_START, text: { ...appText(L.threadText), minLength: 1 }, by: { ...appText(L.name), minLength: 1, description: "Who asked, as a name." }, assignee: { ...appText(L.name), minLength: 1, description: "Who was asked, as a name." },
       status: { enum: ["open", "answered", "closed"] }, at: INSTANT,
       messages: { type: "array", maxItems: L.threadMessages, items: obj({ by: { ...appText(L.name), minLength: 1 }, text: { ...appText(L.threadText), minLength: 1 }, at: INSTANT }, ["text", "at"]), description: "The replies, oldest first." },
+      repliesLeftOut: { type: "integer", minimum: 1, maximum: 1_000_000, description: "How many replies stay behind because the line would be too long or the Thread has more than the file holds." },
     }, ["metric", "period", "text", "status", "at"]),
     record("snapshot", "A Snapshot of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. A file with such a record is version 4.", {
       dashboard: ref("the dashboard"), label: { ...appText(L.name), minLength: 1 }, start: PERIOD_START, end: PERIOD_START, takenAt: INSTANT, shown: { type: "boolean", description: "Whether it is shown (not a draft)." },

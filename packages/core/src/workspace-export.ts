@@ -31,7 +31,7 @@ import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
-import { afterRecords } from "./workspace-export-after";
+import { afterRecords, AFTER_LINE_BUDGET } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
@@ -139,8 +139,8 @@ export async function workspaceExportState(actor: Actor, options: { sessionStart
 /** The plan of a file: its records up to the shares, what stays out, and what is needed to stream the numbers. */
 type Plan = {
   records: WorkspaceExportRecord[];
-  /** The records of version 4 (what lives inside the Workspace besides its numbers): written after the numbers, as the format orders them. */
-  after: WorkspaceExportRecord[];
+  /** The records of version 4 (what lives inside the Workspace besides its numbers): written after the numbers, as the format orders them, read as they are written and never held all at once. `any` says whether there is a first one. */
+  after: { any: boolean; records: AsyncGenerator<WorkspaceExportRecord> };
   leftOut: LeftOut[];
   workspaceName: string;
   yearStart: number;
@@ -583,17 +583,21 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
   // Version 4 (spec 0111): never read for the demo, whose people are made up and whose copy is made from the records above.
-  const after = everything ? [] : await afterRecords({ actor, metricLabel, personLabel: c.personLabel, dashboardLabel: c.labelOf.dashboard, skip });
+  const slugLabel = new Map(allMetrics.flatMap((m) => (metricLabel.has(m.id) ? [[m.slug, metricLabel.get(m.id)!] as const] : [])));
+  const afterGen: AsyncGenerator<WorkspaceExportRecord> = everything ? emptyRecords() : afterRecords({ actor, metricLabel, personLabel: c.personLabel, dashboardLabel: c.labelOf.dashboard, slugLabel, skip });
+  // Only the first record is read now, to know whether the file is a version 4; the rest is read while it is written (the caps of the kinds are kept there).
+  const firstAfter = await afterGen.next();
+  const after = { any: !firstAfter.done, records: firstAfter.done ? afterGen : prepend(firstAfter.value, afterGen) };
   // More of a kind than the format holds is refused now, before a byte goes out, not found by the writer half way.
   const kinds = new Map<string, number>();
-  for (const r of [...records, ...after]) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
+  for (const r of records) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
   for (const [kind, max] of Object.entries(WORKSPACE_EXPORT_LIMITS.perKind)) if ((kinds.get(kind) ?? 0) > max) throw new Error(`This Workspace has more ${kind} records than a Workspace Export holds (${max.toLocaleString("en")}).`);
   // A file that holds a Total is the newer format, which an older Ziffr refuses by name (spec 0058).
   if (records.some((r) => r.kind === "total")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_TOTALS_FORMAT;
   // One that holds an Offer is newer still (spec 0088).
   if (records.some((r) => r.kind === "offer")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_OFFERS_FORMAT;
   // One that holds anything of version 4, or a Workflow's asking schedule, is the newest: an older Ziffr refuses it by name.
-  if (after.length || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
+  if (after.any || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels };
 }
@@ -707,8 +711,26 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
   // Labels are compared by JavaScript code units, the order the format wants for its Target Series and Projections.
   for (const m of [...p.metrics].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))) yield* numbersOf(actor, m, p.yearStart, names, tally);
   // What lives inside the Workspace comes last, so a Lock is read after the values it locks.
-  yield* p.after;
+  // The records of version 4 are held to the caps of the format here, where they are written: more of a kind than it holds,
+  // or one line longer than a line may be, is left out with a notice, never a refused file.
+  const counts = new Map<string, number>();
+  for (const r of p.records) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+  const cut = new Map<string, number>();
+  let long = 0;
+  for await (const r of p.after.records) {
+    const max = (WORKSPACE_EXPORT_LIMITS.perKind as Record<string, number>)[r.kind];
+    if (Buffer.byteLength(JSON.stringify(r), "utf8") > AFTER_LINE_BUDGET) { long++; continue; }
+    const n = (counts.get(r.kind) ?? 0) + 1;
+    if (max !== undefined && n > max) { cut.set(r.kind, (cut.get(r.kind) ?? 0) + 1); continue; }
+    counts.set(r.kind, n);
+    yield r;
+  }
+  for (const [kind, n] of cut) p.leftOut.push({ what: "Workspace", name: `${n.toLocaleString("en")} ${kind} record${n === 1 ? "" : "s"}`, why: `Left out: a Workspace Export holds at most ${((WORKSPACE_EXPORT_LIMITS.perKind as Record<string, number>)[kind]).toLocaleString("en")} of them.` });
+  if (long) p.leftOut.push({ what: "Workspace", name: `${long.toLocaleString("en")} record${long === 1 ? "" : "s"}`, why: "Left out: a line of the file is limited in size and these were longer." });
 }
+
+async function* emptyRecords(): AsyncGenerator<never> {}
+async function* prepend<T>(first: T, rest: AsyncGenerator<T>): AsyncGenerator<T> { yield first; yield* rest; }
 
 // -----------------------------------------------------------------------------------------------------------------------
 // The download.

@@ -1018,6 +1018,12 @@
             "additionalProperties": false
           },
           "description": "The replies, oldest first."
+        },
+        "repliesLeftOut": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "How many replies stay behind because the line would be too long or the Thread has more than the file holds."
         }
       },
       "required": [
