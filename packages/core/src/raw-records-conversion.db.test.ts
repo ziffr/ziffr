@@ -4,7 +4,7 @@
 // byte-identical before and after the conversion, a value keeps the sealed text it had, a Workspace sees only its own.
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { insertSealed, numberPlace } from "./sealed-columns";
+import { numberPlace, reserveIds, sealRow } from "./sealed-columns";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -39,7 +39,9 @@ describe("conversion to Raw Records", () => {
     ];
     for (const row of plain) expect((await db().from("observations").insert(row)).error).toBeNull();
     if (process.env.ZIFFR_SECRETS_KEY) {
-      await insertSealed("observations", w.id, [{ workspace_id: w.id, metric_id: metrics.add.id, period_start: day(3), value: 7.5, source: "csv" }]);
+      const [id] = await reserveIds("observations", 1);
+      const row = await sealRow("observations", w.id, { id, workspace_id: w.id, metric_id: metrics.add.id, period_start: day(3), value: 7.5, source: "csv" });
+      expect((await db().from("observations").insert(row)).error).toBeNull();
     }
     expect((await db().from("observations").insert({ workspace_id: other.id, metric_id: otherMetric.id, period_start: day(1), value: 99, source: "web" })).error).toBeNull();
     // A superseded value: an overwrite keeps the old one in history.
@@ -89,5 +91,27 @@ describe("conversion to Raw Records", () => {
     // A value is either plain or sealed, never both or neither.
     expect((await db().from("raw_records").insert({ workspace_id: w.id, metric_id: a.id, period_start: day(2), value: 1, value_sealed: "x" })).error).not.toBeNull();
     expect((await db().from("raw_records").insert({ workspace_id: w.id, metric_id: a.id, period_start: day(2) })).error).not.toBeNull();
+  });
+
+  it("leaves no Raw Record behind when its value, Metric or Workspace is deleted", async () => {
+    const w = await workspace("Raw records deletion");
+    const owner = await w.person("owner");
+    const m = await w.metric(owner); const m2 = await w.metric(owner);
+    const rows = [m, m, m2].map((x, i) => ({ workspace_id: w.id, metric_id: x.id, period_start: day(1 + i), value: i, source: "web" }));
+    expect((await db().from("observations").insert(rows)).error).toBeNull();
+    await db().rpc("convert_to_raw_records", { p_workspace: w.id });
+    const count = async () => ((await db().from("raw_records").select("id").eq("workspace_id", w.id)).data ?? []).length;
+    expect(await count()).toBe(3);
+    // A value deleted (purge, Undo, reset, retention all delete the row).
+    const { data: one } = await db().from("observations").select("id").eq("metric_id", m.id).limit(1).single();
+    await db().from("observations").delete().eq("id", one!.id);
+    expect(await count()).toBe(2);
+    // A Metric deleted, then the Workspace.
+    expect((await db().from("metrics").delete().eq("id", m2.id)).error).toBeNull();
+    expect(await count()).toBe(1);
+    await w.cleanup();
+    expect(((await db().from("raw_records").select("id").eq("workspace_id", w.id)).data ?? []).length).toBe(0);
+    // The demo flag is not left on by the trigger.
+    expect(((await db().from("demo_state").select("open_to_visitors")).error)).toBeNull();
   });
 });

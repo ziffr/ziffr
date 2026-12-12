@@ -27,8 +27,10 @@ revoke all on function map_submission_rules(uuid) from public, anon, authenticat
 grant execute on function map_submission_rules(uuid) to service_role;
 select map_submission_rules(null);
 
--- 2. The table. A value is kept as stored (plain or sealed), bound to the observation it came from. No foreign key to
--- observations: visitors of the demo may delete observations, which the demo guard would refuse on a closed table.
+-- 2. The table. A value is kept as stored (plain or sealed), bound to the observation it came from. Spec 0110 lets a raw
+-- record outlive its observation (later tickets add ones with none: superseded, voided, folded), so there is no foreign
+-- key to observations; a trigger below removes the raw records of a deleted observation instead (every way a value is
+-- deleted: purge, Undo, reset, retention, a Metric's or Workspace's deletion). Its Workspace and Metric cascade.
 -- No person column: who submitted stays on the observation, so erase-person has nothing to do here.
 create table if not exists raw_records (
   id bigint generated always as identity primary key,
@@ -52,6 +54,22 @@ revoke all on table raw_records from public, anon, authenticated;
 select attach_demo_guard('raw_records');
 insert into demo_closed_tables (table_name, reason) values ('raw_records', 'Visitors change Period Figures through observations; raw records are written by the core only')
   on conflict do nothing;
+
+-- 2b. A deleted observation takes its raw records with it. The demo guard would refuse the delete on this closed table
+-- during a visit, so the flag is raised for this one statement and put back as it was (never left on).
+create or replace function raw_records_follow_observation() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare was text := current_setting('ziffr.demo_seed', true);
+begin
+  perform set_config('ziffr.demo_seed', 'on', true);
+  delete from raw_records where observation_id = old.id;
+  perform set_config('ziffr.demo_seed', coalesce(was, ''), true);
+  return old;
+end $$;
+revoke all on function raw_records_follow_observation() from public, anon, authenticated;
+drop trigger if exists raw_records_follow_observation on observations;
+create trigger raw_records_follow_observation after delete on observations
+  for each row execute function raw_records_follow_observation();
 
 -- 3. The conversion: one live Raw Record per observation row, oldest first (so the older values a Keep every value
 -- Metric left in a period come before the newest). The value is copied as stored, sealed text and all. Idempotent: an
@@ -193,3 +211,6 @@ begin
   end loop;
 end;
 $$;
+
+-- The demo flag was for this migration only.
+select set_config('ziffr.demo_seed', 'off', true);
