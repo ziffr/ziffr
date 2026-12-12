@@ -156,8 +156,8 @@ const DASHBOARD_HOSTILE: Case[] = [
   ["a design widget without a design", widget({ view: "design" }), "needs “design”"],
   ["a design on another view", widget({ settings: { design: VIEW } }), "is only for the view “design”"],
   ["a design its checks refuse", widget({ view: "design", settings: { design: { ...VIEW, parts: [{ mark: "iframe" }] } } }), "must be one of “text”"],
-  ["a design named outside a Pack", widget({ view: "design", settings: { design: "trend" } }), "only a Pack holding it can give"],
-  ["a suggestion outside a Pack", { ...DASHBOARD, slots: [{ label: "MRR", suggests: "mrr" }, DASHBOARD.slots[1]] }, "only a Pack holding it can give"],
+  ["a design named outside a Pack", widget({ view: "design", settings: { design: "trend" } }), "only a Starter Kit holding it can give"],
+  ["a suggestion outside a Pack", { ...DASHBOARD, slots: [{ label: "MRR", suggests: "mrr" }, DASHBOARD.slots[1]] }, "only a Starter Kit holding it can give"],
   ["a callout at one period", widget({ view: "story", slots: [], settings: { panels: [{ type: "line", slot: 0 }], callouts: [{ period: "2026-03-01", text: "x" }] } }), "is not a field here"],
   ["a Placeholder it does not know", widget({ title: "{constructor}" }), "Placeholders such as {metric} are allowed"],
   ["template braces", widget({ title: "{{7*7}}" }), "Placeholders such as {metric} are allowed"],
@@ -172,7 +172,7 @@ const THEME_HOSTILE: Case[] = [
   ["too many data colours", { ...THEME, colors: { ...THEME.colors, data: Array(7).fill("#000000") } }, "7 entries; at most 6"],
   ["a font Ziffr does not ship", { ...THEME, fonts: { ...THEME.fonts, body: "comic-sans" } }, "must be one of “general-sans”"],
   ["a logo", { ...THEME, slides: { logo: "data:image/svg+xml;base64,PHN2Zz4=" } }, "must be “pack”"],
-  ["a logo of “pack” in a Theme file on its own", { ...THEME, slides: { logo: "pack" } }, "a logo comes only from a Pack"],
+  ["a logo of “pack” in a Theme file on its own", { ...THEME, slides: { logo: "pack" } }, "a logo comes only from a Starter Kit"],
   ["a background image", { ...THEME, slides: { backgroundImage: "https://evil.example/x.png" } }, "is not a field here"],
   ["a radius out of range", { ...THEME, radius: 400 }, "must be at most 24"],
 ];
@@ -187,7 +187,7 @@ const DECK_HOSTILE: Case[] = [
   ["a shape off the slide", slide({ shape: "box", x: 1200, y: 0, w: 200, h: 10 }), "reaches past the edge of the slide"],
   ["markup in words", slide({ shape: "text", x: 0, y: 0, w: 100, text: ["<script>alert(1)</script>"] }), "without markup"],
   ["a colour that is not the editor's", slide({ shape: "text", x: 0, y: 0, w: 100, text: ["a"], color: "#ff0000" }), "must be one of “black”"],
-  ["a Theme outside a Pack", { ...DECK, theme: "board" }, "only a Pack holding it can give"],
+  ["a Theme outside a Pack", { ...DECK, theme: "board" }, "only a Starter Kit holding it can give"],
   ["too many slides", { ...DECK, slides: Array(41).fill({ shapes: [] }) }, "41 entries; at most 40"],
 ];
 

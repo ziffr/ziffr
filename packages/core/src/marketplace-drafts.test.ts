@@ -24,7 +24,10 @@ const figures = (id: string): CaptureFigure[] =>
   }));
 
 describe("the draft starter kits", () => {
-  it("are the two the spec names", () => expect(files).toEqual(["daily-check-in.pack.json", "project-budget-wedding.pack.json"]));
+  it("are the four the spec names", () =>
+    expect(files).toEqual([
+      "daily-check-in-extras.pack.json", "daily-check-in.pack.json", "project-budget-wedding.pack.json", "spending-month-by-month.pack.json",
+    ]));
 
   it.each(files)("%s passes the Pack check, is not published and says it is private", (f) => {
     const pack = load(f);
@@ -32,11 +35,25 @@ describe("the draft starter kits", () => {
     expect(pack.summary).toContain("Private to you");
   });
 
-  it("holds 8 and 10 Metrics: the Free plan holds one kit, a larger plan both", () => {
+  it("holds 3, 10, 10 and 10 Metrics: the Free plan holds one big kit, a larger plan more", () => {
     const counts = files.map((f) => load(f).contents.metrics?.length);
-    expect(counts).toEqual([8, 10]);
+    expect(counts).toEqual([3, 10, 10, 10]);
     expect(Math.max(...(counts as number[]))).toBeLessThanOrEqual(FREE_PLAN_METRICS);
     expect((counts as number[]).reduce((a, b) => a + b, 0)).toBeGreaterThan(FREE_PLAN_METRICS);
+  });
+
+  it("the default Daily check-in is five daily Metrics and their five weekly averages, and installs on the Free plan", () => {
+    const metrics = kit("daily-check-in.pack").contents.metrics!;
+    expect(metrics).toHaveLength(FREE_PLAN_METRICS);
+    const daily = metrics.filter((m) => !("formula" in m.metric));
+    const weekly = metrics.filter((m) => "formula" in m.metric);
+    expect(daily.map((m) => m.metric.name)).toEqual(["Mood", "Energy", "Stress", "Sleep", "Exercise"]);
+    expect(weekly.map((m) => m.metric.name)).toEqual(daily.map((m) => `${m.metric.name}, weekly average`));
+    for (const m of weekly) expect(m.metric).toMatchObject({ period: "week", aggregation: "average" });
+    // The extras are not in the default kit, and are a separate optional kit that needs the larger plan next to it.
+    const keys = metrics.map((m) => m.key);
+    expect(keys).not.toEqual(expect.arrayContaining(["water"]));
+    expect(kit("daily-check-in-extras").contents.metrics!.map((m) => m.key)).toEqual(["water", "weight", "good-thing"]);
   });
 
   it.each(files)("%s names the room it needs in its set-up and its guide", (f) => {
@@ -47,7 +64,7 @@ describe("the draft starter kits", () => {
   });
 
   it("reads 'mood 4, energy 3, sleep 7' as three values of the Daily check-in", () => {
-    const fs = figures("daily-check-in");
+    const fs = figures("daily-check-in.pack");
     const split = splitAndRead("mood 4, energy 3, sleep 7", fs);
     expect(split).toEqual([["Mood", 4], ["Energy", 3], ["Sleep", 7]]);
   });
@@ -62,6 +79,27 @@ describe("the draft starter kits", () => {
     const total = kit("project-budget").contents.metrics!.find((m) => m.key === "total")!.metric as { formula?: string };
     expect(total.formula).toContain("{flowers}");
   });
+});
+
+it("Spending: reads 'food 45' as a cost added to Food for the month, and the Subscriptions part can be left out", () => {
+  const spending = kit("spending");
+  const fs = figures("spending");
+  const r = readCapture("food 45", fs, ctx);
+  expect(r).toMatchObject({ kind: "value", value: 45 });
+  const food = fs.find((f) => f.name === "Food")!;
+  expect(r.kind === "value" && r.figure).toBe(food.id);
+  expect(food).toMatchObject({ rule: "add", period: "month" });
+  // The four Subscriptions Metrics, and nothing outside them reads them: without them the other six stand alone.
+  const metrics = spending.contents.metrics!;
+  const subs = metrics.filter((m) => m.metric.category === "Subscriptions");
+  expect(subs.map((m) => m.key)).toEqual(["subs-month", "subs-count", "subs-year", "subs-saved"]);
+  const subKeys = new Set(subs.map((m) => m.key));
+  for (const m of metrics.filter((x) => !subKeys.has(x.key))) {
+    const formula = (m.metric as { formula?: string }).formula ?? "";
+    for (const k of subKeys) expect(formula).not.toContain(`{${k}}`);
+  }
+  expect(metrics.length - subs.length).toBe(6);
+  expect(JSON.stringify(spending.contents.workflows)).toContain("Monthly subscriptions");
 });
 
 import { splitCapture } from "./capture-reading";

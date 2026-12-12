@@ -29,7 +29,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "apps/web/src/app/oauth/authorize/page.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/feeds/feeds.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/keys/keys.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
-  "apps/web/src/app/settings/packs/try-it.tsx": [1, "Made-up sample numbers in a preview."],
+  "apps/web/src/app/settings/starter-kits/try-it.tsx": [1, "Made-up sample numbers in a preview."],
   "apps/web/src/app/team/team-tabs.tsx": [1, "Only which Away entries the list shows."],
   "apps/web/src/app/workflows/asking-fields.tsx": [1, "Only where the server sent no clock: the demo."],
   "apps/web/src/app/workflows/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
@@ -73,6 +73,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/view-links.ts": [5, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/webhook-send.ts": [3, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/workspace-export.ts": [1, "A date in a file name."],
+  "packages/core/src/organisation-export.ts": [1, "The moment the sign-in is judged at, and a date in a file name."],
   "packages/core/src/workspace-view-links.ts": [1, "Which View Links still work: an expiry, counted in UTC as in view-links.ts."],
 };
 

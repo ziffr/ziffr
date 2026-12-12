@@ -65,7 +65,7 @@ export function NextSteps({ actions }: { actions: StepActions }) {
   return (
     <section aria-label="To finish, do this" className="space-y-2">
       <h2 className="text-sm font-medium text-muted-foreground">To finish, do this</h2>
-      <p className="text-sm text-muted-foreground">These steps come from the Pack&rsquo;s author.</p>
+      <p className="text-sm text-muted-foreground">These steps come from the Starter Kit&rsquo;s author.</p>
       <List steps={state.steps} />
       {state.canKey && (
         <div className="space-y-2">

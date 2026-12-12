@@ -71,7 +71,7 @@ function pickEntries(p: InstalledForSetup, made: Map<number, MadeMetric[]>): Pic
 export async function packMetricChoices(actor: Actor): Promise<PickPack[]> {
   assertSetsUp(actor);
   const { data, error } = await db().from("pack_installs").select("id").eq("workspace_id", actor.workspaceId).order("installed_at");
-  if (error) throw new Error("The installed Packs could not be read.");
+  if (error) throw new Error("The installed Starter Kits could not be read.");
   const installs = await Promise.all((data ?? []).map((r) => installedForSetup(actor, Number(r.id))));
   const withMetrics = installs.filter((p) => p.entries.size > 0);
   if (!withMetrics.length) return [];

@@ -35,7 +35,7 @@ export const USAGE_FIGURES: readonly string[] = [...USAGE_TOTAL_FIGURES, ...USAG
 
 /** One day as returned: `day`, whole numbers by the keys above, `packs` ({ id, installs } of Marketplace Packs held by
  * at least 3 Workspaces) and `withheld` (the names of figures left out). */
-export type UsageDay = { day: string; packs?: { id: string; installs: number }[]; withheld: string[] } & { [figure: string]: number | string | string[] | { id: string; installs: number }[] | undefined };
+export type UsageDay = { day: string; packs?: { id: string; installs: number }[]; starter_kits?: { id: string; installs: number }[]; withheld: string[] } & { [figure: string]: number | string | string[] | { id: string; installs: number }[] | undefined };
 
 /** The Actor of a Usage Key: no person and no Workspace. Only authenticateUsageKey makes one. */
 declare const usageKeyBrand: unique symbol;
@@ -139,6 +139,11 @@ export function usageDayView(day: string, stored: unknown): UsageDay {
   if (!small && "packs" in f) out.packs = shown;
   const total = whole("packs_installed");
   if (total !== null && total > shown.reduce((s, p) => s + p.installs, 0)) out.withheld.push("packs");
+  // The alias (spec 0113 ticket 7): `starter_kits` and `starter_kits_installed` carry exactly what `packs` and
+  // `packs_installed` carry, copied from the values computed above (one code path, so the small-number rule holds for
+  // both). `withheld` keeps only the old name `packs`: a client that reads either field finds it absent together.
+  if (out.packs) out.starter_kits = out.packs.map((p) => ({ ...p }));
+  if (out.packs_installed !== undefined) out.starter_kits_installed = out.packs_installed;
   return out;
 }
 

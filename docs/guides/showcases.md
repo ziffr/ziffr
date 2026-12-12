@@ -67,7 +67,7 @@ Work from the outside in. Run `pnpm showcase check <folder>` after each step; it
 1. **The brief.** Who they are, the Workspaces, the people, the numbers that matter, the story, the look, the connections.
 2. **The Organisation and its Theme.** `organisation.name`, a `themes` entry with a colour, a font set and a logo.
 3. **One Workspace.** `slug`, `name`, `industry`, `country`, `currency`, `timeZone`, `theme`.
-4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. Say how they answer with `source` or a `mix`.
+4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. An address belongs to one person in one Workspace: a person who is in several Workspaces gets an address for each, such as `ceo.fund@name.invalid` and `ceo.ops@name.invalid`. Say how they answer with `source` or a `mix`.
 5. **Metrics.** Take names from the Metric Catalog when one fits (`key`); otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
 6. **Dashboards and Decks** from a template of a Pack or from declared widgets.
 7. **Sharing.** Say nothing and every person sees what is theirs; write `shares` only for the exceptions.
@@ -265,7 +265,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `period` | one of `day`, `week`, `month`, `quarter`, `year` | Declared Metrics only. Default month. |
 | `polarity` | one of `higher`, `lower`, `target` | Declared Metrics only. Default higher. |
 | `aggregation` | one of `sum`, `average`, `last`, `none` | Declared Metrics only. Default last. |
-| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. |
+| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. It names Metrics of this Workspace as `{id}`; a number another Workspace offers to this one, with `allowCalculations` on its Offer, as `{<workspace-slug>/<metric-id>}`. Such a calculated Metric takes no values, targets, tags or people of its own, and is not drawn or shared in the file yet. |
 | `shape` | one of `steady-growth`, `fast-growth`, `seasonal`, `volatile`, `flat`, `declining`, `recovering` | How the made-up numbers move. Default steady-growth. Not with `values`. |
 | `level` | number, -1000000000000 to 1000000000000 | About where the numbers sit. Not with `from` and `to`. |
 | `from` | number, -1000000000000 to 1000000000000 | Where the numbers start. With `to`. |
@@ -283,6 +283,8 @@ Three fonts, one by one. Not with `fontSet`.
 | `projections` | list of objects, at most 120 items | A projection for the period at that position; may lie after the newest value. See `workspaces[].metrics[].projections[]`. |
 | `tags` | list of texts, at most 12 items | Tags, such as Region or Stage. |
 | `otherNames` | list of texts, at most 10 items | Other Names the Metric is known by. |
+| `allowedMin` | number, -1000000000000 to 1000000000000 | The lowest value the Metric can hold (its allowed range). Leave it out when you do not know it. Not above `allowedMax`. A Total or a Derived Metric takes no range: it is left out when the Showcase is built, and so is one the Metric's own `targets` lie outside of. |
+| `allowedMax` | number, -1000000000000 to 1000000000000 | The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it. |
 | `totalOf` | list of texts, 1 to 50 items | Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own. |
 | `submitters` | list of texts, at most 100 items | People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started. |
 | `workflow` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started. |
@@ -364,6 +366,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `metrics` | list of texts, 1 to 200 items; required | Metric ids of this Workspace. |
 | `to` | list of texts, 1 to 50 items; required | Workspace slugs; each must accept Offers. |
+| `allowCalculations` | true or false | Whether the receiving Workspaces may keep a copy of these numbers inside a calculated Metric (the switch "Allow use in calculated Metrics", spec 0104). Default false. A calculated Metric of a Workspace names the number as `{<workspace-slug>/<metric-id>}` in its `formula`, and only where this is true. |
 
 #### `workspaces[].connectors[]`
 
@@ -546,7 +549,7 @@ A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A W
 
 An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. The Offer's switch to allow calculation by the receiver is a future part of the format (spec 0104, draft, #2451).
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. An Offer may carry `allowCalculations: true` (default false), the switch that lets the receiving Workspace use the offered number in a calculation. A Metric of the receiving Workspace may then have a `formula` that names an offered number as `{<workspace-slug>/<metric-id>}`, for example `{alder-software/arr} / {alder-software/headcount}` for "ARR per head" (see the Fund example). The Runner builds it after the Offers, through the same operation the app uses, as the made-up person who owns it, and works its values out at once. `check` refuses, with the path and a plain sentence: an offered number whose Offer does not allow calculations, a calculated Metric that is itself offered on (no chains), an Alert on a calculated Metric, and a calculated Metric used on a Dashboard, Deck, Share, Connector, Feed, Total or Workflow (not built yet). At most 10 offered numbers go into one Metric and at most 200 such Metrics into one Workspace. `verify` does not compare the calculated values and lists them under "not compared".
 
 ## Known limits
 
@@ -555,6 +558,7 @@ Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Wo
 - Workflows, connectors and Feed settings are intent: nothing runs, sends or connects.
 - A Dashboard or Deck `owner` other than the Workspace's Owner is not built; offered Metrics in widgets, Decks and analysis are not built.
 - A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`. A name or a slip is refused with a did-you-mean.
+- The check also refuses what the build would stop on: an address used in more than one Workspace, an Alert whose `by` person cannot see the Metric (make its owner, a submitter or a person it is shared with the `by`, or share the Metric), and a Derived Metric whose formula uses another Derived Metric (write it from plain Metrics or Totals).
 - Real names, addresses, figures, keys and secrets must never appear: the check refuses anything that looks like a secret, and every address must end in `.invalid`.
 
 ## The four examples as models

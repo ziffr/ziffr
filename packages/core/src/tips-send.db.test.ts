@@ -191,7 +191,7 @@ describe("the mail", () => {
     expect(mail.html).toContain("Read the instructions");
     expect(mail.text).toContain("Watch the video on YouTube: https://www.youtube.com/watch?v=p9R7xDtNkoo");
     expect(mail.text).toContain("Read the instructions: https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/");
-    expect(mail.action!.url).toBe("https://ziffr.example.test/settings/packs");
+    expect(mail.action!.url).toBe("https://ziffr.example.test/settings/starter-kits");
     expect(mail.html).not.toMatch(/src="https:\/\/docs\./);
   });
 });

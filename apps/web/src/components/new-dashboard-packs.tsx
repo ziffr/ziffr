@@ -11,7 +11,7 @@ import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { drawMarketplacePacks, offerDashboardPacks } from "@/app/pack-actions";
 import { marketplaceSetUpPath, packSetUpPath, PACKS_PAGE } from "@/app/use-pack/paths";
-import { PackCardPicture } from "@/app/settings/packs/marketplace-card";
+import { PackCardPicture } from "@/app/settings/starter-kits/marketplace-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -79,7 +79,7 @@ export function useDashboardPacks(wanted: boolean): DashboardPacks {
 
 const PROBLEMS = {
   unreachable: "The Marketplace cannot be reached just now. A template and Empty still work.",
-  failed: "The Packs could not be listed just now. A template and Empty still work.",
+  failed: "The Starter Kits could not be listed just now. A template and Empty still work.",
 } as const;
 
 /** The Pack cards, one to pick, and "All Packs". */
@@ -91,13 +91,13 @@ export function DashboardPackChoices({ offer, picked, onPick, viewer, numberStyl
     <div className="space-y-2.5">
       <p role="status" className={cn("text-sm text-muted-foreground", !looking && !problem && packs.length > 0 && "sr-only")}>
         {problem ? PROBLEMS[problem]
-          : looking ? "Looking for Packs with a dashboard…"
-            : packs.length ? "Pick a Pack. Its picture is drawn with sample data."
-              : "No Pack with a dashboard can be shown here just now."}
+          : looking ? "Looking for Starter Kits with a dashboard…"
+            : packs.length ? "Pick a Starter Kit. Its picture is drawn with sample data."
+              : "No Starter Kit with a dashboard can be shown here just now."}
       </p>
       {packs.length > 0 && (
-        <RadioGroup name="pack" aria-label="Packs with a dashboard" value={picked} onValueChange={(v) => onPick(v as string)}>
-          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Packs with a dashboard">
+        <RadioGroup name="pack" aria-label="Starter Kits with a dashboard" value={picked} onValueChange={(v) => onPick(v as string)}>
+          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Starter Kits with a dashboard">
             {packs.map((p) => (
               <li key={p.id} className="min-w-0">
                 <FieldLabel className="h-full items-stretch gap-0 overflow-hidden">
@@ -117,7 +117,7 @@ export function DashboardPackChoices({ offer, picked, onPick, viewer, numberStyl
           </ul>
         </RadioGroup>
       )}
-      <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline" })}><Package aria-hidden /> All Packs</Link>
+      <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline" })}><Package aria-hidden /> All Starter Kits</Link>
     </div>
   );
 }

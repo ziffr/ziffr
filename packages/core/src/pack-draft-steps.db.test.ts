@@ -93,7 +93,7 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     // The rest can be saved with the author still empty, and Publish waits for it.
     expect(await savePackDraftAbout(actor, id, await about(actor, id, { summary: "Numbers of my own." }))).toEqual({ saved: true });
     expect((await packDraftAbout(actor, id)).author).toBe("");
-    expect(await toFill(actor, id)).toEqual([{ step: 2, message: "Name the author of the Pack.", at: "field-author" }]);
+    expect(await toFill(actor, id)).toEqual([{ step: 2, message: "Name the author of the Starter Kit.", at: "field-author" }]);
   });
 
   it("shows no sentence its creator did not write, and does not publish one", async () => {
@@ -101,11 +101,11 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     expect(await packDraftAbout(actor, id)).toMatchObject({ summary: "", author: "" });
     expect(await savePackDraftAbout(actor, id, await about(actor, id, { author: "Northwind" }))).toEqual({ saved: true });
     expect((await packDraftAbout(actor, id)).summary).toBe("");
-    expect(await toFill(actor, id)).toEqual([{ step: 2, message: "Say in one sentence what the Pack is for.", at: "field-summary" }]);
+    expect(await toFill(actor, id)).toEqual([{ step: 2, message: "Say in one sentence what the Starter Kit is for.", at: "field-summary" }]);
     // Emptied again, it is unfilled again.
     await savePackDraftAbout(actor, id, await about(actor, id, { summary: "For the board." }));
     await savePackDraftAbout(actor, id, await about(actor, id, { summary: "  " }));
-    expect((await toFill(actor, id)).map((p) => p.message)).toEqual(["Say in one sentence what the Pack is for."]);
+    expect((await toFill(actor, id)).map((p) => p.message)).toEqual(["Say in one sentence what the Starter Kit is for."]);
   });
 
   it("keeps what a form has no field for, and takes out what is left empty", async () => {

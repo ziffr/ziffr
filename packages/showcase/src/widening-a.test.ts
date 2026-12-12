@@ -62,3 +62,33 @@ describe("valueFacts", () => {
     expect(gaps.some((g) => g <= 4)).toBe(true);
   });
 });
+
+describe("the allowed range of a Metric (spec 0107)", () => {
+  it("accepts a range, one end alone, and a file that states none", () => {
+    expect(checkShowcase(file({ values: [1], allowedMin: 0, allowedMax: 100 })).mistakes).toEqual([]);
+    expect(checkShowcase(file({ values: [1], allowedMax: 5 })).mistakes).toEqual([]);
+    expect(checkShowcase(file({ values: [1] })).mistakes).toEqual([]);
+  });
+  it("refuses the lowest above the highest", () => {
+    expect(paths(file({ values: [1], allowedMin: 10, allowedMax: 5 }))).toContain("workspaces[0].metrics[0].allowedMin");
+  });
+  it("refuses anything that is not a plain number of reasonable size", () => {
+    for (const bad of ["5", null, true, [1], { a: 1 }, 1e13, -1e13, Number.POSITIVE_INFINITY]) {
+      expect(checkShowcase(file({ values: [1], allowedMin: bad })).ok, String(bad)).toBe(false);
+      expect(checkShowcase(file({ values: [1], allowedMax: bad })).ok, String(bad)).toBe(false);
+    }
+  });
+  it("refuses a value the file states outside its own range, naming the Metric and the value", () => {
+    const msg = (f: unknown) => checkShowcase(f).mistakes.map((x) => x.message).join("\n");
+    expect(msg(file({ values: [50, 150], allowedMax: 100 }))).toMatch(/states the value 150.*at most 100/);
+    expect(paths(file({ values: [50, 150], allowedMax: 100 }))).toContain("workspaces[0].metrics[0].values[1]");
+    expect(paths(file({ values: [-1, 5], allowedMin: 0 }))).toContain("workspaces[0].metrics[0].values[0]");
+    expect(paths(file({ periods: 6, level: 150, allowedMax: 100 }))).toContain("workspaces[0].metrics[0].level");
+    expect(paths(file({ periods: 6, from: 10, to: 150, allowedMin: 0, allowedMax: 100 }))).toContain("workspaces[0].metrics[0].to");
+    expect(paths(file({ values: [1, 2], points: [{ at: 1, value: 500 }], allowedMax: 100 }))).toContain("workspaces[0].metrics[0].points[0].value");
+  });
+  it("leaves files alone whose values sit inside the range, on the edge, or that state no range", () => {
+    expect(checkShowcase(file({ values: [0, 100], allowedMin: 0, allowedMax: 100 })).mistakes).toEqual([]);
+    expect(checkShowcase(file({ values: [500, -3] })).mistakes).toEqual([]);
+  });
+});

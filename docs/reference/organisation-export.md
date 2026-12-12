@@ -20,18 +20,18 @@ A later ticket may add a passphrase by filling in `protection` and its settings,
 
 ## New records of version 4 of the Workspace file
 
-Version 4 of `ziffr.workspace-export` adds these kinds to the Workspace file. A reader that does not know a kind refuses the file and names the kinds it does not read; it never reads it in part. Built by tickets 3 and 4.
+Version 4 of `ziffr.workspace-export` adds these kinds to the Workspace file. A reader that does not know a kind refuses the file and names the kinds it does not read; it never reads it in part. Ticket 3 builds the export side of the kinds below (as built, in [Workspace Export format](workspace-export.md)); the import side is ticket 4.
 
 | `kind` | What it holds | Names |
 | --- | --- | --- |
-| `note` | A Value Note and the history of its changes, with its author as a name. Only the notes the exporting Owner may see. | `metric` |
+| `note` | A Value Note as it stands now (not the history of its changes), with its author as a name. Only the notes the exporting Owner may see. | `metric` |
 | `lock` | A locked period of a Metric. Written after the values, so the import is not stopped by its own lock. | `metric` |
-| `approval` | An open Approval task, with its decisions, including range-hold decisions and markers. People named as Approvers become the same people when they join; until then the importing Owner is the Approver. | `metric`, `person` |
-| `decision` | One decision of an Approval. | `approval` |
+| `approval` | An open Approval task (with `heldForRange` for a held value). People named as Approvers become the same people when they join; until then the importing Owner is the Approver. | `metric`, `person` |
+| `decision` | A decided Approval, including range-hold decisions. | `metric` |
 | `thread` | A Thread: its comments as plain text, with authors as names. | `metric` |
 | `snapshot` | A Snapshot, as the fixed numbers it was, never rebuilt from today's values. | `dashboard`, `deck` |
-| `alert` | The rule of an Alert, a Retention or a Prompt (as the schedule of its Workflow), without the history of what was sent. | `metric`, `workflow` |
-| `contact` | A Contact: name, Workspace Role Contact, email address and the Metrics they submit. The sealed chat link is never carried. | `metric` |
+| `alert` | The exporting Owner's own Alerts only, without the history of what was sent. A Retention is its own `retention` record, and a Prompt is the optional `asking` field of a `workflow` record. | `metric`, `person` |
+| `contact` | A Contact: name, Workspace email address and the Metrics they submit. The chat link and the phone number are never carried. | `metric` |
 | `standin` | A Stand-in as an invitation, switched off until both people have joined. | `person` |
 
 Other changes in version 4:
@@ -44,7 +44,9 @@ Other changes in version 4:
 
 ## The Organisation Export
 
-An **Organisation Export** is a set of files: a manifest named `ziffr.organisation-export/1` and one Workspace Export for each Workspace, so no file is bigger than one Workspace allows and one large Workspace does not block the rest. Built by tickets 5 and 6.
+An **Organisation Export** is a set of files, downloaded as one tar archive: `workspaces/<number>[-<up to four plain words of the name>].jsonl.gz`, one Workspace Export for each Workspace, then `manifest.json` named `ziffr.organisation-export/1` as the **last** entry (it holds each file's size and digest, known only once the file is made, so a download cut off has no manifest and is refused). Checked by `checkOrganisationExportManifest` in `@ziffr/pack`. Download: `POST /settings/export/organisation/download`, for the Organisation of the current Workspace. The manifest as built by ticket 5 holds the Organisation's name, `partial`, and for each Workspace a label, its name (plain text, 80 characters at most, no angle brackets), file, size, digest, counts and what was left out (the kind of thing and a count, with one fixed sentence as the reason; never a name of a Metric, Tag or Dashboard and no text written from data); the Organisation Admins, the rules and the Offers follow with the import (ticket 6). So no file is bigger than one Workspace allows and one large Workspace does not block the rest. Built by tickets 5 and 6.
+
+Ziffr checks the manifest with `checkOrganisationExportManifest` before the first byte and refuses at once, naming nothing of yours, when it would not pass. One Organisation Export runs at a time for each Organisation, and a download is cut off after 30 minutes like a Workspace Export. It is for a signed-in person only, never for an Access Key, Token or View Link.
 
 The manifest holds:
 
@@ -77,3 +79,9 @@ The **Person Move** is a small file for one person: their Delivery Preferences, 
 - A Workspace file is at most 200 MB compressed and 1 GB of text, as for the Workspace Export.
 - Every limit is checked before a record is read. A field named like a key, secret, token or sealed data is refused in words, and the import never follows a web address in a file.
 - A problem names its line, the field and the reason, as the Workspace Export checker does.
+
+## Reading it back (Organisation import)
+
+`previewOrganisationImport` and `importOrganisation` in `packages/core/src/organisation-import.ts` read an archive made by the export. The dry run checks the tar strictly (names, sizes, a digest per file against the manifest), runs the Workspace import's own dry run on every file and writes nothing; the confirm step needs the digest of that report. It makes the Organisation where the Installation can have more than one (the importer becomes its only Admin and the Owner of every Workspace), imports each file through the Workspace import, then makes the Offers again, and only then opens the Workspaces. If anything fails, every Workspace and the Organisation made by the import are removed.
+
+The manifest carries no Offers, no other Organisation Admins and no Organisation rules, so only the importer is made Admin, and Offers are rebuilt from the `offer` records of the Workspace files (made and live, matched by Metric name and the other Workspace's name, both in the archive); each target Workspace then accepts Offers. Offers that cannot be matched are listed in the report.

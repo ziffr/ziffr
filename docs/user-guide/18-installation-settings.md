@@ -311,6 +311,8 @@ What is older than the days set here goes by itself; what is younger is never re
 
 The **Marketplace** lists Starter Kits others made: ready-made Metric Catalog entries, templates, designs and Themes. The connection is off unless you turn it on; without it, Owners and Admins install Starter Kits from a file.
 
+Where the installation has a licence for paid Starter Kits, its page lists them under **Starter Kits** with a count.
+
 - **Connection**: `on` or `off`. "Working" next to the title means it is on and its address is accepted.
 - **Marketplace address**: empty for Ziffr's own. It starts with `https://`, has no user or `?` part, and is never inside this server's own network (unless the server allows it with `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`).
 
@@ -318,7 +320,7 @@ With it on, this server, never a browser, asks the Marketplace for lists of Star
 
 ## My Starter Kits
 
-Whether Members and Owners can make their own Starter Kit Drafts (**My Packs**, see [Starter Kits](19-starter-kits.md#my-starter-kits)) is not a field on this page. It is the server variable `ZIFFR_PACK_DRAFTS`: set it to `1` to switch My Starter Kits on; without it, My Starter Kits is off.
+Whether Members and Owners can make their own Starter Kit Drafts (**My Starter Kits**, see [Starter Kits](19-starter-kits.md#my-starter-kits)) is not a field on this page. It is the server variable `ZIFFR_PACK_DRAFTS`: set it to `1` to switch My Starter Kits on; without it, My Starter Kits is off.
 
 ## Set on the server
 

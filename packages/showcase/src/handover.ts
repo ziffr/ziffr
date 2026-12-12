@@ -1,7 +1,7 @@
 // `showcase handover` (GLOSSARY: Showcase File): the customer-facing document, rendered from the checked file only. It is NOT the
 // internal brief: it never prints a seed, a comment, `meta.note`, a workaround or any sales intent, because it reads only the
 // parts of the file a customer may see (people, Metric names and channels, the tour the author wrote for them). Pure.
-import type { ExpandedShowcase } from "./format.js";
+import { formulaOfferedRefs, type ExpandedShowcase } from "./format.js";
 
 const DISCLAIMER = "_Everything in this document and in the Workspaces it describes is invented: the company, the people, the numbers. Nothing here is real._";
 const CHANNEL: Record<string, string> = { mail: "an email reply", slack: "Slack", web_form: "a web form", api: "a system sending it in", telegram: "Telegram", teams: "Microsoft Teams", import: "a spreadsheet import" };
@@ -49,7 +49,7 @@ export function handover(file: ExpandedShowcase): string[] {
   for (const w of ws) {
     const byChannel = new Map<string, string[]>();
     for (const m of w.metrics) {
-      const channel = m.formula ? "calculated by Ziffr from other Metrics" : CHANNEL[m.source ?? "web_form"] ?? "a web form";
+      const channel = m.formula ? (formulaOfferedRefs(m.formula).length ? "calculated by Ziffr from other Metrics, including numbers offered by another Workspace" : "calculated by Ziffr from other Metrics") : CHANNEL[m.source ?? "web_form"] ?? "a web form";
       byChannel.set(channel, [...(byChannel.get(channel) ?? []), m.name ?? m.key ?? m.id ?? "a Metric"]);
     }
     if (byChannel.size === 0) continue;

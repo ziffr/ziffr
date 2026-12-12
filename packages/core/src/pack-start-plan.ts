@@ -298,7 +298,7 @@ function plannedTargets(p: Planning, answers: NonNullable<StartChoices["numbers"
     const lines = m?.per === undefined ? null : p.plan.lines.filter((l) => l.repeat === m.per);
     const line = lines && Number.isInteger(n.line) ? lines[n.line!] : undefined;
     const one = `${n.metric} ${n.line ?? ""}`;
-    if (!m?.ask || !m.takesValues || !askFits(m.period, m.ask.every) || (lines ? !line : n.line !== undefined) || seen.has(one)) { p.plan.problems.push("A number was answered that this Pack does not ask."); continue; }
+    if (!m?.ask || !m.takesValues || !askFits(m.period, m.ask.every) || (lines ? !line : n.line !== undefined) || seen.has(one)) { p.plan.problems.push("A number was answered that this Starter Kit does not ask."); continue; }
     seen.add(one);
     if (typeof n.value !== "number" || !Number.isFinite(n.value) || Math.abs(n.value) > NUMBER_MAX) { p.plan.problems.push(`Enter a number for ${withLine(m.name, line ?? null)}.`); continue; }
     p.plan.targets.push({ metric: m.key, line: line?.name ?? null, value: n.value });
@@ -339,7 +339,7 @@ export function planStart(d: StartDeclarations, room: StartRoom, choices: StartC
   for (const s of steps) {
     if (s.step === "preview") {
       if (s.blocked) plan.problems.push(s.blocked);
-      if (!s.setsUp) plan.problems.push("This Pack has nothing to set up: add it to your Workspace instead.");
+      if (!s.setsUp) plan.problems.push("This Starter Kit has nothing to set up: add it to your Workspace instead.");
     }
     if (s.step === "lines") plannedLines(p, s, choices.lines ?? []);
     if (s.step === "who") {
@@ -351,7 +351,7 @@ export function planStart(d: StartDeclarations, room: StartRoom, choices: StartC
       plannedProviders(p, choices.providers ?? []);
     }
   }
-  if ((choices.lines ?? []).some((l) => !steps.some((s) => s.step === "lines" && s.repeat === l.repeat))) plan.problems.push("Add lines to the Repeats of this Pack.");
+  if ((choices.lines ?? []).some((l) => !steps.some((s) => s.step === "lines" && s.repeat === l.repeat))) plan.problems.push("Add lines to the Repeats of this Starter Kit.");
 
   for (const w of selection.workflows) plannedWorkflow(p, w);
   const metrics = plannedMetrics(p);

@@ -43,7 +43,7 @@
         "items": [
           "Revenue, cash, months of runway and headcount.",
           "The person who approves the figures.",
-          "An **Owner** to install the Pack, because it holds a Theme.",
+          "An **Owner** to install the Starter Kit, because it holds a Theme.",
           "Room for 4 Metrics in your Workspace."
         ]
       }
@@ -55,7 +55,7 @@
       },
       {
         "type": "text",
-        "text": "No. This Pack is made for the deck. Add a dashboard of your own if you like."
+        "text": "No. This Starter Kit is made for the deck. Add a dashboard of your own if you like."
       }
     ]
   },

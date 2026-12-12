@@ -4,9 +4,11 @@ Pack files written for the Marketplace (spec 0072, Packs from the Marketplace) t
 
 | File | What it holds |
 | --- | --- |
-| [`daily-check-in.pack.json`](daily-check-in.pack.json) | Eight daily numbers for one person (mood, energy, stress, sleep, exercise, water, weight, something good), an evening Workflow, a trend dashboard. |
+| [`daily-check-in.pack.json`](daily-check-in.pack.json) | Five daily numbers for one person (mood, energy, stress, sleep, exercise) and their five weekly averages (Derived Metrics over a longer period, 10 Metrics: the Free plan), an evening Workflow, a trend dashboard. |
+| [`daily-check-in-extras.pack.json`](daily-check-in-extras.pack.json) | Optional, next to the Daily check-in: water, weight and something good that happened, with its own evening Workflow and dashboard. Both together need the Small plan. |
 | [`project-budget-wedding.pack.json`](project-budget-wedding.pack.json) | Eight spending categories that add up as costs arrive, Total spent as a Derived Metric, guests confirmed, a dashboard. Rename the categories for a renovation, a trip or a move. |
+| [`spending-month-by-month.pack.json`](spending-month-by-month.pack.json) | Five monthly spending categories that add up as costs arrive, Spent this month as a Derived Metric, and four subscriptions Metrics (per month, how many, per year as a Derived Metric, saved by cancelling), a monthly Workflow and a dashboard. 10 Metrics: the Free plan. The subscriptions can be left out (6 Metrics). Never a bank login. |
 
 Check a file with `pnpm --filter @ziffr/pack build`, then `node packages/pack/dist/cli.js check packs/marketplace-drafts/<file>`.
 
-Draft page texts and the privacy-notice line for both files: [`TEXT-DRAFTS.md`](TEXT-DRAFTS.md) (drafts, the owner edits).
+Draft page texts and the privacy-notice line for the first and third file, and the Spending kit in section 4 of TEXT-DRAFTS.md (the extras page text is still to write): [`TEXT-DRAFTS.md`](TEXT-DRAFTS.md) (drafts, the owner edits).

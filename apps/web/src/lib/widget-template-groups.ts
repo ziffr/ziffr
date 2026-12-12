@@ -7,6 +7,6 @@ export function widgetTemplatesByPack(templates: WidgetTemplate[]) {
   const names = [...new Set(templates.flatMap((t) => t.pack ?? []))].sort((a, b) => a.localeCompare(b));
   return {
     own: templates.filter((t) => !t.pack),
-    packs: names.map((pack) => ({ pack, title: `From the Pack “${pack}”`, items: templates.filter((t) => t.pack === pack) })),
+    packs: names.map((name) => ({ pack: name, title: `From the Starter Kit “${name}”`, items: templates.filter((t) => t.pack === name) })),
   };
 }

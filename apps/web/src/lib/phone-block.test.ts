@@ -95,7 +95,7 @@ describe("phone sees only phone pages: the menu rule", () => {
     }
   });
   it("ignores a query or a fragment, and keeps an unknown path", () => {
-    expect(phoneHidesRoute("/settings/packs?x=1", true, true)).toBe(true);
+    expect(phoneHidesRoute("/settings/starter-kits?x=1", true, true)).toBe(true);
     expect(phoneHidesRoute("/settings/workspace#billing", true, true)).toBe(false);
     expect(phoneHidesRoute("/nowhere", true, true)).toBe(false);
   });

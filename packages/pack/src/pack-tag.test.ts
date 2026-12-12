@@ -54,8 +54,8 @@ describe("invalid Pack Tags are refused", () => {
     expect(problems(withTags(tags)).some((p) => p.startsWith(path))).toBe(true);
   });
   it("needs a ziffr minimum that reads them", () => {
-    expect(problems(withTags(["sales"], { ziffr: undefined }))[0]).toContain("tags: Pack Tags need the field “ziffr”");
-    expect(problems(withTags(["sales"], { ziffr: ">=0.21" }))[0]).toContain(`ziffr: Pack Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”`);
+    expect(problems(withTags(["sales"], { ziffr: undefined }))[0]).toContain("tags: Starter Kit Tags need the field “ziffr”");
+    expect(problems(withTags(["sales"], { ziffr: ">=0.21" }))[0]).toContain(`ziffr: Starter Kit Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”`);
   });
 });
 

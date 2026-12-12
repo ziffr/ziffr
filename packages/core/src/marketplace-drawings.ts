@@ -158,7 +158,7 @@ async function fetched(name: string, packId: string, version: string): Promise<K
     const { file, key } = await signedFile(packId, version);
     // `signedFile` held the signature, so a `ziffr/` Pack is drawn with its own made-up numbers (`madeUpPackId`).
     const checked = checkPack(file);
-    if (!checked.ok) throw new Error("Not a Pack Ziffr takes.");
+    if (!checked.ok) throw new Error("Not a Starter Kit Ziffr takes.");
     const drawing = cardDrawing(checked.pack);
     const entry: Kept = { drawing, packId, key, bytes: Buffer.byteLength(JSON.stringify(drawing)), until: Date.now() + MARKETPLACE_DRAWINGS.keptMs };
     keep(name, entry);

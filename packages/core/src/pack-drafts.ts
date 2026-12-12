@@ -71,10 +71,10 @@ function draftId(id: unknown): string {
 /** Why a text can be no draft whatever it says, or null: it is no text, too large, or not made of whole characters. The
  * size is looked at before anything reads the text. */
 export function draftTextFault(document: unknown): string | null {
-  if (typeof document !== "string") return "A Pack Draft takes the text of a Pack file.";
+  if (typeof document !== "string") return "A Starter Kit Draft takes the text of a Starter Kit file.";
   // Never more bytes than characters, so a far too long text is refused before its bytes are counted.
   if (document.length > PACK_DRAFT_LIMITS.bytes || Buffer.byteLength(document, "utf8") > PACK_DRAFT_LIMITS.bytes) {
-    return "A Pack Draft holds at most 1 MiB.";
+    return "A Starter Kit Draft holds at most 1 MiB.";
   }
   // Half of a surrogate pair would not come back as it went in.
   if (/\p{Cs}/u.test(document)) return "This file holds characters that are no text.";
@@ -90,7 +90,7 @@ export function checkedDraftDocument(input: unknown): { document: string; name: 
   const checked = checkPack(document);
   if (!checked.ok) {
     const first = checked.problems[0];
-    throw new Refused(`This is no Pack Ziffr can keep. ${first.path ? `${first.path}: ` : ""}${first.message}`);
+    throw new Refused(`This is no Starter Kit Ziffr can keep. ${first.path ? `${first.path}: ` : ""}${first.message}`);
   }
   return { document, name: checked.pack.name, version: checked.pack.version };
 }
@@ -129,7 +129,7 @@ export async function readPackDraft(actor: Actor, id: string): Promise<PackDraft
   if (error) throw error;
   const [row] = await openRows("pack_drafts", actor.workspaceId, data);
   if (!row) throw new Forbidden();
-  if (typeof row.document !== "string") throw new Refused("This Pack Draft cannot be read.");
+  if (typeof row.document !== "string") throw new Refused("This Starter Kit Draft cannot be read.");
   return {
     id: row.id as string, document: row.document, takenFrom: row.taken_from as PackDraftSources, offered: cleanOffered(row.offered_ids),
     githubAddress: row.github_address as string | null, updatedAt: row.updated_at as string,
@@ -154,7 +154,7 @@ export async function createPackDraft(actor: Actor, document: string, takenFrom:
   const row = await sealRow("pack_drafts", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, taken_from: takenFrom, offered_ids: offered, ...checked, github_address: address });
   const { error } = await db().from("pack_drafts").insert(row);
   if (error?.code === TOO_MANY_CODE) {
-    throw new Refused(`You have ${PACK_DRAFT_LIMITS.perPerson} Pack Drafts, the most one person may have. Delete one first.`);
+    throw new Refused(`You have ${PACK_DRAFT_LIMITS.perPerson} Starter Kit Drafts, the most one person may have. Delete one first.`);
   }
   // Removed from the Workspace, or made a Guest, since the request began.
   if (error?.code === NO_MEMBER_CODE) throw new Forbidden();

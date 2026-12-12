@@ -2,7 +2,7 @@
 // in the customer's own Theme. Pure: the checked, expanded file goes in, a string comes out; no network, no fonts to fetch, no script.
 // Every piece of text from the file is escaped; colours are re-checked as hex; the logo is accepted only as a PNG or JPEG data address.
 // Like `handover.ts` it never prints a seed, a comment or `meta.note`. The deep links use the Showcase's own https address (`baseUrl`), else a placeholder that opens nothing.
-import type { ExpandedShowcase, ShowcaseMetric, ShowcaseWorkspace } from "./format.js";
+import { formulaOfferedRefs, type ExpandedShowcase, type ShowcaseMetric, type ShowcaseWorkspace } from "./format.js";
 import { generate } from "./generate.js";
 
 /** What the page may be told besides the file. */
@@ -196,17 +196,24 @@ function metricCards(w: ShowcaseWorkspace, wi: number, file: ExpandedShowcase, b
 }
 
 /** A formula in plain words: the Metrics it uses, by name; the formula itself stays as small text beside it. */
-function plainCalc(w: ShowcaseWorkspace, m: ShowcaseMetric): string {
+function plainCalc(w: ShowcaseWorkspace, m: ShowcaseMetric, file?: ExpandedShowcase): string {
   if (m.totalOf) return `The sum of ${m.totalOf.map((id) => { const x = w.metrics.find((y) => y.id === id); return x ? metricName(x) : human(id); }).join(", ")}`;
   const used = w.metrics.filter((x) => x.id !== m.id && new RegExp(`(^|[^A-Za-z0-9-])${x.id.replace(/[^A-Za-z0-9-]/g, "")}($|[^A-Za-z0-9-])`).test(m.formula ?? "")).map(metricName);
-  return used.length ? `Worked out by Ziffr from ${used.join(" and ")}` : "Worked out by Ziffr from other numbers";
+  // A number another Workspace offers (spec 0104): named with who offers it, and said to need that Workspace's switch.
+  const offered = formulaOfferedRefs(m.formula).map((ref) => {
+    const sw = file?.workspaces.find((x) => x.slug === ref.slice(0, ref.indexOf("/")));
+    const sm = sw?.metrics.find((x) => x.id === ref.slice(ref.indexOf("/") + 1));
+    return sw && sm ? `${metricName(sm)} (offered by ${sw.name})` : ref;
+  });
+  const all = [...used, ...offered];
+  return all.length ? `Worked out by Ziffr from ${all.join(" and ")}${offered.length ? "; the offer allows calculations" : ""}` : "Worked out by Ziffr from other numbers";
 }
 
 function calculated(w: ShowcaseWorkspace, wi: number, file: ExpandedShowcase, base: string): string {
   const rows = w.metrics.map((m, i) => ({ m, i })).filter(({ m }) => m.formula || m.totalOf);
   if (!rows.length) return "";
   return `<h4>Worked out by Ziffr</h4><div class="scroll"><table class="grid left"><thead><tr><th>Metric</th><th>How it is worked out</th><th></th></tr></thead><tbody>${rows.map(({ m, i }) =>
-    `<tr><td>${esc(metricName(m))}</td><td>${esc(plainCalc(w, m))}${m.formula ? `<div><small>Formula: <code>${esc(m.formula)}</code></small></div>` : ""}</td><td>${changeLink(place(file, `workspaces[${wi}].metrics[${i}]`, base))}</td></tr>`).join("")}</tbody></table></div>`;
+    `<tr><td>${esc(metricName(m))}</td><td>${esc(plainCalc(w, m, file))}${m.formula ? `<div><small>Formula: <code>${esc(m.formula)}</code></small></div>` : ""}</td><td>${changeLink(place(file, `workspaces[${wi}].metrics[${i}]`, base))}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function requirements(file: ExpandedShowcase, base: string): string {

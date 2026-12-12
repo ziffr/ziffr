@@ -597,6 +597,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportWorkspace` (workspace-export.ts): the Workspace Export download, for the Owner at the screen after a fresh sign-in; a key never exports a Workspace
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
+- `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page
@@ -797,3 +798,9 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `peerValues` (peer-standing-peers.ts): the peers' final values for "Where does each stand?" on the Analysis Canvas (spec 0097 ticket 3), reached only through the gated `askStanding` of the paid feature; a person's read that no API or MCP route reaches yet (Offered peers, ticket 4, are read through the analysis adapter `offeredForPicker` as audience member and a person for themselves only; Part B comes later)
 - `groupHeldRows` (held-approvals.ts): folds a person's own held-value Approvals of one Metric into one row of Waiting for you (spec 0107, #2580); a person's read that no API or MCP route reaches and a key never may
 - `decideHeldValues` (held-approvals.ts): Approve all and Reject all for the held values a person was shown (spec 0107, #2580); each value is decided again by `approveValue` or `sendValueBack`, a person's change that no API or MCP route reaches and a key never may
+- `writeNote` (workspace-import-after.ts): writes one Value Note of a Workspace Export of version 4 inside the import, as the importing Owner; reached only by the import, which the browser starts, and a key never imports
+- `writeLock` (workspace-import-after.ts): locks one period inside the import of a Workspace Export of version 4 through `lockPeriod`; reached only by the import, and a key never imports
+- `writeAlert` (workspace-import-after.ts): makes the importing Owner's own Alert, paused, inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
+- `writeContact` (workspace-import-after.ts): makes a Contact with a name and an address inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
+- `consolidationPreview` (consolidate-period.ts): the preview of folding a period's readings by hand, on the period page; folding readings is a decision for a person looking at the preview, so a program does not do it (spec 0110)
+- `consolidatePeriod` (consolidate-period.ts): confirms that preview; same reason, and the nightly roll-up and the Lock already fold readings without anyone asking
