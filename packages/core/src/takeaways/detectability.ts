@@ -21,21 +21,24 @@ export const CLEAR_STEP = 5;
 export const QUITE_STEP = 3;
 /** A link is "clear" at this |r| (the bar of the word "strong", strength.ts), and "Quite sure" about "nothing" where the check sees a link of this |r| or less (the middle of "moderate"). */
 export const CLEAR_LINK_R = 0.7;
+/** A link of this |r| (the middle of "moderate") is what "Quite sure" about "nothing" must be able to see. */
 export const QUITE_LINK_R = 0.5;
 /** The weakest link that has a word at all (strength.ts): a link under it is never seen, however many pairs there are. */
 export const WEAKEST_LINK_R = 0.2;
 
-/** Points of the normal curve that leave 1 % (a rate of false alarms of 2 % in all) and 0.2 % (0.4 %) in the two tails: the cut points of a found link by how far past its bar it is. */
+/** The normal curve's point that leaves 1 % in each tail (2 % in all: the false-alarm rate of "Fairly sure"). */
 const Z_FAIRLY = 2.3263478740408408;
+/** The normal curve's point that leaves 0.2 % in each tail (0.4 % in all: that of "Quite sure"). */
 const Z_QUITE = 2.878161739;
 
 /** Cut points of "how sure" for a found result, as times its bar (1 is the bar, a false alarm in 1 in 20 where nothing changed). "Fairly sure" from the point at which a series with no change is found
  * in at most 2 series of 100 (1 in 50), "Quite sure" at 4 in 1000 (1 in 250). The change point's are measured (the worst of four kinds of series with nothing in them, at 12, 24, 36 and 48 periods, 2,000
  * series a cell: 2.0 % at 1.20, 1.5 % at 1.25, 0.5 % at 1.50 and 0.30 % at 1.55 to 1.60, so 1.25 and 1.60); a link's are the normal curve's. A gap's depend on the degrees of freedom (`gapFoundFrom`). */
 export const CHANGE_POINT_FOUND_FROM = { fairly: 1.25, quite: 1.6 } as const;
+/** A link's cut points: the normal curve's points above, over its 97.5 % point that is the bar of one look. */
 export const LINK_FOUND_FROM = { fairly: Z_FAIRLY / BAR_Z, quite: Z_QUITE / BAR_Z } as const;
 
-/** A gap's cut points for `df` degrees of freedom: the ratios of Student's t points that leave 1 % and 0.2 % in the two tails to the 97.5 % point that is its bar. */
+/** A gap's cut points for `df` degrees of freedom: the ratios of Student's t points that leave 1 % and 0.2 % in each tail to the 97.5 % point that is its bar. */
 export function gapFoundFrom(df: number): { fairly: number; quite: number } {
   const bar = tQuantile(0.975, df);
   const [fairly, quite] = [tQuantile(0.99, df) / bar, tQuantile(0.998, df) / bar];
