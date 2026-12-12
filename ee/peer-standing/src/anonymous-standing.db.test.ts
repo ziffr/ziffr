@@ -210,6 +210,13 @@ describe("differencing and probing", () => {
     expect(second.band).toBeNull();
   });
 
+  it("shows nothing, and does not work it out again, when what was kept is not of the current shape", async () => {
+    const s = await published(7);
+    await must(db().from("peer_standing_views").update({ shown: { period: PERIOD, count: 7 } } as never).eq("id", s.viewId));
+    expect(await readAnonymousStanding(s.company.actor, s.viewId)).toEqual(NOT_AVAILABLE);
+    expect(await readAnonymousStanding(s.owner, s.viewId)).toEqual(NOT_AVAILABLE);
+  });
+
   it("lets only one of two publishes at once through when one is left of the day's three", async () => {
     const s = await setup(6);
     await on(s.companies);

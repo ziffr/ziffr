@@ -179,7 +179,7 @@ export async function withdrawView(actor: Actor, viewId: unknown): Promise<{ cha
 export type Shown = { period: string; set: string; /** The company's own value and its band when the view was first read: the band is never worked out again from a later value. */ own: number; band: string; count: number; middle: number; q1: number; q3: number };
 
 /** A live view, loaded for one reader: ids included, so it never leaves ee/peer-standing. */
-export type LoadedView = { id: string; shown: Shown | null; fund: string; company: string; companyMetric: number; peers: number[]; minPeers: number; on: string | null; audience: "company" | "fund"; /** A current Owner of the fund, in whose context the peers are read. */ fundActor: Actor };
+export type LoadedView = { id: string; /** Null while nothing was kept; "unreadable" when something is stored that is not of the current shape (never recomputed over). */ shown: Shown | "unreadable" | null; fund: string; company: string; companyMetric: number; peers: number[]; minPeers: number; on: string | null; audience: "company" | "fund"; /** A current Owner of the fund, in whose context the peers are read. */ fundActor: Actor };
 
 /** The Owner of a fund now, preferring the person who published; null when it has none. */
 async function ownerOf(fundId: string, prefer: string | null): Promise<string | null> {
@@ -211,18 +211,18 @@ export async function loadView(actor: Actor, viewId: unknown): Promise<LoadedVie
   }
   const owner = audience === "fund" ? actor.personId : await ownerOf(fund.id as string, v.created_by as string | null);
   if (owner === null) return null;
-  return { id: viewId.toLowerCase(), shown: isShown(v.shown) ? v.shown : null, fund: fund.id as string, company: company.id as string, companyMetric: v.company_metric_id as number, peers, minPeers: v.min_peers as number, on: (v.period_on as string | null) ?? null, audience, fundActor: { personId: owner, workspaceId: fund.id as string, role: "owner" } };
+  return { id: viewId.toLowerCase(), shown: v.shown === null || v.shown === undefined ? null : isShown(v.shown) ? v.shown : "unreadable", fund: fund.id as string, company: company.id as string, companyMetric: v.company_metric_id as number, peers, minPeers: v.min_peers as number, on: (v.period_on as string | null) ?? null, audience, fundActor: { personId: owner, workspaceId: fund.id as string, role: "owner" } };
 }
 
 const isShown = (x: unknown): x is Shown => typeof x === "object" && x !== null && typeof (x as Shown).period === "string" && typeof (x as Shown).set === "string" && typeof (x as Shown).band === "string" && ["own", "count", "middle", "q1", "q3"].every((k) => Number.isFinite((x as Record<string, unknown>)[k]));
 
-/** Keeps what a view shows, once: the first writer wins and everyone reads the stored copy. */
-export async function freezeShown(view: LoadedView, shown: Shown): Promise<Shown> {
-  if (view.shown !== null) return view.shown;
+/** Keeps what a view shows, once, and answers what is kept: null when what is kept cannot be read (fail closed, never the fresh copy). */
+export async function freezeShown(view: LoadedView, shown: Shown): Promise<Shown | null> {
+  if (view.shown !== null) return view.shown === "unreadable" ? null : view.shown;
   await db().from("peer_standing_views").update({ shown } as never).eq("id", view.id).is("shown", null);
   const { data, error } = await db().from("peer_standing_views").select("shown").eq("id", view.id).maybeSingle();
   if (error) throw new Error(READ_FAILED);
-  return isShown(data?.shown) ? data.shown : shown;
+  return isShown(data?.shown) ? data.shown : null;
 }
 
 /** How the peers' numbers are written, and what the Metrics are. Shared by all of them (a view with peers that differ is not shown). */

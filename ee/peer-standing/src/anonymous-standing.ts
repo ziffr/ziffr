@@ -46,6 +46,7 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
     if (e instanceof PeerStandingLimit) return unavailable();
     throw e;
   }
+  if (view.shown === "unreadable") return unavailable();
   const read = await readViewValues(view, view.shown?.period);
   if (read.kind === "too_few") return unavailable(view.audience === "fund" ? TOO_FEW_WORDS : undefined);
   if (read.kind === "none") return unavailable();
@@ -53,7 +54,7 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
   // went, nothing is shown until the fund publishes again, so two reads can never be subtracted to give one company's part.
   const d = read.measure.decimals;
   const set = createHash("sha256").update(read.sources.join(",")).digest("hex");
-  let shown = view.shown;
+  let shown: Shown | null = view.shown;
   if (shown === null) {
     // The Method's own arithmetic over anonymous inputs: the ids and names are placeholders that never leave this function.
     const standing = peerStandingOf(read.values.map((value, i) => ({ id: `p${i}`, name: `p${i}`, value, unit: read.measure.unit, format: read.measure.format, polarity: read.measure.polarity, period: read.period })));
@@ -61,7 +62,7 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
     const edges = { middle: roundedForShow(standing.middle, d), q1: roundedForShow(standing.quartiles.q1, d), q3: roundedForShow(standing.quartiles.q3, d) };
     shown = await freezeShown(view, { period: read.period, set, own: read.own, band: bandOf(read.own, edges, read.measure.polarity), count: standing.counted, ...edges });
   }
-  if (shown.set !== set) return unavailable(view.audience === "fund" ? CHANGED_WORDS : undefined);
+  if (shown === null || shown.set !== set) return unavailable(view.audience === "fund" ? CHANGED_WORDS : undefined);
   // Below 7 companies a middle would be one company's own number (or the mean of two): only the band is shown.
   const figures = shown.count >= MIDDLE_FROM;
   return {
