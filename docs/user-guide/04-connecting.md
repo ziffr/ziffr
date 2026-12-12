@@ -87,6 +87,29 @@ A **Connector** links Ziffr to an outside service people already use. Through it
 - **Microsoft Teams** is offered only where whoever runs this Ziffr set up a Teams bot, and an Owner or Admin connects it to a Workspace once ([Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 - **WhatsApp** is a preview, offered only where whoever runs this Ziffr switched it on. An Owner or Admin connects the Workspace's own Meta account ([WhatsApp](16-workspace-settings.md#whatsapp)); where your Organisation has several Workspaces, an Organisation Admin connects one app and one number for all of them and the Owner or Admin of each Workspace switches it on. People link their own WhatsApp; if you are in several Workspaces, reply "workspace" to see them and "switch 2" to change where your numbers go. Meta charges your WhatsApp Business account; Ziffr adds nothing. Steps at Meta: the [WhatsApp guide](../guides/whatsapp.md). Without a connection WhatsApp only fills the Outbox.
 
+### Chat apps when you are in several Workspaces
+
+One chat app connection serves all your Workspaces. Who sets it up: an Organisation Admin connects Slack, and WhatsApp's Meta app and number, once for the Organisation; the Owner or Admin of each Workspace then switches it on for that Workspace ("Use Slack in this Workspace", "Use WhatsApp in this Workspace"). Telegram and Teams are switched on in each Workspace.
+
+To say which Workspace a number goes to, use the same word in every app:
+
+| App | What you send | What happens |
+| --- | --- | --- |
+| **Slack** | `/workspace` in your direct message with Ziffr | Shows your **Current Workspace** and lists the others; `/workspace 2` or `/workspace` and a name switches it. |
+| **Telegram** | `/workspace` | The same. |
+| **Microsoft Teams** | `/workspace` or `workspace` | The same. |
+| **WhatsApp** | `workspace`, then `switch 2` | Lists your Workspaces; `switch 2` changes the Current Workspace. |
+
+The rules are the same everywhere:
+
+- A number you send without being asked goes to your Current Workspace, and the answer names it.
+- If you are in several Workspaces and have not chosen one, Ziffr refuses the number, records nothing, and tells you to send `workspace` (or `/workspace`) to choose. Send the number again afterwards.
+- A reply to a message from Ziffr always goes to the Workspace that sent the question, whatever your Current Workspace is.
+- A Combined Prompt names its Workspace in its first line when you belong to more than one.
+- Only Workspaces you belong to, and that use the app, are ever named.
+- Slack added before `/workspace` existed must be added to Slack again once, by an Owner or Admin (an Organisation Admin on Ziffr Cloud), so the command appears; the Slack panel says so.
+- WhatsApp messages sent more than 24 hours after you last wrote name the Workspace when you are in several. They use new message templates that Meta must approve first; until then those messages wait in the Outbox.
+
 Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 
 Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent. Find it under [Connectors → Going out → Messages to people](app:/connectors/going-out/messages). It shows the newest 20 and a **Show older** button for the rest.

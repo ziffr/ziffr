@@ -6,7 +6,7 @@
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { CALCULATION_STOPPED_NOTICE } from "./calculated-words";
+import { CALCULATION_ERASED_NOTICE, CALCULATION_ERASED_WORDS, CALCULATION_STOPPED_NOTICE, CALCULATION_STOPPED_WORDS } from "./calculated-words";
 import { recordAudit } from "./audit-log";
 import { offeredInputIds } from "./formula";
 import { isOrdinaryWorkspace, workspaceRows } from "./offered-metrics";
@@ -33,11 +33,20 @@ export async function calculationStoppedAt(workspaceId: string, metricId: number
   return (data?.calculation_stopped_at as string | null | undefined) ?? null;
 }
 
+/** The words a stopped calculated Metric shows its readers (erased person's numbers, or the plain "Source withdrawn"); null for a live one. Names no
+ * Workspace and no person. */
+export async function calculationStopWords(workspaceId: string, metricId: number): Promise<string | null> {
+  const { data, error } = await db().from("metrics").select("calculation_stopped_at, calculation_stopped_why").eq("id", metricId).eq("workspace_id", workspaceId).eq("uses_offered_inputs", true).maybeSingle();
+  if (error) throw new Error("This could not be read.");
+  if (!data?.calculation_stopped_at) return null;
+  return data.calculation_stopped_why === "erased" ? CALCULATION_ERASED_WORDS : CALCULATION_STOPPED_WORDS;
+}
+
 /** Tells the Metric Owner of each newly stopped calculated Metric, once. The claim comes first (the update only touches a Metric not yet
  * told), so a second run or a second job never tells again; a failed delivery is not repeated (fail closed, nothing goes to anyone else). The
  * notice goes to the Owner as a member only, by the usual notice path inside the target; it names no Workspace. Answers how many it told. */
 export async function tellStoppedCalculations(limit = 200): Promise<number> {
-  const stopped = await db().from("metrics").select("id, slug, workspace_id, owner_id").eq("uses_offered_inputs", true).not("calculation_stopped_at", "is", null).is("calculation_stop_told_at", null).order("calculation_stopped_at").limit(limit);
+  const stopped = await db().from("metrics").select("id, slug, workspace_id, owner_id, calculation_stopped_why").eq("uses_offered_inputs", true).not("calculation_stopped_at", "is", null).is("calculation_stop_told_at", null).order("calculation_stopped_at").limit(limit);
   if (stopped.error) throw new Error("Stopped calculations could not be listed.");
   let told = 0;
   for (const m of stopped.data ?? []) {
@@ -46,10 +55,10 @@ export async function tellStoppedCalculations(limit = 200): Promise<number> {
       if (claim.error || !(claim.data ?? []).length) continue;
       // The target's log (spec 0104 decision 8): that it stopped and the plain reason, never which Offer, Workspace or value. Written whoever
       // the Owner is now: the stop happened either way.
-      await recordAudit(m.workspace_id as string, null, { kind: "offer.calculation_stopped", object: { type: "metric", id: m.id as number }, details: { reason: "Source withdrawn" } });
+      await recordAudit(m.workspace_id as string, null, { kind: "offer.calculation_stopped", object: { type: "metric", id: m.id as number }, details: { reason: m.calculation_stopped_why === "erased" ? "Source person erased" : "Source withdrawn" } });
       const member = await db().from("memberships").select("role").eq("workspace_id", m.workspace_id as string).eq("user_id", m.owner_id as string).maybeSingle();
       if (member.error || !member.data || member.data.role === "guest") continue;
-      await deliverNotice(m.workspace_id as string, { recipientId: m.owner_id as string, senderId: null, subject: "A calculated Metric stopped", text: CALCULATION_STOPPED_NOTICE, link: `/metrics/${String(m.slug)}`, quiet: true });
+      await deliverNotice(m.workspace_id as string, { recipientId: m.owner_id as string, senderId: null, subject: "A calculated Metric stopped", text: m.calculation_stopped_why === "erased" ? CALCULATION_ERASED_NOTICE : CALCULATION_STOPPED_NOTICE, link: `/metrics/${String(m.slug)}`, quiet: true });
       told++;
     } catch (e) {
       console.error("A stopped calculation could not be told:", e instanceof Error ? e.message : e);

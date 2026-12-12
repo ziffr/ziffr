@@ -4,7 +4,9 @@
 // never typed here, and where no table or function exists the caller gives none and the line says "More months will help." without a number.
 import type { Span } from "../periods";
 import type { Judgement, Sureness } from "./judging";
-import { say, type SayContext } from "./wording";
+import { DEFAULT_NUMBER_STYLE } from "../number-style";
+import type { Takeaway } from "./takeaway";
+import { say, type Language, type SayContext } from "./wording";
 
 /** What a result is about: a change over time, or a link between Metrics. The phrase of "found" differs; the other two states read the same. */
 export type JudgementFamily = "change" | "link";
@@ -34,4 +36,39 @@ export function helpLine(more: number | null, span: Span, ctx: SayContext): stri
   if (more === null) return say("help-plain", { span }, ctx);
   if (!(more <= HELP_CAP)) return say("help-cap", { span }, ctx);
   return say("help-more", { span, more: Math.max(1, Math.ceil(more)) }, ctx);
+}
+
+/** A Takeaway's state and sureness in words, for every screen and text that shows them (spec 0109 ticket 5; spec 0041 rule 10). */
+export type JudgementWords = {
+  /** "Yes, something changed". */
+  state: string;
+  /** "Fairly sure". */
+  sure: string;
+  /** "●●○": decoration beside the words; the words carry the meaning. */
+  dots: string;
+  /** What a screen reader says for the dots: "Fairly sure, two of three". */
+  aria: string;
+  /** The plain-text form for an email, a deck and the API: the row, dots as characters. */
+  plain: string;
+  sureness: Sureness;
+  /** The short parts of the "How sure are we?" sheet, in order. */
+  sheet: { title: string; lines: string[] };
+};
+
+/** The words of a Takeaway's state and sureness, or null where it makes no claim (a refusal, a forecast, a what-if). Link results carry a strength word and read "they move together". */
+export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strength">, language: Language = "en"): JudgementWords | null {
+  if (t.state == null || t.sureness == null) return null;
+  const ctx: SayContext = { style: DEFAULT_NUMBER_STYLE, language };
+  const j: Judgement = { state: t.state, sureness: t.sureness };
+  const plain = stateRow(j, t.strength ? "link" : "change", ctx);
+  const [state] = plain.split(" \u00b7 ");
+  return {
+    state,
+    sure: say(`sure-${t.sureness}`, {}, ctx),
+    dots: surenessDots(t.sureness),
+    aria: say(`sure-aria-${t.sureness}`, {}, ctx),
+    plain,
+    sureness: t.sureness,
+    sheet: { title: say("how-sure-title", {}, ctx), lines: [say(`how-sure-${t.state}`, {}, ctx), say(`how-sure-step-${t.sureness}`, {}, ctx), say("how-sure-careful", {}, ctx)] },
+  };
 }

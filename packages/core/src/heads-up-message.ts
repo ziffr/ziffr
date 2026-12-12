@@ -3,6 +3,7 @@
 // about (which the person it goes to may see), so what it holds cannot depend on any other Metric. The same sentence is on the
 // Analyze page, in the API and here: nothing is worded twice.
 import type { HeadsUp } from "./methods/heads-up";
+import { judgementWords } from "./takeaways/judging-words";
 
 /** How many Heads-ups reach a person by message in a week at most. */
 export const WEEKLY_CAP = 3;
@@ -19,6 +20,6 @@ export function headsUpMessage(h: Pick<HeadsUp, "takeaway">, names: readonly str
   const subject = `Heads-up: ${names.join(" and ")}`;
   return {
     subject: [...subject].length > SUBJECT_MAX ? `${[...subject].slice(0, SUBJECT_MAX - 1).join("")}…` : subject,
-    text: [t.sentence, basis, t.footer, `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Emails in your settings.`].filter(Boolean).join("\n"),
+    text: [judgementWords(t)?.plain, t.sentence, basis, t.footer, `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Emails in your settings.`].filter(Boolean).join("\n"),
   };
 }

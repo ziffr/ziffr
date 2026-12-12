@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Actor } from "./actor";
 import { db } from "./db";
 import { recomputeCalculatedMetric } from "./calculated-values";
-import { tellStoppedCalculations } from "./calculated-stop";
+import { calculatedMetricsByOffer, markCalculationStopped, tellStoppedCalculations } from "./calculated-stop";
 import { auditLog } from "./audit-log";
 import { share } from "./sharing";
 import { createDerivedMetric } from "./derived-metrics";
@@ -81,5 +81,31 @@ describe("both logs, counts and ids only", () => {
     expect(stopped[0].details).toMatchObject({ count: 1 });
     const theirs = JSON.stringify((await auditLog(s.srcActor, {})).events);
     expect(theirs).not.toMatch(/Doubled/);
+  });
+});
+
+describe("the counts and the log keep to what happened (review lows of the Offer list ticket)", () => {
+  it("the stopped count leaves out earlier stops, and a Metric of another Workspace is not counted", async () => {
+    const s = await setup();
+    const offer = { id: s.offerRow.id, metricId: s.metric.id, targetId: s.targetId };
+    expect(await markCalculationStopped(s.made.id)).toBe(true);
+    // Stopped now: counted when the change began a minute ago, not when it begins later (an earlier stop is someone else's).
+    expect((await calculatedMetricsByOffer([offer], { since: Date.now() - 60_000 })).get(offer.id)).toBe(1);
+    expect((await calculatedMetricsByOffer([offer], { since: Date.now() + 60_000 })).get(offer.id)).toBe(0);
+    // The Offer's target is a different Workspace than the Metric's: nothing counts.
+    expect((await calculatedMetricsByOffer([{ ...offer, targetId: randomUUID() }], { since: Date.now() - 60_000 })).get(offer.id)).toBe(0);
+    expect((await calculatedMetricsByOffer([{ ...offer, targetId: randomUUID() }])).get(offer.id)).toBe(0);
+  });
+
+  it("the stop is logged in the target even when the Metric's Owner is no longer a member", async () => {
+    const s = await setup();
+    const other = await must(db().from("profiles").insert({ id: `t-${randomUUID()}`, name: "other owner", role: "", color: "#000" }).select("id").single()) as { id: string };
+    cleanups.push(async () => { await db().from("profiles").delete().eq("id", other.id); });
+    await must(db().from("memberships").insert({ workspace_id: s.targetId, user_id: other.id, role: "owner" }));
+    await must(db().from("memberships").delete().eq("workspace_id", s.targetId).eq("user_id", s.member.personId));
+    await withdrawOffer(s.srcActor, s.offerRow.id);
+    await tellStoppedCalculations();
+    const actor = { personId: other.id, workspaceId: s.targetId, role: "owner" } as Actor;
+    expect(await kinds(actor, "offer.calculation_stopped")).toHaveLength(1);
   });
 });
