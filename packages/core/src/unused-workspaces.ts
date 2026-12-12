@@ -126,10 +126,15 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
     db().from("contacts").select("person_id").eq("workspace_id", workspaceId),
     db().from("feeds").select("person_id").eq("workspace_id", workspaceId),
   ]);
+  // A hosted Organisation's WhatsApp held here moves to another Workspace of it, or ends once this one is really gone.
+  // Loaded here, not at the top: audit-log imports this file, and the WhatsApp connection's code reaches back to audit-log and the Action events, a cycle that left the real webhook queue in place of a test's stand-in.
+  const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
+  const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId);
   const { data: gone, error } = await decide();
   forgetWorkspaceKey(workspaceId);
   if (error) throw new Error("The Workspace could not be deleted.");
   if (gone !== true) return false;
+  await endOrganisationWhatsAppAfter(whatsAppHeld);
   // Contacts and Feeds are person rows made for this Workspace alone, never with a sign-in.
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {

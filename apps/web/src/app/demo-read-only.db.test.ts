@@ -224,6 +224,7 @@ const CASES: Record<string, Case> = {
   "connector-actions:connectWhatsApp": { blocked: () => [] },
   "connector-actions:disconnectWhatsApp": { blocked: () => [] },
   "connector-actions:setWhatsAppCap": { blocked: () => [] },
+  "connector-actions:setWhatsAppHere": { blocked: () => [] },
   "connector-actions:setWhatsAppMarketingAllowed": { blocked: () => [true] },
   "connector-actions:whatsappTemplatesSubmitAgain": { blocked: () => [] },
   "connector-actions:slackLinkCode": { nothing: "Slack is not connected in the demo", blocked: () => [] },

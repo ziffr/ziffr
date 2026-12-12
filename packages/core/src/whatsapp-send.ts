@@ -7,6 +7,7 @@
 // and the Owners and Admins are told once a month. WhatsApp is never a fallback for another Connector that failed, and it
 // never goes out in the demo, in a Practice Workspace, where it is off, or to someone not linked.
 import type { Actor } from "./actor";
+import { whatsAppHolderOf } from "./whatsapp-organisation";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
 import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
@@ -43,8 +44,7 @@ export async function whatsAppSends(workspaceId: string): Promise<boolean> {
   if (!whatsAppPreviewOn() || workspaceId === DEMO_WORKSPACE_ID) return false;
   // An ended (or closed) trial sends nothing, as for Telegram, Slack and Teams.
   if (await trialEnded(workspaceId)) return false;
-  const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle();
-  return Boolean(data);
+  return Boolean(await whatsAppHolderOf(workspaceId));
 }
 
 /** Whether WhatsApp may be offered as a way for Prompts: for the team's default when the Workspace really sends by it, for
@@ -77,7 +77,7 @@ type Connection = { phoneNumberId: string; token: string; cap: number; status: s
 async function connectionOf(workspaceId: string): Promise<Connection | null> {
   const creds = await whatsAppCredentials(workspaceId).catch(() => null);
   if (!creds) return null;
-  const { data } = await db().from("whatsapp_connections").select("monthly_cap, status, last_error, last_checked_at").eq("workspace_id", workspaceId).maybeSingle();
+  const { data } = await db().from("whatsapp_connections").select("monthly_cap, status, last_error, last_checked_at").eq("workspace_id", creds.holderId ?? workspaceId).maybeSingle();
   if (!data) return null;
   return { phoneNumberId: creds.phoneNumberId, token: creds.token, cap: Number(data.monthly_cap), status: String(data.status), lastError: data.last_error ? String(data.last_error) : null, checkedAt: data.last_checked_at ? Date.parse(data.last_checked_at) : null };
 }
@@ -91,14 +91,15 @@ const leftAlone = (c: Connection): boolean => c.status === "needs_attention" && 
 async function noteTrouble(workspaceId: string, t: WhatsAppTrouble): Promise<void> {
   const patch: Record<string, unknown> = { last_send_error: t.plain.slice(0, 400) };
   if (t.kind === "payment" || t.kind === "token") Object.assign(patch, { status: "needs_attention", last_error: t.plain.slice(0, 400), last_checked_at: new Date().toISOString() });
-  await db().from("whatsapp_connections").update(patch).eq("workspace_id", workspaceId);
+  await db().from("whatsapp_connections").update(patch).eq("workspace_id", (await whatsAppHolderOf(workspaceId)) ?? workspaceId);
 }
 
 /** Writes that a message went through: the time, no open complaint, and a connection Meta had refused is fine again. */
 async function noteSent(workspaceId: string): Promise<void> {
   const now = new Date().toISOString();
-  await db().from("whatsapp_connections").update({ last_sent_at: now, last_send_error: null }).eq("workspace_id", workspaceId);
-  await db().from("whatsapp_connections").update({ status: "connected", last_error: null, last_checked_at: now }).eq("workspace_id", workspaceId).eq("status", "needs_attention");
+  const holder = (await whatsAppHolderOf(workspaceId)) ?? workspaceId;
+  await db().from("whatsapp_connections").update({ last_sent_at: now, last_send_error: null }).eq("workspace_id", holder);
+  await db().from("whatsapp_connections").update({ status: "connected", last_error: null, last_checked_at: now }).eq("workspace_id", holder).eq("status", "needs_attention");
 }
 
 /** Tells the Owners and Admins, once a calendar month, that messages wait because the monthly cap is reached. */

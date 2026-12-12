@@ -6,8 +6,7 @@
 // person is a member of and that use the app; a number or name that fits none of them gets one answer, whatever the
 // reason, so nothing says whether a Workspace exists. The text after the command never decides who the person is.
 import type { Actor } from "./actor";
-import { chatWorkspacesOf, currentChatWorkspace, switchChatWorkspace, type ChatPlace, type ChatWorkspace } from "./chat-current-workspace";
-import { db } from "./db";
+import { chatWorkspacesOf, currentChatWorkspace, storedChoice, switchChatWorkspace, type ChatPlace, type ChatWorkspace } from "./chat-current-workspace";
 
 /** What became of a command, for logs and tests. */
 export type ChatWorkspaceOutcome = "listed" | "switched" | "refused" | "ambiguous";
@@ -50,8 +49,8 @@ export async function chatWorkspaceAnswer(actor: Actor, place: ChatPlace, argume
 export async function chosenChatWorkspace(actor: Actor, place: ChatPlace): Promise<ChatWorkspace | null> {
   const list = await chatWorkspacesOf(actor, place);
   if (list.length < 2) return null;
-  const { data } = await db().from("chat_current_workspaces").select("current_workspace_id").eq("person_id", actor.personId).eq("app", place.app).eq("team_key", "").maybeSingle();
-  return list.find((w) => w.id === data?.current_workspace_id) ?? null;
+  const stored = await storedChoice(actor.personId, { app: place.app, teamKey: place.teamKey ?? "" });
+  return list.find((w) => w.id === stored) ?? null;
 }
 
 /** The refusal of an unasked value from an account that could send in several Workspaces and has chosen none. */
