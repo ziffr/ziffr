@@ -1,8 +1,8 @@
 # Home Assistant: your home's energy in Ziffr
 
-Home Assistant can send your home's energy to Ziffr once a day: what your panels made, what you took from the grid and gave back, what the house and the car used, and the battery's charge. It does this with a **REST command** and a **daily automation**, through a [Feed](feeds.md). Ziffr never calls your Home Assistant and never holds its password.
+Home Assistant can send your home's energy to Ziffr once a day: what your panels made, what you took from the grid and gave back, what the house and the car used, and the battery's charge. It does this with a REST command and a daily automation, through a [Feed](feeds.md). Ziffr never calls your Home Assistant and never holds its password.
 
-The **Home energy starter kit** names the ten Metrics this guide fills. It is made for Home Assistant, and it is still a draft: it is not on the Marketplace yet. You can make the same Metrics by hand, as the table below shows.
+The Home energy starter kit names the ten Metrics this guide fills. It is made for Home Assistant, and it is still a draft: it is not on the Marketplace yet. You can make the same Metrics by hand, as the table below shows.
 
 ## What leaves your home
 
@@ -93,7 +93,7 @@ If you have no battery or no car, leave out its line in both files. The shares t
 
 ## Check that it works
 
-Run the automation once by hand (**Settings → Automations**, the three dots, **Run actions**). Then:
+Run the automation once by hand (**Settings → Automations**, the three dots, Run actions). Then:
 
 - **Connectors → Coming in → Feeds** shows the call and how many values were recorded or refused.
 - Each Metric shows today's value under the Feed's name.
