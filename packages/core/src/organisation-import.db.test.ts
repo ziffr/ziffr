@@ -55,11 +55,21 @@ async function archive(email: string, orgName: string, offer = true) {
   ], orgName, (m) => { (m.workspaces as { name: string }[]).forEach((w, i) => { w.name = ["North", "South"][i]; }); }));
   return p;
 }
-async function importer() {
+/** A person with an address; by default one who owns no Workspace yet (so on a hosted Installation they have no Organisation to join). */
+async function importer(ownsAWorkspace = false) {
   const email = `owner-${randomUUID().slice(0, 8)}@example.test`;
-  const w = await workspace("Home");
+  let org: string | undefined;
+  if (ownsAWorkspace) {
+    org = (await db().from("organisations").insert({ name: `Mine ${randomUUID().slice(0, 8)}` }).select("id").single().throwOnError()).data!.id as string;
+    cleanups.push(async () => { await db().from("organisation_admins").delete().eq("organisation_id", org!); await db().from("organisations").delete().eq("id", org!); });
+  }
+  const w = await workspace("Home", org ? { organisation: org } : {});
   cleanups.push(w.cleanup);
-  return { person: await w.person("owner", { email }), email };
+  await w.person("owner");
+  const person = await w.person(ownsAWorkspace ? "owner" : "member", { email });
+  // Only an Organisation Admin keeps new Workspaces in the Organisation (spec 0086).
+  if (org) await db().from("organisation_admins").insert({ organisation_id: org, person_id: person }).throwOnError();
+  return { person, email };
 }
 const count = async (table: string) => (await db().from(table).select("*", { count: "exact", head: true })).count;
 const orgsNamed = async (name: string) => (await db().from("organisations").select("id").eq("name", name)).data ?? [];
@@ -133,5 +143,15 @@ describe("an Organisation import", () => {
     await expect(importOrganisation({ personId: person }, await archive(email, org), "0".repeat(64))).rejects.toThrow(/confirm/);
     expect(await orgsNamed(org)).toEqual([]);
     expect(await count("workspaces")).toBe(before);
+  });
+
+  it("refuses a person who administers an Organisation on a hosted Installation (new Workspaces stay there), in the dry run and at confirm, and writes nothing", async () => {
+    const { person, email } = await importer(true);
+    const org = `Org ${randomUUID().slice(0, 8)}`;
+    track(org);
+    const before = { w: await count("workspaces"), o: await count("organisations") };
+    await expect(previewOrganisationImport({ personId: person }, await archive(email, org))).rejects.toThrow(/already administer/);
+    await expect(importOrganisation({ personId: person }, await archive(email, org), "0".repeat(64))).rejects.toThrow(/already administer/);
+    expect({ w: await count("workspaces"), o: await count("organisations") }).toEqual(before);
   });
 });

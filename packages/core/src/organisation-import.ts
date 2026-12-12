@@ -120,6 +120,9 @@ async function checkArchive(personId: string, read: ReadArchive): Promise<{ repo
   const { manifest, files } = read;
   const hosted = await installationIsHosted();
   const organisation = hosted ? "new" : "installation";
+  // A new Organisation is only for a person who has none to join: one who administers an Organisation here keeps new Workspaces in it,
+  // as when they start one themselves, so an import never goes round the Workspace and trial allowances with a second Organisation.
+  if (hosted && (await organisationOfNewWorkspace(personId))) throw new ImportProblem("You already administer an Organisation on this Ziffr, and its Workspaces stay in it: an Organisation import would make a second one. Nothing was imported.");
   const reports: ImportReport[] = [];
   const named: { label: string; name: string; offers: Awaited<ReturnType<typeof offersOfFile>>["made"] }[] = [];
   for (const [i, f] of files.entries()) {
