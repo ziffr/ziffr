@@ -32,11 +32,7 @@ const json = (res: import("node:http").ServerResponse, status: number, body: unk
 const read = (req: IncomingMessage) => new Promise<Buffer>((r) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); });
 
 beforeEach(async () => {
-<<<<<<< HEAD
-  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; evilReport = false; evilMistake = false; progress = []; dryRefusals = [];
-=======
-  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; loginAnswer = undefined; evilReport = false; evilMistake = false; progress = [];
->>>>>>> origin/main
+  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; loginAnswer = undefined; evilReport = false; evilMistake = false; progress = []; dryRefusals = [];
   server = createServer(async (req, res) => {
     const body = await read(req);
     seen.push({ method: req.method!, url: req.url!, auth: req.headers.authorization, body });
