@@ -78,6 +78,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `makeMadeDeckFromSnapshot` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
+- `copyMadeDeck` (deck-write.ts): part of filling a Practice Workspace, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `findPacks` (marketplace.ts): the Marketplace

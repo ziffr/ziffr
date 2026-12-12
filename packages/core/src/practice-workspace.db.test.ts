@@ -94,6 +94,15 @@ describe("making a Practice Workspace", () => {
     for (const t of ["dashboards", "decks", "workflows", "memberships"]) expect([t, counts[t]]).toEqual([t, demo[t]]);
     expect(counts.shares).toBeGreaterThan(0);
 
+    // The decks Ziffr makes describe the copy's own Metrics, as many per slide as the demo's, and none of the demo's.
+    // One deck after the SQL seed, one per role after a full seed; the copies are written in the demo's order.
+    const listed = async (ws: string) => ((await db().from("decks").select("document").eq("workspace_id", ws).eq("made", true).order("id").throwOnError()).data ?? []).map((d) => (d.document as { slides: { metrics: number[] }[] }).slides.map((s) => s.metrics));
+    const [theirs, ours] = [await listed(DEMO_WORKSPACE_ID), await listed(made)];
+    expect(theirs.length).toBeGreaterThan(0);
+    expect(ours.map((d) => d.map((m) => m.length))).toEqual(theirs.map((d) => d.map((m) => m.length)));
+    const own = new Set((await getMetrics(made)).map((m) => m.id));
+    expect(ours.flat(2).filter((id) => !own.has(id))).toEqual([]);
+
     // Annual progress works in the copy: from the start of the previous fiscal year, with targets to the end of this one.
     const today = await workspaceToday(made);
     const copied = await getMetrics(made);
