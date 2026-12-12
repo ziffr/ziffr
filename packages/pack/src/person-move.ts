@@ -16,7 +16,9 @@ export const PERSON_MOVE_PROTECTION_NONE = "none";
 /** What a file may hold, checked before it is read and again by the schema. */
 export const PERSON_MOVE_LIMITS = { fileBytes: 1_000_000, depth: 8, workspaces: 200, alerts: 500, webhooks: 50, drafts: 200 } as const;
 
+/** One Alert of the person, by Metric name, with the way it is delivered. */
 export type PersonMoveAlert = { metric: string; kind: "share_of_target" | "at_or_above" | "below" | "changed_more" | "missing_after_due"; level?: string; delivery: "usual" | "email" | "slack" | "teams" | "telegram"; includeUnapproved: boolean };
+/** One Workspace of the person: their role, delivery preferences, Alerts, personal Webhooks and Starter Kit Drafts. */
 export type PersonMoveWorkspace = {
   name: string;
   role: "owner" | "admin" | "member" | "guest";
@@ -28,7 +30,9 @@ export type PersonMoveWorkspace = {
   /** The names and versions of the person's Starter Kit Drafts; never their documents. */
   starterKitDrafts: { name: string; version?: string }[];
 };
+/** The first line of a file: its format, version and who made it, so it can be checked before it is read. */
 export type PersonMoveHeader = { kind: "header"; format: typeof PERSON_MOVE_FORMAT; ziffr: string; exportedAt: string; protection?: string; digest?: string };
+/** The second line of a file: what the person keeps, Workspace by Workspace, and what was left out. */
 export type PersonMoveBody = { kind: "person"; workspaces: PersonMoveWorkspace[]; /** Counts of what the file leaves out and why, for the report. */ leftOut: { what: string; count: number }[] };
 
 const name = (max: number): Schema => ({ ...appText(max), minLength: 1 });
