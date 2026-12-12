@@ -11,7 +11,7 @@ import { teardownShowcase } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
 import { createShowcase, ShowcaseNotFound, showcaseIdForRunner } from "./showcase-service";
 import { queueShowcaseJob, ShowcaseConflict, uploadShowcase } from "./showcase-upload";
-import { ShowcaseRefused } from "./showcase-switch";
+import { Refused } from "./actor";
 
 let fx: Awaited<ReturnType<typeof showcasePartners>>;
 const A = () => fx.A.admin;
@@ -50,7 +50,7 @@ describe("rollback, pin and hold", () => {
     await applyFile("One");
     await applyFile("Two");
     await applyFile("Three");
-    await expect(rollbackShowcase(A(), NAME, 3)).rejects.toBeInstanceOf(ShowcaseRefused);
+    await expect(rollbackShowcase(A(), NAME, 3)).rejects.toBeInstanceOf(Refused);
     await expect(rollbackShowcase(A(), NAME, 1, 1)).rejects.toBeInstanceOf(ShowcaseConflict);
     expect(await drain((await rollbackShowcase(A(), NAME, 1, 3)).id)).toBe("done");
     const all = await versions();
@@ -61,7 +61,7 @@ describe("rollback, pin and hold", () => {
   }, 400_000);
 
   it("pins at most three, holds, keeps a pushed file as held, and applies it on unpin", async () => {
-    await expect(pinShowcaseVersion(A(), NAME, 99)).rejects.toBeInstanceOf(ShowcaseRefused);
+    await expect(pinShowcaseVersion(A(), NAME, 99)).rejects.toThrow(/no such Version/);
     await pinShowcaseVersion(A(), NAME, 1);
     await pinShowcaseVersion(A(), NAME, 2);
     const three = await pinShowcaseVersion(A(), NAME, 3);
