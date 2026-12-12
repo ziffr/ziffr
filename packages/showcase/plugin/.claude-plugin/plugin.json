@@ -1,0 +1,7 @@
+{
+  "name": "ziffr-showcase",
+  "description": "Write and check a Ziffr Showcase File. One skill that always fetches its current text from the Showcase command.",
+  "author": { "name": "Ziffr" },
+  "homepage": "https://docs.ziffr.net",
+  "license": "MIT"
+}

@@ -1,0 +1,97 @@
+// `showcase skill print | install | version` (GLOSSARY: Showcase File): the skill that tells Claude how to write a Showcase File is not
+// installed in full but as a tiny stub that runs `skill print`; the current full text comes from the Showcase server when a Showcase Key
+// is at hand (the same ways as everywhere: key file or environment, never a prompt here) and otherwise from the copy packaged with this
+// command. The server's text is untrusted data: it is cut to a size, stripped of control characters and only printed, never run. A failed
+// fetch falls back to the packaged copy and says so on stderr.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { readKey, serverAddress, type RemoteDeps } from "./remote.js";
+import { SKILL_TEXT, SKILL_VERSION, STUB_TEXT } from "./skill.generated.js";
+import { STUB_MARK } from "./skill-text.js";
+
+/** The most the client accepts of the server's skill text. */
+const MAX_TEXT = 200_000;
+const VERSION = /^[0-9a-f]{10}$/;
+
+/** What a skill command gives back: lines for stdout, notes for stderr, an exit code. */
+export type SkillResult = { out: string[]; notes: string[]; code: number };
+
+/** Where the command found the text. */
+type Found = { version: string; text: string; from: "server" | "packaged"; note?: string };
+
+const USAGE = [
+  "Usage:",
+  "  showcase skill print                  the current text of the skill, from the server when a Showcase Key is set, else the packaged copy",
+  "  showcase skill install [--user]       write the stub skill to .claude/skills/showcase-file in this folder (--user: in your home folder); --force replaces any file there",
+  "  showcase skill version                the version of the text in use and where it comes from",
+  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER), --key-file <file> (or ZIFFR_SHOWCASE_KEY_FILE, ZIFFR_SHOWCASE_KEY), --offline (use the packaged copy only).",
+];
+
+const clean = (s: string) => s.replace(/\r\n/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+const packaged = (note?: string): Found => ({ version: SKILL_VERSION, text: SKILL_TEXT, from: "packaged", ...(note ? { note } : {}) });
+
+function takeFlag(args: string[], flag: string): string | undefined {
+  const i = args.indexOf(flag);
+  if (i < 0) return undefined;
+  const v = args[i + 1];
+  if (v === undefined || v.startsWith("--")) throw new Error(`${flag} needs a value.`);
+  args.splice(i, 2);
+  return v;
+}
+
+/** The text in use: from the server when a key is at hand, else (or when that fails, with a note) the packaged copy. */
+async function find(keyFile: string | undefined, server: string | undefined, offline: boolean, deps: RemoteDeps): Promise<Found> {
+  const haveKey = keyFile !== undefined || deps.env.ZIFFR_SHOWCASE_KEY_FILE !== undefined || deps.env.ZIFFR_SHOWCASE_KEY !== undefined;
+  if (offline || !haveKey) return packaged();
+  try {
+    const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
+    const key = await readKey(keyFile, { ...deps, promptKey: undefined });
+    const res = await deps.fetch(`${base}/api/showcase/v1/skill`, { method: "GET", headers: { authorization: `Bearer ${key}`, accept: "application/json" }, redirect: "error" });
+    if (!res.ok) return packaged(`The server answered ${res.status}; using the copy packaged with this command (version ${SKILL_VERSION}).`);
+    const raw = await res.text();
+    if (raw.length > MAX_TEXT + 1000) return packaged(`The server's answer was too large; using the copy packaged with this command (version ${SKILL_VERSION}).`);
+    const body = JSON.parse(raw) as { version?: unknown; text?: unknown };
+    if (typeof body.version !== "string" || !VERSION.test(body.version) || typeof body.text !== "string" || body.text.length === 0 || body.text.length > MAX_TEXT) {
+      return packaged(`The server's answer was not a skill text; using the copy packaged with this command (version ${SKILL_VERSION}).`);
+    }
+    return { version: body.version, text: clean(body.text), from: "server" };
+  } catch {
+    return packaged(`The server could not be asked; using the copy packaged with this command (version ${SKILL_VERSION}).`);
+  }
+}
+
+/** Runs a `skill` command; `argv` is what follows the word `skill`. */
+export async function runSkill(argv: string[], deps: RemoteDeps, cwd: string, home: string = homedir()): Promise<SkillResult> {
+  const args = [...argv];
+  try {
+    const keyFile = takeFlag(args, "--key-file");
+    const server = takeFlag(args, "--server");
+    const flag = (f: string) => (args.includes(f) ? (args.splice(args.indexOf(f), 1), true) : false);
+    const [offline, user, force] = [flag("--offline"), flag("--user"), flag("--force")];
+    const [cmd, ...extra] = args;
+    if (extra.length || args.some((a) => a.startsWith("--"))) return { out: USAGE, notes: [], code: 2 };
+    if (cmd === "print") {
+      const f = await find(keyFile, server, offline, deps);
+      return { out: [f.text.replace(/\n+$/, "")], notes: f.note ? [f.note] : [], code: 0 };
+    }
+    if (cmd === "version") {
+      const f = await find(keyFile, server, offline, deps);
+      const lines = [`Skill version ${f.version} (${f.from === "server" ? "from the server" : "packaged with this command"}).`];
+      if (f.from === "server" && f.version !== SKILL_VERSION) lines.push(`The copy packaged with this command is version ${SKILL_VERSION}.`);
+      return { out: lines, notes: f.note ? [f.note] : [], code: 0 };
+    }
+    if (cmd === "install") {
+      const file = join(user ? home : cwd, ".claude", "skills", "showcase-file", "SKILL.md");
+      if (existsSync(file) && !force && !readFileSync(file, "utf8").includes(STUB_MARK)) {
+        return { out: [`${file} already holds a skill that is not this stub. Nothing was written; run it again with --force to replace it.`], notes: [], code: 1 };
+      }
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, STUB_TEXT);
+      return { out: [`Wrote the stub skill to ${file}. It runs "showcase skill print", so it never needs installing again.`], notes: [], code: 0 };
+    }
+    return { out: USAGE, notes: [], code: 2 };
+  } catch (e) {
+    return { out: [e instanceof Error && e.message.endsWith("needs a value.") ? e.message : "The skill command did not work."], notes: [], code: 2 };
+  }
+}
