@@ -25,7 +25,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { sendingLimit } from "./sending-limit";
 import { assertMayOwnDefault, defaultLimitFrom } from "./workspace-limits";
 import { destroyWorkspaceKeys, ensureWorkspaceKey, workspaceCipher } from "./workspace-keys";
-import { readWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
+import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
 import { setAttainmentMethod } from "./workspace-settings";
@@ -348,7 +348,7 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
 }
 
 /** Reads a file from its path as records, within the sizes. The reader lets go of the file however reading ends. */
-const records = (path: string, limits: WorkspaceExportReaderLimits) => readWorkspaceExport(createReadStream(path), limits);
+const records = (path: string, limits: WorkspaceExportReaderLimits) => readVerifiedWorkspaceExport(() => createReadStream(path), limits);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Pass one: check everything, write nothing.
