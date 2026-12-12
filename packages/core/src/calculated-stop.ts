@@ -44,10 +44,11 @@ export async function tellStoppedCalculations(limit = 200): Promise<number> {
     try {
       const claim = await db().from("metrics").update({ calculation_stop_told_at: new Date().toISOString() }).eq("id", m.id as number).is("calculation_stop_told_at", null).select("id");
       if (claim.error || !(claim.data ?? []).length) continue;
+      // The target's log (spec 0104 decision 8): that it stopped and the plain reason, never which Offer, Workspace or value. Written whoever
+      // the Owner is now: the stop happened either way.
+      await recordAudit(m.workspace_id as string, null, { kind: "offer.calculation_stopped", object: { type: "metric", id: m.id as number }, details: { reason: "Source withdrawn" } });
       const member = await db().from("memberships").select("role").eq("workspace_id", m.workspace_id as string).eq("user_id", m.owner_id as string).maybeSingle();
       if (member.error || !member.data || member.data.role === "guest") continue;
-      // The target's log (spec 0104 decision 8): that it stopped and the plain reason, never which Offer, Workspace or value.
-      await recordAudit(m.workspace_id as string, null, { kind: "offer.calculation_stopped", object: { type: "metric", id: m.id as number }, details: { reason: "Source withdrawn" } });
       await deliverNotice(m.workspace_id as string, { recipientId: m.owner_id as string, senderId: null, subject: "A calculated Metric stopped", text: CALCULATION_STOPPED_NOTICE, link: `/metrics/${String(m.slug)}`, quiet: true });
       told++;
     } catch (e) {
@@ -91,21 +92,22 @@ export async function keptValuesByOffer(ended: readonly { id: string; endedAt: s
 
 /** For the source's Offer list and log (spec 0104 decisions 8 and 9): how many calculated Metrics of the target rest on each of these Offers, as numbers
  * only. `stopped` false counts those that still take values ("used in n calculated Metrics"), true those that were stopped ("n calculated Metrics
- * stopped"). A Metric counts once per Offer, and only when its formula still reads that Offer's Metric. No Metric is named. Fails closed. */
-export async function calculatedMetricsByOffer(offerIds: readonly { id: string; metricId: number }[], stopped = false): Promise<Map<string, number>> {
+ * stopped"). A Metric counts once per Offer, and only when it is in the Offer's target Workspace and its formula still reads that Offer's Metric. `stopped.since` (ms) limits the stopped ones to those stopped at or after that time, so earlier stops by other causes are not counted. No Metric is named. Fails closed. */
+export async function calculatedMetricsByOffer(offerIds: readonly { id: string; metricId: number; targetId: string }[], stopped: false | { since: number } = false): Promise<Map<string, number>> {
   const out = new Map<string, number>(offerIds.map((o) => [o.id, 0]));
   if (!offerIds.length) return out;
   // The ids are uuids read from our own table, never browser text.
-  let q = db().from("metrics").select("id, formula, offered_inputs").eq("uses_offered_inputs", true).or(offerIds.map((o) => `offered_inputs.cs.${JSON.stringify([{ offer: o.id }])}`).join(","));
-  q = stopped ? q.not("calculation_stopped_at", "is", null) : q.is("calculation_stopped_at", null);
+  let q = db().from("metrics").select("id, workspace_id, formula, offered_inputs, calculation_stopped_at").eq("uses_offered_inputs", true).or(offerIds.map((o) => `offered_inputs.cs.${JSON.stringify([{ offer: o.id }])}`).join(","));
+  q = stopped ? q.not("calculation_stopped_at", "is", null).gte("calculation_stopped_at", new Date(stopped.since).toISOString()) : q.is("calculation_stopped_at", null);
   const { data, error } = await q;
   if (error) throw new Error("This could not be read.");
   const metricOf = new Map(offerIds.map((o) => [o.id, o.metricId]));
+  const targetOf = new Map(offerIds.map((o) => [o.id, o.targetId]));
   for (const m of data ?? []) {
     const read = typeof m.formula === "string" ? offeredInputIds(m.formula) : [];
     const seen = new Set<string>();
     for (const e of (Array.isArray(m.offered_inputs) ? m.offered_inputs : []) as { metric?: number; offer?: string }[]) {
-      if (typeof e.offer !== "string" || seen.has(e.offer) || !metricOf.has(e.offer) || typeof e.metric !== "number" || e.metric !== metricOf.get(e.offer) || !read.includes(e.metric)) continue;
+      if (typeof e.offer !== "string" || seen.has(e.offer) || !metricOf.has(e.offer) || targetOf.get(e.offer) !== m.workspace_id || typeof e.metric !== "number" || e.metric !== metricOf.get(e.offer) || !read.includes(e.metric)) continue;
       seen.add(e.offer);
       out.set(e.offer, (out.get(e.offer) ?? 0) + 1);
     }
@@ -113,11 +115,11 @@ export async function calculatedMetricsByOffer(offerIds: readonly { id: string; 
   return out;
 }
 
-/** Writes "n calculated Metrics stopped" into the source's log after an Offer ended or its calculation switch went off (spec 0104 decision 8): the count
+/** Writes "n calculated Metrics stopped" into the source's log after an Offer ended or its calculation switch went off (`since`: when the caller began the change, less a little for clock skew) (spec 0104 decision 8): the count
  * only, never the Metrics' names or values. Nothing is written for none. Best effort, as every log entry. */
-export async function recordCalculationsStopped(sourceId: string, by: string | null, offer: { id: string; metricId: number; metricName: string; targetName: string }): Promise<void> {
+export async function recordCalculationsStopped(sourceId: string, by: string | null, offer: { id: string; metricId: number; metricName: string; targetName: string; targetId: string }, since: number): Promise<void> {
   try {
-    const n = (await calculatedMetricsByOffer([{ id: offer.id, metricId: offer.metricId }], true)).get(offer.id) ?? 0;
+    const n = (await calculatedMetricsByOffer([{ id: offer.id, metricId: offer.metricId, targetId: offer.targetId }], { since })).get(offer.id) ?? 0;
     if (n > 0) await recordAudit(sourceId, by, { kind: "offer.calculations_stopped", object: { type: "metric", id: offer.metricId, name: offer.metricName }, details: { offer: offer.id, to: offer.targetName, count: n } });
   } catch {
     console.error("Offers: the count of stopped calculations could not be written to the log");
