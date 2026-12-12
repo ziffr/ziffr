@@ -63,3 +63,9 @@ export function expectLiveRefusal(expected: number | null | undefined, live: num
   const is = live === null ? "no Version is live" : `Version ${live} is live`;
   return `You expected ${was}, but ${is}. Nothing was applied. Look at the Showcase as it is now, then run the apply again.`;
 }
+
+/** The sentence for an apply of a Showcase that is held (spec 0102 decision 22): which Version stands, and which one waits, if any. */
+export function heldRefusal(live: number | null, waiting: number | null): string {
+  const at = live === null ? "as it is" : `at Version ${live}`;
+  return `The Showcase is held ${at}; unhold to apply${waiting === null ? " a new file" : ` Version ${waiting}`}. Nothing was applied.`;
+}

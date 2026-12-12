@@ -739,8 +739,8 @@ const UsageDayShape = z.object({
   day: z.string().describe("The UTC day, YYYY-MM-DD."),
   ...Object.fromEntries(USAGE_FIGURES.map((k) => [k, z.number().int().nonnegative().optional().describe(
     USAGE_SPLIT_FIGURES.includes(k as (typeof USAGE_SPLIT_FIGURES)[number]) ? "A figure split by kind or Source; left out, and named in `withheld`, while fewer than 3 Workspaces are behind the totals." : "A count; a figure that counts a state is as of the end of the UTC day, one that counts events is the sum over the day.")])),
-  packs: z.array(z.object({ id: z.string(), installs: z.number().int().min(3) })).optional().describe("Marketplace Packs held by at least 3 Workspaces, with how many; an uploaded Pack is never named."),
-  withheld: z.array(z.string()).describe("The names of figures left out because too few Workspaces are behind them, or `packs`."),
+  packs: z.array(z.object({ id: z.string(), installs: z.number().int().min(3) })).optional().describe("Marketplace Starter Kits held by at least 3 Workspaces, with how many (the field keeps its name `packs`); an uploaded Starter Kit is never named."),
+  withheld: z.array(z.string()).describe("The names of figures left out because too few Workspaces are behind them, or `packs` (Starter Kits)."),
 });
 
 /** GET /installation/usage answers this: one object per day that has figures, oldest first. */
@@ -775,6 +775,7 @@ const FoundMetric = z.object({
   archived: z.boolean().describe("An Archived Metric: kept with its values, asked for nothing."),
   period: z.string().nullable().describe("The period's first day, YYYY-MM-DD, when the words named a period of this Metric; null for the Metric alone. Pass it as `from` and `to` to /metrics/{slug}/observations."),
   period_label: z.string().nullable().describe("The period's name, such as \"March 2026\"; null for the Metric alone."),
+  matched_by: z.enum(["tag", "other_name"]).optional().describe("Present when the words fit one of the Metric's Tags or Other Names and not its name."),
 });
 
 /** GET /api/v1/find answers this: Metric + period matches first, then Metrics, at most 14. */

@@ -36,10 +36,10 @@ const film = (video: string) => `https://www.youtube.com/watch?v=${video}`;
 /** The Tips in their fixed order. */
 export const TIPS: readonly Tip[] = [
   {
-    id: "pack", heading: "Start with a Pack", button: "Find a Pack", path: "/settings/packs",
-    text: "A Pack brings ready-made Metrics and dashboards for a job like yours. Add one, keep what fits and drop the rest.",
+    id: "pack", heading: "Start with a Starter Kit", button: "Find a Starter Kit", path: "/settings/packs",
+    text: "A Starter Kit brings ready-made Metrics and dashboards for a job like yours. Add one, keep what fits and drop the rest.",
     film: film("q7w8147Agsc"),
-    picture: picture("pack", "Use this pack is pressed on the Sales Pack. Ziffr then says Sales is set up, with a dashboard and slides to open."),
+    picture: picture("pack", "Use this Starter Kit is pressed on the Sales Starter Kit. Ziffr then says Sales is set up, with a dashboard and slides to open."),
   },
   {
     id: "reply", heading: "Just reply with the number", button: "See how you are asked", path: "/settings/deliveries",
@@ -78,11 +78,11 @@ export const TIPS: readonly Tip[] = [
     picture: picture("colleagues", "In Members and Groups, Invite is pressed. The invited colleague then shows in the list, with the invitation emailed."),
   },
   {
-    id: "report", heading: "Bring your report with you", button: "Import a Pack", path: "/settings/packs",
-    text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Pack with your Metrics, a dashboard and slides. Check the result before you rely on it.",
+    id: "report", heading: "Bring your report with you", button: "Import a Starter Kit", path: "/settings/packs",
+    text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Starter Kit with your Metrics, a dashboard and slides. Check the result before you rely on it.",
     more: { url: "https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/", label: "Read the instructions" },
     film: film("p9R7xDtNkoo"),
-    picture: picture("report", "A Pack file is chosen. Ziffr lists everything the Pack brings before anything is added."),
+    picture: picture("report", "A Starter Kit file is chosen. Ziffr lists everything the Starter Kit brings before anything is added."),
   },
   {
     id: "view-link", heading: "Share a dashboard without an account", button: "Open your dashboards", path: "/dashboards",

@@ -18,6 +18,8 @@ import { partnersAreHosted, ShowcaseNotFound, showcaseGate, type ShowcaseService
 
 /** The most the stored copies of one Partner's files may take together, compressed (decision 16). */
 export const SHOWCASE_VERSION_BUNDLE_QUOTA = 200_000_000;
+/** The most Versions of one Showcase that may be pinned at once (decision 16: the file of a pin is kept past the newest ten). */
+export const SHOWCASE_MAX_PINS = 3;
 const NAME = /^[a-z][a-z0-9-]{0,38}$/;
 
 /** Where a Version came from. A git source is only what the pipeline says or the CI system's token proves; short strings only. */

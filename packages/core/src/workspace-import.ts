@@ -25,7 +25,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { sendingLimit } from "./sending-limit";
 import { assertMayOwnDefault, defaultLimitFrom } from "./workspace-limits";
 import { destroyWorkspaceKeys, ensureWorkspaceKey, workspaceCipher } from "./workspace-keys";
-import { readWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
+import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
 import { setAttainmentMethod } from "./workspace-settings";
@@ -348,7 +348,7 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
 }
 
 /** Reads a file from its path as records, within the sizes. The reader lets go of the file however reading ends. */
-const records = (path: string, limits: WorkspaceExportReaderLimits) => readWorkspaceExport(createReadStream(path), limits);
+const records = (path: string, limits: WorkspaceExportReaderLimits) => readVerifiedWorkspaceExport(() => createReadStream(path), limits);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Pass one: check everything, write nothing.
@@ -622,7 +622,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }, noEffects);
     keys.set(r.key, made.slug);
     // A Derived Metric or Total carries none. The ends of a file are checked once more here (finite, in order), as the file check does.
-    if (!computed && (f.formula === undefined) && (r.allowedMin !== undefined || r.allowedMax !== undefined)) {
+    // A range the file puts on a Total (or a Derived Metric) is not kept either, and is counted so the Owner is told.
+    if (computed && (r.allowedMin !== undefined || r.allowedMax !== undefined)) bump("rangesLeftOut");
+    else if (!computed && (r.allowedMin !== undefined || r.allowedMax !== undefined)) {
       const clean = cleanAllowedRange(r.allowedMin ?? null, r.allowedMax ?? null);
       if (clean.range && hasRange(clean.range)) ranges.set(made.id, { range: clean.range, outside: 0 });
       else bump("rangesLeftOut");

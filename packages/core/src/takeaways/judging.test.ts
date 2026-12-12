@@ -19,29 +19,29 @@ const monthStart = (i: number) => new Date(Date.UTC(2024, i, 1)).toISOString().s
 const no = { caution: false };
 
 describe("judge", () => {
-  it("a found result is 'Not very sure' under 1.15 times its bar, 'Fairly sure' from there, 'Quite sure' from 1.5, and never 'Quite sure' with a caution", () => {
+  it("a found result is 'Not very sure' under 1.25 times its bar, 'Fairly sure' from there, 'Quite sure' from 1.6, and never 'Quite sure' with a caution", () => {
     const f = (ratio: number, caution = false) => judge({ claims: true, ratio, margin: 0, caution });
     expect(f(1.0)).toEqual({ state: "found", sureness: 1 });
-    expect(f(1.1499)).toEqual({ state: "found", sureness: 1 });
-    expect(f(1.15)).toEqual({ state: "found", sureness: 2 });
-    expect(f(1.4999)).toEqual({ state: "found", sureness: 2 });
-    expect(f(1.5)).toEqual({ state: "found", sureness: 3 });
-    expect(f(1.5, true)).toEqual({ state: "found", sureness: 2 });
-    expect(f(1.2, true)).toEqual({ state: "found", sureness: 2 });
+    expect(f(1.2499)).toEqual({ state: "found", sureness: 1 });
+    expect(f(1.25)).toEqual({ state: "found", sureness: 2 });
+    expect(f(1.5999)).toEqual({ state: "found", sureness: 2 });
+    expect(f(1.6)).toEqual({ state: "found", sureness: 3 });
+    expect(f(1.6, true)).toEqual({ state: "found", sureness: 2 });
+    expect(f(1.3, true)).toEqual({ state: "found", sureness: 2 });
     expect(f(1.0, true)).toEqual({ state: "found", sureness: 1 });
     expect(f(Infinity)).toEqual({ state: "found", sureness: 3 });
     // A ratio that is not a number is the careful step.
     expect(f(NaN)).toEqual({ state: "found", sureness: 1 });
   });
-  it("a result that claims nothing is 'too early' under a margin of 1, 'nothing' from there, and only 'Quite sure' from 1.5 without a caution; 'too early' is always step 1", () => {
+  it("a result that claims nothing is 'too early' under a margin of 1, 'nothing' from there, and only 'Quite sure' from 5/3 without a caution; 'too early' is always step 1", () => {
     const n = (margin: number, caution = false) => judge({ claims: false, ratio: 0, margin, caution });
     expect(n(0.9999)).toEqual({ state: "too-early", sureness: 1 });
     expect(n(NaN)).toEqual({ state: "too-early", sureness: 1 });
     expect(n(-1)).toEqual({ state: "too-early", sureness: 1 });
     expect(n(1)).toEqual({ state: "nothing", sureness: 2 });
-    expect(n(1.4999)).toEqual({ state: "nothing", sureness: 2 });
-    expect(n(1.5)).toEqual({ state: "nothing", sureness: 3 });
-    expect(n(1.5, true)).toEqual({ state: "nothing", sureness: 2 });
+    expect(n(1.6666)).toEqual({ state: "nothing", sureness: 2 });
+    expect(n(5 / 3)).toEqual({ state: "nothing", sureness: 3 });
+    expect(n(5 / 3, true)).toEqual({ state: "nothing", sureness: 2 });
     expect(n(Infinity)).toEqual({ state: "nothing", sureness: 3 });
   });
   it("atMost lowers the sureness and never raises it", () => {
@@ -56,9 +56,9 @@ describe("a link between two Metrics", () => {
     const at = (n: number) => linkJudgement({ strength: "cant-tell", r: 0, n, bar: 1.959963984540054, ...no });
     expect(at(13)).toEqual({ state: "too-early", sureness: 1 });
     expect(at(14)).toEqual({ state: "nothing", sureness: 2 });
-    // 1.5 times the margin: √(n − 3) ≥ 1.5 · 2.8016 ÷ 0.8673 = 4.846, so n − 3 ≥ 23.5, from 27 pairs.
-    expect(at(26)).toEqual({ state: "nothing", sureness: 2 });
-    expect(at(27)).toEqual({ state: "nothing", sureness: 3 });
+    // "Quite sure" where a link of |r| 0.5 would show: margin atanh(0.7) ÷ atanh(0.5) = 1.579, √(n − 3) ≥ 1.579 · 2.8016 ÷ 0.8673 = 5.10, so n − 3 ≥ 26.0, from 30 pairs (29 give 5.099).
+    expect(at(29)).toEqual({ state: "nothing", sureness: 2 });
+    expect(at(30)).toEqual({ state: "nothing", sureness: 3 });
   });
   it("more looks raise the bar, so the same pairs see less: best of 7 delays (bar 2.69) needs 0.8673 · √(n − 3) ≥ 3.5317, n ≥ 20", () => {
     const at = (n: number) => linkJudgement({ strength: "cant-tell", r: 0, n, bar: 2.690109527158867, ...no });
@@ -81,39 +81,44 @@ describe("a link between two Metrics", () => {
 });
 
 describe("a gap against a trend", () => {
-  it("sees a clear step (3 times the usual misses) when 1.4294 times its bar is no more than that", () => {
+  it("sees a clear step (5 times the usual misses) when about 1.43 times its bar is no more than that", () => {
     expect(SEEN_RATIO).toBeCloseTo(1.4294, 4);
-    // bar 2, spread 1: the check sees 2.859 ≤ 3, margin 3 ÷ 2.859 = 1.049. Bar 2.2: it sees 3.145 > 3, margin 0.954.
-    const at = (bar: number) => gapJudgement({ claims: false, gap: 0.5, bar, spread: 1, blind: false, ...no });
-    expect(at(2)).toEqual({ state: "nothing", sureness: 2 });
-    expect(at(2.2)).toEqual({ state: "too-early", sureness: 1 });
-    // A narrow bar of 1: sees 1.43, margin 2.1 ≥ 1.5.
-    expect(at(1)).toEqual({ state: "nothing", sureness: 3 });
+    // With many degrees of freedom the ratio is 1.43 (1.44 at 200). Bar 3, spread 1: sees 4.3, margin 1.16. Bar 3.6: sees 5.2 > 5, margin 0.97.
+    const at = (bar: number) => gapJudgement({ claims: false, gap: 0.5, bar, df: 200, spread: 1, blind: false, ...no });
+    expect(at(3)).toEqual({ state: "nothing", sureness: 2 });
+    expect(at(3.6)).toEqual({ state: "too-early", sureness: 1 });
+    // A narrow bar of 2: sees 2.9, margin 1.74 ≥ 1.667.
+    expect(at(2)).toEqual({ state: "nothing", sureness: 3 });
+    // Few degrees of freedom: t(80 %) ÷ t(97.5 %) is 0.31 at 3, so the check sees 1.31 times the bar (3.9), a clear step still.
+    expect(gapJudgement({ claims: false, gap: 0.5, bar: 3, df: 3, spread: 1, blind: false, ...no }).state).toBe("nothing");
   });
   it("is never 'nothing' where the reading cannot be trusted, or there is no width or no ups and downs to go by", () => {
-    expect(gapJudgement({ claims: false, gap: 0, bar: 0.1, spread: 1, blind: true, ...no }).state).toBe("too-early");
-    expect(gapJudgement({ claims: false, gap: 0, bar: 0, spread: 1, blind: false, ...no }).state).toBe("too-early");
-    expect(gapJudgement({ claims: false, gap: 0, bar: 1, spread: 0, blind: false, ...no }).state).toBe("too-early");
+    expect(gapJudgement({ claims: false, gap: 0, bar: 0.1, df: 200, spread: 1, blind: true, ...no }).state).toBe("too-early");
+    expect(gapJudgement({ claims: false, gap: 0, bar: 0, df: 200, spread: 1, blind: false, ...no }).state).toBe("too-early");
+    expect(gapJudgement({ claims: false, gap: 0, bar: 1, df: 200, spread: 0, blind: false, ...no }).state).toBe("too-early");
   });
   it("a found gap is judged on how many times its bar it clears: 6 on a bar of 2 is 3 times", () => {
-    expect(gapJudgement({ claims: true, gap: -6, bar: 2, spread: 1, blind: false, ...no })).toEqual({ state: "found", sureness: 3 });
-    expect(gapJudgement({ claims: true, gap: 2.4, bar: 2, spread: 1, blind: false, ...no })).toEqual({ state: "found", sureness: 2 });
-    expect(gapJudgement({ claims: true, gap: 2.2, bar: 2, spread: 1, blind: false, ...no })).toEqual({ state: "found", sureness: 1 });
+    expect(gapJudgement({ claims: true, gap: -6, bar: 2, df: 200, spread: 1, blind: false, ...no })).toEqual({ state: "found", sureness: 3 });
+    expect(gapJudgement({ claims: true, gap: 2.6, bar: 2, df: 200, spread: 1, blind: false, ...no })).toEqual({ state: "found", sureness: 2 });
+    expect(gapJudgement({ claims: true, gap: 2.2, bar: 2, df: 200, spread: 1, blind: false, ...no })).toEqual({ state: "found", sureness: 1 });
   });
 });
 
 describe("a change point", () => {
   const at = (effective: number, found = false, kept: number | null = 0.9) => changePointJudgement({ found, kept, effective, tries: 10, oneIn: 20, ...no });
-  it("sees a clear step from 48 effective periods (a placeholder until the measured table); 72 is 1.5 times that", () => {
+  it("sees a clear step (5 usual ups and downs) from 36 effective periods (the table), and one of 3 from 60 ('Quite sure')", () => {
     expect(at(24)).toEqual({ state: "too-early", sureness: 1 });
-    expect(at(47.9)).toEqual({ state: "too-early", sureness: 1 });
-    expect(at(48)).toEqual({ state: "nothing", sureness: 2 });
-    expect(at(72)).toEqual({ state: "nothing", sureness: 3 });
+    expect(at(35.9)).toEqual({ state: "too-early", sureness: 1 });
+    expect(at(36)).toEqual({ state: "nothing", sureness: 2 });
+    expect(at(59)).toEqual({ state: "nothing", sureness: 2 });
+    expect(at(60)).toEqual({ state: "nothing", sureness: 3 });
   });
   it("a found change is judged on the gain over the bar: −ln(kept) · (effective − 4) ÷ (2 · ln 200) with 10 dates tried", () => {
-    // effective 28: 24 · −ln(kept) over 10.5966. kept 0.51: 0.6733 · 24 = 16.16, 1.525 times; kept 0.6: 12.26, 1.157; kept 0.62: 11.47, 1.083.
-    expect(at(28, true, 0.51)).toEqual({ state: "found", sureness: 3 });
-    expect(at(28, true, 0.6)).toEqual({ state: "found", sureness: 2 });
+    // effective 28: 24 · −ln(kept) over 10.5966. kept 0.45: 19.17, 1.81 times; kept 0.51: 1.525; kept 0.55: 1.354; kept 0.6: 1.157; kept 0.62: 1.083.
+    expect(at(28, true, 0.45)).toEqual({ state: "found", sureness: 3 });
+    expect(at(28, true, 0.51)).toEqual({ state: "found", sureness: 2 });
+    expect(at(28, true, 0.55)).toEqual({ state: "found", sureness: 2 });
+    expect(at(28, true, 0.6)).toEqual({ state: "found", sureness: 1 });
     expect(at(28, true, 0.62)).toEqual({ state: "found", sureness: 1 });
     expect(at(28, true, 0)).toEqual({ state: "found", sureness: 3 });
     expect(at(28, false, null).state).toBe("too-early");

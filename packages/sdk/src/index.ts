@@ -346,8 +346,8 @@ export type Workspace = {
   reached_by: ("email" | "slack" | "teams" | "telegram")[];
 };
 
-/** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, not its name). */
-export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" };
+/** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, or "other_name" when one of its Other Names did, not its name). */
+export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" | "other_name" };
 
 /** One duty in a Schedule: a value to submit, an Approval waiting, or a Task or Question assigned to the person. */
 export type ScheduleEntry = {

@@ -19,7 +19,7 @@ type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" 
 const usedWords = (n: number | null, decks: number | null = null, calculated: number | null = null) => (n === null ? "" : `, used on ${n} ${n === 1 ? "Dashboard" : "Dashboards"}${decks ? ` and ${decks} ${decks === 1 ? "Deck" : "Decks"}` : ""}${calculated === null ? "" : `, used in ${calculated} calculated ${calculated === 1 ? "Metric" : "Metrics"}`}`);
 
 /** The Offers card: the list, the picker with "Offer", and "Withdraw" per standing Offer. `targets` is empty when none can be made. */
-export function OffersSection({ metricId, metricName, offers, targets, canMake, canSwitch = false }: { metricId: number; metricName: string; offers: OfferRow[]; targets: { id: string; name: string }[]; canMake: boolean; canSwitch?: boolean }) {
+export function OffersSection({ metricId, metricName, offers, targets, canMake, canSwitch = false, anonymousSwitch = false }: { metricId: number; metricName: string; offers: OfferRow[]; targets: { id: string; name: string }[]; canMake: boolean; canSwitch?: boolean; /** Fund-only control: the page sends true only with the Portfolio grant or where the switch is already on. */ anonymousSwitch?: boolean }) {
   const [to, setTo] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -93,7 +93,7 @@ export function OffersSection({ metricId, metricName, offers, targets, canMake, 
                     </span>
                   </label>
                 )}
-                {canSwitch && o.state === "live" && (
+                {canSwitch && anonymousSwitch && o.state === "live" && (
                   <label className="flex min-h-11 w-full items-start gap-2 py-1 text-sm">
                     <NativeCheckbox className="mt-1 size-5" checked={o.anonymousStanding === true} disabled={pending} onChange={(e) => anonymous(o, e.target.checked)} />
                     <span className="min-w-0">

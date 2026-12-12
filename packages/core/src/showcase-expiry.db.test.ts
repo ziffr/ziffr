@@ -156,6 +156,17 @@ describe("a Showcase past its expiry", () => {
 });
 
 describe("the nightly reset", () => {
+  it("does not build a file that was stored but never applied while the Showcase is held", async () => {
+    await built("heldnight");
+    await onlyThis("heldnight");
+    const id = (await row("heldnight"))!.id as string;
+    await db().from("showcases").update({ held: true }).eq("id", id);
+    // A file stored behind the live Version's back (the bypass a failed unhold used to leave): its digest is not the live one.
+    await db().from("showcase_bundles").update({ digest: "f".repeat(64) }).eq("showcase_uuid", id);
+    expect((await showcaseScheduleTick()).reset).toBe(0);
+    expect((await jobsOf(id)).filter((j) => j.kind === "reset")).toHaveLength(0);
+    await expect(queueShowcaseJob(A(), "heldnight", "reset")).rejects.toThrow(/held/);
+  }, 120_000);
   it("queues one reset of a ready Showcase, once a day, and keeps its report", async () => {
     await built("night");
     await onlyThis("night");

@@ -111,16 +111,6 @@ export class PeriodModel {
   }
 }
 
-/** A step of today's code that the harness leaves out on purpose, each with the issue that decides it; remove the entry when the issue is fixed. */
-export const SKIPPED_FINDINGS = [
-  { name: "sealed-no-change-undo", issue: "#2724", about: "Undo of a value that changed nothing is refused unsealed (#2689 point 2) but allowed when values are sealed (a new ciphertext counts as a change)" },
-] as const;
-
-/** The name of the finding whose step this is (so the sequence stops before it), or null. `sealed` is whether this Installation seals values (a secrets key is set). */
-export function skippedFinding(model: PeriodModel, op: Op, sealed: boolean): (typeof SKIPPED_FINDINGS)[number]["name"] | null {
-  return sealed && op.kind === "undo" && model.lastValueChangedNothing ? "sealed-no-change-undo" : null;
-}
-
 /** A small seeded generator (mulberry32): the same seed gives the same numbers on every machine. */
 export function seeded(seed: number): () => number {
   let a = seed >>> 0;

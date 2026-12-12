@@ -1,8 +1,8 @@
 # @ziffr/pack
 
-Write and check a [Ziffr](https://github.com/ziffr/ziffr) Pack: Metric Catalog entries, Dashboard and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes, as one file with no code. MIT licensed, Node 20 or later. Ziffr runs exactly these checks on every Pack it is given, so a Pack this kit accepts is one Ziffr accepts.
+Write and check a [Ziffr](https://github.com/ziffr/ziffr) Starter Kit: Metric Catalog entries, Dashboard and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes, as one file with no code. MIT licensed, Node 20 or later. Ziffr runs exactly these checks on every Starter Kit it is given, so a Starter Kit this kit accepts is one Ziffr accepts.
 
-## Check a Pack
+## Check a Starter Kit
 
 The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
 
@@ -23,19 +23,19 @@ saas.pack.json:10: license must be one of “CC-BY-4.0”, “MIT”, “Ziffr-P
 saas.pack.json:64: contents.dashboards[0].template.slots[1].suggests names “customers”, which is not a Metric Catalog entry of this Pack.
 ```
 
-- `--ziffr 0.12.0` also checks that the Pack can be installed on that Ziffr (its `ziffr` field).
-- A Pack's `logo` (one PNG, JPEG or plain SVG, at most 128,000 bytes and 512 pixels a side) is checked with the same code Ziffr uses for a Theme's logo, and a problem names the line of `logo`. An SVG is parsed strictly, held to lists of elements and attributes, and written out again; that written-out form is the only one Ziffr stores or serves. `logoOk`, `logoProblem`, `cleanLogo` and `svgClean` are exported for programs.
-- A Pack may carry 1 to 5 **Pack Tags** in `tags`, words people can find it by (2 to 24 letters, digits, spaces or hyphens, each once); it states a `ziffr` minimum of 0.22 or later. See [Tags](../../docs/guides/packs.md#tags).
-- A Pack may say in `madeFor` which sizes of screen its publisher made it for and checked: `desktop`, `phone` or both. It states a `ziffr` minimum of 0.22 or later. `knownMadeFor` reads the field from a source you do not trust. See [Made for](../../docs/guides/packs.md#made-for).
-- A Pack may say whom it is for in `audience` (industries, segments, Business Functions, employee bands, revenue bands, countries, each from a fixed list that `@ziffr/pack` exports: `INDUSTRIES`, `SEGMENTS`, `BUSINESS_FUNCTIONS`, `EMPLOYEE_BANDS`, `REVENUE_BANDS`, `COUNTRIES`). Unknown keys, repeats, empty parts and an audience without a `ziffr` minimum are refused, and a problem names the part.
-- A Pack in the format `ziffr.pack/2` may name **Positions** and **Repeats** (who does what when it is set up), add a Repeat up in a **Total**, credit other Packs in `basedOn`, say where each number **comes from** (`comesFrom`; `packOverview`, `comesFromGroups` and `includedAndNeeded` work out what a page shows) and carry a **Pack Guide**: plain headings, paragraphs and lists with bold words, which `guideRuns` splits for drawing. `/1` files are read as ever, and a `/2` Workflow Template belongs in a `/2` or `/3` Pack.
-- A Pack in the format `ziffr.pack/3` holds everything `/2` holds and may declare what its set-up shows and asks: `setUp` (the words of its preview), a `question` for each Position and Repeat, a `hint` for a Position, and `ask` on a Metric Catalog entry, a number written as that Metric's target. Short plain text only, held to the limits in `PACK_SET_UP_LIMITS`; see [What the set-up asks](../../docs/guides/packs.md#what-the-set-up-asks-ziffrpack3). An older `@ziffr/pack` refuses a `/3` file, saying which formats it reads.
-- A Pack in the format `ziffr.pack/4` holds everything `/3` holds and may list single widgets in `contents.widgets`, each a Widget Template (`ziffr.widget-template/1`: Slots, words and one widget with its size). It states a `ziffr` minimum of 0.22 or later; see [Widgets](../../docs/guides/packs.md#widgets-ziffrpack4). An older `@ziffr/pack` refuses a `/4` file, saying which formats it reads.
-- Texts that read like instructions to an AI assistant are listed, without failing the check: Ziffr shows them to whoever installs the Pack.
+- `--ziffr 0.12.0` also checks that the Starter Kit can be installed on that Ziffr (its `ziffr` field).
+- A Starter Kit's `logo` (one PNG, JPEG or plain SVG, at most 128,000 bytes and 512 pixels a side) is checked with the same code Ziffr uses for a Theme's logo, and a problem names the line of `logo`. An SVG is parsed strictly, held to lists of elements and attributes, and written out again; that written-out form is the only one Ziffr stores or serves. `logoOk`, `logoProblem`, `cleanLogo` and `svgClean` are exported for programs.
+- A Starter Kit may carry 1 to 5 **Starter Kit Tags** in `tags`, words people can find it by (2 to 24 letters, digits, spaces or hyphens, each once); it states a `ziffr` minimum of 0.22 or later. See [Tags](../../docs/guides/packs.md#tags).
+- A Starter Kit may say in `madeFor` which sizes of screen its publisher made it for and checked: `desktop`, `phone` or both. It states a `ziffr` minimum of 0.22 or later. `knownMadeFor` reads the field from a source you do not trust. See [Made for](../../docs/guides/packs.md#made-for).
+- A Starter Kit may say whom it is for in `audience` (industries, segments, Business Functions, employee bands, revenue bands, countries, each from a fixed list that `@ziffr/pack` exports: `INDUSTRIES`, `SEGMENTS`, `BUSINESS_FUNCTIONS`, `EMPLOYEE_BANDS`, `REVENUE_BANDS`, `COUNTRIES`). Unknown keys, repeats, empty parts and an audience without a `ziffr` minimum are refused, and a problem names the part.
+- A Starter Kit in the format `ziffr.pack/2` may name **Positions** and **Repeats** (who does what when it is set up), add a Repeat up in a **Total**, credit other Starter Kits in `basedOn`, say where each number **comes from** (`comesFrom`; `packOverview`, `comesFromGroups` and `includedAndNeeded` work out what a page shows) and carry a **Starter Kit Guide**: plain headings, paragraphs and lists with bold words, which `guideRuns` splits for drawing. `/1` files are read as ever, and a `/2` Workflow Template belongs in a `/2` or `/3` Starter Kit.
+- A Starter Kit in the format `ziffr.pack/3` holds everything `/2` holds and may declare what its set-up shows and asks: `setUp` (the words of its preview), a `question` for each Position and Repeat, a `hint` for a Position, and `ask` on a Metric Catalog entry, a number written as that Metric's target. Short plain text only, held to the limits in `PACK_SET_UP_LIMITS`; see [What the set-up asks](../../docs/guides/packs.md#what-the-set-up-asks-ziffrpack3). An older `@ziffr/pack` refuses a `/3` file, saying which formats it reads.
+- A Starter Kit in the format `ziffr.pack/4` holds everything `/3` holds and may list single widgets in `contents.widgets`, each a Widget Template (`ziffr.widget-template/1`: Slots, words and one widget with its size). It states a `ziffr` minimum of 0.22 or later; see [Widgets](../../docs/guides/packs.md#widgets-ziffrpack4). An older `@ziffr/pack` refuses a `/4` file, saying which formats it reads.
+- Texts that read like instructions to an AI assistant are listed, without failing the check: Ziffr shows them to whoever installs the Starter Kit.
 
 ## Check a Marketplace's answers
 
-A Marketplace holds what it sends to the [Marketplace contract](../../docs/reference/marketplace.md) with the same checks Ziffr relies on, from `@ziffr/pack/marketplace` (Node only): `checkMarketplaceAnswer`, `verifyPackStatement`, `checkWithdrawal`, `checkRevocation`, `checkHandOverStatus` and the schemas. What a page needs to hand a Pack over for publishing, and a service to read it, is in `@ziffr/pack/marketplace-publish`, which also runs in a browser. On the command line, `check-answer` takes the kind (`packs`, `version`, `updates`, `updates-request`, `status`, `status-request`), the answer's file and, to verify signatures, `--key` and `--reserve-key`.
+A Marketplace holds what it sends to the [Marketplace contract](../../docs/reference/marketplace.md) with the same checks Ziffr relies on, from `@ziffr/pack/marketplace` (Node only): `checkMarketplaceAnswer`, `verifyPackStatement`, `checkWithdrawal`, `checkRevocation`, `checkHandOverStatus` and the schemas. What a page needs to hand a Starter Kit over for publishing, and a service to read it, is in `@ziffr/pack/marketplace-publish`, which also runs in a browser. On the command line, `check-answer` takes the kind (`packs`, `version`, `updates`, `updates-request`, `status`, `status-request`), the answer's file and, to verify signatures, `--key` and `--reserve-key`.
 
 ## In a program
 
@@ -52,4 +52,4 @@ Each format has its own check and JSON Schema as well: `checkMetricFile`, `check
 
 ## Writing one
 
-The format, its rules and the licenses a Pack may carry are in [Writing a Pack](https://github.com/ziffr/ziffr/blob/main/docs/guides/packs.md). The quickest start is **Export as Pack** in Ziffr: pick things of your Workspace and get a Pack of them, with none of your values.
+The format, its rules and the licenses a Starter Kit may carry are in [Writing a Starter Kit](https://github.com/ziffr/ziffr/blob/main/docs/guides/packs.md). The quickest start is **Export as Starter Kit** in Ziffr: pick things of your Workspace and get a Starter Kit of them, with none of your values.

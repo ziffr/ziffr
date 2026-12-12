@@ -1620,7 +1620,7 @@ For a program that lost its connection after sending values: asks whether the ca
 
 `GET /installation/usage` · scope `usage`
 
-For a Usage Key only (spec 0031), made by an Installation Admin on the Installation Settings page: not an Access Key, and the job secret does not open it. One object per UTC day that has figures, oldest first, at most 400 days, the newest not later than yesterday: whole numbers of Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name or id, a person, a value or an address. Figures that split by kind or Source, and Packs, are left out where fewer than 3 Workspaces are behind them, and named in `withheld`. One Workspace may be left out of every figure by the Installation's settings. A Usage Key may call it 60 times an hour.
+For a Usage Key only (spec 0031), made by an Installation Admin on the Installation Settings page: not an Access Key, and the job secret does not open it. One object per UTC day that has figures, oldest first, at most 400 days, the newest not later than yesterday: whole numbers of Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name or id, a person, a value or an address. Figures that split by kind or Source, and Starter Kits, are left out where fewer than 3 Workspaces are behind them, and named in `withheld`. One Workspace may be left out of every figure by the Installation's settings. A Usage Key may call it 60 times an hour.
 
 **Parameters**
 
@@ -1671,10 +1671,10 @@ For a Usage Key only (spec 0031), made by an Installation Admin on the Installat
 | `days[].values_mcp` | integer | no | A figure split by kind or Source; left out, and named in `withheld`, while fewer than 3 Workspaces are behind the totals. |
 | `days[].feed_calls` | integer | no | A figure split by kind or Source; left out, and named in `withheld`, while fewer than 3 Workspaces are behind the totals. |
 | `days[].mcp_calls` | integer | no | A figure split by kind or Source; left out, and named in `withheld`, while fewer than 3 Workspaces are behind the totals. |
-| `days[].packs` | array of object | no | Marketplace Packs held by at least 3 Workspaces, with how many; an uploaded Pack is never named. |
+| `days[].packs` | array of object | no | Marketplace Starter Kits held by at least 3 Workspaces, with how many (the field keeps its name `packs`); an uploaded Starter Kit is never named. |
 | `days[].packs[].id` | string | yes |  |
 | `days[].packs[].installs` | integer | yes |  |
-| `days[].withheld` | array of string | yes | The names of figures left out because too few Workspaces are behind them, or `packs`. |
+| `days[].withheld` | array of string | yes | The names of figures left out because too few Workspaces are behind them, or `packs` (Starter Kits). |
 
 **Errors**
 
@@ -1882,6 +1882,7 @@ Finds Metrics by name, and "Metric + period" when the words include a period ("c
 | `items[].archived` | boolean | yes | An Archived Metric: kept with its values, asked for nothing. |
 | `items[].period` | string or null | yes | The period's first day, YYYY-MM-DD, when the words named a period of this Metric; null for the Metric alone. Pass it as `from` and `to` to /metrics/{slug}/observations. |
 | `items[].period_label` | string or null | yes | The period's name, such as "March 2026"; null for the Metric alone. |
+| `items[].matched_by` | `"tag"`, `"other_name"` | no | Present when the words fit one of the Metric's Tags or Other Names and not its name. |
 
 **Errors**
 

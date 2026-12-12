@@ -66,7 +66,7 @@ describe("the change point's sentence by state, as built", () => {
   it("every state reads through the one writer to the same row on any surface", () => {
     expect([long, short, found].map((t) => stateRow({ state: t.state!, sureness: t.sureness! }, "change", ctx))).toMatchInlineSnapshot(`
       [
-        "Nothing stands out · ●●○ Fairly sure",
+        "Nothing stands out · ●●● Quite sure",
         "Too early to tell · ●○○ Not very sure",
         "Yes, something changed · ●●○ Fairly sure",
       ]

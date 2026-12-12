@@ -174,7 +174,7 @@ type Row = Record<string, unknown>;
 
 /** Takes the ids the next rows of a table will have, from its own sequence. Breakdown rows take theirs here but are
  * written only by record_observation, which needs each row's blind index too (breakdown-labels.ts). */
-export async function reserveIds(table: ReservedTable | "breakdown_rows" | "observations", count: number): Promise<number[]> {
+export async function reserveIds(table: ReservedTable | "breakdown_rows" | "observations" | "raw_records", count: number): Promise<number[]> {
   const words = table === "widgets" || table === "dashboards" || table === "metrics" || table === "dashboard_snapshots" || table === "view_links";
   // Value Notes reserve their own, so that no change to the shared reservations can take theirs away.
   const reserve = table === "value_notes" ? "reserve_value_note_ids" : words ? "reserve_word_row_ids" : "reserve_row_ids";
