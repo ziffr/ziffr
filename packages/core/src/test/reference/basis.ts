@@ -6,7 +6,7 @@
 // - the line explains R² = 1 − SSE ÷ SST of the variance, SSE the sum of the squared leftovers and SST the sum of
 //   the squared distances from ȳ. A series is trending when R² is above ½ (a series that does not change is not),
 //   and two series are compared by change when both are.
-import { compareExact, exactOf, fraction, minus, plus, ZERO, type Exact } from "./exact";
+import { compareExact, exactOf, nearestDoubleOf, fraction, minus, plus, ZERO, type Exact } from "./exact";
 
 const times = (a: Exact, b: Exact) => fraction(a.num * b.num, a.den * b.den);
 const divide = (a: Exact, b: Exact) => fraction(a.num * b.den, a.den * b.num);
@@ -46,8 +46,16 @@ const T_AT_1_PERCENT = [4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169, 3.106, 
 
 /** Whether the slope is beyond chance at 1 % (Student's t on n − 2 degrees): t² = R² · df ÷ (1 − R²) above the point of the t curve squared, from the table. Fewer than 6 points: no. */
 export function referenceSlopeBeyondChance(xs: readonly number[], ys: readonly Exact[]): boolean {
-  const r2 = referenceLine(xs, ys)?.r2;
-  const df = xs.length - 2;
+  const fit = referenceLine(xs, ys);
+  const r2 = fit?.r2;
+  // The leftovers' carry-over r (delay 1) cuts the values to n · (1 − r) ÷ (1 + r) worth independent ones (a series that follows its own past wanders into slopes).
+  const e = (fit?.leftovers ?? []).map(nearestDoubleOf);
+  const m = e.reduce((a, b) => a + b, 0) / (e.length || 1);
+  const ss = e.reduce((a, b) => a + (b - m) ** 2, 0);
+  let lag = 0;
+  for (let t = 0; t + 1 < e.length; t++) lag += (e[t] - m) * (e[t + 1] - m);
+  const r = ss > 0 ? lag / ss : 0;
+  const df = Math.floor(xs.length * (r > 0 ? (1 - r) / (1 + r) : 1)) - 2;
   if (!r2 || df < 4) return false;
   const c = exactOf(String(T_AT_1_PERCENT[df - 4]));
   return compareExact(times(r2, whole(df)), times(times(c, c), minus(whole(1), r2))) > 0;
