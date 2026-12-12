@@ -4,11 +4,12 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { mkdirSync, existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as realSleep } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import { MAX_SPOOLED_EXPORTS, spooledExportsRunning, sweepSpools, WorkspaceExportBusy, readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
+import { MAX_SPOOLED_EXPORTS, STREAM_IDLE_MS, spooledExportsRunning, sweepSpools, WorkspaceExportBusy, readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
 
 const metric = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" } as const;
 const RECORDS: WorkspaceExportRecord[] = [
@@ -246,23 +247,49 @@ describe("protection and digest", () => {
     expect(spools().length).toBe(before);
   });
 
-  it("refuses the export past the number that may run at once, and lets go of its place when one is cut off", async () => {
+  it("refuses a second export of the same Workspace, never blocks another Workspace, and lets go when one is cut off", async () => {
     const running = spooledExportsRunning();
+    const mine = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" });
+    await mine.next();
+    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    const other = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-b" });
+    await other.next();
+    expect(spooledExportsRunning()).toBe(running + 2);
+    await mine.return(undefined);
+    const again = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" });
+    await again.next();
+    await again.return(undefined);
+    await other.return(undefined);
+    expect(spooledExportsRunning()).toBe(running);
+  });
+
+  it("refuses past the server's ceiling", async () => {
     const open: ReturnType<typeof writeWorkspaceExport>[] = [];
-    for (let i = running; i < MAX_SPOOLED_EXPORTS; i++) {
-      const s = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true });
+    for (let i = spooledExportsRunning(); i < MAX_SPOOLED_EXPORTS; i++) {
+      const s = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: `ws-${i}` });
       await s.next();
       open.push(s);
     }
-    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
-    expect(spooledExportsRunning()).toBe(MAX_SPOOLED_EXPORTS);
-    await open[0].return(undefined);
-    expect(spooledExportsRunning()).toBe(MAX_SPOOLED_EXPORTS - 1);
-    const again = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true });
-    await again.next();
-    await again.return(undefined);
-    for (const s of open.slice(1)) await s.return(undefined);
-    expect(spooledExportsRunning()).toBe(running);
+    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-x" }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    for (const s of open) await s.return(undefined);
+    expect(spooledExportsRunning()).toBe(0);
+  });
+
+  it("cuts off a download nobody reads and frees its place and folder", async () => {
+    const before = spools().length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stream = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-idle" });
+      await stream.next();
+      expect(spooledExportsRunning()).toBe(1);
+      vi.advanceTimersByTime(STREAM_IDLE_MS + 1000);
+      for (let i = 0; i < 100 && spooledExportsRunning() > 0; i++) await realSleep(20);
+      expect(spooledExportsRunning()).toBe(0);
+      expect(spools().length).toBe(before);
+      await expect(stream.next()).rejects.toThrow(/cut off/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops the writing and frees everything when the request is closed", async () => {

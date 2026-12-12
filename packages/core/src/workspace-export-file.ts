@@ -227,7 +227,7 @@ export async function readWorkspaceExportAll(file: string | Uint8Array, limits: 
 }
 
 /** What a writer is told: whether to gzip (the default, so large Workspaces fit) and the sizes it must stay within, which are the reader's. */
-export type WriterOptions = { gzip?: boolean; limits?: WorkspaceExportReaderLimits; sealed?: boolean; signal?: AbortSignal };
+export type WriterOptions = { gzip?: boolean; limits?: WorkspaceExportReaderLimits; sealed?: boolean; signal?: AbortSignal; owner?: string };
 
 /** The records of a file as the lines of its text: each checked by the format's own checks as it passes, and the end
  * record written from what passed, so a file cannot be cut or miscounted by the code that makes it. The text's size is
@@ -261,14 +261,21 @@ const SPOOL_PREFIX = "ziffr-export-";
 const SPOOL_MAX_AGE_MS = 6 * 3_600_000;
 const SPOOL_TOUCH_MS = 60_000;
 
-/** How many spooled exports may run at once on one server, so many Workspaces together cannot fill its disk. */
-export const MAX_SPOOLED_EXPORTS = 2;
+/** How many spooled exports may run at once on one server: the disk's safety net, never one Workspace's to use up. */
+export const MAX_SPOOLED_EXPORTS = 6;
+/** A Workspace has one export at a time, so one Workspace cannot hold the places others need. */
+export const MAX_SPOOLED_EXPORTS_PER_WORKSPACE = 1;
+/** A download that has not been read from for this long is cut off, and its file deleted. */
+export const STREAM_IDLE_MS = 120_000;
+/** A download is cut off, and its file deleted, after this long however it goes. */
+export const STREAM_MAX_MS = 30 * 60_000;
 let spoolsRunning = 0;
+const runningFor = new Map<string, number>();
 
 /** The server is already making as many exports as it allows: asked again, the person is told to try in a few minutes. */
 export class WorkspaceExportBusy extends Error {
-  constructor() {
-    super("Other exports are running; try again in a few minutes.");
+  constructor(own = false) {
+    super(own ? "An export of this Workspace is already running; try again in a few minutes." : "Other exports are running; try again in a few minutes.");
     this.name = "WorkspaceExportBusy";
   }
 }
@@ -302,9 +309,11 @@ export async function sweepSpools(): Promise<void> {
  * `finally`); if the server stops in the middle, the next start sweeps it. At most `MAX_SPOOLED_EXPORTS` run at once.
  * `signal` (the request closing) stops the writing at the next line. No part of the name or place comes from outside.
  */
-async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportReaderLimits, gzip: boolean, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
+async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportReaderLimits, gzip: boolean, signal?: AbortSignal, owner?: string): AsyncGenerator<Uint8Array> {
+  if (owner && (runningFor.get(owner) ?? 0) >= MAX_SPOOLED_EXPORTS_PER_WORKSPACE) throw new WorkspaceExportBusy(true);
   if (spoolsRunning >= MAX_SPOOLED_EXPORTS) throw new WorkspaceExportBusy();
   spoolsRunning++;
+  if (owner) runningFor.set(owner, (runningFor.get(owner) ?? 0) + 1);
   let dir = "";
   let touch: ReturnType<typeof setInterval> | undefined;
   try {
@@ -383,6 +392,11 @@ async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportRe
   } finally {
     if (touch) clearInterval(touch);
     spoolsRunning--;
+    if (owner) {
+      const n = (runningFor.get(owner) ?? 1) - 1;
+      if (n > 0) runningFor.set(owner, n);
+      else runningFor.delete(owner);
+    }
     if (dir) await rm(dir, { recursive: true, force: true });
   }
 }
@@ -406,8 +420,33 @@ export function writeWorkspaceExport(records: AsyncIterable<WorkspaceExportRecor
   };
   if (options.sealed) {
     // The sealed writer gzips itself (into its own temporary file), so the size is known before anything is sent.
+    // While the person is not reading, a timer waits: past the idle time, or the longest time, the inner writer is
+    // returned, which deletes its folder and frees its places, and the next read ends with a plain refusal.
     return (async function* () {
-      for await (const b of spooled(linesOf(records, limits), limits, options.gzip !== false, options.signal)) yield counted(b);
+      const inner = spooled(linesOf(records, limits), limits, options.gzip !== false, options.signal, options.owner);
+      let dead = false;
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      let total: ReturnType<typeof setTimeout> | undefined;
+      const kill = () => {
+        dead = true;
+        void inner.return(undefined).catch(() => {});
+      };
+      try {
+        for (;;) {
+          const next = await inner.next();
+          if (next.done) return;
+          if (dead) refuse("The download stopped being read or took too long, and was cut off. Start it again.");
+          total ??= setTimeout(kill, STREAM_MAX_MS);
+          idle = setTimeout(kill, STREAM_IDLE_MS);
+          yield counted(next.value);
+          clearTimeout(idle);
+          if (dead) refuse("The download stopped being read or took too long, and was cut off. Start it again.");
+        }
+      } finally {
+        clearTimeout(idle);
+        clearTimeout(total);
+        await inner.return(undefined).catch(() => {});
+      }
     })();
   }
   const plain = async function* () {
