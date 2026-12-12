@@ -2,7 +2,7 @@
 // "Starter" is not flagged, and a line already in the baseline passes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entry, newHits, sayPack } from "./pack-word.mjs";
+import { entry, kitHits, newHits, sayPack } from "./pack-word.mjs";
 
 const ui = "apps/web/src/app/x/page.tsx";
 
@@ -37,4 +37,14 @@ test("only new lines fail: a line in the baseline passes, an edited one does not
   assert.deepEqual(newHits([{ path: ui, line: old }], baseline), []);
   assert.equal(newHits([{ path: ui, line: "<p>Install a Pack to begin</p>" }], baseline).length, 1);
   assert.equal(newHits([{ path: "apps/web/src/app/y/page.tsx", line: old }], baseline).length, 1);
+});
+
+test("kit files: a text with Pack fails, board pack passes, keys, ids and the format name pass", () => {
+  const kit = { format: "ziffr.pack/3", id: "ziffr/pack", logo: "pack", homepage: "https://x/packs", metrics: [{ key: "packs-installed", name: "Starter Kits installed", unit: "Starter Kits" }] };
+  assert.deepEqual(kitHits(kit), []);
+  assert.equal(kitHits({ ...kit, summary: "A Pack for sales" }).length, 1);
+  assert.equal(kitHits({ metrics: [{ name: "Packs installed" }] })[0].key, "name");
+  assert.equal(kitHits({ guide: { questions: [{ type: "text", text: "Is this a Pack?" }] } }).length, 1);
+  assert.equal(kitHits({ setUp: { needs: ["A Pack of your own"] } }).length, 1);
+  assert.deepEqual(kitHits({ summary: "Ready for the board pack, see pack.json" }), []);
 });
