@@ -54,9 +54,9 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
   const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
-    <ListPage title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work."
+    <ListPage title="Starter Kits" sub="Ready-made dashboards, decks and Workflows for your kind of work."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined} trail={
-      <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Packs</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
+      <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Starter Kits</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     }>
       <DesktopOnly path="/settings/packs" />
       <PacksScreen

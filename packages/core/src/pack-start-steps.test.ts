@@ -20,7 +20,7 @@ function stored(id: string, change: (manifest: Record<string, unknown>) => Recor
 const kinds = (steps: StartStep[]) => steps.map((s) => s.step);
 const step = <K extends StartStep["step"]>(steps: StartStep[], kind: K) => steps.find((s): s is Extract<StartStep, { step: K }> => s.step === kind)!;
 
-describe("the steps of every Pack Ziffr ships", () => {
+describe("the steps of every Starter Kit Ziffr ships", () => {
   const ids = [...bundledPacks().keys()].map((id) => id.replace("ziffr/", ""));
 
   it.each(ids)("%s previews, asks and checks, and its preselected answers can be set up", (id) => {
@@ -49,7 +49,7 @@ describe("the steps of every Pack Ziffr ships", () => {
     expect([heading("board-meeting"), heading("sports-club"), heading("workspace-usage")]).toEqual(["What happens", "What happens", "What happens"]);
   });
 
-  it("asks one question of a Pack without Positions, with the person setting up preselected", () => {
+  it("asks one question of a Starter Kit without Positions, with the person setting up preselected", () => {
     const steps = startSteps(stored("sports-club"), UNLIMITED);
     expect(kinds(steps)).toEqual(["preview", "providers", "check"]);
     expect(step(steps, "providers").preselected).toBe("me");
@@ -82,13 +82,13 @@ describe("the steps of every Pack Ziffr ships", () => {
     expect(step(startSteps(stored("sales-forecast"), { ...TRIAL, trial: { metricCap: 25, places: 20, others: 0 } }), "lines").limit).toEqual({ allowed: 4, because: "metrics" });
   });
 
-  it("says why a Pack does not fit", () => {
-    expect(step(startSteps(stored("ziffr-operations"), TRIAL), "preview").blocked).toBe("A trial holds at most 25 Metrics. This Pack makes at least 36, and there is room for 25.");
+  it("says why a Starter Kit does not fit", () => {
+    expect(step(startSteps(stored("ziffr-operations"), TRIAL), "preview").blocked).toBe("A trial holds at most 25 Metrics. This Starter Kit makes at least 36, and there is room for 25.");
     expect(step(startSteps(stored("sales-forecast"), { metrics: 3, trial: null, practice: false }), "preview").blocked).toContain("there is room for 3");
   });
 });
 
-describe("what a Pack declares for its set-up", () => {
+describe("what a Starter Kit declares for its set-up", () => {
   type Row = Record<string, unknown>;
   /** The sales forecast with its stored manifest changed: its words, and what its places say of a Repeat, the
    * Positions and the number asked. */
@@ -97,7 +97,7 @@ describe("what a Pack declares for its set-up", () => {
     return { ...m, setUp, places: { ...places, repeats: places.repeats.map((r) => ({ ...r, question })), positions: places.positions.map((x) => ({ ...x, question, hint: question })), metrics: places.metrics.map((x) => (x.key === "commit" ? { ...x, ask } : x)) } };
   });
 
-  it("gives way to Ziffr's own words where a Pack of an older format declares nothing", () => {
+  it("gives way to Ziffr's own words where a Starter Kit of an older format declares nothing", () => {
     const d = declaring(undefined, undefined, undefined);
     const steps = startSteps(d, UNLIMITED);
     expect(step(steps, "preview")).toMatchObject({ line: d.summary, happens: [], needs: [] });

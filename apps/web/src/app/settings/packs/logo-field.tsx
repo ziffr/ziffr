@@ -23,7 +23,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
   };
   const pickFile = (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 128_000) { toast.error("Logo too big", { description: "A Pack's logo is at most 128 KB." }); return; }
+    if (f.size > 128_000) { toast.error("Logo too big", { description: "A Starter Kit's logo is at most 128 KB." }); return; }
     const r = new FileReader();
     r.onload = () => onChange({ data: String(r.result) });
     r.readAsDataURL(f);
@@ -32,7 +32,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
     // A fieldset is as wide as its widest content unless told otherwise, and the file picker is wide on a phone.
     <fieldset className="min-w-0">
       <legend className="mb-1 text-xs font-medium">Logo (optional)</legend>
-      <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Packs page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
+      <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Starter Kits page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
       <div className="flex flex-wrap items-center gap-2">
         {themes.length > 0 && (
           <NativeSelect aria-label="Take the logo of a Theme" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)}>

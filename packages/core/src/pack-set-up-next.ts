@@ -47,7 +47,7 @@ export async function makePackFeedKey(actor: Actor, installId: number): Promise<
   assertManagesFeeds(actor);
   const a = await packAfter(actor, installId);
   const fed = fedKeys(a.declarations);
-  if (!a.declarations.setUp?.next?.length || fed.size === 0) throw new Refused("This Pack has no Feed to make a key for.");
+  if (!a.declarations.setUp?.next?.length || fed.size === 0) throw new Refused("This Starter Kit has no Feed to make a key for.");
   const feed = await createFeed(actor, `${a.name} (set-up)`);
   try {
     for (const m of a.metrics) if (m.edits && fed.has(m.key)) await addFeedToMetric(actor, m.id, feed.id);

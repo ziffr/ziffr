@@ -40,10 +40,10 @@ describe("Packs in the sidebar", () => {
   it("is a row of the Workspace group before Settings, the one row marked, and shows no Settings list beside the page", async () => {
     await show(true);
     const r = rows(sidebar());
-    expect(r.indexOf("Packs")).toBe(r.indexOf("Connectors") + 1);
-    expect(r.slice(r.indexOf("Packs") + 1, r.indexOf("Settings") + 1)).toEqual(["Settings"]);
+    expect(r.indexOf("Starter Kits")).toBe(r.indexOf("Connectors") + 1);
+    expect(r.slice(r.indexOf("Starter Kits") + 1, r.indexOf("Settings") + 1)).toEqual(["Settings"]);
     expect(sidebar().querySelector('a[href="/settings/packs"]')).not.toBeNull();
-    expect(marked()).toEqual(["Packs"]);
+    expect(marked()).toEqual(["Starter Kits"]);
     expect(settingsList()).toBeNull();
   });
 
@@ -51,15 +51,15 @@ describe("Packs in the sidebar", () => {
     await show(true);
     await act(async () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!.click());
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(rows(dialog)).not.toContain("Packs");
+    expect(rows(dialog)).not.toContain("Starter Kits");
     await act(async () => [...dialog.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Workspace settings")!.click());
     const more = rows(dialog);
-    expect(more.indexOf("Packs")).toBe(more.indexOf("Connectors") + 1);
+    expect(more.indexOf("Starter Kits")).toBe(more.indexOf("Connectors") + 1);
   });
 
   it("stays in the Settings list for everyone else", async () => {
     await show(false);
-    expect(rows(sidebar())).not.toContain("Packs");
+    expect(rows(sidebar())).not.toContain("Starter Kits");
     expect(settingsList()!.querySelector('a[href="/settings/packs"]')).not.toBeNull();
   });
 });

@@ -94,9 +94,9 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
   const openFold = (at: string) => { if (more.current && FOLDED.includes(at)) more.current.open = true; };
   return (
     <form ref={form} noValidate className="phone-fields max-w-2xl space-y-5 text-sm [overflow-wrap:anywhere]" onSubmit={(e) => { e.preventDefault(); save(stepPath(about.id, 3)); }}>
-      {field("name", "Name", "People find your Pack by it.")}
-      {field("summary", "One sentence: what is it for?", "People read it before they open your Pack.")}
-      {field("author", "Author, as everyone sees it", "Everyone who sees the Pack reads this. Type your name, your team’s or your company’s.")}
+      {field("name", "Name", "People find your Starter Kit by it.")}
+      {field("summary", "One sentence: what is it for?", "People read it before they open your Starter Kit.")}
+      {field("author", "Author, as everyone sees it", "Everyone who sees the Starter Kit reads this. Type your name, your team’s or your company’s.")}
       <details ref={more}>
         <summary className="cursor-pointer py-3 font-medium">Logo, Tags, number sources, license and guide (you can leave them as they are)</summary>
         <div className="space-y-5 pt-2">
@@ -105,7 +105,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
       <div id="field-numbers"><PackNumberFields state={numbers} setState={setNumbers} /></div>
       <fieldset id="field-license">
         <legend className="mb-1 font-medium">License</legend>
-        <p className="text-xs text-muted-foreground">It says what others may do with your Pack.</p>
+        <p className="text-xs text-muted-foreground">It says what others may do with your Starter Kit.</p>
         <RadioGroup aria-label="License" name={`${base}-license`} value={words.license} onValueChange={(v) => setWords({ ...words, license: String(v) })} className="gap-0">
           {licenses.map((l) => (
             <label key={l.id} className="flex min-h-11 items-start gap-2 py-1">

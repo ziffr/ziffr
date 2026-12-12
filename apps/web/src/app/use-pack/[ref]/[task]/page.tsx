@@ -16,7 +16,7 @@ import { AskAnOwner } from "../../ask-owner";
 import { AFTER_TASKS, packRefOf, type AfterTask } from "../../paths";
 import { PackTask, type PackTaskData } from "../../task";
 
-export const metadata: Metadata = { title: "Your Pack" };
+export const metadata: Metadata = { title: "Your Starter Kit" };
 
 const READ: Record<AfterTask, (actor: Actor, installId: number) => Promise<PackTaskData>> = {
   providers: async (actor, id) => ({ task: "providers", view: await packProviders(actor, id) }),

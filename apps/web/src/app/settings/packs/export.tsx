@@ -23,7 +23,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 
-const GROUPS: [keyof ExportOptions, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Packs"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"]];
+const GROUPS: [keyof ExportOptions, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Starter Kits"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"]];
 
 /** The Export as Pack button and its dialog. */
 export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }: { options: ExportOptions; defaultAuthor?: string; viewer: string; numberStyle: NumberStyle }) {
@@ -80,7 +80,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
       setLeftOut(res.leftOut);
       toast.success(`${res.fileName} downloaded`, { description: res.leftOut.length ? `${res.leftOut.length} item${res.leftOut.length === 1 ? "" : "s"} stayed out; see why below.` : "Check it with npx @ziffr/pack check, then share or publish it." });
     } catch (e) {
-      toast.error("No Pack made", { description: shown(e) });
+      toast.error("No Starter Kit made", { description: shown(e) });
     }
   });
   const field = (k: keyof typeof m, label: string, placeholder: string) => (
@@ -88,13 +88,13 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
   );
   return (
     <section aria-labelledby="export-pack">
-      <h2 id="export-pack" className="text-sm font-medium">Export as Pack</h2>
-      <p className="mb-2 text-sm text-muted-foreground">Make a Pack of things in this Workspace to share or publish. It holds their descriptions and layouts, never a value or a person.</p>
-      <Button variant="outline" onClick={() => { setDescribing(false); setOpen(true); }}><PackagePlus aria-hidden /> Export as Pack…</Button>
+      <h2 id="export-pack" className="text-sm font-medium">Export as Starter Kit</h2>
+      <p className="mb-2 text-sm text-muted-foreground">Make a Starter Kit of things in this Workspace to share or publish. It holds their descriptions and layouts, never a value or a person.</p>
+      <Button variant="outline" onClick={() => { setDescribing(false); setOpen(true); }}><PackagePlus aria-hidden /> Export as Starter Kit…</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
-          <DialogTitle>{describing ? "Describe your Pack" : "Export as Pack"}</DialogTitle>
-          <DialogDescription>{describing ? "Say where each number comes from and, if you like, what the Pack is for and how to start. Whoever gets it reads this before installing and in Help." : "Pick what goes in and name the Pack. Words you wrote in templates go in as written; words with web addresses or markup, images and drawings stay out, and so does every logo but the one you choose below, and Ziffr says so."}</DialogDescription>
+          <DialogTitle>{describing ? "Describe your Starter Kit" : "Export as Starter Kit"}</DialogTitle>
+          <DialogDescription>{describing ? "Say where each number comes from and, if you like, what the Starter Kit is for and how to start. Whoever gets it reads this before installing and in Help." : "Pick what goes in and name the Starter Kit. Words you wrote in templates go in as written; words with web addresses or markup, images and drawings stay out, and so does every logo but the one you choose below, and Ziffr says so."}</DialogDescription>
           <div key={describing ? "describe" : "pick"} className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 text-sm">
             {describing ? <DescribeStep state={description.state} setState={description.setState} /> : <>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -137,7 +137,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
               ? <>
                   <Button variant="outline" className={TEXT_BUTTON} onClick={() => setDescribing(false)} autoFocus><ArrowLeft aria-hidden /> Back</Button>
                   <Button variant="outline" className={TEXT_BUTTON} disabled={pending} onClick={tryIt}><Play aria-hidden /> Try it</Button>
-                  <Button className={TEXT_BUTTON} disabled={pending} onClick={make}><FileDown aria-hidden /> Download Pack</Button>
+                  <Button className={TEXT_BUTTON} disabled={pending} onClick={make}><FileDown aria-hidden /> Download Starter Kit</Button>
                 </>
               : <>
                   <Button variant="outline" className={TEXT_BUTTON} onClick={() => setOpen(false)}>Close</Button>

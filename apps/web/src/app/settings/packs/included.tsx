@@ -29,7 +29,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
   const preview = (id: string) => start(async () => {
     try {
       const res = unwrap(await readIncludedPackFile(id));
-      if (!res.ok) throw new Error(`This Pack cannot be installed: ${res.problems[0]?.message ?? ""}`);
+      if (!res.ok) throw new Error(`This Starter Kit cannot be installed: ${res.problems[0]?.message ?? ""}`);
       openPreview({
         preview: res.preview, viewer, numberStyle,
         install: async ({ assistantTexts }) => {
@@ -41,7 +41,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
   return (
     <section aria-labelledby="included-packs" className="space-y-3">
       <div>
-        <h2 id="included-packs" className="text-sm font-medium">Ziffr&rsquo;s own Packs</h2>
+        <h2 id="included-packs" className="text-sm font-medium">Ziffr&rsquo;s own Starter Kits</h2>
         <p className="text-sm text-muted-foreground">They come with Ziffr: nothing is downloaded. Each is drawn with Sample Data first; nothing is made or sent before you confirm.</p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -54,7 +54,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {!p.installed && (setsUp(p.brings.map((b) => b.kind))
                 // The guided set-up is loaded as a whole page; its first screen is the preview.
-                ? <a href={packSetUpPath(p.id)} className={PHONE_LINK_BUTTON}>Use this pack<span className="sr-only">: {p.name}</span></a>
+                ? <a href={packSetUpPath(p.id)} className={PHONE_LINK_BUTTON}>Use this Starter Kit<span className="sr-only">: {p.name}</span></a>
                 : <Button size="sm" variant="outline" disabled={pending} focusableWhenDisabled className="data-disabled:opacity-50 max-sm:h-11" onClick={() => preview(p.id)}>Preview with Sample Data</Button>)}
               {p.installed && <span className="text-xs text-muted-foreground">Installed, version {p.installed.version}.</span>}
             </div>
@@ -67,5 +67,5 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
 
 /** "Version … comes with this Ziffr" on an installed one of Ziffr's own Packs, and updating to it after seeing what changes. */
 export function IncludedUpdate({ installId, name, version }: { installId: number; name: string; version: string }) {
-  return <PackUpdate name={name} version={version} button={`Version ${version} comes with this Ziffr…`} from="One of Ziffr’s own Packs: it comes with this version of Ziffr." read={() => readIncludedUpdatePlan(installId)} apply={(c) => updateIncludedPackFile(installId, c)} />;
+  return <PackUpdate name={name} version={version} button={`Version ${version} comes with this Ziffr…`} from="One of Ziffr’s own Starter Kits: it comes with this version of Ziffr." read={() => readIncludedUpdatePlan(installId)} apply={(c) => updateIncludedPackFile(installId, c)} />;
 }

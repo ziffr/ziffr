@@ -106,7 +106,7 @@ describe("the guided set-up of a Marketplace Pack", () => {
     serve(FILE, testKeys());
     await expect(press()).rejects.toBeInstanceOf(MarketplaceUnavailable);
     answer = () => ({ status: 404, body: "" });
-    await expect(press()).rejects.toThrow(/does not offer that Pack or version/);
+    await expect(press()).rejects.toThrow(/does not offer that Starter Kit or version/);
     answer = () => { throw new Error("no route"); };
     await expect(press()).rejects.toBeInstanceOf(MarketplaceUnavailable);
     await nothingAdded(t.id);

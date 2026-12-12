@@ -116,7 +116,7 @@ export function InstalledRow({ pack: p, manages, card, includedUpdate, marketpla
         <div id={ids.added} className="w-full min-w-0 space-y-2 rounded-[var(--radius-control)] bg-muted p-3 [overflow-wrap:anywhere]">
           <p>{p.summary}</p>
           <p className="text-xs text-muted-foreground">
-            {p.source === "included" ? "One of Ziffr’s own Packs. " : p.source === "marketplace" || p.signed ? "From the Marketplace. " : ""}
+            {p.source === "included" ? "One of Ziffr’s own Starter Kits. " : p.source === "marketplace" || p.signed ? "From the Marketplace. " : ""}
             Installed {new Date(p.installedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}{p.installedBy ? ` by ${p.installedBy}` : ""}. License: {p.license}.
           </p>
           <AddedList added={p.added} />

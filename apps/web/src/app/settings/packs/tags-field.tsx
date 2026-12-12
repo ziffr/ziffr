@@ -13,7 +13,7 @@ export function PackTagsField({ value, onChange, problem = [] }: { value: string
   return (
     <div className="phone-fields">
       <label htmlFor={id} className="text-xs font-medium">Tags</label>
-      <p id={`${id}-help`} className="text-xs text-muted-foreground">Words people can find the Pack by, if you like: up to {tags}, separated by commas, each {min} to {max} letters, digits, spaces or hyphens.</p>
+      <p id={`${id}-help`} className="text-xs text-muted-foreground">Words people can find the Starter Kit by, if you like: up to {tags}, separated by commas, each {min} to {max} letters, digits, spaces or hyphens.</p>
       <Input id={id} className={`mt-1 ${TEXT_FIELD}`} value={value} maxLength={200} onChange={(e) => onChange(e.target.value)}
         aria-invalid={problem.length > 0} aria-describedby={problem.length ? `${id}-help ${id}-problem` : `${id}-help`} />
       {problem.length > 0 && <p id={`${id}-problem`} role="alert" className="mt-1 text-xs text-destructive">{problem.join(" ")}</p>}

@@ -117,7 +117,7 @@ describe("planning a Set up with Positions and Repeats", () => {
     expect((await plan({ lines: [{ repeat: "rep", name: "Anna" }, { repeat: "rep", name: " anna " }] })).problems.join(" ")).toMatch(/Two lines of Salesperson/);
     expect((await plan({ lines: Array.from({ length: 13 }, (_, i) => ({ repeat: "rep", name: `Rep ${i}` })) })).problems.join(" ")).toMatch(/at most 12 lines/);
     await expect(plan({ lines: [{ repeat: "rep", name: "see https://example.test" }] })).rejects.toThrow(/plain text/);
-    await expect(plan({ lines: [{ repeat: "nope", name: "Anna" }] })).rejects.toThrow(/Repeats of this Pack/);
+    await expect(plan({ lines: [{ repeat: "nope", name: "Anna" }] })).rejects.toThrow(/Repeats of this Starter Kit/);
     const empty = await plan({ people: [] });
     expect(empty.problems.join(" ")).toMatch(/Pick Sales lead: the Workflow Weekly forecast is not made/);
     expect(empty.makes.workflows).toEqual([]);

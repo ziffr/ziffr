@@ -15,7 +15,7 @@ describe("pageEntries", () => {
     expect(guest).not.toContain("Webhooks");
     expect(guest).not.toContain("Audit log");
     expect(guest).not.toContain("Themes");
-    expect(guest).not.toContain("Packs");
+    expect(guest).not.toContain("Starter Kits");
   });
   it("offers everyone their Spreadsheet Links, a Guest too", () => {
     expect(pageEntries("guest").map((p) => p.id)).toContain("/settings/profile#spreadsheet-links");

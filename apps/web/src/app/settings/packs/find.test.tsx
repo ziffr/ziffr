@@ -58,7 +58,7 @@ describe("the list that comes with the page", () => {
   it("shows Suggested for you and then More Packs, From Ziffr and Community, no Pack twice, asking nothing", async () => {
     await show();
     await wait();
-    expect(rows()).toEqual([["Suggested for you", "Finance"], ["More Packs", "Sales", "Club"]]);
+    expect(rows()).toEqual([["Suggested for you", "Finance"], ["More Starter Kits", "Sales", "Club"]]);
     expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["From Ziffr 1", "Community 1"]);
     expect(spies.searchPacks).not.toHaveBeenCalled();
   });
@@ -67,7 +67,7 @@ describe("the list that comes with the page", () => {
     const usage = listing("ziffr/workspace-usage", "Workspace usage");
     const forecast = listing("ziffr/sales-forecast", "Sales forecast");
     await show(found([usage, finance, sales, forecast]), ["ziffr/finance"]);
-    expect(rows()).toEqual([["Good to start with", "Sales forecast"], ["More Packs", "Finance", "Sales", "Workspace usage"]]);
+    expect(rows()).toEqual([["Good to start with", "Sales forecast"], ["More Starter Kits", "Finance", "Sales", "Workspace usage"]]);
     expect(host.querySelectorAll("li[data-card]")).toHaveLength(1);
     expect(spies.drawn).toHaveBeenLastCalledWith(["ziffr/sales-forecast"]);
   });
@@ -89,7 +89,7 @@ describe("the list that comes with the page", () => {
 
   it("says when the Marketplace lists only the first 50, and then claims no count", async () => {
     await show(found([sales], { full: true }));
-    expect(host.textContent).toContain("Showing the first 50 Packs");
+    expect(host.textContent).toContain("Showing the first 50 Starter Kits");
     // Every Business Function stays offered: another Pack may name it.
     expect(button("Marketing").textContent).toBe("Marketing");
   });
@@ -117,7 +117,7 @@ describe("search, filters and tags", () => {
   it("shows what names the choice first, then what names no limit, and leaves out the rest", async () => {
     await show();
     await press("Sales");
-    expect(rows()).toEqual([["1 Pack", "Sales"], ["Not limited to your choice", "Club"]]);
+    expect(rows()).toEqual([["1 Starter Kit", "Sales"], ["Not limited to your choice", "Club"]]);
     expect(button("Sales").getAttribute("aria-pressed")).toBe("true");
     await press("Clear");
     expect(rows()[0]).toEqual(["Suggested for you", "Finance"]);
@@ -145,7 +145,7 @@ describe("search, filters and tags", () => {
     await type("club");
     await wait();
     await act(async () => late(found([sales])));
-    expect(rows()).toEqual([["1 Pack", "Club"]]);
+    expect(rows()).toEqual([["1 Starter Kit", "Club"]]);
   });
 
   it("says that nothing matches, and Clear brings the list back", async () => {
@@ -153,9 +153,9 @@ describe("search, filters and tags", () => {
     await show();
     await type("nothing");
     await wait();
-    expect(host.textContent).toContain("No Pack matches");
+    expect(host.textContent).toContain("No Starter Kit matches");
     await press("Clear");
-    expect(host.textContent).not.toContain("No Pack matches");
+    expect(host.textContent).not.toContain("No Starter Kit matches");
     expect(host.querySelector<HTMLInputElement>("input")!.value).toBe("");
   });
 
@@ -194,7 +194,7 @@ describe("search, filters and tags", () => {
     expect(spies.close).toHaveBeenCalled();
     // The tag alone: the words and filters before it are gone.
     expect(spies.searchPacks).toHaveBeenLastCalledWith("", { tag: "crm", function: "", industry: "", size: "", customer: "" });
-    expect(rows()).toEqual([["1 Pack", "Sales"]]);
+    expect(rows()).toEqual([["1 Starter Kit", "Sales"]]);
     await press("crm");
     expect(rows()[0]![0]).toBe("Suggested for you");
   });

@@ -37,7 +37,7 @@ export function SetUpNotes({ card }: { card: PackCard | null }) {
   const providers = card?.providers ?? 0;
   return (
     <>
-      {card?.finish === "someone" && <p className="text-muted-foreground">Someone else started setting this Pack up here. They can finish it.</p>}
+      {card?.finish === "someone" && <p className="text-muted-foreground">Someone else started setting this Starter Kit up here. They can finish it.</p>}
       {providers > 0 && <p className="text-muted-foreground">Nobody provides {providers === 1 ? "one of its numbers" : `${providers} of its numbers`} yet.</p>}
     </>
   );

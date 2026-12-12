@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
 const OUTCOME: Record<UpdateItem["outcome"], string> = {
   add: "Added", replace: "Replaced by the new version", offer: "Changed here: kept, the new version is offered beside it",
-  delete: "Removed", unmark: "Kept, no longer from the Pack", skip: "Removed here: not added again", none: "Stays as it is",
+  delete: "Removed", unmark: "Kept, no longer from the Starter Kit", skip: "Removed here: not added again", none: "Stays as it is",
 };
 
 /** The problems of a file that is not a Pack, with their lines. */
@@ -74,7 +74,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
         {plan && (
           <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
             <DialogTitle>Update {plan.name} from {plan.from} to {plan.to}</DialogTitle>
-            <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Pack, such as Metrics or dashboards, changes.</DialogDescription>
+            <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Starter Kit, such as Metrics or dashboards, changes.</DialogDescription>
             <LogoChange logo={plan.logo} author={plan.author} />
             {plan.major && <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> A new major version: it may change how things look or work.</p>}
             <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
@@ -117,12 +117,12 @@ export function PackActions({ installId, name, children }: { installId: number; 
             <DialogDescription>Metrics, dashboards, decks and Workflows made from it stay as they are.</DialogDescription>
             <div className="space-y-3 text-sm">
               <div><p className="font-medium">Removed</p>{leaving.remove.length ? <ul className="list-disc pl-5">{leaving.remove.map((r, i) => <li key={i}>{r.name} <span className="text-muted-foreground">({KIND[r.kind]})</span></li>)}</ul> : <p className="text-muted-foreground">Nothing.</p>}</div>
-              <div><p className="font-medium">Kept, no longer from the Pack</p>{leaving.keep.length ? <ul className="list-disc pl-5">{leaving.keep.map((k, i) => <li key={i}>{k.name} <span className="text-muted-foreground">({KIND[k.kind]}, {k.why === "changed" ? "changed here" : "in use"})</span></li>)}</ul> : <p className="text-muted-foreground">Nothing.</p>}</div>
+              <div><p className="font-medium">Kept, no longer from the Starter Kit</p>{leaving.keep.length ? <ul className="list-disc pl-5">{leaving.keep.map((k, i) => <li key={i}>{k.name} <span className="text-muted-foreground">({KIND[k.kind]}, {k.why === "changed" ? "changed here" : "in use"})</span></li>)}</ul> : <p className="text-muted-foreground">Nothing.</p>}</div>
             </div>
             {leaving.logo && (
               <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-input p-2.5 text-sm">
                 <NativeCheckbox checked={dropLogo} onChange={(e) => setDropLogo(e.target.checked)} className="mt-0.5" />
-                <span>Also remove {leaving.logo.author}&rsquo;s logo from {leaving.logo.themes.length === 1 ? "this Theme" : "these Themes"}: {leaving.logo.themes.join(", ")}. A Theme whose logo is exactly the same picture counts as the Pack&rsquo;s; a different logo you chose stays.</span>
+                <span>Also remove {leaving.logo.author}&rsquo;s logo from {leaving.logo.themes.length === 1 ? "this Theme" : "these Themes"}: {leaving.logo.themes.join(", ")}. A Theme whose logo is exactly the same picture counts as the Starter Kit&rsquo;s; a different logo you chose stays.</span>
               </label>
             )}
             {leaving.blocked && <p role="alert" className="text-sm font-medium">{leaving.blocked}</p>}

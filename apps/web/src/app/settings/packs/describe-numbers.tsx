@@ -26,7 +26,7 @@ export function PackNumberFields<S extends NumberState>({ state, setState }: { s
     <div className="space-y-3">
       <div>
         <h3 className="font-medium">Where the numbers come from</h3>
-        <p className="text-xs text-muted-foreground">Whoever gets the Pack sees this before installing, and nobody is asked for a number another system sends.</p>
+        <p className="text-xs text-muted-foreground">Whoever gets the Starter Kit sees this before installing, and nobody is asked for a number another system sends.</p>
       </div>
       {state.numbers.map((n, i) => {
         const said = state.comesFrom[n.ref] ?? { by: "person" as const };

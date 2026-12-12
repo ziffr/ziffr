@@ -27,10 +27,10 @@ const TABS: { label: string; kinds: { kind: PackDraftKind; source: string }[] }[
 
 /** What a tab says when the viewer has nothing of its kind to take. */
 const NONE: Record<string, string> = {
-  Dashboards: "No dashboard here. A Pack takes a dashboard you may change, when you see every Metric on it.",
-  Decks: "No deck here. A Pack takes a deck of your own.",
+  Dashboards: "No dashboard here. A Starter Kit takes a dashboard you may change, when you see every Metric on it.",
+  Decks: "No deck here. A Starter Kit takes a deck of your own.",
   Workflows: "No Workflow in this Workspace yet.",
-  Widgets: "No widget here. A Pack takes a saved Widget Template, or a widget on a dashboard you may change, when you see every Metric it shows.",
+  Widgets: "No widget here. A Starter Kit takes a saved Widget Template, or a widget on a dashboard you may change, when you see every Metric it shows.",
   Themes: "No Theme in this Workspace yet.",
   Metrics: "You see no Metric yet.",
 };
@@ -39,7 +39,7 @@ const NONE: Record<string, string> = {
 function Taken({ taken }: { taken: Pick<PackDraftTaken, "added" | "cameAlong" | "leftOut"> }) {
   return (
     <div role="status" className="stock space-y-2 rounded-[var(--radius-card)] p-4 text-sm [overflow-wrap:anywhere]">
-      <p><span className="font-medium">In the Pack:</span> {taken.added.length ? taken.added.join(", ") : "nothing new"}</p>
+      <p><span className="font-medium">In the Starter Kit:</span> {taken.added.length ? taken.added.join(", ") : "nothing new"}</p>
       {!!taken.cameAlong.length && <p><span className="font-medium">Metrics that came along, because they are needed:</span> {taken.cameAlong.join(", ")}</p>}
       {!!taken.leftOut.length && (
         <div>
@@ -79,7 +79,7 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
         <Taken taken={taken} />
         <p className="flex flex-wrap gap-x-4">
           <Link className="inline-flex min-h-11 items-center underline" href={`/settings/packs/drafts/${taken.id}`}>Open the draft</Link>
-          <Link className="inline-flex min-h-11 items-center underline" href="/settings/packs?view=mine">Back to Packs</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href="/settings/packs?view=mine">Back to Starter Kits</Link>
         </p>
       </div>
     );
@@ -89,7 +89,7 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
       {taken && <Taken taken={taken} />}
       {!draftId && (
         <div className="max-w-md space-y-1.5">
-          <Label htmlFor="pack-name">Name of your Pack</Label>
+          <Label htmlFor="pack-name">Name of your Starter Kit</Label>
           <Input id="pack-name" className="h-11" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
       )}
@@ -106,7 +106,7 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
               <ul>
                 {t.kinds.flatMap(({ kind, source }) => options[kind].map((o) => {
                   const inIt = held.includes(`${source}:${o.id}`);
-                  const detail = inIt ? "In the Pack" : o.detail || (kind === "savedWidgets" ? "Saved Widget Template" : "");
+                  const detail = inIt ? "In the Starter Kit" : o.detail || (kind === "savedWidgets" ? "Saved Widget Template" : "");
                   return (
                     <li key={`${kind}:${o.id}`}>
                       <label className="flex min-h-11 items-center gap-3 py-1">
@@ -122,8 +122,8 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
           </TabsContent>
         ))}
       </Tabs>
-      <p className="text-sm text-muted-foreground">One thing is enough. The Metrics a dashboard, deck or widget shows come along. A Pack holds no values and no people.</p>
-      <Button type="submit" className="h-11" disabled={pending || !count || (!draftId && !name.trim())}>{draftId ? "Add to the Pack" : "Save the draft"}</Button>
+      <p className="text-sm text-muted-foreground">One thing is enough. The Metrics a dashboard, deck or widget shows come along. A Starter Kit holds no values and no people.</p>
+      <Button type="submit" className="h-11" disabled={pending || !count || (!draftId && !name.trim())}>{draftId ? "Add to the Starter Kit" : "Save the draft"}</Button>
     </form>
   );
 }

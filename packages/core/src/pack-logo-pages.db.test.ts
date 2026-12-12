@@ -28,8 +28,8 @@ const withLogo = (logo: string | undefined, version = "1.2.0"): Pack => ({
   contents: { ...PACK.contents, themes: [{ key: "board", theme: { ...THEME, slides: { ...THEME.slides, ...(logo === undefined ? {} : { logo: "pack" as const }) } } }] },
 });
 
-describe("the installed Pack's logo address", () => {
-  it("is listed for the Packs page and serves only people of the Workspace, never a Guest or another Workspace", async () => {
+describe("the installed Starter Kit's logo address", () => {
+  it("is listed for the Starter Kits page and serves only people of the Workspace, never a Guest or another Workspace", async () => {
     const w = await ws(); const o = await ws();
     const ann = await w.person("owner"); const guest = await w.person("guest"); const eve = await o.person("owner");
     const id = await installPackFile(w.actor(ann), file(withLogo(LOGO)), yes);
@@ -43,7 +43,7 @@ describe("the installed Pack's logo address", () => {
     expect(await packLogo(w.actor(ann), id + 1, hash)).toBeNull();
     expect(await packLogo(w.actor(ann), id, "../../x")).toBeNull();
   });
-  it("names no address for a Pack without a logo, and refuses a stored logo that no longer passes", async () => {
+  it("names no address for a Starter Kit without a logo, and refuses a stored logo that no longer passes", async () => {
     const w = await ws(); const ann = await w.person("owner");
     const id = await installPackFile(w.actor(ann), file(PACK), yes);
     expect((await listInstalledPacks(w.actor(ann)))[0].logo).toBeNull();
@@ -85,7 +85,7 @@ describe("the preview and the update plan", () => {
 });
 
 describe("whose logo a Theme shows", () => {
-  it("names the Pack's author while the Theme's logo is exactly the Pack's, and nobody once it is another", async () => {
+  it("names the Starter Kit's author while the Theme's logo is exactly the Starter Kit's, and nobody once it is another", async () => {
     const w = await ws(); const ann = await w.person("owner"); const bob = await w.person("member");
     await installPackFile(w.actor(ann), file(withLogo(LOGO)), yes);
     const t = (await db().from("themes").select("id, name, tokens, slides").eq("workspace_id", w.id).eq("pack_key", "board").single()).data!;

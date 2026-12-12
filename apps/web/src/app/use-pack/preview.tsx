@@ -67,11 +67,11 @@ export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle,
     <div className="space-y-5">
       {unfinished && !blocked && <p className={NOTE}>You started this before. Made so far: {namesWords(unfinished)}. To finish it, name the same people as before; only what is missing is made.</p>}
       {blocked && <p role="alert" className={NOTE}>{blocked}</p>}
-      {!step.setsUp && !blocked && <p className={NOTE}>There is nothing to set up: this Pack is in your Workspace.</p>}
+      {!step.setsUp && !blocked && <p className={NOTE}>There is nothing to set up: this Starter Kit is in your Workspace.</p>}
       <div className={PHONE_ACTIONS}>
         {step.setsUp && <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} disabled={blocked !== null} onClick={onUse}>{unfinished ? "Finish setting up" : "Use this pack"}</Button>}
         {/* A plain link: the app around the Packs page is not drawn here, so it is loaded anew. */}
-        {typeof exit === "string" ? <a href={exit} className={EXIT}>All packs</a> : <Button type="button" variant="link" size="text" onClick={exit} className={EXIT}>Close</Button>}
+        {typeof exit === "string" ? <a href={exit} className={EXIT}>All Starter Kits</a> : <Button type="button" variant="link" size="text" onClick={exit} className={EXIT}>Close</Button>}
       </div>
       <Lines title={step.heading} items={step.happens} />
       <Lines title="You need" items={step.needs} />

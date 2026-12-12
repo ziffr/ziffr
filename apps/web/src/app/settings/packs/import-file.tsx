@@ -48,12 +48,12 @@ export function ImportFromFile({ viewer, numberStyle }: { viewer: string; number
   };
   return (
     <div className="flex max-w-full min-w-0 flex-col items-start sm:items-end">
-      <input ref={input} type="file" accept="application/json,.json" aria-label="Pack file" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
+      <input ref={input} type="file" accept="application/json,.json" aria-label="Starter Kit file" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
       <Button variant="outline" className="h-11 sm:h-9" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Import from file</Button>
       <p className="text-xs text-muted-foreground">PowerPoint or PDF report? <a href={FROM_A_REPORT} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline sm:min-h-8">Get the instructions<span className="sr-only"> (opens in a new tab)</span></a></p>
       {problems.length > 0 && (
         <div role="alert" className="w-80 max-w-full rounded-[var(--radius-control)] border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
-          <p className="font-medium">This file is not a Pack Ziffr can install:</p>
+          <p className="font-medium">This file is not a Starter Kit Ziffr can install:</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">{problems.map((p, i) => <li key={i}>{p.line ? `Line ${p.line}: ` : ""}{p.path ? <code>{p.path}</code> : null} {p.message}</li>)}</ul>
         </div>
       )}
