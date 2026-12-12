@@ -15,7 +15,7 @@ import { db } from "./db";
 import { checkBundleBytes } from "./showcase-api";
 import { applyWorkspace, finishApply, RUNNER_VERSION, teardownSome, verifyShowcase, type ShowcaseWorkspaceReport } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
-import { liveVersionDigest, recordShowcaseVersion } from "./showcase-versions";
+import { liveVersionDigest, recordShowcaseVersion, type ShowcaseVersionSource } from "./showcase-versions";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { CompileContext } from "./showcase-compile";
@@ -187,8 +187,8 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   // and a reset is never one (spec 0102 decision 15).
   if (kind === "apply" && (await liveVersionDigest(job.showcase_uuid)) !== digest) {
     try {
-      const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", job.job_id).maybeSingle();
-      await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null });
+      const { data: made } = await db().from("showcase_jobs").select("created_by, source, provenance").eq("id", job.job_id).maybeSingle();
+      await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null, ...(made?.source ? { source: made.source as ShowcaseVersionSource, provenance: made.provenance as "verified" | "stated" } : {}) });
     } catch (e) {
       // The Showcase is built and ready: a history that could not be written must not turn a working build into a failed one.
       console.error(`Showcase job ${job.job_id}: the Showcase Version was not recorded:`, e instanceof Error ? e.message : "unknown");

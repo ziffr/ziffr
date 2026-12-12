@@ -127,6 +127,24 @@ Under each Heads-up in the panel:
 
 You can turn Heads-ups off for yourself, or have the strongest ones sent to you by message, under **Heads-ups** on [Emails](17-your-settings.md#heads-ups). By message you get at most 3 a week, each one once, by your Delivery Preference for replies and updates, and not during your Quiet hours. The rest wait here. In the demo the list is read-only.
 
+## How Ziffr judges your numbers
+
+Ziffr is careful. It would rather say "can't tell" than raise a false alarm, and it uses the same setting for everybody, so two people looking at the same numbers read the same answer. You cannot turn this up or down.
+
+That care has a price. With a short history, Ziffr can miss a small or recent change. For example, with 24 months of numbers, a jump 5 times the size of the usual ups and downs is found in about 60 cases out of 100. And when Ziffr says something changed, it is wrong about 1 time in 20 on a Metric where nothing really changed. Ask the same question about 20 Metrics that have nothing to do with each other, and about one of them will show something by accident. Both numbers are Ziffr's own measurements on made-up series, and Ziffr keeps them up to date as its checks improve.
+
+So "Nothing stands out" does not mean "nothing happened". It means "nothing that Ziffr can see with this much history". Every result that claims something tells you three things, in the same words everywhere (on the canvas, in a Widget, in a View Link, in a deck and in a message):
+
+- **What it found.** One of three phrases: "Yes, something changed" (for a link between Metrics, "Yes, they move together"; for a spread, "Yes, one stands out"), **Nothing stands out**, or **Too early to tell**. The last two are told apart by one rule: can the check, with your history, see a clear step most of the time? If yes and none is there, it says **Nothing stands out**. If your history is too short for that, it says **Too early to tell**, and that is not an answer about your Metric but a limit of the history.
+- **How sure it is.** **Quite sure** (three dots), **Fairly sure** (two) or **Not very sure** (one). The words and the dots are the same everywhere, in one colour that is not red or green, since being sure is not good or bad news. It says how far to believe the thing is there, never why it happened. A result with a plain line of caution under it is never **Quite sure**, and **Too early to tell** is always **Not very sure**. It is not the strength word: "strong", "moderate" and "weak" say how close a link is, and a weak link over many months can still be **Quite sure**, while a strong one over 8 months is **Not very sure**.
+- **What would help.** With your own months: "With your 36 months, Ziffr sees a step of about 40 tickets or more most of the time. Nothing that big is there. A smaller one could be." And where Ziffr can work it out, how long to wait: "Check again after 6 more months." Where it cannot, it says "More months will help." and never makes up a number. A change too small to show even with more months says so.
+
+A **forecast** and a **what-if** make no yes or no claim, so they show how sure and what would help, and no phrase.
+
+_How sure are we?_, one line under every such result, opens a longer explanation with your own numbers and an everyday example: flip a coin 5 times and get 4 heads, and you would not yet call it a trick coin, since a fair coin does that about 1 time in 5; flip it 100 times and get 80 heads, and you would. Fourteen months of a Metric are like 14 flips: enough for a big change to show, not for a small one. It links back to this section. On a phone it opens from the bottom of the screen.
+
+Ziffr never says that something "proves" or "caused" something else. Even under the clearest result, the footer of its kind still says that it shows what has gone together, or when the numbers changed, not what made it happen. For how to read the pieces of a result, see [Reading a Takeaway](../guides/reading-a-takeaway.md); for how each check works and how it was measured, the [Methods guide](../guides/methods.md#how-ziffr-judges-your-numbers).
+
 ## Reading the results
 
 The Analyses Forecast, Correlation, Drivers and Correlation matrix are also Widgets, which you add to a dashboard from the **Analyses** group of [Add widget](12-dashboards.md#adding-a-widget); the results of **Pick a question** say the same things in a Takeaway. A Widget has a title saying what it compares, such as "Forecast: Revenue", "Return rate vs. Support tickets", "Drivers of Cost" or "Correlation matrix (5 metrics)".
