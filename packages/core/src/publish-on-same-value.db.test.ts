@@ -29,7 +29,7 @@ async function flow() {
   const state = async () => (await db().from("period_states").select("state, outside_approved_recording_id, outside_approved_by").eq("metric_id", m.id).eq("period_start", month()).maybeSingle()).data;
   const latest = async () => Number((await db().from("value_recordings").select("id").eq("metric_id", m.id).is("undone_at", null).order("id", { ascending: false }).limit(1)).data![0].id);
   const rpc = (recording: number, by: string) => db().rpc("set_period_state_if_recording", { p_metric: m.id, p_period: month(), p_undos: 0, p_recording: recording, p_by: by, p_state: { state: "published", so_far: false, lock_waits: false, approval_step: null, approval_action_id: null } });
-  return { w, m, ada, send, state, latest, rpc };
+  return { w, m, ed, ada, code, send, state, latest, rpc };
 }
 
 describe("one decision publishes only on the value it was given for", () => {
@@ -69,10 +69,11 @@ describe("one decision publishes only on the value it was given for", () => {
   });
 
   // A newer value lands between the same-value check and the write: the RPC is the first database call after the check,
-  // so the newer value is submitted just before it. Nothing is written on the old yes; the Approvers are asked as usual.
+  // so the newer value is submitted just before it. Nothing is written on the old yes and the stale round leaves no task;
+  // the newer value's own run (onValue) is what asks.
   async function raced(twoApprovers: boolean) {
     const t = await flow();
-    const { w, m, ada, send } = t;
+    const { w, m, ada, code, send } = t;
     const sara = (await db().from("metrics").select("owner_id").eq("id", m.id).single()).data!.owner_id as string;
     const eve = await w.person("member");
     await share(w.actor(sara), "metric", m.id, eve, "viewer");
@@ -80,7 +81,6 @@ describe("one decision publishes only on the value it was given for", () => {
     await send("9");
     const [task] = (await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open")).data!;
     const client = db(); const real = client.rpc.bind(client);
-    const code = await w.token(m.id, ada);
     const spy = vi.spyOn(client, "rpc").mockImplementation(((fn: string, args: never) => {
       if (fn !== "set_period_state_if_recording") return real(fn, args);
       spy.mockRestore();
@@ -93,16 +93,20 @@ describe("one decision publishes only on the value it was given for", () => {
   }
 
   it("a newer value between the check and the single-Approver publish is not published on the old yes", async () => {
-    const { state } = await raced(false);
+    const { state, open } = await raced(false);
     expect((await state())?.state).not.toBe("published");
+    expect(open).toEqual([]);
   });
 
-  it("a newer value between the check and the step-1 write leaves no stray step-1 task: the first Approver is asked", async () => {
-    const { state, open, ada, eve } = await raced(true);
+  it("a newer value between the check and the step-1 write leaves no task from the stale round; the newer value's own run asks the first Approver", async () => {
+    const { m, ed, state, open, ada, eve } = await raced(true);
     expect((await state())?.state).not.toBe("published");
-    expect(open.some((t) => t.assignee_id === eve)).toBe(false);
-    expect(open.length).toBe(1);
-    expect(open[0].assignee_id).toBe(ada);
-    expect((await db().from("period_states").select("approval_step").eq("period_start", month()).maybeSingle()).data?.approval_step).toBe(0);
+    expect(open).toEqual([]);
+    expect((await db().from("period_states").select("approval_step").eq("metric_id", m.id).eq("period_start", month()).maybeSingle()).data?.approval_step ?? null).not.toBe(1);
+    await onValue(m.id, month(), ed);
+    const asked = (await db().from("actions").select("assignee_id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open")).data ?? [];
+    expect(asked.map((t) => t.assignee_id)).toEqual([ada]);
+    expect(asked.some((t) => t.assignee_id === eve)).toBe(false);
+    expect((await state())?.state).toBe("approval");
   });
 });
