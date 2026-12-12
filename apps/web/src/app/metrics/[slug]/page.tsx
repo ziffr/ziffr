@@ -31,7 +31,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
-import { showAnonymousControls } from "@ziffr/ee-peer-standing";
+import { showOfferAnonymousSwitch } from "@ziffr/ee-peer-standing";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { listOfferTargets, listOffersOfMetric } from "@ziffr/core/offers";
 import { canEditMetric } from "@ziffr/core/metrics";
@@ -232,7 +232,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const offerList = tab === "settings" && !demo ? await listOffersOfMetric(actor, metric.id) : [];
   const offerTargets = offersOn ? await listOfferTargets(actor, metric.id) : [];
   // The anonymous-view switch of an Offer shows only with the Portfolio grant, or where one is already on (so it can be turned off).
-  const anonymousSwitch = offerList.length > 0 && !demo ? await showAnonymousControls(actor, offerList.some((o) => o.anonymousStanding === true)) : false;
+  const anonymousSwitch = await showOfferAnonymousSwitch(actor, offerList);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
