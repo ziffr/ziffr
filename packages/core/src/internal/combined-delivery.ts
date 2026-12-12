@@ -3,7 +3,7 @@
 // only while its recipient is still asked for it by a Token that counts and the Metric is in use (AGENTS.md rule 3): the
 // words are written when the message is made, again when it is sent, and when a chat message is edited. The link to the
 // combined form is put in only then and never stored: the database keeps the hash of its code.
-import { workspaceNameValue } from "../workspace-name-value";
+import { workspaceNameValue, withoutLinkPlace } from "../workspace-name-value";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "../db";
 import { openNames, openRows, sealedPatch } from "../sealed-columns";
@@ -143,7 +143,7 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
   const metrics = await openRows("metrics", ws, sealed);
   const people = [recipientId, ...(prompts ?? []).map((p) => p.stands_in_for as string | null).filter((x): x is string => Boolean(x))];
   const names = await openNames(ws, (await db().from("profiles").select("id, name").in("id", [...new Set(people)])).data);
-  const nameOf = (id: string) => firstName(names.find((p) => p.id === id)?.name);
+  const nameOf = (id: string) => withoutLinkPlace(firstName(names.find((p) => p.id === id)?.name), LINK_PLACE);
   // A Guest, and a Contact who is no member, read no other person's name.
   const readsNames = Boolean(member) && member?.role !== "guest";
   const figures: CombinedFigure[] = [];
@@ -160,8 +160,9 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
       promptId: p.id as number, position: r.position as number | null, answered: Boolean(p.answered_at), answeredOn: p.answered_source as string | null,
       allowed: asked && !m.formula && !m.archived_at && (replyHere || form), answerSource: r.answer_source as string,
       line: {
-        // No name may stand where the link goes.
-        metric: String(m.name).replace(/\s+/g, " ").split(LINK_PLACE).join(""), period: periodLabel(p.period_start as string, m.period as Period, await yearStartFor(ws, m.period as Period)),
+        // No name may stand where the link goes: brackets go and the place is removed until none is left (a split, doubled or
+        // nested place cannot re-form).
+        metric: withoutLinkPlace(m.name, LINK_PLACE), period: periodLabel(p.period_start as string, m.period as Period, await yearStartFor(ws, m.period as Period)),
         due: r.due_date as string | null, stillMissing: Boolean(r.still_missing), replyHere, form,
         forName: p.stands_in_for ? (readsNames && nameOf(p.stands_in_for as string)) || "a colleague" : null,
       },

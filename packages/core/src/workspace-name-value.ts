@@ -14,3 +14,13 @@ export function workspaceNameValue(name: unknown): string {
   const plain = String(name ?? "").replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ").replace(/(?:https?:\/\/|www\.)\S*/gi, " ").replace(/\S+\.[a-z]{2,}\S*/gi, " ").replace(/[\[\]]/g, " ").replace(/\s+/g, " ").trim();
   return [...plain].slice(0, WORKSPACE_NAME_MAX).join("").trim() || "your workspace";
 }
+
+/** A Metric's or person's words made safe to stand in a Combined Prompt: control characters and square brackets go (the place
+ * of the link is written in them), white space becomes one space, and the place is then removed repeatedly until none is left,
+ * so no pieces can join up again. Used after any other cleaning; Workspace names go through `workspaceNameValue`. */
+export function withoutLinkPlace(text: unknown, place: string): string {
+  let out = String(text ?? "").replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ").replace(/[\[\]]/g, " ").replace(/\s+/g, " ").trim();
+  // Bounded: every pass shortens the text, so it ends; the cap is only a guard.
+  for (let i = 0; i < 20 && out.includes(place); i++) out = out.split(place).join("");
+  return out.includes(place) ? "" : out;
+}
