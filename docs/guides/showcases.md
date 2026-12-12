@@ -4,6 +4,8 @@ A **Showcase File** describes one made-up Organisation: its Workspaces, people, 
 
 This guide is for people and for language models that write such files. Given this guide, `packages/showcase/schema/showcase.schema.json` and one of the four examples, you can write a valid file.
 
+To build a file on a Showcase service with a Showcase Key, and hand a prospect an Access Word, read [Running Showcases with a Showcase Key](showcase-service.md). To run such a service on your own Installation, read [Running a Showcase service yourself](showcase-self-hosted.md).
+
 The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
 
 ## Start with the interview

@@ -20,6 +20,7 @@ let formats: string[];
 let polls: number;
 let made: boolean;
 let linkAnswer: string | undefined;
+let loginAnswer: ((res: import("node:http").ServerResponse) => void) | undefined;
 let evilReport: boolean;
 let evilMistake: boolean;
 let dryRefusals: string[];
@@ -31,7 +32,11 @@ const json = (res: import("node:http").ServerResponse, status: number, body: unk
 const read = (req: IncomingMessage) => new Promise<Buffer>((r) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); });
 
 beforeEach(async () => {
+<<<<<<< HEAD
   seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; evilReport = false; evilMistake = false; progress = []; dryRefusals = [];
+=======
+  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; loginAnswer = undefined; evilReport = false; evilMistake = false; progress = [];
+>>>>>>> origin/main
   server = createServer(async (req, res) => {
     const body = await read(req);
     seen.push({ method: req.method!, url: req.url!, auth: req.headers.authorization, body });
@@ -40,6 +45,7 @@ beforeEach(async () => {
     if (u === "/api/showcase/v1/status") return json(res, 200, { formats, runnerVersion: 3, partner: { name: "Acme Consulting", slug: "acme" }, quota: { used: 1, max: 10 } });
     if (u === "/api/showcase/v1/showcases" && req.method === "POST") { made = true; return json(res, 201, { showcase: { name: "demo" } }); }
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "GET") return made ? json(res, 200, { showcase: {} }) : json(res, 404, { error: { code: "not_found", message: "No such Showcase." } });
+    if (u === "/api/showcase/v1/login" && req.method === "POST") return loginAnswer ? loginAnswer(res) : json(res, 201, { url: `${base}/showcase/partner/enter#t=fakekeytoken`, expiresAt: "2027-01-01T10:10:00Z" });
     if (u === "/api/showcase/v1/showcases/demo/links" && linkAnswer !== undefined) return json(res, 200, { link: linkAnswer });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT" && evilMistake) return json(res, 422, { ok: false, errors: [{ message: ESC, fix: ESC }], mistakes: [{ path: ESC, message: ESC, fix: ESC, line: ESC, allowed: [ESC], limit: ESC, didYouMean: ESC, extra: ESC }] });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT") return json(res, 201, { status: "stored", digest: req.headers["x-showcase-digest"], workspaces: 2 });
@@ -144,6 +150,23 @@ describe("the other commands", () => {
   it("says plainly when the server has no sign-in links yet", async () => {
     const r = await go("link", "demo", "anna");
     expect(r).toEqual({ out: ["This server cannot make sign-in links yet."], code: 1 });
+  });
+
+  it("login prints the one-time link in plain words and never the key", async () => {
+    const r = await go("login");
+    expect(r.code).toBe(0);
+    expect(r.out[1]).toBe(`${base}/showcase/partner/enter#t=fakekeytoken`);
+    expect(r.out.join(" ")).toContain("works once and for ten minutes");
+    expect(r.out.join(" ")).not.toContain(KEY);
+    expect(seen.at(-1)).toMatchObject({ method: "POST", url: "/api/showcase/v1/login" });
+    expect((await go("login", "demo")).code).toBe(2);
+  });
+
+  it("login says the server's refusal (too many links, suspended) and refuses an address on another site", async () => {
+    loginAnswer = (res) => json(res, 429, { error: { code: "too_many", message: "Too many sign-in links are waiting; use one or wait a few minutes." } });
+    expect(await go("login")).toEqual({ out: ["Too many sign-in links are waiting; use one or wait a few minutes."], code: 1 });
+    loginAnswer = (res) => json(res, 201, { url: "https://evil.example.com/x#t=a", expiresAt: "x" });
+    expect(await go("login")).toEqual({ out: ["The server did not send a link."], code: 1 });
   });
 
   it("tells a wrong key in the server's one sentence", async () => {
