@@ -2,7 +2,7 @@
 
 A **Move** copies a Workspace, an Organisation or a person's own settings from one Installation to another by a file. It is a copy, never a backup. This page is the reference for the new record kinds and the new format of a Move (spec 0111, [Move a customer between Installations](../specs/0111-move-a-customer.md)). The format of one Workspace is in [Workspace Export format](workspace-export.md); this page adds to it and does not repeat it.
 
-Status: the format below is decided and **not built yet**. Each section says which ticket of spec 0111 builds it. Anything marked open waits for an owner answer.
+Status: the format below is decided and **not built yet**. Each section says which ticket of spec 0111 builds it. Questions the owner answered are recorded in the spec.
 
 ## What a Move is, and is not
 
@@ -66,11 +66,11 @@ The import is a job with a progress page, in four stages, and the first two writ
 
 A new Workspace stays hidden from its Owner until it is complete. If the import fails after the first writes, it deletes what it made, with the key, and says where it stopped. A stop that is not a fault of the file, such as a restart of the server, resumes from the last finished batch when the same file is given again (same digest). No Prompt, reminder, Delivery, Alert, Workflow escalation or Webhook is sent or scheduled by the import, and the people stay open invitations until **Invite everyone** is pressed.
 
-Into hosted Ziffr, an import by an operator of Ziffr Cloud for a paid Workspace or Organisation, with a Plan check and an Audit Log entry on both sides: open (spec 0111 question 3, ticket 8). The operator may import and may never export a customer's content.
+Into hosted Ziffr, an import by an operator of Ziffr Cloud for a paid Workspace or Organisation, with a Plan check and an Audit Log entry on both sides: decided (spec 0111 question 3, ticket 8). The operator may import and may never export a customer's content.
 
 ## The Person Move
 
-The **Person Move** is a small file for one person: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Pack Drafts, and which Workspaces and Roles they hold in a Move. Only that person downloads it and reads it back, after signing in on the target. It holds no sign-in method, secret or address. The name is a working name and is open (spec 0111 question 1). Built by ticket 9.
+The **Person Move** is a small file for one person: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Pack Drafts, and which Workspaces and Roles they hold in a Move. Only that person downloads it and reads it back, after signing in on the target. It holds no sign-in method, secret or address. The name is decided (spec 0111 question 1). Built by ticket 9.
 
 ## Limits
 
