@@ -104,6 +104,20 @@ describe("the CI exchange", () => {
     expect(await authenticateShowcaseKey(made.key, { address: "192.0.2.251" })).toBeNull();
     await refused(ask({ run_id: "43" }));
   });
+  it("never passes the cap of live keys, also when many exchanges run at once", async () => {
+    await db().from("showcase_keys").update({ revoked_at: new Date().toISOString() }).eq("partner_id", ctx.A.id).not("trust_id", "is", null);
+    const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => ask({ run_id: `${500 + i}`, jti: `race-${i}-${tag}` })));
+    const made = results.filter((r) => r.status === "fulfilled").length;
+    const { count } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("partner_id", ctx.A.id).not("trust_id", "is", null).is("revoked_at", null);
+    expect(made).toBeLessThanOrEqual(5);
+    expect(count).toBe(made);
+  });
+  it("refuses an ephemeral key of over an hour even when the row claims it was made later", async () => {
+    const later = new Date(NOW + 3 * 3600_000).toISOString();
+    const { data: trust } = await db().from("showcase_trusts").select("id, showcase_id").eq("partner_id", ctx.A.id).limit(1).single();
+    const { error } = await db().from("showcase_keys").insert({ partner_id: ctx.A.id, person_id: ctx.A.admin.personId, name: "y", prefix: `y${tag}`.slice(0, 12), secret_hash: "1".repeat(64), kind: "ephemeral", trust_id: trust!.id, showcase_id: trust!.showcase_id, scopes: ["showcase:build"], created_at: later, expires_at: new Date(NOW + 4 * 3600_000).toISOString() });
+    expect(error).not.toBeNull();
+  });
   it("keeps the database shape: an ephemeral key needs a Trust, one Showcase and build only", async () => {
     const { error } = await db().from("showcase_keys").insert({ partner_id: ctx.A.id, person_id: ctx.A.admin.personId, name: "x", prefix: `x${tag}`.slice(0, 12), secret_hash: "0".repeat(64), kind: "ephemeral", scopes: ["showcase:read"], expires_at: new Date(NOW + 60_000).toISOString() });
     expect(error).not.toBeNull();
