@@ -20,18 +20,18 @@ A later ticket may add a passphrase by filling in `protection` and its settings,
 
 ## New records of version 4 of the Workspace file
 
-Version 4 of `ziffr.workspace-export` adds these kinds to the Workspace file. A reader that does not know a kind refuses the file and names the kinds it does not read; it never reads it in part. Built by tickets 3 and 4.
+Version 4 of `ziffr.workspace-export` adds these kinds to the Workspace file. A reader that does not know a kind refuses the file and names the kinds it does not read; it never reads it in part. Ticket 3 builds the export side of the kinds below (as built, in [Workspace Export format](workspace-export.md)); the import side is ticket 4.
 
 | `kind` | What it holds | Names |
 | --- | --- | --- |
-| `note` | A Value Note and the history of its changes, with its author as a name. Only the notes the exporting Owner may see. | `metric` |
+| `note` | A Value Note as it stands now (not the history of its changes), with its author as a name. Only the notes the exporting Owner may see. | `metric` |
 | `lock` | A locked period of a Metric. Written after the values, so the import is not stopped by its own lock. | `metric` |
-| `approval` | An open Approval task, with its decisions, including range-hold decisions and markers. People named as Approvers become the same people when they join; until then the importing Owner is the Approver. | `metric`, `person` |
-| `decision` | One decision of an Approval. | `approval` |
+| `approval` | An open Approval task (with `heldForRange` for a held value). People named as Approvers become the same people when they join; until then the importing Owner is the Approver. | `metric`, `person` |
+| `decision` | A decided Approval, including range-hold decisions. | `metric` |
 | `thread` | A Thread: its comments as plain text, with authors as names. | `metric` |
 | `snapshot` | A Snapshot, as the fixed numbers it was, never rebuilt from today's values. | `dashboard`, `deck` |
-| `alert` | The rule of an Alert, a Retention or a Prompt (as the schedule of its Workflow), without the history of what was sent. | `metric`, `workflow` |
-| `contact` | A Contact: name, Workspace Role Contact, email address and the Metrics they submit. The sealed chat link is never carried. | `metric` |
+| `alert` | The exporting Owner's own Alerts only, without the history of what was sent. A Retention is its own `retention` record, and a Prompt is the optional `asking` field of a `workflow` record. | `metric`, `person` |
+| `contact` | A Contact: name, Workspace email address and the Metrics they submit. The chat link and the phone number are never carried. | `metric` |
 | `standin` | A Stand-in as an invitation, switched off until both people have joined. | `person` |
 
 Other changes in version 4:

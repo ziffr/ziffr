@@ -14,7 +14,7 @@ import { mkdtemp, open, readdir, rm, stat, utimes } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WORKSPACE_EXPORT_PROTECTION_NONE, WORKSPACE_EXPORT_LIMITS, WorkspaceExportChecker, type WorkspaceExportReaderLimits, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { WORKSPACE_EXPORT_PROTECTION_NONE, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_OPTIONAL_COUNTS, WorkspaceExportChecker, type WorkspaceExportReaderLimits, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import type { Problem } from "@ziffr/pack/json-check";
 
 /** The sizes the reader holds a file to unless an Installation setting says otherwise. */
@@ -250,9 +250,10 @@ async function* linesOf(records: AsyncIterable<WorkspaceExportRecord> | Iterable
     if (record.kind === "end") refuse("The end record is written by the writer, not given to it.");
     yield write(record);
   }
-  // `total` and `offer` are declared only where there is one, so a file without either is read by an older Ziffr too.
-  const { total, offer, ...counts } = checker.recordCounts;
-  yield write({ kind: "end", counts: { ...counts, ...(total ? { total } : {}), ...(offer ? { offer } : {}) } });
+  // `total`, `offer` and the kinds of version 4 are declared only where there is one, so a file without any is read by an older Ziffr too.
+  const all = checker.recordCounts as Record<string, number>;
+  const optional = new Set<string>(WORKSPACE_EXPORT_OPTIONAL_COUNTS);
+  yield write({ kind: "end", counts: Object.fromEntries(Object.entries(all).filter(([k, n]) => !optional.has(k) || n > 0)) as never });
   const problems = checker.finish();
   if (problems.length) throw new WorkspaceExportProblem(problems);
 }
