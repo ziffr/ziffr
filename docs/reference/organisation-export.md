@@ -44,7 +44,7 @@ Other changes in version 4:
 
 ## The Organisation Export
 
-An **Organisation Export** is a set of files: a manifest named `ziffr.organisation-export/1` and one Workspace Export for each Workspace, so no file is bigger than one Workspace allows and one large Workspace does not block the rest. Built by tickets 5 and 6.
+An **Organisation Export** is a set of files, downloaded as one tar archive: `workspaces/<number>-<name>.jsonl.gz`, one Workspace Export for each Workspace, then `manifest.json` named `ziffr.organisation-export/1` as the **last** entry (it holds each file's size and digest, known only once the file is made, so a download cut off has no manifest and is refused). Checked by `checkOrganisationExportManifest` in `@ziffr/pack`. Download: `POST /settings/export/organisation/download`, for the Organisation of the current Workspace. The manifest as built by ticket 5 holds the Organisation's name, `partial`, and for each Workspace a label, its name, file, size, digest, counts and what was left out (kind, reason, count; never a name); the Organisation Admins, the rules and the Offers follow with the import (ticket 6). So no file is bigger than one Workspace allows and one large Workspace does not block the rest. Built by tickets 5 and 6.
 
 The manifest holds:
 
