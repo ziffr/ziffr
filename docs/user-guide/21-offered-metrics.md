@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/metrics/[slug]/offers-section.tsx, apps/web/src/app/settings/workspace/accepts-offers.tsx, apps/web/src/app/metrics/offered/[id]/page.tsx -->
-<!-- covers: packages/core/src/offers.ts, packages/core/src/offered-metrics.ts, packages/core/src/accepts-offers.ts, packages/core/src/offered-metric-page.ts; terms: Offer, Offered Metric, Accepts Offers, Organisation -->
+<!-- screens: apps/web/src/app/metrics/[slug]/offers-section.tsx, apps/web/src/app/settings/workspace/accepts-offers.tsx, apps/web/src/app/settings/workspace/anonymous-views.tsx, apps/web/src/app/metrics/anonymous-standing-card.tsx, apps/web/src/app/metrics/offered/[id]/page.tsx -->
+<!-- covers: packages/core/src/offers.ts, packages/core/src/offered-metrics.ts, packages/core/src/accepts-offers.ts, packages/core/src/offered-metric-page.ts; terms: Offer, Offered Metric, Accepts Offers, Organisation, Anonymous standing -->
 # Offered Metrics
 
 One number should live in one place, with one person responsible for it. When two Workspaces of the same **Organisation** need the same number, you do not copy it and you do not make a second Metric: the Workspace that owns it makes an **Offer**, and the other Workspace reads it live.
@@ -65,6 +65,15 @@ A member can download a Deck as PDF or PowerPoint for themselves. A file leaves 
 ## Like any other number
 
 An offered Metric works where your own Metrics do, for the members of your Workspace. It is drawn when you present a Dashboard and on a Front page. A Deck that shows one can be shared with a colleague who is a member. A widget, Dashboard, Deck or slide layout that holds one can be saved as a template, and put in a Pack, only while the Offer has "Beyond members" on, as for a download or a View Link; otherwise Ziffr refuses without saying more. The template keeps no copy of the number and no id or name of the other Workspace (the Metric's name becomes a placeholder), and you pick the Metric again when you use it. A template saved earlier stays out of a Pack as soon as the switch is turned off or the Offer ends. Sharing with a Guest still needs the Offer to be switched on for people beyond the members. If the Offer ends, everything that used it goes dark and says "No longer available".
+
+## Where a company stands, without naming anyone
+
+A fund can show each of its companies where it stands among the others, with nobody named and no other company's number shown. This is part of the Portfolio plan: **May count in the fund's anonymous view** on the Offer card and **Anonymous views** under Settings, Workspace appear only where your Organisation has it. If you do not see them, you do not need them. If a switch is already on, or a view already published, it stays visible so you can turn it off or withdraw it.
+
+- **In the company:** the Metric Owner switches on **May count in the fund's anonymous view** on the Offer. It is off by default, and switching it off takes the Metric out of every view at once.
+- **In the fund:** an Owner opens Settings, Workspace, **Anonymous views**, picks the company's own Metric and at least four other companies' Metrics, and publishes. **Withdraw** ends it.
+- **What the company sees,** at the top of its Metrics page, for its members only: its own number, its place in one of four steps (top quarter, upper middle, lower middle, bottom quarter), how many companies as a range ("5 to 9"), and from 7 companies a rounded middle, from 10 the middle half. It never sees a minimum, a maximum, a list, a name or a rank. A Guest, a link or a key sees nothing.
+- **Fixed once shown:** the figures stay as first shown until the fund publishes again, so reading it twice cannot reveal one company. If fewer than five companies still take part, or the fund's plan ends, the card says only **Not available**, whatever the reason.
 
 ## What Offers do not stop
 

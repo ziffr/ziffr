@@ -8,5 +8,6 @@ export { standingTakeaway, standingChart, STANDING_METHOD } from "./takeaway";
 export { askStanding, standingEntryState } from "./ask";
 export type { StandingAnswer } from "./ask";
 export * from "./anonymous";
+export { holdsPortfolioGrant, showAnonymousControls } from "./anonymous-ui";
 export { myAnonymousStandings, readAnonymousStanding, roundedForShow, NOT_AVAILABLE_WORDS } from "./anonymous-standing";
 export type { AnonymousStanding, Band } from "./anonymous-standing";
