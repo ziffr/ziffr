@@ -113,7 +113,8 @@ describe("an import that cannot keep a range says so", () => {
     const edited: WorkspaceExportRecord[] = records
       .filter((r) => !(r.kind === "value" && r.metric === parent))
       .map((r) => {
-        if (r.kind === "header") return { ...r, format: WORKSPACE_EXPORT_TOTALS_FORMAT };
+        // The edit changes the text, so the sealed header's digest no longer fits: the file is written again without one, as an older file was.
+        if (r.kind === "header") { const { digest: _d, ...rest } = r; void _d; return { ...rest, format: WORKSPACE_EXPORT_TOTALS_FORMAT }; }
         if (r.kind !== "metric") return r;
         if (["Fits", "Targeted", "Parent"].includes(r.metric.name)) return { ...r, allowedMin: 1, allowedMax: 5 };
         return r;
