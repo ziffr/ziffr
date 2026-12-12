@@ -1,6 +1,6 @@
 <!-- part: Understanding Ziffr -->
 <!-- screens: apps/web/src/app/first-steps/**, apps/web/src/app/setup/**, apps/web/src/components/privacy-statement.tsx, apps/web/src/components/setup-line.tsx, apps/web/src/components/setup-panel.tsx, apps/web/src/components/home-screen-hint.tsx, apps/web/src/app/page.tsx, apps/web/src/app/home-parts/**, apps/web/src/lib/demo-tour-steps.ts -->
-<!-- covers: packages/core/src/workspace-profile.ts, packages/core/src/pack-start.ts; terms: Workspace, Pack -->
+<!-- covers: packages/core/src/workspace-profile.ts, packages/core/src/pack-start.ts; terms: Workspace, Starter Kit -->
 # Getting started
 
 This chapter takes you from nothing to a team that sees its numbers each month. First Steps, which opens when you start a Workspace, walks you through the beginning one question at a time; the routine then runs by itself.
@@ -28,7 +28,7 @@ Only a Ziffr that is a demo and nothing else can do this, and only where the per
 - **The demo's own examples stay as they are.** The Monthly overview dashboard, October in short, the latest weeks of Weekly numbers, the demo's decks and the examples on the sign-in page cannot be changed ("Everyone sees this one as it is. Make your own to change it."). You may change the numbers, layout and settings of other things the demo came with, but not their names and descriptions ("Everyone sees this one's words as they are. Make your own to name it.").
 - **Words you write are plain.** Names, descriptions, questions and replies are short plain text: no web or email addresses, no markup and no hidden characters. Every other visitor sees them as you wrote them until the demo starts fresh.
 - **There are limits.** The demo holds only so many things of each kind, and each visit, each network address and the whole demo may make only so many changes before the next fresh start. When you meet one the demo says why and when it starts fresh ("You are going fast. Try again in a minute.", "You have made a lot of changes. Try again when the demo starts fresh.", "The demo is busy. Try again in a few minutes.", "The demo is full for now. Try again when it starts fresh."). Looking around is never limited.
-- **Still refused.** Settings of the Workspace (its name, year, clock, number style, roles and people), Contacts and invitations, View Links, Calendar Links, Access Keys, Feeds and Webhooks, connecting Slack or Telegram, Packs and every upload, Alerts, Retention, deleting a Metric or a Workflow and handing a Metric over, and Workflows of your own. These say "The demo can't be changed." The pins and main dashboard you choose are yours and stay in your browser.
+- **Still refused.** Settings of the Workspace (its name, year, clock, number style, roles and people), Contacts and invitations, View Links, Calendar Links, Access Keys, Feeds and Webhooks, connecting Slack or Telegram, Starter Kits and every upload, Alerts, Retention, deleting a Metric or a Workflow and handing a Metric over, and Workflows of your own. These say "The demo can't be changed." The pins and main dashboard you choose are yours and stay in your browser.
 
 ### Trying values in a demo that can be changed
 
@@ -96,7 +96,7 @@ Before the Workspace exists, your answers are kept in this browser only: reloadi
 ### A ready-made set or a single number
 
 - **A single number.** A metric is one number you follow over time. Choose how often, **Weekly** (suggested) or **Monthly**, and pick one under **Suggested numbers**, or **Define your own** with a name, a unit, how often, and under **Which way is good?** whether **Higher** (chosen already) or **Lower** is better, as for costs or complaints. A suggestion brings its own answer. Ziffr makes the Metric and a dashboard that shows it.
-- **A ready-made set** is a [Pack](19-packs.md): Metrics, a dashboard and reminders for your kind of work. **Ready-made sets** shows up to three that fit best, and **Show all sets** all of them, with a search. A set shows its dashboard drawn with sample numbers. **Use this set** opens its [guided set-up](19-packs.md#use-this-pack); nothing is installed before you press **Set it up**.
+- **A ready-made set** is a [Starter Kit](19-starter-kits.md): Metrics, a dashboard and reminders for your kind of work. **Ready-made sets** shows up to three that fit best, and **Show all sets** all of them, with a search. A set shows its dashboard drawn with sample numbers. **Use this set** opens its [guided set-up](19-starter-kits.md#use-this-starter-kit); nothing is installed before you press **Set it up**.
 
 ### Your first value
 
@@ -146,7 +146,7 @@ A step is ticked from what you have really set, never from a box you tick yourse
 
 ### About you
 
-**About you** shows what the Workspace has said about the business, read-only, and asks one question of your own, **What do you do here?**. It is optional: choose **Skip this question** to leave it open, **Skip** to skip the step, or **Save and go on**. The answer is your **Business Function**, so Ziffr can suggest Packs and who is asked for what.
+**About you** shows what the Workspace has said about the business, read-only, and asks one question of your own, **What do you do here?**. It is optional: choose **Skip this question** to leave it open, **Skip** to skip the step, or **Save and go on**. The answer is your **Business Function**, so Ziffr can suggest Starter Kits and who is asked for what.
 
 What you answer stays in this Workspace. It is not sent to Ziffr's makers or to anyone else. Owners and Admins of this Workspace see your function; other members do not. (On hosted Ziffr, ziffr.net runs the database, as for everything else in the Workspace.) You can change it later under **Your profile**.
 
@@ -185,7 +185,7 @@ While there is nothing to look at yet, Ziffr's start screen asks **Where would y
 | Choice | What it does | Who sees it |
 | --- | --- | --- |
 | **Create your first figure** | Opens **New metric**. | Everyone who may create Metrics |
-| **Install a Pack** | Opens [Packs](19-packs.md). | Owners and Admins |
+| **Install a Starter Kit** | Opens [Starter Kits](19-starter-kits.md). | Owners and Admins |
 | **Try the example** | Ziffr asks you once a day how many cups of coffee you drank, so you see how it works. It makes [the example](16-workspace-settings.md#the-example-in-a-trial) and makes its dashboard your Home. | The Owner of a trial |
 | **Continue setting up** | Leads back to [First Steps](#leaving-and-coming-back), or opens a Member's Setup Guide. | An Owner with a step of First Steps left; a Member with steps left who did not hide the line |
 
@@ -195,7 +195,7 @@ As soon as you have a dashboard of your own, a Metric or a value in the example,
 
 - **On hosted Ziffr, a trial** starts with the same First Steps, within its own limits. See [Starting a Workspace](16-workspace-settings.md#on-a-ziffr-that-offers-trials).
 - **In the demo** there is no First Steps, no guide, no line and no redirect; `/setup` goes back to the dashboard, and the guided tour is the demo's own.
-- **On a Ziffr you run yourself** First Steps is the same and depends on nothing hosted: Ziffr's own Packs come with it, and the ways read this Ziffr's own settings (see [Installation settings](18-installation-settings.md) and the [self-hosting guide](../guides/self-hosting.md)). Without a mail server you type your first value in.
+- **On a Ziffr you run yourself** First Steps is the same and depends on nothing hosted: Ziffr's own Starter Kits come with it, and the ways read this Ziffr's own settings (see [Installation settings](18-installation-settings.md) and the [self-hosting guide](../guides/self-hosting.md)). Without a mail server you type your first value in.
 
 ## What comes after First Steps
 
@@ -258,7 +258,7 @@ After you sign in on a phone, a short hint titled **Add Ziffr to your home scree
 
 ## Screens made for a larger screen
 
-A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connectors, Packs, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
+A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connectors, Starter Kits, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
 
 The note offers up to two things:
 
@@ -267,7 +267,7 @@ The note offers up to two things:
 
 ### Why can't I open this on my phone?
 
-Some pages, such as building dashboards, Workflows, Packs and Analyze, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
+Some pages, such as building dashboards, Workflows, Starter Kits and Analyze, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
 
 This happens only where the person who runs this Ziffr has switched it on. Dashboards, Metrics, recording a value, the Schedule, Settings and the rest open on a phone as before, and a computer or a tablet never sees the notice.
 

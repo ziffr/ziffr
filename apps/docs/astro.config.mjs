@@ -30,8 +30,8 @@ const brandPictures = [
 
 export default defineConfig({
   site,
-  // These pages moved to their own section; apps already released link the old addresses.
-  redirects: { "/self-hosting/slack": "/connect/slack/", "/self-hosting/telegram": "/connect/telegram/" },
+  // These pages moved; apps and mails already sent link the old addresses (chapter 19 is now Starter Kits, spec 0113).
+  redirects: { "/user-guide/packs": "/user-guide/starter-kits/", "/self-hosting/slack": "/connect/slack/", "/self-hosting/telegram": "/connect/telegram/" },
   integrations: [
     starlight({
       title: next ? "Ziffr docs (next)" : "Ziffr docs",
@@ -61,7 +61,7 @@ export default defineConfig({
         { label: "MCP", items: [{ autogenerate: { directory: "mcp" } }] },
         { label: "Feeds", items: [{ autogenerate: { directory: "feeds" } }] },
         { label: "Webhooks and templates", items: [{ autogenerate: { directory: "webhooks" } }] },
-        { label: "Packs and Themes", items: [{ autogenerate: { directory: "packs-and-themes" } }] },
+        { label: "Starter Kits and Themes", items: [{ autogenerate: { directory: "packs-and-themes" } }] },
         { label: "Brand", items: [{ autogenerate: { directory: "brand" } }] },
         { label: "Contributing", items: [{ autogenerate: { directory: "contributing" } }] },
       ],

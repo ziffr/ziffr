@@ -1,10 +1,15 @@
 // The Workspace Export as bytes (GLOSSARY: Workspace Export): the writer and the reader round-trip a file, plain or
 // gzipped, and the reader holds an untrusted stream to its limits while it reads. No database.
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { mkdirSync, existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as realSleep } from "node:timers/promises";
+import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import { readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
+import { BUILD_MAX_MS, MAX_SPOOLED_EXPORTS, STREAM_IDLE_MS, spooledExportsRunning, sweepSpools, WorkspaceExportBusy, readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
 
 const metric = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" } as const;
 const RECORDS: WorkspaceExportRecord[] = [
@@ -26,6 +31,21 @@ const refused = async (input: AsyncIterable<Uint8Array>, limits?: { fileBytes: n
   }
   throw new Error("was not refused");
 };
+
+// A test can hold back the next `mkdtemp` (the folder of a spooled export) to cut the export off while it is pending.
+const slowMkdtemp = vi.hoisted(() => ({ gate: null as Promise<void> | null }));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...real,
+    mkdtemp: async (...args: Parameters<typeof real.mkdtemp>) => {
+      const gate = slowMkdtemp.gate;
+      slowMkdtemp.gate = null;
+      if (gate) await gate;
+      return real.mkdtemp(...args);
+    },
+  };
+});
 
 describe("write and read", () => {
   it("round-trips a file, plain and gzipped, with the end record the writer made", async () => {
@@ -188,5 +208,189 @@ describe("the reader on an untrusted stream", () => {
   });
   it("makes a writer error a problem, not a TypeError, for a record that is not an object", async () => {
     await expect(writeWorkspaceExportAll([RECORDS[0], null as never])).rejects.toBeInstanceOf(WorkspaceExportProblem);
+  });
+});
+
+describe("protection and digest", () => {
+  const spools = () => readdirSync(tmpdir()).filter((n) => n.startsWith("ziffr-export-"));
+  const sealed = async (gzip: boolean) => writeWorkspaceExportAll(RECORDS, { gzip, sealed: true });
+
+  it("writes a header with protection none and the digest of the rest, and reads it back; the temp folder is gone", async () => {
+    const before = spools().length;
+    for (const gzip of [false, true]) {
+      const file = await sealed(gzip);
+      const text = Buffer.from(gzip ? gunzipSync(file) : file).toString("utf8");
+      const [head, ...rest] = text.split("\n");
+      expect(JSON.parse(head)).toMatchObject({ protection: "none", digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) });
+      expect(JSON.parse(head).digest).toBe(`sha256:${createHash("sha256").update(rest.join("\n")).digest("hex")}`);
+      const read = await readWorkspaceExportAll(file);
+      expect(read.length).toBe(RECORDS.length + 1);
+    }
+    expect(spools().length).toBe(before);
+  });
+
+  it("refuses a changed or cut file before any record is read", async () => {
+    const text = Buffer.from(await sealed(false)).toString("utf8");
+    await expect(readWorkspaceExportAll(text.replace("Ada", "Eve"))).rejects.toThrow(/does not match the digest/);
+    await expect(readWorkspaceExportAll(text.split("\n").slice(0, -2).join("\n") + "\n")).rejects.toThrow(/does not match the digest/);
+  });
+
+  it("refuses a protection it does not know, even with no digest, and a malformed digest", async () => {
+    const plain = Buffer.from(await writeWorkspaceExportAll(RECORDS, { gzip: false })).toString("utf8").split("\n");
+    const withHeader = (extra: object) => [JSON.stringify({ ...RECORDS[0], ...extra }), ...plain.slice(1)].join("\n");
+    await expect(readWorkspaceExportAll(withHeader({ protection: "passphrase-1" }))).rejects.toThrow(/does not know/);
+    await expect(readWorkspaceExportAll(withHeader({ digest: "sha256:zz" }))).rejects.toThrow(/not a SHA-256 digest/);
+  });
+
+  it("still reads an old file with no protection and no digest", async () => {
+    const read = await readWorkspaceExportAll(await writeWorkspaceExportAll(RECORDS));
+    expect(read.length).toBe(RECORDS.length + 1);
+  });
+
+  it("refuses a Workspace over the size cap in plain words and leaves no temp folder", async () => {
+    const before = spools().length;
+    await expect(writeWorkspaceExportAll(RECORDS, { sealed: true, limits: { fileBytes: 1_000_000, textBytes: 400 } })).rejects.toThrow(/larger than 400 bytes/);
+    expect(spools().length).toBe(before);
+  });
+
+  it("deletes the temp folder when the download is cut off", async () => {
+    const before = spools().length;
+    const stream = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true });
+    await stream.next();
+    expect(spools().length).toBe(before + 1);
+    await stream.return(undefined);
+    expect(spools().length).toBe(before);
+  });
+
+  it("refuses a second export of the same Workspace, never blocks another Workspace, and lets go when one is cut off", async () => {
+    const running = spooledExportsRunning();
+    const mine = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" });
+    await mine.next();
+    let starts = 0;
+    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a", onStart: async () => void starts++ }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    expect(starts).toBe(0);
+    const other = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-b" });
+    await other.next();
+    expect(spooledExportsRunning()).toBe(running + 2);
+    await mine.return(undefined);
+    const again = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" });
+    await again.next();
+    await again.return(undefined);
+    await other.return(undefined);
+    expect(spooledExportsRunning()).toBe(running);
+  });
+
+  it("refuses past the server's ceiling", async () => {
+    const open: ReturnType<typeof writeWorkspaceExport>[] = [];
+    for (let i = spooledExportsRunning(); i < MAX_SPOOLED_EXPORTS; i++) {
+      const s = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: `ws-${i}` });
+      await s.next();
+      open.push(s);
+    }
+    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-x" }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    for (const s of open) await s.return(undefined);
+    expect(spooledExportsRunning()).toBe(0);
+  });
+
+  it("cuts off a download nobody reads and frees its place and folder", async () => {
+    const before = spools().length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stream = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-idle" });
+      await stream.next();
+      expect(spooledExportsRunning()).toBe(1);
+      vi.advanceTimersByTime(STREAM_IDLE_MS + 1000);
+      for (let i = 0; i < 100 && spooledExportsRunning() > 0; i++) await realSleep(20);
+      expect(spooledExportsRunning()).toBe(0);
+      expect(spools().length).toBe(before);
+      await expect(stream.next()).rejects.toThrow(/cut off/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("deletes a folder made after the build timeout already fired, and frees both places", async () => {
+    const before = spools().length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let open!: () => void;
+      slowMkdtemp.gate = new Promise<void>((r) => (open = r));
+      const stream = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-late-folder" });
+      const caught = stream.next().catch((e) => e);
+      for (let i = 0; i < 50 && spooledExportsRunning() === 0; i++) await realSleep(10);
+      expect(spooledExportsRunning()).toBe(1);
+      vi.advanceTimersByTime(BUILD_MAX_MS + 1000);
+      expect(String(await caught)).toMatch(/cut off/);
+      expect(spooledExportsRunning()).toBe(0);
+      // Only now does the folder get made; it must not stay behind.
+      open();
+      for (let i = 0; i < 100 && spools().length > before; i++) await realSleep(20);
+      await realSleep(100);
+      expect(spools().length).toBe(before);
+      expect(spooledExportsRunning()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cuts off a build that never produces a chunk at the build timeout and frees both places and the folder", async () => {
+    const before = spools().length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stalled = (async function* () {
+        await new Promise(() => {});
+        yield { kind: "end", counts: {} } as never;
+      })();
+      let starts = 0;
+      const stream = writeWorkspaceExport(stalled as never, { gzip: false, sealed: true, owner: "ws-stalled", onStart: async () => void starts++ });
+      const first = stream.next();
+      const caught = first.catch((e) => e);
+      for (let i = 0; i < 50 && spooledExportsRunning() === 0; i++) await realSleep(10);
+      expect(spooledExportsRunning()).toBe(1);
+      vi.advanceTimersByTime(BUILD_MAX_MS + 1000);
+      expect(String(await caught)).toMatch(/cut off/);
+      // The attempt got a place, so it was recorded (and counts toward the hour) although no chunk ever came.
+      expect(starts).toBe(1);
+      for (let i = 0; i < 100 && spools().length > before; i++) await realSleep(20);
+      expect(spooledExportsRunning()).toBe(0);
+      expect(spools().length).toBe(before);
+      // Both places are free again: the same Workspace can start another.
+      const again = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-stalled" });
+      await again.next();
+      await again.return(undefined);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops the writing and frees everything when the request is closed", async () => {
+    const before = spools().length;
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(writeWorkspaceExportAll(RECORDS, { sealed: true, signal: ctl.signal })).rejects.toThrow(/closed/);
+    expect(spools().length).toBe(before);
+    expect(spooledExportsRunning()).toBe(0);
+  });
+
+  it("refuses at once, while the gzip file is written, when it would pass the download limit", async () => {
+    const before = spools().length;
+    const hex = (i: number) => createHash("sha256").update(String(i)).digest("hex");
+    const big: WorkspaceExportRecord[] = [RECORDS[0], ...Array.from({ length: 300 }, (_, i) => ({ kind: "group", id: `g${i}`, name: hex(i).slice(0, 30) + hex(i + 1000).slice(0, 30) }) as WorkspaceExportRecord)];
+    await expect(writeWorkspaceExportAll(big, { sealed: true, limits: { fileBytes: 2_000, textBytes: 50_000_000 } })).rejects.toThrow(/larger than 2,000 bytes/);
+    expect(spools().length).toBe(before);
+    expect(spooledExportsRunning()).toBe(0);
+  });
+
+  it("sweeps an old leftover folder at start but never a fresh one", async () => {
+    const fresh = join(tmpdir(), "ziffr-export-Fr3sh1");
+    const old = join(tmpdir(), "ziffr-export-0ldOne");
+    mkdirSync(fresh, { recursive: true });
+    mkdirSync(old, { recursive: true });
+    const long = new Date(Date.now() - 7 * 3_600_000);
+    utimesSync(old, long, long);
+    await sweepSpools();
+    expect(existsSync(fresh)).toBe(true);
+    expect(existsSync(old)).toBe(false);
+    rmSync(fresh, { recursive: true, force: true });
   });
 });

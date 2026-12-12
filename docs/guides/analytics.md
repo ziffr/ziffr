@@ -28,7 +28,7 @@ Events are sent from the server only, after the change has worked. The browser s
 | `first_steps_step_done` | which step: first Metric, who sends, first value, ways in and out |
 | `value_submitted` | the way it came in (web, email, Slack, Telegram, Teams, API or Feed) and whether it was for the period asked or the current one; never the value or a note. A value sent by an assistant through the MCP Server arrives as API |
 | `prompt_answered` | the way it was answered, and how long it waited: under an hour, under a day, or longer |
-| `pack_set_up` | which of Ziffr's own Packs, or the public slug of a signed Marketplace Pack (any other Pack, private, uploaded or made in the Workspace, is "custom"), and how many Metrics it made |
+| `pack_set_up` | which of Ziffr's own Starter Kits, or the public slug of a signed Marketplace Starter Kit (any other Starter Kit, private, uploaded or made in the Workspace, is "custom"), and how many Metrics it made |
 | `connector_connected` | Slack, Telegram, Teams or Feed |
 | `widget_added` | the kind of view |
 | `share_created` | to a person, a Group or a View Link, and whether it was on a Metric, a dashboard or a deck |
@@ -43,7 +43,7 @@ Only these events and these details are on the list in code (`packages/core/src/
 
 ## What never is
 
-Metric names, values, notes, comments, Findings, titles, email addresses, names, IP addresses and anything a person typed; of a Pack only the public Marketplace slug is sent, never its title or description. A detail is only ever a short fixed word, a number or yes/no.
+Metric names, values, notes, comments, Findings, titles, email addresses, names, IP addresses and anything a person typed; of a Starter Kit only the public Marketplace slug is sent, never its title or description. A detail is only ever a short fixed word, a number or yes/no.
 
 ## Who it is about
 

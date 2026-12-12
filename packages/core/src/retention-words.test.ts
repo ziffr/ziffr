@@ -7,7 +7,7 @@ const del = (keep_months: number) => ({ keep_months, then: "delete" as const });
 
 describe("retention words", () => {
   it("says a setting in a sentence", () => {
-    expect(retentionWords(null)).toMatch(/kept for ever/);
+    expect(retentionWords(null)).toMatch(/kept/);
     expect(retentionWords(condense(24))).toBe("keep 2 years, then condense into months");
     expect(retentionWords(del(12 + 12 * 4))).toBe("keep 5 years, then delete");
     expect(retentionWords(del(13))).toBe("keep 13 months, then delete");

@@ -4,6 +4,9 @@
 // everything runs, and a path nobody named runs everything too. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
 // Use: node .github/scripts/ci-scope.mjs <base ref>, with EVENT naming the event.
 import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Documents that no database test, app build or app test reads. Not here, because they are read there: README.md,
@@ -73,6 +76,29 @@ export function gate(result, { event, labelled, files }) {
   return { slides: result.slides && run, pictures: result.pictures, database: result.database && run, numbers: result.numbers && run, unit, code, unlabelled: code && !labelled };
 }
 
+/**
+ * The short path for small documentation changes (scripts/short-path.mjs): decided from the diff, never from a label. The
+ * deciding script is read from the BASE branch, so a pull request cannot loosen its own rules; a base without it, or any
+ * error, means no. A short change needs no label and skips the database tests, the slides and `numbers`; the unit tests
+ * (which read the guide and the glossary) and every quick check still run.
+ */
+export function shortPathFromBase(base) {
+  try {
+    const source = execFileSync("git", ["show", `${base}:scripts/short-path.mjs`], { encoding: "utf8" });
+    const file = join(mkdtempSync(join(tmpdir(), "short-path-")), "short-path.mjs");
+    writeFileSync(file, source);
+    return JSON.parse(execFileSync("node", [file, base], { encoding: "utf8" }));
+  } catch (error) {
+    return { short: false, reason: `the short path could not be decided (${String(error.message).split("\n")[0]})` };
+  }
+}
+
+/** The result with the heavy parts off when the short path applies; only a pull request that no calculation path touches. */
+export function applyShort(result, { event, short, calculates }) {
+  if (event !== "pull_request" || calculates !== false || short?.short !== true) return result;
+  return { ...result, slides: false, database: false, numbers: false };
+}
+
 /** Whether the label names (JSON, as the workflow passes them) include `full-checks`; anything unreadable means no. */
 export function hasFullChecks(json) {
   try {
@@ -100,6 +126,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const calculates = spawnSync("bash", [fileURLToPath(new URL("calculation-paths-touched.sh", import.meta.url)), base], { stdio: ["ignore", 2, 2] }).status !== 1;
   const event = process.env.EVENT;
   const files = changedFiles(base);
-  const result = gate(scope({ event, files, calculates }), { event, labelled: hasFullChecks(process.env.LABELS), files });
+  const short = event === "pull_request" ? shortPathFromBase(base) : { short: false, reason: "only a pull request may use the short path" };
+  console.error(`short path: ${short.short} (${short.reason})`);
+  const result = gate(applyShort(scope({ event, files, calculates }), { event, short, calculates }), { event, labelled: hasFullChecks(process.env.LABELS), files });
   for (const [name, value] of Object.entries(result)) console.log(`${name}=${value}`);
 }

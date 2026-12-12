@@ -149,6 +149,8 @@ describe("a Workspace Export carries the range and an import restores it", () =>
 
     // An old file (no range fields) imports as it always did: no range, no report line.
     const old: WorkspaceExportRecord[] = (await readWorkspaceExportAll(bytes)).map((r) => r.record).filter((r) => r.kind !== "end").map((r) => {
+      // Edited text no longer fits the sealed header's digest: write it again without one, as an older file was.
+      if (r.kind === "header") { const { digest: _d, ...rest } = r; void _d; return rest; }
       if (r.kind !== "metric") return r;
       const { allowedMin: _a, allowedMax: _b, ...rest } = r; void _a; void _b; return rest;
     });

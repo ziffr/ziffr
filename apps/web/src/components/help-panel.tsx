@@ -149,7 +149,7 @@ function HelpContent({ path, guide, start, load = loadIndex }: { path: string; g
 
   const showChapter = index && !searching && !contents && chapter;
   // On the Packs screen and in the list of chapters the Packs' guides come first; elsewhere after the screen's own help.
-  const packsFirst = !showChapter || slug === "packs";
+  const packsFirst = !showChapter || slug === "starter-kits";
   const packList = searching ? null : <PackGuideList entries={guides} onOpen={setPack} />;
   // The chapter for this screen first, then the rest in the guide's order.
   const listed = index ? [...index.chapters.filter((c) => c.slug === slug), ...index.chapters.filter((c) => c.slug !== slug)] : [];

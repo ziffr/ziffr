@@ -41,6 +41,15 @@ beforeEach(() => resetGithubKeysCache());
 afterAll(async () => { await db().from("showcase_oidc_tokens").delete().neq("id", 0); await ctx.cleanup(); });
 
 describe("the CI exchange", () => {
+  it("takes the new key back when the second count of live keys fails", async () => {
+    const before = async () => (await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("partner_id", ctx.A.id).eq("kind", "ephemeral")).count;
+    const start = await before();
+    let calls = 0;
+    const countLive = async () => { if (++calls === 2) throw new Error("count failed"); return 0; };
+    await expect(exchangeGithubToken({ token: sign(key, claims(NOW, { run_id: `cnt-${tag}`, jti: `cnt-${tag}` })), showcase: "fund", audience: AUDIENCE, address: ip(), partner: slugA }, { fetch: jwks.fetchImpl, now: () => NOW, countLive })).rejects.toThrow(new ShowcaseOidcRefused().message);
+    expect(calls).toBe(2);
+    expect(await before()).toBe(start);
+  });
   it("gives a key of 15 minutes, for the one Showcase, with showcase:build only", async () => {
     const made = await ask();
     expect(made.showcase).toBe("fund");

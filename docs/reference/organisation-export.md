@@ -2,7 +2,7 @@
 
 A **Move** copies a Workspace, an Organisation or a person's own settings from one Installation to another by a file. It is a copy, never a backup. This page is the reference for the new record kinds and the new format of a Move (spec 0111, [Move a customer between Installations](../specs/0111-move-a-customer.md)). The format of one Workspace is in [Workspace Export format](workspace-export.md); this page adds to it and does not repeat it.
 
-Status: the format below is decided and **not built yet**. Each section says which ticket of spec 0111 builds it. Anything marked open waits for an owner answer.
+Status: the format below is decided and **not built yet**. Each section says which ticket of spec 0111 builds it. Questions the owner answered are recorded in the spec.
 
 ## What a Move is, and is not
 
@@ -14,7 +14,7 @@ Status: the format below is decided and **not built yet**. Each section says whi
 
 ## The file header and `protection`
 
-Every file of a Move starts with a header that now carries a `protection` field. Today it is `none`: the file is **not encrypted**, so anyone who holds it can read every value, note and Contact address in it. The download page says so in plain words, says to keep the file private and to delete it after the import, and says it is not a backup. Ziffr never stores the file; it is built while it downloads. The download gives a digest, and the import checks the digest before it reads any record and refuses a changed file.
+Every file of a Move starts with a header that now carries a `protection` field. Today it is `none`: the file is **not encrypted**, so anyone who holds it can read every value, note and Contact address in it. The download page says so in plain words, says to keep the file private and to delete it after the import, and says it is not a backup. The file is built while it downloads and held in a temporary file only until it has been sent. The file is deleted when the download ends or is cut off; if the server stops in the middle, at its next start. The header holds a digest, and the import checks it before it reads any record and refuses a damaged or cut-off file. The digest does not prove who wrote the file or that nobody edited it: anyone can write a new digest or leave it out, and an old file without one still imports.
 
 A later ticket may add a passphrase by filling in `protection` and its settings, without a new file version. A reader that does not know the `protection` of a file refuses it with a clear message. Built by ticket 2.
 
@@ -66,11 +66,11 @@ The import is a job with a progress page, in four stages, and the first two writ
 
 A new Workspace stays hidden from its Owner until it is complete. If the import fails after the first writes, it deletes what it made, with the key, and says where it stopped. A stop that is not a fault of the file, such as a restart of the server, resumes from the last finished batch when the same file is given again (same digest). No Prompt, reminder, Delivery, Alert, Workflow escalation or Webhook is sent or scheduled by the import, and the people stay open invitations until **Invite everyone** is pressed.
 
-Into hosted Ziffr, an import by an operator of Ziffr Cloud for a paid Workspace or Organisation, with a Plan check and an Audit Log entry on both sides: open (spec 0111 question 3, ticket 8). The operator may import and may never export a customer's content.
+Into hosted Ziffr, an import by an operator of Ziffr Cloud for a paid Workspace or Organisation, with a Plan check and an Audit Log entry on both sides: decided (spec 0111 question 3, ticket 8). The operator may import and may never export a customer's content.
 
 ## The Person Move
 
-The **Person Move** is a small file for one person: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Pack Drafts, and which Workspaces and Roles they hold in a Move. Only that person downloads it and reads it back, after signing in on the target. It holds no sign-in method, secret or address. The name is a working name and is open (spec 0111 question 1). Built by ticket 9.
+The **Person Move** is a small file for one person: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Pack Drafts, and which Workspaces and Roles they hold in a Move. Only that person downloads it and reads it back, after signing in on the target. It holds no sign-in method, secret or address. The name is decided (spec 0111 question 1). Built by ticket 9.
 
 ## Limits
 

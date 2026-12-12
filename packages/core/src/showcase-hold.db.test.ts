@@ -151,6 +151,24 @@ describe("rollback, pin and hold", () => {
     expect(await unholdShowcase(person, NAME)).toMatchObject({ held: false });
   }, 60_000);
 
+  it("ends the hold with the queued apply in one step: a refused queue leaves it held, a queued one ends it", async () => {
+    await holdShowcase(A(), NAME);
+    expect(await uploadShowcase(A(), NAME, json(file("Waiting")), "application/json")).toMatchObject({ ok: true, status: "held" });
+    const id = await uuid();
+    const stored = async () => (await db().from("showcase_bundles").select("digest").eq("showcase_uuid", id).single()).data!.digest as string;
+    const before = await stored();
+    await db().from("showcase_partners").update({ max_builds_per_hour: 0 }).eq("id", fx.A.id);
+    await expect(unholdShowcase(A(), NAME)).rejects.toThrow();
+    expect((await db().from("showcases").select("held").eq("id", id).single()).data!.held).toBe(true);
+    expect(await stored()).toBe(before);
+    await db().from("showcase_partners").update({ max_builds_per_hour: 1000 }).eq("id", fx.A.id);
+    const done = await unholdShowcase(A(), NAME);
+    expect(done.held).toBe(false);
+    expect(done.job).not.toBeNull();
+    expect((await db().from("showcases").select("held").eq("id", id).single()).data!.held).toBe(false);
+    await drain(done.job!.id);
+  }, 240_000);
+
   it("shows another Partner no such Showcase", async () => {
     const B = fx.B.admin;
     for (const call of [() => rollbackShowcase(B, NAME, 1), () => pinShowcaseVersion(B, NAME, 1), () => unpinShowcaseVersion(B, NAME), () => holdShowcase(B, NAME), () => unholdShowcase(B, NAME)]) {
