@@ -81,7 +81,7 @@ describe("a number sent without being asked, by a person in several Workspaces",
       await db().from("workspaces").update({ name: `Club ${name}` }).eq("id", s.a.id).throwOnError();
       const label = await workspaceLabel(s.a.id);
       expect(label).not.toContain("[");
-      expect(label).not.toContain("the one page for your numbers");
+      expect(label).not.toContain("]");
     }
   });
 
