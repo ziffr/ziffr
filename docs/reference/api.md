@@ -1674,7 +1674,11 @@ For a Usage Key only (spec 0031), made by an Installation Admin on the Installat
 | `days[].packs` | array of object | no | Marketplace Starter Kits held by at least 3 Workspaces, with how many (the field keeps its name `packs`); an uploaded Starter Kit is never named. |
 | `days[].packs[].id` | string | yes |  |
 | `days[].packs[].installs` | integer | yes |  |
-| `days[].withheld` | array of string | yes | The names of figures left out because too few Workspaces are behind them, or `packs` (Starter Kits). |
+| `days[].starter_kits` | array of object | no | The same as `packs`, under the public name: present exactly where `packs` is, with the same content. Both stay; neither is deprecated yet. |
+| `days[].starter_kits[].id` | string | yes |  |
+| `days[].starter_kits[].installs` | integer | yes |  |
+| `days[].starter_kits_installed` | integer | no | The same as `packs_installed`, under the public name: present exactly where it is, with the same count. |
+| `days[].withheld` | array of string | yes | The names of figures left out because too few Workspaces are behind them, or `packs` (Starter Kits; `starter_kits` is left out together with it and is not named separately). |
 
 **Errors**
 

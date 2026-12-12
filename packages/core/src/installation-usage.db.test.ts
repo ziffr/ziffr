@@ -78,10 +78,10 @@ describe("the figures", () => {
     await db().from("installation_usage_daily").upsert({ day, figures: { ...(await rollup(day)), "Hostile Workspace": 1, secret_key: "x", workspaces_trial: "<script>" } });
     const [row] = await installationUsage(a, { from: day, to: day });
     expect(row.day).toBe(day);
-    for (const k of Object.keys(row)) expect(["day", "packs", "withheld", ...USAGE_FIGURES]).toContain(k);
+    for (const k of Object.keys(row)) expect(["day", "packs", "starter_kits", "starter_kits_installed", "withheld", ...USAGE_FIGURES]).toContain(k);
     const text = JSON.stringify(row);
     for (const leak of ["Hostile", "script", "secret", "example.com", "salary", "evil-uploaded", w.id, sara]) expect(text).not.toContain(leak);
-    for (const [k, v] of Object.entries(row)) if (!["day", "packs", "withheld"].includes(k)) expect(Number.isInteger(v)).toBe(true);
+    for (const [k, v] of Object.entries(row)) if (!["day", "packs", "starter_kits", "withheld"].includes(k)) expect(Number.isInteger(v)).toBe(true);
   });
   it("count nothing of the demo or of the excluded Workspace, and rebuild only some states for a missed day", async () => {
     const w = await ws(); const sara = await w.person("owner");
