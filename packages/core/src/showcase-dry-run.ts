@@ -34,8 +34,7 @@ export async function dryRunShowcase(actor: ShowcaseServiceActor, name: string, 
     const claimed = claimedDigestOf(sent.claimedDigest);
     const result = checkBundleBytes(sent.bytes, sent.contentType);
     if (!result.ok || !result.expanded || !result.files) {
-      const { expanded: _e, files: _f, shape: _s, ...check } = result;
-      return { ok: false, check };
+      return { ok: false, check: { ok: false, errors: result.errors, mistakes: result.mistakes, ignored: result.ignored, ...(result.summary ? { summary: result.summary } : {}) } };
     }
     file = result.expanded;
     files = result.files;

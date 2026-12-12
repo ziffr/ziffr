@@ -9,7 +9,8 @@ import { showcaseJobTick } from "./showcase-job";
 import { teardownShowcase } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
 import { createShowcase, showcaseIdForRunner } from "./showcase-service";
-import { queueShowcaseJob, ShowcaseConflict, ShowcaseRefused, uploadShowcase } from "./showcase-upload";
+import { queueShowcaseJob, ShowcaseConflict, uploadShowcase } from "./showcase-upload";
+import { ShowcaseRefused } from "./showcase-switch";
 
 let fx: Awaited<ReturnType<typeof showcasePartners>>;
 const A = () => fx.A.admin;
@@ -81,9 +82,9 @@ describe("a dry run", () => {
     expect(stop).toMatchObject({ ok: true, wouldApply: false });
     expect(stop.ok && stop.refusals.join(" ")).toContain("expected Version 7");
     await db().from("showcases").update({ source_repo: "orion/showcases" }).eq("id", await uuid());
-    const foreign = await dryRunShowcase(A(), NAME, null, { source: { kind: "git", repository: "evil/repo", commit: "9f3c2ab" } });
+    const foreign = await dryRunShowcase(A(), NAME, null, { source: { kind: "git", repository: "evil/repo", commit: "9f3c2ab", ref: "main" } });
     expect(foreign.ok && foreign.wouldApply).toBe(false);
-    const own = await dryRunShowcase(A(), NAME, null, { source: { kind: "git", repository: "orion/showcases", commit: "9f3c2ab" } });
+    const own = await dryRunShowcase(A(), NAME, null, { source: { kind: "git", repository: "orion/showcases", commit: "9f3c2ab", ref: "main" } });
     expect(own.ok && own.wouldApply).toBe(true);
   });
 });
@@ -99,12 +100,12 @@ describe("expectLive", () => {
     const source = { kind: "git" as const, repository: "orion/showcases", commit: "9f3c2ab", ref: "main" };
     expect(await drain((await queueShowcaseJob(A(), NAME, "apply", { expectLive: 1, source, provenance: "stated" })).id)).toBe("done");
     const v = (await db().from("showcase_versions").select("seq, source, provenance").eq("showcase_uuid", await uuid()).eq("seq", 2).single()).data!;
-    expect(v).toMatchObject({ provenance: "stated", source: { kind: "git", repository: "orion/showcases", commit: "9f3c2ab" } });
+    expect(v).toMatchObject({ provenance: "stated", source: { kind: "git", repository: "orion/showcases", commit: "9f3c2ab", ref: "main" } });
   }, 240_000);
 
   it("a linked Showcase refuses an apply and an upload from another repository", async () => {
     await db().from("showcases").update({ source_repo: "orion/showcases" }).eq("id", await uuid());
-    const foreign = { kind: "git" as const, repository: "evil/repo", commit: "9f3c2ab" };
+    const foreign = { kind: "git" as const, repository: "evil/repo", commit: "9f3c2ab", ref: "main" };
     await expect(queueShowcaseJob(A(), NAME, "apply", { source: foreign })).rejects.toThrow(ShowcaseRefused);
     await expect(uploadShowcase(A(), NAME, json(file("Four")), "application/json", null, foreign)).rejects.toThrow(ShowcaseRefused);
   });
