@@ -128,7 +128,8 @@ if has '^apps/web/src/(app|components|middleware)'; then
 fi
 
 # Offered / peer standing visibility guards
-if grep -lEi 'offered|peer-standing|peerStanding' $(list '^(packages/core/src|ee/peer-standing/src)/.*\.tsx?$') 2>/dev/null | grep -q .; then
+offered_files=$(list '^(packages/core/src|ee/peer-standing/src)/.*\.tsx?$')
+if [ -n "$offered_files" ] && grep -lEi 'offered|peer-standing|peerStanding' $offered_files 2>/dev/null | grep -q .; then
   g=$(cd packages/core && exists src/offered-dashboards.guard.test.ts src/offered-saved-analysis.guard.test.ts src/offered-peer-standing.guard.test.ts src/offered-notes.guard.test.ts src/offered-overlay.guard.test.ts src/derived-offered.guard.test.ts src/peer-standing-gate.guard.test.ts)
   # shellcheck disable=SC2086
   run "offered guards" pnpm --dir packages/core exec vitest run --maxWorkers=2 $g
