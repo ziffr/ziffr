@@ -296,7 +296,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "submitter-actions:addSubmitter",
     "submitter-actions:askToGetEmailsAgain",
     "connector-actions:disconnectSlack",
-    "connector-actions:useSlackHere",
+    "connector-actions:setSlackHere",
     "connector-actions:disconnectTeams",
     "connector-actions:emailRemindersAgain",
     "connector-actions:sendScreenLink",
