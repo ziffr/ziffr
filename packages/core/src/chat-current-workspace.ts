@@ -9,22 +9,24 @@ import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { wayOpen } from "./practice";
 
-/** The chat apps that have a Current Workspace so far (Teams and WhatsApp follow in later tickets). */
-export type ChatApp = "slack" | "telegram";
+/** The chat apps that have a Current Workspace so far (Teams follows in a later ticket). */
+export type ChatApp = "slack" | "telegram" | "whatsapp";
 
 /** A Workspace as `/workspace` may name it: its id and name, nothing else. */
 export type ChatWorkspace = { id: string; name: string };
 
 const TEAM_KEY = /^[A-Z0-9]{3,24}$/;
-const isApp = (v: unknown): v is ChatApp => v === "slack" || v === "telegram";
+const isApp = (v: unknown): v is ChatApp => v === "slack" || v === "telegram" || v === "whatsapp";
 
-/** Where a chat account is: the app, and for Slack its team (Telegram has none, so no team key). */
-export type ChatPlace = { app: ChatApp; teamKey?: string };
+/** Where a chat account is: the app, and for Slack its team (Telegram and WhatsApp have none, so no team key). For
+ * WhatsApp `workspaceIds` is what the core read as the Workspaces that use the connection a message came in on (spec 0112,
+ * ticket 6): the list is cut to them. Never from a browser or a message. */
+export type ChatPlace = { app: ChatApp; teamKey?: string; workspaceIds?: string[] };
 
 /** The app and team key as stored, or null when either is not what it should be (untrusted input from a chat message). */
 function placeOf(place: ChatPlace): { app: ChatApp; teamKey: string } | null {
   if (!isApp(place.app)) return null;
-  if (place.app === "telegram") return place.teamKey ? null : { app: "telegram", teamKey: "" };
+  if (place.app === "telegram" || place.app === "whatsapp") return place.teamKey ? null : { app: place.app, teamKey: "" };
   return typeof place.teamKey === "string" && TEAM_KEY.test(place.teamKey) ? { app: "slack", teamKey: place.teamKey } : null;
 }
 
@@ -46,13 +48,16 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   }
   let q = db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id)").eq("user_id", actor.personId).in("role", ["owner", "admin", "member", "guest"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).neq("workspace_id", DEMO_WORKSPACE_ID);
   if (organisationId) q = q.eq("workspaces.organisation_id", organisationId);
+  // WhatsApp: only the Workspaces that use the connection the message came in on (none given, none offered).
+  if (at.app === "whatsapp") q = q.in("workspace_id", place.workspaceIds?.length ? place.workspaceIds : ["00000000-0000-0000-0000-000000000000"]);
   const { data, error } = await q.order("created_at").order("workspace_id");
   if (error) throw new Error("The Workspaces could not be read.");
   const out: ChatWorkspace[] = [];
   for (const m of data ?? []) {
     const w = m.workspaces as unknown as { id: string; name: string } | null;
     // A Practice or Showcase Workspace is reached only where its way is open (practice.ts).
-    if (w && (await wayOpen(w.id, at.app))) out.push({ id: w.id, name: w.name });
+    // WhatsApp is no way of a Practice Workspace (it may not switch it on at all), so only the others are asked.
+    if (w && (at.app === "whatsapp" || (await wayOpen(w.id, at.app)))) out.push({ id: w.id, name: w.name });
   }
   return out;
 }

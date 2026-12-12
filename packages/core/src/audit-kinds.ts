@@ -185,6 +185,8 @@ export const AUDIT_KINDS = {
   "whatsapp.connected": "connected the Workspace's WhatsApp",
   "whatsapp.account_disconnected": "disconnected, from the email's link, the WhatsApp account of",
   "whatsapp.disconnected": "disconnected WhatsApp",
+  "whatsapp.enabled": "switched WhatsApp on for this Workspace",
+  "whatsapp.disabled": "switched WhatsApp off for this Workspace",
   "whatsapp.cap_changed": "changed the monthly cap of WhatsApp messages",
   "whatsapp.templates_submitted": "submitted the WhatsApp message templates again",
   "whatsapp.marketing_templates_changed": "changed whether WhatsApp templates Meta classes as marketing may be used",

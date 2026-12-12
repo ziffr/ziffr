@@ -11,7 +11,8 @@ import { audit } from "./audit-log";
 import { track } from "./analytics";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { secretsKey } from "./secrets";
+import { openSecretRotating, sealSecret, secretsKey, whatsappOrganisationContext } from "./secrets";
+import { isOrganisationAdmin, mayConnectChatApp, organisationOfWorkspace, whatsAppHolderOf } from "./whatsapp-organisation";
 import { openRows, sealRow } from "./sealed-columns";
 import { assertMayLeave } from "./practice";
 import { settingsInEffect } from "./settings-in-effect";
@@ -45,12 +46,18 @@ export type WhatsAppConnectResult =
 /** One line of the checklist on the Connectors page. */
 export type ChecklistItem = { key: "credentials" | "number" | "webhook" | "templates" | "last_send"; label: string; state: "done" | "todo" | "waiting"; fix: string | null };
 
+/** What a hosted Organisation's WhatsApp comes to for one person here: whether the Organisation holds a connection, whether
+ * this Workspace uses it, and who may connect it or switch it on. Names no number and no secret. */
+export type WhatsAppOrganisationRow = { name: string; held: boolean; usedHere: boolean; canConnect: boolean; canSwitch: boolean };
+
 /** The connection as a page may show it, never its secrets. A Member or Guest learns only whether it is connected. */
 export type WhatsAppStatus = {
   /** Whether a real connection can be made here: preview switched on, the site address public and the secrets key set. */
   available: boolean;
   canManage: boolean;
   connected: boolean;
+  /** The Organisation's part (spec 0112): null for a Guest, and in the Installation's implicit Organisation. */
+  organisation: WhatsAppOrganisationRow | null;
   /** Owners and Admins only below. */
   displayNumber: string | null;
   checklist: ChecklistItem[];
@@ -64,7 +71,7 @@ export type WhatsAppStatus = {
 };
 
 /** The credentials of a connection, opened. Only for the core's WhatsApp code; never handed to a page. */
-export type WhatsAppCredentials = { workspaceId: string; appId: string; appSecret: string; token: string; wabaId: string; phoneNumberId: string; webhookKey: string; verifyToken: string };
+export type WhatsAppCredentials = { workspaceId: string; /** The Workspace whose row holds the connection (the Organisation's, spec 0112); the asking one where it is its own. */ holderId?: string; appId: string; appSecret: string; token: string; wabaId: string; phoneNumberId: string; webhookKey: string; verifyToken: string };
 
 function mayManage(actor: Actor) {
   assertCan(actor, "manage-members");
@@ -77,6 +84,12 @@ export const siteOf = (site: string | undefined) => (/^https:\/\/[^\s/]+/.test(s
 /** The address Meta posts to, for a webhook key. */
 const webhookAddress = (site: string, key: string) => `${site}/api/whatsapp/updates/${key}`;
 const id = (v: unknown, pattern = /^[0-9]{5,25}$/) => (typeof v === "string" && pattern.test(v) ? v : null);
+/** Who may connect or disconnect: an Owner or Admin where the Installation's implicit Organisation holds WhatsApp per
+ * Workspace; an Organisation Admin where a hosted Organisation holds it (the same rule as Slack). Returns the Organisation. */
+async function mayConnect(actor: Actor) {
+  refuseInDemo(actor);
+  return mayConnectChatApp(actor, needsOwnerOrAdmin(actor));
+}
 const needsOwnerOrAdmin = (actor: Actor) => (actor.role === "owner" || actor.role === "admin") && actor.workspaceId !== DEMO_WORKSPACE_ID;
 
 async function readiness(): Promise<{ ok: true; site: string } | { ok: false; why: string }> {
@@ -94,7 +107,7 @@ async function readiness(): Promise<{ ok: true; site: string } | { ok: false; wh
  * words for anything refused; answers `needs` where one more value is wanted. */
 export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput): Promise<WhatsAppConnectResult> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  mayManage(actor);
+  const org = await mayConnect(actor);
   // A Practice Workspace (spec 0063) connects no outside account.
   await assertMayLeave(actor.workspaceId, "whatsapp");
   const ready = await readiness();
@@ -150,13 +163,17 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
   if (numberGiven && !number) throw new Error("That number does not belong to the WhatsApp account.");
   if (!number) return { result: "needs", needs: "number", say: "That account has several numbers. Choose the one Ziffr should use.", numbers: list.map(({ id: i, display }) => ({ id: i, display })) };
 
-  // One Workspace per app and per number on an Installation: an app has one webhook, and a message must name one Workspace.
+  // One Organisation per app and per number on an Installation: an app has one webhook, and a message must name one
+  // Organisation. A hosted Organisation holds one connection, kept in one Workspace's row; the implicit one a row per Workspace.
+  const { data: held } = org.implicit ? { data: null } : await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", org.id).limit(1);
+  const target = held?.[0]?.workspace_id ? String(held[0].workspace_id) : actor.workspaceId;
   const [{ data: appTaken }, { data: numberTaken }] = await Promise.all([
-    db().from("whatsapp_connections").select("workspace_id").eq("app_id", appId).neq("workspace_id", actor.workspaceId).limit(1),
-    db().from("whatsapp_connections").select("workspace_id").eq("phone_number_id", number.id).neq("workspace_id", actor.workspaceId).limit(1),
+    db().from("whatsapp_connections").select("workspace_id").eq("app_id", appId).neq("workspace_id", target).limit(1),
+    db().from("whatsapp_connections").select("workspace_id").eq("phone_number_id", number.id).neq("workspace_id", target).limit(1),
   ]);
-  if (appTaken?.length) throw new Error("That app is already connected to another Workspace here. An app can serve one Workspace.");
-  if (numberTaken?.length) throw new Error("That number is already connected to another Workspace here. A number can serve one Workspace.");
+  const another = org.implicit ? "another Workspace here. An app can serve one Workspace" : "another Organisation. An app can serve one Organisation";
+  if (appTaken?.length) throw new Error(`That app is already connected to ${another}.`);
+  if (numberTaken?.length) throw new Error(`That number is already connected to ${org.implicit ? "another Workspace here. A number can serve one Workspace" : "another Organisation. A number can serve one Organisation"}.`);
 
   // 4. A number not registered with Cloud API yet is registered with the PIN the person sets.
   if (number.status !== "CONNECTED") {
@@ -167,7 +184,7 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
   // 5. Subscribe the app to the account and point the account's webhook at Ziffr (a webhook override: the app's own is untouched).
   const webhookKey = randomBytes(32).toString("base64url");
   const verifyToken = randomBytes(32).toString("base64url");
-  const before = await whatsAppCredentials(actor.workspaceId).catch(() => null);
+  const before = await whatsAppCredentials(target).catch(() => null);
   let webhookState: "set" | "paste" = "set";
   try {
     await callGraph("POST", [wabaId, "subscribed_apps"], { token, body: { override_callback_uri: webhookAddress(ready.site, webhookKey), verify_token: verifyToken } });
@@ -177,17 +194,24 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
     webhookState = "paste";
   }
 
-  const sealed = await sealRow("whatsapp_connections", actor.workspaceId, {
-    workspace_id: actor.workspaceId, app_id: appId, waba_id: wabaId, phone_number_id: number.id, display_number: number.display,
-    app_secret: appSecret, token, webhook_key: webhookKey, verify_token: verifyToken, webhook_state: webhookState,
+  const fields = {
+    workspace_id: target, app_id: appId, waba_id: wabaId, phone_number_id: number.id, display_number: number.display,
+    webhook_key: webhookKey, verify_token: verifyToken, webhook_state: webhookState,
     status: "connected", last_error: null, last_checked_at: new Date().toISOString(), changed_by: actor.personId, changed_at: new Date().toISOString(),
-  });
+  };
+  // A hosted Organisation's secrets are sealed under the Organisation, so they outlive the Workspace that made the row;
+  // the implicit one's under the Workspace Key, as ever.
+  const sealed = org.implicit
+    ? await sealRow("whatsapp_connections", target, { ...fields, app_secret: appSecret, token })
+    : { ...fields, organisation_id: org.id, secrets_sealed_by: "organisation", app_secret: sealSecret(appSecret, whatsappOrganisationContext(org.id, "app_secret")), token: sealSecret(token, whatsappOrganisationContext(org.id, "token")) };
   const { error } = await db().from("whatsapp_connections").upsert(sealed, { onConflict: "workspace_id" });
-  if (error?.code === "23505") throw new Error("That app or number is already connected to another Workspace here.");
+  if (error?.code === "23505") throw new Error("That app or number is already connected to another Organisation or Workspace here.");
   if (error) throw new Error("WhatsApp could not be connected. Try again in a moment.");
+  // The Workspace it was connected from uses it from now on; every other Workspace of the Organisation switches it on itself.
+  await db().from("workspaces").update({ whatsapp_used_at: new Date().toISOString() }).eq("id", actor.workspaceId).is("whatsapp_used_at", null);
   // People's links belong to the number they wrote to: another number (or account) now means they must link again, and
   // no code, confirmation or window of the old one counts. The same number again keeps them (a reconnection).
-  const relink = await dropLinksOfOtherNumbers(actor.workspaceId, number.id);
+  const relink = await dropLinksOfOtherNumbers(org.implicit ? [actor.workspaceId] : await workspacesOf(org.id), number.id);
   // An account connected before and a different one now: its subscription goes, so nothing of the old one points at Ziffr.
   if (before && before.wabaId !== wabaId) await unsubscribe(before);
   await audit(actor, { kind: "whatsapp.connected", object: { type: "workspace", id: actor.workspaceId } });
@@ -199,40 +223,102 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
 
 /** Removes the Workspace's links, link codes and so owed confirmations that were made under another number than the one
  * now connected; true when any link went. A link without a number (made before it was kept) counts as another. */
-async function dropLinksOfOtherNumbers(workspaceId: string, phoneNumberId: string): Promise<boolean> {
+async function dropLinksOfOtherNumbers(workspaceIds: string[], phoneNumberId: string): Promise<boolean> {
   const other = `phone_number_id.is.null,phone_number_id.neq.${phoneNumberId}`; // phoneNumberId is digits only (checked above)
-  const { data } = await db().from("whatsapp_links").delete().eq("workspace_id", workspaceId).or(other).select("id");
-  if (data?.length) await db().from("whatsapp_link_codes").delete().eq("workspace_id", workspaceId);
+  const { data } = await db().from("whatsapp_links").delete().in("workspace_id", workspaceIds).or(other).select("workspace_id");
+  const gone = [...new Set((data ?? []).map((r) => r.workspace_id as string))];
+  if (gone.length) await db().from("whatsapp_link_codes").delete().in("workspace_id", gone);
   return !!data?.length;
+}
+
+/** The Workspaces of an Organisation: ids only. */
+async function workspacesOf(organisationId: string): Promise<string[]> {
+  const { data } = await db().from("workspaces").select("id").eq("organisation_id", organisationId);
+  return (data ?? []).map((r) => r.id as string);
 }
 
 /** Disconnects WhatsApp for an Owner or Admin: the sealed credentials are deleted and the app is unsubscribed from the
  * account where Meta still lets Ziffr (a failure is ignored). People's links are kept for a reconnection of the same number. */
 export async function disconnectWhatsApp(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  mayManage(actor);
+  const org = await mayConnect(actor);
+  // A hosted Organisation's connection is one row, wherever it is kept; the implicit one's is this Workspace's own.
+  const holder = org.implicit ? actor.workspaceId : (await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", org.id).limit(1)).data?.[0]?.workspace_id as string | undefined;
+  if (!holder) return;
   // Credentials that cannot be opened any more (the Workspace Key is gone) are deleted all the same.
-  const creds = await whatsAppCredentials(actor.workspaceId).catch(() => null);
+  const creds = await whatsAppCredentials(holder).catch(() => null) ?? (await openHeld(holder));
   if (creds) await unsubscribe(creds);
-  const { data } = await db().from("whatsapp_connections").delete().eq("workspace_id", actor.workspaceId).select("workspace_id");
+  const { data } = await db().from("whatsapp_connections").delete().eq("workspace_id", holder).select("workspace_id");
   if (data?.length) await audit(actor, { kind: "whatsapp.disconnected", object: { type: "workspace", id: actor.workspaceId } });
 }
+
+/** The credentials of a row by its holder Workspace, used where that Workspace has not switched WhatsApp on itself. */
+const openHeld = (holder: string): Promise<WhatsAppCredentials | null> => openCredentials(holder, holder).catch(() => null);
 
 /** Ends a Workspace's WhatsApp for the core alone (a trial that ends): the app is unsubscribed at Meta where it still
  * lets Ziffr (best effort), then the connection, every link and every waiting code are deleted. */
 export async function endWhatsAppConnection(workspaceId: string): Promise<void> {
+  const org = await organisationOfWorkspace(workspaceId);
+  if (org && !org.implicit) {
+    // A hosted Organisation's connection is not this Workspace's to end: the Workspace stops using it, its links and codes
+    // go, and the row moves to a Workspace that still uses it (or goes with the last one).
+    const { data: me } = await db().from("whatsapp_connections").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle();
+    const results = await Promise.all([
+      db().from("workspaces").update({ whatsapp_used_at: null }).eq("id", workspaceId),
+      db().from("whatsapp_link_codes").delete().eq("workspace_id", workspaceId),
+      db().from("whatsapp_links").delete().eq("workspace_id", workspaceId),
+    ]);
+    if (results.some((r) => r.error)) throw new Error("WhatsApp could not be disconnected.");
+    if (!me) return;
+    const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("whatsapp_used_at", "is", null).limit(1);
+    if (next?.length) {
+      const { error } = await db().from("whatsapp_connections").update({ workspace_id: next[0].id }).eq("workspace_id", workspaceId).eq("secrets_sealed_by", "organisation");
+      if (!error) return;
+    }
+    const creds = await openHeld(workspaceId);
+    if (creds) await unsubscribe(creds);
+    const { error } = await db().from("whatsapp_connections").delete().eq("workspace_id", workspaceId);
+    if (error) throw new Error("WhatsApp could not be disconnected.");
+    return;
+  }
   const creds = await whatsAppCredentials(workspaceId).catch(() => null);
   if (creds) await unsubscribe(creds);
   const results = await Promise.all(["whatsapp_link_codes", "whatsapp_links", "whatsapp_connections"].map((t) => db().from(t).delete().eq("workspace_id", workspaceId)));
   if (results.some((r) => r.error)) throw new Error("WhatsApp could not be disconnected.");
 }
 
+/** Switches the Organisation's WhatsApp on or off for the actor's Workspace, for an Owner or Admin of it (spec 0112, the
+ * same rule as Slack's switch). Switching on needs a connection the Organisation holds. Where WhatsApp is held per
+ * Workspace (the Installation's implicit Organisation) there is nothing to switch. */
+export async function useWhatsAppHere(actor: Actor, on: boolean): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
+  mayManage(actor);
+  const org = await organisationOfWorkspace(actor.workspaceId);
+  if (!org || org.implicit) throw new Error("WhatsApp is connected for this Workspace on its own: use Connect or Disconnect.");
+  if (on) {
+    await assertMayLeave(actor.workspaceId, "whatsapp");
+    const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", org.id).limit(1);
+    if (!data?.length) throw new Error("Your Organisation has not connected WhatsApp yet: ask an Organisation Admin.");
+  }
+  const { error } = await db().from("workspaces").update({ whatsapp_used_at: on ? new Date().toISOString() : null }).eq("id", actor.workspaceId);
+  if (error) throw new Error("WhatsApp could not be switched. Try again in a moment.");
+  await audit(actor, { kind: on ? "whatsapp.enabled" : "whatsapp.disabled", object: { type: "workspace", id: actor.workspaceId } });
+  if (on) {
+    // This Workspace's own templates go to Meta now; what Meta refuses shows on the checklist and never fails the switch.
+    const creds = await whatsAppCredentials(actor.workspaceId).catch(() => null);
+    if (creds) await submitWhatsAppTemplates(creds).catch(() => undefined);
+  }
+}
+
 /** Sets how many WhatsApp messages the Workspace may send a calendar month, for an Owner or Admin. Zero stops them. */
 export async function setWhatsAppCap(actor: Actor, cap: number): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  mayManage(actor);
+  // The cap is a property of the connection, which a hosted Organisation holds: only its Admin changes it.
+  await mayConnect(actor);
   if (!Number.isInteger(cap) || cap < 0 || cap > 100_000) throw new Error("The cap is a whole number of messages from 0 to 100000 a month.");
-  const { data, error } = await db().from("whatsapp_connections").update({ monthly_cap: cap, changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).select("workspace_id");
+  const holder = await whatsAppHolderOf(actor.workspaceId);
+  if (!holder) throw new Error("WhatsApp is not connected.");
+  const { data, error } = await db().from("whatsapp_connections").update({ monthly_cap: cap, changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", holder).select("workspace_id");
   if (error) throw new Error("The cap could not be saved. Try again in a moment.");
   if (!data?.length) throw new Error("WhatsApp is not connected.");
   await audit(actor, { kind: "whatsapp.cap_changed", object: { type: "workspace", id: actor.workspaceId }, details: { cap } });
@@ -243,11 +329,22 @@ export async function setWhatsAppCap(actor: Actor, cap: number): Promise<void> {
 export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
   const canManage = needsOwnerOrAdmin(actor);
   const available = actor.workspaceId !== DEMO_WORKSPACE_ID && (await readiness()).ok;
-  const base: WhatsAppStatus = { available, canManage, connected: false, displayNumber: null, checklist: [], templates: null, monthlyCap: null, paste: null, costNotice: WHATSAPP_COST_NOTICE, pricingUrl: WHATSAPP_PRICING_URL };
+  const base: WhatsAppStatus = { available, canManage, connected: false, organisation: null, displayNumber: null, checklist: [], templates: null, monthlyCap: null, paste: null, costNotice: WHATSAPP_COST_NOTICE, pricingUrl: WHATSAPP_PRICING_URL };
   if (actor.workspaceId === DEMO_WORKSPACE_ID) return base;
-  const { data } = await db().from("whatsapp_connections").select("display_number, webhook_key, verify_token, webhook_state, monthly_cap, status, last_error, last_sent_at, last_send_error").eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (!data) return base;
-  if (!canManage) return { ...base, connected: true };
+  // A hosted Organisation's part: a Guest learns nothing of the Organisation; everyone else whether it holds a connection.
+  const org = await organisationOfWorkspace(actor.workspaceId);
+  let organisation: WhatsAppOrganisationRow | null = null;
+  if (org && !org.implicit && actor.role !== "guest" && !actor.key) {
+    const { data: row } = await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", org.id).limit(1);
+    const { data: w } = await db().from("workspaces").select("whatsapp_used_at").eq("id", actor.workspaceId).maybeSingle();
+    organisation = { name: org.name, held: Boolean(row?.length), usedHere: Boolean(w?.whatsapp_used_at), canConnect: !actor.viaKey && (await isOrganisationAdmin(actor.personId, org.id)), canSwitch: canManage };
+  }
+  const withOrg = { ...base, organisation };
+  const holder = await whatsAppHolderOf(actor.workspaceId);
+  if (!holder) return withOrg;
+  const { data } = await db().from("whatsapp_connections").select("display_number, webhook_key, verify_token, webhook_state, monthly_cap, status, last_error, last_sent_at, last_send_error").eq("workspace_id", holder).maybeSingle();
+  if (!data) return withOrg;
+  if (!canManage) return { ...withOrg, connected: true };
   const site = siteOf((await settingsInEffect()).ZIFFR_SITE_URL);
   const templates = await templatesView(actor.workspaceId);
   const attention = data.status === "needs_attention";
@@ -261,18 +358,42 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
     data.last_send_error ? { key: "last_send", label: "Last message sent", state: "todo", fix: String(data.last_send_error) }
       : data.last_sent_at ? { key: "last_send", label: "Last message sent", state: "done", fix: null } : { key: "last_send", label: "Last message sent", state: "waiting", fix: "Nothing sent yet." },
   ];
-  return { ...base, connected: true, displayNumber: data.display_number || null, checklist, templates: templates.view, monthlyCap: data.monthly_cap, paste: data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
+  return { ...withOrg, connected: true, displayNumber: data.display_number || null, checklist, templates: templates.view, monthlyCap: data.monthly_cap, paste: data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
 }
 
-/** The Workspace's credentials with the secrets opened, for the core's WhatsApp code only; null when nothing is connected
- * or they do not open (the Workspace Key is gone). */
+/** The credentials that serve the Workspace, with the secrets opened, for the core's WhatsApp code only; null when nothing
+ * serves it (not connected, or a hosted Organisation's Workspace that has not switched it on) or they do not open (the key
+ * is gone). `workspaceId` is the asking Workspace, `holderId` the one whose row holds them. */
 export async function whatsAppCredentials(workspaceId: string): Promise<WhatsAppCredentials | null> {
   if (workspaceId === DEMO_WORKSPACE_ID) return null;
-  const { data } = await db().from("whatsapp_connections").select("workspace_id, app_id, waba_id, phone_number_id, app_secret, token, webhook_key, verify_token").eq("workspace_id", workspaceId).maybeSingle();
+  const holder = await whatsAppHolderOf(workspaceId);
+  return holder ? openCredentials(workspaceId, holder) : null;
+}
+
+/** Opens the row of `holder` for `workspaceId`. A secret sealed under the Organisation opens with the secrets key and the
+ * Organisation as context; one still sealed with the holder's Workspace Key opens that way and, in a hosted Organisation,
+ * is sealed again under the Organisation here, once, only if nobody changed it meanwhile (a failure leaves it as it is). */
+export async function openCredentials(workspaceId: string, holder: string): Promise<WhatsAppCredentials | null> {
+  const { data } = await db().from("whatsapp_connections").select("workspace_id, organisation_id, secrets_sealed_by, app_id, waba_id, phone_number_id, app_secret, token, webhook_key, verify_token").eq("workspace_id", holder).maybeSingle();
   if (!data) return null;
-  const [row] = await openRows("whatsapp_connections", workspaceId, [data]);
-  if (!row.app_secret || !row.token) return null;
-  return { workspaceId, appId: row.app_id, appSecret: row.app_secret, token: row.token, wabaId: row.waba_id, phoneNumberId: row.phone_number_id, webhookKey: row.webhook_key, verifyToken: row.verify_token };
+  let appSecret: string | null = null;
+  let token: string | null = null;
+  if (data.secrets_sealed_by === "organisation") {
+    appSecret = openSecretRotating(String(data.app_secret), whatsappOrganisationContext(data.organisation_id, "app_secret"))?.plain ?? null;
+    token = openSecretRotating(String(data.token), whatsappOrganisationContext(data.organisation_id, "token"))?.plain ?? null;
+  } else {
+    const [row] = await openRows("whatsapp_connections", holder, [data]);
+    appSecret = row.app_secret ?? null;
+    token = row.token ?? null;
+    const { data: o } = await db().from("organisations").select("implicit").eq("id", data.organisation_id).maybeSingle();
+    if (appSecret && token && o && !o.implicit && secretsKey()) {
+      await db().from("whatsapp_connections").update({
+        app_secret: sealSecret(appSecret, whatsappOrganisationContext(data.organisation_id, "app_secret")), token: sealSecret(token, whatsappOrganisationContext(data.organisation_id, "token")), secrets_sealed_by: "organisation",
+      }).eq("workspace_id", holder).eq("secrets_sealed_by", "workspace").eq("app_secret", data.app_secret).eq("token", data.token);
+    }
+  }
+  if (!appSecret || !token) return null;
+  return { workspaceId, holderId: holder, appId: data.app_id, appSecret, token, wabaId: data.waba_id, phoneNumberId: data.phone_number_id, webhookKey: data.webhook_key, verifyToken: data.verify_token };
 }
 
 /** Takes the app off the account at Meta where it still can; a failure is ignored, Ziffr stops using it either way. */

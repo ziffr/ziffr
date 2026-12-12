@@ -57,7 +57,7 @@ const REPLY_TO_MESSAGE = "Which request is this for? Reply to the message you me
 
 /** The Delivery a quote names: sent by WhatsApp in this Workspace to this person, else null. Other people's and other
  * Workspaces' messages find nothing, and say nothing about whether they exist. */
-async function quotedDelivery(ws: string, personId: string, quoted: string): Promise<Row | null> {
+export async function quotedDelivery(ws: string, personId: string, quoted: string): Promise<Row | null> {
   const { data } = await db().from("deliveries").select(COLUMNS).eq("workspace_id", ws).eq("recipient_id", personId).eq("connector", "whatsapp").eq("whatsapp_message_id", quoted).maybeSingle();
   return (data as Row | null) ?? null;
 }

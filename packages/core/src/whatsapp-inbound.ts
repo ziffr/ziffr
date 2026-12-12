@@ -7,10 +7,13 @@
 // Nothing is sent back in this step: the answers (the confirmation of a link, the digits of a Contact) are owed to ticket 5.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor } from "./whatsapp-people";
-import { handleWhatsAppMessage } from "./whatsapp-reply";
+import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor, whatsAppLinkOf } from "./whatsapp-people";
+import { handleWhatsAppMessage, quotedDelivery } from "./whatsapp-reply";
+import { sendWhatsAppText } from "./whatsapp-send";
 import { trialEnded } from "./trials";
-import { whatsAppCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./whatsapp-connection";
+import { openCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./whatsapp-connection";
+import { workspacesUsingWhatsApp } from "./whatsapp-organisation";
+import { chatWorkspacesOf, currentChatWorkspace, switchChatWorkspace } from "./chat-current-workspace";
 
 /** The most a webhook body may hold. */
 export const WHATSAPP_BODY_BYTES = 3 * 1024 * 1024;
@@ -29,7 +32,8 @@ function same(a: string, b: string): boolean {
 async function connectionOf(key: string): Promise<WhatsAppCredentials | null> {
   if (!whatsAppPreviewOn() || !KEY.test(key)) return null;
   const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("webhook_key", key).maybeSingle();
-  return data ? whatsAppCredentials(data.workspace_id as string) : null;
+  // The row's own Workspace opens it, whether or not that Workspace uses WhatsApp itself (a hosted Organisation's row may sit in one that does not).
+  return data ? openCredentials(data.workspace_id as string, data.workspace_id as string).catch(() => null) : null;
 }
 
 /** Meta's verification GET: the challenge to echo only when the verify token is this connection's, else null (403). */
@@ -86,7 +90,12 @@ function messagesOf(body: unknown, c: WhatsAppCredentials): Msg[] {
 export async function receiveWhatsApp(key: string, raw: Buffer, signature: string | null): Promise<WhatsAppReceipt> {
   const c = await connectionOf(key);
   // An ended trial takes nothing in, and its connection is gone: the same answer as an unknown key.
-  if (!c || (await trialEnded(c.workspaceId))) return 404;
+  if (!c) return 404;
+  // The Workspaces this connection reaches: its own, or (a hosted Organisation) those that switched WhatsApp on; a Workspace
+  // whose trial ended takes nothing in. None left is the same answer as an unknown key.
+  const reach: string[] = [];
+  for (const w of await workspacesUsingWhatsApp(c.workspaceId)) if (!(await trialEnded(w))) reach.push(w);
+  if (!reach.length) return 404;
   const given = /^sha256=([0-9a-f]{64})$/.exec(signature ?? "")?.[1];
   const wanted = createHmac("sha256", c.appSecret).update(raw).digest("hex");
   if (!given || !same(given, wanted)) return 401;
@@ -102,7 +111,8 @@ export async function receiveWhatsApp(key: string, raw: Buffer, signature: strin
       throw new Error("A WhatsApp message could not be recorded.");
     }
     try {
-      await handle(c.workspaceId, m);
+      if (reach.length === 1) await handle(reach[0], m, c.workspaceId);
+      else await handleMany(c.workspaceId, reach, m);
     } catch (e) {
       await db().from("whatsapp_messages").delete().eq("workspace_id", c.workspaceId).eq("message_id", m.id);
       throw e;
@@ -113,7 +123,7 @@ export async function receiveWhatsApp(key: string, raw: Buffer, signature: strin
 
 /** One new message: STOP ALL ends the sender's link, a code links them, anything else from a linked account only starts
  * its 24-hour window; from an account that is not linked it is ignored. */
-async function handle(workspaceId: string, m: Msg): Promise<void> {
+async function handle(workspaceId: string, m: Msg, claimedIn = workspaceId): Promise<void> {
   const text = m.text?.trim() ?? "";
   if (/^stop all$/i.test(text) && (await stopWhatsAppFor(workspaceId, m.waId))) return;
   const linked = await noteWhatsAppInbound(workspaceId, m.waId, m.at);
@@ -125,5 +135,58 @@ async function handle(workspaceId: string, m: Msg): Promise<void> {
   // Only a linked account is answered, and what it says is read as a reply (whatsapp-reply.ts); strangers are ignored.
   if (!linked) return;
   const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
-  await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", workspaceId).eq("message_id", m.id);
+  await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", claimedIn).eq("message_id", m.id);
+}
+
+/** The keyword that shows or changes the Current Workspace: `workspace` lists, `switch 2` or `switch Name` chooses. */
+const MENU = /^(?:workspace|switch)(?:\s+(\S.{0,199}))?$/i;
+
+/** One new message on a connection that several Workspaces of an Organisation use (spec 0112, ticket 6). STOP ALL ends the
+ * sender's links everywhere; a code links in the Workspace it was made for; `workspace` and `switch` show and change the
+ * Current Workspace; a reply to a message goes to the Workspace that sent it; anything else goes to the Current Workspace
+ * only, among those where the sender is linked. */
+async function handleMany(holder: string, reach: string[], m: Msg): Promise<void> {
+  const text = m.text?.trim() ?? "";
+  if (/^stop all$/i.test(text)) {
+    let any = false;
+    for (const w of reach) if (await stopWhatsAppFor(w, m.waId)) any = true;
+    if (any) return;
+  }
+  const linked: { ws: string; personId: string }[] = [];
+  for (const w of reach) { const l = await noteWhatsAppInbound(w, m.waId, m.at); if (l) linked.push({ ws: w, personId: l.personId }); }
+  if (/^[A-Za-z0-9_-]{43}$/.test(text)) {
+    // A code is for one Workspace and works there only: the first that knows it takes it.
+    for (const w of reach) {
+      const r = await linkWhatsAppByCode(w, text, { waId: m.waId, phone: m.phone });
+      if (r.linked || r.why !== "unknown_code") return;
+    }
+    return;
+  }
+  if (!linked.length) return;
+  // One person speaks from one account: the first link's person; their own Workspaces only.
+  const personId = linked[0].personId;
+  const mine = linked.filter((l) => l.personId === personId);
+  const place = { app: "whatsapp" as const, workspaceIds: mine.map((l) => l.ws) };
+  const actor = { personId, workspaceId: mine[0].ws, role: "member" as const };
+  const answer = async (ws: string, words: string) => { const link = await whatsAppLinkOf(ws, personId); if (link) await sendWhatsAppText(ws, link, words.slice(0, 1500)); };
+  const menu = MENU.exec(text);
+  if (menu) {
+    const list = await chatWorkspacesOf(actor, place);
+    const current = await currentChatWorkspace(actor, place);
+    const at = current?.workspace.id ?? mine[0].ws;
+    if (!menu[1]) {
+      await answer(at, list.length <= 1 ? `You have one Workspace here${list[0] ? `: ${list[0].name}` : ""}.` : `Your numbers go to ${current?.workspace.name ?? list[0].name} now. Your Workspaces:\n${list.map((w, i) => `${i + 1}. ${w.name}${w.id === current?.workspace.id ? " (now)" : ""}`).join("\n")}\nReply "switch 2" or "switch ${list[1].name.slice(0, 40)}" to change.`);
+    } else {
+      const r = await switchChatWorkspace(actor, place, menu[1]);
+      await answer(r.kind === "switched" ? r.workspace.id : at, r.kind === "switched" ? `Done. Your numbers go to ${r.workspace.name} now.` : r.kind === "ambiguous" ? `More than one Workspace has that name. Use its number: ${r.numbers.join(", ")}.` : 'I could not find that Workspace. Reply "workspace" to see your list.');
+    }
+    await db().from("whatsapp_messages").update({ outcome: "ignored" }).eq("workspace_id", holder).eq("message_id", m.id);
+    return;
+  }
+  // A reply to a message goes to the Workspace that sent it; anything else to the Current Workspace.
+  let target = null as { ws: string; personId: string } | null;
+  if (m.quoted) for (const l of mine) if (await quotedDelivery(l.ws, l.personId, m.quoted)) { target = l; break; }
+  if (!target) { const cur = await currentChatWorkspace(actor, place); target = mine.find((l) => l.ws === cur?.workspace.id) ?? mine[0]; }
+  const done = await handleWhatsAppMessage(target.ws, target.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
+  await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", holder).eq("message_id", m.id);
 }
