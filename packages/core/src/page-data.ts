@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { withoutAllowedRange } from "./outsider-cut";
 import { choosable } from "./connectors/index";
 import { track } from "./analytics";
 import { mayReadMessage } from "./total-views";
@@ -457,7 +458,8 @@ export async function submissionForm(code: string, demoVisit = false) {
     if (!tokenValid(token, theirs ?? [])) return null;
   }
   // The form shows the description; how it is calculated is for those the Metric is shared with, so it stays here (spec 0060).
-  const metric = { ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null };
+  // The Allowed range is not sent to a link holder either: fail closed, the form does not show it (spec 0107).
+  const metric = withoutAllowedRange({ ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null });
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
   const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);

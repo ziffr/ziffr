@@ -1,5 +1,6 @@
 // Who sees what in a Workspace (GLOSSARY: Share, Viewer, Editor, Group, Token, Thread). These load the facts of one
 // workspace only; the decisions are made by the pure rules in visibility.ts, which ignore rows from any other one.
+import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { checkViewDesignValue } from "./view-design";
@@ -305,8 +306,9 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   ]);
   const teamFontSet = fontSet(look?.font_set)?.key;
   const ids = await visibleMetricIds(ws, viewer, metrics);
-  const visible = metrics.filter((m) => ids.has(m.id));
   const guest = !me || me.role === "guest";
+  // A Guest is never given the Allowed range (spec 0107): cut here, so no Dashboard, Deck or Snapshot made from this carries it.
+  const visible = metrics.filter((m) => ids.has(m.id)).map((m) => (guest ? withoutAllowedRange(m) : m));
   // A Guest's canvas names only themselves (peopleFor), not the Workspace.
   const named = await peopleFor({ workspaceId: ws, personId: viewer, role: guest ? "guest" : "member" }, people);
   const wanted = opts.seriesOf === undefined ? [...ids] : typeof opts.seriesOf === "function" ? opts.seriesOf(visible) : opts.seriesOf;
@@ -364,6 +366,12 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
  * with its added-up targets where it takes them, and why it shows them no number. A Total's list names only the Metrics
  * they see. */
 export async function allSeriesFor(actor: Actor, opts: { points?: number; slugs?: readonly string[] } = {}) {
+  const out = await allSeriesRead(actor, opts);
+  // A Guest is never given the Allowed range (spec 0107), here at the source of every page that reads Metrics and series.
+  return actor.role === "guest" ? { ...out, metrics: out.metrics.map(withoutAllowedRange) } : out;
+}
+
+async function allSeriesRead(actor: Actor, opts: { points?: number; slugs?: readonly string[] }) {
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
   if (!metrics.some((m) => m.total)) return getAllSeries(ws, opts);

@@ -2,6 +2,7 @@
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
+import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
@@ -42,6 +43,8 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
    * Metric or Total, which nobody sends values. */
   ask_for_note: AskNote | null;
   derived: boolean; archived: boolean; tags: string[];
+  /** Its Allowed range (GLOSSARY: Allowed range): the status always, the numbers only for a key that may read values; left out while the range is off. */
+  allowed_range?: ApiAllowedRange;
 } & ApiRetention;
 
 /** A Metric in the shape programs see it. `stored` is the row's Retention columns and its Other Names, opened
@@ -88,7 +91,8 @@ export async function listMetrics(actor: Actor | KeyActor, page: { after?: numbe
   const rest = metrics.filter((m) => visible.has(m.id) && m.id > after && Boolean(m.archived_at) === archived && (!tagged || tagged.has(m.id))).sort((a, b) => a.id - b.id);
   const items = rest.slice(0, limit);
   const [stored, names] = await Promise.all([storedColumns(actor.workspaceId, items.map((m) => m.id)), metricTagNames(creatorOf(actor), items.map((m) => m.id))]);
-  return { items: items.map((m) => toApi(m, stored.get(m.id), names.get(m.id))), next: rest.length > limit ? items[items.length - 1].id : null };
+  const mayRead = mayReadRange(actor);
+  return { items: items.map((m) => ({ ...toApi(m, stored.get(m.id), names.get(m.id)), ...apiAllowedRange(m, mayRead) })), next: rest.length > limit ? items[items.length - 1].id : null };
 }
 
 /** A Tag as a program sees it: its name and how many Metrics the key's creator sees it on, in use and archived. */
@@ -164,10 +168,13 @@ async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick
   return { formula: formulaInputs(metric.formula).every((s) => seen.has(bySlug.get(s) ?? -1)) ? metric.formula : null };
 }
 
+/** Whether the caller may be told the numbers of a range: a key with the scope to read values, never a Guest. Others get the status. */
+const mayReadRange = (actor: Actor | KeyActor): boolean => actor.role !== "guest" && (!actor.key || actor.key.scopes.includes("metrics:read"));
+
 /** A Metric the caller has checked the actor sees, with its Workflow facts. */
 export async function describeMetric(actor: Actor | KeyActor, metric: Metric): Promise<ApiMetricDetail> {
   const [stored, facts, names] = await Promise.all([storedColumns(actor.workspaceId, [metric.id]), workflowFacts(actor, metric), metricTagNames(creatorOf(actor), [metric.id])]);
-  return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), url: linkTo(`/metrics/${metric.slug}`), ...facts, ...(await calculated(actor, metric)) };
+  return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), ...apiAllowedRange(metric, mayReadRange(actor)), url: linkTo(`/metrics/${metric.slug}`), ...facts, ...(await calculated(actor, metric)) };
 }
 
 /** One Metric's description with its Workflow and next Due Date (scope metrics:read). */
