@@ -209,7 +209,7 @@ Stated as numbers in the tickets, measured on the CI machine class, with a test 
 
 There are no customers, so there is no shadow mode and no waiting period. The bar is that the tests above **prove** that both the in-period and the between-periods aggregation are correct: the reference model with property tests on the real database, the extreme Feeds, concurrency, conversion before and after, volume and the real Airtable runs. Readers use the Period Figure from the start; the conversion test proves the figures are identical.
 
-- **Nightly soak.** A plain nightly seeded test, like the Methods nightly (`.github/workflows/methods-nightly.yml`, a cron entry): the model-versus-database generator runs longer than a pull request may take, with a new seed each night; a failure prints the seed and opens an issue. No "green for N nights" gate.
+- **Nightly soak.** A plain nightly seeded test, like the Methods nightly (`.github/workflows/methods-nightly.yml`, a cron entry): the model-versus-database generator runs longer than a pull request may take, with a new seed each night; a failure prints the seed and opens an issue. No "green for N nights" gate. Built as `.github/workflows/soak-nightly.yml` and `pnpm --filter @ziffr/core test:soak`; documented in `docs/guides/how-we-know-the-numbers-are-right.md`.
 - **Mutation testing** (Stryker, already used in this repo) on the new aggregation module: surviving mutants are fixed by tests, not ignored.
 - **100 % coverage** (lines and branches) on the new aggregation module, enforced in CI.
 

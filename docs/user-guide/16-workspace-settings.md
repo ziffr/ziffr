@@ -205,6 +205,8 @@ A new Organisation is called "<your name>'s Organisation". While nobody has rena
 
 On the same page as the Workspace's time, Owners and Admins can set the default **Quiet hours** for everyone who has set none of their own: the hours (such as 19:00 until 07:00) and the whole days (such as Saturday and Sunday) when Ziffr sends no request for numbers, reminder, Alert or Heads-up message. They wait and go out when the quiet hours end. The default is read in the Workspace's time zone; people can set their own, in their own time zone, under **Your channels**. **Remove** takes the default away. It is recorded in the **Audit Log**.
 
+The **Audit Log** also notes the calculated Metrics built on offered numbers (see [Offered Metrics](21-offered-metrics.md)): in the Workspace that offers, how many stopped when an Offer ended; in the Workspace that receives, when one was made, worked out again or stopped, and when a Share of it was refused. Counts and Metric ids only, never a value.
+
 ### Workspace time
 
 Ziffr counts days, working days and Due Dates in the Workspace's own time. So is the day, week, month, quarter or year a value is for: a value sent just after midnight here counts for the new day, a period that has not begun here is refused as in the future, and "yesterday" in a reply means the day before this Workspace's today. This is the same for everyone in the Workspace, wherever they are. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
@@ -464,7 +466,7 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ### Apps
 
-**Apps** has a row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, with **Connected** or **Not set up** and **Manage** or **Set up**, and a row for **AI assistants**. Each Workspace sets up its own chat apps, and the page behind a row names the one you are looking at. Those pages are built the same way:
+**Apps** has a row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, with **Connected** or **Not set up** and **Manage** or **Set up**, and a row for **AI assistants**. Each Workspace sets up its own chat apps, and the page behind a row names the one you are looking at. In an Organisation on hosted Ziffr, an Organisation Admin connects Slack once for all of them, and each Workspace's Owner or Admin chooses **Use Slack in this Workspace** for their own; only then does Slack work there. If the Workspace that connected Slack closes or is deleted, the connection moves to another Workspace of the Organisation that uses Slack, and ends (the token revoked at Slack) where there is none. Those pages are built the same way:
 
 - the name, and **Connected** or **Not set up**;
 - one sentence on what it does;
@@ -514,6 +516,8 @@ A bot cannot find anyone by email or phone number, so everyone connects their ow
 Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The row says so as well.
 
 ### WhatsApp
+
+Where your Organisation has several Workspaces, an Organisation Admin connects one Meta app and one number once; each Workspace then shows "Use WhatsApp in this Workspace", which its Owner or Admin switches on or off. Only the Organisation Admin disconnects it, sets the monthly cap or allows marketing templates. Where a Workspace stands alone, its Owner or Admin connects it as before.
 
 WhatsApp is a **preview**: it can be set up only where whoever runs this Ziffr switched it on, never in the demo. Your Workspace brings its own Meta account and number, and **Meta charges your WhatsApp Business account**; Ziffr adds nothing and states no prices. Steps at Meta, and what is not yet tried with a real account: the [WhatsApp guide](../guides/whatsapp.md).
 

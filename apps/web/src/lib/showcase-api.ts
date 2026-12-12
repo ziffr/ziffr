@@ -26,7 +26,7 @@ const notFound = () => new Response(null, { status: 404, headers: HEADERS });
  * rightmost entry of X-Forwarded-Proto, the one the proxy nearest Ziffr wrote; entries further left are whatever the client sent
  * and are never believed. The hop count is not used: proxies set Proto to one value, not one per hop. A missing header falls
  * back to the request's own scheme, which is plain HTTP behind a proxy, so it is refused. */
-function overTls(req: Request): boolean {
+export function overTls(req: Request): boolean {
   if (process.env.NODE_ENV !== "production") return true;
   const chain = (req.headers.get("x-forwarded-proto") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
   const own = chain.length ? chain[chain.length - 1] : undefined;

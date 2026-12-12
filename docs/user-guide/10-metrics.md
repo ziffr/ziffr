@@ -1035,3 +1035,5 @@ To stop, send `/stop` to the bot in Telegram; only then can the form connect ano
 Where the Workspace has Microsoft Teams connected (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)), the form also offers **Link my Teams account** to a Contact: send the Ziffr app the `link` message shown, then confirm from the email Ziffr sends, with the number the app shows. Removing the Ziffr app in Teams disconnects the account.
 
 A Stand-in's form link works only while they stand in, and for the periods they were asked about; its page says whom they answer for. A Feed has no form link; it sends values with its Feed Key. The form only works when the Web form is one of the Metric's Sources.
+
+Where a Metric is offered to another Workspace, its **Offers** card says how many calculated Metrics there use it ("used in 2 calculated Metrics"), a count only; see [Offered Metrics](21-offered-metrics.md).

@@ -55,7 +55,7 @@ const USAGE_REMOTE = [
   "  showcase login                        a one-time link that opens the Partner screen in your browser (works once, for ten minutes)",
   "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
   "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
-  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --json; --local keeps the old mode that builds on this machine (see the guide).",
+  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --oidc (in a GitHub Actions job with id-token: write: no key, the job's own token is exchanged for a 15-minute key; needs a Trust and the name of the Showcase; --partner <slug> or ZIFFR_SHOWCASE_PARTNER where the server hosts Partners), --json; --local keeps the old mode that builds on this machine (see the guide).",
 ];
 
 /** A sentence for the person; ends the command with code 2. */
@@ -102,6 +102,29 @@ export async function readKey(keyFile: string | undefined, deps: RemoteDeps): Pr
   // The key is never shown, not even in this sentence.
   if (!KEY.test(key)) throw new Misuse("That is not a Showcase Key. It starts with zsk_ and has no spaces.");
   return key;
+}
+
+/** Asks GitHub for the job's ID token (audience: this server) and exchanges it for a Showcase Key that lasts 15 minutes. Neither the token nor
+ * the key is printed. The job needs `permissions: id-token: write`; the server needs a Trust for the repository (spec 0102 decision 26). */
+async function oidcKey(base: string, showcase: string, partner: string | undefined, deps: RemoteDeps): Promise<string> {
+  const [from, bearer] = [deps.env.ACTIONS_ID_TOKEN_REQUEST_URL, deps.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN];
+  if (!from || !bearer) throw new Misuse("No GitHub token. Give the job `permissions: id-token: write`, and run this inside GitHub Actions.");
+  let ask: URL;
+  try { ask = new URL(from); } catch { throw new Misuse("No GitHub token: the job's token address is not an address."); }
+  if (ask.protocol !== "https:") throw new Misuse("No GitHub token: the job's token address is not https.");
+  ask.searchParams.set("audience", base);
+  const post = async (url: string, init: RequestInit): Promise<Record<string, unknown>> => {
+    let res: Response;
+    try { res = await deps.fetch(url, { ...init, redirect: "error" }); } catch { throw new Failed("The token exchange did not get an answer."); }
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok || !body) throw new Failed(res.status === 401 ? "The server did not accept the token." : "The token exchange failed.");
+    return body;
+  };
+  const token = (await post(ask.toString(), { method: "GET", headers: { authorization: `Bearer ${bearer}`, accept: "application/json" } })).value;
+  if (typeof token !== "string" || !token) throw new Failed("GitHub gave no token.");
+  const made = await post(`${base}/api/showcase/v1/auth/exchange`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ token, showcase, ...(partner ? { partner } : {}) }) });
+  if (typeof made.key !== "string" || !KEY.test(made.key)) throw new Failed("The server sent no key.");
+  return made.key;
 }
 
 type Answer = { status: number; body: Record<string, unknown> | null; retryAfter?: number; serverDate?: number };
@@ -501,7 +524,9 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
   const args = [...argv];
   try {
     const json = args.includes("--json");
-    const rest = args.filter((a) => a !== "--json");
+    const rest = args.filter((a) => a !== "--json" && a !== "--oidc");
+    const oidc = args.includes("--oidc");
+    const partner = takeFlag(rest, "--partner") ?? (oidc ? deps.env.ZIFFR_SHOWCASE_PARTNER : undefined);
     const keyFile = takeFlag(rest, "--key-file");
     const server = takeFlag(rest, "--server");
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
@@ -513,7 +538,8 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
     if ((needsName && !name) || (!needsName && name) || (command === "apply" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
     if (needsName && !NAME.test(name!)) return { out: ["A Showcase's name is lower-case letters, digits and hyphens, starting with a letter."], code: 2 };
     const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
-    const ctx: Ctx = { base, key: await readKey(keyFile, deps), deps };
+    if (oidc && (!needsName || keyFile)) return { out: ["--oidc needs the name of one Showcase and no key file."], code: 2 };
+    const ctx: Ctx = { base, key: oidc ? await oidcKey(base, name!, partner, deps) : await readKey(keyFile, deps), deps };
     const path = `/api/showcase/v1/showcases/${encodeURIComponent(name ?? "")}`;
     switch (command) {
       case "status": {
