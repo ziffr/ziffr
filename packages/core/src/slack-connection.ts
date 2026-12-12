@@ -241,8 +241,8 @@ async function finishForOrganisation(actor: Actor, org: { id: string; name: stri
     try { await callSlack("auth.revoke", {}, got.token); } catch (e) { if (!(e instanceof SlackError)) throw e; }
     return { outcome: "other_team" };
   }
-  if (mine?.length === 1 && (await isOrganisationAdmin(actor.personId, org.id))) {
-    // Connected again by an Organisation Admin: the new token and scopes replace the stored ones (sealed under the
+  if (mine?.length === 1 && (await slackUsedHere(actor.workspaceId)) && (await isOrganisationAdmin(actor.personId, org.id))) {
+    // Connected again by an Organisation Admin from a Workspace that already uses Slack (from another it only switches Slack on): the new token and scopes replace the stored ones (sealed under the
     // Organisation); each Workspace's switch stays as its Admin set it. The old token is revoked where it still works.
     const old = await slackInstallBot(org.id).catch(() => null);
     const { error } = await db().from("slack_installations").update({

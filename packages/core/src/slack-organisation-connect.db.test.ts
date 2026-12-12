@@ -160,6 +160,7 @@ describe("an Organisation Admin connects, each Workspace switches it on", () => 
     expect(row).toMatchObject({ workspace_id: b, revoked_at: null });
     expect((await slackBot(b))?.token).toBe(slack.install.access_token);
     // Now b holds it alone: ending revokes the token at Slack and switches everything off.
+    await useSlackHere(a.actor(sara), false);
     const before = slack.of("auth.revoke").length;
     await endOrganisationSlackAfter(await handOverOrganisationSlack(b));
     expect(slack.of("auth.revoke").length).toBe(before + 1);
@@ -184,7 +185,7 @@ describe("an Organisation Admin connects, each Workspace switches it on", () => 
     const first = slack.install.access_token;
     const fresh = `xoxb-${randomUUID().replace(/-/g, "")}`;
     slack.install.access_token = fresh;
-    expect((await addToSlack(asActor(b, sara, "owner"))).outcome).toBe("connected");
+    expect((await addToSlack(a.actor(sara))).outcome).toBe("connected");
     expect((await slackBot(a.id))?.token).toBe(fresh);
     expect(first).not.toBe(fresh);
     expect(await slackBot(b)).toBeNull(); // b never switched it on

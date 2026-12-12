@@ -52,7 +52,8 @@ begin
   if new.revoked_at is null and not exists (select 1 from organisations where id = new.organisation_id and implicit) then
     -- One at a time per Organisation, so two connections made together cannot both pass.
     perform pg_advisory_xact_lock(hashtextextended(new.organisation_id::text, 0));
-    if exists (select 1 from slack_installations where organisation_id = new.organisation_id and revoked_at is null and workspace_id is distinct from new.workspace_id) then
+    if exists (select 1 from slack_installations where organisation_id = new.organisation_id and revoked_at is null and workspace_id is distinct from new.workspace_id
+        and (tg_op = 'INSERT' or workspace_id is distinct from old.workspace_id)) then
       raise exception 'This Organisation already has a Slack team connected.' using errcode = '23505';
     end if;
     -- The unique index on exclusive_team makes the same team in another Organisation a unique violation.
