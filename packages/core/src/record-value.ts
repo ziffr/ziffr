@@ -114,7 +114,9 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     const keep = plan.supersede || valueRows.length < 2 ? Infinity : (await rawSettings(workspaceId, metric.id)).keepNewest;
     const over = valueRows.length + 1 - keep;
     // A fold that would not keep an Average exact (values of very different size) waits, but never past 2K live values: past that it is made anyway,
-    // and the Average of that period is then approximate (the stored figure stands in, as for any Raw Records that do not make it). A Feed's write is never refused.
+    // and the Average of that period is then approximate. The summary cannot be made to match the stored figure without giving up its exact total, so the
+    // figure the summary makes may differ from the stored one by a rounding step: the NEXT write then takes the stand-in path in planFigure (the mean of the
+    // stored figure and the new value, the old Raw Records superseded). Only an Average can do this; the other figures stay exact. A Feed's write is never refused.
     const hardCap = valueRows.length + 1 > 2 * keep;
     const fold = over > 0 && opens && (hardCap || foldKeepsFigure(aggregation, summary ?? null, valueRows.slice(0, over).map((r) => r.value as number), [...valueRows.slice(over).map((r) => r.value as number), value]))
       ? await sealedFold(cipher, [...valueRows.slice(0, over).map((r) => Number(r.id)), ...rawRows.filter((r) => r.part !== null).map((r) => Number(r.id))], summary ?? null, valueRows.slice(0, over).map((r) => r.value as number))

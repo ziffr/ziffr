@@ -4,6 +4,9 @@
 import { db } from "./db";
 import { DEFAULT_KEEP_NEWEST, DEFAULT_ROLL_UP_DAYS } from "./raw-fold";
 
+/** The most values a Metric may keep unfolded: a period holds up to twice this many live rows, and one read returns at most 20000 (supabase/config.toml max_rows), so a larger K would make writes fail as "changed meanwhile". */
+export const MAX_KEEP_NEWEST = 5000;
+
 /** The settings of one Metric, as they stand. */
 export type RawSettings = { keepNewest: number; rollUpDays: number };
 
@@ -16,7 +19,7 @@ export async function rawSettings(workspaceId: string, metricId: number): Promis
     db().from("workspaces").select("raw_keep_newest, raw_roll_up_days").eq("id", workspaceId).maybeSingle(),
   ]);
   return {
-    keepNewest: whole(m?.raw_keep_newest, 2, 100000) ?? whole(w?.raw_keep_newest, 2, 100000) ?? DEFAULT_KEEP_NEWEST,
+    keepNewest: whole(m?.raw_keep_newest, 2, MAX_KEEP_NEWEST) ?? whole(w?.raw_keep_newest, 2, MAX_KEEP_NEWEST) ?? DEFAULT_KEEP_NEWEST,
     rollUpDays: whole(m?.raw_roll_up_days, 1, 3650) ?? whole(w?.raw_roll_up_days, 1, 3650) ?? DEFAULT_ROLL_UP_DAYS,
   };
 }
