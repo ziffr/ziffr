@@ -5,4 +5,5 @@ import { showcaseSkillFor } from "@ziffr/core/showcase-skill-tiers";
 import { showcaseJson, showcaseRoute } from "@/lib/showcase-api";
 
 /** The skill text, its version and tier; fresh every time, never cached by anyone (the richer text is for one Partner). */
-export const GET = showcaseRoute("showcase:read", async (_actor, _req, _ctx, auth) => showcaseJson(await showcaseSkillFor(auth)));
+// A pipeline key holds only showcase:build and gets the basic text too, so either scope will do.
+export const GET = showcaseRoute(["showcase:read", "showcase:build"], async (_actor, _req, _ctx, auth) => showcaseJson(await showcaseSkillFor(auth)));
