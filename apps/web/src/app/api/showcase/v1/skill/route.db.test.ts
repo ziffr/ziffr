@@ -1,7 +1,7 @@
 // The two tiers of the skill route (GLOSSARY: Showcase Key; issue #2812) with real requests against the local database: a Partner's
 // standard key gets the richer text from the operator's file, a pipeline key and a missing, oversized or non-text file get the basic
 // text with the reason, each fetch by a key is in the Installation audit, and the per-key limit applies. The text below is a made-up fixture.
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import { GET } from "./route";
 const FIXTURE = "---\nname: showcase-file\n---\nfakekey fixture for the richer tier, for the Partner's own use.\n";
 const get = (secret: string) => GET(new Request("http://ziffr.test/api/showcase/v1/skill", { headers: { authorization: `Bearer ${secret}`, "x-forwarded-for": "198.51.100.9" } }), undefined);
 const dir = mkdtempSync(join(tmpdir(), "skilltier-"));
+const link = (name: string, to: string) => { const p = join(dir, name); symlinkSync(to, p); return p; };
 const file = (name: string, content: string | Buffer) => { const p = join(dir, name); writeFileSync(p, content); return p; };
 const setting = (name: string, value: string | null) => fx.setSetting(name, value);
 let fx: Awaited<ReturnType<typeof showcasePartners>>;
@@ -34,6 +35,7 @@ describe("the skill tiers", () => {
     const ci = await makeShowcaseKey(fx.A.admin, { name: "ci" });
     await fx.makeEphemeral(ci.id);
     const rich = await (await get(standard.secret)).json();
+    expect((await get(standard.secret)).headers.get("cache-control")).toBe("no-store");
     expect(rich.tier).toBe("partner");
     expect(rich.text).toBe(FIXTURE);
     expect(rich.version).toMatch(/^[0-9a-f]{10}$/);
@@ -54,6 +56,7 @@ describe("the skill tiers", () => {
       [file("big.md", "x".repeat(RICH_SKILL_MAX_BYTES + 1)), "larger"],
       [file("empty.md", ""), "empty"],
       [file("bin.md", Buffer.from([0x66, 0x00, 0x01, 0xff])), "not text"],
+      [link("lnk.md", file("target.md", FIXTURE)), "not a regular file"],
       [null, "no richer text"],
     ];
     for (const [value, why] of cases) {

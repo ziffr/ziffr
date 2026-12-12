@@ -7,7 +7,7 @@
 // fresh on every call (no server-side cache) and every fetch by a key is written to the Installation audit as key prefix, Partner, tier
 // and version digest, never the text.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { SKILL_TEXT, SKILL_VERSION } from "@ziffr/showcase";
 import { db } from "./db";
 import { auditWords, recordInstallationEvent } from "./installation-admins";
@@ -29,8 +29,9 @@ const NO_KEY_REASON = "The richer text is for a registered Partner's own Showcas
 export function readRichSkill(path: string | null | undefined): { text: string } | { why: string } {
   if (!path || typeof path !== "string" || path.length > 500) return { why: "This server has no richer text set up." };
   try {
+    // A link is refused: the file must be a plain file the operator put there, not a pointer to somewhere else.
+    if (!lstatSync(path).isFile()) return { why: "The richer text file is not a regular file." };
     const st = statSync(path);
-    if (!st.isFile()) return { why: "The richer text file is not a file." };
     if (st.size === 0) return { why: "The richer text file is empty." };
     if (st.size > RICH_SKILL_MAX_BYTES) return { why: `The richer text file is larger than ${RICH_SKILL_MAX_BYTES / 1000} KB.` };
     const bytes = readFileSync(path);

@@ -3,7 +3,8 @@
 // is at hand (the same ways as everywhere: key file or environment, never a prompt here) and otherwise from the copy packaged with this
 // command. The server's text is untrusted data: it is cut to a size, stripped of control characters and only printed, never run. A failed
 // fetch falls back to the packaged copy and says so on stderr.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { readKey, serverAddress, type RemoteDeps } from "./remote.js";
@@ -22,16 +23,18 @@ type Found = { version: string; text: string; from: "server" | "packaged"; tier?
 
 /** How long the client keeps the server's answer (milliseconds); the server itself keeps nothing. */
 const CACHE_MS = 5 * 60_000;
-type Cached = { at: number; server: string; version: string; tier: "basic" | "partner"; text: string };
+type Cached = { at: number; server: string; keyHash: string; version: string; tier: "basic" | "partner"; text: string };
+/** A hash of the key, so a cached answer is only given back to the key it was fetched with. */
+const hashKey = (k: string) => createHash("sha256").update(k).digest("hex");
 const cacheFile = (home: string) => join(home, ".cache", "ziffr-showcase", "skill.json");
 function readCache(home: string): Cached | null {
   try {
     const c = JSON.parse(readFileSync(cacheFile(home), "utf8")) as Cached;
-    return typeof c.at === "number" && typeof c.server === "string" && VERSION.test(c.version) && (c.tier === "basic" || c.tier === "partner") && typeof c.text === "string" && c.text.length <= MAX_TEXT ? c : null;
+    return typeof c.at === "number" && typeof c.server === "string" && typeof c.keyHash === "string" && VERSION.test(c.version) && (c.tier === "basic" || c.tier === "partner") && typeof c.text === "string" && c.text.length <= MAX_TEXT ? c : null;
   } catch { return null; }
 }
 function writeCache(home: string, c: Cached): void {
-  try { mkdirSync(dirname(cacheFile(home)), { recursive: true, mode: 0o700 }); writeFileSync(cacheFile(home), JSON.stringify(c), { mode: 0o600 }); } catch { /* a cache that cannot be written is only slower */ }
+  try { mkdirSync(dirname(cacheFile(home)), { recursive: true, mode: 0o700 }); writeFileSync(cacheFile(home), JSON.stringify(c), { mode: 0o600 }); chmodSync(cacheFile(home), 0o600); } catch { /* a cache that cannot be written is only slower */ }
 }
 
 const USAGE = [
@@ -60,9 +63,10 @@ async function find(keyFile: string | undefined, server: string | undefined, off
   if (offline || !haveKey) return packaged();
   try {
     const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
-    const before = readCache(home);
-    if (before && before.server === base && deps.now() - before.at >= 0 && deps.now() - before.at < CACHE_MS) return { version: before.version, text: before.text, from: "server", tier: before.tier };
     const key = await readKey(keyFile, { ...deps, promptKey: undefined });
+    const keyHash = hashKey(key);
+    const before = readCache(home);
+    if (before && before.server === base && before.keyHash === keyHash && deps.now() - before.at >= 0 && deps.now() - before.at < CACHE_MS) return { version: before.version, text: before.text, from: "server", tier: before.tier };
     const res = await deps.fetch(`${base}/api/showcase/v1/skill`, { method: "GET", headers: { authorization: `Bearer ${key}`, accept: "application/json" }, redirect: "error" });
     if (!res.ok) return packaged(`The server answered ${res.status}; using the copy packaged with this command (version ${SKILL_VERSION}).`);
     const raw = await res.text();
@@ -73,9 +77,9 @@ async function find(keyFile: string | undefined, server: string | undefined, off
     }
     const tier = body.tier === "partner" ? "partner" : "basic";
     const text = clean(body.text);
-    writeCache(home, { at: deps.now(), server: base, version: body.version, tier, text });
+    writeCache(home, { at: deps.now(), server: base, keyHash, version: body.version, tier, text });
     const why = tier === "basic" && typeof body.why === "string" ? ` ${clean(body.why).slice(0, 300)}` : "";
-    const changed = before && before.server === base && before.version !== body.version ? `The skill text changed since it was last fetched: version ${before.version} is now ${body.version}.` : undefined;
+    const changed = before && before.server === base && before.keyHash === keyHash && before.version !== body.version ? `The skill text changed since it was last fetched: version ${before.version} is now ${body.version}.` : undefined;
     return { version: body.version, text, from: "server", tier, ...(why ? { note: `The server gave the basic text.${why}` } : {}), ...(changed ? { changed } : {}) };
   } catch {
     return packaged(`The server could not be asked; using the copy packaged with this command (version ${SKILL_VERSION}).`);

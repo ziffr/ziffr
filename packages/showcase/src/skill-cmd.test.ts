@@ -1,6 +1,6 @@
 // `showcase skill` (GLOSSARY: Showcase File): the text comes from the server when a key is at hand, falls back to the packaged copy with a
 // note, is cleaned of control characters, and the stub is written without overwriting a different skill.
-import { mkdtempSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, statSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -63,6 +63,21 @@ describe("showcase skill tiers and the short cache", () => {
     expect(counter.n).toBe(2);
     expect(later.out[0]).toBe("two");
     expect(later.notes.join(" ")).toContain("aaaaaaaaaa is now bbbbbbbbbb");
+  });
+});
+
+describe("the cache belongs to one key", () => {
+  it("is not given to another key, and is written for its owner only", async () => {
+    const h = home();
+    let n = 0;
+    const f = (async () => { n++; return new Response(JSON.stringify({ version: "aaaaaaaaaa", text: "rich fakekey", tier: "partner" })); }) as unknown as typeof fetch;
+    await runSkill(["print"], deps(KEY, f), "/", h);
+    expect(statSync(join(h, ".cache", "ziffr-showcase", "skill.json")).mode & 0o777).toBe(0o600);
+    expect(readFileSync(join(h, ".cache", "ziffr-showcase", "skill.json"), "utf8")).not.toContain("fakekeyfakekey");
+    await runSkill(["print"], deps(KEY, f), "/", h);
+    expect(n).toBe(1);
+    await runSkill(["print"], deps({ ZIFFR_SHOWCASE_KEY: "zsk_fakekeyotherotherother" }, f), "/", h);
+    expect(n).toBe(2);
   });
 });
 
