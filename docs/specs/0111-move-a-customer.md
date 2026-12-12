@@ -1,6 +1,6 @@
 # 0111 Move a customer between Installations
 
-**Status:** draft. **Tracking issue:** #2622 (Move a customer: export and import at three layers). Nothing is built. No security review yet; the tickets marked Opus below are the review list.
+**Status:** accepted 2026-12-12 (the owner answered every question that blocked building; see [Questions and answers](#questions-and-answers)). **Tracking issue:** #2622 (Move a customer: export and import at three layers). Nothing is built. No security review yet; the tickets marked Opus below are the review list.
 
 Owner yes, 2026-12-11: the purpose is **moving a customer from one Installation to another**. It is not a backup.
 
@@ -25,7 +25,7 @@ Three layers, each a file that can be moved on its own, from smallest to largest
 | **2. Person** (new, small; the issue's "Account") | What one person has that belongs to no Workspace: their Delivery Preferences, Alerts, Personal Webhooks' names, Pack Drafts, and which Workspaces and Roles they hold in a move. | The person, for themselves. | The same person, after signing in on the target. |
 | **3. Organisation** (new) | The Organisation: its name, Organisation Admins, all its Workspaces as layer 1 files, and the Offers between them. | An Organisation Admin who is also an Owner of every Workspace in it (see "Who"). | An Installation Admin of the target, or a person who may make an Organisation there. |
 
-**Name check against `GLOSSARY.md`.** The glossary says the word "account" means a person's sign-in and details and never a Workspace, and lists "account" and "customer" as words to avoid for Workspace and Organisation. So this spec says **Person Move** for layer 2 and keeps "customer" only in the title and in this paragraph. The owner must confirm that layer 2 is what the issue meant by "Account" (open question 1). New glossary terms, added with the first ticket: **Organisation Export** and **Move** (the act, across Installations; not a Workspace moving between Organisations, which is never allowed).
+**Name check against `GLOSSARY.md`.** The glossary says the word "account" means a person's sign-in and details and never a Workspace, and lists "account" and "customer" as words to avoid for Workspace and Organisation. So this spec says **Person Move** for layer 2 and keeps "customer" only in the title and in this paragraph. The owner must confirm that layer 2 is what the issue meant by "Account" (Q1, open, not blocking). New glossary terms, added with the first ticket: **Organisation Export** and **Move** (the act, across Installations; not a Workspace moving between Organisations, which is never allowed).
 
 ## Why not just "backup and restore"
 
@@ -52,7 +52,7 @@ The issue asks for a decision for each item. Proposed answers (owner to confirm;
 | Snapshots | 1 | **Carry**, new record `snapshot`, as the fixed numbers they were | A Snapshot is a dashboard's fixed week and must not be rebuilt from today's values. |
 | Alerts, Prompts and their history, Retentions, Delivery Preferences | 1 and 2 | **Carry the rule, rebuild the history**: Alerts and Retentions as settings; Prompts as the Workflow's schedule; sent history left out and said | History of mail sent is not a figure. A Prompt that is carried must not send on the target before the Owner says so (see "Order and checks"). |
 | Personal Webhooks, Feeds and Connector settings | 1 | **Leave out the secret, carry the shape**: a Feed's name and the Metrics it submits to; a Webhook's name and events; no address, no secret, no key | Rule: no secret in a file. The import page lists the names so they can be made again. |
-| Contacts* | 1 | **Carry name, Workspace Role "Contact" and the Metrics they submit; the address is carried, the sealed Telegram/Slack link is not** | Without the address a Contact cannot be asked again. An address is personal data: the Contact list is shown on the dry run so the importing Owner sees it before anything is made (open question 4). |
+| Contacts* | 1 | **Carry name, Workspace Role "Contact" and the Metrics they submit; the address is carried, the sealed Telegram/Slack link is not** | Without the address a Contact cannot be asked again. An address is personal data: the Contact list is shown on the dry run so the importing Owner sees it before anything is made (Q4, owner answered yes 2026-12-12). |
 | Workspace settings beyond the listed kinds (Ask for a note, Submission Rule, Sending Limit, Plan-related limits) | 1 | **Carry the ones an Owner chose; never a limit a Plan or an Installation Admin set** | A limit belongs to the target's Plan. |
 | Audit Log | 1 | **Leave out**; each side writes its own entry (see "Who") | The Audit Log is evidence on the Installation that wrote it. |
 | Access Keys, Feed Keys, Showcase Keys | 1 | **Never carried; Feed Keys are re-issued** after the import, one button per Feed, and the old key stops on the source when the source is deleted | A key is a secret. |
@@ -96,12 +96,13 @@ The import is a **job with a progress page**, as spec 0040 has it, and has four 
 - **Layer 3:** an **Organisation Admin** and an Owner of every Workspace in it. Rationale: an Organisation Admin sees no Metric (Glossary), so by itself it must not read all values into a file, and an Owner of a Workspace sees only what they may see. Where nobody holds both, the export is refused and names the Workspaces without such an Owner so they can be given one first. Only what the exporting person may see goes in, per Workspace: a layer 3 file may therefore be **partial** and says so in its header and in the report.
 - **Operator-level move across Installations:** an Installation Admin of Ziffr Cloud (an operator) may import for a customer, never export a customer's content (an Installation Admin sees no content, Glossary). It needs its own permission, **both sides write an Audit Log entry** (who, when, which Organisation, counts, size, the digest of the file; never content), and the customer is emailed on both sides.
 
-**The file is sensitive.** It holds every value, every note and every Contact address in the clear. Proposed rules:
+**The file is sensitive.** It holds every value, every note and every Contact address in the clear. Rules:
 
-- **Encrypted by default with a passphrase** the exporter chooses (a long random one is offered and shown once). Layer 3 files are always encrypted; a layer 1 file may be exported without, as today, after a warning. Method: a standard, audited construction (age or libsodium secretbox with a passphrase-derived key via a memory-hard function); the exact one is fixed in ticket 2, with its own review. The passphrase is never sent to or kept by Ziffr.
+- **Not encrypted by default** (owner answered 2026-12-12, question 2: no). The file is readable by anyone who holds it, so the page says so in plain words and says to keep it private and delete it after the import. Spec 0040 stays as it is: it says a passphrase is out of scope, and this spec does not reverse that.
+- **Room for an optional passphrase later, without a new file version.** The file header carries a `protection` field that says `none` today. A later ticket may add a passphrase (a standard, audited construction with a memory-hard key derivation; chosen and reviewed then) by filling in this field and its parameters. Old readers refuse a file whose `protection` they do not know, with a clear message. This is our design choice, not an owner decision.
 - **Never stored by Ziffr:** built while it downloads. The download has a digest the person can compare after import.
 - The page says what the file is, says to delete it after the import, and says it is not a backup.
-- Import **checks the digest and the passphrase before it reads any record** and refuses a file that was changed.
+- Import **checks the digest before it reads any record** and refuses a file that was changed.
 - **Untrusted input** (AGENTS rule 4): every limit below is checked before reading; no query is built from a string; a field named like a key, secret, token or sealed data is refused in words; the import never follows a web address in a file.
 
 ## Size limits, failure and resume
@@ -114,15 +115,15 @@ The import is a **job with a progress page**, as spec 0040 has it, and has four 
 
 ## Security and review
 
-New code that decides who can see or change things, handles outside input and a passphrase-sealed file. Review with Opus: ticket 2 (file encryption), ticket 5 (Organisation export, who may), ticket 8 (operator import and Audit Log both sides), and ticket 7 (import of outside effects staying off). Sonnet pass on the rest; none for layout and text.
+New code that decides who can see or change things and handles outside input. Review with Opus: ticket 2 (file header and optional passphrase slot), ticket 5 (Organisation export, who may), ticket 8 (operator import and Audit Log both sides), and ticket 7 (import of outside effects staying off). Sonnet pass on the rest; none for layout and text.
 
-Threat model entries to add: a stolen export file (mitigation: passphrase, never stored, digest); a forged Organisation file that names a Workspace of another Installation (every id is a label); an import used to load a free Workspace (mitigation: no self-service import into hosted); a resumed import with a different file (mitigation: digest); an operator reading content (an operator may import and never export content).
+Threat model entries to add: a stolen export file (mitigation: never stored, digest, the page's plain warning; the file is not encrypted by default, an optional passphrase can be added later); a forged Organisation file that names a Workspace of another Installation (every id is a label); an import used to load a free Workspace (mitigation: no self-service import into hosted); a resumed import with a different file (mitigation: digest); an operator reading content (an operator may import and never export content).
 
 ## Test plan
 
 - **Round trip equality of figures:** export a seeded Workspace and an Organisation of three Workspaces with Offers between them, import into a second stack, and compare **every** Metric's values, Targets, Projections, Totals, notes, Locks, Allowed ranges, held Approvals and dashboards value for value; ids and Workspace Keys differ, and the old key never opens the new data. The test fails on a single changed digit.
 - **Extreme Workspaces:** 2,000 Metrics; 5 million values; a Metric with the maximum number of Breakdown rows; names of the maximum length with every plain-text rule at its edge; an Organisation with the Workspace Allowance reached; one Workspace without an Owner who sees everything (partial export).
-- **Refusals:** a changed file (digest), a wrong passphrase, a newer format, a file too big, an unknown reference, a label that names a row of another Workspace, a field called `token`, an import over the Workspace Limit (nothing made), a name clash, a Member's try to export.
+- **Refusals:** a changed file (digest), a file whose `protection` is not understood, a newer format, a file too big, an unknown reference, a label that names a row of another Workspace, a field called `token`, an import over the Workspace Limit (nothing made), a name clash, a Member's try to export.
 - **Failure and resume:** kill the job in the middle of a batch; resume from the checkpoint with the same file and get the same result as an uninterrupted one; a changed file does not resume; a fault leaves no Workspace behind.
 - **Outside effects off:** no mail, Prompt, Alert, Webhook or Delivery leaves the target during or just after an import until the Owner opens it (the Outbox shows none).
 - **Visibility:** no Metric, note or Contact the exporting person may not see is in the file; a file of an Admin is not larger than what the Admin sees.
@@ -134,26 +135,32 @@ Tests against the database (`*.db.test.ts`) for every new core operation, per AG
 
 Merging into an existing Workspace or Organisation; moving a Workspace between Organisations (never allowed, Glossary); self-service import into hosted Ziffr; a live sync between two Installations; moving Billing, a Plan or a subscription; an export that is a backup or a restore; Showcases.
 
-## Open questions for the owner
+## Questions and answers
 
-1. **Layer 2:** is "Account" in the issue the person's own things (Person Move, as proposed), or did you mean the Installation-level move by an operator? Proposed: Person Move, small, ticket 9 and last.
-2. **Passphrase:** encrypted by default for layer 3 and optional for layer 1, as proposed? Spec 0040 said "a passphrase is out of scope"; this reverses that for the larger file.
-3. **Into hosted Ziffr** only by an operator for a paid customer, as proposed? Or also self-service after subscribing?
-4. **Contacts' addresses** carried (needed to ask them again) or left out and re-entered?
-5. **Value Notes, Threads and Snapshots:** carry all three (proposed) or leave Threads out to keep the file small?
-6. **Who exports an Organisation:** an Organisation Admin who is also an Owner of every Workspace (proposed), or may the Organisation Admin alone export a roster-only file with no content?
-7. **The source:** keep it live and offer Close (proposed), or offer an optional "freeze" (read-only) that is switched on during the move?
-8. **Stand-ins and Guests** as proposed (invitations, Stand-ins off until both people joined)?
-9. **Versions:** one new format name (`ziffr.organisation-export/1`) plus a new version of the Workspace Export (`/4`) for the new records, as proposed?
+Question numbers are those of the decision sheet. Answered by the owner on 2026-12-12 unless marked open.
 
-## Tickets (proposed, not opened)
+| Q | Question | Answer |
+| --- | --- | --- |
+| 1 | Is "Account" in the issue the person's own things (Person Move)? | **Open, not blocking.** Only ticket 9 (last) waits. Recommendation: yes, Person Move; the operator move is ticket 8. |
+| 2 | Encrypt the file with a passphrase by default? | **No.** Owner answered. The export file is not passphrase-encrypted by default and spec 0040 stays. The header leaves room for an optional passphrase later without a new file version (our design choice). |
+| 3 | Import into hosted Ziffr only by an operator for a paying customer? | **Open, not blocking.** Only ticket 8 waits. Recommendation: yes; a self-service import into a trial would let one person load millions of values for free. |
+| 4 | Carry Contacts' email addresses (chat links are not carried)? | **Yes.** Owner answered. The dry run shows the list before anything is made. |
+| 5 | Carry Value Notes, Threads and Snapshots, all three? | **Yes.** Owner answered. |
+| 6 | Who exports an Organisation? | **Only an Organisation Admin who is also Owner of every Workspace in it.** Owner answered. |
+| 7 | Keep the source live and offer "Close this Workspace", no read-only freeze? | **Open, not blocking.** Only the export page wording waits. Recommendation: yes. |
+| 8 | Guests and Stand-ins? | **Yes.** Guests as invitations with their Shares; Stand-ins as invitations switched off until both people have joined. Owner answered. |
+| 9 | A new Organisation file format and version 4 of the Workspace file? | **Yes.** Owner answered. |
+
+No blocking question is left.
+
+## Tickets
 
 Estimates are for Claude Code agent time, from measured throughput on similar pull requests, calendar time with one agent building and CI running. They are not developer days.
 
 | # | Ticket | After | Agent time |
 | --- | --- | --- | --- |
 | 1 | Glossary and docs: Organisation Export, Move, Person Move; reference page for the new records | none | 1 hour |
-| 2 | **Encrypted file** with a passphrase for Workspace Export, digest, check before reading (Opus review) | 1 | 3 hours |
+| 2 | **File header and optional passphrase slot:** the header with the `protection` field (`none` today), digest, check before reading; no encryption is built (Opus review) | 1 | 2 hours |
 | 3 | Workspace Export version 4: records `note`, `lock`, `approval`, `decision`, `thread`, `snapshot`, Alerts, Retentions, Prompt rules, Contacts, Stand-ins, Guests; export side | 1 | 6 hours |
 | 4 | Workspace import of version 4: dry-run report with clashes and limits, stage 3 and 4 checks, outside effects off | 3 | 6 hours |
 | 5 | **Organisation Export** (a manifest and one file per Workspace, partial where the person sees less); who may (Opus review) | 3 | 4 hours |
