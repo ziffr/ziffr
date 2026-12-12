@@ -10,7 +10,7 @@ import { Refused } from "@ziffr/core/actor";
 import { checkShowcaseBundle, SHOWCASE_BODY_BYTES, type BundleCheck } from "@ziffr/core/showcase-api";
 import { ShowcaseNotFound } from "@ziffr/core/showcase-service";
 import { ShowcaseRefused } from "@ziffr/core/showcase-switch";
-import { getShowcaseJob, queueShowcaseJob, uploadShowcase, type ShowcaseJobView } from "@ziffr/core/showcase-upload";
+import { admitShowcaseSessionCheck, getShowcaseJob, queueShowcaseJob, uploadShowcase, type ShowcaseJobView } from "@ziffr/core/showcase-upload";
 import { partnerActor } from "@/lib/showcase-partner";
 
 /** The most bytes the browser may send: the server-action body limit (next.config.ts, 4 MB) leaves no room for more. */
@@ -51,6 +51,8 @@ export async function uploadShowcaseAction(_: UploadState, fd: FormData): Promis
   if (file.size > BROWSER_UPLOAD_BYTES) return { error: "That file is too big for the browser (3.9 MB). Send it with the Showcase command, which takes up to 5 MB." };
   if (intent !== "check" && intent !== "build") return { error: "Choose Check or Check and build." };
   try {
+    // A check costs a compile and has no key to count it: one limit an hour per person, before the file is read.
+    if (intent === "check") await admitShowcaseSessionCheck(actor);
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (intent === "check") {
       const check = await checkShowcaseBundle(actor, bytes);
