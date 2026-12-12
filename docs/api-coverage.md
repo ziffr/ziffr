@@ -486,6 +486,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
+- `useWhatsAppHere` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `getWhatsAppStatus` (whatsapp-connection.ts): the WhatsApp connection
 - `resubmitWhatsAppTemplates` (whatsapp-templates.ts): the WhatsApp message templates
 - `setWhatsAppMarketingAllowed` (whatsapp-templates.ts): the WhatsApp message templates

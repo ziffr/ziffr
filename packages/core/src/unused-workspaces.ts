@@ -126,15 +126,19 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
     db().from("contacts").select("person_id").eq("workspace_id", workspaceId),
     db().from("feeds").select("person_id").eq("workspace_id", workspaceId),
   ]);
-  // A hosted Organisation's Slack install held here moves to another Workspace of it, or ends once this one is really gone.
-  // Loaded here, not at the top: audit-log imports this file, and Slack's code reaches back to audit-log and the Action events, a cycle that left the real webhook queue in place of a test's stand-in.
+  // A hosted Organisation's Slack and WhatsApp held here move to another Workspace of it, or end once this one is really gone.
+  // Loaded here, not at the top: audit-log imports this file, and the connections' code reaches back to audit-log and the Action events, a cycle that left the real webhook queue in place of a test's stand-in.
+  // Each on its own: a failure of one is logged (name and message only, never a token) and never holds back the other or the deletion.
   const { endOrganisationSlackAfter, handOverOrganisationSlack } = await import("./slack-connection");
-  const slackHeld = await handOverOrganisationSlack(workspaceId);
+  const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
+  const slackHeld = await handOverOrganisationSlack(workspaceId).catch((e: Error) => { console.error(`Slack: the hand-over failed (${e.name}: ${e.message})`); return null; });
+  const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId).catch((e: Error) => { console.error(`WhatsApp: the hand-over failed (${e.name}: ${e.message})`); return null; });
   const { data: gone, error } = await decide();
   forgetWorkspaceKey(workspaceId);
   if (error) throw new Error("The Workspace could not be deleted.");
   if (gone !== true) return false;
-  await endOrganisationSlackAfter(slackHeld);
+  await endOrganisationSlackAfter(slackHeld).catch((e: Error) => console.error(`Slack: ending the install failed (${e.name}: ${e.message})`));
+  await endOrganisationWhatsAppAfter(whatsAppHeld).catch((e: Error) => console.error(`WhatsApp: ending the connection failed (${e.name}: ${e.message})`));
   // Contacts and Feeds are person rows made for this Workspace alone, never with a sign-in.
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {

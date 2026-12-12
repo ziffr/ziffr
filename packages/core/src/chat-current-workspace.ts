@@ -9,24 +9,32 @@ import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { isShowcaseWorkspace, practiceFor, wayOpen } from "./practice";
 
-/** The chat apps that have a Current Workspace so far (WhatsApp follows in a later ticket). */
-export type ChatApp = "slack" | "telegram" | "teams";
+/** The chat apps that have a Current Workspace. */
+export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 
 /** A Workspace as `/workspace` may name it: its id and name, nothing else. */
 export type ChatWorkspace = { id: string; name: string };
 
 const TEAM_KEY = /^[A-Z0-9]{3,24}$/;
-const isApp = (v: unknown): v is ChatApp => v === "slack" || v === "telegram" || v === "teams";
+const isApp = (v: unknown): v is ChatApp => v === "slack" || v === "telegram" || v === "teams" || v === "whatsapp";
 
 /** Where a chat account is: the app, and for Slack its team (Telegram and Teams have none, so no team key). `within`
  * narrows the list to Workspaces the caller has already proven this account for (Teams requires it; Telegram's account
- * is linked per Workspace, so only those can take a value from the chat); it can only remove Workspaces, never add. */
-export type ChatPlace = { app: ChatApp; teamKey?: string; within?: readonly string[] };
+ * is linked per Workspace, so only those can take a value from the chat); it can only remove Workspaces, never add.
+ * For WhatsApp `workspaceIds` is what the core read as the Workspaces that use the connection a message came in on (spec
+ * 0112, ticket 6) and `teamKey` is `whatsappKeyOf(Organisation id)`: the list is cut to them, and the choice is kept per
+ * Organisation. Never from a browser or a message. */
+export type ChatPlace = { app: ChatApp; teamKey?: string; within?: readonly string[]; workspaceIds?: string[] };
+
+/** The key under which a person's WhatsApp choice is kept for one Organisation: 24 hex digits of its id, upper case, so
+ * a person in two Organisations with a number each keeps a choice for each (it fits the table's `team_key` check). */
+export const whatsappKeyOf = (organisationId: string): string => organisationId.replace(/-/g, "").slice(0, 24).toUpperCase();
 
 /** The app and team key as stored, or null when either is not what it should be (untrusted input from a chat message). */
 function placeOf(place: ChatPlace): { app: ChatApp; teamKey: string } | null {
   if (!isApp(place.app)) return null;
   if (place.app === "telegram" || place.app === "teams") return place.teamKey ? null : { app: place.app, teamKey: "" };
+  if (place.app === "whatsapp") return !place.teamKey ? { app: "whatsapp", teamKey: "" } : TEAM_KEY.test(place.teamKey) ? { app: "whatsapp", teamKey: place.teamKey } : null;
   return typeof place.teamKey === "string" && TEAM_KEY.test(place.teamKey) ? { app: "slack", teamKey: place.teamKey } : null;
 }
 
@@ -54,6 +62,8 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   }
   let q = db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id, slack_used_at, organisations!inner(implicit))").eq("user_id", actor.personId).in("role", ["owner", "admin", "member", "guest"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).neq("workspace_id", DEMO_WORKSPACE_ID);
   if (organisationId) q = q.eq("workspaces.organisation_id", organisationId);
+  // WhatsApp: only the Workspaces that use the connection the message came in on (none given, none offered).
+  if (at.app === "whatsapp") q = q.in("workspace_id", place.workspaceIds?.length ? place.workspaceIds : ["00000000-0000-0000-0000-000000000000"]);
   const { data, error } = await q.order("created_at").order("workspace_id");
   if (error) throw new Error("The Workspaces could not be read.");
   const out: ChatWorkspace[] = [];
@@ -63,10 +73,21 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
     if (w && at.app === "slack" && !(w.organisations?.implicit ? installers.has(w.id) : Boolean(w.slack_used_at))) continue;
     // A Practice or Showcase Workspace is reached only where its way is open (practice.ts).
     if (!w || (place.within && !place.within.includes(w.id))) continue;
+    // WhatsApp is no way of a Practice Workspace (it may not switch it on at all), so only the others are asked.
     // Teams has no switch of its own in practice.ts; its Practice Workspaces send nothing, so they are left out.
-    if (at.app === "teams" ? (await practiceFor(w.id)) === null && !(await isShowcaseWorkspace(w.id)) : await wayOpen(w.id, at.app)) out.push({ id: w.id, name: w.name });
+    if (at.app === "whatsapp" || (at.app === "teams" ? (await practiceFor(w.id)) === null && !(await isShowcaseWorkspace(w.id)) : await wayOpen(w.id, at.app))) out.push({ id: w.id, name: w.name });
   }
   return out;
+}
+
+/** The Workspace id a person chose for this place, as stored (not yet checked against any list). For WhatsApp a choice
+ * made before it was kept per Organisation sits under the empty key: it is read only when none is kept under the
+ * Organisation's own key, and a caller checks it against its list, so a choice from another Organisation is never used. */
+export async function storedChoice(personId: string, at: { app: ChatApp; teamKey: string }): Promise<string | null> {
+  // Two reads, not one `in`: an empty key does not survive a list filter.
+  const read = async (key: string) => (await db().from("chat_current_workspaces").select("current_workspace_id").eq("person_id", personId).eq("app", at.app).eq("team_key", key).maybeSingle()).data;
+  const row = (await read(at.teamKey)) ?? (at.app === "whatsapp" && at.teamKey ? await read("") : null);
+  return (row?.current_workspace_id as string | undefined) ?? null;
 }
 
 /** The Workspace the next unasked value goes to, among those the person may use now: their choice if it is still on the
@@ -77,8 +98,8 @@ export async function currentChatWorkspace(actor: Actor, place: ChatPlace): Prom
   if (!at) return null;
   const list = await chatWorkspacesOf(actor, place);
   if (!list.length) return null;
-  const { data } = await db().from("chat_current_workspaces").select("current_workspace_id").eq("person_id", actor.personId).eq("app", at.app).eq("team_key", at.teamKey).maybeSingle();
-  const chosen = list.find((w) => w.id === data?.current_workspace_id) ?? list[0];
+  const stored = await storedChoice(actor.personId, at);
+  const chosen = list.find((w) => w.id === stored) ?? list[0];
   return { workspace: chosen, others: list.filter((w) => w.id !== chosen.id) };
 }
 

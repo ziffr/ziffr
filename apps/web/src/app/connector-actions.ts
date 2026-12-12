@@ -200,6 +200,14 @@ export async function disconnectWhatsApp() {
   });
 }
 
+/** Switches the Organisation's WhatsApp on or off for this Workspace (Owners and Admins; the core checks). */
+export async function setWhatsAppHere(on: boolean) {
+  return attempt(async () => {
+    await whatsappConnection.useWhatsAppHere(await currentActor(), on === true);
+    revalidatePath("/connectors", "layout");
+  });
+}
+
 /** Sets the monthly cap of WhatsApp messages (Owners and Admins; the core checks). */
 export async function setWhatsAppCap(cap: number) {
   return attempt(async () => {

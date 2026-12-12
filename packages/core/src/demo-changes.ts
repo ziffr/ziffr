@@ -320,6 +320,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "connector-actions:connectWhatsApp",
     "connector-actions:disconnectWhatsApp",
     "connector-actions:setWhatsAppCap",
+    "connector-actions:setWhatsAppHere",
     "connector-actions:setWhatsAppMarketingAllowed",
     "connector-actions:whatsappTemplatesSubmitAgain",
     "connector-actions:whatsappFormLinkStart",
