@@ -186,6 +186,9 @@ const OUTSIDE: readonly string[] = [
   "settings-actions:setAppearance",
   "try/n8n/actions:makeN8nKey",
   "workspace-import-actions:openImported",
+  // A Person Move file of the signed-in person: the demo has no account of its own, and the action refuses there itself.
+  "person-move-actions:previewPersonMoveAction",
+  "person-move-actions:importPersonMoveAction",
 ];
 
 /** What is refused, by why. */
@@ -193,9 +196,6 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // A person, key, address, file or fetch outside the demo: a profile, a Feed or Access Key, a View Link, a Calendar
   // Link, a Pack, a View Design, a Theme file, feedback filed on GitHub.
   "reaches-outside": [
-    // Reading a Person Move into a person's own account: a file from outside, and the demo has no account of its own.
-    "person-move-actions:previewPersonMoveAction",
-    "person-move-actions:importPersonMoveAction",
     // Ask again sends a message to a colleague; the demo asks nobody (spec 0080).
     "home-stuck-actions:askAgain",
     "settings/release-lists/actions:addMetric",
