@@ -12,6 +12,7 @@ import type { Actor } from "./actor";
 import { captureValue } from "./capture";
 import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
 import { takeCaptureTurn } from "./capture-limit";
+import { chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
 import { listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
@@ -22,9 +23,10 @@ import { slackIdentityOf } from "./slack-identity";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { quickAddOf } from "./workspace-settings";
+import { getMetrics } from "./workspace-data";
 
 /** What became of a message or press taken here. */
-export type SlackCaptureOutcome = "captured" | "asked" | "undone" | "limited" | "refused" | "expired" | "wrong_user" | "ignored";
+export type SlackCaptureOutcome = "captured" | "asked" | "undone" | "limited" | "hint" | "refused" | "expired" | "wrong_user" | "ignored";
 
 /** The action ids of these buttons begin so; each button of a message needs an id of its own. */
 const ACTION = "ziffr_capture_";
@@ -54,6 +56,31 @@ async function say(bot: SlackBot, channel: string, user: string, reply: CaptureR
 
 const plainly = (text: string): CaptureReply => ({ text, buttons: [] });
 
+/** The people this Slack user stands for in the Workspaces that use this Slack team, one for each Workspace they are
+ * linked in now (slackSenderOf proves each again). Only where the bot serves several Workspaces; else empty. */
+async function sendersAmong(bot: SlackBot, user: string): Promise<Actor[]> {
+  const ids = bot.workspaceIds ?? [bot.workspaceId];
+  if (ids.length < 2) return [];
+  const found = await Promise.all(ids.filter((id) => id !== DEMO_WORKSPACE_ID).map((id) => slackSenderOf(id, bot.teamId, user)));
+  return ofOnePerson(found.filter((a): a is Actor => a !== null));
+}
+
+/** Where a value sent without being asked goes (spec 0112, section e): the one Workspace the Slack user is linked in, or
+ * where they are linked in several the one they chose with /workspace and may still use. Never guessed: with none chosen
+ * (`several`) nothing is recorded and the person is told how to choose. `name` is set only where a choice decided it, so
+ * the answers can say where the value went. Null where no Workspace that takes values unasked fits. */
+async function unaskedWorkspace(bot: SlackBot, user: string): Promise<{ ws: string; name: string | null } | "several" | null> {
+  const ws = await senderWorkspaceOf(bot, user);
+  if (ws) return { ws, name: null };
+  const among = await sendersAmong(bot, user);
+  if (among.length < 2) return null;
+  const on = await Promise.all(among.map((a) => quickAddOf(a.workspaceId)));
+  const open = among.filter((_, i) => on[i]);
+  if (open.length < 2) return null;
+  const chosen = await chosenChatWorkspace(open[0], { app: "slack", teamKey: bot.teamId, within: open.map((a) => a.workspaceId) });
+  return chosen ? { ws: chosen.id, name: chosen.name } : "several";
+}
+
 /** A person's own message in the direct message, outside a thread. Null where this Slack user may send nothing so
  * (not matched to anyone here now, the demo, or Quick add off), so the app answers as to any other message. */
 export async function takeUnaskedSlack(
@@ -61,24 +88,31 @@ export async function takeUnaskedSlack(
 ): Promise<SlackCaptureOutcome | null> {
   const { user, channel, text, quiet } = input;
   if (bot.workspaceId === DEMO_WORKSPACE_ID) return null;
-  const ws = await senderWorkspaceOf(bot, user);
-  if (!ws) return null;
+  const where = await unaskedWorkspace(bot, user);
+  if (!where) return null;
+  if (where === "several") {
+    // Nothing is written; the refusal names no Workspace.
+    if (!(await quiet())) await say(bot, channel, user, plainly(chooseWorkspaceHint("Reply in the thread of a request.")));
+    return "hint";
+  }
+  const ws = where.ws;
   bot = { ...bot, workspaceId: ws };
   const actor = await slackSenderOf(ws, bot.teamId, user);
   if (!actor || !(await quickAddOf(actor.workspaceId))) return null;
+  const said = (reply: CaptureReply): CaptureReply => (where.name ? { ...reply, text: inWorkspace(where.name, reply.text) } : reply);
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
   if (!(await takeCaptureTurn(actor, "slack"))) {
-    if (!(await quiet())) await say(bot, channel, user, plainly(CAPTURE_LIMITED));
+    if (!(await quiet())) await say(bot, channel, user, said(plainly(CAPTURE_LIMITED)));
     return "limited";
   }
   try {
     const { parts } = await captureValue(actor, { message: text, source: "slack", sender: `slack:${user}` }, effects);
-    for (const reply of await captureReplies(actor, text, parts)) await say(bot, channel, user, reply);
+    for (const reply of await captureReplies(actor, text, parts)) await say(bot, channel, user, said(reply));
     return captureWent(parts) ? "captured" : "asked";
   } catch (error) {
     console.error("Slack capture:", error);
-    await say(bot, channel, user, plainly(CAPTURE_FAILED));
+    await say(bot, channel, user, said(plainly(CAPTURE_FAILED)));
     return "refused";
   }
 }
@@ -103,7 +137,15 @@ export async function pressedSlackCapture(
   // Only in a direct message, whose ids begin with D: never answered into a channel or group.
   const press = channel.startsWith("D") ? readCapturePress(data) : null;
   if (!press || bot.workspaceId === DEMO_WORKSPACE_ID) return "ignored";
-  const ws = await senderWorkspaceOf(bot, user);
+  let ws = await senderWorkspaceOf(bot, user);
+  if (!ws) {
+    // Linked in several Workspaces: the button names a Metric or a Kept Message, which belongs to one of them. Only
+    // that one answers; a press that fits none is refused as from the wrong user.
+    for (const a of await sendersAmong(bot, user)) {
+      const mine = press.kind === "undo" ? (await getMetrics(a.workspaceId)).some((m) => m.id === press.metricId) : (await listKeptMessages(a)).some((k) => k.id === press.keptId);
+      if (mine) { ws = a.workspaceId; break; }
+    }
+  }
   if (!ws) return "wrong_user";
   bot = { ...bot, workspaceId: ws };
   const actor: Actor | null = await slackSenderOf(ws, bot.teamId, user);

@@ -15,6 +15,7 @@ import { slackEscape } from "../connectors/slack";
 import type { ConnectorId } from "../connectors/index";
 import type { Period } from "../types";
 import { workspaceToday } from "../workspace-clock";
+import { DEMO_WORKSPACE_ID } from "../team";
 
 /** Stands in a Combined Prompt's stored words for the link to its form, so the Outbox never holds the link. */
 const LINK_PLACE = "[the one page for your numbers]";
@@ -116,6 +117,13 @@ async function workspaceLabel(ws: string): Promise<string> {
   return String(data?.name ?? "").replace(/\s+/g, " ").split(LINK_PLACE).join("").trim().slice(0, 80);
 }
 
+/** Whether the person belongs to more than one Workspace (the demo aside): then a Combined Prompt names its Workspace in
+ * its first line, so a reply is never taken for another one's. Read from memberships only; fails to "named" when unreadable. */
+async function hasSeveralWorkspaces(personId: string): Promise<boolean> {
+  const { data, error } = await db().from("memberships").select("workspace_id").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).limit(2);
+  return error ? true : (data?.length ?? 0) > 1;
+}
+
 /** The figures a Combined Prompt lists, as they stand now, in the order they were collected in. */
 async function figuresOf(ws: string, deliveryId: number, recipientId: string): Promise<{ hello: string; figures: CombinedFigure[] }> {
   const { data: rows } = await db().from("delivery_prompts").select("prompt_id, metric_id, token_id, position, answer_source, reply_here, still_missing, due_date").eq("workspace_id", ws).eq("delivery_id", deliveryId).order("ord");
@@ -157,8 +165,8 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
 }
 
 /** The words of these numbered lines, by this way, before any escaping. */
-function wordsOf(via: ConnectorId, hello: string, lines: (CombinedLine & { position: number })[], today: string, workspace: string): { subject: string; body: string } {
-  const words = combinedWords({ via, firstName: hello, lines, link: LINK_PLACE, today, workspace });
+function wordsOf(via: ConnectorId, hello: string, lines: (CombinedLine & { position: number })[], today: string, workspace: string, named = false): { subject: string; body: string } {
+  const words = combinedWords({ via, firstName: hello, lines, link: LINK_PLACE, today, workspace, named });
   // A Metric's name must not pass for the link an email's button is read from (mail-links.ts).
   const site = (process.env.ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
   return { subject: words.subject, body: appendedLink(words.body, [site]) ? unlinked(words.body) : words.body };
@@ -205,7 +213,7 @@ export async function storeCombinedWords(ws: string, deliveryId: number, fix = f
     const { error } = await db().from("deliveries").update({ figures_numbered: Math.max(...list.map((f) => f.position), ...figures.map((f) => f.position ?? 0)) }).eq("id", deliveryId).eq("workspace_id", ws).is("figures_numbered", null);
     if (error) throw new Error("A message's numbers could not be recorded.");
   }
-  const plain = wordsOf(of.via, hello, list.map((f) => ({ ...f.line, position: f.position })), await workspaceToday(ws), await workspaceLabel(ws));
+  const plain = wordsOf(of.via, hello, list.map((f) => ({ ...f.line, position: f.position })), await workspaceToday(ws), await workspaceLabel(ws), await hasSeveralWorkspaces(of.recipientId));
   const words = { subject: plain.subject, body: of.via === "slack" ? slackEscape(plain.body) : plain.body };
   const { error } = await db().from("deliveries").update(await sealedPatch("deliveries", ws, deliveryId, words)).eq("id", deliveryId).eq("workspace_id", ws);
   if (error) throw new Error("A message's words could not be kept.");
@@ -235,6 +243,6 @@ export async function combinedAsItStands(ws: string, deliveryId: number, source:
   const text = wordsOf(of.via, hello, sent.map((f) => ({
     ...f.line, position: f.position,
     closed: !f.allowed ? { words: "No longer asked", named: false } : f.answered ? { words: `Answered on ${source(f.answeredOn)}`, named: true } : undefined,
-  })), await workspaceToday(ws), await workspaceLabel(ws)).body;
+  })), await workspaceToday(ws), await workspaceLabel(ws), await hasSeveralWorkspaces(of.recipientId)).body;
   return { text, allAnswered: figures.every((f) => f.answered), answeredOn: sent.filter((f) => f.answered).map((f) => f.answeredOn) };
 }
