@@ -29,9 +29,10 @@ export function roundedForShow(v: number, decimals: number): number {
 }
 
 /** Only the fund's Owner is told why, and only that: the group changed since the view was first read. */
-const CHANGED_WORDS = "The group has changed since this view was first shown. Publish it again.";
-/** The fewest companies for which a middle and a middle half are shown. */
+const CHANGED_WORDS = "The group has changed since this view was first shown. The result is paused.";
+/** The fewest companies for which a rounded middle is shown, and for which the middle half is. The protection is the rounding and not knowing whose value it is, not these numbers; they only keep the shown figures few for small groups. */
 const MIDDLE_FROM = 7;
+const HALF_FROM = 10;
 const unavailable = (why?: string): AnonymousStanding => ({ ok: false, message: why ?? NOT_AVAILABLE_WORDS });
 
 /** The reduced result of one live view for the person asking: a member of the company (not a Guest, a key or a link), or the fund's Owner.
@@ -63,14 +64,13 @@ export async function readAnonymousStanding(actor: Actor, viewId: unknown): Prom
     shown = await freezeShown(view, { period: read.period, set, own: read.own, band: bandOf(read.own, edges, read.measure.polarity), count: standing.counted, ...edges });
   }
   if (shown === null || shown.set !== set) return unavailable(view.audience === "fund" ? CHANGED_WORDS : undefined);
-  // Below 7 companies a middle would be one company's own number (or the mean of two): only the band is shown.
-  const figures = shown.count >= MIDDLE_FROM;
+  // Few figures for small groups: under 7 companies only the band, from 7 the rounded middle, from 10 the middle half too. (An odd group's middle is one company's exact value before rounding: the rounding and not knowing whose it is protect it.)
   return {
     ok: true,
     companies: countBand(shown.count),
     period: shown.period,
-    middle: figures ? shown.middle : null,
-    middleHalf: figures ? { low: shown.q1, high: shown.q3 } : null,
+    middle: shown.count >= MIDDLE_FROM ? shown.middle : null,
+    middleHalf: shown.count >= HALF_FROM ? { low: shown.q1, high: shown.q3 } : null,
     own: view.audience === "company" ? read.own : null,
     // The band is the one kept at the first read; once the company's value has moved it is left out, never worked out again against the hidden edges.
     band: view.audience === "company" && read.own === shown.own ? (shown.band as Band) : null,

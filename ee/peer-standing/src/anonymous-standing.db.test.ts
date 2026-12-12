@@ -41,7 +41,7 @@ const asMember = async (c: Company): Promise<Actor> => { const personId = await 
 
 describe("the reduced result for the company", () => {
   for (const n of [5, 6, 12]) {
-    it(`with ${n} companies shows the count as a range, a rounded middle and middle half (from 7 companies), its own value and a band, and nothing of any other company`, async () => {
+    it(`with ${n} companies shows the count as a range, a rounded middle (from 7) and middle half (from 10), its own value and a band, and nothing of any other company`, async () => {
       const s = await published(n);
       const r = await readAnonymousStanding(s.company.actor, s.viewId);
       expect(r).toMatchObject({ ok: true, companies: n < 10 ? "5 to 9" : "10 to 19", own: VALUES[0], metric: "Revenue 0", period: PERIOD });
@@ -49,7 +49,8 @@ describe("the reduced result for the company", () => {
       expect(["top quarter", "upper middle", "lower middle", "bottom quarter"]).toContain(r.band);
       const sorted = [...VALUES.slice(0, n)].sort((a, b) => a - b);
       const mid = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
-      if (n < 7) expect(r).toMatchObject({ middle: null, middleHalf: null });
+      expect(r.middleHalf === null).toBe(n < 10);
+      if (n < 7) expect(r.middle).toBeNull();
       else expect(r.middle).toBe(roundedForShow(mid, 0));
       const out = JSON.stringify(r);
       // No other company's value, name, id or Workspace, no minimum, maximum, rank or list.
@@ -93,7 +94,7 @@ describe("counted afresh at every read, and kept from the first", () => {
     await setOfferAnonymousStanding(s.companies[6].actor, s.companies[6].offer, false);
     expect(await readAnonymousStanding(s.company.actor, s.viewId)).toEqual(NOT_AVAILABLE);
     const owner = await readAnonymousStanding(s.owner, s.viewId);
-    expect(owner).toEqual({ ok: false, message: "The group has changed since this view was first shown. Publish it again." });
+    expect(owner).toEqual({ ok: false, message: "The group has changed since this view was first shown. The result is paused." });
   });
 
   it("answers Not available the moment a company's switch goes off below the minimum, though the stored list still has every peer", async () => {
@@ -186,8 +187,9 @@ describe("differencing and probing", () => {
     const s = await published(7, 7, 5);
     const before = await readAnonymousStanding(s.company.actor, s.viewId);
     expect(before).toMatchObject({ ok: true, companies: "5 to 9" });
-    if (!before.ok || before.middle === null || before.middleHalf === null) throw new Error("not shown");
-    for (const v of [before.middle, before.middleHalf.low, before.middleHalf.high]) { expect(v).toBe(roundedForShow(v, 0)); expect(VALUES.slice(0, 7)).not.toContain(v); }
+    if (!before.ok || before.middle === null) throw new Error("not shown");
+    expect(before.middleHalf).toBeNull();
+    for (const v of [before.middle]) { expect(v).toBe(roundedForShow(v, 0)); expect(VALUES.slice(0, 7)).not.toContain(v); }
     // One company leaves: the shown result is not recomputed without it. Back again: the same as before.
     const leaver = s.companies[6];
     await setOfferAnonymousStanding(leaver.actor, leaver.offer, false);
