@@ -21,7 +21,7 @@ const index: HelpIndex = {
       { id: "", heading: "The Metrics screens", text: "Metrics are the numbers you keep." },
       { id: "the-metrics-list", heading: "The Metrics list", text: "Each row has a Quick look button." },
     ] },
-    { slug: "packs", title: "Packs", part: null, sections: [{ id: "install-a-pack", heading: "Install a Pack", text: "Browse the marketplace and install." }] },
+    { slug: "starter-kits", title: "Packs", part: null, sections: [{ id: "install-a-pack", heading: "Install a Pack", text: "Browse the marketplace and install." }] },
   ],
 };
 vi.mock("@/lib/help-index.generated.json", () => ({ default: index }));
@@ -32,8 +32,8 @@ import { HelpButton, useOpenHelp } from "./help-panel";
 
 // The guide route's answers, by chapter.
 const pages: Record<string, { title: string; html: string }> = {
-  metrics: { title: "The Metrics screens", html: '<h2 id="the-metrics-list">The Metrics list</h2><p>Rows. See <a href="/guide/packs#install-a-pack">packs</a>, <a href="#the-metrics-list">here</a>, <a href="/guide/nope">gone</a>, <a href="/connectors/going-out" data-app>go</a> and <a href="https://example.com" target="_blank" rel="noopener noreferrer">out</a>.</p>' },
-  packs: { title: "Packs", html: '<h2 id="install-a-pack">Install a Pack</h2><p>Packs page text.</p>' },
+  metrics: { title: "The Metrics screens", html: '<h2 id="the-metrics-list">The Metrics list</h2><p>Rows. See <a href="/guide/starter-kits#install-a-pack">packs</a>, <a href="#the-metrics-list">here</a>, <a href="/guide/nope">gone</a>, <a href="/connectors/going-out" data-app>go</a> and <a href="https://example.com" target="_blank" rel="noopener noreferrer">out</a>.</p>' },
+  "starter-kits": { title: "Packs", html: '<h2 id="install-a-pack">Install a Pack</h2><p>Packs page text.</p>' },
 };
 const fetchMock = vi.fn(async (url: string) => {
   const hit = pages[decodeURIComponent(url.split("/").pop()!)];
@@ -91,11 +91,11 @@ describe("Help panel", () => {
     const input = dialog()!.querySelector<HTMLInputElement>("input")!;
     await act(async () => type(input, "marketplace")); await tick();
     await act(async () => inPanel("Install a Pack").click()); await tick();
-    expect(fetchMock).toHaveBeenCalledWith("/api/guide/packs");
+    expect(fetchMock).toHaveBeenCalledWith("/api/guide/starter-kits");
     expect(dialog()!.textContent).toContain("Packs page text.");
     expect(dialog()!.querySelector("input")).toBeNull();
     expect(scrolled).toHaveBeenCalledWith("install-a-pack");
-    expect(dialog()!.querySelector<HTMLAnchorElement>("a[href='/guide/packs#install-a-pack']")!.target).toBe("_blank");
+    expect(dialog()!.querySelector<HTMLAnchorElement>("a[href='/guide/starter-kits#install-a-pack']")!.target).toBe("_blank");
     await act(async () => inPanel("Back").click()); await tick();
     expect(dialog()!.querySelector<HTMLInputElement>("input")!.value).toBe("marketplace");
     expect(dialog()!.querySelector("ul[aria-label='Search results']")).not.toBeNull();

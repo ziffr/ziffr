@@ -1,19 +1,19 @@
-# Turn a PowerPoint into a Pack
+# Turn a PowerPoint into a Starter Kit
 
 You have a report or meeting deck in PowerPoint (or as a PDF) and want its numbers in Ziffr. Give the file and the prompt below to Claude, ChatGPT or another assistant that reads attachments. It proposes what to build, waits for your yes, and writes two things:
 
-1. One [Pack](packs.md) file with the Metrics, a dashboard, a deck that [Ziffr makes](packs.md#decks-ziffr-makes-ziffrdeck-template4), a Workflow Template (when numbers are due, and any reminders or Approval) with the roles that are asked, and a Theme with your report's colours.
-2. Apart from the Pack, a table of the past values the report contains, to paste into Ziffr.
+1. One [Starter Kit](packs.md) file with the Metrics, a dashboard, a deck that [Ziffr makes](packs.md#decks-ziffr-makes-ziffrdeck-template4), a Workflow Template (when numbers are due, and any reminders or Approval) with the roles that are asked, and a Theme with your report's colours.
+2. Apart from the Starter Kit, a table of the past values the report contains, to paste into Ziffr.
 
 What you get is built new in Ziffr, not a copy of your slides:
 
 - **Layout does not come along.** Ziffr lays out slides and Widgets itself. Pictures, drawings, free text boxes, background images and long text are lost.
-- **Fonts are the closest of Ziffr's own.** A Pack carries no font files.
-- **The logo is left out.** A Pack can hold one, but an assistant cannot be relied on to copy a picture into the file, and the file may be shared. [Add your logo](#add-the-file-to-ziffr) to the Theme in Ziffr.
+- **Fonts are the closest of Ziffr's own.** A Starter Kit carries no font files.
+- **The logo is left out.** A Starter Kit can hold one, but an assistant cannot be relied on to copy a picture into the file, and the file may be shared. [Add your logo](#add-the-file-to-ziffr) to the Theme in Ziffr.
 
 **Before you attach the file:** the assistant's provider receives everything in it. Use an assistant your company allows for this, and remove what it should not see.
 
-**The table of past values holds your real figures.** The Pack file holds none. Keep the table apart from the Pack and share it with nobody who may not see those numbers.
+**The table of past values holds your real figures.** The Starter Kit file holds none. Keep the table apart from the Starter Kit and share it with nobody who may not see those numbers.
 
 ## How to use it
 
@@ -149,12 +149,12 @@ A SHORT EXAMPLE OF "positions" AND "contents"
 
 ## Add the file to Ziffr
 
-Only an Owner of a Workspace can add this Pack, because it holds a Theme. An Admin can add it after you delete `"themes"` from `contents` and the `"theme"` line of each deck. Members and Guests cannot add Packs, and the demo takes no files.
+Only an Owner of a Workspace can add this Starter Kit, because it holds a Theme. An Admin can add it after you delete `"themes"` from `contents` and the `"theme"` line of each deck. Members and Guests cannot add Starter Kits, and the demo takes no files.
 
 1. Open **Packs** in the sidebar's **Workspace** group, then **Find a Pack**. (A new account may start in a short introduction with no sidebar: choose **Finish later**.) At the top right of the page, choose **Import from file** (at most 1 MiB).
 2. Ziffr checks the whole file. If something is wrong it lists every problem with its line and installs nothing.
 3. Look at the Preview, tick **I add a file the Marketplace did not check.** and, if Ziffr lists words aimed at assistants, read them and tick that too.
-4. Choose **Use this pack**. The [guided set-up](../user-guide/19-packs.md#use-this-pack) asks who has each role and makes the Metrics, the first dashboard, the deck and the Workflow. **Ready to start?** shows who is asked and when. Read it: its button can send the first request at once. To paste past values yourself, choose **I do**; you can change who submits later.
+4. Choose **Use this Pack**. The [guided set-up](../user-guide/19-starter-kits.md#use-this-starter-kit) asks who has each role and makes the Metrics, the first dashboard, the deck and the Workflow. **Ready to start?** shows who is asked and when. Read it: its button can send the first request at once. To paste past values yourself, choose **I do**; you can change who submits later.
 
 The deck uses the Theme, and so does the dashboard the set-up makes. A dashboard you already had keeps its look: choose the Theme in its theme picker if you want it there. For your logo, open **Themes**, edit the Theme and choose **Add logo**.
 
@@ -164,10 +164,10 @@ Choose **Paste values** on the Metrics list, paste the table, choose **Read the 
 
 Compare a few numbers with your report: an assistant can misread a table or a chart.
 
-Then enter or send new values. The Pack file states the license `CC-BY-4.0`: whoever you give it to may reuse it and names you. Change `author` to your name first if you share it.
+Then enter or send new values. The Starter Kit file states the license `CC-BY-4.0`: whoever you give it to may reuse it and names you. Change `author` to your name first if you share it.
 
-The full steps are in the user guide under [Installing from a file](../user-guide/19-packs.md#installing-from-a-file).
+The full steps are in the user guide under [Installing from a file](../user-guide/19-starter-kits.md#installing-from-a-file).
 
 ## Set the targets
 
-The Pack file carries no targets, so set the ones the assistant listed. Open a Metric, choose **Edit** and fill in **Target from** where higher is better, or **Target to** where lower is better, then save.
+The Starter Kit file carries no targets, so set the ones the assistant listed. Open a Metric, choose **Edit** and fill in **Target from** where higher is better, or **Target to** where lower is better, then save.
