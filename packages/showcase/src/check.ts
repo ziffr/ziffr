@@ -555,10 +555,28 @@ function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknow
   return { calcAllowedTo, calculatedIn, periodOfIn };
 }
 
-/** The mistake of an allowed range whose lowest end is above the highest (spec 0107); the size and the type are the schema's. */
+/** The mistakes of an allowed range (spec 0107): the lowest above the highest, and a number the file itself states for the Metric that lies outside it.
+ * Covers the plain numbers the file states: `values`, the `value` of a point, `level`, `from` and `to`. A shape's own swing (noise, season) is generated
+ * and not checked here; the import counts what it lets through as values outside the range. The size and the type are the schema's. */
 function rangeProblem(m: Record<string, unknown>): [string, Omit<Mistake, "path">][] | undefined {
-  return typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax
-    ? [[".allowedMin", { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." }]] : undefined;
+  const lo = typeof m.allowedMin === "number" ? m.allowedMin : undefined, hi = typeof m.allowedMax === "number" ? m.allowedMax : undefined;
+  if (lo !== undefined && hi !== undefined && lo > hi) return [[".allowedMin", { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." }]];
+  if (lo === undefined && hi === undefined) return undefined;
+  const out: [string, Omit<Mistake, "path">][] = [];
+  const name = s80(str(m.name) ?? str(m.id) ?? "this Metric");
+  const stated: [string, unknown][] = [
+    ...(Array.isArray(m.values) ? m.values.map((v, i): [string, unknown] => [`.values[${i}]`, v]) : []),
+    ...(Array.isArray(m.points) ? m.points.map((p, i): [string, unknown] => [`.points[${i}].value`, (p as { value?: unknown } | null)?.value]) : []),
+    [".level", m.level], [".from", m.from], [".to", m.to],
+  ];
+  for (const [path, v] of stated) {
+    if (typeof v !== "number" || !Number.isFinite(v)) continue;
+    if ((lo !== undefined && v < lo) || (hi !== undefined && v > hi)) {
+      out.push([path, { message: `“${name}” states the value ${v}, which is outside its allowed range (${lo !== undefined && hi !== undefined ? `${lo} to ${hi}` : lo !== undefined ? `at least ${lo}` : `at most ${hi}`}).`, fix: "Change the value, or widen the allowed range." }]);
+      if (out.length >= 5) break;
+    }
+  }
+  return out.length ? out : undefined;
 }
 
 /** The ids of the Metrics that are calculated from offered numbers. */

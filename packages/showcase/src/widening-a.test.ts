@@ -78,4 +78,17 @@ describe("the allowed range of a Metric (spec 0107)", () => {
       expect(checkShowcase(file({ values: [1], allowedMax: bad })).ok, String(bad)).toBe(false);
     }
   });
+  it("refuses a value the file states outside its own range, naming the Metric and the value", () => {
+    const msg = (f: unknown) => checkShowcase(f).mistakes.map((x) => x.message).join("\n");
+    expect(msg(file({ values: [50, 150], allowedMax: 100 }))).toMatch(/states the value 150.*at most 100/);
+    expect(paths(file({ values: [50, 150], allowedMax: 100 }))).toContain("workspaces[0].metrics[0].values[1]");
+    expect(paths(file({ values: [-1, 5], allowedMin: 0 }))).toContain("workspaces[0].metrics[0].values[0]");
+    expect(paths(file({ periods: 6, level: 150, allowedMax: 100 }))).toContain("workspaces[0].metrics[0].level");
+    expect(paths(file({ periods: 6, from: 10, to: 150, allowedMin: 0, allowedMax: 100 }))).toContain("workspaces[0].metrics[0].to");
+    expect(paths(file({ values: [1, 2], points: [{ at: 1, value: 500 }], allowedMax: 100 }))).toContain("workspaces[0].metrics[0].points[0].value");
+  });
+  it("leaves files alone whose values sit inside the range, on the edge, or that state no range", () => {
+    expect(checkShowcase(file({ values: [0, 100], allowedMin: 0, allowedMax: 100 })).mistakes).toEqual([]);
+    expect(checkShowcase(file({ values: [500, -3] })).mistakes).toEqual([]);
+  });
 });
