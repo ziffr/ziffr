@@ -54,7 +54,7 @@ import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
 import { assertWorkspaceRoom, organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
-import { installationIsHosted, organisationActor } from "./organisations";
+import { deleteOrganisationIfEmpty, installationIsHosted, organisationActor } from "./organisations";
 import { assertMayStart } from "./trials";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
@@ -305,7 +305,7 @@ export async function sweepUploads(): Promise<void> {
 /** Ends imports of any person whose process stopped (no sign of life for STALE_SECONDS), undoes what they made and
  * removes their upload; and tries again to undo a failed import whose half-made Workspace is still there (its key could
  * not be destroyed then). */
-async function endStaleImports(): Promise<void> {
+export async function endStaleImports(): Promise<void> {
   const stale = async (states: string[], seconds: number) => {
     const before = new Date(Date.now() - seconds * 1000).toISOString();
     const { data } = await db().from("workspace_imports").select("id, workspace_id, temp_path").in("status", states).lt("updated_at", before);
@@ -318,9 +318,40 @@ async function endStaleImports(): Promise<void> {
     }
   };
   await stale(ACTIVE, STALE_SECONDS);
+  await endStaleOrganisationImports();
   // Only those whose Workspace is still marked importing (inner join), oldest first, so finished ones never crowd them out.
   const { data: left } = await db().from("workspace_imports").select("workspace_id, workspaces!inner(importing_at)").eq("status", "failed").not("workspaces.importing_at", "is", null).order("started_at").limit(20);
   for (const j of left ?? []) await undoWorkspace(j.workspace_id as string).catch((e) => console.error("A failed import could not be undone:", (e as Error)?.name));
+}
+
+/**
+ * Undoes an Organisation import whose process died (#2879). Such an import writes ONE group row (`held_group`, status `done`) and
+ * keeps its `updated_at` fresh while it works; its Workspace jobs end `done` with the Workspace still hidden, which no other
+ * sweep sees. A group whose heartbeat is older than STALE_SECONDS is dead: every Workspace of its jobs still marked importing is
+ * undone (an opened Workspace is never touched: `undoWorkspace` refuses it), then the Organisation if this import made it and it
+ * holds no Workspace, then the row goes. The row is "claimed" by moving its heartbeat, not by clearing it, so a failure here is
+ * tried again by the next sweep and two sweeps do not both work on it. A live import (fresh heartbeat) and a finished one (row
+ * deleted at the end) are never matched.
+ */
+async function endStaleOrganisationImports(): Promise<void> {
+  const before = new Date(Date.now() - STALE_SECONDS * 1000).toISOString();
+  const { data } = await db().from("workspace_imports").select("id, organisation_id, made_organisation").eq("held_group", true).lt("updated_at", before).order("updated_at").limit(20);
+  for (const g of data ?? []) {
+    try {
+      const { data: claimed } = await db().from("workspace_imports").update({ updated_at: new Date().toISOString() }).eq("id", g.id).eq("held_group", true).lt("updated_at", before).select("id");
+      if (!claimed?.length) continue;
+      const { data: jobs, error } = await db().from("workspace_imports").select("id, workspace_id, temp_path").eq("import_group", g.id);
+      if (error) throw new Error("The jobs could not be read.");
+      for (const j of jobs ?? []) {
+        await removeUpload(j.temp_path);
+        if (j.workspace_id) await undoWorkspace(j.workspace_id as string);
+      }
+      if (g.made_organisation && g.organisation_id) await deleteOrganisationIfEmpty(g.organisation_id as string);
+      await db().from("workspace_imports").delete().eq("id", g.id).eq("held_group", true);
+    } catch (e) {
+      console.error("A stopped Organisation import could not be undone:", (e as Error)?.name);
+    }
+  }
 }
 
 /** Deletes a Workspace that is being imported, with its key and the person rows made for it. Only one marked importing. */

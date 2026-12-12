@@ -22,7 +22,7 @@ import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
 import { assertMayOwnDefault } from "./workspace-limits";
-import { createOrganisation, installationIsHosted } from "./organisations";
+import { createFirstOrganisation, deleteOrganisationIfEmpty, installationIsHosted } from "./organisations";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { makeOffer } from "./offers";
 import { getMetrics } from "./workspace-data";
@@ -30,7 +30,7 @@ import { cloudEnabled } from "./cloud-api";
 import { resolveFeature, withoutCloud } from "./feature-access";
 import { organisationOfNewWorkspace, resolveWorkspaceAllowance } from "./workspace-allowance";
 import { readVerifiedWorkspaceExport } from "./workspace-export-file";
-import { beginImport, claimUpload, importLimits, importOffered, importStatus, ImportProblem, previewWorkspaceImport, undoWorkspace } from "./workspace-import";
+import { beginImport, claimUpload, endStaleImports, importLimits, importOffered, importStatus, ImportProblem, previewWorkspaceImport, STALE_SECONDS, undoWorkspace } from "./workspace-import";
 import { confirmationOf, type ImportReport } from "./workspace-import-report";
 import { ArchiveProblem, readOrganisationArchive, type ReadArchive } from "./organisation-archive";
 
@@ -120,6 +120,8 @@ async function checkArchive(personId: string, read: ReadArchive): Promise<{ repo
   const { manifest, files } = read;
   const hosted = await installationIsHosted();
   const organisation = hosted ? "new" : "installation";
+  // First of all, so a retry after a crash finds the Organisation and hidden Workspaces the dead import left already gone.
+  await endStaleImports();
   // A new Organisation is only for a person who has none to join: one who administers an Organisation here keeps new Workspaces in it,
   // as when they start one themselves, so an import never goes round the Workspace and trial allowances with a second Organisation.
   if (hosted && (await organisationOfNewWorkspace(personId))) throw new ImportProblem("You already administer an Organisation on this Ziffr, and its Workspaces stay in it: an Organisation import would make a second one. Nothing was imported.");
@@ -203,12 +205,6 @@ export async function previewOrganisationImport(person: { personId: string; viaK
 /** What an Organisation import made: the Organisation (null where the Installation has one), the Workspaces by label, and the Offers made and not made. */
 export type OrganisationImportResult = { organisationId: string | null; workspaces: { label: string; workspaceId: string }[]; offersMade: number; offersNotMade: UnmadeOffer[] };
 
-/** Deletes an Organisation this import made, with its Admin rows. Only ever called for one made a moment ago, with its Workspaces already undone. */
-async function undoOrganisation(id: string): Promise<void> {
-  await db().from("organisation_admins").delete().eq("organisation_id", id);
-  await db().from("organisations").delete().eq("id", id);
-}
-
 /**
  * The confirm step: imports the archive at `archivePath` as the person, if `confirmation` is the digest of the report the dry run gives
  * for this very archive now. Makes the Organisation (where the Installation has more than one; the person is its Admin), each
@@ -232,10 +228,24 @@ export async function importOrganisation(person: { personId: string; viaKey?: tr
 async function makeAll(personId: string, read: ReadArchive, report: OrganisationImportReport, reports: ImportReport[]): Promise<OrganisationImportResult> {
   const made: { label: string; workspaceId: string }[] = [];
   let organisationId: string | null = null;
+  // ONE row for the whole import with a heartbeat (see `endStaleOrganisationImports`): written before anything is made, so a process
+  // that dies at any point leaves a row the stale sweep undoes. The Organisation's id is chosen here and noted first.
+  const group = randomUUID();
+  const madeOrganisation = report.organisation === "new" ? randomUUID() : null;
+  const beat = () => db().from("workspace_imports").update({ updated_at: new Date().toISOString() }).eq("id", group).eq("held_group", true);
+  let heart: ReturnType<typeof setInterval> | null = null;
   try {
-    if (report.organisation === "new") organisationId = (await createOrganisation({ personId }, report.organisationName)).id;
+    await db().from("workspace_imports").insert({ id: group, created_by: personId, status: "done", step: "Organisation import", held_group: true, organisation_id: madeOrganisation, made_organisation: madeOrganisation !== null }).throwOnError();
+    heart = setInterval(() => { void beat().then(() => undefined, () => undefined); }, Math.max(1000, (STALE_SECONDS * 1000) / 4));
+    if (madeOrganisation) {
+      // Re-checked in the statement that creates it, under a per-person lock: two confirms at once make one Organisation.
+      const org = await createFirstOrganisation({ personId }, report.organisationName, madeOrganisation);
+      if (!org) throw new ImportProblem("You already administer an Organisation on this Ziffr, and its Workspaces stay in it: an Organisation import would make a second one.");
+      organisationId = org.id;
+    }
     for (const [i, f] of read.files.entries()) {
       const job = await claimUpload(personId);
+      await db().from("workspace_imports").update({ import_group: group }).eq("id", job).eq("created_by", personId).throwOnError();
       const copy = await copyForImport(f.path);
       let begun: Awaited<ReturnType<typeof beginImport>>;
       try {
@@ -251,15 +261,22 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
     }
     const { made: offersMade, notMade } = await makeOffers(personId, report, made);
     // Opened together, last: until now no Workspace of this import was visible to anyone.
-    const { error } = await db().from("workspaces").update({ importing_at: null }).in("id", made.map((m) => m.workspaceId));
-    if (error) throw new Error("The Workspaces could not be opened for use.");
+    const { data: opened, error } = await db().from("workspaces").update({ importing_at: null }).in("id", made.map((m) => m.workspaceId)).not("importing_at", "is", null).select("id");
+    if (error || opened?.length !== made.length) throw new Error("The Workspaces could not be opened for use.");
     return { organisationId, workspaces: made, offersMade, offersNotMade: [...report.offers.cannot, ...notMade] };
   } catch (e) {
+    if (heart) clearInterval(heart);
+    heart = null;
     for (const m of made.reverse()) await undoWorkspace(m.workspaceId).catch((u) => console.error("An Organisation import could not undo a Workspace:", (u as Error)?.name));
-    if (organisationId) await undoOrganisation(organisationId).catch((u) => console.error("An Organisation import could not undo its Organisation:", (u as Error)?.name));
+    // Only the Organisation this import made (the id it noted), and only while it holds no Workspace.
+    if (madeOrganisation) await deleteOrganisationIfEmpty(madeOrganisation).catch((u) => console.error("An Organisation import could not undo its Organisation:", (u as Error)?.name));
     const words = e instanceof ImportProblem || e instanceof ArchiveProblem || e instanceof Forbidden ? e.message : null;
     if (!words) console.error("An Organisation import stopped on something unexpected:", (e as Error)?.name);
     throw new Error(`${words ?? "The import stopped on something unexpected."} Nothing was kept: every Workspace and Organisation this import made was removed.`);
+  } finally {
+    if (heart) clearInterval(heart);
+    // Done or undone: the group row's work is over (the Workspace jobs keep their own rows).
+    await db().from("workspace_imports").delete().eq("id", group).eq("held_group", true);
   }
 }
 

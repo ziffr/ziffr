@@ -12,6 +12,8 @@ import { db } from "./db";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { writeWorkspaceExportAll } from "./workspace-export-file";
 import { importOrganisation, previewOrganisationImport } from "./organisation-import";
+import { createFirstOrganisation } from "./organisations";
+import { endStaleImports } from "./workspace-import";
 import { archiveOf } from "./test/organisation-archive";
 import { workspace } from "./test/db-fixtures";
 
@@ -46,11 +48,11 @@ const wsFile = (name: string, email: string, offerTo?: string): WorkspaceExportR
   ...(offerTo ? [{ kind: "offer", direction: "made", metric: "m1", name: `${name} orders`, workspace: offerTo, state: "live", madeAt: "2026-11-01T10:00:00Z" } as WorkspaceExportRecord] : []),
   { kind: "value", metric: "m1", period: "2026-04-01", value: 14 },
 ];
-async function archive(email: string, orgName: string, offer = true) {
+async function archive(email: string, orgName: string, offer = true, offerTo = "South") {
   const gz = async (rs: WorkspaceExportRecord[]) => Buffer.from(await writeWorkspaceExportAll(rs));
   const p = join(tmpdir(), `ziffr-orgtest-${randomUUID()}.tar`);
   await writeFile(p, archiveOf([
-    { name: "01-north.jsonl.gz", bytes: await gz(wsFile("North", email, offer ? "South" : undefined)) },
+    { name: "01-north.jsonl.gz", bytes: await gz(wsFile("North", email, offer ? offerTo : undefined)) },
     { name: "02-south.jsonl.gz", bytes: await gz(wsFile("South", email)) },
   ], orgName, (m) => { (m.workspaces as { name: string }[]).forEach((w, i) => { w.name = ["North", "South"][i]; }); }));
   return p;
@@ -153,5 +155,108 @@ describe("an Organisation import", () => {
     await expect(previewOrganisationImport({ personId: person }, await archive(email, org))).rejects.toThrow(/already administer/);
     await expect(importOrganisation({ personId: person }, await archive(email, org), "0".repeat(64))).rejects.toThrow(/already administer/);
     expect({ w: await count("workspaces"), o: await count("organisations") }).toEqual(before);
+  });
+
+  it("two confirms at once make one Organisation: the other is refused plainly with everything it made undone", async () => {
+    const { person, email } = await importer();
+    const org = `Org ${randomUUID().slice(0, 8)}`;
+    track(org);
+    const report = await previewOrganisationImport({ personId: person }, await archive(email, org));
+    const [one, two] = await Promise.allSettled([
+      importOrganisation({ personId: person }, await archive(email, org), report.confirmation),
+      importOrganisation({ personId: person }, await archive(email, org), report.confirmation),
+    ]);
+    expect([one.status, two.status].sort()).toEqual(["fulfilled", "rejected"]);
+    const refused = (one.status === "rejected" ? one : two) as PromiseRejectedResult;
+    expect(String(refused.reason?.message)).toMatch(/Nothing was kept|already|running|one import/i);
+    expect(await orgsNamed(org)).toHaveLength(1);
+    const [made] = await orgsNamed(org);
+    expect(((await db().from("workspaces").select("id").eq("organisation_id", made.id)).data ?? []).length).toBe(2);
+    expect(((await db().from("workspace_imports").select("id").eq("created_by", person).eq("held_group", true)).data ?? []).length).toBe(0);
+  });
+
+  it("the create itself makes the Organisation only for a person who has none, however many ask at once", async () => {
+    const { person } = await importer();
+    const name = `Org ${randomUUID().slice(0, 8)}`;
+    track(name);
+    const made = await Promise.all([1, 2, 3, 4].map(() => createFirstOrganisation({ personId: person }, name, randomUUID())));
+    expect(made.filter((m) => m !== null)).toHaveLength(1);
+    expect(await orgsNamed(name)).toHaveLength(1);
+  });
+
+  describe("a crash midway (job rows left held, heartbeat stopped)", () => {
+    /** What a dead Organisation import leaves: its Organisation, the Admin row, hidden Workspaces with `done` jobs, a group row. */
+    async function crashed(person: string, opts: { heartbeatAgeSeconds: number; opened?: boolean }) {
+      const org = (await db().from("organisations").insert({ name: `Dead ${randomUUID().slice(0, 8)}` }).select("id").single().throwOnError()).data!.id as string;
+      await db().from("organisation_admins").insert({ organisation_id: org, person_id: person }).throwOnError();
+      const group = randomUUID();
+      const stamp = new Date(Date.now() - opts.heartbeatAgeSeconds * 1000).toISOString();
+      await db().from("workspace_imports").insert({ id: group, created_by: person, status: "done", step: "Organisation import", held_group: true, organisation_id: org, made_organisation: true, updated_at: stamp }).throwOnError();
+      const ws: string[] = [];
+      for (const n of ["Held A", "Held B"]) {
+        const w = await workspace(n, { organisation: org });
+        ws.push(w.id);
+        await db().from("workspaces").update({ importing_at: opts.opened ? null : new Date().toISOString() }).eq("id", w.id).throwOnError();
+        await db().from("workspace_imports").insert({ created_by: person, workspace_id: w.id, status: "done", import_group: group, updated_at: stamp }).throwOnError();
+      }
+      cleanups.push(async () => {
+        for (const id of ws) { forgetWorkspaceKey(id); await db().from("workspaces").delete().eq("id", id); }
+        await db().from("workspace_imports").delete().eq("created_by", person);
+        await db().from("organisation_admins").delete().eq("organisation_id", org);
+        await db().from("organisations").delete().eq("id", org);
+      });
+      return { org, ws, group };
+    }
+    const exists = async (table: string, id: string) => ((await db().from(table).select("id").eq("id", id)).data ?? []).length === 1;
+
+    it("the sweep undoes every hidden Workspace and the Organisation, and a retry then works", async () => {
+      const { person, email } = await importer();
+      const dead = await crashed(person, { heartbeatAgeSeconds: 600 });
+      const name = `Org ${randomUUID().slice(0, 8)}`;
+      track(name);
+      // The retry's dry run sweeps first: the dead Organisation no longer stops it.
+      const report = await previewOrganisationImport({ personId: person }, await archive(email, name));
+      for (const w of dead.ws) expect(await exists("workspaces", w)).toBe(false);
+      expect(await exists("organisations", dead.org)).toBe(false);
+      expect(await exists("workspace_imports", dead.group)).toBe(false);
+      const result = await importOrganisation({ personId: person }, await archive(email, name), report.confirmation);
+      expect(result.workspaces).toHaveLength(2);
+    });
+
+    it("never touches an import that is still alive", async () => {
+      const { person } = await importer();
+      const live = await crashed(person, { heartbeatAgeSeconds: 5 });
+      await endStaleImports();
+      for (const w of live.ws) expect(await exists("workspaces", w)).toBe(true);
+      expect(await exists("organisations", live.org)).toBe(true);
+      expect(await exists("workspace_imports", live.group)).toBe(true);
+    });
+
+    it("never touches Workspaces that were opened, nor the Organisation that holds them", async () => {
+      const { person } = await importer();
+      const done = await crashed(person, { heartbeatAgeSeconds: 600, opened: true });
+      await endStaleImports();
+      for (const w of done.ws) expect(await exists("workspaces", w)).toBe(true);
+      expect(await exists("organisations", done.org)).toBe(true);
+    });
+  });
+
+  it("an Offer to a name that matches an EXISTING Workspace is left out, and no existing Workspace starts to accept Offers", async () => {
+    const { person, email } = await importer();
+    const org = `Org ${randomUUID().slice(0, 8)}`;
+    track(org);
+    const home = (await db().from("memberships").select("workspace_id").eq("user_id", person)).data![0].workspace_id as string;
+    const before = (await db().from("workspaces").select("accepts_offers").eq("id", home).single()).data!.accepts_offers;
+    // The file's Offer goes to "Home", the name of a Workspace of this Installation that is not in the archive.
+    const report = await previewOrganisationImport({ personId: person }, await archive(email, org, true, "Home"));
+    expect(report.offers.toMake).toEqual([]);
+    expect(report.offers.cannot.map((o) => o.why)).toEqual(["Its other Workspace is not in the file."]);
+    const result = await importOrganisation({ personId: person }, await archive(email, org, true, "Home"), report.confirmation);
+    expect(result.offersMade).toBe(0);
+    expect((await db().from("workspaces").select("accepts_offers").eq("id", home).single()).data!.accepts_offers).toBe(before);
+    expect(((await db().from("offers").select("id").eq("target_workspace_id", home)).data ?? []).length).toBe(0);
+    const [made] = await orgsNamed(org);
+    const ws = (await db().from("workspaces").select("accepts_offers").eq("organisation_id", made.id)).data ?? [];
+    expect(ws.every((w) => w.accepts_offers === false)).toBe(true);
   });
 });
