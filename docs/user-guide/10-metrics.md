@@ -623,7 +623,7 @@ A Metric that a Total adds up cannot be deleted, and its period, unit, number fo
 
 ### Retention
 
-A **Retention** says how long the Metric keeps its values, and what then happens to older ones. The box shows what is in force ("none: values are kept for ever" until someone sets one). Nothing is ever condensed or deleted unless a person turns it on here.
+A **Retention** says how long the Metric keeps its values, and what then happens to older ones. The box shows what is in force ("none: values are kept" until someone sets one). Nothing is ever condensed or deleted unless a person turns it on here.
 
 The Metric Owner, Owners and Admins see the form. Choose **Keep values for** 2, 3, 5, 7 or 10 years (or **Other**, in months, at least 13 so that a comparison with last year always has its whole span), and **Then**:
 
