@@ -440,6 +440,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     // The demo keeps no record of what was sent, so there is nothing to undo there.
     "series-actions:undoRecordedValue",
     "series-actions:undoRecordedValues",
+    // Raw Records are closed to the demo (visitors change figures through observations), so there are no readings to fold there.
+    "metrics/[slug]/consolidate-actions:consolidateReadings",
     // Quick add is off in the demo: nothing is recorded or kept, and no choice is remembered (spec 0077).
     "send/actions:sendQuickValue",
     "send/actions:finishKept",

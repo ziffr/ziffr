@@ -467,6 +467,7 @@ const CASES: Record<string, Case> = {
   "series-actions:recordValue": { open: (i) => [i.ownMetric, { value: "42" }] },
   // The demo keeps no record of what was sent (value_recordings is closed to it), so it offers no Undo and refuses one.
   "series-actions:undoRecordedValue": { blocked: (i) => ["revenue", i.period, 1] },
+  "metrics/[slug]/consolidate-actions:consolidateReadings": { blocked: (i) => [1, i.period, "1:1"] },
   "series-actions:undoRecordedValues": { blocked: (i) => ["revenue", [{ period: i.period, recording: 1 }]] },
   "settings-actions:updateMyProfile": { blocked: () => [{ name: "Not Sara" }] },
   "settings-actions:setMyBusinessFunction": { blocked: () => ["sales"] },
