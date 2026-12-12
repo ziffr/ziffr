@@ -8,15 +8,43 @@ The footer "This shows what has gone together, not what caused what." is on the 
 
 ## How Ziffr judges your numbers
 
-Ziffr's statistics are opinionated: one setting for everybody, and it is careful. It prefers "can't tell" to a false alarm, and it pays for that with missed small or recent changes on a short history. Two measured examples (made-up series, seeded): the change point finds a step of 5 times the usual ups and downs in about 60 of 100 series at 24 periods (issue #2562), and Did it work claims a change on a Metric that did not change about 1 time in 20 (pull request #2564). The measured tables are the source for these numbers; when a Method improves, the numbers here and in the [Analyze chapter](../user-guide/13-analyze.md#how-ziffr-judges-your-numbers) move with them.
+Ziffr's statistics are opinionated: one setting for everybody, and it is careful. It prefers "can't tell" to a false alarm, and it pays for that with missed small or recent changes on a short history. Two measured examples (made-up series, seeded): the change point needs a step of 7 times the usual ups and downs to find it in 4 series of 5 at 24 periods, and 5 times at 36 (the table below), and Did it work claims a change on a Metric that did not change about 1 time in 20 (pull request #2564). The measured tables are the source for these numbers; when a Method improves, the numbers here and in the [Analyze chapter](../user-guide/13-analyze.md#how-ziffr-judges-your-numbers) move with them.
 
 What that means for a claim, in the order a person reads it:
 
-- **Result state.** "Yes, something changed" when the check cleared its bar; "Nothing stands out" when it did not and could see a clear step (one of about 3 times the usual ups and downs, seen in at least 4 series in 5) at this history length; "Too early to tell" when it did not and could not. The rule is computed by `judge` in `packages/core/src/takeaways/judging.ts`, one function for all Methods. The bars of each Method for "can see" and the cut points below are first values until the measured tables are committed (spec 0109, ticket 2).
-- **Sureness.** Three steps, "Quite sure", "Fairly sure", "Not very sure". For a claim, how many times past its bar the result is (from 1.15 times "fairly", from 1.5 times "quite"); for "Nothing stands out", how well the check could have seen a step that matters; "Too early to tell" is always the lowest step; a result with a caution is never the top step. It says whether to believe the thing is there, never why.
+- **Result state.** "Yes, something changed" when the check cleared its bar; "Nothing stands out" when it did not and could see a clear step (one of 5 times the usual ups and downs, seen in at least 4 series in 5: from 36 periods for the change point) at this history length; "Too early to tell" when it did not and could not. The rule is computed by `judge` in `packages/core/src/takeaways/judging.ts`, one function for all Methods. The bar for "can see" and the cut points below are set in [How small a step Ziffr can see](#how-small-a-step-ziffr-can-see).
+- **Sureness.** Three steps, "Quite sure", "Fairly sure", "Not very sure". For a claim, how many times past its bar the result is (change point from 1.25 times its bar "fairly", from 1.6 times "quite"; a link from 1.19 and 1.47 times; a gap from 1.19 and 1.46 times with many periods, more with few; the table below says why); for "Nothing stands out", how well the check could have seen a step that matters; "Too early to tell" is always the lowest step; a result with a caution is never the top step. It says whether to believe the thing is there, never why.
 - **What would help.** What the check can see with the person's own periods, and where a number can be worked out, how many further periods would let a result of this size clear its bar. Capped: above 24 further periods, or when the result is too small to ever clear, the line says so and gives no number.
 
 The texts hold no statistics words (a test checks every Takeaway text and the plain-words parts of the guides), and say "looks like", "points to" or "can't tell from these numbers" for anything short of a clear yes. A reader's version of all this is in [Reading a Takeaway](reading-a-takeaway.md).
+
+## How small a step Ziffr can see
+
+Spec 0109, ticket 2 (issue #2598). Three things are fixed here, each by a seeded simulation of the Method itself (`packages/core/src/test/reference/detectability-simulation.ts`): the bar for "can see", the cut points of "how sure", and the functions behind "what would help". "Seen" always means in at least 4 series of 5.
+
+**The change point: one table.** Made-up series with independent ups and downs of 1 and a step in the middle, 500 series for each number of periods and each step (steps from 1 to 12 in halves, seed 1000 plus the number of periods). The smallest step found in 4 series of 5, in times the usual ups and downs, kept so that it never rises with more periods (`takeaways/detectability-table.ts`):
+
+| Periods | 8 | 10 | 12 | 16 | 20 | 24 | 30 | 36 | 48 | 60 | 72 | 96 | 120 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Smallest step seen | 8 | 8 | 8 | 7.5 | 7.5 | 7 | 5.5 | 5 | 4 | 3 | 3 | 2.5 | 2 |
+
+The change point is slow on a short history because it tries every date and pays for it in its bar. A history of 24 months therefore reads "Too early to tell" for the change point, and the line says how many months more would help.
+
+**Did it work: a closed form.** A gap passes the bar t(97.5 %) · s · √(1/m + 1/n + reach² ÷ Sxx) with `n` periods behind the trend, `m` since the date, reach = (n + m) ÷ 2 and Sxx = n(n² − 1) ÷ 12. The gap seen 4 times in 5 is that bar plus the point t(80 %) of Student's t curve (n − 2 degrees of freedom) times the same width: `gapSeenStep` in units of the usual ups and downs. The ratio of the seen gap to the bar is 1 + t(80 %) ÷ t(97.5 %): 1.31 at 3 degrees of freedom, 1.40 at 10, up to 1.4294 for many (the normal curve's, the careful side where it is not known).
+
+**A link (correlation, rank, partial, lagged, a driver): a closed form.** Fisher's z, atanh|r| · √(n − 3), passes the bar 1.96 for one look (higher for the best of several); a link is seen 4 times in 5 where it is the bar plus 0.84 (`linkSeenR`: |r| 0.5 from 29 pairs, 0.7 from 14). Never under 0.2, the weakest link that has a word.
+
+**The "clear step" bar.** A clear step is **5 times the usual ups and downs** for a change over time (the issue's first thought was about 3; at 3 the change point sees it only from about 60 periods, so nearly every monthly history would read "Too early", and "Nothing stands out" would almost never show). A clear link is |r| 0.7. "Nothing stands out" is "Quite sure" where the check sees a step of 3 (60 periods for the change point) or a link of |r| 0.5.
+
+**Cut points of "how sure" for a result that was found.** Set where a series with nothing in it is found less often: "Fairly sure" where that is at most 2 in 100, "Quite sure" at most 4 in 1000. For the change point this was measured on four kinds of series with nothing in them (flat with a gentle trend, a random walk, carry-over of 0.8 and of 0.5, at 12, 24, 36 and 48 periods, 2,000 series a cell): the worst false alarm was 6.8 % at the bar, 2.0 % at 1.20 times it, 1.5 % at 1.25, 0.5 % at 1.50 and 0.3 % at 1.55 to 1.60, so **1.25 times the bar is "Fairly sure" and 1.6 times is "Quite sure"**. For a link and a gap they are the normal and Student's t points that leave 1 % and 0.2 % in each tail, over the 97.5 % point (1.19 and 1.47 for the normal curve).
+
+**The usual range.** A range of the middle 80 % is "fairly" sure where it holds between 65 and 95 of every 100 further values in 4 histories of 5, and "quite" sure at 9 in 10, the worse of a normal and a skewed Metric: **21 values and 32 values** (0.802 and 0.906 in 10,000 histories each). Fewer than 21 values: "Too early".
+
+**A forecast.** Its own record, the range of 4 in 5 holding in `held` of `tested` periods, against a range that holds no better than a coin: "Quite sure" where a coin would do so well in at most 1 case in 20, "Fairly sure" at most 1 in 5 (`forecastRecordStep`). A what-if is as sure as its weakest row (the link's own sureness).
+
+**What would help.** `changePointMore`, `gapMore` and `linkMore` (`takeaways/detectability.ts`): the further periods after which the same result would be seen, never larger for more periods of the same statistics, 0 where it is enough, and above 24 further periods (or for a result that can never clear: a link under |r| 0.2, a change under 2 usual ups and downs) the line gives no number and says the change is too small to show. Where no function exists, the line says "More months will help." and no number.
+
+**Held to it.** A fast test checks the table, the closed forms and the false-alarm bands against small seeded runs (`detectability.test.ts`); the Methods nightly checks every night, with a new seed, that the suggested periods clear the bar in at least 4 of 5 runs (`nightly/detectability.nightly.ts`). To make the table again after a change to the change point's bar: `changePointTable(500, 1000)`.
 
 ## The picture above each answer
 

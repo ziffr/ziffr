@@ -247,3 +247,12 @@ Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** 
 9. **Form, guide and glossary words (M).** The Metric form fields and wording, the two-levels explanation, average of averages, the folding trade-off, the Feed page ("last call: unchanged / changed"), glossary entries and retirement of Submission Rule; chapters `04-connecting.md` and `10-metrics.md`. Needs: 2, 7.
 10. **Real Airtable run, volume run and speed budgets (M).** Sections 5, 6 and 7 (the Airtable runs, volume and budgets): the by-hand Airtable script (not in CI), the 30,000-value run with measured numbers written into the spec, the budget tests and the query-plan check. Needs: 8, 4.
 11. **Plan allowance (S).** The safeguard on raw records per Workspace, its message to Owners, and a measure of the real record size. Needs: 2.
+
+## Ticket 4: how the fold was built (#2675)
+
+- A summary is eight live Raw Records of the period (`summary_part`: first, last, min, max, count, sum, exact_hi, exact_lo) in the sealed `value` column. Sum stays the chain of rounded steps; Average is exact because the exact total is kept as two doubles (`exact_hi` and `exact_lo`), also after a fold and a later value.
+- The write that crosses K (default 300; `raw_keep_newest` on the Workspace or a Metric) deletes the older values and the old summary and writes the new one, in the same transaction, under the same lock order.
+- Undo of a write that was folded is refused ("Propose a Correction instead"); a Correction needs no Raw Record edit.
+- At the Lock all Raw Records of the period go (`roll_up_locked_period`); a period never locked is folded `raw_roll_up_days` (default 35) after it ends by the nightly job `POST /api/jobs/raw-records` (02:50 UTC).
+- Known limit: after a Lock roll-up, an unlock followed by a new value counts the Average again from the stored figure (the baseline path).
+- Not measured yet: the 30,000-value volume run (rows stored per period are at most K + 8 by construction).

@@ -355,7 +355,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Packs can always be installed from a file. |
+| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file. |
 | `ZIFFR_MARKETPLACE_URL` | Marketplace address | `https://marketplace.ziffr.net` | Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network. |
 
 **Check against bots**

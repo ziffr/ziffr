@@ -73,9 +73,9 @@ A Theme may carry the colours it wears when the viewer's Appearance is dark, in 
 - With the colours you left out filled in, `ink`, `muted`, `accent`, `good` and `bad` must reach 4.5 to 1 on `surface`, `ink` and `muted` also on `canvas`, `ink` on `band`, and each data colour 3 to 1 on `surface`. A file that does not is refused, with the pair that fails.
 - A Theme whose `colors` are dark already may not have a `dark` block.
 
-Ziffr writes `ziffr.theme/3` only for a Theme that names a newer font or has designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file, so a Pack that holds one states `"ziffr": ">=0.23"` or later (Ziffr sets it when it writes the Pack).
+Ziffr writes `ziffr.theme/3` only for a Theme that names a newer font or has designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file, so a Starter Kit that holds one states `"ziffr": ">=0.23"` or later (Ziffr sets it when it writes the Starter Kit).
 
-A Theme file holds **no image of its own, no font file and no web address**; the one thing it may say about its logo is `"logo": "pack"` inside a Pack that has a logo, to use the Pack's. Fonts are the ones Ziffr ships, so a file can never load anything from anywhere. Set the logo and background image in Ziffr after importing a file on its own. A name or footer with a web address or markup is refused.
+A Theme file holds **no image of its own, no font file and no web address**; the one thing it may say about its logo is `"logo": "pack"` inside a Starter Kit that has a logo, to use the Starter Kit's. Fonts are the ones Ziffr ships, so a file can never load anything from anywhere. Set the logo and background image in Ziffr after importing a file on its own. A name or footer with a web address or markup is refused.
 
 ## Import and export
 
@@ -85,7 +85,7 @@ A Theme file holds **no image of its own, no font file and no web address**; the
 ## Sharing Themes
 
 - **One file.** Send the exported file. Whoever gets it imports it.
-- **As a Pack.** A Pack carries Themes next to Metrics, templates and View Designs. In **Packs**, **Export as Pack…** lets you pick Themes of your Workspace, and the logo of one of them as the Pack's logo; Themes that use it carry `"logo": "pack"`, any other logo stays out. A Deck Template in the Pack can name one of its Themes, which decks made from it start with. A Pack with Themes is installed by an Owner. See the [Packs guide](packs.md).
-- **On the Marketplace.** Publishing Packs on the Marketplace is not open to other people yet; a Pack that holds Themes will be published like any other. Until then, share the Pack file.
+- **As a Starter Kit.** A Starter Kit carries Themes next to Metrics, templates and View Designs. In **Packs**, **Export as Pack…** lets you pick Themes of your Workspace, and the logo of one of them as the Starter Kit's logo; Themes that use it carry `"logo": "pack"`, any other logo stays out. A Deck Template in the Starter Kit can name one of its Themes, which decks made from it start with. A Starter Kit with Themes is installed by an Owner. See the [Starter Kits guide](packs.md).
+- **On the Marketplace.** Publishing Starter Kits on the Marketplace is not open to other people yet; a Starter Kit that holds Themes will be published like any other. Until then, share the Starter Kit file.
 
-[Check a Pack](pack-creators.md#check-it-before-you-share-it) that holds your Theme before you share it; the checks are the ones Ziffr runs, Theme files included. A single Theme file is checked when you import it.
+[Check a Starter Kit](pack-creators.md#check-it-before-you-share-it) that holds your Theme before you share it; the checks are the ones Ziffr runs, Theme files included. A single Theme file is checked when you import it.

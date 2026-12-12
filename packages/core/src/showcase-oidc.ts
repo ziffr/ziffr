@@ -80,8 +80,9 @@ async function useOnce(trustId: string, c: GithubClaims, now: number): Promise<v
  * the one answer, for everything else; `deps` is for tests (a local key set, a clock). */
 export async function exchangeGithubToken(
   input: { token: unknown; partner?: unknown; showcase: unknown; audience: string; address: string | null | undefined },
-  deps: JwksDeps = {},
+  deps: JwksDeps & { countLive?: typeof liveKeys } = {},
 ): Promise<ShowcaseOidcKey> {
+  const countLive = deps.countLive ?? liveKeys;
   if (!(await showcaseOidcIsOn())) throw new ShowcaseOidcOff();
   const addressKey = typeof input.address === "string" && input.address ? showcaseAddressKey(input.address) : null;
   // No address, or too many wrong tries from it: refused before anything is looked at or fetched.
@@ -105,7 +106,7 @@ export async function exchangeGithubToken(
     if (!maker) throw why("maker");
     try { await showcaseGate({ personId: maker, partnerId: partner.id }, "builder"); } catch { throw why("maker"); }
     const nowIso = new Date(now).toISOString();
-    if ((await liveKeys(trust.id as string, nowIso)) >= MAX_LIVE_KEYS) throw why("too_many");
+    if ((await countLive(trust.id as string, nowIso)) >= MAX_LIVE_KEYS) throw why("too_many");
     await useOnce(trust.id as string, claims, now);
     const made = await storeNewKey({
       partner_id: partner.id, person_id: maker, name: auditWords(`ci ${claims.repository}`).slice(0, 80), kind: "ephemeral", trust_id: trust.id, scopes: ["showcase:build"], showcase_id: trust.showcase_id,
@@ -113,7 +114,15 @@ export async function exchangeGithubToken(
     }, nowIso);
     // The count above can be passed by parallel exchanges (each sees room): count again with the new key in, and take it back if over.
     // Fail closed: when several race, all the ones that see too many drop theirs, so the cap is never passed.
-    if ((await liveKeys(trust.id as string, nowIso)) > MAX_LIVE_KEYS) {
+    // If the count itself fails, the new key is taken back too (it was never returned, but it would hold a slot until it ends).
+    let over: boolean;
+    try {
+      over = (await countLive(trust.id as string, nowIso)) > MAX_LIVE_KEYS;
+    } catch (e) {
+      await db().from("showcase_keys").delete().eq("id", made.id);
+      throw e;
+    }
+    if (over) {
       await db().from("showcase_keys").delete().eq("id", made.id);
       throw why("too_many");
     }

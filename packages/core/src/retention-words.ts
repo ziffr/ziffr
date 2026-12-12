@@ -13,7 +13,7 @@ export const DELETE_WORD = "delete";
 
 /** A Retention in a sentence: "keep 25 months, then condense into months", "keep 3 years, then delete". */
 export function retentionWords(r: Retention | null): string {
-  if (!r) return "none: values are kept for ever";
+  if (!r) return "none: values are kept";
   const keep = r.keep_months % 12 === 0 ? `${r.keep_months / 12} ${r.keep_months === 12 ? "year" : "years"}` : `${r.keep_months} months`;
   return r.then === "delete" ? `keep ${keep}, then delete` : `keep ${keep}, then condense into ${r.into}s`;
 }

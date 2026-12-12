@@ -110,7 +110,7 @@ The server also offers ready-made requests as MCP prompts, called Starters in Zi
 
 A Starter needs no scope itself; the tools it leads to do.
 
-An assistant can also fetch a Starter's steps itself, with the tool `get_starter`, when the person did not pick it: for a vague or new request, or on a client that does not show prompts. It answers the same text as the prompt without an argument, from the same table in the server, and asks the assistant to take what the person already said and to ask only for what is missing. It takes one of the names below and nothing else, so no free text goes in, and it answers nothing from a workspace, a Pack or an Extension.
+An assistant can also fetch a Starter's steps itself, with the tool `get_starter`, when the person did not pick it: for a vague or new request, or on a client that does not show prompts. It answers the same text as the prompt without an argument, from the same table in the server, and asks the assistant to take what the person already said and to ask only for what is missing. It takes one of the names below and nothing else, so no free text goes in, and it answers nothing from a workspace, a Starter Kit or an Extension.
 
 | Prompt | Argument (optional) | Needs, to change anything | What the assistant is asked to do |
 | --- | --- | --- | --- |

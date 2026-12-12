@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 /** Capitalised words that are not Ziffr concepts: calendar, products and places named in the UI. */
-const OK_WORDS = new Set([/* "Manage apps", a menu of the Teams admin center */ "Manage", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "June", "July", "August", "September", "October", "November", "December", "Slack", "Telegram", "Google", "GitHub", "Supabase", "Stripe", "Claude", "Anthropic", "Notion", "Zapier", "Excel", "Sheets", "Postgres", "SQL", "JSON", "CSV", "HTML", "Markdown", "Docker", "Gmail", "Microsoft", "Apple", "Mail", "Email", "English", "German", "Ziffr", "Please", "Sorry"]);
+const OK_WORDS = new Set([/* "Manage apps", a menu of the Teams admin center */ "Manage", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "June", "July", "August", "September", "October", "November", "December", "Slack", "Telegram", "Google", "GitHub", "Supabase", "Stripe", "Claude", "Anthropic", "Notion", "Zapier", "Excel", "Sheets", "Postgres", "SQL", "JSON", "CSV", "HTML", "Markdown", "Docker", "Gmail", "Microsoft", "Apple", "Mail", "Email", "English", "German", "Ziffr", "Please", "Sorry", /* Starter Kit, the public word for a Pack (spec 0113) */ "Starter", "Kit", "Kits"]);
 
 /** Every word the glossary uses, in any case. */
 export function glossaryWords(text) {
