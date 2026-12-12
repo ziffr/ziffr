@@ -1,0 +1,453 @@
+{
+  "format": "ziffr.pack/5",
+  "id": "unpublished/home-energy",
+  "name": "Home energy",
+  "version": "0.1.0",
+  "summary": "Ten numbers about your home's energy: solar, grid, battery, car, and what you saved. Made for Home Assistant, which sends one total a day. Private to you.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.34",
+  "setUp": {
+    "line": "Your home's energy in one place. Home Assistant sends one total a day.",
+    "happens": [
+      "Home Assistant sends the day's totals once a day",
+      "Ziffr works out your self-consumption, autarky and savings",
+      "A dashboard shows the days side by side"
+    ],
+    "needs": [
+      "Home Assistant with energy sensors",
+      "A Feed Key from Ziffr, kept in Home Assistant's secrets",
+      "Room for 10 Metrics (the Free plan holds 10)"
+    ],
+    "next": [
+      {
+        "text": "Make a Feed and a Feed Key in Connectors, and add the Feed to each Metric under Who submits."
+      },
+      {
+        "text": "Copy the REST command and the daily automation from the Home Assistant guide into Home Assistant."
+      },
+      {
+        "text": "Change the sensor names to your own, and the price to what you pay for one kWh."
+      },
+      {
+        "text": "Run the automation once by hand and check that the first day shows up."
+      }
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "Your home's energy for each day: what your panels made, what you took from the grid and gave back, what the house and the car used, and what you saved. Home Assistant sends one total for each number once a day, never a live reading. Only you see the numbers, unless you share them."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "Home Assistant with sensors for the daily totals.",
+          "A Feed Key from Ziffr.",
+          "Room for 10 Metrics."
+        ]
+      }
+    ],
+    "firstSteps": [
+      {
+        "type": "list",
+        "items": [
+          "Make a Feed and a Feed Key under Connectors, Coming in.",
+          "Add the Feed to each of the seven Metrics that take values, under Who submits.",
+          "Follow the Home Assistant guide to add the REST command and the daily automation.",
+          "Skip a number you have no sensor for. The shares that need it stay empty."
+        ],
+        "numbered": true
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "What leaves my home?"
+      },
+      {
+        "type": "text",
+        "text": "Only one total a day for each number. Ziffr never reads your Home Assistant. Daily totals can still show when you are away, so share the dashboard with care."
+      }
+    ]
+  },
+  "contents": {
+    "metrics": [
+      {
+        "key": "pv-production",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "PV production",
+          "description": "Energy your solar panels made today.",
+          "calculationNote": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "kWh",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "grid-import",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Grid import",
+          "description": "Energy you took from the grid today.",
+          "calculationNote": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "kWh",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "grid-export",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Grid export",
+          "description": "Energy you gave to the grid today.",
+          "calculationNote": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "kWh",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "house-consumption",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "House consumption",
+          "description": "Energy your home used today.",
+          "calculationNote": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "kWh",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "battery-level",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "The battery's charge in percent at the end of the day, sent once a day."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Battery level",
+          "description": "How full your home battery was at the end of the day.",
+          "calculationNote": "The battery's charge in percent at the end of the day, sent once a day.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "%",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "ev-charging",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "EV charging",
+          "description": "Energy that went into your car today.",
+          "calculationNote": "The day's total in kWh, sent once a day. A new number for the same day replaces the old one.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "unit": "kWh",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "price-per-kwh",
+        "comesFrom": {
+          "by": "system",
+          "system": "Home Assistant",
+          "note": "Your price for one kWh, in euros. Change the number in the automation when your price changes."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Price per kWh",
+          "description": "What you pay for one kWh of grid power.",
+          "calculationNote": "Your price for one kWh, in euros. Change the number in the automation when your price changes.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 2,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "self-consumption",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Self-consumption share",
+          "description": "The share of your solar energy that you used yourself instead of giving to the grid.",
+          "calculationNote": "PV production minus Grid export, divided by PV production. It takes no values.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "none",
+          "polarity": "higher",
+          "unit": "%",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "formula": "({pv-production} - {grid-export}) / {pv-production} * 100"
+        }
+      },
+      {
+        "key": "autarky",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Autarky share",
+          "description": "The share of your home's energy that did not come from the grid.",
+          "calculationNote": "House consumption minus Grid import, divided by House consumption. It takes no values.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "none",
+          "polarity": "higher",
+          "unit": "%",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "formula": "({house-consumption} - {grid-import}) / {house-consumption} * 100"
+        }
+      },
+      {
+        "key": "money-saved",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Money saved",
+          "description": "What the energy you did not take from the grid is worth.",
+          "calculationNote": "House consumption minus Grid import, times Price per kWh. It takes no values.",
+          "category": "Home energy",
+          "period": "day",
+          "aggregation": "none",
+          "polarity": "higher",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 2,
+          "formula": "({house-consumption} - {grid-import}) * {price-per-kwh}"
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "overview",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "Home energy",
+          "description": "What your home made, took and used each day, and how much of it you covered yourself.",
+          "slots": [
+            {
+              "label": "PV production",
+              "suggests": "pv-production"
+            },
+            {
+              "label": "House consumption",
+              "suggests": "house-consumption"
+            },
+            {
+              "label": "Grid import",
+              "suggests": "grid-import"
+            },
+            {
+              "label": "Grid export",
+              "suggests": "grid-export"
+            },
+            {
+              "label": "Self-consumption share",
+              "suggests": "self-consumption"
+            },
+            {
+              "label": "Autarky share",
+              "suggests": "autarky"
+            },
+            {
+              "label": "Money saved",
+              "suggests": "money-saved"
+            },
+            {
+              "label": "Battery level",
+              "suggests": "battery-level"
+            },
+            {
+              "label": "EV charging",
+              "suggests": "ev-charging"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "number",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                4
+              ],
+              "x": 4,
+              "y": 0,
+              "w": 4,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                5
+              ],
+              "x": 8,
+              "y": 0,
+              "w": 4,
+              "h": 4
+            },
+            {
+              "view": "bars",
+              "slots": [
+                0,
+                1
+              ],
+              "x": 0,
+              "y": 4,
+              "w": 12,
+              "h": 7,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                2,
+                3
+              ],
+              "x": 0,
+              "y": 11,
+              "w": 12,
+              "h": 7,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                7
+              ],
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 30
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                8
+              ],
+              "x": 6,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

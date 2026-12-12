@@ -267,4 +267,4 @@ An event that does not count then gets the answer "Send 1 to 500 items." and sen
 
 ## More
 
-[Feeds](feeds.md) · [API reference](../reference/api.md) · [API guide](api.md) for a person's own Access Key, one value at a time · [Fill from a data warehouse](../user-guide/10-metrics.md#fill-from-a-data-warehouse) · [Paste values from a spreadsheet](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet), for history.
+[Home Assistant](home-assistant.md), a REST command and a daily automation · [Feeds](feeds.md) · [API reference](../reference/api.md) · [API guide](api.md) for a person's own Access Key, one value at a time · [Fill from a data warehouse](../user-guide/10-metrics.md#fill-from-a-data-warehouse) · [Paste values from a spreadsheet](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet), for history.
