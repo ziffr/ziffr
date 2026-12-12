@@ -56,6 +56,12 @@ async function trustOf(partnerSlug: string, showcase: string) {
   return t ? { partner: partner as { id: string; slug: string }, trust: t } : null;
 }
 
+/** How many keys made by the exchange are alive for a Trust. */
+async function liveKeys(trustId: string, nowIso: string): Promise<number> {
+  const { count } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("trust_id", trustId).is("revoked_at", null).gt("expires_at", nowIso);
+  return count ?? 0;
+}
+
 /** Marks the token and its run as used; refuses a second use of either. Also clears a few of the old rows. */
 async function useOnce(trustId: string, c: GithubClaims, now: number): Promise<void> {
   const { data: old } = await db().from("showcase_oidc_tokens").select("id").lt("keep_until", new Date(now).toISOString()).limit(50);
@@ -97,13 +103,18 @@ export async function exchangeGithubToken(
     if (!maker) throw why("maker");
     try { await showcaseGate({ personId: maker, partnerId: partner.id }, "builder"); } catch { throw why("maker"); }
     const nowIso = new Date(now).toISOString();
-    const { count } = await db().from("showcase_keys").select("id", { count: "exact", head: true }).eq("trust_id", trust.id).is("revoked_at", null).gt("expires_at", nowIso);
-    if ((count ?? 0) >= MAX_LIVE_KEYS) throw why("too_many");
+    if ((await liveKeys(trust.id as string, nowIso)) >= MAX_LIVE_KEYS) throw why("too_many");
     await useOnce(trust.id as string, claims, now);
     const made = await storeNewKey({
       partner_id: partner.id, person_id: maker, name: auditWords(`ci ${claims.repository}`).slice(0, 80), kind: "ephemeral", trust_id: trust.id, scopes: ["showcase:build"], showcase_id: trust.showcase_id,
       expires_at: new Date(now + SHOWCASE_OIDC_KEY_MINUTES * 60_000).toISOString(), created_by: null,
     }, nowIso);
+    // The count above can be passed by parallel exchanges (each sees room): count again with the new key in, and take it back if over.
+    // Fail closed: when several race, all the ones that see too many drop theirs, so the cap is never passed.
+    if ((await liveKeys(trust.id as string, nowIso)) > MAX_LIVE_KEYS) {
+      await db().from("showcase_keys").delete().eq("id", made.id);
+      throw why("too_many");
+    }
     await recordServiceEvent("Showcase CI exchange", "showcase.oidc_exchanged", `${partner.slug}/${input.showcase} ${claims.repository} ${claims.ref.replace("refs/heads/", "")} ${(claims.sha ?? "").slice(0, 7)} ${claims.actor ?? "?"} run ${claims.runId ?? "?"}`);
     return { key: made.secret, expiresAt: made.expiresAt, showcase: input.showcase };
   } catch (e) {

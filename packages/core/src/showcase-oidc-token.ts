@@ -74,6 +74,8 @@ export async function verifyGithubToken(token: unknown, opts: { audience: string
   try { signed = verify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), key, Buffer.from(parts[2], "base64url")); } catch { signed = false; }
   if (!signed) throw no("signature");
   const c = decodeObject(parts[1]);
+  // Only GitHub's issuer exists today. When a second issuer is added, the Trust's `issuer` (showcase_trusts.issuer) must be compared with
+  // this token's `iss` (and its key set chosen by it) before anything else is believed; a Trust of one issuer must never accept the other's token.
   if (c.iss !== GITHUB_OIDC_ISSUER) throw no("iss");
   if (c.aud !== opts.audience) throw no("aud");
   const nowS = Math.floor(opts.now / 1000);
