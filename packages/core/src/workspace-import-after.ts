@@ -75,7 +75,15 @@ export async function writeAlert(actor: Actor, r: Of<"alert">, metricId: number 
   try {
     const id = await createAlert(actor, { metricId, condition, delivery, includeUnapproved: r.includeUnapproved });
     // Always paused: an Alert is an outside effect, off until the Owner opens the Workspace and switches it on.
-    await updateAlert(actor, id, { paused: true });
+    // `create_alert` has no paused input (a migration would be needed), so the Alert is taken back when pausing fails:
+    // it is never left active. Nothing fires inside the import either, as the import runs before the Workspace is opened.
+    try {
+      await updateAlert(actor, id, { paused: true });
+    } catch (pauseError) {
+      const { error } = await db().from("alerts").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
+      if (error) throw new Error("An imported Alert could not be paused or taken back.");
+      throw pauseError instanceof Error && isRefusal(pauseError) ? pauseError : new Error("An imported Alert could not be paused, so it was left out.");
+    }
     tally.alerts++;
   } catch (e) {
     if (!isRefusal(e)) throw e;

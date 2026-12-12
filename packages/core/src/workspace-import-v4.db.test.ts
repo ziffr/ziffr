@@ -18,18 +18,17 @@ const made: string[] = [];
 afterEach(async () => {
   for (const id of made.splice(0)) {
     await db().from("observations").delete().eq("workspace_id", id);
-    const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", id);
     await db().from("workspaces").delete().eq("id", id);
-    if (contacts?.length) await db().from("profiles").delete().in("id", contacts.map((c) => c.person_id));
   }
   for (const c of cleanups.splice(0)) await c();
 });
 void workspaceCipher;
 
 const metricDoc = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" } as const;
-const file = (email: string, extra: WorkspaceExportRecord[] = []): WorkspaceExportRecord[] => [
+const file = (email: string, extra: WorkspaceExportRecord[] = [], ghost = false): WorkspaceExportRecord[] => [
   { kind: "header", format: "ziffr.workspace-export/4", ziffr: "0.50.0", exportedAt: "2026-12-01T10:00:00Z", workspace: { name: "Acme", timeZone: "Europe/Berlin", yearStart: 1 } } as WorkspaceExportRecord,
   { kind: "person", id: "me", name: "The importer", email, role: "admin", groups: [] },
+  ...(ghost ? [{ kind: "person", id: "ghost", name: "Ghost", email: "ghost@example.test", role: "member", groups: [] } as WorkspaceExportRecord] : []),
   { kind: "metric", id: "m1", key: "orders", metric: metricDoc },
   { kind: "value", metric: "m1", period: "2026-04-01", value: 14 },
   { kind: "value", metric: "m1", period: "2026-05-01", value: 21.25 },
@@ -116,29 +115,80 @@ describe("the confirmation", () => {
   });
 });
 
+/** Runs the check and returns what it said: a refusal is a thrown error. */
+const refusedAtCheck = async (person: string, rs: WorkspaceExportRecord[]): Promise<boolean> => {
+  try { await preview(person, rs); return false; } catch { return true; }
+};
+const withHeader = (rs: WorkspaceExportRecord[], format: string) => rs.map((r) => (r.kind === "header" ? ({ ...r, format } as WorkspaceExportRecord) : r));
+
 describe("a hostile file", () => {
-  it("drops foreign references, keeps no chat link, no limit and no Webhook, and never writes a field it does not know", async () => {
+  it("refuses a Contact with extra fields (a chat link, a plan, a Webhook)", async () => {
     const { person, email } = await importer();
-    const rs = file(email, [
-      { kind: "note", metric: "nope", period: "2026-04-01", text: "x", at: "2026-05-02T08:00:00Z" },
-      { kind: "lock", metric: "nope", period: "2026-04-01" },
-      { kind: "alert", metric: "m1", person: "ghost", condition: "below", level: "1", delivery: "slack", includeUnapproved: false, paused: false },
-      { kind: "contact", id: "c9", name: "Mallory", email: "m@example.test", submits: [], slack: "U123", plan: { contactsPerWorkspace: 99999 }, webhook: { url: "https://evil.test" } } as unknown as WorkspaceExportRecord,
-    ]);
-    let refused = false;
-    try {
-      const { confirmation } = await preview(person, rs);
-      const status = await run(person, rs, confirmation);
-      refused = status.status === "failed";
-      if (!refused) {
-        const ws = status.workspaceId!;
-        expect((await db().from("webhooks").select("id", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0).toBe(0);
-        expect((await db().from("alerts").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("paused_by_person", false)).count).toBe(0);
-      }
-    } catch {
-      refused = true;
+    const rs = file(email, [{ kind: "contact", id: "c9", name: "Mallory", email: "m@example.test", submits: [], slack: "U123", plan: { contactsPerWorkspace: 99999 }, webhook: { url: "https://evil.test" } } as unknown as WorkspaceExportRecord]);
+    expect(await refusedAtCheck(person, rs)).toBe(true);
+  });
+  it("refuses a note on an unknown Metric", async () => {
+    const { person, email } = await importer();
+    expect(await refusedAtCheck(person, file(email, [{ kind: "note", metric: "nope", period: "2026-04-01", text: "x", at: "2026-05-02T08:00:00Z" }]))).toBe(true);
+  });
+  it("refuses a Lock on an unknown Metric", async () => {
+    const { person, email } = await importer();
+    expect(await refusedAtCheck(person, file(email, [{ kind: "lock", metric: "nope", period: "2026-04-01" }]))).toBe(true);
+  });
+  it("leaves out an Alert of someone else, and counts it in the import's report", async () => {
+    const { person, email } = await importer();
+    const rs = file(email, [{ kind: "alert", metric: "m1", person: "ghost", condition: "below", level: "1", delivery: "slack", includeUnapproved: false, paused: false } as WorkspaceExportRecord], true);
+    const report = await preview(person, rs);
+    const status = await run(person, rs, report.confirmation);
+    expect(status.status).toBe("done");
+    expect(status.counts.alertsLeftOut).toBe(1);
+    // Only the importer's own Alert exists, and every imported Alert is paused.
+    const { data: alerts } = await db().from("alerts").select("person_id, paused_by_person").eq("workspace_id", status.workspaceId!);
+    expect(alerts).toHaveLength(1);
+    expect(alerts!.every((a) => a.paused_by_person === true)).toBe(true);
+  });
+  it("leaves every imported Alert paused", async () => {
+    const { person, email } = await importer();
+    const rs = file(email, [{ kind: "alert", metric: "m1", person: "me", condition: "at_or_above", level: "50", delivery: "usual", includeUnapproved: true, paused: false } as WorkspaceExportRecord]);
+    const status = await run(person, rs, (await preview(person, rs)).confirmation);
+    const { data: alerts } = await db().from("alerts").select("paused_by_person").eq("workspace_id", status.workspaceId!);
+    expect(alerts!.length).toBeGreaterThanOrEqual(2);
+    expect(alerts!.every((a) => a.paused_by_person === true)).toBe(true);
+  });
+  it("refuses a version 3 file that holds notes, Locks, Alerts or Contacts (a downgrade)", async () => {
+    const { person, email } = await importer();
+    for (const kind of ["note", "lock", "alert", "contact"]) {
+      const rs = withHeader(file(email).filter((r) => r.kind === "header" || r.kind === "person" || r.kind === "metric" || r.kind === "value" || r.kind === kind), "ziffr.workspace-export/3");
+      let refused = false;
+      try {
+        const { id, done } = await startWorkspaceImport(person, await path(rs), {});
+        await done;
+        const status = (await importStatus(person, id))!;
+        if (status.workspaceId) made.push(status.workspaceId);
+        refused = status.status === "failed";
+      } catch { refused = true; }
+      expect(refused, `version 3 with a ${kind}`).toBe(true);
     }
-    // Either the reader refuses unknown fields outright or the import ignores them; neither may write them.
-    expect(typeof refused).toBe("boolean");
+  });
+  it("queues nothing to be sent after an import: no Prompt, no delivery", async () => {
+    const { person, email } = await importer();
+    const rs = file(email);
+    const status = await run(person, rs, (await preview(person, rs)).confirmation);
+    expect(status.status).toBe("done");
+    for (const table of ["prompts", "deliveries", "webhooks"]) {
+      const { count } = await db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", status.workspaceId!);
+      expect(count ?? 0, table).toBe(0);
+    }
+  });
+  it("takes the Contacts' person rows with a Workspace whose import was undone", async () => {
+    const { person, email } = await importer();
+    const rs = file(email);
+    const status = await run(person, rs, (await preview(person, rs)).confirmation);
+    const ws = status.workspaceId!;
+    expect(((await db().from("profiles").select("id").eq("contact_workspace", ws)).data ?? []).length).toBe(1);
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", ws);
+    await db().from("workspace_imports").update({ status: "importing", updated_at: "2020-01-01T00:00:00Z" }).eq("workspace_id", ws);
+    await importStatus(person, status.id);
+    expect(((await db().from("profiles").select("id").eq("contact_workspace", ws)).data ?? []).length).toBe(0);
   });
 });

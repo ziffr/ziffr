@@ -323,6 +323,9 @@ async function undoWorkspace(workspaceId: string): Promise<void> {
   await destroyWorkspaceKeys(workspaceId);
   const { error } = await db().from("workspaces").delete().eq("id", workspaceId).not("importing_at", "is", null);
   if (error) throw new Error("The half-made Workspace could not be deleted.");
+  // The Contacts' person rows belong to no one else: take them once the Workspace is gone.
+  const { error: contactError } = await db().from("profiles").delete().eq("role", "Contact").eq("contact_workspace", workspaceId);
+  if (contactError) throw new Error("The half-made Workspace's Contacts could not be deleted.");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
