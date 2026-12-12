@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
       { source: "/settings/webhooks", destination: "/connectors/going-out/webhooks", permanent: true },
       { source: "/settings/release-lists", destination: "/connectors/going-out/release-lists", permanent: true },
       { source: "/activity", destination: "/changes", permanent: true },
+      // Spec 0113: Packs are called Starter Kits; old bookmarks, mails and chat links keep working, sub-pages and query included.
+      // Fixed targets only: nothing from the request picks the destination host.
+      { source: "/settings/packs", destination: "/settings/starter-kits", permanent: true },
+      { source: "/settings/packs/:path*", destination: "/settings/starter-kits/:path*", permanent: true },
+      { source: "/metrics/new/from-pack", destination: "/metrics/new/from-starter-kit", permanent: true },
       // View Designs and the Playground moved from Analyze into the Library in Workspace settings (#1030).
       { source: "/analyze/designs", destination: "/settings/library", permanent: true },
       { source: "/analyze/playground", destination: "/settings/library/playground", permanent: true },

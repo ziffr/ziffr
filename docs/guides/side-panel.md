@@ -72,7 +72,7 @@ Share, Who can see this and View Links open on top of one another with a **Back*
 | New dashboard, new deck | `new-dashboard-dialog.tsx`, `new-deck-dialog.tsx` |
 | Fill in past periods | `apps/web/src/app/metrics/[slug]/fill-past.tsx` |
 | Snapshot menu dialogs | `snapshot-menu.tsx` |
-| Starter Kits: marketplace, manage, export | `apps/web/src/app/settings/packs/` |
+| Starter Kits: marketplace, manage, export | `apps/web/src/app/settings/starter-kits/` |
 | Gallery, Workflow templates, Themes, deck editor, design view dialogs | `app/gallery/screen.tsx`, `app/workflows/templates.tsx`, `app/themes/screen.tsx`, `app/decks/[id]/editor.tsx`, `views/design-view.tsx` |
 | Assistant prompt | `apps/web/src/app/metrics/[slug]/assistant-prompt.tsx` |
 

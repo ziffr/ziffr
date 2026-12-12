@@ -33,7 +33,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   // Kept in the address, so that coming back to the page opens the same view.
   const show = (next: PacksView) => {
     setAsked(next);
-    window.history.replaceState(null, "", next === views[0] ? "/settings/packs" : `/settings/packs?view=${next}`);
+    window.history.replaceState(null, "", next === views[0] ? "/settings/starter-kits" : `/settings/starter-kits?view=${next}`);
   };
   const newer = (p: ShownPack) => (manages && included.find((i) => i.installed?.installId === p.id && i.update)?.update) || null;
   const offered = (p: ShownPack) => updates.filter((u) => u.installId === p.id).map((u) => u.version);

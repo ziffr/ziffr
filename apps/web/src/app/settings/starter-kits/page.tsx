@@ -58,7 +58,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined} trail={
       <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Starter Kits</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     }>
-      <DesktopOnly path="/settings/packs" />
+      <DesktopOnly path="/settings/starter-kits" />
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.
         installed={installed.map((p) => ({ ...p, installedBy: p.installedBy ? people[p.installedBy]?.name ?? null : null }))}

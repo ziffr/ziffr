@@ -5,7 +5,7 @@
 // with the button in Install's place. The drawing holds made-up numbers only, never the Workspace's.
 import { useMemo } from "react";
 import { ScreenHeading } from "@/app/first-steps/parts";
-import { PackPreviewView } from "@/app/settings/packs/preview-view";
+import { PackPreviewView } from "@/app/settings/starter-kits/preview-view";
 import { PHONE_ACTIONS, PHONE_BUTTON } from "@/app/setup/phone";
 import { DashboardTemplatePreview } from "@/components/preview";
 import { SlidesPreview } from "@/components/slide-preview";

@@ -36,7 +36,7 @@ const film = (video: string) => `https://www.youtube.com/watch?v=${video}`;
 /** The Tips in their fixed order. */
 export const TIPS: readonly Tip[] = [
   {
-    id: "pack", heading: "Start with a Starter Kit", button: "Find a Starter Kit", path: "/settings/packs",
+    id: "pack", heading: "Start with a Starter Kit", button: "Find a Starter Kit", path: "/settings/starter-kits",
     text: "A Starter Kit brings ready-made Metrics and dashboards for a job like yours. Add one, keep what fits and drop the rest.",
     film: film("q7w8147Agsc"),
     picture: picture("pack", "Use this Starter Kit is pressed on the Sales Starter Kit. Ziffr then says Sales is set up, with a dashboard and slides to open."),
@@ -78,7 +78,7 @@ export const TIPS: readonly Tip[] = [
     picture: picture("colleagues", "In Members and Groups, Invite is pressed. The invited colleague then shows in the list, with the invitation emailed."),
   },
   {
-    id: "report", heading: "Bring your report with you", button: "Import a Starter Kit", path: "/settings/packs",
+    id: "report", heading: "Bring your report with you", button: "Import a Starter Kit", path: "/settings/starter-kits",
     text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Starter Kit with your Metrics, a dashboard and slides. Check the result before you rely on it.",
     more: { url: "https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/", label: "Read the instructions" },
     film: film("p9R7xDtNkoo"),

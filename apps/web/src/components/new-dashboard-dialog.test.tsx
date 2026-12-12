@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast: { error() {} } }));
 vi.mock("@/app/canvas-actions", () => ({ createDashboardNamed: calls.empty }));
 vi.mock("@/app/dashboard-template-actions", () => ({ createFromDashboardTemplate: calls.template }));
 vi.mock("@/app/pack-actions", () => ({ offerDashboardPacks: calls.offer, drawMarketplacePacks: calls.draw }));
-vi.mock("@/app/settings/packs/marketplace-card", () => ({ PackCardPicture: () => null }));
+vi.mock("@/app/settings/starter-kits/marketplace-card", () => ({ PackCardPicture: () => null }));
 vi.mock("./preview", () => ({ DashboardTemplatePreview: () => null }));
 vi.mock("./template-browser", () => ({ WhenVisible: () => null }));
 import { marketplaceSetUpPath, packSetUpPath } from "@/app/use-pack/paths";
@@ -94,7 +94,7 @@ describe("the New dashboard window", () => {
     await show();
     await choose("pack");
     expect(text()).toContain("Pack 1");
-    expect(box().querySelector('a[href="/settings/packs"]')!.textContent).toContain("All Starter Kits");
+    expect(box().querySelector('a[href="/settings/starter-kits"]')!.textContent).toContain("All Starter Kits");
     expect(radios("template")).toHaveLength(0);
     expect(nameField()).toBeNull();
     expect(primary().textContent).toBe("Set it up");
@@ -147,7 +147,7 @@ describe("the New dashboard window", () => {
     await show();
     await choose("pack");
     expect(text()).toContain("The Marketplace cannot be reached just now. A template and Empty still work.");
-    expect(box().querySelector('a[href="/settings/packs"]')).not.toBeNull();
+    expect(box().querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
     await choose("template");
     expect(radios("template")).toHaveLength(1);
     await choose("pack");

@@ -36,7 +36,7 @@ export default async function LibraryPage() {
         <RecipesSection writes={writes} />
         <section aria-labelledby="library-more">
           <h2 id="library-more" className="mb-1 text-base font-medium">Themes and Starter Kits</h2>
-          <p className="text-sm text-muted-foreground">Colors and fonts are on the <Link href="/themes" className="underline underline-offset-2 hover:text-foreground">Themes</Link> page. Ready-made designs, recipes and templates come in <PhoneAwareLink plain href="/settings/packs" className="underline underline-offset-2 hover:text-foreground">Starter Kits</PhoneAwareLink>.</p>
+          <p className="text-sm text-muted-foreground">Colors and fonts are on the <Link href="/themes" className="underline underline-offset-2 hover:text-foreground">Themes</Link> page. Ready-made designs, recipes and templates come in <PhoneAwareLink plain href="/settings/starter-kits" className="underline underline-offset-2 hover:text-foreground">Starter Kits</PhoneAwareLink>.</p>
         </section>
       </div>
     </>

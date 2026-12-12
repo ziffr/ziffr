@@ -72,7 +72,7 @@ describe("the route table", () => {
   it("matches the longest prefix", () => {
     expect(chapterForPath("/")).toBe("getting-started");
     expect(chapterForPath("/metrics/revenue/2026-03")).toBe("metrics");
-    expect(chapterForPath("/settings/packs")).toBe("starter-kits");
+    expect(chapterForPath("/settings/starter-kits")).toBe("starter-kits");
     expect(chapterForPath("/settings/profile")).toBe("your-settings");
     expect(chapterForPath("/settings/keys")).toBe("workspace-settings");
     // The Setup Guide opens the chapter that describes it, the page and its steps alike (spec 0052).

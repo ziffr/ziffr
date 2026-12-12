@@ -16,8 +16,8 @@ export default async function NewPackPage() {
   // Names and ids of what this person may take, and nothing else of it.
   const options = await packDraftOptions(actor);
   return (
-    <ListPage title="Create a Starter Kit" sub="Pick what is in it. Only you see the draft." trail={<PacksTrail href="/settings/packs?view=mine" page="Create a Starter Kit" />}>
-      <DesktopOnly path="/settings/packs/new" />
+    <ListPage title="Create a Starter Kit" sub="Pick what is in it. Only you see the draft." trail={<PacksTrail href="/settings/starter-kits?view=mine" page="Create a Starter Kit" />}>
+      <DesktopOnly path="/settings/starter-kits/new" />
       <WhatsIn options={options} />
     </ListPage>
   );

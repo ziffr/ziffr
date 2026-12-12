@@ -193,7 +193,7 @@ describe("Help panel", () => {
   });
 
   it("offers the installed Packs' guides, first on the Packs screen, and shows one as text with Back", async () => {
-    path = "/settings/packs";
+    path = "/settings/starter-kits";
     packs = [{ installId: 7, name: "Sales forecast", version: "1.1.0" }];
     await act(async () => { root.render(<SlideOverProvider><HelpButton guide="/guide" /></SlideOverProvider>); });
     await act(async () => button().click()); await tick();

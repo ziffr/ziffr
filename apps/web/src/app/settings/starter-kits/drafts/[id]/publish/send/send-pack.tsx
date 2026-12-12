@@ -141,7 +141,7 @@ export function SendPack({ id }: { id: string }) {
     return (
       <div className="max-w-2xl space-y-3 text-sm">
         <p>This Ziffr is reached over plain http, so it cannot hand a Starter Kit to the Marketplace. Download the draft’s file from My Starter Kits and upload it on the Marketplace.</p>
-        <Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
+        <Link href="/settings/starter-kits" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
       </div>
     );
   }
