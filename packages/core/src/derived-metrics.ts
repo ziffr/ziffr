@@ -235,7 +235,7 @@ export async function resumeCalculatedMetric(actor: Actor, metricId: number): Pr
     if (old.error || !old.data) throw new Error("The calculation could not be resumed.");
     const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
     const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
-    const cas = await db().from("metrics").update({ offered_inputs: merged, calculation_stopped_at: null, calculation_stop_told_at: null, calculation_queued_at: new Date().toISOString() }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).not("calculation_stopped_at", "is", null).select("id");
+    const cas = await db().from("metrics").update({ offered_inputs: merged, calculation_stopped_at: null, calculation_stopped_why: null, calculation_stop_told_at: null, calculation_queued_at: new Date().toISOString() }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).not("calculation_stopped_at", "is", null).select("id");
     if (cas.error) throw new Error("The calculation could not be resumed.");
     saved = (cas.data ?? []).length > 0;
     if (!saved) {
