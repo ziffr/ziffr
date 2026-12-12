@@ -239,7 +239,38 @@ describe("a value sent to the Teams bot without being asked", () => {
     const { error } = await db().from("teams_links").insert({ ...link, workspace_id: t.w.id, person_id: t.ann.person, matched_by: "code", address_mark: null });
     expect(error).toBeNull();
     await send(s.chat, "Calories 900");
-    expect(last(s.chat).text).toContain("more than one workspace");
+    expect(last(s.chat).text).toContain("more than one Workspace");
     expect(await count(s.m.id) + await count(t.m.id)).toBe(0);
+  });
+
+  it("sends a value to the Workspace chosen with /workspace, for one person in two Workspaces", async () => {
+    const s = await setup();
+    const t = await setup(s.tenantId);
+    await db().from("workspaces").update({ name: "Alpha" }).eq("id", s.w.id);
+    await db().from("workspaces").update({ name: "Beta" }).eq("id", t.w.id);
+    // Ann of the first Workspace is a member of the second too, with the same account and chat linked there.
+    const { data: link } = await db().from("teams_links").select("*").eq("workspace_id", s.w.id).eq("person_id", s.ann.person).single();
+    await db().from("teams_links").delete().eq("workspace_id", t.w.id).eq("person_id", t.ann.person);
+    expect((await db().from("memberships").insert({ workspace_id: t.w.id, user_id: s.ann.person, role: "member", created_at: new Date(Date.now() + 60_000).toISOString() })).error).toBeNull();
+    expect((await db().from("teams_links").insert({ ...link, workspace_id: t.w.id, person_id: s.ann.person, matched_by: "code", address_mark: null })).error).toBeNull();
+    await t.w.token(t.m.id, s.ann.person);
+    await send(s.chat, "/workspace");
+    expect(last(s.chat).text).toBe("You are sending to Alpha.\nYour other Workspaces:\n2. Beta\nSend /workspace and a number or a name to switch, for example /workspace 2.");
+    // Nothing chosen and two possible: nothing recorded, and the refusal points to /workspace.
+    await send(s.chat, "Calories 900");
+    expect(last(s.chat).text).toContain("/workspace");
+    expect(await count(s.m.id) + await count(t.m.id)).toBe(0);
+    await send(s.chat, "workspace 2");
+    expect(last(s.chat).text).toBe("Now sending to Beta. Send a number to record it there.");
+    await send(s.chat, "Calories 900");
+    expect(await count(s.m.id)).toBe(0);
+    expect(await count(t.m.id)).toBe(1);
+    expect(last(s.chat).text).toMatch(/^Beta: /);
+    // One answer for a number or name that fits none of the person's Workspaces.
+    await send(s.chat, "/workspace 9");
+    const nine = last(s.chat).text;
+    await send(s.chat, "/workspace Gamma");
+    expect(last(s.chat).text).toBe(nine);
+    expect(nine).toBe("That is not one of your Workspaces here. Your Workspaces:\n1. Alpha\n2. Beta\nSend /workspace and a number or a name to switch.");
   });
 });

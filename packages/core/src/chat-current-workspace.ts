@@ -7,24 +7,26 @@
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { wayOpen } from "./practice";
+import { isShowcaseWorkspace, practiceFor, wayOpen } from "./practice";
 
-/** The chat apps that have a Current Workspace so far (Teams and WhatsApp follow in later tickets). */
-export type ChatApp = "slack" | "telegram";
+/** The chat apps that have a Current Workspace so far (WhatsApp follows in a later ticket). */
+export type ChatApp = "slack" | "telegram" | "teams";
 
 /** A Workspace as `/workspace` may name it: its id and name, nothing else. */
 export type ChatWorkspace = { id: string; name: string };
 
 const TEAM_KEY = /^[A-Z0-9]{3,24}$/;
-const isApp = (v: unknown): v is ChatApp => v === "slack" || v === "telegram";
+const isApp = (v: unknown): v is ChatApp => v === "slack" || v === "telegram" || v === "teams";
 
-/** Where a chat account is: the app, and for Slack its team (Telegram has none, so no team key). */
-export type ChatPlace = { app: ChatApp; teamKey?: string };
+/** Where a chat account is: the app, and for Slack its team (Telegram and Teams have none, so no team key). `within`
+ * narrows the list to Workspaces the caller has already proven this account for (Teams requires it; Telegram's account
+ * is linked per Workspace, so only those can take a value from the chat); it can only remove Workspaces, never add. */
+export type ChatPlace = { app: ChatApp; teamKey?: string; within?: readonly string[] };
 
 /** The app and team key as stored, or null when either is not what it should be (untrusted input from a chat message). */
 function placeOf(place: ChatPlace): { app: ChatApp; teamKey: string } | null {
   if (!isApp(place.app)) return null;
-  if (place.app === "telegram") return place.teamKey ? null : { app: "telegram", teamKey: "" };
+  if (place.app === "telegram" || place.app === "teams") return place.teamKey ? null : { app: place.app, teamKey: "" };
   return typeof place.teamKey === "string" && TEAM_KEY.test(place.teamKey) ? { app: "slack", teamKey: place.teamKey } : null;
 }
 
@@ -36,6 +38,8 @@ function placeOf(place: ChatPlace): { app: ChatApp; teamKey: string } | null {
 export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<ChatWorkspace[]> {
   const at = placeOf(place);
   if (!at || actor.key) return [];
+  // Teams has no list without the proof of which Workspaces this chat is linked in.
+  if (at.app === "teams" && !place.within) return [];
   let organisationId: string | null = null;
   if (at.app === "slack") {
     // The Organisation that holds this Slack team now: no row, or a revoked one, means nobody may use it.
@@ -52,7 +56,9 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   for (const m of data ?? []) {
     const w = m.workspaces as unknown as { id: string; name: string } | null;
     // A Practice or Showcase Workspace is reached only where its way is open (practice.ts).
-    if (w && (await wayOpen(w.id, at.app))) out.push({ id: w.id, name: w.name });
+    if (!w || (place.within && !place.within.includes(w.id))) continue;
+    // Teams has no switch of its own in practice.ts; its Practice Workspaces send nothing, so they are left out.
+    if (at.app === "teams" ? (await practiceFor(w.id)) === null && !(await isShowcaseWorkspace(w.id)) : await wayOpen(w.id, at.app)) out.push({ id: w.id, name: w.name });
   }
   return out;
 }
