@@ -2,7 +2,8 @@
 // each case (small group, tie, a peer without a value, a far-off peer, all alike, a refusal), the footer, no forbidden word, no id.
 import { describe, expect, it } from "vitest";
 import { peerStandingOf, type PeerInput } from "./standing";
-import { ordinal, STANDING_WORDS, standingTakeaway } from "./takeaway";
+import { ordinal } from "@ziffr/core/takeaways/standing-words";
+import { STANDING_WORDS, standingTakeaway } from "./takeaway";
 import type { ChartUnit } from "@ziffr/core/result-chart";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 
