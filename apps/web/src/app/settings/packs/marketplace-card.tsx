@@ -120,7 +120,7 @@ function CardPicture({ drawing, viewer, numberStyle, tile }: { drawing: PackCard
 
 /** The picture on a Pack's card, drawn with Sample Data: its room while the drawing is on its way (`undefined`),
  * nothing for a Pack without one or a drawing that cannot be drawn. */
-export function PackCardPicture({ name, drawing, viewer, numberStyle, tile }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; /** Only one Metric's tile (`cardTiles`), for the cards of Find a Pack. */ tile?: number }) {
+export function PackCardPicture({ name, drawing, viewer, numberStyle, tile }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; /** Only one Metric's tile (`cardTiles`), for the cards of Find a Starter Kit. */ tile?: number }) {
   return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} /></PlainWhenBroken>;
 }
 

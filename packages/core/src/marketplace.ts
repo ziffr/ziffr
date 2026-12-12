@@ -94,7 +94,7 @@ export const marketplaceTransport = {
 
 /** Thrown when the Marketplace is off, cannot be reached, or answers what Ziffr does not take; its words are for people. */
 export class MarketplaceUnavailable extends Error {
-  constructor(message = "The Marketplace cannot be reached just now; try again later, or install a Pack from a file.") {
+  constructor(message = "The Marketplace cannot be reached just now; try again later, or install a Starter Kit from a file.") {
     super(message);
     this.name = "MarketplaceUnavailable";
   }
@@ -104,7 +104,7 @@ export class MarketplaceUnavailable extends Error {
 async function connection(): Promise<{ url: URL; env: Record<string, string | undefined> }> {
   const env = await settingsInEffect();
   const c = marketplaceConfig(env);
-  if (!c.on) throw new MarketplaceUnavailable("The Marketplace connection is off on this Installation. An Installation Admin turns it on; a Pack can always be installed from a file.");
+  if (!c.on) throw new MarketplaceUnavailable("The Marketplace connection is off on this Installation. An Installation Admin turns it on; a Starter Kit can always be installed from a file.");
   if (!c.url) throw new MarketplaceUnavailable(`The Marketplace connection is not set up: ${c.problem}`);
   return { url: c.url, env };
 }
@@ -120,7 +120,7 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
     throw new MarketplaceUnavailable();
   }
   if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
-  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Pack or version (any more): it may have been withdrawn. Nothing was installed.");
+  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Starter Kit or version (any more): it may have been withdrawn. Nothing was installed.");
   if (answer.status !== 200) throw new MarketplaceUnavailable();
   try {
     return JSON.parse(answer.body);
@@ -312,7 +312,7 @@ async function keptRevocations(): Promise<Pick<Revocation, "key" | "by">[]> {
 }
 
 const NOT_ITS = "The file's signature does not hold: it is not the Marketplace's. Nothing was shown or installed.";
-const ANOTHER = "The Marketplace answered with another Pack than the one asked for, or a file other than the one it signed. Nothing was shown or installed.";
+const ANOTHER = "The Marketplace answered with another Starter Kit than the one asked for, or a file other than the one it signed. Nothing was shown or installed.";
 const NOT_A_FILE = "The Marketplace answered with a file Ziffr does not take.";
 const REFUSED: Record<StatementRefusal, string> = {
   file: NOT_A_FILE,
@@ -344,7 +344,7 @@ export async function signedFile(packId: string, version: string): Promise<{ fil
   // problems, which is where a person reads them. Never skip that second check.
   const res = checkPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
-  if (res.ok && res.pack.license === "Ziffr-Pack-1.0") throw new MarketplaceUnavailable("Paid Packs cannot be installed yet.");
+  if (res.ok && res.pack.license === "Ziffr-Pack-1.0") throw new MarketplaceUnavailable("Paid Starter Kits cannot be installed yet.");
   return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key };
 }
 
@@ -402,7 +402,7 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
   assertManages(actor);
   const { file, origin } = await signedFile(packId, version);
   const res = checkPack(file);
-  if (!res.ok) throw new Refused(`The Marketplace's file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+  if (!res.ok) throw new Refused(`The Marketplace's file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
   const { url } = await connection();
   const preview = await previewOfChecked(actor, res, origin);
   return {
@@ -424,7 +424,7 @@ const ASKED = ["marketplace", "included"];
 async function installedId(actor: Actor, installId: number): Promise<string> {
   const { data } = await db().from("pack_installs").select("pack_id, source").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) throw new Forbidden();
-  if (!ASKED.includes(String(data.source))) throw new Forbidden("This Pack was installed from a file, so the Marketplace cannot update it.");
+  if (!ASKED.includes(String(data.source))) throw new Forbidden("This Starter Kit was installed from a file, so the Marketplace cannot update it.");
   return String(data.pack_id);
 }
 
@@ -547,7 +547,7 @@ async function assertNotWithdrawn(packId: string): Promise<void> {
   if (!(await withdrawnAmong([packId])).size) return;
   const { data, error } = await db().from("pack_installs").select("id").eq("pack_id", packId).in("source", ASKED).limit(1);
   if (error) throw new MarketplaceUnavailable(NOT_KEPT_WITHDRAWN);
-  if (data?.length) throw new MarketplaceUnavailable("The Marketplace withdrew this Pack. What is installed stays as it is.");
+  if (data?.length) throw new MarketplaceUnavailable("The Marketplace withdrew this Starter Kit. What is installed stays as it is.");
 }
 
 /** The Workspace's installs of Packs the Marketplace withdrew, with its reason, for whoever sees the installed Packs

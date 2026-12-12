@@ -116,10 +116,10 @@ export type PackStartResult = {
 export type PackStartStep = { done: false; run: SetupRun; made: number; of: number } | { done: true; result: PackStartResult };
 
 const AGAIN = "Answer the questions again.";
-const SET_UP = "This Pack is set up here already. Open the Packs page to see it or add to it.";
+const SET_UP = "This Starter Kit is set up here already. Open the Starter Kits page to see it or add to it.";
 const GONE = "This set-up cannot go on from here. Press Try again.";
-const OTHER_SOURCE = "This Workspace has this Pack from another source: open it on the Packs page.";
-const CHANGED = "The Marketplace's file for this Pack is not the one you looked at. Reload this page and look at it again. Nothing was installed.";
+const OTHER_SOURCE = "This Workspace has this Starter Kit from another source: open it on the Starter Kits page.";
+const CHANGED = "The Marketplace's file for this Starter Kit is not the one you looked at. Reload this page and look at it again. Nothing was installed.";
 
 // ---- The Pack ----
 
@@ -147,7 +147,7 @@ export async function installedSource(actor: Actor, installId: number): Promise<
     db().from("pack_installs").select("pack_id, manifest, signed").eq("id", p.install.id).eq("workspace_id", ws).single(),
     db().from("team_templates").select("id, kind, pack_key, name, slots, body").eq("workspace_id", ws).eq("pack_install_id", p.install.id).eq("kind", "deck").order("id"),
   ]);
-  if (error || unread) throw new Error("The Pack could not be read.");
+  if (error || unread) throw new Error("The Starter Kit could not be read.");
   const templates = [...p.dashboards.values(), ...(decks as TemplateRow[] as DeclaredTemplate[]), ...p.workflows.values()] as DeclaredTemplate[];
   const entries = [...p.entries.values()];
   return {
@@ -161,7 +161,7 @@ export async function installedSource(actor: Actor, installId: number): Promise<
  * somewhere else than the set-up was started from. */
 async function installedAs(actor: Actor, packId: string, from: "included" | "marketplace"): Promise<Source | null> {
   const { data: has, error } = await db().from("pack_installs").select("id, source").eq("workspace_id", actor.workspaceId).eq("pack_id", packId).maybeSingle();
-  if (error) throw new Error("The Pack could not be read.");
+  if (error) throw new Error("The Starter Kit could not be read.");
   if (!has) return null;
   return { ...(await installedSource(actor, Number(has.id))), blocked: has.source !== from ? OTHER_SOURCE : null };
 }
@@ -171,7 +171,7 @@ async function includedSource(actor: Actor, packId: string): Promise<Source> {
   // Refuses an id that is none of Ziffr's own, before anything else.
   const read = await readIncludedPack(actor, packId);
   const bundled = bundledPacks().get(packId);
-  if (!read.ok || !bundled) throw new Forbidden("Ziffr has no such Pack of its own.");
+  if (!read.ok || !bundled) throw new Forbidden("Ziffr has no such Starter Kit of its own.");
   const { pack } = bundled;
   return (await installedAs(actor, pack.id, "included")) ?? {
     installId: null, ...startFromPack(pack), assistantTexts: read.preview.assistantTexts, blocked: read.preview.blocked,
@@ -224,7 +224,7 @@ async function standing(actor: Actor, installId: number | null): Promise<{ open:
   const done = states.find((s) => s.guided && s.finished) ?? null;
   if (states.some((s) => s !== open && (s.finished || s.made > 0))) return { open: null, done, blocked: SET_UP };
   if (open && open.by !== actor.personId) {
-    if (open.made > 0) return { open: null, done: null, blocked: "Someone else started setting this Pack up here. They can finish it." };
+    if (open.made > 0) return { open: null, done: null, blocked: "Someone else started setting this Starter Kit up here. They can finish it." };
     // One that made nothing holds nobody up.
     await dropIdleGuided(actor, open.id);
     return { open: null, done: null, blocked: null };
@@ -455,7 +455,7 @@ async function decksWithoutSlides(actor: Actor, installId: number, d: StartDecla
   const wanted = missing.filter((t) => t.made);
   if (!wanted.length) return drawn;
   const { data, error } = await db().from("team_templates").select("pack_key, body").eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId).eq("kind", "deck");
-  if (error) throw new Error("The Pack's Deck Templates could not be read.");
+  if (error) throw new Error("The Starter Kit's Deck Templates could not be read.");
   return drawn.concat(wanted.flatMap((t) => {
     const body = data.find((x) => x.pack_key === t.key)?.body as DeckTemplateBody | undefined;
     const file = checkDescribedDeckTemplateFileValue(body?.made);
@@ -478,7 +478,7 @@ async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, 
   const wanted = startSelection(d).decks.filter((t) => !kept.madeBefore.some((x) => x.kind === "deck" && x.key === t.key));
   if (!wanted.length) return;
   const { data, error } = await db().from("team_templates").select("id, pack_key, name").eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId).eq("kind", "deck");
-  if (error) throw new Error("The Pack's Deck Templates could not be read.");
+  if (error) throw new Error("The Starter Kit's Deck Templates could not be read.");
   for (const t of wanted) {
     const template = data.find((x) => x.pack_key === t.key);
     if (!template) continue;

@@ -81,7 +81,7 @@ describe("the answers", () => {
 
   it("word the room by what bounds it", () => {
     expect(limitWords({ allowed: 4, because: "metrics" }, true)).toBe("4 places in your trial");
-    expect(limitWords({ allowed: 3, because: "pack" }, true)).toBe("This Pack takes at most 3");
+    expect(limitWords({ allowed: 3, because: "pack" }, true)).toBe("This Starter Kit takes at most 3");
     expect(limitWords({ allowed: 0, because: "metrics" }, false)).toBe("There is no room for more numbers here.");
   });
 });

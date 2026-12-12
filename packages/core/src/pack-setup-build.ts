@@ -188,7 +188,7 @@ type Places = ReturnType<typeof placeMaps>;
  * entry each Total adds up, in the Pack's order. */
 function wantedEntries(p: InstalledForSetup, input: PackSetupInput): EntryRow[] {
   const asked = Array.isArray(input?.metrics) ? input.metrics.slice(0, SETUP_ENTRIES_MAX + 1).map(String) : [];
-  if (asked.length > SETUP_ENTRIES_MAX || asked.some((k) => !KEY.test(k) || !p.entries.has(k))) throw new Error("Pick entries of this Pack's Metric Catalog.");
+  if (asked.length > SETUP_ENTRIES_MAX || asked.some((k) => !KEY.test(k) || !p.entries.has(k))) throw new Error("Pick entries of this Starter Kit's Metric Catalog.");
   const wanted = new Set(asked);
   // A Set grows as it is walked, so what a Total brought in is looked at too.
   for (const k of wanted) {
@@ -197,7 +197,7 @@ function wantedEntries(p: InstalledForSetup, input: PackSetupInput): EntryRow[] 
     if (entryTotal(of) && input.adding) continue;
     for (const i of entryInputs(of, formulaInputs)) {
       const entry = p.entries.get(i);
-      if (!entry) throw new Error(`“${of.name}” is computed from an entry this Pack does not have.`);
+      if (!entry) throw new Error(`“${of.name}” is computed from an entry this Starter Kit does not have.`);
       // A formula may read a Total, which reads entries that take values; nothing else computes from what is computed.
       if (entry.formula || (entryTotal(of) && isComputed(entry))) throw new Error(`“${of.name}” is computed from “${entry.name}”, a Derived Metric itself: Ziffr computes from Metrics that take values.`);
       wanted.add(i);
@@ -214,7 +214,7 @@ function pickedTemplates<T extends { key: string }>(picks: T[], rows: ReadonlyMa
   const out: Picked<T>[] = [];
   for (const pick of picks) {
     const row = typeof pick?.key === "string" ? rows.get(pick.key) : undefined;
-    if (!row) throw new Error(`Pick one of this Pack's ${what} Templates.`);
+    if (!row) throw new Error(`Pick one of this Starter Kit's ${what} Templates.`);
     const scope = per(row.pack_key);
     if (out.some((x) => x.per === scope)) throw new Error(`Pick one ${what} Template ${scope === undefined ? "for the whole set" : `for each ${places.repeats.get(scope)?.name ?? scope}`}.`);
     out.push({ pick, row, per: scope });
@@ -254,7 +254,7 @@ function fillsOf(raw: PositionFill[] | undefined, repeat: string | undefined, f:
   const out = new Map<string, string[]>();
   for (const fill of list(raw, PACK_POSITION_LIMITS.positions)) {
     const position = f.places.positions.get(String(fill.position));
-    if (!position || position.per !== repeat || out.has(position.key)) throw new Error("Pick Positions of this Pack, each once.");
+    if (!position || position.per !== repeat || out.has(position.key)) throw new Error("Pick Positions of this Starter Kit, each once.");
     const ids = strings(fill.people, PACK_POSITION_LIMITS.people).filter(Boolean);
     if (ids.length > (position.people === "one" ? 1 : PACK_POSITION_LIMITS.people)) throw new Error(position.people === "one" ? `${position.name} is one person.` : `${position.name} takes at most ${PACK_POSITION_LIMITS.people} people.`);
     if (ids.some((id) => !f.people.has(id))) throw new Forbidden("Pick members or Contacts of this Workspace.");
@@ -279,7 +279,7 @@ function builtLines(raw: RepeatLine[] | undefined, f: Omit<Filling, "lines" | "g
   const lines: BuiltLine[] = [];
   for (const l of list(raw, PACK_POSITION_LIMITS.repeats * PACK_POSITION_LIMITS.lines)) {
     const repeat = f.places.repeats.get(String(l.repeat));
-    if (!repeat) throw new Error("Add lines to the Repeats of this Pack.");
+    if (!repeat) throw new Error("Add lines to the Repeats of this Starter Kit.");
     const name = String(l.name ?? "").replace(/\s+/g, " ").trim();
     if (!name) throw new Error(`Name each line of ${repeat.name}.`);
     if ([...name].length > PACK_POSITION_LIMITS.name || !textPasses(PLAIN, name)) throw new Error(`A line of ${repeat.name} has a name of at most ${PACK_POSITION_LIMITS.name} characters of plain text: no web or email address, markup or brackets.`);
@@ -561,7 +561,7 @@ export async function buildSetup(actor: Actor, p: InstalledForSetup, input: Pack
   // Who fills what, and the lines of each Repeat.
   const positions = positionUses(places, entries, boards, flows);
   const base = { places, uses: new Map(positions.map((u) => [u.key, u])), people: await setupPeople(actor), problems: [] as string[], notes: [] as string[] };
-  for (const flow of flows) if (p.places?.workflows.some((w) => w.key === flow.row.pack_key) && !places.workflows.has(flow.row.pack_key)) base.notes.push(`The Positions of the Workflow ${flow.row.name} do not apply: this copy was kept from another version of the Pack.`);
+  for (const flow of flows) if (p.places?.workflows.some((w) => w.key === flow.row.pack_key) && !places.workflows.has(flow.row.pack_key)) base.notes.push(`The Positions of the Workflow ${flow.row.name} do not apply: this copy was kept from another version of the Starter Kit.`);
   const global = fillsOf(input.people, undefined, base);
   const filling: Filling = { ...base, global, lines: builtLines(input.lines, base, to?.taken ?? []) };
 

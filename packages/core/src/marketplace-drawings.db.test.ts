@@ -48,7 +48,7 @@ afterAll(async () => {
 });
 
 describe("marketplaceDrawings", () => {
-  it("draws a signed Pack for Owners and Admins only", async () => {
+  it("draws a signed Starter Kit for Owners and Admins only", async () => {
     const w = await ws(); const ann = await w.person("owner"); const mia = await w.person("member");
     const [drawing] = await marketplaceDrawings(w.actor(ann), asked);
     expect(drawing?.picture?.body.widgets.length).toBeGreaterThan(0);
@@ -65,7 +65,7 @@ describe("marketplaceDrawings", () => {
     const w = await ws(); const ann = await w.person("owner");
     expect((await marketplaceDrawings(w.actor(ann), asked))[0]).not.toBeNull();
     const said = keys.withdraws(PACK.id, 1);
-    const { error } = await db().from("marketplace_withdrawals").insert({ pack_id: PACK.id, state: "withdrawn", reason: "It copied another Pack.", sequence: 1, key_id: keys.id, signed_at: "2026-11-26T09:00:00Z", statement: said.statement, signature: said.signature, seen_at: new Date().toISOString() });
+    const { error } = await db().from("marketplace_withdrawals").insert({ pack_id: PACK.id, state: "withdrawn", reason: "It copied another Starter Kit.", sequence: 1, key_id: keys.id, signed_at: "2026-11-26T09:00:00Z", statement: said.statement, signature: said.signature, seen_at: new Date().toISOString() });
     expect(error).toBeNull();
     expect(await marketplaceDrawings(w.actor(ann), asked)).toEqual([null]);
     expect(fetches).toBe(1);

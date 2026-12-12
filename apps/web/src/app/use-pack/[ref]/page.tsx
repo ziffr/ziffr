@@ -20,7 +20,7 @@ import { packRefOf } from "../paths";
 import { PackUnread } from "../unread";
 import { UsePack } from "../use-pack";
 
-export const metadata: Metadata = { title: "Use this pack" };
+export const metadata: Metadata = { title: "Use this Starter Kit" };
 
 export default async function UsePackPage({ params }: { params: Promise<{ ref: string }> }) {
   if (await isDemo()) notFound();

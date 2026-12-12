@@ -36,10 +36,10 @@ describe("comparing a file with a Pack Draft", () => {
     expect(unlisted).toBeNull();
     const said = changes.map((c) => `${c.change} ${c.part}`).sort();
     expect(said).toEqual([
-      "added Metric", "changed About the Pack", "changed Metric", "changed Repeat",
-      "removed About the Pack", "removed Metric", "removed Position",
+      "added Metric", "changed About the Starter Kit", "changed Metric", "changed Repeat",
+      "removed About the Starter Kit", "removed Metric", "removed Position",
     ]);
-    expect(changes.find((c) => c.change === "removed" && c.part === "About the Pack")?.name).toBe("Guide");
+    expect(changes.find((c) => c.change === "removed" && c.part === "About the Starter Kit")?.name).toBe("Guide");
   });
 
   it("names what stood beside a changed item and no longer does", () => {

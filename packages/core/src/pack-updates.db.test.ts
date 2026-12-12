@@ -133,7 +133,7 @@ describe("updating a Pack", () => {
     expect(taken).toEqual({ name: "Board, darker", pack_offer: null });
     const { data: versions } = await db().from("versions").select("snapshot, message").eq("object_type", "theme").eq("object_id", theme!.id).order("id");
     expect(versions!.some((v) => (v.snapshot as { name?: string }).name === "Our board")).toBe(true);
-    expect(versions!.at(-1)!.message).toBe("Took the Pack's new version");
+    expect(versions!.at(-1)!.message).toBe("Took the Starter Kit's new version");
     // A Member sees nothing to take, and cannot take it.
     const sara = await w.person("member");
     expect(await offeredItems(w.actor(sara, "member"))).toEqual([]);
@@ -141,7 +141,7 @@ describe("updating a Pack", () => {
     // An Admin neither sees nor takes the new version of a template someone else installed and changed.
     const ada = await w.person("admin");
     expect(await offeredItems(w.actor(ada, "admin"))).toEqual([]);
-    await expect(takeNewVersion(w.actor(ada, "admin"), "templates", tpl!.id)).rejects.toThrow("Only whoever installed the Pack");
+    await expect(takeNewVersion(w.actor(ada, "admin"), "templates", tpl!.id)).rejects.toThrow("Only whoever installed the Starter Kit");
   });
 
   it("keeps an item the new version drops when the Workspace changed it, without its mark", async () => {

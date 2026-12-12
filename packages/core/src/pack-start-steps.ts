@@ -183,11 +183,11 @@ function lineLimit(d: StartDeclarations, repeat: StartRepeat, room: StartRoom): 
 /** Why the Pack does not fit here at all, even with one line of every Repeat, or null. */
 function blockedBy(d: StartDeclarations, room: StartRoom): string | null {
   const least = d.metrics.length;
-  if (least > START_METRICS_MAX) return `This Pack makes at least ${least} Metrics, and one set-up makes at most ${START_METRICS_MAX}.`;
+  if (least > START_METRICS_MAX) return `This Starter Kit makes at least ${least} Metrics, and one set-up makes at most ${START_METRICS_MAX}.`;
   if (room.metrics === null || least <= room.metrics) return null;
   return room.trial
-    ? `A trial holds at most ${room.trial.metricCap} Metrics. This Pack makes at least ${least}, and there is room for ${room.metrics}.`
-    : `This Pack makes at least ${least} Metrics, and there is room for ${room.metrics}.`;
+    ? `A trial holds at most ${room.trial.metricCap} Metrics. This Starter Kit makes at least ${least}, and there is room for ${room.metrics}.`
+    : `This Starter Kit makes at least ${least} Metrics, and there is room for ${room.metrics}.`;
 }
 
 /** The steps of setting this Pack up here, in order, with their questions, defaults and limits. */

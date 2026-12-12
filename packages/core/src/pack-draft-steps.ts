@@ -134,7 +134,7 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
   else if (logo.themeId !== undefined) {
     const picture = await themeLogoForExport(actor, logo.themeId as number);
     if (picture) doc.logo = picture;
-    else problems.push({ field: "logo", message: "That Theme has no logo a Pack may carry." });
+    else problems.push({ field: "logo", message: "That Theme has no logo a Starter Kit may carry." });
   } else if (logo.data !== undefined) {
     const picture = cleanLogo(logo.data, PACK_LOGO_MAX_BYTES);
     if (picture) doc.logo = picture;
@@ -171,7 +171,7 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
       if (entry) numbers.push({ ref: metricsOf(doc)[Number(entry[1])].key, message: p.message });
       else if (tag) problems.push({ field: "tags", message: tag[1] === undefined ? p.message : `“${String(doc.tags?.[Number(tag[1])]).slice(0, 40)}” ${p.message}` });
       else if (section || p.path === "guide") guideProblems.push({ section: PACK_GUIDE_SECTIONS.find((s) => s.key === section)?.key ?? null, line: null, message: p.message });
-      else if (/^contents\.themes\[\d+\]\.theme\b.*logo/.test(p.path)) problems.push({ field: "logo", message: `A Theme in this Pack uses the Pack’s logo: ${p.message}` });
+      else if (/^contents\.themes\[\d+\]\.theme\b.*logo/.test(p.path)) problems.push({ field: "logo", message: `A Theme in this Starter Kit uses the Starter Kit’s logo: ${p.message}` });
       else {
         const field = ABOUT_FIELDS[p.path] ?? "";
         problems.push({ field, message: field || !p.path ? p.message : `${p.path}: ${p.message}` });
@@ -229,7 +229,7 @@ export async function packDraftSetUp(actor: Actor, id: string): Promise<PackDraf
   const doc = parsed(draft, "its set-up questions cannot be written");
   const known = await knownOfDraft(actor, draft, doc);
   const checked = checkPack(draft.document);
-  if (!checked.ok) throw new Refused("This draft does not pass the checks of a Pack.");
+  if (!checked.ok) throw new Refused("This draft does not pass the checks of a Starter Kit.");
   const named = (list: { key: string; name: string }[] | undefined) => (list ?? []).map(({ key, name }) => ({ key, name }));
   return {
     id: draft.id, updatedAt: draft.updatedAt, fromGithub: draft.githubAddress !== null, setUp: askedOf(doc), numbers: numbersOf(doc, known.said),
@@ -298,12 +298,12 @@ function placeOf(pack: Pack, path: string): string {
   const list: unknown = record(pack.contents)[entry[1]];
   const e = record(Array.isArray(list) ? list[Number(entry[2])] : null);
   const name = [e.name, record(e.metric).name, record(e.template).name, record(e.theme).name, e.key].find((n) => typeof n === "string" && n);
-  return name ? `“${String(name).slice(0, 60)}” in the Pack` : path;
+  return name ? `“${String(name).slice(0, 60)}” in the Starter Kit` : path;
 }
 
 /** The texts that look like a person's own data, which the Marketplace refuses; the same rules as there. */
 const privateToDos = (pack: Pack): PackDraftToDo[] => privateDataIn(pack).slice(0, 50).map(({ path, what }) =>
-  toDo(path, `${placeOf(pack, path)} holds what looks like ${what} (${path}). A published Pack holds no person’s data: take it out${stepOf(path) === 1 ? " in your Workspace and take the item again, or in the draft’s file" : ""}.`));
+  toDo(path, `${placeOf(pack, path)} holds what looks like ${what} (${path}). A published Starter Kit holds no person’s data: take it out${stepOf(path) === 1 ? " in your Workspace and take the item again, or in the draft’s file" : ""}.`));
 
 /** The name a document gives itself, even when it does not pass the checks. */
 const nameIn = (document: string) => { try { return String(record(JSON.parse(document)).name ?? ""); } catch { return ""; } };
@@ -317,13 +317,13 @@ export async function previewPackDraft(actor: Actor, id: string): Promise<PackDr
   if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => toDo(p.path, p.path ? `${p.path}: ${p.message}` : p.message)), preview: null, tried: null, madeFor };
   const { pack } = checked;
   const problems: PackDraftToDo[] = [
-    ...(pack.summary === PACK_DRAFT_SUMMARY ? [toDo("summary", "Say in one sentence what the Pack is for.")] : []),
-    ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [toDo("author", "Name the author of the Pack.")] : []),
+    ...(pack.summary === PACK_DRAFT_SUMMARY ? [toDo("summary", "Say in one sentence what the Starter Kit is for.")] : []),
+    ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [toDo("author", "Name the author of the Starter Kit.")] : []),
     ...privateToDos(pack),
     // An item made from an offered number whose Offer no longer has Beyond members on: the publish and download steps refuse it too.
     ...((await itemsWithOffersGone(actor, draft)).length ? [toDo("contents", "An item of this draft is made from numbers that are for the members of this Workspace only. Take that item out.")] : []),
     // Last: it is about what the rest of the list leaves to look at.
-    ...(madeFor.looked ? [] : [toDo("madeFor", madeFor.sizes.length ? "Look at the preview, then tick “I looked at these sizes” under Made for." : "Say under Made for whether the Pack is for desktop, phone or both, and that you looked.")]),
+    ...(madeFor.looked ? [] : [toDo("madeFor", madeFor.sizes.length ? "Look at the preview, then tick “I looked at these sizes” under Made for." : "Say under Made for whether the Starter Kit is for desktop, phone or both, and that you looked.")]),
   ];
   // Nobody installs it here, so nothing stands in the way of looking.
   const preview = { ...(await previewOfChecked(actor, checked, { source: "upload", signed: false })), blocked: null };

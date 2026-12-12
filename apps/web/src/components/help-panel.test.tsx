@@ -198,12 +198,12 @@ describe("Help panel", () => {
     await act(async () => { root.render(<SlideOverProvider><HelpButton guide="/guide" /></SlideOverProvider>); });
     await act(async () => button().click()); await tick();
     const text = dialog()!.textContent!;
-    expect(text.indexOf("Guides from your Packs")).toBeGreaterThan(-1);
-    expect(text.indexOf("Guides from your Packs")).toBeLessThan(text.indexOf("About this screen"));
+    expect(text.indexOf("Guides from your Starter Kits")).toBeGreaterThan(-1);
+    expect(text.indexOf("Guides from your Starter Kits")).toBeLessThan(text.indexOf("About this screen"));
     await act(async () => inPanel("Sales forecast").click()); await tick();
     expect(readPackGuide).toHaveBeenCalledWith(7);
-    expect(dialog()!.querySelector("section[aria-label='Pack Guide']")!.textContent).toContain("The weekly forecast call. <b>As words</b>");
-    expect(dialog()!.querySelector("section[aria-label='Pack Guide'] b, section[aria-label='Pack Guide'] a")).toBeNull();
+    expect(dialog()!.querySelector("section[aria-label='Starter Kit Guide']")!.textContent).toContain("The weekly forecast call. <b>As words</b>");
+    expect(dialog()!.querySelector("section[aria-label='Starter Kit Guide'] b, section[aria-label='Starter Kit Guide'] a")).toBeNull();
     await act(async () => inPanel("Back").click()); await tick();
     expect(dialog()!.textContent).toContain("About this screen: Packs");
   });
@@ -212,13 +212,13 @@ describe("Help panel", () => {
     packs = [{ installId: 7, name: "Sales forecast", version: "1.1.0" }];
     await act(async () => button().click()); await tick();
     const text = dialog()!.textContent!;
-    expect(text.indexOf("Guides from your Packs")).toBeGreaterThan(text.indexOf("About this screen"));
+    expect(text.indexOf("Guides from your Starter Kits")).toBeGreaterThan(text.indexOf("About this screen"));
     await act(async () => type(dialog()!.querySelector<HTMLInputElement>("input")!, "marketplace")); await tick();
-    expect(dialog()!.textContent).not.toContain("Guides from your Packs");
+    expect(dialog()!.textContent).not.toContain("Guides from your Starter Kits");
     await act(async () => { dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }); await tick();
     packs = [];
     await act(async () => button().click()); await tick();
-    expect(dialog()!.textContent).not.toContain("Guides from your Packs");
+    expect(dialog()!.textContent).not.toContain("Guides from your Starter Kits");
   });
 
   it("returns focus to the button when it closes", async () => {

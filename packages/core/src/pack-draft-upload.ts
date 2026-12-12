@@ -90,7 +90,7 @@ export function comparePackTexts(before: string, after: string): PackDraftCompar
   for (const k of new Set([...Object.keys(old), ...Object.keys(now)])) {
     if (k === "id" || k === "contents" || k === "positions" || k === "repeats") continue;
     const change = !(k in old) ? "added" : !(k in now) ? "removed" : same(old[k], now[k]) ? null : "changed";
-    if (change) changes.push({ change, part: "About the Pack", name: Object.hasOwn(ABOUT, k) ? ABOUT[k] : k, takesOut: [] });
+    if (change) changes.push({ change, part: "About the Starter Kit", name: Object.hasOwn(ABOUT, k) ? ABOUT[k] : k, takesOut: [] });
   }
   changes.push(...compareList("Position", null, old.positions, now.positions), ...compareList("Repeat", null, old.repeats, now.repeats));
   for (const [list, part, field] of ITEMS) changes.push(...compareList(part, field, object(old.contents)[list], object(now.contents)[list]));

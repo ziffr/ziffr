@@ -39,10 +39,10 @@ export function sendSays(at: SendAt, windowClosed: boolean, state: State | null)
       return windowClosed
         ? { title: "Window closed: nothing is confirmed yet", text: "If you pressed Publish there, wait here a moment: this updates by itself. If not, open the window again and finish there.", button: true }
         : { title: "Your file arrived. Now finish in the Marketplace window", text: KEEP, button: false };
-    case "waiting-for-signer": return { title: "Confirmed: waiting to be listed", text: "Nothing more to do. The Marketplace signs it and then lists it. You can close this tab; My Packs shows when it is live.", button: false };
+    case "waiting-for-signer": return { title: "Confirmed: waiting to be listed", text: "Nothing more to do. The Marketplace signs it and then lists it. You can close this tab; My Starter Kits shows when it is live.", button: false };
     case "waiting-for-release": return { title: "Confirmed: one more step", text: "Release it on GitHub, as said below. Then you can close this tab.", button: false };
-    case "published": return { title: "Published", text: "Your Pack is live on the Marketplace. You can close this tab and the Marketplace window.", button: false };
-    case "held": return { title: "Held for a person: not listed yet", text: "Nothing more to do now. The Marketplace mailed you what you can change. You can close this tab; My Packs shows when this changes.", button: false };
+    case "published": return { title: "Published", text: "Your Starter Kit is live on the Marketplace. You can close this tab and the Marketplace window.", button: false };
+    case "held": return { title: "Held for a person: not listed yet", text: "Nothing more to do now. The Marketplace mailed you what you can change. You can close this tab; My Starter Kits shows when this changes.", button: false };
     case "refused": return { title: "Refused: nothing was published", text: "Fix what is listed below in your draft, then publish again from step 5.", button: false };
     case "withdrawn": return { title: "Withdrawn", text: "It is not listed. You can close this tab.", button: false };
     case "expired": return { title: "Not confirmed in time: nothing was published", text: "Open the window again and finish there.", button: true };

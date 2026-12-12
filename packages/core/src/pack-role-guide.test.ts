@@ -79,10 +79,10 @@ describe("the guide “Add a role to a Pack file”", () => {
 
   it("lists what uploading each step adds and changes", () => {
     const listed = (from: string, to: string) => comparePackTexts(from, to).changes.map((c) => `${c.change} ${c.part}: ${c.name}`).sort();
-    expect(listed(before, approver)).toEqual(["added Position: Area lead", "changed About the Pack: Version", "changed Workflow Template: Weekly takings"]);
+    expect(listed(before, approver)).toEqual(["added Position: Area lead", "changed About the Starter Kit: Version", "changed Workflow Template: Weekly takings"]);
     expect(listed(approver, shops)).toEqual([
-      "added Position: Shop manager", "added Repeat: Shop", "changed About the Pack: File format", "changed About the Pack: Summary",
-      "changed About the Pack: Version", "changed About the Pack: Ziffr version it needs", "changed Metric: Takings", "changed Position: Area lead",
+      "added Position: Shop manager", "added Repeat: Shop", "changed About the Starter Kit: File format", "changed About the Starter Kit: Summary",
+      "changed About the Starter Kit: Version", "changed About the Starter Kit: Ziffr version it needs", "changed Metric: Takings", "changed Position: Area lead",
     ]);
   });
 });

@@ -106,7 +106,7 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 
-describe("a Pack with Positions and a Repeat", () => {
+describe("a Starter Kit with Positions and a Repeat", () => {
   it("walks preview, lines, who, numbers, check and done, and sends what was answered", async () => {
     const actions = server(forecast, [{ done: false, run: { id: 4, step: 1 }, made: 1, of: 3 }, { done: true, result: result({ held: [], targets: 1 }) }]);
     await show(data(forecast), actions);
@@ -120,7 +120,7 @@ describe("a Pack with Positions and a Repeat", () => {
     expect(document.activeElement?.tagName).toBe("H1");
     expect(button("Continue").disabled).toBe(true);
     expect(text()).toContain("Add at least one.");
-    expect(text()).toContain("This Pack takes at most 4");
+    expect(text()).toContain("This Starter Kit takes at most 4");
     await type(field(/^Name/), "Ana");
     expect(text()).toContain("Add an email address for Ana.");
     await type(field(/^Email/), "ana@x.test");
@@ -192,13 +192,13 @@ describe("a Pack with Positions and a Repeat", () => {
   });
 
   it("keeps the button off with the reason when it cannot be set up here", async () => {
-    await show(data(forecast, { blocked: "Ask an Owner: this Pack brings Themes." }), server(forecast));
+    await show(data(forecast, { blocked: "Ask an Owner: this Starter Kit brings Themes." }), server(forecast));
     expect(button("Use this pack").disabled).toBe(true);
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Ask an Owner: this Pack brings Themes.");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Ask an Owner: this Starter Kit brings Themes.");
   });
 });
 
-describe("a Pack without Positions", () => {
+describe("a Starter Kit without Positions", () => {
   it("asks who provides the numbers, and shows a stop with Try again", async () => {
     const actions = server(shop, [{ error: "Setting up stopped on something unexpected." }, { done: true, result: result({ asked: [], mail: false, unasked: [{ id: 1, slug: "sales", name: "Sales" }] }) }]);
     await show(data(shop), actions);

@@ -19,7 +19,7 @@ import { normaliseForIndex, workspaceCipher } from "./workspace-keys";
 /** The words an entry brings, checked and cleaned as stored on the entry; throws on what a checked Pack cannot hold. */
 export function packOtherNames(input: unknown, metricName: string): string[] {
   const cleaned = cleanOtherNames(input, metricName);
-  if ("error" in cleaned) throw new Error(`The Pack's Other Names are not allowed: ${cleaned.error}`);
+  if ("error" in cleaned) throw new Error(`The Starter Kit's Other Names are not allowed: ${cleaned.error}`);
   return cleaned.names;
 }
 

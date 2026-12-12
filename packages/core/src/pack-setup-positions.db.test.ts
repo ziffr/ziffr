@@ -173,7 +173,7 @@ describe("setting up with Positions", () => {
 });
 
 describe("the record of a Set up", () => {
-  it("drops a person who is removed, and goes when the Pack is uninstalled, leaving what was made", async () => {
+  it("drops a person who is removed, and goes when the Starter Kit is uninstalled, leaving what was made", async () => {
     const t = await team();
     await setUpFromPack(t.w.actor(t.sara), t.install, { ...t.input, lines: [{ repeat: "rep", name: "Anna", people: [{ position: "seller", people: [t.cora] }] }, { repeat: "rep", name: "Ben", people: [{ position: "seller", people: [t.ben] }] }], dashboard: null, lineDashboards: [], workflow: null, metrics: ["commit"], people: [] });
     const recorded = async () => ((await db().from("pack_setup_people").select("person_id").eq("workspace_id", t.w.id)).data ?? []).map((r) => r.person_id as string).sort();
@@ -187,7 +187,7 @@ describe("the record of a Set up", () => {
     expect(await count("metrics", t.w.id)).toBe(2);
   });
 
-  it("is kept for a Pack without Positions too", async () => {
+  it("is kept for a Starter Kit without Positions too", async () => {
     const t = await team();
     const plain = structuredClone(SALES_TEAM);
     Object.assign(plain, { format: "ziffr.pack/1", id: "ziffr/plain-test", positions: undefined, repeats: undefined });

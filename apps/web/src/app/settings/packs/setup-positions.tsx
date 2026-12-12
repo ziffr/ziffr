@@ -151,7 +151,7 @@ export function PlanCheck({ plan, ticks, onTick, askNow, onAskNow, ...offers }: 
 
       {plan.shares.length > 0 && (
         <div>
-          <h5 className="text-xs font-medium">Shares the Pack proposes</h5>
+          <h5 className="text-xs font-medium">Shares the Starter Kit proposes</h5>
           <p className="text-xs text-muted-foreground">Only what is ticked is shared. A Share that would show someone more, or lets them change something, starts unticked.{plan.shares.some((s) => s.keeps && s.suggested) && " One that lets a person see a number they would submit, but are not asked for, starts ticked."}</p>
           {byPerson.map((person) => {
             const theirs = plan.shares.filter((s) => s.person === person);

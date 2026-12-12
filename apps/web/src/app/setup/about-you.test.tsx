@@ -24,7 +24,7 @@ describe("About you", () => {
   });
   it("says the privacy statement in the spec's words", () => {
     expect(member.replaceAll("&#x27;", "'")).toContain(PRIVACY_STATEMENT);
-    expect(PRIVACY_STATEMENT).toBe("What you answer here stays in this Workspace. It is not sent to Ziffr's makers or to anyone else. It is used only inside this Workspace, to suggest Metrics, Packs and settings that fit and who is asked for what. Owners and Admins of this Workspace see your function; other members do not.");
+    expect(PRIVACY_STATEMENT).toBe("What you answer here stays in this Workspace. It is not sent to Ziffr's makers or to anyone else. It is used only inside this Workspace, to suggest Metrics, Starter Kits and settings that fit and who is asked for what. Owners and Admins of this Workspace see your function; other members do not.");
   });
   it("says when nobody has answered the business questions", () => {
     expect(renderToStaticMarkup(<AboutYouMember answers={[]} businessFunction={null} following="ways" />)).toContain("have not said yet");

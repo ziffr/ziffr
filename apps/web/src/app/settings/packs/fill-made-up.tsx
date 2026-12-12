@@ -28,7 +28,7 @@ export function FillMadeUp({ installId }: { installId: number }) {
         values += step.values;
         targets += step.targets;
         if (step.done) {
-          setWords(!step.of ? "There is nothing to fill: set this Pack up first." : `${values || targets ? `Filled ${step.of} Metric${step.of === 1 ? "" : "s"} with ${values.toLocaleString("en")} made-up values and ${targets.toLocaleString("en")} targets.` : "Nothing to add."} ${LEFT_EMPTY}`);
+          setWords(!step.of ? "There is nothing to fill: set this Starter Kit up first." : `${values || targets ? `Filled ${step.of} Metric${step.of === 1 ? "" : "s"} with ${values.toLocaleString("en")} made-up values and ${targets.toLocaleString("en")} targets.` : "Nothing to add."} ${LEFT_EMPTY}`);
           break;
         }
         after = step.next;

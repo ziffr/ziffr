@@ -20,7 +20,7 @@ function PickFile({ label, name, disabled, variant = "outline", onText }: { labe
   const input = useRef<HTMLInputElement>(null);
   const pick = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > PACK_LIMITS.bytes) return void toast.error("The file was not read", { description: "A Pack Draft holds at most 1 MiB." });
+    if (file.size > PACK_LIMITS.bytes) return void toast.error("The file was not read", { description: "A Starter Kit Draft holds at most 1 MiB." });
     let text: string;
     try {
       // Fatal, so that bytes that are no UTF-8 are refused and never silently replaced.
@@ -69,7 +69,7 @@ export function NewDraft({ lead, children }: { lead: ReactNode; children: ReactN
     try {
       const done = await work();
       if (done.kind === "problems") return setProblems(done.problems);
-      toast.success("Pack Draft added");
+      toast.success("Starter Kit Draft added");
       added();
     } catch (e) {
       failed(shown(e));
@@ -163,7 +163,7 @@ export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { 
   const add = (text: string) => run("No draft was made", async () => {
     const done = unwrap(await uploadPackDraftFile(text));
     setOffer(done.kind === "problems" ? { text, found: done } : null);
-    if (done.kind === "added") toast.success("Pack Draft added");
+    if (done.kind === "added") toast.success("Starter Kit Draft added");
   });
   const found = offer?.found;
   return (
@@ -177,7 +177,7 @@ export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { 
       {found?.kind === "problems" && <Problems problems={found.problems} />}
       {offer && found?.kind === "other-pack" && (
         <div role="region" aria-live="polite" aria-label={`New file for ${name}`} className="w-full min-w-0 space-y-2 rounded-md border p-3 [overflow-wrap:anywhere]">
-          <p>This file has a different id, so it counts as another Pack and {name} stays as it is.</p>
+          <p>This file has a different id, so it counts as another Starter Kit and {name} stays as it is.</p>
           <p>The file, {found.name}: <code className="break-all text-xs">{found.id}</code></p>
           <p>Your draft, {name}: <code className="break-all text-xs">{found.draftPackId}</code></p>
           <div className="flex flex-wrap gap-2">

@@ -41,7 +41,7 @@ export type PackSetupRoom = { count: number; limit: number; label: string | null
  * and sends Prompts, so no program does it. */
 export function assertSetsUp(actor: Actor): void {
   if ((actor as { key?: unknown }).key) throw new Forbidden();
-  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins set up from a Pack.");
+  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins set up from a Starter Kit.");
   assertCan(actor, "create");
   refuseInDemo(actor);
 }

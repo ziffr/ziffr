@@ -10,7 +10,7 @@ export function PacksTrail({ page, href = "/settings/packs" }: { page: string; h
       <BreadcrumbList>
         <BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem>
         <BreadcrumbSeparator />
-        <BreadcrumbItem><BreadcrumbLink render={<Link href={href} />}>Packs</BreadcrumbLink></BreadcrumbItem>
+        <BreadcrumbItem><BreadcrumbLink render={<Link href={href} />}>Starter Kits</BreadcrumbLink></BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem><BreadcrumbPage>{page}</BreadcrumbPage></BreadcrumbItem>
       </BreadcrumbList>
