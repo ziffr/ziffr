@@ -2,7 +2,7 @@
 // fake Slack. Who may connect, that a second Workspace of the Organisation enables instead of hearing "elsewhere", the
 // Workspace switch, one Organisation per Slack team, the end of it all on disconnect, and the list of Workspaces.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { chatWorkspacesOf } from "./chat-current-workspace";
 import { db } from "./db";
@@ -166,6 +166,36 @@ describe("an Organisation Admin connects, each Workspace switches it on", () => 
     expect(slack.of("auth.revoke").length).toBe(before + 1);
     expect((await db().from("slack_installations").select("revoked_at").eq("workspace_id", b).single()).data!.revoked_at).not.toBeNull();
     expect(await slackBot(b)).toBeNull();
+  });
+
+  it("moves the install to a Workspace that still has an old revoked install row, and keeps Slack there", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    await useSlackHere(asActor(b, sara, "owner"), true);
+    // An old, revoked row of b (as a disconnect leaves it).
+    await db().from("slack_installations").insert({ workspace_id: b, team_id: "TOLD123", team_name: "Old", app_id: "AOLD123", bot_user_id: "UOLD123", bot_token: "revoked-token-is-no-longer-kept", scopes: "", revoked_at: new Date().toISOString() }).throwOnError();
+    expect(await handOverOrganisationSlack(a.id)).toBeNull();
+    const rows = (await db().from("slack_installations").select("workspace_id, revoked_at").eq("organisation_id", await organisationIdOf(a.id))).data!;
+    expect(rows).toEqual([expect.objectContaining({ workspace_id: b, revoked_at: null })]);
+    expect((await slackBot(b))?.token).toBe(slack.install.access_token);
+  });
+
+  it("throws and leaves everything as it was when the move fails, never revoking the token", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    await useSlackHere(asActor(b, sara, "owner"), true);
+    const real = db().rpc.bind(db());
+    const client = db() as unknown as { rpc: unknown };
+    const spy = vi.spyOn(client as { rpc: (...a: unknown[]) => unknown }, "rpc").mockImplementation(((fn: string, ...rest: unknown[]) => fn === "move_slack_install" ? Promise.resolve({ data: null, error: { message: "down" } }) : (real as (...a: unknown[]) => unknown)(fn, ...rest)) as never);
+    const before = slack.of("auth.revoke").length;
+    try { await expect(handOverOrganisationSlack(a.id)).rejects.toThrow(/could not be moved/); } finally { spy.mockRestore(); }
+    expect(slack.of("auth.revoke").length).toBe(before);
+    expect((await db().from("slack_installations").select("workspace_id, revoked_at").eq("workspace_id", a.id).single()).data!.revoked_at).toBeNull();
+    expect((await db().from("workspaces").select("slack_used_at").eq("id", b).single()).data!.slack_used_at).not.toBeNull();
   });
 
   it("keeps a Workspace's switch off when the token is sealed again", async () => {

@@ -309,7 +309,7 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
 /** Ends the Organisation's Slack in the database: the install revoked, every Workspace's switch off, the Workspaces' links and the account links forgotten. */
 /** A Workspace that holds a hosted Organisation's Slack install is going away (closed or deleted): the install moves to
  * another open Workspace of the Organisation that uses Slack. Where there is none it is left in place and returned, for
- * endOrganisationSlackAfter to end once the Workspace is really gone. Null when the Workspace holds no such install. */
+ * endOrganisationSlackAfter to end once the Workspace is really gone. A move that fails throws and changes nothing. Null when the Workspace holds no such install. */
 export async function handOverOrganisationSlack(workspaceId: string): Promise<{ organisationId: string; bot: SlackBot | null } | null> {
   const org = await organisationOfSlackWorkspace(workspaceId);
   if (!org || org.implicit) return null;
@@ -318,8 +318,11 @@ export async function handOverOrganisationSlack(workspaceId: string): Promise<{ 
   const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null)
     .is("importing_at", null).is("closed_by_admin_at", null).is("trial_closed_at", null).is("closed_because", null).order("created_at").limit(1).maybeSingle();
   if (next) {
-    const { error } = await db().from("slack_installations").update({ workspace_id: next.id as string }).eq("workspace_id", workspaceId).is("revoked_at", null);
-    if (!error) return null;
+    // One step in the database: the target's old revoked rows go and the active install moves, or nothing happens.
+    // Any failure throws, so the caller stops and nothing is ended: ending Slack is only for "no other Workspace uses it".
+    const { error } = await db().rpc("move_slack_install", { p_from: workspaceId, p_to: next.id as string });
+    if (error) throw new Error("The Organisation's Slack could not be moved to another Workspace.");
+    return null;
   }
   return { organisationId: org.id, bot: await slackInstallBot(org.id).catch(() => null) };
 }
