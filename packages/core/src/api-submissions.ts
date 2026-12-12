@@ -19,6 +19,7 @@ import { periodLabel, periodStart } from "./periods";
 import { isPeriodWord } from "./period-words";
 import { admitSubmitted, ValuesLimited } from "./value-admission";
 import { wordedPeriod } from "./worded-period";
+import { RAW_ALLOWANCE_WORDS } from "./raw-allowance";
 import { SOURCE_LABEL } from "./format";
 import { yearStartFor } from "./fiscal-year";
 import { unusualWarning } from "./workflow-engine";
@@ -31,6 +32,7 @@ export const REFUSED: Record<string, string> = {
   rejected_derived: "This is a Derived Metric: it is computed, never submitted.",
   rejected_archived: "This Metric is archived.",
   rejected_period_condensed: "This period was condensed; it takes no more values.",
+  rejected_raw_allowance: RAW_ALLOWANCE_WORDS,
   rejected_source: "This Metric does not take values from the API.",
   rejected_period: "That is not the first day of one of this Metric's periods, or it is in the future.",
   rejected_no_value: "The value is not a number.",
@@ -60,7 +62,7 @@ export type ApiSubmissionInput = { value: number; period?: string | null; breakd
  * metrics:read. */
 export type ApiSubmissionResult =
   | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string; note?: NoteSaved }
-  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period" | "wrong_unit"; detail: string; note?: NoteSaved };
+  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "raw_allowance" | "refused" | "which_period" | "wrong_unit"; detail: string; note?: NoteSaved };
 
 /** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
  * Visibility: a Metric the creator does not see is Forbidden, like one that does not exist; so is, for a key that may
@@ -128,6 +130,8 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction.", ...noted };
   // Before the other refusals, so a program can tell a condensed period (409) from a rule that refused its value (422).
   if (result.outcome === "rejected_period_condensed") return { ok: false, reason: "period_condensed", detail: reads ? result.detail : REFUSED.rejected_period_condensed };
+  // The Workspace's allowance on Raw Records is reached (raw-allowance.ts): nothing was recorded, nothing was deleted; the words hold no count.
+  if (result.outcome === "rejected_raw_allowance") return { ok: false, reason: "raw_allowance", detail: RAW_ALLOWANCE_WORDS };
   // A key that reads is told which Sources the Metric takes and how to change them, so a Metric made without the API
   // Source is not a dead end (ticket #612); one that may not read learns nothing it could not send.
   if (!result.ok && result.outcome === "rejected_source" && reads) {
@@ -163,10 +167,10 @@ export type ApiValueItem = ApiSubmissionInput & { metric: string };
 export type ApiItemResult = { metric: string; detail: string; note?: NoteSaved } & (
   | { status: "recorded" | "awaiting_approval"; period: string; value: number; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
   | { status: "which_period" }
-  | { status: "refused"; code: "locked" | "period_condensed" | "forbidden" | "unprocessable" | "not_found" | "failed" }
+  | { status: "refused"; code: "locked" | "period_condensed" | "raw_allowance" | "forbidden" | "unprocessable" | "not_found" | "failed" }
 );
 
-const CODE = { locked: "locked", period_condensed: "period_condensed", not_submitter: "forbidden", refused: "unprocessable", wrong_unit: "unprocessable" } as const;
+const CODE = { locked: "locked", period_condensed: "period_condensed", raw_allowance: "raw_allowance", not_submitter: "forbidden", refused: "unprocessable", wrong_unit: "unprocessable" } as const;
 
 /** Submits several values, each as `submitObservation` takes one and in the order sent (scope values:submit; GLOSSARY:
  * Value Note), so every rule, limit on words and visibility check is the single value's. One that is refused does not
