@@ -47,3 +47,6 @@ begin
 end $$;
 revoke all on function showcase_check_admit(text, integer) from public, anon, authenticated;
 grant execute on function showcase_check_admit(text, integer) to service_role;
+
+-- What erasing a person does with these (spec 0071): their check notes go with them (NOT NULL: the row is erased).
+insert into person_references (table_name, column_name, treatment, erasing) values ('showcase_check_calls', 'person_id', 'erased', 'row');
