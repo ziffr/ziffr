@@ -10,7 +10,7 @@ import { db } from "./db";
 import { expectLiveRefusal, linkedRefusal, type ApplyAsk } from "./showcase-apply-guard";
 import { checkBundleBytes, type BundleCheck } from "./showcase-api";
 import { planShowcaseBuild } from "./showcase-runner";
-import { assertDigestMatches, claimedDigestOf, heldShowcase, liveVersionSeq, quotaRefusal } from "./showcase-upload";
+import { ShowcaseSlowDown, assertDigestMatches, claimedDigestOf, heldShowcase, liveVersionSeq, quotaRefusal } from "./showcase-upload";
 import { storedFile } from "./showcase-job";
 import { getShowcaseVersion } from "./showcase-versions";
 import type { ShowcaseServiceActor } from "./showcase-service";
@@ -26,11 +26,22 @@ export type ShowcaseDryRunResult =
 /** The file a dry run looks at: the one sent with the request, or (when none is sent) the one already stored for the Showcase. */
 export type DryRunFile = { bytes: Uint8Array; contentType: string | undefined; claimedDigest?: string | null };
 
+/** A dry run that sends a file costs a compile, so it counts as an upload against the Partner's uploads per hour (no budget of its
+ * own): the same log row an upload leaves. Not atomic with the count (a soft cap, unlike the upload's locked one), which is enough here
+ * because a dry run stores nothing. A dry run of the stored file is already bounded by the read limit of the route. */
+async function spendDryRun(partner: { id: string; max_uploads_per_hour: number }): Promise<void> {
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  const { count } = await db().from("showcase_upload_log").select("partner_id", { count: "exact", head: true }).eq("partner_id", partner.id).gt("at", since);
+  if ((count ?? 0) >= partner.max_uploads_per_hour) throw new ShowcaseSlowDown("Your Partner has uploaded or tried too many files this hour. Try again later.");
+  await db().from("showcase_upload_log").insert({ partner_id: partner.id });
+}
+
 /** Tells what an apply of the file would do to this Showcase now. Changes nothing anywhere. */
 export async function dryRunShowcase(actor: ShowcaseServiceActor, name: string, sent: DryRunFile | null, ask: ApplyAsk = {}): Promise<ShowcaseDryRunResult> {
   const h = await heldShowcase(actor, name, "showcase:read");
   let file, files, digest: string;
   if (sent) {
+    await spendDryRun(h.partner);
     const claimed = claimedDigestOf(sent.claimedDigest);
     const result = checkBundleBytes(sent.bytes, sent.contentType);
     if (!result.ok || !result.expanded || !result.files) {
@@ -45,14 +56,18 @@ export async function dryRunShowcase(actor: ShowcaseServiceActor, name: string, 
     ({ file, files } = stored);
     digest = stored.digest;
   }
-  // Everything that would stop a real apply, each in its own sentence (never thrown: the point is to see them all).
+  // Too many Workspaces: answered before the plan-only compile, as an upload is refused before it is stored.
+  const quota = await quotaRefusal(h, file.workspaces.length);
+  if (quota && file.workspaces.length > h.partner.max_workspaces_per_showcase) {
+    return { ok: true, wouldApply: false, refusals: [quota], fromStoredFile: !sent, digest: `sha256:${digest}`, newVersion: false, live: await liveVersionSeq(h.showcase.id), workspaces: [], removed: [], changes: [] };
+  }
+  // Everything else that would stop a real apply, each in its own sentence (never thrown: the point is to see them all).
   const refusals: string[] = [];
   const linked = linkedRefusal(h.showcase.sourceRepo, ask.source);
   if (linked) refusals.push(linked);
   const live = await liveVersionSeq(h.showcase.id);
   const mismatch = expectLiveRefusal(ask.expectLive, live);
   if (mismatch) refusals.push(mismatch);
-  const quota = await quotaRefusal(h, file.workspaces.length);
   if (quota) refusals.push(quota);
   const { count: running } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).eq("showcase_uuid", h.showcase.id).in("state", ["queued", "running"]);
   if (running) refusals.push("A job of this Showcase is still running or waiting. An apply would be refused until it finishes.");

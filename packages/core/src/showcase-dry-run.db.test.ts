@@ -89,6 +89,22 @@ describe("a dry run", () => {
   });
 });
 
+describe("the cost of a dry run", () => {
+  it("answers a file with too many Workspaces before compiling it, and refuses the dry run over the hour's budget", async () => {
+    await db().from("showcase_partners").update({ max_workspaces_per_showcase: 1 }).eq("id", fx.A.id);
+    const over = await dryRunShowcase(A(), NAME, { bytes: json(file("Over", ["w1", "w2"])), contentType: "application/json" });
+    expect(over).toMatchObject({ ok: true, wouldApply: false, workspaces: [] });
+    expect(over.ok && over.refusals[0]).toContain("may have 1 Workspaces");
+    await db().from("showcase_partners").update({ max_workspaces_per_showcase: 50 }).eq("id", fx.A.id);
+    const used = (await db().from("showcase_upload_log").select("*", { count: "exact", head: true }).eq("partner_id", fx.A.id).gt("at", new Date(Date.now() - 3_600_000).toISOString())).count ?? 0;
+    await db().from("showcase_partners").update({ max_uploads_per_hour: used + 1 }).eq("id", fx.A.id);
+    await dryRunShowcase(A(), NAME, { bytes: json(file("Two")), contentType: "application/json" });
+    await expect(dryRunShowcase(A(), NAME, { bytes: json(file("Two")), contentType: "application/json" })).rejects.toThrow(/too many files/);
+    await dryRunShowcase(A(), NAME, null);
+    await db().from("showcase_partners").update({ max_uploads_per_hour: 1000 }).eq("id", fx.A.id);
+  });
+});
+
 describe("expectLive", () => {
   it("a wrong number changes nothing, 409; the right one is applied and records the stated source", async () => {
     await db().from("showcases").update({ source_repo: null }).eq("id", await uuid());
