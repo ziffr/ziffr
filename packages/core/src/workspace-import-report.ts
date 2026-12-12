@@ -119,8 +119,13 @@ export class ReportBuilder {
       invitations: this.invitations,
       mustConfirm: this.version >= 4,
     };
-    return { ...body, confirmation: createHash("sha256").update(JSON.stringify(body)).digest("hex") };
+    return { ...body, confirmation: confirmationOf(body) };
   }
+}
+
+/** The digest of a report's body: what a person hands back to confirm they saw exactly this report (the Workspace import and the Organisation import both use it). */
+export function confirmationOf(body: unknown): string {
+  return createHash("sha256").update(JSON.stringify(body)).digest("hex");
 }
 
 /** Whether two sums agree: float sums added in another order differ in the last digits, never in a digit that matters. */
