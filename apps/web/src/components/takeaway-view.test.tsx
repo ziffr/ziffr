@@ -22,8 +22,8 @@ describe("TakeawayView", () => {
     const w = judgementWords(judged)!;
     const html = renderToStaticMarkup(<TakeawayView takeaway={judged} />);
     expect(w.plain).toBe("Yes, they move together \u00b7 \u25cf\u25cf\u25cb Fairly sure");
-    for (const part of [w.state, w.dots, w.sure, w.aria, w.sheet.title]) expect(html).toContain(part);
-    expect(html.indexOf(w.state)).toBeLessThan(html.indexOf(judged.sentence!));
+    for (const part of [w.state!, w.dots, w.sure, w.aria, w.sheet.title]) expect(html).toContain(part);
+    expect(html.indexOf(w.state!)).toBeLessThan(html.indexOf(judged.sentence!));
     expect(headsUpMessage({ takeaway: judged }, ["A", "B"])!.text.startsWith(w.plain)).toBe(true);
   });
   it("draws no row where the Method makes no claim", () => {

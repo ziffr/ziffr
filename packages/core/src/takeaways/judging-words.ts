@@ -40,8 +40,8 @@ export function helpLine(more: number | null, span: Span, ctx: SayContext): stri
 
 /** A Takeaway's state and sureness in words, for every screen and text that shows them (spec 0109 ticket 5; spec 0041 rule 10). */
 export type JudgementWords = {
-  /** "Yes, something changed". */
-  state: string;
+  /** "Yes, something changed"; null for a forecast and a what-if, which make no claim and show only how sure. */
+  state: string | null;
   /** "Fairly sure". */
   sure: string;
   /** "●●○": decoration beside the words; the words carry the meaning. */
@@ -55,10 +55,19 @@ export type JudgementWords = {
   sheet: { title: string; lines: string[] };
 };
 
-/** The words of a Takeaway's state and sureness, or null where it makes no claim (a refusal, a forecast, a what-if). Link results carry a strength word and read "they move together". */
-export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strength">, language: Language = "en"): JudgementWords | null {
-  if (t.state == null || t.sureness == null) return null;
+/** The words of a Takeaway's state and sureness, or null where it makes no claim (a refusal; a forecast and a what-if have the sureness only). Link results carry a strength word and read "they move together". */
+export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strength" | "range">, language: Language = "en"): JudgementWords | null {
+  if (t.sureness == null) return null;
   const ctx: SayContext = { style: DEFAULT_NUMBER_STYLE, language };
+  if (t.state == null) {
+    // No claim (a forecast, a what-if): the row is only how sure, and the sheet says what the sureness is read from.
+    const sure = say(`sure-${t.sureness}`, {}, ctx);
+    const dots = surenessDots(t.sureness);
+    return {
+      state: null, sure, dots, aria: say(`sure-aria-${t.sureness}`, {}, ctx), plain: say("state-row-sure-only", { dots, sure }, ctx), sureness: t.sureness,
+      sheet: { title: say("how-sure-title", {}, ctx), lines: [say(t.range ? "how-sure-forecast" : "how-sure-what-if", {}, ctx), say(`how-sure-step-${t.sureness}`, {}, ctx), say("how-sure-careful", {}, ctx)] },
+    };
+  }
   const j: Judgement = { state: t.state, sureness: t.sureness };
   const plain = stateRow(j, t.strength ? "link" : "change", ctx);
   const [state] = plain.split(" \u00b7 ");

@@ -85,6 +85,26 @@ export function headsUpJudgement(adjusted: number): Judgement {
   return { state: "found", sureness: adjusted <= HEADS_UP_SURE.quite ? 3 : adjusted <= HEADS_UP_SURE.fairly ? 2 : 1 };
 }
 
+/** A forecast's sureness, read from its own track record: how often its 80 % range would have held on the periods already known. PLACEHOLDER cut points on the careful side
+ * (the range should hold about 4 times in 5): "quite" needs 8 periods tested and 3 in 4 held, "fairly" 6 tested and 3 in 5 held; fewer tests, or no record, is "not very sure".
+ * A caution under it is never the top step. */
+export const FORECAST_SURE = { quite: { tested: 8, held: 0.75 }, fairly: { tested: 6, held: 0.6 } } as const;
+
+/** The sureness of a forecast from its track record (`null` where nothing could be tested) and whether a caution stands under it. */
+export function forecastSureness(record: { tested: number; inBand: number } | null, caution: boolean): Sureness {
+  if (!record) return 1;
+  const held = record.tested > 0 ? record.inBand / record.tested : 0;
+  const step = record.tested >= FORECAST_SURE.quite.tested && held >= FORECAST_SURE.quite.held ? 3 : record.tested >= FORECAST_SURE.fairly.tested && held >= FORECAST_SURE.fairly.held ? 2 : 1;
+  return Math.min(step, caution ? 2 : 3) as Sureness;
+}
+
+/** The sureness of a what-if: the lowest of its rows. A value worked out from a formula is exact (3); one read from a link follows that link's strength word (strong 3, moderate 2,
+ * otherwise 1); a guess outside what was seen is 1. A caution is never the top step. No row that says anything: 1. */
+export function whatIfSureness(rows: readonly { kind: string; strength: string | null }[], caution: boolean): Sureness {
+  const steps = rows.filter((r) => r.kind !== "refused").map((r) => (r.kind === "worked-out" ? 3 : r.kind === "estimated" && r.strength === "strong" ? 3 : r.kind === "estimated" && r.strength === "moderate" ? 2 : 1));
+  return Math.min(steps.length > 0 ? Math.min(...steps) : 1, caution ? 2 : 3) as Sureness;
+}
+
 /** One judgement for a result made of several rows: the first row that found something (the rows come strongest first), else "nothing stands out" only if every row says so (at the lowest
  * step), else "too early". No rows, no judgement. */
 export function combine(rows: readonly Judgement[]): Judgement | null {

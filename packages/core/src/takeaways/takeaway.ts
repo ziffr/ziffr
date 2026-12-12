@@ -61,7 +61,7 @@ export type Takeaway = {
   chart?: ResultChart;
   /** Spec 0109: what the check found (found, nothing stands out, too early to tell); null on a refusal and on a Method that makes no claim (a forecast, a what-if, a description). */
   state: ResultState | null;
-  /** Spec 0109: how sure, 1 "Not very sure" to 3 "Quite sure"; null exactly where `state` is. */
+  /** Spec 0109: how sure, 1 "Not very sure" to 3 "Quite sure"; null on a refusal and where nothing is judged. A forecast and a what-if make no claim, so they have this and no `state`. */
   sureness: Sureness | null;
 };
 

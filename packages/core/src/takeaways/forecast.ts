@@ -20,6 +20,7 @@ import { periodsBetween, type Span } from "../periods";
 import { checkSuitability, minimumPeriods, SEASON_LENGTH, type Finding, type Rerun, type SuitabilityInputs } from "../suitability";
 import type { Metric, Point } from "../types";
 import { withWork } from "../work-bound";
+import { forecastSureness } from "./judging";
 import { answerTakeaway, refusalTakeaway, type Takeaway, type TakeawayContext } from "./takeaway";
 import { say, type CaseKey, type Slots } from "./wording";
 
@@ -180,6 +181,10 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
   }
 
   const record = backtest(rows, span, season, method, TRACK_PERIODS);
+  // Too few periods for the yearly (weekly) pattern to be checked: say how many it needs and when to look again, in the person's own periods.
+  // Only where at least 3 periods could be tested: a series shorter than that keeps exactly the notes it had, so the allowed-range notes are unchanged there.
+  const need = minimumPeriods("seasonal", { seasonLength: season });
+  const help = record && record.tested >= 3 && season > 1 && rows.length < need ? [text("fc-help-pattern", { n: rows.length, need, more: need - rows.length, pattern: text(span === "day" ? "pattern-weekly" : "pattern-yearly") })] : [];
   // The two records are there together, or neither.
   const third = best.choice.seasonal ? best.choice : null;
   const numbers = [
@@ -198,7 +203,9 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
     basis: text("fc-basis", { method: text(method === "holt" ? "fc-method-holt" : span === "day" ? "fc-method-holt-winters-weekly" : "fc-method-holt-winters"), n: rows.length }),
     assumptions: [text("fc-assumes")],
     cautions,
-    notes,
+    notes: [...notes, ...help],
+    // How sure: read from the track record of its own range; no state, as a forecast is not a claim.
+    sureness: forecastSureness(record, cautions.length > 0),
     track: record ? text("fc-track", { tested: record.tested, inside: record.inBand }) : text("fc-track-none"),
     footer: text("footer-forecast"),
     figures,
