@@ -7,7 +7,7 @@
 // SECURITY: who may is checked on every call (assertInstallationAdmin). Deleting is the one database step
 // delete_showcase_workspace / delete_showcase_organisation, each keyed on the Showcase's id: a Workspace or an Organisation
 // without that mark cannot be reached by it, whatever its name, and the demo and Practice Workspaces never carry one.
-import { offeredKey } from "./offered-overlay.js";
+import { offeredKey } from "./offered-overlay";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
