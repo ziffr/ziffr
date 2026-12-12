@@ -83,8 +83,9 @@ async function slackUsedHere(workspaceId: string): Promise<boolean> {
  * at Slack to send them to. */
 export async function startSlackInstall(actor: Actor): Promise<string> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  await mayConnect(actor);
+  // The Showcase / Practice refusal comes first, as before: it names the Workspace, not the person's role.
   await assertWayOpen(actor.workspaceId, "slack");
+  await mayConnect(actor);
   const settings = await settingsInEffect();
   if (!slackEnabled(settings)) throw new Error("Slack is not set up for this Ziffr.");
   const state = randomBytes(24).toString("base64url");
