@@ -440,8 +440,13 @@ describe("version 4: what lives inside the Workspace", () => {
   });
 
   it("refuses a new kind in a file that says it is an older version", () => {
-    const rs = v4([NOTE], { note: 1 }).map((r) => (r.kind === "header" ? { ...r, format: "ziffr.workspace-export/3" } : r));
-    expect(messages(text(rs)).length).toBeGreaterThan(0);
+    const PROBE = { note: NOTE, lock: LOCK, alert: { kind: "alert", metric: "m1", person: "p1", condition: "at_or_above", level: "50", delivery: "usual", includeUnapproved: true, paused: true }, contact: { kind: "contact", id: "c1", name: "Ada", email: "ada@example.test", submits: ["m1"] } };
+    for (const [kind, rec] of Object.entries(PROBE)) {
+      const rs = v4([rec], { [kind]: 1 }).map((r) => (r.kind === "header" ? { ...r, format: "ziffr.workspace-export/3" } : r));
+      const out = messages(text(rs));
+      expect(out.length, kind).toBeGreaterThan(0);
+      expect(out.join("\n"), kind).toMatch(/version 4|workspace-export\/4/);
+    }
   });
 
   it("refuses a note about a Metric the file does not hold, and a secret-looking field", () => {
