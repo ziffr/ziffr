@@ -113,13 +113,27 @@ test("raw tags, character references and unsafe link schemes do not", () => {
 
 test("ordinary sentences still take the short path", () => {
   for (const line of [
-    "Use `Array<string>` or the `<token>` placeholder.",
     "If a < b and b > c, then a < c.",
     "See [the guide](../guide.md#top), [site](https://example.test/a?b=1), [mail](mailto:a@example.test) and [here](#anchor).",
     "Visit <https://example.test> or <mailto:a@example.test>.",
     "[ref]: https://example.test/x",
     "Tom & Jerry cost 5 &amp; 6.",
   ]) assert.equal(ask({ [G]: `# S\n${line}\n` }).short, true, line);
+});
+
+test("raw tags and unsafe definitions are refused wherever they hide", () => {
+  for (const line of [
+    'x <img src="a`" onerror=x> `b` `',
+    "Use `<token>` here.",
+    "> [x]: javascript:alert(1)",
+    "- [x]: data:text/plain,a",
+    "1. [x]: vbscript:a",
+    "> > [x]: javascript:alert(1)",
+    "- > 1) [x]: data:a,b",
+    "text [x]: data:a,b",
+    "> [x]:",
+    "- [x](",
+  ]) assert.equal(ask({ [G]: `# S\n${line}\n` }).short, false, line);
 });
 
 test("a size line that matches no file does not", () => {

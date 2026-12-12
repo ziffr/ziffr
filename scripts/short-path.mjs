@@ -29,8 +29,8 @@ export const DENY_LINES = /<script|<iframe|<object|<embed|<form|<style|javascrip
 
 // DENY, by content, stricter (Astro renders raw HTML and character references in the guide): an added line may carry no raw
 // tag, no character reference and no link or autolink target other than http, https, mailto, a relative path or an #anchor.
-// Raw tags inside a one-backtick code span are exempt (`Array<string>`, `<token>`); a fenced block cannot be told apart from
-// a single added line, so a tag there is refused too (fail closed: such a diff takes the normal path).
+// A raw tag is refused even inside backticks (`<token>`): a code span cannot be told from a stray backtick on one line, so
+// such a diff takes the normal path (fail closed).
 const RAW_TAG = /<\/?[a-zA-Z!?]/;
 const CHAR_REF = /&#|&colon;|&Tab;|&NewLine;/i;
 const SAFE_SCHEME = /^(https?|mailto):/i;
@@ -40,19 +40,22 @@ const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 export function unsafeLine(line) {
   if (DENY_LINES.test(line)) return "markup that could run";
   if (CHAR_REF.test(line)) return "a character reference";
-  // A link whose target starts on the next line cannot be read from this line alone.
-  if (/\]\(\s*$/.test(line) || /^\s*\[[^\]]*\]:\s*$/.test(line)) return "a link target on the next line";
+  // Container markers (quote, list, numbered list, nested) may precede a definition; test the line with and without them.
+  const bare0 = line.replace(/^(\s*(>|[-*+]|\d+[.)])\s*)*/, "");
+  for (const l of [line, bare0]) {
+    // A link whose target starts on the next line cannot be read from this line alone.
+    if (/\]\(\s*$/.test(l) || /\[[^\]]*\]:\s*$/.test(l)) return "a link target on the next line";
+  }
   const targets = [...line.matchAll(/\]\(\s*<?([^)>]*)/g)].map((m) => m[1]);
-  const def = /^\s*\[[^\]]*\]:\s*<?(\S+)/.exec(line);
-  if (def) targets.push(def[1]);
+  // A definition counts wherever the `]:` sits on the line (not anchored at the start).
+  for (const m of line.matchAll(/\[[^\]]*\]:\s*<?(\S+)/g)) targets.push(m[1]);
   for (const auto of line.matchAll(/<([a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>]*)>/g)) targets.push(auto[1]);
   for (const t of targets) {
     const bare = t.replace(/[\x00-\x20\x7f]/g, "");
     if (HAS_SCHEME.test(bare) && !SAFE_SCHEME.test(bare)) return `a link to ${bare.slice(0, 20)}`;
   }
-  // Remove safe autolinks and one-backtick code spans (unless a backslash may have escaped a backtick); no tag may remain.
-  let rest = line.replace(/<(https?:|mailto:)[^\s<>]*>/gi, "");
-  if (!line.includes("\\`")) rest = rest.replace(/(?<!`)`[^`\n]+`(?!`)/g, "");
+  // Remove only complete safe autolinks; no tag may remain (no code-span exemption: a backtick may belong to something else).
+  const rest = line.replace(/<(https?:|mailto:)[^\s<>]*>/gi, "");
   if (RAW_TAG.test(rest)) return "a raw HTML tag";
   return "";
 }
