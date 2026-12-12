@@ -49,3 +49,9 @@ describe("checkOrganisationExportManifest", () => {
     for (const v of [undefined, 1, "x", { workspaces: "x" }, { workspaces: [null] }, { workspaces: [{ counts: 1, leftOut: 1 }] }]) expect(() => checkOrganisationExportManifest(v)).not.toThrow();
   });
 });
+
+describe("the manifest an export writes", () => {
+  it("accepts a file name of one number alone and of four short words, and a left-out kind with a fixed reason", () => {
+    expect(checkOrganisationExportManifest(good({ workspaces: [workspace({ file: "01.jsonl.gz" }), workspace({ label: "w2", file: "02-a-b-c-d.jsonl.gz", partial: true, leftOut: [{ what: "Tag", why: "Left out of this file; the Workspace Export page of that Workspace says which and why.", count: 3 }] })], partial: true })).ok).toBe(true);
+  });
+});

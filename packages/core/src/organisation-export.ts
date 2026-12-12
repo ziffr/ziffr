@@ -13,12 +13,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { finished } from "node:stream/promises";
-import { ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, type OrganisationExportManifest, type OrganisationExportWorkspace } from "@ziffr/pack";
+import { checkOrganisationExportManifest, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, type OrganisationExportManifest, type OrganisationExportWorkspace } from "@ziffr/pack";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { organisationActor, organisationOfWorkspace } from "./organisations";
 import { exportWorkspace, lastSignIn, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOld, type ExportPreview } from "./workspace-export";
-import { sweepSpools } from "./workspace-export-file";
+import { sweepSpools, STREAM_MAX_MS, WorkspaceExportBusy } from "./workspace-export-file";
 
 /** The export is refused because some Workspaces have nobody who is both an Organisation Admin and their Owner: it names them. */
 export class OrganisationExportRefused extends Forbidden {
@@ -60,10 +60,49 @@ export async function organisationExportState(actor: Actor, options: { sessionSt
   return { organisationName: org.name, workspaces: rows.length, lacking: rows.filter((r) => !r.owner).map((r) => r.name), signedInRecently: recent(await lastSignIn(actor.personId)) && (options.sessionStartedAt === undefined || recent(options.sessionStartedAt)) };
 }
 
-/** A name for a file: the Workspace's number and its name as plain lower-case letters and digits, never the name itself. */
+/** A name for a file: the Workspace's number and up to four plain ASCII words of its name (30 letters at most), never the name itself; it always fits the manifest's file pattern, and is the number alone when the name has no such word. */
 function fileName(index: number, name: string): string {
-  const slug = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/g, "");
-  return `${String(index + 1).padStart(2, "0")}${slug ? `-${slug}` : ""}.jsonl.gz`;
+  const words = name.normalize("NFKD").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const kept: string[] = [];
+  let used = 0;
+  for (const w of words.slice(0, 4)) {
+    const part = w.slice(0, Math.max(0, 30 - used));
+    if (!part) break;
+    kept.push(part);
+    used += part.length;
+  }
+  return `${String(index + 1).padStart(2, "0")}${kept.map((w) => `-${w}`).join("")}.jsonl.gz`;
+}
+
+/** A name the manifest accepts: no control character or angle bracket, 80 characters at most, never empty (else the fallback). */
+function manifestName(name: string, fallback: string): string {
+  const plain = [...name.replace(/[\u0000-\u001f\u007f<>]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, 80).join("").trim();
+  return plain || fallback;
+}
+
+/** The kinds of thing a Workspace file can leave out, as the manifest says them: a fixed list, so no text from data reaches it. */
+const LEFT_OUT_KINDS = new Set(["Actions", "Alerts", "Contacts", "Dashboard", "Deck", "Metric", "Metrics", "Person", "Set ups from Starter Kits", "Shares", "Snapshots", "Submitters", "Tag", "Tags", "Theme", "Threads", "Value Notes", "Workflow", "Workspace"]);
+/** The one reason the manifest gives for anything left out: the Workspace Export page says which and why, by name, to the person who exports. */
+const LEFT_OUT_WHY = "Left out of this file; the Workspace Export page of that Workspace says which and why.";
+
+/** Counts what was left out by kind only: a fixed kind and a fixed reason, never a name or a reason written from data. */
+function leftOutByKind(items: ExportPreview["leftOut"]): OrganisationExportWorkspace["leftOut"] {
+  const grouped = new Map<string, number>();
+  for (const l of items) {
+    const what = LEFT_OUT_KINDS.has(l.what) ? l.what : "Other";
+    grouped.set(what, (grouped.get(what) ?? 0) + 1);
+  }
+  return [...grouped].slice(0, 50).map(([what, count]) => ({ what, why: LEFT_OUT_WHY, count }));
+}
+
+/** An Organisation Export is running for these Organisations on this server: one each, so one cannot use up the disk of the others. */
+const runningOrganisations = new Set<string>();
+/** The refusal when an Organisation already has an export running. */
+class OrganisationExportBusy extends WorkspaceExportBusy {
+  constructor() {
+    super();
+    this.message = "An export of this Organisation is already running; try again in a few minutes.";
+  }
 }
 
 /** The 512-byte header of one tar entry (ustar), for a plain file named by this module: never a name from outside. */
@@ -96,7 +135,9 @@ export type OrganisationExportDownload = { filename: string; stream: AsyncGenera
  * Export as that person, one after the other, and the manifest follows the last. Not stored: temporary files go as each is sent.
  * `now` fixes the moment the sign-in is judged at, so a long export is not cut off by its own length.
  */
-export async function exportOrganisation(person: { personId: string }, organisationId: string, options: { now?: Date; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<OrganisationExportDownload> {
+export async function exportOrganisation(person: { personId: string; viaKey?: true; key?: unknown }, organisationId: string, options: { now?: Date; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<OrganisationExportDownload> {
+  // Only the signed-in person themselves: a caller reached through an Access Key, Token or View Link must not get round its key's limits.
+  if (person.viaKey || person.key) throw new Forbidden("An Organisation Export is for a signed-in person, not for a key.");
   const org = await organisationActor(person, organisationId);
   const { data: o } = await db().from("organisations").select("name").eq("id", organisationId).single();
   const rows = await workspacesWithOwner(person.personId, org.organisationId);
@@ -121,15 +162,32 @@ export async function exportOrganisation(person: { personId: string }, organisat
   }
   if (refused.length) throw refusal(refused);
   const files = rows.map((r, i) => fileName(i, r.name));
+  const organisationName = manifestName((o?.name as string) ?? "", "Organisation");
+  // The manifest is checked as it will look BEFORE the first byte (sizes and digests stand in), so a name or a file name it would refuse never costs a long export.
+  const draft = (workspaces: OrganisationExportWorkspace[]): OrganisationExportManifest => ({ format: ORGANISATION_EXPORT_FORMAT, exportedAt: now.toISOString(), organisation: { name: organisationName }, partial: workspaces.some((w) => w.partial), workspaces });
+  const stand = rows.map((r, i): OrganisationExportWorkspace => { const leftOut = leftOutByKind(previews[i].leftOut); return { label: `w${i + 1}`, name: manifestName(r.name, `Workspace ${i + 1}`), file: files[i], size: 1, digest: `sha256:${"0".repeat(64)}`, partial: leftOut.length > 0, counts: previews[i].counts, leftOut }; });
+  if (!checkOrganisationExportManifest(draft(stand)).ok) throw new Error("The Organisation Export could not be made: its list of files did not pass its own check.");
 
   async function* archive(): AsyncGenerator<Uint8Array> {
     await sweepSpools();
     // The same name pattern as the Workspace Export's spool, so a folder a crash left behind is swept by the same sweep.
     const dir = await mkdtemp(join(tmpdir(), "ziffr-export-"));
+    // One at a time for each Organisation (checked and taken with no wait between), cut off after the longest time a Workspace download may take.
+    if (runningOrganisations.has(organisationId)) {
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+      throw new OrganisationExportBusy();
+    }
+    runningOrganisations.add(organisationId);
     const made: OrganisationExportWorkspace[] = [];
+    const deadline = Date.now() + STREAM_MAX_MS;
+    // A reader that stops reading would hold the folder: at the deadline it is deleted whatever the generator waits for.
+    const cutter = setTimeout(() => void rm(dir, { recursive: true, force: true }).catch(() => {}), STREAM_MAX_MS);
+    cutter.unref?.();
+    const late = () => { if (Date.now() > deadline) throw new Error("The download took too long and was cut off. Start it again."); };
     try {
       for (const [i, a] of actors.entries()) {
         if (options.signal?.aborted) throw new Error("The download was closed before the files were ready.");
+        late();
         const file = await exportWorkspace(a, { now, sessionStartedAt: options.sessionStartedAt, signal: options.signal });
         const path = join(dir, "file");
         const out = createWriteStream(path, { flags: "w", mode: 0o600 });
@@ -150,27 +208,21 @@ export async function exportOrganisation(person: { personId: string }, organisat
           throw e;
         }
         yield tarHeader(`workspaces/${files[i]}`, size, now);
-        for await (const chunk of createReadStream(path)) yield chunk as Uint8Array;
+        for await (const chunk of createReadStream(path)) { late(); yield chunk as Uint8Array; }
         yield pad(size);
         await rm(path, { force: true });
-        // What was left out is said by kind and reason with a number, never by name.
-        const grouped = new Map<string, { what: string; why: string; count: number }>();
-        for (const l of previews[i].leftOut) {
-          const key = `${l.what}\u0000${l.why}`;
-          const g = grouped.get(key) ?? { what: l.what, why: l.why, count: 0 };
-          g.count++;
-          grouped.set(key, g);
-        }
-        const leftOut = [...grouped.values()].slice(0, 50);
-        made.push({ label: `w${i + 1}`, name: rows[i].name, file: files[i], size, digest: `sha256:${hash.digest("hex")}`, partial: leftOut.length > 0, counts: previews[i].counts, leftOut });
+        made.push({ ...stand[i], size, digest: `sha256:${hash.digest("hex")}` });
       }
-      const manifest: OrganisationExportManifest = { format: ORGANISATION_EXPORT_FORMAT, exportedAt: now.toISOString(), organisation: { name: (o?.name as string) ?? "Organisation" }, partial: made.some((w) => w.partial), workspaces: made };
+      const manifest = draft(made);
+      if (!checkOrganisationExportManifest(manifest).ok) throw new Error("The Organisation Export could not be made: its list of files did not pass its own check.");
       const body = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, "utf8");
       yield tarHeader("manifest.json", body.byteLength, now);
       yield body;
       yield pad(body.byteLength);
       yield Buffer.alloc(1024);
     } finally {
+      clearTimeout(cutter);
+      runningOrganisations.delete(organisationId);
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
   }

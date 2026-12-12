@@ -107,6 +107,32 @@ describe("an Organisation Export", () => {
     expect(file.workspaces.map((w) => w.name)).toEqual(["Alpha", "Beta"]);
   });
 
+  it("makes a manifest that passes its check for awkward names and a Workspace with something left out, holding no name of an item", async () => {
+    const s = await organisation();
+    await db().from("workspaces").update({ name: "<b>" + "x".repeat(120) }).eq("id", s.made[0].id).throwOnError();
+    await db().from("workspaces").update({ name: "a b c d e f g h i j k l" }).eq("id", s.made[1].id).throwOnError();
+    await createMetric(s.made[0].actor(s.boss, "owner"), { name: "Churn <30d", period: "month", aggregation: "sum", polarity: "higher" }, quiet);
+    const { entries } = await download({ personId: s.boss }, s.org);
+    const text = entries.at(-1)!.data.toString("utf8");
+    expect(checkOrganisationExportManifest(JSON.parse(text)).ok).toBe(true);
+    expect(text).not.toContain("Churn");
+    expect(entries[1].name).toMatch(/^workspaces\/02-a-b-c-d\.jsonl\.gz$/);
+  });
+
+  it("is refused to a caller reached through a key, and one Organisation Export runs at a time", async () => {
+    const s = await organisation();
+    await expect(exportOrganisation({ personId: s.boss, viaKey: true }, s.org)).rejects.toBeInstanceOf(Forbidden);
+    const first = await exportOrganisation({ personId: s.boss }, s.org);
+    const second = await exportOrganisation({ personId: s.boss }, s.org);
+    const it1 = first.stream[Symbol.asyncIterator]();
+    await it1.next();
+    await expect(second.stream.next()).rejects.toThrow(/already running/);
+    await it1.return?.(undefined);
+    const third = await exportOrganisation({ personId: s.boss }, s.org);
+    await expect(third.stream.next()).resolves.toBeTruthy();
+    await third.stream.return(undefined);
+  });
+
   it("is refused to an Organisation Admin who is not Owner of every Workspace, naming the others, and makes nothing", async () => {
     const s = await organisation({ ownBeta: false });
     const err = await exportOrganisation({ personId: s.boss }, s.org).catch((e) => e);
