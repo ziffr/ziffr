@@ -28,3 +28,9 @@ A Showcase Builder may extend or delete any of the Partner's Showcases, not only
 4. When it is done, open the Showcase to make Access Words and read its visits.
 
 Your Partner's limits hold here as everywhere: the number of uploads and builds an hour, and of Workspaces. A refusal says which one. A Showcase that is not your Partner's cannot be chosen.
+
+## Go back to an older Version, or hold one
+
+Every build of a Showcase is a **Version**. If the newest one is wrong, the Showcase command can apply an older one again (`showcase rollback <name> <version>`): it becomes a new Version and the old one stays. Only the files of the newest ten Versions and of **pinned** ones are kept; a rollback to a Version whose file is gone says so and changes nothing.
+
+`showcase pin <name> <version>` keeps a Version (three at most) and **holds** the Showcase: what is live stays, and a file pushed meanwhile is checked and kept, but not built. `showcase unpin` or `showcase unhold` ends the hold and builds the newest waiting file once.

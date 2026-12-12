@@ -10,7 +10,7 @@ import { db } from "./db";
 import { expectLiveRefusal, linkedRefusal, type ApplyAsk } from "./showcase-apply-guard";
 import { checkBundleBytes, type BundleCheck } from "./showcase-api";
 import { planShowcaseBuild } from "./showcase-runner";
-import { assertDigestMatches, claimedDigestOf, heldShowcase, liveVersionSeq, quotaRefusal, refusal } from "./showcase-upload";
+import { assertDigestMatches, claimedDigestOf, heldSentence, heldShowcase, liveVersionSeq, quotaRefusal, refusal } from "./showcase-upload";
 import { storedFile } from "./showcase-job";
 import { getShowcaseVersion } from "./showcase-versions";
 import type { ShowcaseServiceActor } from "./showcase-service";
@@ -64,6 +64,7 @@ export async function dryRunShowcase(actor: ShowcaseServiceActor, name: string, 
   const linked = linkedRefusal(h.showcase.sourceRepo, ask.source);
   if (linked) refusals.push(linked);
   const live = await liveVersionSeq(h.showcase.id);
+  if (h.showcase.held) refusals.push(await heldSentence(h.showcase.id));
   const mismatch = expectLiveRefusal(ask.expectLive, live);
   if (mismatch) refusals.push(mismatch);
   if (quota) refusals.push(quota);
