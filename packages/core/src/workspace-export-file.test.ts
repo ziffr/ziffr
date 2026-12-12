@@ -2,12 +2,13 @@
 // gzipped, and the reader holds an untrusted stream to its limits while it reads. No database.
 import { gunzipSync, gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { mkdirSync, existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import { readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
+import { MAX_SPOOLED_EXPORTS, spooledExportsRunning, sweepSpools, WorkspaceExportBusy, readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
 
 const metric = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" } as const;
 const RECORDS: WorkspaceExportRecord[] = [
@@ -243,5 +244,55 @@ describe("protection and digest", () => {
     expect(spools().length).toBe(before + 1);
     await stream.return(undefined);
     expect(spools().length).toBe(before);
+  });
+
+  it("refuses the export past the number that may run at once, and lets go of its place when one is cut off", async () => {
+    const running = spooledExportsRunning();
+    const open: ReturnType<typeof writeWorkspaceExport>[] = [];
+    for (let i = running; i < MAX_SPOOLED_EXPORTS; i++) {
+      const s = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true });
+      await s.next();
+      open.push(s);
+    }
+    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    expect(spooledExportsRunning()).toBe(MAX_SPOOLED_EXPORTS);
+    await open[0].return(undefined);
+    expect(spooledExportsRunning()).toBe(MAX_SPOOLED_EXPORTS - 1);
+    const again = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true });
+    await again.next();
+    await again.return(undefined);
+    for (const s of open.slice(1)) await s.return(undefined);
+    expect(spooledExportsRunning()).toBe(running);
+  });
+
+  it("stops the writing and frees everything when the request is closed", async () => {
+    const before = spools().length;
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(writeWorkspaceExportAll(RECORDS, { sealed: true, signal: ctl.signal })).rejects.toThrow(/closed/);
+    expect(spools().length).toBe(before);
+    expect(spooledExportsRunning()).toBe(0);
+  });
+
+  it("refuses at once, while the gzip file is written, when it would pass the download limit", async () => {
+    const before = spools().length;
+    const hex = (i: number) => createHash("sha256").update(String(i)).digest("hex");
+    const big: WorkspaceExportRecord[] = [RECORDS[0], ...Array.from({ length: 300 }, (_, i) => ({ kind: "group", id: `g${i}`, name: hex(i).slice(0, 30) + hex(i + 1000).slice(0, 30) }) as WorkspaceExportRecord)];
+    await expect(writeWorkspaceExportAll(big, { sealed: true, limits: { fileBytes: 2_000, textBytes: 50_000_000 } })).rejects.toThrow(/larger than 2,000 bytes/);
+    expect(spools().length).toBe(before);
+    expect(spooledExportsRunning()).toBe(0);
+  });
+
+  it("sweeps an old leftover folder at start but never a fresh one", async () => {
+    const fresh = join(tmpdir(), "ziffr-export-Fr3sh1");
+    const old = join(tmpdir(), "ziffr-export-0ldOne");
+    mkdirSync(fresh, { recursive: true });
+    mkdirSync(old, { recursive: true });
+    const long = new Date(Date.now() - 7 * 3_600_000);
+    utimesSync(old, long, long);
+    await sweepSpools();
+    expect(existsSync(fresh)).toBe(true);
+    expect(existsSync(old)).toBe(false);
+    rmSync(fresh, { recursive: true, force: true });
   });
 });

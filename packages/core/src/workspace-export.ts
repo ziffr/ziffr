@@ -33,6 +33,7 @@ import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
+export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { carriedRange } from "./allowed-range-carry";
 import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
@@ -712,7 +713,7 @@ export type WorkspaceExportDownload = { filename: string; stream: AsyncGenerator
  * as it is and, if it throws, ends the response with an error rather than a short file. When the stream ends, or is cut,
  * the Audit Log records how many bytes and values it held and whether it was complete. `now` is for tests.
  */
-export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null } = {}): Promise<WorkspaceExportDownload> {
+export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<WorkspaceExportDownload> {
   await assertOwner(actor);
   const now = options.now ?? new Date();
   const recent = (at: Date | null | undefined) => Boolean(at) && now.getTime() - at!.getTime() <= SIGN_IN_WINDOW_MS;
@@ -730,7 +731,7 @@ export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?
   let complete = false;
   async function* counted() {
     try {
-      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true })) {
+      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true, signal: options.signal })) {
         bytes += chunk.byteLength;
         yield chunk;
       }

@@ -41,7 +41,7 @@
         "digest": {
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$",
-          "description": "The SHA-256 of the text of everything after the header line (every later line with its line break), as `sha256:` and 64 hex digits. A reader checks it before it reads any record and refuses a file that was changed. Left out in older files."
+          "description": "The SHA-256 of the text of everything after the header line (every later line with its line break), as `sha256:` and 64 hex digits. A reader checks it before it reads any record and refuses a file that was damaged or cut off. It does not prove who wrote the file or that nobody edited it: anyone can write a new digest or leave it out. Left out in older files."
         },
         "workspace": {
           "type": "object",

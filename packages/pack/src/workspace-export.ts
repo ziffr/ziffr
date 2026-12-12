@@ -211,7 +211,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
-      digest: { type: "string", pattern: "^sha256:[0-9a-f]{64}$", description: "The SHA-256 of the text of everything after the header line (every later line with its line break), as `sha256:` and 64 hex digits. A reader checks it before it reads any record and refuses a file that was changed. Left out in older files." },
+      digest: { type: "string", pattern: "^sha256:[0-9a-f]{64}$", description: "The SHA-256 of the text of everything after the header line (every later line with its line break), as `sha256:` and 64 hex digits. A reader checks it before it reads any record and refuses a file that was damaged or cut off. It does not prove who wrote the file or that nobody edited it: anyone can write a new digest or leave it out. Left out in older files." },
       workspace: obj({
         name: { ...appText(80), minLength: 1 },
         timeZone: { type: "string", maxLength: 64, pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$", description: "A time zone name such as “Europe/Berlin”." },

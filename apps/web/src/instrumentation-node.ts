@@ -2,6 +2,7 @@
 // says what is wrong with settings only whoever reads the server's log can fix.
 import { prepareSetupCode } from "@ziffr/core/installation-admins";
 import { marketplaceKeyProblem } from "@ziffr/core/marketplace";
+import { sweepSpools } from "@ziffr/core/workspace-export-file";
 import { syncTrialLimits } from "@ziffr/core/trial-limits-in-effect";
 
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */
@@ -31,4 +32,10 @@ export async function refreshTrialLimits(): Promise<void> {
   } catch {
     // Not migrated yet, or the database is not up: the hourly trial job does it.
   }
+}
+
+/** Removes what an export left in the temporary folder when the server stopped in the middle of one (it keeps nothing
+ * else there); fire-and-forget, never stops the server from starting. */
+export function sweepExportLeftovers(): void {
+  void sweepSpools().catch(() => {});
 }
