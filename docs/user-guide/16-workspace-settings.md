@@ -255,7 +255,7 @@ Every Workspace computes by ratio until an Owner or Admin changes it. A Metric c
 
 ### Retention
 
-**Retention** sets the **default** for new Metrics: keep values for 2, 3, 5, 7 or 10 years (or a number of months, at least 13), then condense them into longer periods or delete them. Without one, every value is kept for ever. Only Owners set it, since it decides what every Metric made afterwards starts with and deleting cannot be undone; Admins see it, Members and Guests do not see the section. The demo has none.
+**Retention** sets the **default** for new Metrics: keep values for 2, 3, 5, 7 or 10 years (or a number of months, at least 13), then condense them into longer periods or delete them. Without one, every value is kept. Only Owners set it, since it decides what every Metric made afterwards starts with and deleting cannot be undone; Admins see it, Members and Guests do not see the section. The demo has none.
 
 The default is **copied** into a new Metric when it is made, with no link back: changing it later changes no Metric that exists. A Metric it does not fit (a rate cannot be condensed) gets none, and the copy waits 7 days like any confirmed Retention, so it can be cancelled on the Metric's page. Choose **Save as the default**.
 
