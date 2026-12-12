@@ -32,6 +32,21 @@ const refused = async (input: AsyncIterable<Uint8Array>, limits?: { fileBytes: n
   throw new Error("was not refused");
 };
 
+// A test can hold back the next `mkdtemp` (the folder of a spooled export) to cut the export off while it is pending.
+const slowMkdtemp = vi.hoisted(() => ({ gate: null as Promise<void> | null }));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...real,
+    mkdtemp: async (...args: Parameters<typeof real.mkdtemp>) => {
+      const gate = slowMkdtemp.gate;
+      slowMkdtemp.gate = null;
+      if (gate) await gate;
+      return real.mkdtemp(...args);
+    },
+  };
+});
+
 describe("write and read", () => {
   it("round-trips a file, plain and gzipped, with the end record the writer made", async () => {
     for (const gzip of [false, true]) {
@@ -289,6 +304,30 @@ describe("protection and digest", () => {
       expect(spooledExportsRunning()).toBe(0);
       expect(spools().length).toBe(before);
       await expect(stream.next()).rejects.toThrow(/cut off/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("deletes a folder made after the build timeout already fired, and frees both places", async () => {
+    const before = spools().length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let open!: () => void;
+      slowMkdtemp.gate = new Promise<void>((r) => (open = r));
+      const stream = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-late-folder" });
+      const caught = stream.next().catch((e) => e);
+      for (let i = 0; i < 50 && spooledExportsRunning() === 0; i++) await realSleep(10);
+      expect(spooledExportsRunning()).toBe(1);
+      vi.advanceTimersByTime(BUILD_MAX_MS + 1000);
+      expect(String(await caught)).toMatch(/cut off/);
+      expect(spooledExportsRunning()).toBe(0);
+      // Only now does the folder get made; it must not stay behind.
+      open();
+      for (let i = 0; i < 100 && spools().length > before; i++) await realSleep(20);
+      await realSleep(100);
+      expect(spools().length).toBe(before);
+      expect(spooledExportsRunning()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

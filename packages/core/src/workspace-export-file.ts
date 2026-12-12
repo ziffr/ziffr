@@ -286,7 +286,7 @@ export class WorkspaceExportBusy extends Error {
 export const spooledExportsRunning = (): number => spoolsRunning;
 
 /** One export's place (the server's and the Workspace's) and its folder, freed once however the export ends or is cut off. */
-type Lease = { dir: string; release: () => Promise<void> };
+type Lease = { dir: string; released: boolean; release: () => Promise<void> };
 
 /** Takes a place for one export, or refuses with `WorkspaceExportBusy`. */
 function takeSlot(owner?: string): Lease {
@@ -297,11 +297,14 @@ function takeSlot(owner?: string): Lease {
   let freed = false;
   const lease: Lease = {
     dir: "",
+    released: false,
     release: async () => {
       if (freed) return;
       freed = true;
       // The folder goes first, so a place is never free while its file is still on the disk.
       if (lease.dir) await rm(lease.dir, { recursive: true, force: true }).catch(() => {});
+      // Set after the folder is dealt with: a folder made later (the writer was still waiting) sees it and deletes itself.
+      lease.released = true;
       spoolsRunning--;
       if (owner) {
         const n = (runningFor.get(owner) ?? 1) - 1;
@@ -350,6 +353,11 @@ async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportRe
     await sweepSpools();
     dir = await mkdtemp(join(tmpdir(), SPOOL_PREFIX));
     lease.dir = dir;
+    // Cut off while the folder was being made: release found nothing to delete, so this folder deletes itself.
+    if (lease.released) {
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+      refuse("The download was closed before the file was ready.");
+    }
     stopped();
     // A long export keeps its folder fresh, so the sweep never takes it for a leftover.
     touch = setInterval(() => void utimes(dir, new Date(), new Date()).catch(() => {}), SPOOL_TOUCH_MS);
@@ -477,6 +485,8 @@ export function writeWorkspaceExport(records: AsyncIterable<WorkspaceExportRecor
         // The place is taken: the caller records the start now, before anything is built, so every attempt that
         // got a place counts, however it ends. Only a refusal for being busy (above) leaves no trace.
         await options.onStart?.();
+        // Cut off while the start was being recorded: nothing is built.
+        if (dead) refuse(gone);
         inner = spooled(linesOf(records, limits), limits, options.gzip !== false, lease, stop.signal);
         for (;;) {
           const next = await Promise.race([inner.next(), cutOff]);
