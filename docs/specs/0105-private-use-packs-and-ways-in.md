@@ -1,6 +1,6 @@
 # 0105 Packs and ways in for people who track their own life
 
-**Status:** draft. **Tracking issue:** #2464. Owner direction 2026-12-10. Facts read from `origin/main` at `dc0f9cb2f`; vendor claims were not checked against vendor documentation (see [What was not checked](#what-was-not-checked)).
+**Status:** accepted 2026-12-12 (the owner answered every question that blocked building; see [Questions and answers](#questions-and-answers)). **Tracking issue:** #2464. Owner direction 2026-12-10. Facts read from `origin/main` at `dc0f9cb2f`; vendor claims were not checked against vendor documentation (see [What was not checked](#what-was-not-checked)).
 
 ## Problem Statement
 
@@ -23,6 +23,11 @@ One person, in a Workspace of their own, who is Owner, Submitter and only reader
 7. A Pack carrying Other Names is #2507 (Packs carrying Other Names).
 8. Voice entry is the phone keyboard's dictation, not the voice-message button: #2463 (explain voice entry), PR #2530.
 9. The Free plan holds 10 Metrics, Derived Metrics included (workspace-limits).
+11. **One budget starter kit with a rename note**, not three separate kits (Q1, owner answered 2026-12-12). One file, one version history; named copies can be added later.
+12. **The Daily check-in keeps its 8 Metrics** (Q6, owner answered 2026-12-12). The Free plan then holds one kit; the Small plan holds both, and the Marketplace page says so.
+13. **The check-in's Marketplace page says "not for medical use" in its first line** (Q3, owner answered 2026-12-12). The same opening goes on the other health kits.
+14. **An agent drafts the health-data privacy line** for the owner to edit (Q4, owner answered 2026-12-12). Nothing is published by the agent.
+15. **"For Home Assistant" goes in the Home energy kit's text only, not in its name** (Q5, owner answered 2026-12-12, accepting the recommendation).
 10. The public word for a Pack will be "starter" (#2516, call a Pack a starter everywhere). This spec says **Pack** (GLOSSARY) for the current thing. See [Risks](#risks) for the word collision with the glossary's **Starter**.
 
 ## What a private person can use today
@@ -68,9 +73,9 @@ Order from the owner: build the first two, then the rest. **Basics fit the Free 
 | --- | --- | --- | --- |
 | 1 | **Daily check-in** | Mood, Energy, Stress (1 to 5, average), Sleep (hours), Exercise (minutes), Water (glasses), Weight (kg), Something good happened (1 or 0). 8 in all. Evening Workflow, trend dashboard. | Draft exists (PR #2499). |
 | 2 | **Project budget: wedding** | Venue, Catering, Attire, Photo and video, Music, Flowers, Rings, Other (rule "add up", yearly, Target each, lower is better); Total spent (Derived, sum of the eight); Guests confirmed. 10 in all. Renamed for a renovation, a trip or a move. | Draft exists (PR #2499). |
-| 3 | **Home energy** | PV production (kWh a day), Grid import, Grid export, House consumption, Battery level, EV charging (6); Self-consumption share, Autarky share, Money saved (3 Derived); a price per kWh (1) = 10. | New. Needs the Home Assistant guide first. |
+| 3 | **Home energy** (the name has no vendor in it, decision 15) | PV production (kWh a day), Grid import, Grid export, House consumption, Battery level, EV charging (6); Self-consumption share, Autarky share, Money saved (3 Derived); a price per kWh (1) = 10. | New. Needs the Home Assistant guide first. |
 | 4 | **Spending, month by month** | Monthly categories (sum, Targets, lower is better), unusual-value check, a bank export through a sheet, never a bank login. | New. Small. |
-| 5 | **Subscriptions** | Monthly total, number, yearly cost (Derived), saved by cancelling; a monthly Prompt. | Recommended **not** as a Pack of its own: Ziffr keeps numbers, not a list of items. Fold its four Metrics into Spending as an optional part. Owner decides. |
+| 5 | **Subscriptions** | Monthly total, number, yearly cost (Derived), saved by cancelling; a monthly Prompt. | Recommended **not** as a Pack of its own: Ziffr keeps numbers, not a list of items. Fold its four Metrics into Spending as an optional part. Open, not blocking (Q2): the owner has not answered; recommendation yes. It only affects the Spending kit. |
 
 One reusable budget Pack or several named ones: **one Pack, one rename note** (the draft's choice). The Marketplace page may offer it under three names later; one file, one version history.
 
@@ -138,12 +143,12 @@ Estimates are agent time (calendar time for one agent, from measured throughput)
 
 | # | Ticket | Needs | Agent time |
 | --- | --- | --- | --- |
-| 1 | **Move the two drafts** into a reviewed form: tidy wording, the 140 and 1,200 character limits, "Room for" lines, a note about fitting the Free plan; add the folder test and the Quick add and set-up tests above. Still not published. | PR #2499 merged | 1 to 2 hours |
-| 2 | **Draft the privacy line** and the Marketplace page text for both Packs (a proposal for the website repository; the owner edits). | Owner reads ticket 1's text | 1 hour, plus the owner's reading |
+| 1 | **Move the two drafts** into a reviewed form (budget stays one starter kit, check-in stays at 8 Metrics, decisions 11 and 12): tidy wording, the 140 and 1,200 character limits, "Room for" lines, a note about fitting the Free plan; add the folder test and the Quick add and set-up tests above. Still not published. | PR #2499 merged | 1 to 2 hours |
+| 2 | **Draft the privacy line** and the Marketplace page text for both Packs, with "not for medical use" in the first line of the check-in page (decisions 13 and 14; a proposal for the website repository; the owner edits). | Owner reads ticket 1's text | 1 hour, plus the owner's reading |
 | 3 | **Publish Packs 1 and 2** from My Packs. | Tickets 1 and 2, notice live (owner) | 30 minutes, owner-run (second factor) |
 | 4 | **Home Assistant guide and Home energy Pack:** the REST command, the daily automation, history if possible, the Pack of 10. | Ticket 1 | 3 to 5 hours, plus the owner's try-out |
 | 5 | **Apple Health Shortcut guide** (a Shortcut file or its steps, a daily automation, aggregates only). | Ticket 1 | 2 to 3 hours, plus a real iPhone |
-| 6 | **Spending, month by month Pack** and its sheet route; subscriptions folded in. | Ticket 1 | 2 to 3 hours |
+| 6 | **Spending, month by month Pack** and its sheet route; subscriptions folded in unless Q2 is answered no. | Ticket 1, owner's answer to Q2 (open, not blocking the other tickets) | 2 to 3 hours |
 | 7 | **Version 0.2.0 of Packs 1 and 2** with Other Names. | #2507, ticket 3 | 1 hour |
 | 8 | **Version 0.3.0** with an allowed range and weekly averages. | #2512, #2511, ticket 3 | 1 to 2 hours |
 | 9 | **n8n templates for Oura and Withings** after checking each API for individuals. | Spec 0043 pattern, ticket 5 | 3 to 4 hours each, plus the owner's n8n try-out |
@@ -152,11 +157,17 @@ Estimates are agent time (calendar time for one agent, from measured throughput)
 
 Tickets 1 to 3 are the first wave: about half a day of agent time over a day or two of owner waiting. Tickets 4 to 6 are about a day. The rest is a second phase.
 
-## Open questions for the owner
+## Questions and answers
 
-1. Is **one** budget Pack with a rename note right, or three named files on the Marketplace?
-2. Fold subscriptions into Spending, or drop them?
-3. Should the Marketplace page for the check-in say "not for medical use" in its first line?
-4. Who writes the notice line: an agent drafts it for the website repository and you edit it, or you write it?
-5. May the Home energy Pack say "for Home Assistant" in its name, or only in its text?
-6. A Free plan holds one of these Packs: should the check-in drop to fewer Metrics so a person could hold the check-in and a small budget together?
+Question numbers are those of the decision sheet. Answered by the owner on 2026-12-12 unless marked open.
+
+| Q | Question | Answer |
+| --- | --- | --- |
+| 1 | One budget starter kit with a rename note, or three named files? | **Yes, one kit.** Decision 11. Owner answered. |
+| 2 | Fold subscriptions into Spending, or drop them? | **Open, not blocking.** Only the Spending kit (ticket 6) waits. Recommendation: yes, fold in; it can be split out later. |
+| 3 | "Not for medical use" in the first line of the check-in page? | **Yes.** Decision 13. Owner answered. |
+| 4 | An agent drafts the privacy line for the owner to edit? | **Yes.** Decision 14. Owner answered. |
+| 5 | "For Home Assistant" in the Home energy kit's name or only its text? | **Text only.** Decision 15. Owner answered (recommendation accepted). |
+| 6 | Keep the check-in at 8 Metrics although the Free plan then fits one kit? | **Yes.** Decision 12. Owner answered. |
+
+No blocking question is left. Publishing stays held until the privacy notice line is live on ziffr.net and the owner has read the text of both kits.
