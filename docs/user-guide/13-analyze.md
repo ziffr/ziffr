@@ -87,7 +87,7 @@ The answer is not in the panel but directly under the canvas, so you read the Me
 - **Did it work?** The values with the day marked and two levels over the periods since: where the earlier trend pointed and where the Metric was, both on average.
 - **Did something change, and when?** The values with the date marked and the two straight lines the Method fitted, one before the date and one from it on; where nothing stands out, the values alone.
 - **Why did it change from last period?** A bar for what each row added or took away, going up to the right and down to the left (hatched), what the rows leave unexplained where they do not come to the Metric's change, and the total change.
-- **What is usual?** The values with the usual range as a band, the median and, where you gave one, your value.
+- **What is usual?** The values with the usual range as a band, the median and, where you gave one, your value. With your value, the answer also says whether it stands out and how sure that is; a range drawn from fewer than 12 values reads "Too early to tell" for a value inside it.
 - **How much do the biggest rows make up? / Which few rows make up most of it?** A bar for every row's share, largest first, the rows the sentence names solid and the others hatched, with the running total as a line.
 - **How do these Metrics move together?** A grid with a cell for every pair: the link number and its strength word.
 
