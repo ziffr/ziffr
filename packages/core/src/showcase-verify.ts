@@ -3,6 +3,7 @@
 // Runner compiles it) and what is stored. Read-only: nothing here writes. What a made-up person sees is read through the core's own
 // functions as that person (visibleMetricIds, visibleDashboards); what no person can see (Shares as rows, Offers, Themes, the
 // Organisation) is read with the service role. The caller has checked who may (the Runner's `verifyShowcase`).
+import { expectedOutside } from "./allowed-range";
 import { isCalculatedOverOffered, type ExpandedShowcase } from "@ziffr/showcase";
 import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -63,11 +64,13 @@ function expectedWorking(c: CompiledWorkspace, email: Map<string, string>, nameO
 }
 
 /** The range a Metric record of the file states, as the expected side: nothing when it states none, and nothing for a range the build leaves out
- * (a Total or Derived Metric takes none; one its own Targets lie outside of is not kept), as the import counts them. */
-const rangeStated = (r: { allowedMin?: number; allowedMax?: number }, m: { formula: string | null; totalOf: string[] | null; targets: { value: number }[] }): { allowedMin?: number | null; allowedMax?: number | null } => {
+ * (a Total or Derived Metric takes none; one its own Target Series or Target Range lies outside of is not kept), as the import counts them. */
+const rangeStated = (r: { allowedMin?: number; allowedMax?: number }, m: { formula: string | null; totalOf: string[] | null; targets: { value: number }[] }, targetRange: { targetMin?: number | null; targetMax?: number | null }): { allowedMin?: number | null; allowedMax?: number | null } => {
   if (r.allowedMin === undefined && r.allowedMax === undefined) return {};
   if (m.formula !== null || m.totalOf !== null) return {};
-  if (m.targets.some((t) => (r.allowedMin !== undefined && t.value < r.allowedMin) || (r.allowedMax !== undefined && t.value > r.allowedMax))) return {};
+  // The core's own rule (spec 0107 decision 5): no Target Series value and no Target Range end lies outside the range.
+  const range = { min: r.allowedMin ?? null, max: r.allowedMax ?? null };
+  if (m.targets.some((t) => expectedOutside(range, t.value)) || expectedOutside(range, targetRange.targetMin) || expectedOutside(range, targetRange.targetMax)) return {};
   return { allowedMin: r.allowedMin ?? null, allowedMax: r.allowedMax ?? null };
 };
 
@@ -85,7 +88,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     return {
       name: m.name, unit: m.unit, format: m.format, decimals: f.decimals ?? null, unitPosition: f.unitPosition ?? null, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
       formula: m.formula, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null, owner: ownerEmail(metricRecord.get(m.id)!.owner), values: m.values,
-      ...rangeStated(metricRecord.get(m.id)!, m),
+      ...rangeStated(metricRecord.get(m.id)!, m, f),
       ...(m.sources.length ? { sources: Object.fromEntries(m.sources.map((s) => [s.period, s.source])) } : {}),
       ...(m.targets.length ? { targets: Object.fromEntries(m.targets.map((s) => [s.period, s.value])) } : {}),
       ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),

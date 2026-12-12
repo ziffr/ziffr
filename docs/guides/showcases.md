@@ -67,7 +67,7 @@ Work from the outside in. Run `pnpm showcase check <folder>` after each step; it
 1. **The brief.** Who they are, the Workspaces, the people, the numbers that matter, the story, the look, the connections.
 2. **The Organisation and its Theme.** `organisation.name`, a `themes` entry with a colour, a font set and a logo.
 3. **One Workspace.** `slug`, `name`, `industry`, `country`, `currency`, `timeZone`, `theme`.
-4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. Say how they answer with `source` or a `mix`.
+4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. An address belongs to one person in one Workspace: a person who is in several Workspaces gets an address for each, such as `ceo.fund@name.invalid` and `ceo.ops@name.invalid`. Say how they answer with `source` or a `mix`.
 5. **Metrics.** Take names from the Metric Catalog when one fits (`key`); otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
 6. **Dashboards and Decks** from a template of a Pack or from declared widgets.
 7. **Sharing.** Say nothing and every person sees what is theirs; write `shares` only for the exceptions.
@@ -558,6 +558,7 @@ Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Wo
 - Workflows, connectors and Feed settings are intent: nothing runs, sends or connects.
 - A Dashboard or Deck `owner` other than the Workspace's Owner is not built; offered Metrics in widgets, Decks and analysis are not built.
 - A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`. A name or a slip is refused with a did-you-mean.
+- The check also refuses what the build would stop on: an address used in more than one Workspace, an Alert whose `by` person cannot see the Metric (make its owner, a submitter or a person it is shared with the `by`, or share the Metric), and a Derived Metric whose formula uses another Derived Metric (write it from plain Metrics or Totals).
 - Real names, addresses, figures, keys and secrets must never appear: the check refuses anything that looks like a secret, and every address must end in `.invalid`.
 
 ## The four examples as models

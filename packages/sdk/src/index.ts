@@ -325,7 +325,7 @@ export type WorkspaceUsageDay = { day: string } & Partial<Record<
 export type WorkspaceUsage = { days: WorkspaceUsageDay[]; state: WorkspaceUsageDay; withheld: string[] };
 
 /** One day of the Installation's Usage figures (GET /installation/usage): whole counts, never a name, person or value. */
-export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; withheld: string[] } & Partial<Record<
+export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; /** The same as `packs`, under the public name (Starter Kits). */ starter_kits?: { id: string; installs: number }[]; /** The same as `packs_installed`. */ starter_kits_installed?: number; withheld: string[] } & Partial<Record<
   | "workspaces" | "workspaces_created" | "trials_started" | "trials_kept" | "trials_closed" | "sizes_booked" | "workspaces_deleted"
   | "people" | "signups" | "people_active_7d" | "workspaces_active_7d"
   | "metrics" | "metrics_archived" | "dashboards" | "widgets" | "decks" | "workflows" | "feeds" | "packs_installed"

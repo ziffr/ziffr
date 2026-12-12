@@ -9,7 +9,7 @@ import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
 import { CATALOG_KEYS, LIMITS, OFFERED_WIDGET_VIEWS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
-import { defaultOwner, resolveShares } from "./owners.js";
+import { defaultOwner, metricOwner, resolveShares } from "./owners.js";
 import { didYouMean, quoted } from "./words.js";
 
 export type { Mistake } from "./expand.js";
@@ -555,10 +555,28 @@ function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknow
   return { calcAllowedTo, calculatedIn, periodOfIn };
 }
 
-/** The mistake of an allowed range whose lowest end is above the highest (spec 0107); the size and the type are the schema's. */
+/** The mistakes of an allowed range (spec 0107): the lowest above the highest, and a number the file itself states for the Metric that lies outside it.
+ * Covers the plain numbers the file states: `values`, the `value` of a point, `level`, `from` and `to`. A shape's own swing (noise, season) is generated
+ * and not checked here; the import counts what it lets through as values outside the range. The size and the type are the schema's. */
 function rangeProblem(m: Record<string, unknown>): [string, Omit<Mistake, "path">][] | undefined {
-  return typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax
-    ? [[".allowedMin", { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." }]] : undefined;
+  const lo = typeof m.allowedMin === "number" ? m.allowedMin : undefined, hi = typeof m.allowedMax === "number" ? m.allowedMax : undefined;
+  if (lo !== undefined && hi !== undefined && lo > hi) return [[".allowedMin", { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." }]];
+  if (lo === undefined && hi === undefined) return undefined;
+  const out: [string, Omit<Mistake, "path">][] = [];
+  const name = s80(str(m.name) ?? str(m.id) ?? "this Metric");
+  const stated: [string, unknown][] = [
+    ...(Array.isArray(m.values) ? m.values.map((v, i): [string, unknown] => [`.values[${i}]`, v]) : []),
+    ...(Array.isArray(m.points) ? m.points.map((p, i): [string, unknown] => [`.points[${i}].value`, (p as { value?: unknown } | null)?.value]) : []),
+    [".level", m.level], [".from", m.from], [".to", m.to],
+  ];
+  for (const [path, v] of stated) {
+    if (typeof v !== "number" || !Number.isFinite(v)) continue;
+    if ((lo !== undefined && v < lo) || (hi !== undefined && v > hi)) {
+      out.push([path, { message: `“${name}” states the value ${v}, which is outside its allowed range (${lo !== undefined && hi !== undefined ? `${lo} to ${hi}` : lo !== undefined ? `at least ${lo}` : `at most ${hi}`}).`, fix: "Change the value, or widen the allowed range." }]);
+      if (out.length >= 5) break;
+    }
+  }
+  return out.length ? out : undefined;
 }
 
 /** The ids of the Metrics that are calculated from offered numbers. */
@@ -642,6 +660,50 @@ function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], ou
         out.push({ path: `${at}.decks[${i}].owner`, message: `${s80(d.owner)} owns the deck “${s80(d.name)}” but does not see the Metric “${s80(id)}” it shows.`, fix: `Give the Metric to ${s80(d.owner)}, make them a submitter, share it with them, or name another owner for the deck.` });
         break;
       }
+    });
+  });
+}
+
+/** Where a Workspace of the expanded file stands in the file as written (a loop's template when it came from a loop). */
+function workspaceAt(origins: Origin[], k: number): string {
+  const o = origins[k];
+  return o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+}
+
+/** Three slips the Runner would only meet while building (and could say little about): a made-up person's address used in more than one
+ * Workspace (one address is one sign-in record, so the second Workspace cannot add it), an Alert by a person who cannot see its Metric
+ * (the Alert is made as that person, and a Workspace Owner does not see members' Metrics either), and a Derived Metric made from
+ * another Derived Metric (the core allows one level only). Each is told where it is and how to mend it. */
+function buildRefusals(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  const firstUse = new Map<string, number>();
+  file.workspaces.forEach((w, k) => {
+    const at = workspaceAt(origins, k);
+    (w.people ?? []).forEach((p, j) => {
+      const email = p.email.toLowerCase();
+      const first = firstUse.get(email);
+      if (first === undefined) { firstUse.set(email, k); return; }
+      if (first === k) return;
+      const [local, domain] = email.split("@");
+      out.push({ path: `${at}.people[${j}].email`, message: `${s80(p.name)} has the address ${s80(email)}, which is also used in the Workspace “${s80(file.workspaces[first].slug)}”. One address is one made-up person, so it can be added to one Workspace only.`, fix: `Give the person a different address in each Workspace, such as ${s80(`${local}.${w.slug}@${domain}`)}.` });
+    });
+
+    const groups = new Map((w.groups ?? []).map((g) => [g.name, new Set(g.members)]));
+    const shares = resolveShares(w);
+    (w.alerts ?? []).forEach((a, i) => {
+      const m = w.metrics.find((x) => x.id === a.metric);
+      const by = a.by ?? (m ? metricOwner(w, m) : undefined);
+      if (!m || by === undefined) return;
+      const sees = metricOwner(w, m) === by || (m.submitters ?? []).includes(by)
+        || shares.some((sh) => sh.of.kind === "metric" && sh.of.id === m.id && ((sh.with.kind === "person" && sh.with.id === by) || (sh.with.kind === "group" && groups.get(sh.with.id)?.has(by))));
+      if (sees) return;
+      out.push({ path: `${at}.alerts[${i}].by`, message: `Alert ${i + 1}: ${s80(by)} cannot see the Metric “${s80(m.id)}”, so cannot make an Alert on it.`, fix: `Name as \`by\` the Metric's owner, a submitter or a person it is shared with (also through a Group), or share the Metric with ${s80(by)}.` });
+    });
+
+    const derived = new Set(w.metrics.filter((m) => typeof m.formula === "string" && !m.key).map((m) => m.id));
+    w.metrics.forEach((m, i) => {
+      if (typeof m.formula !== "string" || m.key) return;
+      const inner = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]))].filter((r) => r !== m.id && derived.has(r));
+      if (inner.length > 0) out.push({ path: `${at}.metrics[${i}].formula`, message: `The formula of “${s80(m.id)}” uses {${s80(inner[0])}}, which is a Derived Metric itself. A Derived Metric is made from plain Metrics or Totals only.`, fix: `Write the formula of “${s80(m.id)}” with the Metrics {${s80(inner[0])}} is made of.` });
     });
   });
 }
@@ -752,6 +814,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
   if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) buildRefusals(parsed.data, expansion.origins, mistakes);
   const warnings: Mistake[] = [];
   if (parsed.success) { briefCoverage(parsed.data, mistakes, warnings); if (parsed.data.brief) arrivalWarnings(parsed.data, expansion.origins, warnings); }
 

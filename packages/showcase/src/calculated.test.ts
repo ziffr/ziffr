@@ -55,4 +55,10 @@ describe("calculated Metrics over offered inputs", () => {
     expect(r.mistakes).toEqual([]);
     expect(handoverHtml(r.expanded!, { base: "showcase.json" } as never)).toMatch(/offered by Alder/);
   });
+  it("refuses an allowed range on a Metric calculated from offered numbers", () => {
+    for (const f of ["allowedMin", "allowedMax"]) {
+      const m = mistakes(file({ metrics: [metric("own"), { id: "per-head", name: "ARR per head", formula: "{alder/arr} / {alder/hc}", [f]: 1 }] }));
+      expect(m.some((x) => x.path.endsWith(`.${f}`)), f).toBe(true);
+    }
+  });
 });
