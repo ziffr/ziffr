@@ -464,7 +464,7 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ### Apps
 
-**Apps** has a row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, with **Connected** or **Not set up** and **Manage** or **Set up**, and a row for **AI assistants**. Each Workspace sets up its own chat apps, and the page behind a row names the one you are looking at. Those pages are built the same way:
+**Apps** has a row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, with **Connected** or **Not set up** and **Manage** or **Set up**, and a row for **AI assistants**. Each Workspace sets up its own chat apps, and the page behind a row names the one you are looking at. In an Organisation on hosted Ziffr, an Organisation Admin connects Slack once for all of them, and each Workspace's Owner or Admin chooses **Use Slack in this Workspace** for their own; only then does Slack work there. If the Workspace that connected Slack closes or is deleted, the connection moves to another Workspace of the Organisation that uses Slack, and ends (the token revoked at Slack) where there is none. Those pages are built the same way:
 
 - the name, and **Connected** or **Not set up**;
 - one sentence on what it does;

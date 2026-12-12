@@ -30,9 +30,11 @@ import { WhatsAppPanel } from "../../whatsapp-panel";
 
 const SLACK_OUTCOME: Record<string, string> = {
   connected: "Slack is connected.",
+  enabled: "Slack is switched on in this Workspace. Your organisation had already connected it.",
+  other_team: "Your organisation already has another Slack workspace connected. Disconnect that one first, then add this one.",
   cancelled: "Slack was not connected.",
   refused: "That did not work: start “Add to Slack” again from here.",
-  elsewhere: "That Slack workspace is already connected to a Ziffr organisation you are not part of. Ask whoever connected it, or your Slack admin.",
+  elsewhere: "That Slack workspace is already connected to another Ziffr organisation. Ask an Organisation Admin there, or your Slack admin.",
   org_install: "Connect one Slack workspace, not a whole Enterprise organisation.",
   failed: "Slack did not answer as expected. Try again in a moment.",
 };

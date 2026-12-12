@@ -41,7 +41,7 @@ function placeOf(place: ChatPlace): { app: ChatApp; teamKey: string } | null {
 /** The Workspaces the person may send to from this chat account, now, in a fixed order (first joined first), with
  * nothing but id and name. A Workspace is on the list when the person is a member of it (a Guest too; a Contact has no
  * membership and so none), it is neither importing nor closed, it is not the demo, the app may reach it, and for Slack it
- * belongs to the Organisation that holds the Slack team. An Organisation Admin with no role in a Workspace is offered
+ * belongs to the Organisation that holds the Slack team and uses it (it switched Slack on; on a self-hosted Installation it holds an install on that team itself). An Organisation Admin with no role in a Workspace is offered
  * none of its. Read afresh every time, never cached. */
 export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<ChatWorkspace[]> {
   const at = placeOf(place);
@@ -49,14 +49,18 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   // Teams has no list without the proof of which Workspaces this chat is linked in.
   if (at.app === "teams" && !place.within) return [];
   let organisationId: string | null = null;
+  // Where the Organisation is the Installation's implicit one, each Workspace holds its own install: only those with an active install on this very team use it.
+  let installers = new Set<string>();
   if (at.app === "slack") {
     // The Organisation that holds this Slack team now: no row, or a revoked one, means nobody may use it.
     // Exactly one holder, else nobody (a team held twice is never guessed at).
     const { data: held } = await db().from("slack_installations").select("organisation_id").eq("team_id", at.teamKey).is("revoked_at", null).limit(2);
     organisationId = held?.length === 1 ? (held[0].organisation_id as string) : null;
     if (!organisationId) return [];
+    const { data: own } = await db().from("slack_installations").select("workspace_id").eq("team_id", at.teamKey).is("revoked_at", null);
+    installers = new Set((own ?? []).map((r) => r.workspace_id as string));
   }
-  let q = db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id)").eq("user_id", actor.personId).in("role", ["owner", "admin", "member", "guest"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).neq("workspace_id", DEMO_WORKSPACE_ID);
+  let q = db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id, slack_used_at, organisations!inner(implicit))").eq("user_id", actor.personId).in("role", ["owner", "admin", "member", "guest"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).neq("workspace_id", DEMO_WORKSPACE_ID);
   if (organisationId) q = q.eq("workspaces.organisation_id", organisationId);
   // WhatsApp: only the Workspaces that use the connection the message came in on (none given, none offered).
   if (at.app === "whatsapp") q = q.in("workspace_id", place.workspaceIds?.length ? place.workspaceIds : ["00000000-0000-0000-0000-000000000000"]);
@@ -64,7 +68,9 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   if (error) throw new Error("The Workspaces could not be read.");
   const out: ChatWorkspace[] = [];
   for (const m of data ?? []) {
-    const w = m.workspaces as unknown as { id: string; name: string } | null;
+    const w = m.workspaces as unknown as { id: string; name: string; slack_used_at: string | null; organisations: { implicit: boolean } | null } | null;
+    // Slack is used here only where the Workspace switched it on (hosted), or holds the team itself (self-hosted).
+    if (w && at.app === "slack" && !(w.organisations?.implicit ? installers.has(w.id) : Boolean(w.slack_used_at))) continue;
     // A Practice or Showcase Workspace is reached only where its way is open (practice.ts).
     if (!w || (place.within && !place.within.includes(w.id))) continue;
     // WhatsApp is no way of a Practice Workspace (it may not switch it on at all), so only the others are asked.
