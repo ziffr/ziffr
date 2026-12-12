@@ -51,9 +51,19 @@ function rows({ data, error }: { data: unknown; error: unknown }): Row[] {
 /** The value of one period that the person may undo now, or null. */
 async function offerFor(ws: string, person: string, metric: Metric, period: string, now: Date): Promise<{ recording: number; value: number | null; until: string; recordedAt: string } | null> {
   const [r] = rows(await db().from("value_recordings")
-    .select("id, observation_id, op, sender_id, refusal, history_mark, value_count, value_created_at, approved_at, created_at, undone_at")
+    .select("id, observation_id, op, sender_id, refusal, history_mark, value_count, value_created_at, approved_at, created_at, undone_at, raw_condensed, raw_write_id")
     .eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id", { ascending: false }).limit(1));
   if (!r || r.sender_id !== person || r.undone_at || r.refusal || r.approved_at) return null;
+  // The same two refusals as undo_value: the Raw Records this write replaced were condensed by a Lock (#2849), or were folded / made the fold.
+  if (r.raw_condensed) return null;
+  if (r.raw_write_id !== null && r.raw_write_id !== undefined) {
+    const write = r.raw_write_id as number;
+    const [folded, own] = await Promise.all([
+      db().from("raw_records").select("id").eq("metric_id", metric.id).eq("period_start", period).eq("fold_write_id", write).limit(1).then(rows),
+      db().from("raw_records").select("id").eq("metric_id", metric.id).eq("period_start", period).eq("write_id", write).limit(1).then(rows),
+    ]);
+    if (folded.length || !own.length) return null;
+  }
   const until = Date.parse(String(r.created_at)) + WINDOW_MS;
   if (until <= now.getTime()) return null;
 
