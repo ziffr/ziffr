@@ -52,6 +52,7 @@ A switch is on for `true`, `1` or `yes`, and off otherwise. A value that cannot 
 | `ZIFFR_SHOWCASE_PARTNERS` | Makes the Installation host several Showcase Partners. Leave it off: the next section says why. | off |
 | `ZIFFR_SHOWCASE_RESET_HOUR` | The quiet hour, 0 to 23, at which the nightly reset starts. | `3` |
 | `ZIFFR_SHOWCASE_TIMEZONE` | The time zone the reset hour is read in, for example `Europe/Berlin`. A name that is not a time zone means UTC. | `UTC` |
+| `ZIFFR_SHOWCASE_SKILL_FILE` | The path, inside the app container, of a plain markdown file with the richer Showcase skill text for your Partners. Mount it as a read-only plain file (a symbolic link is refused); it is not part of the repository. A standard Showcase Key of a Partner is served that text; a pipeline key and everyone else get the basic text. | not set |
 | `ZIFFR_SHOWCASE_READS_PER_MINUTE` | How many calls a minute one Showcase Key may make to the admin API. | `120` |
 | `ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR` | How many wrong keys one network address may send in an hour before every key from it is refused. | `20` |
 | `ZIFFR_SHOWCASE_WRONG_WORDS_PER_HOUR` | The same for wrong Access Words typed on the front page. | `10` |

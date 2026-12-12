@@ -1,8 +1,8 @@
-// GET /api/showcase/v1/skill (GLOSSARY: Showcase File, Showcase Key): the current full text of the showcase-file skill with its version,
-// so `showcase skill print` always shows the newest text without anyone installing the skill again. Same text for every caller, the
-// same words the kit prints for anyone; it needs a Showcase Key that holds showcase:read only so the route is not open to the world.
-import { showcaseSkillAnswer } from "@ziffr/core/showcase-api";
-import { showcaseRoute } from "@/lib/showcase-api";
+// GET /api/showcase/v1/skill (GLOSSARY: Showcase File, Showcase Key): the current text of the showcase-file skill with its version and tier,
+// so `showcase skill print` always shows the newest text without anyone installing the skill again. Two tiers (issue #2812): the basic
+// text for any key, the richer Partner text only for a standard key of a Partner (never a pipeline key), and the answer says which it is.
+import { showcaseSkillFor } from "@ziffr/core/showcase-skill-tiers";
+import { showcaseJson, showcaseRoute } from "@/lib/showcase-api";
 
-/** The skill text and its version; the key's answer may be kept by the caller for five minutes, never by a shared cache. */
-export const GET = showcaseRoute("showcase:read", async (actor) => Response.json(showcaseSkillAnswer(actor), { headers: { "cache-control": "private, max-age=300" } }));
+/** The skill text, its version and tier; fresh every time, never cached by anyone (the richer text is for one Partner). */
+export const GET = showcaseRoute("showcase:read", async (_actor, _req, _ctx, auth) => showcaseJson(await showcaseSkillFor(auth)));

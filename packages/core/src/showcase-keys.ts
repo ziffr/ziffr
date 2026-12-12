@@ -38,7 +38,7 @@ const hashOf = (secret: string) => createHash("sha256").update(secret).digest("h
 /** A key as the people who may see it see it: never the secret or its hash. */
 export type ShowcaseKeyInfo = { id: string; name: string; /** "ephemeral" for a key the CI exchange made (spec 0102 decision 26). */ kind: "standard" | "ephemeral"; prefix: string; scopes: ShowcaseKeyScope[]; showcase: string | null; personId: string; expiresAt: string; revoked: boolean; lastUsedAt: string | null; createdBy: string | null; createdAt: string };
 /** What a key that works stands for. */
-export type ShowcaseKeyAuth = { keyId: string; prefix: string; partnerId: string; partnerSlug: string; personId: string; scopes: ShowcaseKeyScope[]; onlyShowcase: string | null };
+export type ShowcaseKeyAuth = { keyId: string; prefix: string; /** "ephemeral" for a key the CI exchange made. */ kind: "standard" | "ephemeral"; partnerId: string; partnerSlug: string; personId: string; scopes: ShowcaseKeyScope[]; onlyShowcase: string | null };
 
 const NO_SUCH_KEY = "No such key.";
 
@@ -187,7 +187,7 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address: 
     if (refused) return await noteWrong();
     const m = typeof secret === "string" && secret.length <= 100 ? FORMAT.exec(secret) : null;
     // Always compared with something of the right size, so a missing key takes as long as a wrong one.
-    const { data: k } = m ? await db().from("showcase_keys").select("id, partner_id, person_id, prefix, secret_hash, scopes, showcase_id, expires_at, revoked_at, showcases(name)").eq("prefix", m[1]).maybeSingle() : { data: null };
+    const { data: k } = m ? await db().from("showcase_keys").select("id, partner_id, person_id, prefix, kind, secret_hash, scopes, showcase_id, expires_at, revoked_at, showcases(name)").eq("prefix", m[1]).maybeSingle() : { data: null };
     const given = Buffer.from(hashOf(typeof secret === "string" ? secret : ""), "hex");
     const stored = Buffer.from(k?.secret_hash ?? "0".repeat(64), "hex");
     const same = timingSafeEqual(given, stored);
@@ -209,7 +209,7 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address: 
     await db().from("showcase_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id).or(`last_used_at.is.null,last_used_at.lt.${new Date(Date.now() - HOUR).toISOString()}`);
     // The routes ticket: this line is recorded once the key is right, before the route checks the write scope; that ticket should call it only after the scope check.
     if (opts.write) await recordInstallationEvent(k.person_id as string, "showcase.key_used_write", auditWords(`${partner.slug}/${k.prefix}`));
-    return { keyId: k.id as string, prefix: k.prefix as string, partnerId: partner.id, partnerSlug: partner.slug, personId: k.person_id as string, scopes, onlyShowcase };
+    return { keyId: k.id as string, prefix: k.prefix as string, kind: k.kind === "ephemeral" ? "ephemeral" : "standard", partnerId: partner.id, partnerSlug: partner.slug, personId: k.person_id as string, scopes, onlyShowcase };
   } catch {
     // Any failure to ask is no.
     return null;
