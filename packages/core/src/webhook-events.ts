@@ -39,13 +39,23 @@ export async function queueWebhookEvent(workspaceId: string, type: WebhookEvent,
       source_type: source.type, source_webhook_id: source.type === "webhook" ? source.webhookId : null, reason: subject.reason ?? null,
     }));
     if (!rows.length) return 0;
-    const { error } = await db().from("webhook_sends").insert(rows);
-    if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
-    return rows.length;
+    return await insertSends(rows);
   } catch (e) {
-    console.error("Webhooks: could not queue an event:", (e as Error).message);
-    return 0;
+    return queueFailed(e);
   }
+}
+
+/** Writes the send rows; an error is logged and counts as none queued, never thrown (a change must not fail for its Webhooks). */
+async function insertSends(rows: Record<string, unknown>[]): Promise<number> {
+  const { error } = await db().from("webhook_sends").insert(rows);
+  if (error) return queueFailed(error);
+  return rows.length;
+}
+
+/** Logs why an event could not be queued and answers 0 queued. */
+function queueFailed(e: unknown): number {
+  console.error("Webhooks: could not queue an event:", (e as Error).message);
+  return 0;
 }
 
 /** The Personal Webhooks of the Workspace that may be told of this event: switched on, having chosen it, while the
@@ -76,12 +86,9 @@ export async function queueAlertFired(workspaceId: string, webhookIds: readonly 
     const { data: hooks } = await db().from("webhooks").select("id").eq("workspace_id", workspaceId).in("id", [...webhookIds]).is("owner_id", null).is("disabled_at", null).contains("events", ["alert.fired"]);
     if (!hooks?.length) return 0;
     const rows = hooks.map((h) => ({ workspace_id: workspaceId, webhook_id: h.id as string, type: "alert.fired", metric_id: tell.metricId, period_start: tell.period, workflow_id: tell.workflowId, tell_step_id: tell.stepId, source_type: "workflow" }));
-    const { error } = await db().from("webhook_sends").insert(rows);
-    if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
-    return rows.length;
+    return await insertSends(rows);
   } catch (e) {
-    console.error("Webhooks: could not queue an event:", (e as Error).message);
-    return 0;
+    return queueFailed(e);
   }
 }
 
@@ -95,11 +102,8 @@ export async function queueAlertFiredToPersonal(workspaceId: string, alert: { id
     const { data: hooks } = await db().from("webhooks").select("id").eq("workspace_id", workspaceId).eq("owner_id", alert.personId).in("id", [...alert.webhookIds]).is("disabled_at", null).contains("events", ["alert.fired"]);
     if (!hooks?.length) return 0;
     const rows = hooks.map((h) => ({ workspace_id: workspaceId, webhook_id: h.id as string, type: "alert.fired", alert_id: alert.id, metric_id: alert.metricId, period_start: alert.period, source_type: "system" }));
-    const { error } = await db().from("webhook_sends").insert(rows);
-    if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
-    return rows.length;
+    return await insertSends(rows);
   } catch (e) {
-    console.error("Webhooks: could not queue an event:", (e as Error).message);
-    return 0;
+    return queueFailed(e);
   }
 }

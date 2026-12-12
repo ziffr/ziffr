@@ -358,6 +358,9 @@ describe("the wording", () => {
     "cp-up": [{ size: "120", span: "month" }, "up 120 a month"], "cp-down": [{ size: "40", span: "week" }, "down 40 a week"], "cp-flat": [{}, "neither up nor down"],
     "cp-step-up": [{ size: "300" }, "its level was 300 higher than the earlier trend would have given"], "cp-step-down": [{ size: "300" }, "its level was 300 lower than the earlier trend would have given"], "cp-step-none": [{}, "its level was just where the earlier trend would have put it"],
     "cp-none": [{ n: 24, name: "Signups", span: "month" }, "Over 24 months, nothing in Signups stands out as a change in its level or in where it was heading."],
+    "cp-too-early": [{ n: 14, name: "Signups", span: "month" }, "Over 14 months, nothing in Signups stands out as a change yet."], "state-found-change": [{}, "Yes, something changed"], "state-found-link": [{}, "Yes, they move together"], "state-nothing": [{}, "Nothing stands out"], "state-too-early": [{}, "Too early to tell"],
+    "sure-3": [{}, "Quite sure"], "sure-2": [{}, "Fairly sure"], "sure-1": [{}, "Not very sure"], "state-row": [{ state: "Nothing stands out", dots: "\u25cf\u25cf\u25cb", sure: "Fairly sure" }, "Nothing stands out \u00b7 \u25cf\u25cf\u25cb Fairly sure"],
+    "sees-step": [{ n: 36, span: "month", size: "40 tickets" }, "With your 36 months, Ziffr sees a step of about 40 tickets or more most of the time."], "help-more": [{ more: 6, span: "month" }, "Check again after 6 more months."], "help-plain": [{ span: "month" }, "More months will help."], "help-cap": [{ span: "month" }, "A change this small will not show, even with more months."],
     "cp-basis": [{ n: 24, tries: 17, span: "month" }, "from a straight line before the date and another after it, over 24 months, and with 17 dates tried, a change must stand out more to count"],
     "cp-assumes": [{}, "This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the check allows for ups and downs that carry over from one period to the next."],
     "footer-change-point": [{}, "This shows when the numbers changed, not what made them change."],
@@ -508,7 +511,7 @@ describe("a correlation's Takeaway", () => {
   });
   it("is a refusal, with its words, where the Method found none, and where the checks refuse", () => {
     const few = correlationTakeaway(a, b, correlation([1, 2, 3], [3, 2, 1]), ctx);
-    expect(few).toEqual({ kind: "refusal", method: "Pearson's r", sentence: null, refusal: "Not enough months in common (3 of 6).", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] });
+    expect(few).toEqual({ kind: "refusal", method: "Pearson's r", sentence: null, refusal: "Not enough months in common (3 of 6).", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null });
     expect(few.refusal).toBe("Not enough months in common (3 of 6).");
     const flat = takeaway([4, 4, 4, 4, 4, 4, 4, 4], wavy(8));
     expect(flat.kind).toBe("refusal");

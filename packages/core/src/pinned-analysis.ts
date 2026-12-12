@@ -9,7 +9,7 @@
 //     that remain, "n of m inputs used", through `reduceSlots`, the one reduced result (offered-saved-analysis.ts).
 // Pure and free of reads: it runs in the browser too. No word names an input, a Workspace or an id.
 import { entryOf, type EntryId } from "./method-picker";
-import { readSettings, readSlotIds, runEntry, type PickWorld } from "./method-picker-run";
+import { readDay, readSettings, readSlotIds, runEntry, type PickWorld } from "./method-picker-run";
 import { NOT_AVAILABLE_SAVED, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
 import { isOfferedKey } from "./offered-overlay";
 import { OFFERED_WINDOW, windowNote } from "./offered-limits";
@@ -22,14 +22,23 @@ export const MOST_PINNED_INPUTS = 50;
 const MOST_POINTS = 1000;
 /** Starts the key of an offered series in `data.series` (offered-overlay.ts); only the prefix is needed here to tell a cut window. */
 
+/** The entry of a pinned peer standing (spec 0097 ticket 5; GLOSSARY: Peer standing). It is not a picker entry: the paid feature in ee/ works it
+ * out on the server for the person who opens the Widget, so `readPinned` never runs it and nothing here holds a result, only its picks. */
+export const STANDING_ENTRY = "standing" as const;
+/** The words that name a recipe where none of its Metrics' names may be said. */
+export const STANDING_NAME = "Where does each stand?";
+/** Fewest and most peers of a pinned standing (spec 0097 decision 1). */
+const STANDING_PEERS = { min: 3, max: MOST_PINNED_INPUTS } as const;
+
 /** What a pinned analysis stores: the Method, the Metrics of each Slot (ids; an Offered Metric by its id in its source), the settings. */
-export type PinnedRecipe = { entry: EntryId; slots: Record<string, number[]>; settings: Record<string, number | string> };
+export type PinnedRecipe = { entry: EntryId | typeof STANDING_ENTRY; slots: Record<string, number[]>; settings: Record<string, number | string> };
 
 /** The recipe a browser or a stored Widget holds, checked and cleaned, or null when it is not one: an unknown Method, a Slot it has not
  * got, too few or too many Metrics, a setting out of range, more than MOST_PINNED_INPUTS Metrics. Anything else is dropped. */
 export function readRecipe(raw: unknown): PinnedRecipe | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const r = raw as { entry?: unknown; slots?: unknown; settings?: unknown };
+  if (r.entry === STANDING_ENTRY) return readStandingRecipe(r);
   const entry = entryOf(r.entry);
   if (!entry) return null;
   const slots = readSlotIds(entry, r.slots);
@@ -38,6 +47,25 @@ export function readRecipe(raw: unknown): PinnedRecipe | null {
   if (Object.values(slots.ids).flat().length > MOST_PINNED_INPUTS) return null;
   return { entry: entry.id, slots: slots.ids, settings: settings.settings };
 }
+
+// A pinned standing: one Slot `peers` of 3 to 50 whole ids, each once, and at most one setting, `on`, a day inside the period wanted.
+function readStandingRecipe(r: { slots?: unknown; settings?: unknown }): PinnedRecipe | null {
+  const slots = r.slots as { peers?: unknown } | null;
+  const peers = slots && typeof slots === "object" && !Array.isArray(slots) ? slots.peers : null;
+  if (!Array.isArray(peers) || peers.length < STANDING_PEERS.min || peers.length > STANDING_PEERS.max) return null;
+  if (!peers.every((i) => Number.isSafeInteger(i) && i > 0) || new Set(peers).size !== peers.length) return null;
+  const given = r.settings === undefined || r.settings === null ? {} : (r.settings as { on?: unknown });
+  if (typeof given !== "object" || Array.isArray(given)) return null;
+  const on = given.on === undefined || given.on === "" ? null : readDay(given.on);
+  if (given.on !== undefined && given.on !== "" && on === null) return null;
+  return { entry: STANDING_ENTRY, slots: { peers: peers as number[] }, settings: on ? { on } : {} };
+}
+
+/** The recipe that keeps a standing: the Metrics picked and, only when the person chose one, the day that fixes the period. */
+export const standingRecipe = (ids: number[], on: string | null): PinnedRecipe => ({ entry: STANDING_ENTRY, slots: { peers: ids }, settings: on ? { on } : {} });
+
+/** The generic name of a recipe's Method, never a Metric's name. */
+export const recipeName = (recipe: PinnedRecipe): string => (recipe.entry === STANDING_ENTRY ? STANDING_NAME : entryOf(recipe.entry)?.name ?? "Analysis");
 
 /** Every Metric id of a recipe, once, in Slot order. */
 export const recipeMetricIds = (recipe: PinnedRecipe): number[] => [...new Set(Object.values(recipe.slots).flat())];

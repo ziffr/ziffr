@@ -11,7 +11,8 @@ import { chanceCount, ranksOf } from "../effective-count";
 import { formatNumber } from "../format";
 import type { Span } from "../periods";
 import { checkSuitability, rankAssociation } from "../suitability";
-import { RANK_SPREAD, strengthOf, type StrengthWord } from "../takeaways/strength";
+import { linkJudgement } from "../takeaways/judging";
+import { CHANCE_BY_TRIES, RANK_SPREAD, strengthOf, type StrengthWord } from "../takeaways/strength";
 
 export { RANK_SPREAD };
 import { chartUnit, pairCharts } from "../result-charts";
@@ -81,7 +82,7 @@ function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], sp
   // Stryker disable next-line EqualityOperator: a rho of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "corr-cant-tell" : rho < 0 ? "corr-opposite" : "corr-together";
   const basisPhrase = sayIn(lost > 0 ? "basis-rank-adjusted" : basis === "changes" ? "basis-rank-changes" : "basis-rank-values", {}, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span, season: lost > 0 } } : {}) });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, judged: linkJudgement({ strength, r: rho, n: 3 + (nEff - 3) / RANK_SPREAD, bar: CHANCE_BY_TRIES[0], caution: capped }), ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span, season: lost > 0 } } : {}) });
   return {
     ...answer,
     numbers: [

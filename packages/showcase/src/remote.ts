@@ -1,5 +1,5 @@
 // The Showcase kit's remote mode (GLOSSARY: Showcase Key, Showcase Partner): `status`, `list`, `push`, `apply`, `verify`, `reset`,
-// `teardown`, `extend` and `link` talk to a Showcase service over its admin API (/api/showcase/v1; spec 0101). The machine holds a
+// `teardown`, `extend`, `link` and `login` talk to a Showcase service over its admin API (/api/showcase/v1; spec 0101). The machine holds a
 // Showcase Key and the server's address, never a database key. The key is read from a file that only its owner may read, from the
 // environment or from a prompt, never from the arguments; it is sent only as a bearer header over TLS (plain HTTP only to this
 // machine), and it is never printed, logged or put in an address. Everything the server says is untrusted text: it is cut short and
@@ -15,7 +15,7 @@ import { peopleToVisit } from "./wrapper.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
 
 /** The commands of the remote mode. */
-export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "run", "doctor"] as const;
+export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "login", "run", "doctor"] as const;
 
 /** The address used when none is given. */
 export const DEFAULT_SERVER = "https://showcase.ziffr.net";
@@ -52,6 +52,7 @@ const USAGE_REMOTE = [
   "  showcase teardown <name>              take it down and delete it with its stored file",
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
   "  showcase link <name> <person>         a one-time sign-in link for one made-up person",
+  "  showcase login                        a one-time link that opens the Partner screen in your browser (works once, for ten minutes)",
   "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
   "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
   "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --json; --local keeps the old mode that builds on this machine (see the guide).",
@@ -506,7 +507,7 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
-    const needsName = command !== "status" && command !== "list";
+    const needsName = command !== "status" && command !== "list" && command !== "login";
     const wanted = command === "push" || command === "extend" || command === "link" ? 1 : 0;
     const extras = [extra, ...more].filter((x) => x !== undefined).length;
     if ((needsName && !name) || (!needsName && name) || (command === "apply" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
@@ -535,6 +536,13 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
         const r = await must(ctx, "PATCH", path, { bytes: JSON.stringify({ extendDays: days }), type: "application/json" });
         const s = r.showcase as { expiresAt?: unknown } | undefined;
         return { out: json ? [JSON.stringify(r)] : [`${name} now ends on ${plain(s?.expiresAt).slice(0, 10)}.`], code: 0 };
+      }
+      case "login": {
+        // The server answers {url, expiresAt}; the token is in the address after the # sign, so it is printed once and never logged.
+        const r = await must(ctx, "POST", "/api/showcase/v1/login");
+        const link = safeLink(String(r.url ?? ""), ctx.base);
+        if (!link) throw new Failed("The server did not send a link.");
+        return { out: json ? [JSON.stringify({ link, expiresAt: typeof r.expiresAt === "string" ? plain(r.expiresAt) : undefined })] : ["One-time sign-in link for your Partner screen. It works once and for ten minutes; do not share it:", link, "Open it, then press Sign in; the screen stays open for eight hours."], code: 0 };
       }
       case "link": {
         if (!/^[a-z][a-z0-9-]{0,39}$/.test(extra!)) return { out: ["A made-up person is named in lower-case letters, digits and hyphens, as in the Showcase File."], code: 2 };

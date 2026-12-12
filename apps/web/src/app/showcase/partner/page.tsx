@@ -10,8 +10,9 @@ import { partnerPage, partnerSeatsOf, partnerShowcaseDetail, type PartnerShowcas
 import { ShowcaseNotFound } from "@ziffr/core/showcase-service";
 import { ShowcaseRefused } from "@ziffr/core/showcase-switch";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { partnerActor } from "@/lib/showcase-partner";
+import { partnerActor, partnerSession } from "@/lib/showcase-partner";
 import { deleteShowcaseAction, extendShowcaseAction, makeWordAction, revokeKeyAction, revokeWordAction } from "./actions";
 import { PartnerForm } from "./partner-form";
 
@@ -99,7 +100,8 @@ export default async function PartnerScreen({ searchParams }: { searchParams: Pr
   const q = await searchParams;
   const me = await partnerActor(null);
   if (!me) redirect("/login?next=/showcase/partner");
-  const seats = await partnerSeatsOf(me).catch(() => []);
+  // A Partner session has one Partner only; a signed-in person has all of theirs.
+  const seats = (await partnerSeatsOf(me).catch(() => [])).filter((s) => !me.partnerId || s.partner.id === me.partnerId);
   const seat = seats.find((s) => s.partner.id === q.partner) ?? seats[0];
   // Anyone who is no Partner's person is told nothing about Showcases here.
   if (!seat) notFound();
@@ -115,9 +117,15 @@ export default async function PartnerScreen({ searchParams }: { searchParams: Pr
   const detail = chosen ? await partnerShowcaseDetail(actor, chosen.name).catch((e) => { if (e instanceof ShowcaseNotFound) return null; throw e; }) : null;
   const here = (extra: Record<string, string>) => `/showcase/partner?${new URLSearchParams({ ...(seats.length > 1 ? { partner: seat.partner.id } : {}), ...extra })}`;
   const id = seat.partner.id;
+  const session = Boolean(await partnerSession());
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       <PageHeader title={`Showcases of ${page.partner.name}`} sub={`${page.showcases.length} of ${page.partner.maxShowcases} Showcases. You are ${page.isAdmin ? "a Showcase Admin" : "a Showcase Builder"} here.`} keepOnPhone />
+      {session && (
+        <form method="post" action="/showcase/partner/leave" className="mb-4">
+          <Button type="submit" variant="outline" className="min-h-11 md:min-h-8">Sign out</Button>
+        </form>
+      )}
       {seats.length > 1 && (
         <p className="mb-4 flex flex-wrap gap-2 text-sm">{seats.map((s) => <Link key={s.partner.id} href={`/showcase/partner?partner=${s.partner.id}`} className="inline-flex min-h-11 items-center underline underline-offset-2 md:min-h-8">{s.partner.name}</Link>)}</p>
       )}

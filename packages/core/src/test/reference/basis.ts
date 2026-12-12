@@ -6,7 +6,7 @@
 // - the line explains R² = 1 − SSE ÷ SST of the variance, SSE the sum of the squared leftovers and SST the sum of
 //   the squared distances from ȳ. A series is trending when R² is above ½ (a series that does not change is not),
 //   and two series are compared by change when both are.
-import { compareExact, fraction, minus, plus, ZERO, type Exact } from "./exact";
+import { compareExact, exactOf, fraction, minus, plus, ZERO, type Exact } from "./exact";
 
 const times = (a: Exact, b: Exact) => fraction(a.num * b.num, a.den * b.den);
 const divide = (a: Exact, b: Exact) => fraction(a.num * b.den, a.den * b.num);
@@ -41,7 +41,20 @@ export function referenceTrending(xs: readonly number[], ys: readonly Exact[]): 
   return !!line?.r2 && compareExact(line.r2, fraction(1n, 2n)) > 0;
 }
 
-/** "changes" where both series trend, else "values". */
-export function referenceBasis(xs: readonly number[], a: readonly Exact[], b: readonly Exact[]): "changes" | "values" {
-  return referenceTrending(xs, a) && referenceTrending(xs, b) ? "changes" : "values";
+// The two-sided 1 % point of Student's t (scipy.stats.t.ppf(0.995, df)) for 4 to 34 degrees of freedom (issue 2608).
+const T_AT_1_PERCENT = [4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169, 3.106, 3.055, 3.012, 2.977, 2.947, 2.921, 2.898, 2.878, 2.861, 2.845, 2.831, 2.819, 2.807, 2.797, 2.787, 2.779, 2.771, 2.763, 2.756, 2.750, 2.744, 2.738, 2.733, 2.728];
+
+/** Whether the slope is beyond chance at 1 % (Student's t on n − 2 degrees): t² = R² · df ÷ (1 − R²) above the point of the t curve squared, from the table. Fewer than 6 points: no. */
+export function referenceSlopeBeyondChance(xs: readonly number[], ys: readonly Exact[]): boolean {
+  const r2 = referenceLine(xs, ys)?.r2;
+  const df = xs.length - 2;
+  if (!r2 || df < 4) return false;
+  const c = exactOf(String(T_AT_1_PERCENT[df - 4]));
+  return compareExact(times(r2, whole(df)), times(times(c, c), minus(whole(1), r2))) > 0;
+}
+
+/** "changes" where both series trend, or (with no yearly pattern to take out, said by `season`) both slopes are beyond chance; else "values". */
+export function referenceBasis(xs: readonly number[], a: readonly Exact[], b: readonly Exact[], season = false): "changes" | "values" {
+  if (referenceTrending(xs, a) && referenceTrending(xs, b)) return "changes";
+  return !season && referenceSlopeBeyondChance(xs, a) && referenceSlopeBeyondChance(xs, b) ? "changes" : "values";
 }
