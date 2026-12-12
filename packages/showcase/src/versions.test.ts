@@ -16,7 +16,7 @@ const BASE = "http://127.0.0.1:9";
 const ghEnv = { GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "orion-studio/showcases", GITHUB_SHA: "A".repeat(7) + "b2c3d4", GITHUB_REF_NAME: "main", GITHUB_SERVER_URL: "https://github.com", GITHUB_RUN_ID: "77", GITHUB_ACTOR: "anna-k" };
 
 const row = (o: Partial<VersionRow> & { seq: number }): Record<string, unknown> => ({
-  seq: o.seq, digest: "d", state: "superseded", source: { kind: "git", repository: "orion-studio/showcases", commit: "9f3c2ab1", ref: "main", actor: "anna-k" }, restoredFrom: null,
+  digest: "d", state: "superseded", source: { kind: "git", repository: "orion-studio/showcases", commit: "9f3c2ab1", ref: "main", actor: "anna-k" }, restoredFrom: null,
   provenance: "verified", appliedAt: "2026-03-12T14:02:00Z", format: "ziffr.showcase/1", metaLabel: "Orion fund, second round", pinned: false, bundleKept: true, result: null, ...o,
 });
 

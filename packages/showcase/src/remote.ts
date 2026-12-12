@@ -599,7 +599,7 @@ async function doctor(folder: string | undefined, given: Given, deps: RemoteDeps
 
 
 /** The line of decision 17 for the live Version of a list (or nothing when there is none), as lines of `status` and `list`. */
-function versionLines(got: { rows: VersionRow[] } | undefined, _name: string): string[] {
+function versionLines(got: { rows: VersionRow[] } | undefined): string[] {
   if (!got) return [];
   const { live, newest } = liveAndNewest(got.rows);
   return live ? [versionLine(live, newest)] : [];
@@ -693,6 +693,30 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
   return github ? { out: githubOutput(r.out, r.code), code: r.code } : r;
 }
 
+/** `status [<name>]`: the Partner, the quota, the formats, and the line of decision 17 for the named Showcase. */
+async function statusCommand(ctx: Ctx, path: string, name: string | undefined, json: boolean): Promise<RunResult> {
+  const { s } = await serverStatus(ctx);
+  if (json) return { out: [JSON.stringify(s)], code: 0 };
+  const p = s.partner as { name?: unknown; slug?: unknown } | undefined;
+  const mine = name ? versionLines(await versionsOf(ctx, path).catch(() => undefined)) : [];
+  return { out: [`Showcase Partner: ${plain(p?.name)} (${plain(p?.slug)})`, quotaLine(s.quota) ?? "", `The server builds: ${(Array.isArray(s.formats) ? s.formats : []).map(plain).join(", ")} (Runner version ${Number(s.runnerVersion) || "unknown"}).`, ...mine].filter(Boolean), code: 0 };
+}
+
+/** `list`: each Showcase, and under the first twenty the line of decision 17 (a Showcase whose Versions cannot be read simply has none). */
+async function listCommand(ctx: Ctx, json: boolean): Promise<RunResult> {
+  const l = await must(ctx, "GET", "/api/showcase/v1/showcases");
+  if (json) return { out: [JSON.stringify(l)], code: 0 };
+  const rows = (Array.isArray(l.showcases) ? l.showcases : []) as { name?: unknown; state?: unknown; expiresAt?: unknown; warning?: unknown; attention?: unknown }[];
+  const out: string[] = [];
+  let asked = 0;
+  for (const r of rows) {
+    out.push(`${plain(r.name)}  ${plain(r.state)}  ends ${plain(r.expiresAt).slice(0, 10)}${r.attention ? `  NEEDS ATTENTION: ${plain(r.attention)}` : ""}${r.warning ? `  ${plain(r.warning)}` : ""}`);
+    if (asked++ < 20 && NAME.test(String(r.name))) out.push(...versionLines(await versionsOf(ctx, `/api/showcase/v1/showcases/${encodeURIComponent(String(r.name))}`).catch(() => undefined)).map((x) => `  ${x}`));
+  }
+  if (!rows.length) out.push("No Showcases yet. Make one with showcase push <name> <folder>.");
+  return { out: [...out, quotaLine(l.quota) ?? ""].filter(Boolean), code: 0 };
+}
+
 async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResult> {
   const args = [...argv];
   try {
@@ -742,27 +766,8 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
     const path = `/api/showcase/v1/showcases/${encodeURIComponent(name ?? "")}`;
     if (dry) return await dryRun(ctx, path, extra, ask, json);
     switch (command) {
-      case "status": {
-        const { s } = await serverStatus(ctx);
-        if (json) return { out: [JSON.stringify(s)], code: 0 };
-        const p = s.partner as { name?: unknown; slug?: unknown } | undefined;
-        const mine = name ? versionLines(await versionsOf(ctx, path).catch(() => undefined), name) : [];
-        return { out: [`Showcase Partner: ${plain(p?.name)} (${plain(p?.slug)})`, quotaLine(s.quota) ?? "", `The server builds: ${(Array.isArray(s.formats) ? s.formats : []).map(plain).join(", ")} (Runner version ${Number(s.runnerVersion) || "unknown"}).`, ...mine].filter(Boolean), code: 0 };
-      }
-      case "list": {
-        const l = await must(ctx, "GET", "/api/showcase/v1/showcases");
-        if (json) return { out: [JSON.stringify(l)], code: 0 };
-        const rows = (Array.isArray(l.showcases) ? l.showcases : []) as { name?: unknown; state?: unknown; expiresAt?: unknown; warning?: unknown; attention?: unknown }[];
-        const out: string[] = [];
-        let asked = 0;
-        for (const r of rows) {
-          out.push(`${plain(r.name)}  ${plain(r.state)}  ends ${plain(r.expiresAt).slice(0, 10)}${r.attention ? `  NEEDS ATTENTION: ${plain(r.attention)}` : ""}${r.warning ? `  ${plain(r.warning)}` : ""}`);
-          // The line of decision 17 under each of the first twenty Showcases; a Showcase whose Versions cannot be read simply has none.
-          if (asked++ < 20 && NAME.test(String(r.name))) out.push(...versionLines(await versionsOf(ctx, `/api/showcase/v1/showcases/${encodeURIComponent(String(r.name))}`).catch(() => undefined), "").map((x) => `  ${x}`));
-        }
-        if (!rows.length) out.push("No Showcases yet. Make one with showcase push <name> <folder>.");
-        return { out: [...out, quotaLine(l.quota) ?? ""].filter(Boolean), code: 0 };
-      }
+      case "status": return await statusCommand(ctx, path, name, json);
+      case "list": return await listCommand(ctx, json);
       case "versions": return await versionsCommand(ctx, path, json);
       case "diff": return await diffCommand(ctx, path, extra!, more[0]!, json);
       case "push": return await push(ctx, name!, extra!, json);

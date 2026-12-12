@@ -35,7 +35,7 @@ Every build of a Showcase is a **Version**. If the newest one is wrong, the Show
 
 `showcase pin <name> <version>` keeps a Version (three at most) and **holds** the Showcase: what is live stays, and a file pushed meanwhile is checked and kept, but not built. `showcase unpin` or `showcase unhold` ends the hold and builds the newest waiting file once.
 
-`showcase versions <name>` lists the Versions, newest first, each with where it came from and who applied it; `showcase status <name>` and `showcase list` show the same line for the live one. `showcase diff <name> live previous` says in plain words what two Versions build differently. A pipeline on the main branch uses one command, `showcase apply-from-git <name> <folder>`: it refuses a run that is older than the live Version, so a late job cannot take a Showcase backwards.
+`showcase versions <name>` lists the Versions with where each came from, and `showcase diff <name> live previous` says in plain words what two of them build differently. A pipeline on the main branch uses `showcase apply-from-git`, which refuses a run older than the live Version.
 
 ## The Showcase skill that updates itself
 

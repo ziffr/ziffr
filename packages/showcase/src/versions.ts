@@ -45,8 +45,8 @@ export function readSource(env: Record<string, string | undefined>, flags: Sourc
   return { ok: true, source: { kind: "git", repository, commit: commit.toLowerCase(), ...(ref ? { ref } : {}), ...(run ? { run } : {}), ...(actor ? { actor } : {}) } };
 }
 
-/** Server text for a terminal: no control characters, at most `max` characters. */
 const CONTROL = new RegExp(`[\\u0000-\\u001f\\u007f-\\u009f${String.fromCharCode(0x2028)}${String.fromCharCode(0x2029)}]`, "g");
+/** Server text for a terminal: no control characters, at most `max` characters. */
 export const clean = (s: unknown, max = 300): string => String(s ?? "").replace(CONTROL, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** One Version as `GET /versions` sends it (only the fields the line uses; everything is checked here). */
