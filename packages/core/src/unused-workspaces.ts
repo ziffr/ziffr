@@ -5,7 +5,6 @@
 // Never a trial, never the demo, never a Workspace with a limit of its own. One sign-in or one value stops it. The
 // database decides each step under the Workspace's lock (claim_unused_warning, delete_unused_workspace).
 // A Workspace of a paying Organisation is never warned about or deleted (the database functions spare it).
-import { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } from "./whatsapp-connection";
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -128,6 +127,8 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
     db().from("feeds").select("person_id").eq("workspace_id", workspaceId),
   ]);
   // A hosted Organisation's WhatsApp held here moves to another Workspace of it, or ends once this one is really gone.
+  // Loaded here, not at the top: audit-log imports this file, and the WhatsApp connection's code reaches back to audit-log and the Action events, a cycle that left the real webhook queue in place of a test's stand-in.
+  const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
   const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId);
   const { data: gone, error } = await decide();
   forgetWorkspaceKey(workspaceId);
