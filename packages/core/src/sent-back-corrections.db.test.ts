@@ -10,7 +10,7 @@ import { share } from "./sharing";
 import { correctionEffects, decideCorrection, submissionEffects, submitValue, type SubmissionEffects } from "./submissions";
 import { workspace } from "./test/db-fixtures";
 import { undoValue } from "./undo-value";
-import { approve, correctSelfCheck, getState, onValue, sendBack } from "./workflow-engine";
+import { approve, correctSelfCheck, onValue, sendBack } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import type { WorkflowStep } from "./types";
 import { getLatestObservations, getRecentObservations } from "./workspace-data";
@@ -89,7 +89,7 @@ describe("Undo of a sent-back value, then the Workflow looks again (rejudgeResto
 
   /** Ann sends `first` for last month, an Approver sends it back, Ann replaces it by `second`, which is then undone. The
    * Workflow checks changes of more than 50 % against the month before (100) and approves only what is unusual. */
-  async function undone(first: number, second: number) {
+  async function undone(first: number) {
     const w = await workspace(); cleanups.push(w.cleanup);
     const owner = await w.person("owner"); const ann = await w.person("member"); const ada = await w.person("admin");
     const m = await w.metric(owner, { submission_rule: "overwrite" });
@@ -109,7 +109,7 @@ describe("Undo of a sent-back value, then the Workflow looks again (rejudgeResto
   }
 
   it("a restored value that is still unusual stays out of every figure", async () => {
-    const t = await undone(7, 90);
+    const t = await undone(7);
     // Only unusual values are approved now; 90 is not unusual and is published, which clears the mark.
     await setMetricWorkflow(t.w.actor(t.owner), t.m.id, await saveWorkflow(t.w.actor(t.owner), null, "Unusual", { dueWorkingDays: 2, steps: t.steps("unusual") }));
     await t.send(90);
@@ -122,7 +122,7 @@ describe("Undo of a sent-back value, then the Workflow looks again (rejudgeResto
   });
 
   it("a restored value that is not unusual stays out too: the Workflow does not move a sent-back period on", async () => {
-    const t = await undone(90, 95);
+    const t = await undone(90);
     await setMetricWorkflow(t.w.actor(t.owner), t.m.id, await saveWorkflow(t.w.actor(t.owner), null, "Unusual", { dueWorkingDays: 2, steps: t.steps("unusual") }));
     await t.send(95);
     await t.undo();
@@ -133,7 +133,7 @@ describe("Undo of a sent-back value, then the Workflow looks again (rejudgeResto
   });
 
   it("a restored value stays out while every value is approved", async () => {
-    const t = await undone(90, 95);
+    const t = await undone(90);
     await t.send(95);
     // 95 waits for Approval under "every"; undoing it restores the sent-back 90.
     await t.undo();
