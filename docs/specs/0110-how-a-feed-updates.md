@@ -254,5 +254,6 @@ Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** 
 - The write that crosses K (default 300; `raw_keep_newest` on the Workspace or a Metric) deletes the older values and the old summary and writes the new one, in the same transaction, under the same lock order.
 - Undo of a write that was folded is refused ("Propose a Correction instead"); a Correction needs no Raw Record edit.
 - At the Lock all Raw Records of the period go (`roll_up_locked_period`); a period never locked is folded `raw_roll_up_days` (default 35) after it ends by the nightly job `POST /api/jobs/raw-records` (02:50 UTC).
+- Known limit (#2790): after a Correction or an Undo, the stored figure stands in for the Raw Records it replaced, so an Average then means the average of what counts, not of every value that came in (10 and 20, a Correction to 18, then 30 gives 24, pinned in `raw-records-take-back.db.test.ts`). Say so in the guide when ticket 9 offers Average, or make Correction and Undo write Raw Records first.
 - Known limit: after a Lock roll-up, an unlock followed by a new value counts the Average again from the stored figure (the baseline path).
 - Not measured yet: the 30,000-value volume run (rows stored per period are at most K + 8 by construction).
