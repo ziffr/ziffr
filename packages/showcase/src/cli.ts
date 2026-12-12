@@ -31,9 +31,9 @@ const deps: RemoteDeps = {
   progress: (line) => process.stderr.write(tty ? `\r\x1b[K${line}` : `${line}\n`),
   now: () => Date.now(),
   checkMode: process.platform !== "win32",
-  // The ancestry rule (spec 0102 decision 10): git, run without a shell, with a commit the caller has already checked is hexadecimal.
+  // The ancestry rule (spec 0102 decision 10): git, run without a shell, with a commit the caller has already checked is a whole hash; `^{commit}` makes git read it as a commit, never as a tag or branch name.
   gitIsAncestor: (commit) => new Promise((resolve) => {
-    execFile("git", ["merge-base", "--is-ancestor", commit, "HEAD"], { timeout: 30_000 }, (err) => {
+    execFile("git", ["merge-base", "--is-ancestor", `${commit}^{commit}`, "HEAD"], { timeout: 30_000 }, (err) => {
       const code = err ? (err as { code?: unknown }).code : 0;
       resolve(code === 0 ? "yes" : code === 1 ? "no" : "unknown");
     });
