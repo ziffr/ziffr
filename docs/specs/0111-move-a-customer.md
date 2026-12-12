@@ -25,7 +25,7 @@ Three layers, each a file that can be moved on its own, from smallest to largest
 | **2. Person** (new, small; the issue's "Account") | What one person has that belongs to no Workspace: their Delivery Preferences, Alerts, Personal Webhooks' names, Pack Drafts, and which Workspaces and Roles they hold in a move. | The person, for themselves. | The same person, after signing in on the target. |
 | **3. Organisation** (new) | The Organisation: its name, Organisation Admins, all its Workspaces as layer 1 files, and the Offers between them. | An Organisation Admin who is also an Owner of every Workspace in it (see "Who"). | An Installation Admin of the target, or a person who may make an Organisation there. |
 
-**Name check against `GLOSSARY.md`.** The glossary says the word "account" means a person's sign-in and details and never a Workspace, and lists "account" and "customer" as words to avoid for Workspace and Organisation. So this spec says **Person Move** for layer 2 and keeps "customer" only in the title and in this paragraph. The owner must confirm that layer 2 is what the issue meant by "Account" (Q1, open, not blocking). New glossary terms, added with the first ticket: **Organisation Export** and **Move** (the act, across Installations; not a Workspace moving between Organisations, which is never allowed).
+**Name check against `GLOSSARY.md`.** The glossary says the word "account" means a person's sign-in and details and never a Workspace, and lists "account" and "customer" as words to avoid for Workspace and Organisation. So this spec says **Person Move** for layer 2 and keeps "customer" only in the title and in this paragraph. The owner confirmed on 2026-12-12 that layer 2 is what the issue meant by "Account" (Q1). New glossary terms, added with the first ticket: **Organisation Export** and **Move** (the act, across Installations; not a Workspace moving between Organisations, which is never allowed).
 
 ## Why not just "backup and restore"
 
@@ -141,13 +141,13 @@ Question numbers are those of the decision sheet. Answered by the owner on 2026-
 
 | Q | Question | Answer |
 | --- | --- | --- |
-| 1 | Is "Account" in the issue the person's own things (Person Move)? | **Open, not blocking.** Only ticket 9 (last) waits. Recommendation: yes, Person Move; the operator move is ticket 8. |
+| 1 | Is "Account" in the issue the person's own things (Person Move)? | **Yes (decided 2026-12-12).** Layer 2, the Person Move, is what the ticket called "Account"; the operator move is ticket 8. |
 | 2 | Encrypt the file with a passphrase by default? | **No.** Owner answered. The export file is not passphrase-encrypted by default and spec 0040 stays. The header leaves room for an optional passphrase later without a new file version (our design choice). |
-| 3 | Import into hosted Ziffr only by an operator for a paying customer? | **Open, not blocking.** Only ticket 8 waits. Recommendation: yes; a self-service import into a trial would let one person load millions of values for free. |
+| 3 | Import into hosted Ziffr only by an operator for a paying customer? | **Yes (decided 2026-12-12).** Import into hosted Ziffr only by an operator, for a paid customer: a self-service import into a trial would let one person load millions of values for free. |
 | 4 | Carry Contacts' email addresses (chat links are not carried)? | **Yes.** Owner answered. The dry run shows the list before anything is made. |
 | 5 | Carry Value Notes, Threads and Snapshots, all three? | **Yes.** Owner answered. |
 | 6 | Who exports an Organisation? | **Only an Organisation Admin who is also Owner of every Workspace in it.** Owner answered. |
-| 7 | Keep the source live and offer "Close this Workspace", no read-only freeze? | **Open, not blocking.** Only the export page wording waits. Recommendation: yes. |
+| 7 | Keep the source live and offer "Close this Workspace", no read-only freeze? | **Yes (decided 2026-12-12).** The source Workspace stays live during a Move, with no read-only freeze; the export page says so and offers "Close this Workspace". |
 | 8 | Guests and Stand-ins? | **Yes.** Guests as invitations with their Shares; Stand-ins as invitations switched off until both people have joined. Owner answered. |
 | 9 | A new Organisation file format and version 4 of the Workspace file? | **Yes.** Owner answered. |
 
