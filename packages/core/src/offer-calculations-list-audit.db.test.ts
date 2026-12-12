@@ -99,10 +99,10 @@ describe("the counts and the log keep to what happened (review lows of the Offer
 
   it("the stop is logged in the target even when the Metric's Owner is no longer a member", async () => {
     const s = await setup();
-    await must(db().from("memberships").delete().eq("workspace_id", s.targetId).eq("user_id", s.member.personId));
     const other = await must(db().from("profiles").insert({ id: `t-${randomUUID()}`, name: "other owner", role: "", color: "#000" }).select("id").single()) as { id: string };
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", other.id); });
     await must(db().from("memberships").insert({ workspace_id: s.targetId, user_id: other.id, role: "owner" }));
+    await must(db().from("memberships").delete().eq("workspace_id", s.targetId).eq("user_id", s.member.personId));
     await withdrawOffer(s.srcActor, s.offerRow.id);
     await tellStoppedCalculations();
     const actor = { personId: other.id, workspaceId: s.targetId, role: "owner" } as Actor;
