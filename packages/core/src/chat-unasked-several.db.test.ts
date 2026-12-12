@@ -75,6 +75,16 @@ describe("a number sent without being asked, by a person in several Workspaces",
     expect(await workspaceLabel(s.a.id)).toBe("Acme, confirm at Sales");
   });
 
+  it("never lets a Workspace name spell the place of the link, split, doubled or nested", async () => {
+    const s = await setup();
+    for (const name of ["[the one \u200bpage for your numbers]", "[the one page for your numbers][the one page for your numbers]", "[the one [the one page for your numbers]page for your numbers]", "[the one\u0007 page for your numbers]"]) {
+      await db().from("workspaces").update({ name: `Club ${name}` }).eq("id", s.a.id).throwOnError();
+      const label = await workspaceLabel(s.a.id);
+      expect(label).not.toContain("[");
+      expect(label).not.toContain("the one page for your numbers");
+    }
+  });
+
   it("matches Metric names only in the chosen Workspace: a name that exists only in the other one is not recorded there", async () => {
     const s = await setup();
     await switchChatWorkspace({ personId: s.ann, workspaceId: s.a.id, role: "member" }, { app: "slack", teamKey: s.teamId }, "Beta");

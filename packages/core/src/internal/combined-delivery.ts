@@ -117,7 +117,10 @@ export async function workspaceLabel(ws: string): Promise<string> {
   const { data } = await db().from("workspaces").select("name").eq("id", ws).maybeSingle();
   // Cleaned like the name in a WhatsApp template: Ziffr's shared identity must not carry a link, domain or hidden
   // character an owner put in a Workspace name into every message of a person in several Workspaces.
-  return workspaceNameValue(String(data?.name ?? "").split(LINK_PLACE).join(""));
+  // Cleaned first and the place taken out last, repeatedly, so pieces cannot join up again after the cleaning.
+  let name = workspaceNameValue(data?.name);
+  while (name.includes(LINK_PLACE)) name = name.split(LINK_PLACE).join("");
+  return name.trim() || "your workspace";
 }
 
 /** Whether the person belongs to more than one Workspace (the demo aside): then a Combined Prompt names its Workspace in
