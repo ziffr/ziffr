@@ -62,10 +62,11 @@ export function partsOf(s: Summary): { part: SummaryPart; value: number }[] {
   return SUMMARY_PARTS.map((part) => ({ part, value: by[part] }));
 }
 
-/** True when folding `folded` (oldest first) into `older` changes nothing: the summary's exact total is held whole by its two doubles, and with the `kept` values after it the figure is the one the unfolded values make, to the last digit. Else the fold is not made and the Raw Records stay as they are. */
+/** True when folding `folded` (oldest first) into `older` changes nothing: for an Average the summary's exact total is held whole by its two doubles, and with the `kept` values after it the figure is the one the unfolded values make, to the last digit. Else the fold is not made and the Raw Records stay as they are. */
 export function foldKeepsFigure(kind: InPeriodAggregation, older: Summary | null, folded: readonly number[], kept: readonly number[]): boolean {
   const next = foldInto(older, folded);
   const exact = folded.reduce((a, v) => plus(a, fractionOf(v)), older ? plus(fractionOf(older.hi), fractionOf(older.lo)) : ZERO);
-  if (minus(plus(fractionOf(next.hi), fractionOf(next.lo)), exact).num !== BigInt(0)) return false;
+  // Only an Average reads the exact total; the other figures are exact whatever the total's digits.
+  if (kind === "average" && minus(plus(fractionOf(next.hi), fractionOf(next.lo)), exact).num !== BigInt(0)) return false;
   return figureOfWithSummary(kind, older, [...folded, ...kept]) === figureOfWithSummary(kind, next, kept);
 }

@@ -113,7 +113,10 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     // A period with fewer than two values never folds (K is at least 2), so the settings are read only for a longer one.
     const keep = plan.supersede || valueRows.length < 2 ? Infinity : (await rawSettings(workspaceId, metric.id)).keepNewest;
     const over = valueRows.length + 1 - keep;
-    const fold = over > 0 && opens && foldKeepsFigure(aggregation, summary ?? null, valueRows.slice(0, over).map((r) => r.value as number), [...valueRows.slice(over).map((r) => r.value as number), value])
+    // A fold that would not keep an Average exact (values of very different size) waits, but never past 2K live values: past that it is made anyway,
+    // and the Average of that period is then approximate (the stored figure stands in, as for any Raw Records that do not make it). A Feed's write is never refused.
+    const hardCap = valueRows.length + 1 > 2 * keep;
+    const fold = over > 0 && opens && (hardCap || foldKeepsFigure(aggregation, summary ?? null, valueRows.slice(0, over).map((r) => r.value as number), [...valueRows.slice(over).map((r) => r.value as number), value]))
       ? await sealedFold(cipher, [...valueRows.slice(0, over).map((r) => Number(r.id)), ...rawRows.filter((r) => r.part !== null).map((r) => Number(r.id))], summary ?? null, valueRows.slice(0, over).map((r) => r.value as number))
       : null;
     const raw = {

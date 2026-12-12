@@ -88,7 +88,9 @@ describe("folding", () => {
 describe("a fold that would lose digits", () => {
   it("is not made when the exact total does not fit the two doubles, and the figure stays as it is", () => {
     const wide = [1e15, 1.2345678901234567, 1.2345678901234567e-20];
-    for (const kind of IN_PERIOD_AGGREGATIONS) expect(foldKeepsFigure(kind, null, wide, [2]), kind).toBe(false);
+    expect(foldKeepsFigure("average", null, wide, [2])).toBe(false);
+    // The other figures do not read the exact total, so they always fold.
+    for (const kind of IN_PERIOD_AGGREGATIONS.filter((k) => k !== "average")) expect(foldKeepsFigure(kind, null, wide, [2]), kind).toBe(true);
     // A summary of ordinary values still folds.
     const plain = [1.5, 2.25, 3, 4.125];
     for (const kind of IN_PERIOD_AGGREGATIONS) expect(foldKeepsFigure(kind, null, plain.slice(0, 3), [plain[3]]), kind).toBe(true);

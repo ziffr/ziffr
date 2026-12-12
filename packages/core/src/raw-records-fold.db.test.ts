@@ -82,6 +82,25 @@ describe("folding the Raw Records of a period", () => {
   });
 });
 
+describe("values of very different size", () => {
+  it("never leave more than 2K live values, and the other figures stay exact", async () => {
+    const s = await setup();
+    const wide = [1e15, 1.2345678901234567, 1.2345678901234567e-20, 3, 0.5];
+    for (const kind of IN_PERIOD_AGGREGATIONS) {
+      const m = await metricOf(s, kind); // K = 3
+      const sent: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        const v = wide[i % wide.length];
+        expect((await submit(s, m.slug, v)).ok, kind).toBe(true);
+        sent.push(v);
+        const live = (await rawRows(s, m.id)).filter((r) => r.state === "live" && r.summary_part === null).length;
+        expect(live, `${kind} after ${sent.length}`).toBeLessThanOrEqual(6);
+        if (kind !== "average") expect(await figure(s, m.id), `${kind} after ${sent.length}`).toEqual([figureOf(kind, sent)]);
+      }
+    }
+  });
+});
+
 describe("rolling up", () => {
   it("removes every Raw Record of a locked period and keeps the figure", async () => {
     const s = await setup();
