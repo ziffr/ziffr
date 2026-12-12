@@ -70,7 +70,8 @@ export async function dryRunShowcase(actor: ShowcaseServiceActor, name: string, 
   const { count: running } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).eq("showcase_uuid", h.showcase.id).in("state", ["queued", "running"]);
   if (running) refusals.push("A job of this Showcase is still running or waiting. An apply would be refused until it finishes.");
 
-  const built = await planShowcaseBuild(h.showcase.showcaseId, file, { now: new Date(), readFile: (p) => files.get(p) });
+  // Same clock as the job's build (noon of the day): the header's time is part of the digest, so a real `now` would call every Workspace rebuilt.
+  const built = await planShowcaseBuild(h.showcase.showcaseId, file, { now: new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`), readFile: (p) => files.get(p) });
   const now: ShowcasePlan = plan(file);
   let changes = ["There is no Version yet; this would be the first."];
   let liveDigest: string | null = null;
