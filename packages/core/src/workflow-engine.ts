@@ -673,7 +673,9 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     if (error || e2 || !st?.outside_approved_recording_id || !rec?.[0]) return false;
     return Number(rec[0].id) === Number(st.outside_approved_recording_id) && st.outside_approved_by === opts.rangeApprovedBy;
   };
-  if ((reasons.length || every) && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy && (await sameValue())) {
+  // Only when the Workflow approves EVERY value and holds none for Unusual-Value reasons: the range task names the range alone, so a
+  // yes on it never covers reasons its approver was not shown (spec 0107); with reasons the Approvers are asked as usual.
+  if (every && !reasons.length && approvers.length && opts.rangeApprovedBy && approvers[0] === opts.rangeApprovedBy && (await sameValue())) {
     // ONE decision (#2618): the person who approved the value outside the range is the first Approver this Workflow would ask
     // (approversFor already leaves out the submitter and whoever entered it, and takes only named Approvers or the Owners who see
     // the Metric), so their yes counts for that step and they are not asked twice. Never anyone else: a range approver who may not

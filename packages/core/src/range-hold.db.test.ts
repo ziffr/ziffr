@@ -264,6 +264,23 @@ describe("a Metric with a Workflow", () => {
     expect(next[0].assignee_id).toBe(eve);
   });
 
+  it("a value the Workflow also holds for Unusual-Value reasons is still asked of the Approver after the range yes", async () => {
+    const { w, sara, ed, m, ada, send, state, open, counted } = await flow();
+    const wfId = await saveWorkflow(w.actor(sara), null, "Check", { dueWorkingDays: 2, steps: [{ type: "check", changePct: 50, outsideTarget: false }, { type: "approve", approvers: [ada], values: "every" }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(w.actor(sara), m.id, wfId);
+    const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+    await w.value(m.id, d.toISOString().slice(0, 10), 3, ed);
+    const before = await counted();
+    await send("9");
+    await onValue(m.id, month(), ed);
+    const [t] = await open();
+    await approve(w.id, t.id, ada);
+    // 9 is up 200 % on 3: the range yes did not show those reasons, so it does not stand for the Workflow step.
+    expect((await state())?.state).toBe("approval");
+    expect(await counted()).toBe(before);
+    expect((await open()).length).toBe(1);
+  });
+
   it("a newer value after the range yes does not count on that yes: nothing is published on it", async () => {
     const { w, ed, m, ada, send, state, open, counted } = await flow();
     await send("9");
