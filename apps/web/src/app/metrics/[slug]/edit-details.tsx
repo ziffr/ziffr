@@ -31,11 +31,11 @@ import { readNumber } from "@ziffr/core/numbers";
 import { otherNamesFromLines } from "@ziffr/core/other-names";
 import { EDIT_PANEL } from "./edit-panel";
 
-type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note">;
+type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note"> & { allowed_min?: number | null; allowed_max?: number | null };
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
-export function EditDetails({ metric, otherNames, fixed, money, numberStyle, attainmentMethod }: { metric: M; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
+export function EditDetails({ metric, otherNames, fixed, money, numberStyle, attainmentMethod, allowedRange }: { metric: M; /** Set only for the Metric's owner while the Allowed range is on for people: whether nobody else could approve a value outside it. */ allowedRange?: { noApprover: boolean }; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
   // In the address, so Edit in the page header opens the form on this tab; the dialog then takes the focus.
   const [open, setOpen] = usePanel(EDIT_PANEL);
   const [pending, start] = useTransition();
@@ -71,6 +71,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
                   aggregation: String(f.get("aggregation")), targetMin: num(f.get("target_min")), targetMax: num(f.get("target_max")),
                   attainmentMethod: String(f.get("attainment_method") ?? ""),
                   askNote: metric.formula || metric.total ? undefined : String(f.get("ask_note")),
+                  ...(allowedRange && !metric.formula && !metric.total ? { allowedMin: num(f.get("allowed_min")), allowedMax: num(f.get("allowed_max")) } : {}),
                 });
                 if (isActionError(r)) { toast.error("Not saved", { description: r.error }); return; }
                 toast.success("Saved");
@@ -109,6 +110,13 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           <div><Label htmlFor="ed-tmin">Target from</Label><Input id="ed-tmin" name="target_min" inputMode="decimal" defaultValue={shown(metric.target_min)} placeholder="no lower target" /></div>
           <div><Label htmlFor="ed-tmax">Target up to</Label><Input id="ed-tmax" name="target_max" inputMode="decimal" defaultValue={shown(metric.target_max)} placeholder="no upper target" /></div>
           <p className="text-xs text-muted-foreground sm:col-span-2">This range applies to every period without its own target; targets for single periods are on the Targets tab.</p>
+          {allowedRange && !metric.formula && !metric.total && (
+            <>
+              <div><Label htmlFor="ed-amin">Lowest allowed</Label><Input id="ed-amin" name="allowed_min" inputMode="decimal" defaultValue={shown(metric.allowed_min ?? null)} placeholder="no lowest" className="h-11 text-base md:h-9 md:text-sm" /></div>
+              <div><Label htmlFor="ed-amax">Highest allowed</Label><Input id="ed-amax" name="allowed_max" inputMode="decimal" defaultValue={shown(metric.allowed_max ?? null)} placeholder="no highest" className="h-11 text-base md:h-9 md:text-sm" /></div>
+              <p className="text-xs text-muted-foreground sm:col-span-2">A value outside this waits for someone&apos;s approval; nothing is lost. Widening the range lets values that waited in. Leave a box empty for no limit on that side.{allowedRange.noApprover && " Nobody else can approve yet: a value you send outside it has no one to ask, so share this Metric with someone who can."}</p>
+            </>
+          )}
           <AttainmentMethodField id="ed-attainment" value={metric.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
           {!metric.formula && (
             <div className="sm:col-span-2">

@@ -480,6 +480,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
 - `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `chatWorkspaceAnswer` (chat-workspace-command.ts): the /workspace command of Telegram and Teams (spec 0112 ticket 5), which tells or switches the Current Workspace of a chat account the chat app proved; chat apps only, no REST route, and a key never may
 - `switchChatWorkspace` (chat-current-workspace.ts): choosing the Current Workspace of a chat app (chat apps only, no REST route)
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
@@ -562,6 +563,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `setOfferBeyondMembers` (offers.ts): Offered Metrics, the beyond-members switch of an Offer, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 7)
 - `setOfferAllowCalculations` (offers.ts): Offered Metrics, the "Allow use in calculated Metrics" switch of an Offer, a person at the screen only (not a key), API and MCP stay closed (spec 0104 ticket 1)
+- `setOfferAnonymousStanding` (offers.ts): Offered Metrics, the "May count in the fund's anonymous view" switch of an Offer, a person at the screen only (not a key), API and MCP stay closed (spec 0097 ticket 7)
+- `viewCandidates` (peer-standing-views.ts): peer standing, the Metrics an Owner may pick for an anonymous view, a person at the screen only, API and MCP stay closed (spec 0097 ticket 7)
+- `publishView` (peer-standing-views.ts): peer standing, publishes an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
+- `withdrawView` (peer-standing-views.ts): peer standing, withdraws an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
