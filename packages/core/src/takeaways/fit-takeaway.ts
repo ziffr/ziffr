@@ -17,8 +17,9 @@ import { fitLines, importanceBars } from "../result-charts";
 import { periodLabel, type Span, type YearStart } from "../periods";
 import { driversAllowed, type Verdict } from "../suitability";
 import type { Metric, Point } from "../types";
-import { strengthOf, type StrengthWord } from "./strength";
-import { footerText, refusalTakeaway, type Figure, type NumberRow, type Takeaway, type TakeawayContext } from "./takeaway";
+import { combine, linkJudgement, type Judgement } from "./judging";
+import { CHANCE_BY_TRIES, strengthOf, type StrengthWord } from "./strength";
+import { footerText, refusalTakeaway, stamp, type Figure, type NumberRow, type Takeaway, type TakeawayContext } from "./takeaway";
 import { say, type CaseKey, type Slots, type SayContext } from "./wording";
 
 /** One driver's line under a fit's Takeaway: its share, its strength and, where there is one, what its effect has been. */
@@ -134,8 +135,12 @@ export function movesTakeaway(target: Named, drivers: Named[], f: Fit | Refused,
   // Stryker disable next-line EqualityOperator: two drivers with the very same name are the same to the reader, so which comes first is not seen
   const byShare = (a: Fit["drivers"][number], b: Fit["drivers"][number]) => b.share - a.share || (a.name < b.name ? -1 : 1);
   const sorted = [...f.drivers].sort(byShare);
+  // Spec 0109: each driver's own judgement, in the same order as `rows`, kept apart so the rows read as before.
+  const judgements: Judgement[] = [];
   const rows: DriverRow[] = sorted.map((d) => {
-    const strength = strengthOf(d.partial, fitDriverPeriods(f, f.drivers.indexOf(d)), capped);
+    const periods = fitDriverPeriods(f, f.drivers.indexOf(d));
+    const strength = strengthOf(d.partial, periods, capped);
+    judgements.push(linkJudgement({ strength, r: d.partial, n: periods, bar: CHANCE_BY_TRIES[0], caution: capped }));
     const m = metricOf(d.name);
     const step = stepFor(d.name);
     const [effect, lo, hi] = [d.effect * step, d.lo * step, d.hi * step];
@@ -184,6 +189,7 @@ export function movesTakeaway(target: Named, drivers: Named[], f: Fit | Refused,
     sentence,
     strength: topRow.strength,
     strengthText: topRow.strengthText,
+    ...stamp(combine(order.map((i) => judgements[i]))),
     range: topRow.sentence && topRow.strength !== "cant-tell" ? { lo: topDriver.lo * topStep, hi: topDriver.hi * topStep, text: `${written(target, topDriver.lo * topStep, ctx)} – ${written(target, topDriver.hi * topStep, ctx)}` } : null,
     basis: basisLine(f, ctx),
     cautions: said.cautions,
@@ -246,7 +252,8 @@ export function needsTakeaway(target: Metric, driver: Metric, model: Fit, goal: 
   // Stryker disable next-line EqualityOperator: a change of exactly 0 is the line before
   const compared = pct === null ? text("compared-zero", ctx) : pct === 0 ? text("compared-same", ctx) : text(pct > 0 ? "compared-above" : "compared-below", ctx, { pct: `${formatNumber(Math.abs(pct), 0, ctx.style)} %` });
   const d = model.drivers.find((x) => x.name === driver.name)!;
-  const strength = strengthOf(d.partial, fitDriverPeriods(model, model.drivers.indexOf(d)), said.cautions.length > 0);
+  const periods = fitDriverPeriods(model, model.drivers.indexOf(d));
+  const strength = strengthOf(d.partial, periods, said.cautions.length > 0);
   const slots = { goal: written(target, goal, ctx), driver: driver.name, value: shown(n.value), compared, span: model.span };
   const sentence = n.lo !== null ? text(next("needs-range", model), ctx, { ...slots, lo: shown(n.lo), hi: shown(n.hi!) }) : n.outside.length > 0 ? text(next("needs-guess", model), ctx, { ...slots, outside: outsideText(n.outside[0], all.find((m) => m.name === n.outside[0].name)!, model.span, ctx) }) : text(next("needs-point", model), ctx, slots);
   return {
@@ -255,6 +262,7 @@ export function needsTakeaway(target: Metric, driver: Metric, model: Fit, goal: 
     sentence,
     strength,
     strengthText: text(`strength-${strength}`, ctx),
+    ...stamp(linkJudgement({ strength, r: d.partial, n: periods, bar: CHANCE_BY_TRIES[0], caution: said.cautions.length > 0 })),
     range: n.lo === null ? null : { lo: n.lo, hi: n.hi!, text: `${shown(n.lo)} – ${shown(n.hi!)}` },
     basis: basisLine(model, ctx),
     cautions: said.cautions,

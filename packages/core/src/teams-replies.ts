@@ -17,7 +17,8 @@ import { routeReply, type RepliedDelivery, type RouteOutcome } from "./reply-rou
 import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
-import { takeUnaskedTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
+import { workspaceCommandOf } from "./chat-workspace-command";
+import { takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import { explainTeamsToPerson, explainTeamsToStranger, isTeamsGreeting } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
@@ -213,6 +214,9 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   const links = await teamsLinksOf(event);
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
+  // /workspace (or the word): which Workspace the next value goes to, for an account linked in several (spec 0112).
+  const command = workspaceCommandOf(event.text);
+  if (command && (await takeWorkspaceCommandTeams(request, event, links, activityKey, command.argument))) return;
   // Before capture: a greeting is no value, and is answered with what the app does (teams-explain.ts).
   if (isTeamsGreeting(event.text)) return explainTeamsToPerson(request, event, activityKey, links);
   // Own words without a single digit hold no value: said so, rather than read as one.

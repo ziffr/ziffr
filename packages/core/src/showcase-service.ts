@@ -18,7 +18,9 @@ export type ShowcaseServiceActor = InstallationActor & {
   partnerId?: string | null;
   /** Set only by `showcaseKeyActor` (showcase-keys.ts) for a person who comes with a Showcase Key: the key's scopes, the one
    * Showcase it is limited to, and that it is a key (which may make no key and manage no person). Never taken from a request. */
-  viaKey?: { scopes: string[]; onlyShowcase: string | null };
+  viaKey?: { scopes: string[]; onlyShowcase: string | null; keyId?: string };
+  /** Set only by `partnerSessionActor` (showcase-partner-signin.ts): the actor of a Partner link session, never taken from a request. */
+  viaSession?: true;
 };
 /** A Showcase Partner as its Admins and the Installation's Admins see it. */
 export type ShowcasePartner = { id: string; slug: string; name: string; status: "active" | "suspended"; maxShowcases: number };
@@ -154,16 +156,23 @@ export async function createPartner(actor: InstallationActor, input: { slug: str
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
+  const partner = await insertPartner(input, actor.personId);
+  await recordInstallationEvent(actor.personId, "showcase.partner_made", input.slug);
+  return partner;
+}
+
+/** The Partner row and its first Admin, with NO check of who asks: only `createPartner` (an Installation Admin) and the operator's
+ * command (showcase-operator.ts, which proves the job secret) may call it, and each writes the audit line itself. `by` is null for the operator. */
+export async function insertPartner(input: { slug: string; name: string; maxShowcases?: number; adminPersonId?: string }, by: string | null): Promise<ShowcasePartner> {
   const name = String(input?.name ?? "").trim();
   if (typeof input?.slug !== "string" || !SLUG.test(input.slug) || input.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("A Partner's slug is 1 to 12 lower-case letters and digits, starting with a letter.");
   if (!name || name.length > 120) throw new Refused("A Partner needs a name of at most 120 characters.");
   const max = input.maxShowcases ?? 10;
   if (!Number.isInteger(max) || max < 0 || max > 1000) throw new Refused("A Partner may have between 0 and 1000 Showcases.");
-  const { data, error } = await db().from("showcase_partners").insert({ slug: input.slug, name, max_showcases: max, created_by: actor.personId }).select("id, slug, name, status, max_showcases").single();
+  const { data, error } = await db().from("showcase_partners").insert({ slug: input.slug, name, max_showcases: max, created_by: by }).select("id, slug, name, status, max_showcases").single();
   if (plainRefusal(error)) throw new Refused(plainRefusal(error)!);
   if (error || !data) throw new Refused("That Partner could not be made: is the slug taken?");
-  if (input.adminPersonId !== undefined) await addPerson(data.id as string, input.adminPersonId, "admin", actor.personId);
-  await recordInstallationEvent(actor.personId, "showcase.partner_made", input.slug);
+  if (input.adminPersonId !== undefined) await addPerson(data.id as string, input.adminPersonId, "admin", by);
   return asPartner(data as PartnerRow);
 }
 
@@ -191,11 +200,18 @@ async function assertPartnerAdmin(actor: InstallationActor, partnerId: string): 
  * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
 export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
   await assertPartnerAdmin(actor, partnerId);
+  const slug = await setPartnerSuspended(partnerId, suspended);
+  await recordInstallationEvent(actor.personId, suspended ? "showcase.partner_suspended" : "showcase.partner_restored", slug);
+}
+
+/** The write of `suspendPartner` with NO check of who asks (callers: that function and the operator's command, which audit); answers the slug. */
+export async function setPartnerSuspended(partnerId: string, suspended: boolean): Promise<string> {
+  if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
   const { data: current } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (current?.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays active.");
   const { data, error } = await db().from("showcase_partners").update({ status: suspended ? "suspended" : "active" }).eq("id", partnerId).select("slug").maybeSingle();
   if (error || !data) throw new Refused("No such Partner.");
-  await recordInstallationEvent(actor.personId, suspended ? "showcase.partner_suspended" : "showcase.partner_restored", data.slug as string);
+  return data.slug as string;
 }
 
 /** Deletes a Partner and its people (an Installation Admin only), but only once its Showcases are torn down and their records
@@ -219,6 +235,11 @@ export async function listPartners(actor: InstallationActor): Promise<(ShowcaseP
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
+  return allPartners();
+}
+
+/** The read of `listPartners` with NO check of who asks (callers: that function and the operator's command). */
+export async function allPartners(): Promise<(ShowcasePartner & { showcases: number })[]> {
   const { data } = await db().from("showcase_partners").select("id, slug, name, status, max_showcases").order("slug");
   const { data: rows } = await db().from("showcases").select("partner_id");
   const counts = new Map<string, number>();
@@ -228,7 +249,7 @@ export async function listPartners(actor: InstallationActor): Promise<(ShowcaseP
 
 // ---- A Partner's people: managed by its Showcase Admin ----
 
-async function addPerson(partnerId: string, personId: string, role: ShowcaseRole, by: string): Promise<void> {
+async function addPerson(partnerId: string, personId: string, role: ShowcaseRole, by: string | null): Promise<void> {
   if (!PERSON(personId) || (role !== "admin" && role !== "builder")) throw new Refused("That person cannot be added.");
   const { data: person } = await db().from("profiles").select("id, made_up_in").eq("id", personId).maybeSingle();
   // An ordinary person who signs in; never a made-up person of a Showcase.

@@ -8,14 +8,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { AnsweredForm } from "@/components/answered-form";
+import { switchWorkspace } from "@/app/auth-actions";
 import { connectSlack, disconnectSlack, slackLinkCode, slackRemindersAgain, unlinkSlack } from "@/app/connector-actions";
 import type { SlackConnectionView } from "@ziffr/core/slack-connection";
 import { ChannelRow, QUIET, TAP, type ChannelHead } from "./channel-row";
 import { SetupGuide } from "./channels";
 
 /** Connect, disconnect and link Slack. `link` is how the viewer is known there; `stopped`, whether they stopped
- * Prompts and reminders on Slack; `notice`, what "Add to Slack" did. */
-export function SlackPanel({ connection, link, stopped, notice, head }: { connection: SlackConnectionView; link: "code" | "email" | null; stopped: boolean; notice?: string; head: ChannelHead }) {
+ * Prompts and reminders on Slack; `notice`, what "Add to Slack" did; `holder`, the person's own Workspace that already has that Slack workspace. */
+export function SlackPanel({ connection, link, stopped, notice, holder, organisation, head }: { connection: SlackConnectionView; link: "code" | "email" | null; stopped: boolean; notice?: string; holder?: { id: string; name: string }; organisation?: { name: string }; head: ChannelHead }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const [code, setCode] = useState<{ code: string; minutes: number } | null>(null);
@@ -29,9 +30,14 @@ export function SlackPanel({ connection, link, stopped, notice, head }: { connec
           Messages carry the Ziffr app&apos;s name and icon, not this Workspace&apos;s, because Slack&apos;s permission to change them is missing.{connection.canManage ? " Reconnect to grant it. If that does not help, whoever runs this Ziffr adds the chat:write.customize scope to the Slack app (see the Slack guide)." : " An Owner or Admin can reconnect Slack to change that."}
         </p>
       )}
+      {team.slashCommand === false && (
+        <p role="status">
+          To say which Workspace your numbers go to with /workspace in Slack, Slack must be added again once, so that it can add the command.{connection.canManage ? " Reconnect to do that." : " An Owner or Admin can reconnect Slack to do that."}
+        </p>
+      )}
       {connection.canManage && (
         <div className="flex flex-wrap items-center gap-3">
-          {team.customizes === false && <AnsweredForm action={connectSlack}><Button type="submit" size="sm" variant="outline" className={TAP} disabled={pending}>Reconnect Slack</Button></AnsweredForm>}
+          {(team.customizes === false || team.slashCommand === false) && <AnsweredForm action={connectSlack}><Button type="submit" size="sm" variant="outline" className={TAP} disabled={pending}>Reconnect Slack</Button></AnsweredForm>}
           <Button size="sm" variant="ghost" className={QUIET} disabled={pending} onClick={async () => { if (await confirm({ title: "Disconnect Slack?", description: "Nobody gets messages there any more until it is connected again. Who was found on Slack is forgotten.", confirmLabel: "Disconnect Slack" })) run(() => disconnectSlack(), "Slack is disconnected"); }}>Disconnect Slack</Button>
         </div>
       )}
@@ -69,7 +75,14 @@ export function SlackPanel({ connection, link, stopped, notice, head }: { connec
   return (
     <ChannelRow id="slack" {...head} workspace={workspace} you={you || undefined}>
       {dialog}
-      {notice && <p role="status" className="mt-2 font-medium">{notice}</p>}
+      {holder ? (
+        <p role="status" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+          That Slack workspace is already connected to {holder.name}, another of your Ziffr workspaces. You can switch Workspace at the top of the menu.
+          <Button size="sm" variant="outline" className={TAP} disabled={pending} onClick={() => run(() => switchWorkspace(holder.id))}>Switch to {holder.name}</Button>
+        </p>
+      ) : organisation ? (
+        <p role="status" className="mt-2 font-medium">That Slack workspace is already connected to {organisation.name}. Ask whoever connected it there, or disconnect it there first.</p>
+      ) : notice && <p role="status" className="mt-2 font-medium">{notice}</p>}
     </ChannelRow>
   );
 }

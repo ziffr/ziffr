@@ -64,7 +64,9 @@ const TRIAL_CLEANUP = process.env.ZIFFR_TRIAL_CLEANUP !== "0";
 // The Usage Feed (spec 0031) is a Feed, outside Ziffr (ADR 0006): a program of its own that the clock only starts, as
 // a cron would. Off unless both keys are in the clock's settings (docker/init.mjs writes them from the settings file
 // and nowhere else): no keys, no child, no outgoing request. It does not get the job secret.
-const USAGE_FEED = Boolean(process.env.ZIFFR_USAGE_KEY?.trim() && process.env.ZIFFR_USAGE_FEED_KEY?.trim());
+// A Showcase-only Installation calls nothing outside (spec 0101 decision 30): no keys there, and the Usage Feed stays off even if some are left.
+const SHOWCASE_ONLY = ["1", "true", "yes"].includes((process.env.ZIFFR_SHOWCASE_ONLY ?? "").trim().toLowerCase());
+const USAGE_FEED = !SHOWCASE_ONLY && Boolean(process.env.ZIFFR_USAGE_KEY?.trim() && process.env.ZIFFR_USAGE_FEED_KEY?.trim());
 
 /** Runs the Usage Feed once with a week of backfill and logs its summary line and exit code; a failed run is tried the next day. */
 function runUsageFeed() {

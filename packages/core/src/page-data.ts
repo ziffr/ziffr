@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { withoutAllowedRange } from "./outsider-cut";
 import { choosable } from "./connectors/index";
 import { track } from "./analytics";
 import { mayReadMessage } from "./total-views";
@@ -51,6 +52,7 @@ import { workspaceToday } from "./workspace-clock";
 import { checkChosenOrganisation } from "./new-workspace-placement";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
+import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -456,7 +458,8 @@ export async function submissionForm(code: string, demoVisit = false) {
     if (!tokenValid(token, theirs ?? [])) return null;
   }
   // The form shows the description; how it is calculated is for those the Metric is shared with, so it stays here (spec 0060).
-  const metric = { ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null };
+  // The Allowed range is not sent to a link holder either: fail closed, the form does not show it (spec 0107).
+  const metric = withoutAllowedRange({ ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null });
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
   const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
@@ -475,6 +478,7 @@ export async function submissionForm(code: string, demoVisit = false) {
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
 export async function createWorkspace(personId: string, name: string, organisationId?: string): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
+  refuseNewWorkspaceInShowcaseOnly();
   const title = String(name ?? "").trim().slice(0, 80);
   if (!title) throw new Error("Give the workspace a name.");
   // On an Installation that offers trials, every workspace is a Trial Workspace (spec 0021).

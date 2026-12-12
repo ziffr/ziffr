@@ -18,7 +18,8 @@ import type { Span, YearStart } from "../periods";
 import { checkSuitability, type Finding, type Verdict } from "../suitability";
 import type { Metric, Point } from "../types";
 import { latestCommon, wideColumns, withWork } from "../work-bound";
-import { strengthOf, type StrengthWord } from "./strength";
+import { combine, linkJudgement, type Judgement, type ResultState, type Sureness } from "./judging";
+import { CHANCE_BY_TRIES, strengthOf, type StrengthWord } from "./strength";
 import { say, type CaseKey, type Language, type SayContext, type Slots } from "./wording";
 
 /** How Takeaways are written: the Workspace's Number Style, the language and the Fiscal Year start. */
@@ -58,6 +59,10 @@ export type Takeaway = {
   numbers: NumberRow[];
   /** The picture of the result, drawn from the very numbers the sentence is written from (result-chart.ts); only where the context asked for it and the Method has one. */
   chart?: ResultChart;
+  /** Spec 0109: what the check found (found, nothing stands out, too early to tell); null on a refusal and on a Method that makes no claim (a forecast, a what-if, a description). */
+  state: ResultState | null;
+  /** Spec 0109: how sure, 1 "Not very sure" to 3 "Quite sure"; null exactly where `state` is. */
+  sureness: Sureness | null;
 };
 
 /** A Drivers result as one Takeaway, with one Takeaway for each Metric compared. */
@@ -90,8 +95,11 @@ function findingText(f: Finding, ctx: TakeawayContext, pairs: number, strength: 
   return say(f.case, f.slots, { ...ctxOf(ctx), result });
 }
 
+/** The `state` and `sureness` fields of a judgement, to spread into a Takeaway. */
+export const stamp = (j: Judgement | null): Pick<Takeaway, "state" | "sureness"> => ({ state: j?.state ?? null, sureness: j?.sureness ?? null });
+
 /** A Takeaway with nothing in it, for a Method to fill in: a refusal until it says otherwise. */
-export const emptyTakeaway = (method: string): Takeaway => ({ kind: "refusal", method, sentence: null, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] });
+export const emptyTakeaway = (method: string): Takeaway => ({ kind: "refusal", method, sentence: null, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null });
 const empty = emptyTakeaway;
 
 /** The start of an answer: nothing said yet, nothing refused. */
@@ -212,6 +220,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
     sentence: say(key, { a: a.name, b: b.name, n, span: c.period, strength: strengthText }, ctxOf(ctx)),
     strength,
     strengthText,
+    ...stamp(linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[0], caution: capped })),
     basis: lost > 0 ? say("basis-over", { basis: say("basis-adjusted", {}, ctxOf(ctx)), n, span: c.period }, ctxOf(ctx)) : basisLine(c, ctx),
     cautions: lines.cautions,
     notes: allowed ? [...lines.notes, say(lost > 0 ? "note-season" : "note-effective", { a: a.name, b: b.name, n, eff: formatNumber(nEff, 1, style), span: c.period }, ctxOf(ctx))] : lines.notes,
@@ -233,13 +242,14 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
 
 /** The answer of a Method that compares periods in pairs: the sentence, the strength, what it was compared on over how many
  * pairs, the lines of the suitability checks and the footer once. The caller adds its own `numbers` for Show the numbers. */
-export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; allowed?: { a: string; b: string; eff: number; span: Span; /** The yearly pattern and trend were taken out first (season-adjust.ts). */ season?: boolean } }): Takeaway {
+export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; judged: Judgement; allowed?: { a: string; b: string; eff: number; span: Span; /** The yearly pattern and trend were taken out first (season-adjust.ts). */ season?: boolean } }): Takeaway {
   return {
     ...emptyTakeaway(method),
     kind: "answer",
     sentence: o.sentence,
     strength: o.strength,
     strengthText: word(o.strength, ctx),
+    ...stamp(o.judged),
     basis: o.basis,
     cautions: o.lines.cautions,
     // Where allowing for Metrics that follow their own past changed the word, it says so (the same note as the plain correlation's).
@@ -274,6 +284,8 @@ export function driversTakeaway(target: Metric, ranked: Ranked[], ctx: TakeawayC
     sentence: named.length > 0 ? say("drivers-some", { ...base, names: listOf(named, ctx) }, ctxOf(ctx)) : say("drivers-none", base, ctxOf(ctx)),
     strength: top.takeaway.strength,
     strengthText: top.takeaway.strengthText,
+    // One judgement for the whole answer from its rows, strongest first (judging.ts, `combine`).
+    ...stamp(combine(rows.flatMap((r) => (r.takeaway.state === null || r.takeaway.sureness === null ? [] : [{ state: r.takeaway.state, sureness: r.takeaway.sureness }])))),
     basis: top.takeaway.basis,
     footer: footerText(ctx),
     // Where the ranking ran out of work (work-bound.ts) the answer is among the Metrics that were compared, which is said.

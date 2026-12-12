@@ -34,6 +34,11 @@ export const MetricDescription = z.object({
   aggregation: z.enum(["sum", "average", "last", "none"]).describe("How values combine over longer spans."),
   target_min: z.number().nullable().describe("The low end of its target, if any."),
   target_max: z.number().nullable().describe("The high end of its target, if any."),
+  allowed_range: z.object({
+    status: z.enum(["none", "set"]).describe("Whether it has an Allowed range; always given."),
+    min: z.number().nullable().optional().describe("The lowest allowed value; only with the scope metrics:read."),
+    max: z.number().nullable().optional().describe("The highest allowed value; only with the scope metrics:read."),
+  }).optional().describe("Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available."),
   attainment_method: z.enum(["ratio", "distance"]).nullable().describe("How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default."),
   ask_for_note: z.enum(["always", "off_target_or_unusual", "never"]).nullable().describe("Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values."),
   sources: z.array(SourceId).describe("Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, whatsapp, api). The personal form link works apart from them. Empty for a Derived Metric."),
@@ -149,7 +154,7 @@ const TAGS_TEXT = "Its Tags, the whole set (at most 10 words of at most 32 chara
 
 const submitterIds = z.array(z.string().min(1).max(64)).max(20);
 
-const ASK_FOR_NOTE_TEXT = "Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never.";
+const ASK_FOR_NOTE_TEXT = "Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value.";
 
 /** POST /api/v1/metrics takes this (spec 0003): a Metric's description, as GET /api/v1/metrics/{slug} shows one. */
 export const CreateMetric = z.object({
@@ -167,6 +172,8 @@ export const CreateMetric = z.object({
   aggregation: z.enum(["sum", "average", "last", "none"]).optional().describe("Default sum."),
   target_min: z.number().nullable().optional(),
   target_max: z.number().nullable().optional(),
+  allowed_min: z.number().min(-1e15).max(1e15).nullable().optional().describe("The lowest value it can hold; null for none. A value below it waits for Approval."),
+  allowed_max: z.number().min(-1e15).max(1e15).nullable().optional().describe("The highest value it can hold; null for none. A value above it waits for Approval."),
   attainment_method: z.enum(["ratio", "distance"]).nullable().optional().describe("ratio or distance for an Attainment method of its own; left out or null, it follows the workspace's default."),
   ask_for_note: z.enum(["always", "off_target_or_unusual", "never"]).optional().describe(`${ASK_FOR_NOTE_TEXT} Left out, always.`),
   submit: z.boolean().optional().describe("Make the key's creator its Submitter, so the key can submit values to it at once."),
@@ -195,6 +202,8 @@ export const UpdateMetric = z.object({
   polarity: z.enum(["higher", "lower", "target"]).optional().describe("Whether higher or lower values are better, or a range (target)."),
   target_min: seriesValue.nullable().optional().describe("The low end of its Target Range; null for none."),
   target_max: seriesValue.nullable().optional().describe("The high end of its Target Range; null for none."),
+  allowed_min: seriesValue.nullable().optional().describe("The lowest value it can hold (Allowed range); null for none. Only its owner."),
+  allowed_max: seriesValue.nullable().optional().describe("The highest value it can hold (Allowed range); null for none. Only its owner."),
   attainment_method: z.enum(["ratio", "distance"]).nullable().optional().describe("ratio or distance for an Attainment method of its own; null follows the workspace's default."),
   ask_for_note: z.enum(["always", "off_target_or_unusual", "never"]).optional().describe(`${ASK_FOR_NOTE_TEXT} Not for a Derived Metric.`),
   workflow: workflowRef.nullable().optional().describe("One of your own Workflows, by id or exact name (GET /workflows), or null for none. Only the Metric's owner; not for a Derived Metric. A Workflow with an Approve or Tell step, or leaving one, only with workflows:people on a program's key."),
@@ -1074,7 +1083,7 @@ export const SelfCheckDecision = z.discriminatedUnion("decision", [
 
 /** POST /actions/{id}/approval takes this: approve the value, or send it back with what to check. */
 export const ApprovalDecision = z.discriminatedUnion("decision", [
-  z.object({ decision: z.literal("approve") }),
+  z.object({ decision: z.literal("approve"), reason: z.string().trim().max(1000).optional().describe("Why you approve (optional). For a value held outside the allowed range it is kept as a Value Note beside the value.") }),
   z.object({ decision: z.literal("send_back"), comment: z.string().trim().min(1, "Say what they should check.").max(1000).describe("What the submitter should check (required).") }),
 ]);
 
@@ -1287,6 +1296,8 @@ const ApiTakeaway = z.object({
   notes: z.array(z.string()),
   track: z.string().nullable(),
   footer: z.string().nullable(),
+  state: z.enum(["found", "nothing", "too-early"]).nullable().describe("What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if)."),
+  sureness: z.number().int().min(1).max(3).nullable().describe("How sure, 1 (not very sure) to 3 (quite sure). Null exactly where state is."),
   figures: z.array(z.object({ label: z.string(), value: z.number(), text: z.string() })),
   numbers: z.array(z.object({ label: z.string(), text: z.string() })),
   chart: z.record(z.string(), z.unknown()).optional().describe("The picture of the result, as the numbers it is drawn from; only where the Method has one."),

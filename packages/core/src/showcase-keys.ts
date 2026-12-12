@@ -10,7 +10,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Refused } from "./actor";
 import { db } from "./db";
-import { auditWords, isInstallationAdmin, recordInstallationEvent, assertInstallationAdmin } from "./installation-admins";
+import { auditWords, isInstallationAdmin, recordInstallationEvent, recordServiceEvent, assertInstallationAdmin } from "./installation-admins";
 import { ShowcaseNotFound, resolveShowcaseActor, showcaseGate, type ShowcaseRole, type ShowcaseServiceActor } from "./showcase-service";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { personBlocked } from "./user-block";
@@ -45,7 +45,7 @@ const NO_SUCH_KEY = "No such key.";
 /** The actor a key that works acts as: its maker, in its Partner, with its scopes and its one-Showcase limit, marked as a key. The
  * only way to such an actor; nothing from a request goes into it. */
 export function showcaseKeyActor(auth: ShowcaseKeyAuth): ShowcaseServiceActor {
-  return { personId: auth.personId, partnerId: auth.partnerId, viaKey: { scopes: [...auth.scopes], onlyShowcase: auth.onlyShowcase } };
+  return { personId: auth.personId, partnerId: auth.partnerId, viaKey: { scopes: [...auth.scopes], onlyShowcase: auth.onlyShowcase, keyId: auth.keyId } };
 }
 
 const KEY_COLUMNS = "id, name, prefix, scopes, showcase_id, person_id, expires_at, revoked_at, last_used_at, created_by, created_at, showcases(name)";
@@ -112,8 +112,13 @@ export async function makeShowcaseKey(
 export async function listShowcaseKeys(actor: ShowcaseServiceActor): Promise<ShowcaseKeyInfo[]> {
   if (actor?.viaKey) throw new ShowcaseRefused("A key lists no keys.");
   const { partner, roles } = await showcaseGate(actor, "builder");
-  let q = db().from("showcase_keys").select(KEY_COLUMNS).eq("partner_id", partner.id);
-  if (!roles.has("admin")) q = q.eq("person_id", actor.personId);
+  return keysOf(partner.id, roles.has("admin") ? null : actor.personId);
+}
+
+/** A Partner's keys (only one person's if named), newest first, with NO check of who asks: `listShowcaseKeys` and the operator's command only. */
+export async function keysOf(partnerId: string, personId: string | null): Promise<ShowcaseKeyInfo[]> {
+  let q = db().from("showcase_keys").select(KEY_COLUMNS).eq("partner_id", partnerId);
+  if (personId) q = q.eq("person_id", personId);
   const { data } = await q.order("created_at", { ascending: false }).limit(500);
   return (data ?? []).map((r) => asInfo(r as Record<string, unknown>));
 }
@@ -132,9 +137,15 @@ export async function revokeShowcaseKey(actor: ShowcaseServiceActor, id: string)
     allowed = mine.has("admin") || (key.person_id === actor.personId && mine.size > 0);
   }
   if (!allowed) throw new Refused(NO_SUCH_KEY);
-  const { error } = await db().from("showcase_keys").update({ revoked_at: new Date().toISOString(), revoked_by: actor.personId }).eq("id", id).is("revoked_at", null);
+  await endKey(actor.personId, id, `${(key.showcase_partners as unknown as { slug: string } | null)?.slug ?? "?"}/${key.prefix}`);
+}
+
+/** The revoking itself, with NO check of who asks: `revokeShowcaseKey` and the operator's command only (which pass no person). Audits as the person, or as the service. */
+export async function endKey(by: string | null, id: string, subject: string): Promise<void> {
+  const { error } = await db().from("showcase_keys").update({ revoked_at: new Date().toISOString(), revoked_by: by }).eq("id", id).is("revoked_at", null);
   if (error) throw new Error("The key could not be revoked.");
-  await recordInstallationEvent(actor.personId, "showcase.key_revoked", `${(key.showcase_partners as unknown as { slug: string } | null)?.slug ?? "?"}/${key.prefix}`);
+  if (by) await recordInstallationEvent(by, "showcase.key_revoked", subject);
+  else await recordServiceEvent("Showcase operator", "showcase.key_revoked", subject);
 }
 
 async function wrongKeyLimit(): Promise<number> {

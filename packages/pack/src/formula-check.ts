@@ -3,6 +3,8 @@
 // whole, within Ziffr's bounds, and whether the entries it names can be combined. Ziffr checks it again, against the
 // Workspace's Metrics, when a Metric is made from the entry.
 
+import { derivedPeriodProblem } from "./derived-period";
+
 /** The longest formula, the most operations and the most digits in a number Ziffr reads. */
 export const FORMULA_LIMITS = { length: 500, operations: 50, digits: 20 } as const;
 
@@ -50,7 +52,7 @@ export function formulaSyntaxProblem(formula: string): string | null {
 export type FormulaEntry = { key: string; name: string; period: string; aggregation: string; derived: boolean };
 
 /** Why a Derived Metric's formula is refused in a Pack, or null: it is read whole, names only other entries of the
- * Pack, none of them derived, all of its own period, and none set to Aggregation none (as Ziffr refuses for Metrics). */
+ * Pack, none of them derived, all of its own period or a shorter one (spec 0108), and none set to Aggregation none (as Ziffr refuses for Metrics). The period rule is `derivedPeriodProblem`, the one the new-Metric form uses too. */
 export function checkPackFormula(formula: string, entries: FormulaEntry[] | Map<string, FormulaEntry>, self: { key: string; period: string }): string | null {
   const syntax = formulaSyntaxProblem(formula);
   if (syntax) return syntax;
@@ -64,10 +66,5 @@ export function checkPackFormula(formula: string, entries: FormulaEntry[] | Map<
   const used = keys.map((k) => byKey.get(k)!);
   const derived = used.filter((e) => e.derived).map((e) => e.name);
   if (derived.length) return `${derived.join(" and ")} ${derived.length === 1 ? "is a Derived Metric itself" : "are Derived Metrics themselves"}: compute from the entries ${derived.length === 1 ? "it is" : "they are"} made of.`;
-  const periods = new Set(used.map((e) => e.period));
-  if (periods.size > 1) return "Its inputs are counted by different periods, so no period has a value of each. Give them the same period.";
-  const [p] = periods;
-  if (p !== self.period) return `Its inputs are counted by ${p}, it by ${self.period}. Give it the period of its inputs.`;
-  const none = used.filter((e) => e.aggregation === "none").map((e) => e.name);
-  return none.length ? `${none.join(" and ")} ${none.length === 1 ? "is" : "are"} set to Aggregation none: set ${none.length === 1 ? "it" : "them"} to sum, average or last value, so this entry can be combined into longer periods.` : null;
+  return derivedPeriodProblem(self.period, used, /\b(?:prev|change)\s*\(/.test(formula), "entry");
 }

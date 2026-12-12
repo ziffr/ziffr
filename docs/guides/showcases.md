@@ -4,6 +4,8 @@ A **Showcase File** describes one made-up Organisation: its Workspaces, people, 
 
 This guide is for people and for language models that write such files. Given this guide, `packages/showcase/schema/showcase.schema.json` and one of the four examples, you can write a valid file.
 
+To build a file on a Showcase service with a Showcase Key, and hand a prospect an Access Word, read [Running Showcases with a Showcase Key](showcase-service.md). To run such a service on your own Installation, read [Running a Showcase service yourself](showcase-self-hosted.md).
+
 The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
 
 ## Start with the interview
@@ -55,6 +57,8 @@ pnpm showcase handover my-showcase
 ```
 
 It writes `my-showcase/handover.md`: what the customer is looking at (a made-up company in their sector, with a note on every section that everything is invented), how to look around (each person with their role and what they see; a guided tour of 5 to 8 steps when the file has a `meta.tour` list, written for the customer), where each Metric's value would come from in their own company, what setting up the real Ziffr involves, next steps, and the author and licence from `meta`. It reads only the file, never `brief.md`; it never prints a seed, a comment, `meta.note` or the workarounds, so read it once before it goes out. The sign-in links are not in it: a person makes them with `pnpm showcase run` and sends them with the document.
+
+For the page to print or send as a PDF, `pnpm showcase handover my-showcase --html --base https://showcase.ziffr.net > summary.html` writes one standalone page in the customer's Theme. Each "Change this" link opens a real screen on the address you give (it must be an https address with no path; without `--base` the links point to a placeholder that opens nothing). The charts use the file's own numbers, built the same way as the Showcase. Open the page in a browser and choose Print, Save as PDF.
 
 ## The order to write a file in
 

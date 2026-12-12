@@ -674,8 +674,28 @@ _Avoid_: Guest seats, viewer licences
 The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Practice Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.
 _Avoid_: Metric Allowance, quota
 
+**Anonymous standing**:
+A fund's answer, in a company's own Workspace, to "where do we stand among peers?" with no peer named and no number shown (spec 0097 Part B). It needs at least 5 companies that switched on "May count in the fund's anonymous view" on their Offer. The fund's Owner publishes and withdraws it.
+_Avoid_: benchmark, league table
+
+**Peers**:
+The Metrics of one Peer standing: the same figure of several units (every company's net revenue retention, every shop's margin), in one Unit and agreeing on which side is better. Three to 50. A Metric the person may not see is never one of them. Not a Group (a set of people).
+_Avoid_: cohort, benchmark set
+
+**Place**:
+Where a peer's value stands among the Peers in one period, best first, by each Metric's own direction: "4th of 12". Equal values share a place and say so. Not a rank across other customers: only Peers the person may see.
+_Avoid_: rank, percentile, league position
+
+**Middle**:
+The value in the middle of the Peers in one period: half are above, half below. Written "the middle" in every result.
+_Avoid_: median, average
+
+**Middle half**:
+The stretch of values in which the middle half of the Peers lie, from the first to the third quarter mark. Given from 5 Peers; with fewer, only the lowest, the highest and the middle are.
+_Avoid_: interquartile range, quartiles
+
 **Peer standing**:
-The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. Not a benchmark across other customers: only Metrics the person may already see.
+The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. It can be kept as a **saved widget** (an analysis widget whose recipe is the peers and an optional day, never the result), worked out on the server for the signed-in person only; links, decks, slides and Snapshots show "Not available", and one with offered peers marks its Snapshot "includes offered numbers" and is never kept as a Finding. Not a benchmark across other customers: only Metrics the person may already see.
 _Avoid_: benchmark, percentile rank, league table, leaderboard
 
 **Release List**:
@@ -900,6 +920,14 @@ _Avoid_: Multi-workspace key, account link
 **Default Workspace**:
 The Workspace of an Assistant Connection that a read uses when the assistant names none. Set by the person on the consent screen and later under Connected assistants; it must be one where the connection still works, and it is empty when that Workspace's key ends.
 _Avoid_: Home workspace, main workspace
+
+**Chat Connection**:
+One person's account in one chat app (a Slack user, a Telegram account, a WhatsApp number) linked to their Ziffr person once, serving the Workspaces where they are a member and that use the app. Membership is read at every message, never remembered, so leaving a Workspace takes it away at once. Planned (spec 0112): until it is built, a chat link is still made per Workspace.
+_Avoid_: Session, integration, account link
+
+**Current Workspace**:
+The Workspace the next value sent without being asked goes to from a Chat Connection; kept per person and chat app (for Slack also per Slack team) and changed with `/workspace`. A reply in a thread, card or conversation always goes to the Workspace that asked, whatever this is. Not the Default Workspace of an Assistant Connection, which an assistant uses when it names none.
+_Avoid_: Active Workspace, context
 
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.

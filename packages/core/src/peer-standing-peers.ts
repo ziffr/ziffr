@@ -4,8 +4,14 @@
 //
 // Visibility (AGENTS.md rule 3): the Actor comes first and only Metrics they see (visibleMetricIds: Shares, Groups, Tokens, Stand-ins)
 // are read. A Metric they may not see gets the very words a Metric that does not exist gets (NOT_AVAILABLE), so neither its existence
-// nor its name can be learnt by asking. A Metric of an Offer is never read here (ticket 4). What goes back is a name, a value and the
-// Metric's own unit, direction and period; the id is the caller's handle, as a text, and must not leave the server.
+// nor its name can be learnt by asking. What goes back is a name, a value and the Metric's own unit, direction and period; the id is the
+// caller's handle, as a text, and must not leave the server.
+// Offered peers (spec 0097 ticket 4, spec 0100): a Metric another Workspace offers to this one is read ONLY through the analysis
+// adapter `offeredForPicker` (audience member, a person for themselves, the Offer's final values cut to the window), never by a read of
+// its own, so a Guest, a key, a link or a sent message gets none and the one NOT_AVAILABLE. What an Offer does not show is not here.
+// A peer whose Offer has ended drops out on the next read, through `reduceSlots` (the one reduced result), only when it is on the
+// person's own canvas and not an own Metric; the result then says "n of m inputs used" with no name. Offered values are final by
+// construction, so they need no Approval filter.
 // Values waiting for Approval do not count: a period is dropped when the peer, or any Metric its number is worked out from, has that
 // period still waiting or sent back (value-state.ts, the rule Heads-ups follow), so no standing rests on a number nobody approved.
 // Only whole periods count (a period still running, or one with a part of its shorter periods missing, has no value), and every
@@ -14,12 +20,15 @@
 import type { Actor } from "./actor";
 import { seriesFor, visibleMetricIds } from "./access";
 import { NOT_AVAILABLE } from "./analysis-picker";
+import { NO_LONGER_AVAILABLE, cutOffered, offeredForPicker, offeredOnMyCanvas, windowNotes } from "./offered-canvas";
+import { inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
+import type { SlotDef } from "./method-picker";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
 import { commonPeriod } from "./correlation";
 import { resolverFrom, seriesBy } from "./display-periods";
 import type { NumberStyle } from "./number-style";
-import { periodStart, type Span, type YearStart } from "./periods";
+import { periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { ChartUnit } from "./result-chart";
 import { unapprovedTotals } from "./total-parts";
 import type { Format, Metric, Point, Polarity } from "./types";
@@ -39,9 +48,15 @@ export type PeerRow = { id: string; name: string; value: number | null; unit: st
 /** A request as the browser sends it, read with limits: whole positive ids, each once, and a day inside the period wanted. */
 export type PeerRequest = { ids: number[]; on: string | null };
 
+// The one Slot of the standing, as `reduceSlots` takes it: 3 to 50 Metrics (spec 0097, decision 1).
+const PEERS_SLOT: SlotDef = { id: "peers", question: "Which Metrics measure the same thing?", many: { min: DEFAULT_PERIOD_PEERS, max: MOST_PEERS } };
+
+/** How many periods "Show the numbers" goes back, the chosen one included (spec 0097, ticket 5). */
+export const PERIODS_SHOWN = 4;
+
 /** What a standing needs of the peers: their values for one period, what they measure, and how this Workspace writes numbers. */
 export type PeerValues =
-  | { ok: true; span: Span; period: string; rows: PeerRow[]; measure: ChartUnit; style: NumberStyle; yearStart: YearStart }
+  | { ok: true; span: Span; period: string; rows: PeerRow[]; /** The periods before it, newest first, for the table over time: the same peers and the same final-value rules, each period on its own. */ earlier: { period: string; rows: PeerRow[] }[]; measure: ChartUnit; style: NumberStyle; yearStart: YearStart; /** Words for under the result: how many picked peers were used, the window of offered values; they name no peer. */ notes: string[]; /** True when a peer is an Offered Metric: the result is as outward as that. */ offered: boolean }
   | { ok: false; message: string };
 
 /** Reads what the browser sent: `peers` a list of ids, `on` an optional day (yyyy-mm-dd) in the period wanted. Null with the words if it is not usable. */
@@ -108,9 +123,25 @@ export async function peerValues(actor: Actor, request: PeerRequest): Promise<Pe
   const all = await getMetrics(ws);
   const seen = await visibleMetricIds(ws, actor.personId, all);
   const visible = new Map(all.filter((m) => seen.has(m.id) && !m.archived_at).map((m) => [m.id, m]));
-  // A Metric that is hidden, archived or not there gets one answer.
-  if (!request.ids.every((i) => visible.has(i))) return { ok: false, message: NOT_AVAILABLE };
-  const peers = request.ids.map((i) => visible.get(i)!);
+  // Offered peers: what is not an own visible Metric is asked of the adapter, which answers a person for themselves and nobody else.
+  const offered = await offeredForPicker(actor, request.ids.filter((i) => !visible.has(i)));
+  const served = new Map(offered.metrics.map((m) => [m.id, m]));
+  const missing = request.ids.filter((i) => !visible.has(i) && !served.has(i));
+  let ids = request.ids;
+  let note: string[] = [];
+  if (missing.length) {
+    // A Metric that is hidden, archived or not there gets one answer. Only an Offered Metric on the person's own canvas whose Offer
+    // has ended may drop out; an own Metric never does.
+    const mine = await offeredOnMyCanvas(actor, missing);
+    const own = new Set(all.map((m) => m.id));
+    if (!missing.every((i) => mine.has(i) && !own.has(i))) return { ok: false, message: NOT_AVAILABLE };
+    const reduced = reduceSlots([PEERS_SLOT], { peers: ids }, new Set(missing));
+    if (!reduced) return { ok: false, message: NO_LONGER_AVAILABLE };
+    ids = reduced.peers;
+    note = [inputsUsedNote(ids.length, request.ids.length)];
+  }
+  const peers = ids.map((i) => visible.get(i) ?? served.get(i)!);
+  const ownPeers = peers.filter((m) => visible.has(m.id));
   if (peers.length < DEFAULT_PERIOD_PEERS) return { ok: false, message: "Pick at least 3 Metrics to compare." };
 
   const first = peers[0];
@@ -120,15 +151,15 @@ export async function peerValues(actor: Actor, request: PeerRequest): Promise<Pe
   if (!same((m) => m.polarity)) return { ok: false, message: "These Metrics do not agree on which side is better, so they cannot be ranked." };
   const span = peers.map((m) => m.period as Span).reduce((a, b) => commonPeriod(a, b));
 
-  const [data, style, yearStart, today] = await Promise.all([seriesFor(ws, all, seen, request.ids), numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
-  const waiting = await waitingFor(ws, all, peers, data.series);
+  const [data, style, yearStart, today] = await Promise.all([seriesFor(ws, all, seen, ownPeers.map((m) => m.id)), numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
+  const waiting = await waitingFor(ws, all, ownPeers, data.series);
   // Only the visible Metrics are in the world, so a lookup never finds another; a Derived Metric's series was worked out for this person.
-  const world = [...visible.values()];
+  const world = [...visible.values(), ...offered.metrics];
   const without = (m: Metric, starts: string[]): Point[] =>
     (data.series[m.slug] ?? []).filter((p) => !starts.some((st) => st === p.period || periodStart(st, m.period as Span, yearStart) === p.period));
   // Every Metric a peer is worked out from is cleaned of its own waiting periods, so a Derived peer over another period never counts one. The peer itself also loses any period one of its inputs waits in.
   // A Condensed Value cannot hold an unapproved value (condensed-values.ts and the retention job refuse waiting periods), so those need no filter here.
-  const cleaned = Object.fromEntries(world.map((m) => [m.slug, peers.includes(m) ? without(m, waiting.forPeer.get(m.id) ?? []) : waiting.own.has(m.id) ? without(m, waiting.own.get(m.id)!) : data.series[m.slug] ?? []]));
+  const cleaned = Object.fromEntries(world.map((m) => [m.slug, served.has(m.id) ? offered.series[m.slug] ?? [] : ownPeers.includes(m) ? without(m, waiting.forPeer.get(m.id) ?? []) : waiting.own.has(m.id) ? without(m, waiting.own.get(m.id)!) : data.series[m.slug] ?? []]));
   const resolve = resolverFrom(world, cleaned, { targets: data.targets, yearStart, condensed: data.condensed });
   const levels = new Map<number, Map<string, number>>();
   for (const m of peers) {
@@ -146,13 +177,18 @@ export async function peerValues(actor: Actor, request: PeerRequest): Promise<Pe
     if (found === undefined) return { ok: false, message: "No period has a final value for at least 3 of these Metrics." };
     period = found;
   }
+  // One reading serves every period: the same peers (an ended Offer is gone from all of them) and the same final values only.
+  const rowsOf = (at: string): PeerRow[] => peers.map((m) => ({ id: String(m.id), name: m.name, value: levels.get(m.id)!.get(at) ?? null, unit: m.unit, format: m.format, polarity: m.polarity, period: at }));
   return {
     ok: true,
     span,
     period,
-    rows: peers.map((m) => ({ id: String(m.id), name: m.name, value: levels.get(m.id)!.get(period) ?? null, unit: m.unit, format: m.format, polarity: m.polarity, period })),
+    rows: rowsOf(period),
+    earlier: Array.from({ length: PERIODS_SHOWN - 1 }, (_, i) => shiftPeriod(period, span, -(i + 1))).map((at) => ({ period: at, rows: rowsOf(at) })),
     measure: { name: measureName(peers.map((m) => m.name)), unit: first.unit, unit_position: first.unit_position, decimals: Math.max(...peers.map((m) => m.decimals)) },
     style,
     yearStart,
+    notes: [...note, ...windowNotes(cutOffered(peers, offered.lengths))],
+    offered: peers.some((m) => served.has(m.id)),
   };
 }

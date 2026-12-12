@@ -40,6 +40,9 @@ export const ROUTE_TIERS = {
   // Getting in.
   "/login": "phone-first",
   "/showcase": "phone-first",
+  "/showcase/partner": "phone-ok",
+  "/showcase/partner/enter": "phone-ok",
+  "/showcase/partner/upload": "phone-ok",
   "/invite/[token]": "phone-first",
   "/welcome": "phone-first",
   "/closed": "phone-first",
