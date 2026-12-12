@@ -570,6 +570,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `viewCandidates` (peer-standing-views.ts): peer standing, the Metrics an Owner may pick for an anonymous view, a person at the screen only, API and MCP stay closed (spec 0097 ticket 7)
 - `publishView` (peer-standing-views.ts): peer standing, publishes an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
 - `withdrawView` (peer-standing-views.ts): peer standing, withdraws an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
+- `loadView` (peer-standing-views.ts): peer standing, the one gate that decides who may read a published anonymous view, a person at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 8)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)

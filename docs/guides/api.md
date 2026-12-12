@@ -307,7 +307,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF496` | This Offer does not allow sending the Metric outside the Workspace members |
 | `ZF497` | A canvas row on an Offered Metric is never moved; No live Offer of this Metric to this Workspace; Only a member of the Workspace keeps an Offered Metric on a canvas; The demo takes no part in an Offer |
 | `ZF498` | A pair with an Offered Metric has one Metric of its own Workspace; A pair with an Offered Metric is never moved; No live Offer of this Metric to this Workspace |
-| `ZF499` | A published view does not change; withdraw it and publish a new one; A withdrawn view does not change; Not a view; Too few |
+| `ZF499` | A published view does not change; withdraw it and publish a new one; A withdrawn view does not change; Not a view; Too few; Too often |
 | `ZF4A1` | installation_announcements_cap |
 | `ZF4A2` | workspace_announcements_cap |
 | `ZF4A3` | workspace_announcements_move |
