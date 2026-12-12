@@ -330,7 +330,6 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       };
       rows("targets");
       rows("projections");
-      // The allowed range (spec 0107): two ends in order. A number outside the format's size is already refused by the schema.
       if (typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax) add(k, `${at}.allowedMin`, { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." });
       for (const [field, max, length] of [["tags", LIMITS.tags, LIMITS.tagLength], ["otherNames", LIMITS.otherNames, LIMITS.otherNameLength]] as const) {
         const seen = new Set<string>();
