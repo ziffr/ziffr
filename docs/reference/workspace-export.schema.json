@@ -16,9 +16,10 @@
           "enum": [
             "ziffr.workspace-export/1",
             "ziffr.workspace-export/2",
-            "ziffr.workspace-export/3"
+            "ziffr.workspace-export/3",
+            "ziffr.workspace-export/4"
           ],
-          "description": "The format and its version: version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
+          "description": "The format and its version: version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
         },
         "ziffr": {
           "type": "string",
@@ -490,6 +491,131 @@
             "description": "the label of the Metrics it asks for of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
           },
           "description": "The labels of the Metrics it asks for."
+        },
+        "asking": {
+          "type": "object",
+          "description": "The Workflow's own asking days and hour (its Prompt rule); left out when it runs with the Workspace's daily run. A file with this field is version 4. A Prompt an import carries sends nothing until its Owner says so.",
+          "properties": {
+            "hour": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The whole hour of the Workspace's day it asks at; null: at the Workspace's run hour."
+            },
+            "days": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "every_day"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "weekdays"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "chosen_weekdays"
+                    },
+                    "days": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "days"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "every_n_days"
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 365
+                    },
+                    "from": {
+                      "type": "string",
+                      "maxLength": 10,
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "description": "The first day of the period, as YYYY-MM-DD."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "n",
+                    "from"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "month_day"
+                    },
+                    "day": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        {
+                          "const": "last"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "day"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "hour",
+            "days"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -625,6 +751,560 @@
         "workspace",
         "state",
         "madeAt"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A Value Note standing on one period of a Metric of the file: its words now, who wrote it as a name and when. Older versions of it stay behind. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "note",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "The note's words, on one line.",
+          "minLength": 1
+        },
+        "by": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "Who wrote it, as a name, never an id.",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+          "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "period",
+        "text",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "The period of a Metric takes no more values. An import locks it after its values. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "lock",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "period"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A value waiting for an Approval: the period, who is asked and the words of the task. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "approval",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        },
+        "assignee": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the person asked of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "asker": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the person who asked of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "text without control characters, line breaks or characters that reverse its direction",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+          "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+        },
+        "heldForRange": {
+          "type": "boolean",
+          "description": "Whether the value is held because it lies outside the Metric's Allowed range."
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "period",
+        "text",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "An Approval that was decided: the period, who decided as a name and when. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "decision",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        },
+        "by": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "Who decided it, as a name.",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+          "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+        },
+        "hold": {
+          "type": "boolean",
+          "description": "It was a value held outside its Allowed range."
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "period",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "The question or task of an Action about a period of a Metric and its replies, as names and text on one line. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "thread",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "text without control characters, line breaks or characters that reverse its direction",
+          "minLength": 1
+        },
+        "by": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "Who asked, as a name.",
+          "minLength": 1
+        },
+        "assignee": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "Who was asked, as a name.",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "open",
+            "answered",
+            "closed"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+          "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+                "description": "text without control characters, line breaks or characters that reverse its direction",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+                "description": "text without control characters, line breaks or characters that reverse its direction",
+                "minLength": 1
+              },
+              "at": {
+                "type": "string",
+                "maxLength": 24,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+                "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+              }
+            },
+            "required": [
+              "text",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The replies, oldest first."
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "period",
+        "text",
+        "status",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A Snapshot of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "snapshot",
+          "description": "Which record this line is."
+        },
+        "dashboard": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the dashboard of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "text without control characters, line breaks or characters that reverse its direction",
+          "minLength": 1
+        },
+        "start": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        },
+        "end": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The first day of the period, as YYYY-MM-DD."
+        },
+        "takenAt": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+          "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+        },
+        "shown": {
+          "type": "boolean",
+          "description": "Whether it is shown (not a draft)."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "The dashboard's name then.",
+          "minLength": 1
+        },
+        "intro": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "The introduction written after it was taken, on one line."
+        },
+        "figures": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+              },
+              "period": {
+                "type": "string",
+                "maxLength": 10,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "description": "The first day of the period, as YYYY-MM-DD."
+              },
+              "value": {
+                "type": "number",
+                "minimum": -1000000000000000,
+                "maximum": 1000000000000000,
+                "description": "The value it kept."
+              }
+            },
+            "required": [
+              "metric",
+              "period",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The values it kept of the Metrics of the file."
+        }
+      },
+      "required": [
+        "kind",
+        "dashboard",
+        "label",
+        "start",
+        "end",
+        "takenAt",
+        "shown",
+        "figures"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "One of the exporting Owner's own Alerts on a Metric of the file; never another person's. No Webhook travels. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "alert",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "person": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Owner whose Alert it is of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "condition": {
+          "enum": [
+            "share_of_target",
+            "at_or_above",
+            "below",
+            "changed_more",
+            "missing_after_due"
+          ]
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^-?[0-9]{1,15}(?:\\.[0-9]{1,8})?$",
+          "description": "The share in % or the value the condition names."
+        },
+        "delivery": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z][a-z_]{0,31}$",
+          "description": "The Delivery Preference it uses."
+        },
+        "includeUnapproved": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "person",
+        "condition",
+        "delivery",
+        "includeUnapproved",
+        "paused"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A confirmed Retention: a Metric's own, or the Workspace's default when `metric` is left out. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "retention",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "keepMonths": {
+          "type": "integer",
+          "minimum": 13,
+          "maximum": 1200
+        },
+        "then": {
+          "enum": [
+            "condense",
+            "delete"
+          ]
+        },
+        "into": {
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "quarter",
+            "year"
+          ],
+          "description": "What it condenses into; only with `condense`."
+        }
+      },
+      "required": [
+        "kind",
+        "keepMonths",
+        "then"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A Contact: name, the email address when there is one, and the Metrics they submit. No chat link and no phone number travels. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "contact",
+          "description": "Which record this line is."
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "this Contact: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "text without control characters, line breaks or characters that reverse its direction",
+          "minLength": 1
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+        },
+        "submits": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "the label of the Metrics they submit of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+          },
+          "description": "The labels of the Metrics they submit."
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "submits"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "The person named to stand in for a submitter of a Metric. An import makes an invitation switched off until both people have joined. A file with such a record is version 4.",
+      "properties": {
+        "kind": {
+          "const": "standin",
+          "description": "Which record this line is."
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Metric of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "submitter": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the submitter of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "standIn": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "the label of the Stand-in of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "submitter",
+        "standIn"
       ],
       "additionalProperties": false
     },
@@ -813,7 +1493,7 @@
         },
         "counts": {
           "type": "object",
-          "description": "The records of each kind, header and end not counted; `total` and `offer` only where the file holds one.",
+          "description": "The records of each kind, header and end not counted; `total`, `offer` and the kinds of version 4 only where the file holds one.",
           "properties": {
             "group": {
               "type": "integer",
@@ -879,6 +1559,56 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 8000000
+            },
+            "note": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "lock": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "approval": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "decision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "thread": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "snapshot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "alert": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "retention": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10001
+            },
+            "contact": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5000
+            },
+            "standin": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
             }
           },
           "required": [

@@ -31,11 +31,12 @@ import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
+import { afterRecords } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -138,6 +139,8 @@ export async function workspaceExportState(actor: Actor, options: { sessionStart
 /** The plan of a file: its records up to the shares, what stays out, and what is needed to stream the numbers. */
 type Plan = {
   records: WorkspaceExportRecord[];
+  /** The records of version 4 (what lives inside the Workspace besides its numbers): written after the numbers, as the format orders them. */
+  after: WorkspaceExportRecord[];
   leftOut: LeftOut[];
   workspaceName: string;
   yearStart: number;
@@ -375,7 +378,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     const parts = (lists[m.id] ?? []).map((p) => ({ metric: metricLabel.get(p.part)!, first: p.first, ...(p.last ? { last: p.last } : {}) }));
     records.push({ kind: "total", metric: metricLabel.get(m.id)!, targets: m.total.targets, open: m.total.open, parts } satisfies TotalRecord);
   }
-  if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact's details never travel, and a person without an address cannot be invited.");
+  if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact travels as a contact record with a name and an email address, and a person without an address cannot be invited.");
 
 }
 
@@ -493,11 +496,11 @@ async function workflowRecords(c: Ctx): Promise<void> {
     const doc: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", name, dueWorkingDays: body.dueWorkingDays, steps: body.steps as WorkflowTemplateFile["steps"] };
     const why = !asked.length ? "no Metric of the file uses it" : exportDocumentProblem("workflow", doc);
     if (why) { skip("Workflow", name, `Left out: ${why}`); continue; }
-    const lost = [config.steps.some((s) => s.type === "tell") && "its Tell steps", config.steps.some((s) => s.type === "approve") && "who approves", config.steps.some((s) => s.type === "checklist" && s.readGroup !== undefined) && "the Group a checklist item is kept to (its words come along)", config.steps.some((s) => s.type === "checklist") && "who its checklist items go to", config.steps.some((s) => s.type === "send_snapshot") && "the dashboard and the people its Send Snapshot step sends to", hidden > 0 && `${hidden} checklist item${hidden === 1 ? "" : "s"} you may not read`, config.asking && "its own asking days and hour", config.lockSummary && "its lock summary"].filter(Boolean);
+    const lost = [config.steps.some((s) => s.type === "tell") && "its Tell steps", config.steps.some((s) => s.type === "approve") && "who approves", config.steps.some((s) => s.type === "checklist" && s.readGroup !== undefined) && "the Group a checklist item is kept to (its words come along)", config.steps.some((s) => s.type === "checklist") && "who its checklist items go to", config.steps.some((s) => s.type === "send_snapshot") && "the dashboard and the people its Send Snapshot step sends to", hidden > 0 && `${hidden} checklist item${hidden === 1 ? "" : "s"} you may not read`, config.lockSummary && "its lock summary"].filter(Boolean);
     if (lost.length) skip("Workflow", name, `Stays behind: ${lost.join(", ")}. The file holds how many Approvers there are, never who.`);
     const label = `w${labelOf.workflow.size + 1}`;
     labelOf.workflow.set(w.id as number, label);
-    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked });
+    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked, ...(config.asking && !c.everything ? { asking: config.asking } : {}) });
   }
 
 }
@@ -579,16 +582,20 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   await shareRecords(c);
   records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
+  // Version 4 (spec 0111): never read for the demo, whose people are made up and whose copy is made from the records above.
+  const after = everything ? [] : await afterRecords({ actor, metricLabel, personLabel: c.personLabel, dashboardLabel: c.labelOf.dashboard, skip });
   // More of a kind than the format holds is refused now, before a byte goes out, not found by the writer half way.
   const kinds = new Map<string, number>();
-  for (const r of records) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
+  for (const r of [...records, ...after]) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
   for (const [kind, max] of Object.entries(WORKSPACE_EXPORT_LIMITS.perKind)) if ((kinds.get(kind) ?? 0) > max) throw new Error(`This Workspace has more ${kind} records than a Workspace Export holds (${max.toLocaleString("en")}).`);
   // A file that holds a Total is the newer format, which an older Ziffr refuses by name (spec 0058).
   if (records.some((r) => r.kind === "total")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_TOTALS_FORMAT;
   // One that holds an Offer is newer still (spec 0088).
   if (records.some((r) => r.kind === "offer")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_OFFERS_FORMAT;
+  // One that holds anything of version 4, or a Workflow's asking schedule, is the newest: an older Ziffr refuses it by name.
+  if (after.length || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
-  return { records, leftOut, workspaceName: headerName, yearStart, metrics, labels };
+  return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels };
 }
 
 /**
@@ -699,6 +706,8 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
   };
   // Labels are compared by JavaScript code units, the order the format wants for its Target Series and Projections.
   for (const m of [...p.metrics].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))) yield* numbersOf(actor, m, p.yearStart, names, tally);
+  // What lives inside the Workspace comes last, so a Lock is read after the values it locks.
+  yield* p.after;
 }
 
 // -----------------------------------------------------------------------------------------------------------------------

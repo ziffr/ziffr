@@ -517,6 +517,18 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       // Offers are made again by the people who may make them: a file never makes one (spec 0088).
       case "offer":
         return;
+      // What lives inside the Workspace (version 4) is read and checked but not yet brought in: that is the import side of spec 0111.
+      case "note":
+      case "lock":
+      case "approval":
+      case "decision":
+      case "thread":
+      case "snapshot":
+      case "alert":
+      case "retention":
+      case "contact":
+      case "standin":
+        return;
       case "group":
         groups.set(r.id, await createGroup(actor, r.name));
         return bump("groups");
@@ -683,7 +695,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
 
 /** The words of the step a kind of record belongs to, for the progress page. */
 const stepOf = (kind: WorkspaceExportRecord["kind"]): string =>
-  ({ header: "Reading the file", group: "Groups", theme: "Themes", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
+  ({ header: "Reading the file", group: "Groups", theme: "Themes", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", note: "Notes", lock: "Locks", approval: "Approvals", decision: "Decisions", thread: "Threads", snapshot: "Snapshots", alert: "Alerts", retention: "Retentions", contact: "Contacts", standin: "Stand-ins", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
 
 /** Target Series or Projection points of one Metric, held until a call can take them, in rising order as the file lists them. */
 class SeriesBuffer {

@@ -1,6 +1,6 @@
 # Workspace Export format
 
-A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record) and `/3` (version 2 with the `offer` record), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record) and `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
 Moving a Workspace, an Organisation or a person's own settings between Installations, and the records and file header planned for it, are described in [Organisation Export and the records of a Move](organisation-export.md).
 
@@ -37,6 +37,16 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |
+| `note` | A Value Note as it stands now: the Metric, the period, its words, who wrote it as a name (never an id) and when. Older versions of it, and a note since removed or deleted, stay behind. Version 4. | `metric` |
+| `lock` | A locked period of a Metric. Written after the values. Version 4. | `metric` |
+| `approval` | An open Approval: the period, who is asked and who asked (as people of the file) and the words of the task; `heldForRange` when the value is held outside its Allowed range. Version 4. | `metric`, `assignee`, `asker` |
+| `decision` | A decided Approval: the period, who decided as a name, when, and `hold` when it concerned a value held outside its Allowed range. Version 4. | `metric` |
+| `thread` | The question or task of an Action about a period of a Metric and its replies, as names and plain text. A reply's proposed Correction is not carried. Version 4. | `metric` |
+| `snapshot` | A Snapshot of a dashboard of the file: its period, words and the fixed numbers it kept of the Metrics of the file. Version 4. | `dashboard`, `metric` in `figures` |
+| `alert` | One of the exporting Owner's own Alerts (the condition, its level, the Delivery Preference, whether unapproved values count, whether it is paused). Never another person's, and no Webhook. Version 4. | `metric`, `person` |
+| `retention` | A confirmed Retention of a Metric, or of the Workspace when `metric` is left out. A Retention still waiting for its first day stays behind. Version 4. | `metric` (optional) |
+| `contact` | A Contact who submits a Metric of the file: name, email address when there is one, and the Metrics. No chat link and no phone number. Version 4. | `submits` |
+| `standin` | The person named to stand in for a submitter of a Metric, as two people of the file. The Token's code never travels. Version 4. | `metric`, `submitter`, `standIn` |
 | `offer` | An Offer (`direction` `made` or `received`) of a Metric between this Workspace and another of its Organisation: the Metric's `name`, the other Workspace's name (`workspace`), `state` (`live`, `paused` or `ended`), when it was made (`madeAt`) and ended (`endedAt`), and for a made one the label of its Metric and whether its switch for Beyond members is on. Never a value. An import leaves Offers behind: they are made again in the app. | `metric` (made only) |
 | `target` | The Target Range of one period of a Metric (a Target Series entry). | `metric` |
 | `projection` | A value for a future period. | `metric` |
@@ -54,6 +64,8 @@ Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Deli
 **Version 2** adds the `total` record. A file is written as version 2 only when it holds one, so an older Ziffr reads every other file and refuses this one by naming its format.
 
 **Version 3** adds the `offer` record, for the same reason: a file is written as version 3 only when it holds one (and then it may hold Totals too). A Metric offered to this Workspace is not one of its Metrics: the file holds no number of it, only its name, and only when the person who exports sees it.
+
+**Version 4** adds the kinds `note`, `lock`, `approval`, `decision`, `thread`, `snapshot`, `alert`, `retention`, `contact` and `standin`, and the optional field `asking` of a `workflow` record (its own asking days and hour, the Prompt rule). A file is written as version 4 only when it holds one of them, and then it may hold Totals and Offers too. They come after the numbers (step 7), and the end record counts each kind only where the file holds one. An older Ziffr reads every other file and refuses this one by its format name, with the words "This file is in format ziffr.workspace-export/4; this Ziffr reads ...". Each kind is read by the rule of its own screen: only what the person who exports may see. Guests need no record of their own: a Guest is a `person` of role `guest`, and what they were shared is in the `share` records. Never carried: any key, token, Webhook address, chat link, phone number, password hash, session or sealed value as stored. A Ziffr that reads version 4 today checks these records and does not yet bring them in (spec 0111).
 
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
@@ -84,7 +96,7 @@ Metric keys are the Metric's slug, or `metric-` and a number when the slug is no
 A reader checks, in this order and while it reads:
 
 - the size of the file and of its unzipped text, against limits it sets (Ziffr's defaults are 200 MB and 1 GB), while reading, so a zip bomb stops at the limit;
-- the length of each line, nesting depth, and the number of records (at most 10,000,000 lines, and per kind: 1,000 Groups, 200 Themes, 5,000 people, 10,000 Metrics, 10,000 Totals, 2,000 dashboards, 2,000 decks, 1,000 Workflows, 100,000 Shares, 20,000 Offers, 1,000,000 targets, 1,000,000 projections, 8,000,000 values);
+- the length of each line, nesting depth, and the number of records (at most 10,000,000 lines, and per kind: 1,000 Groups, 200 Themes, 5,000 people, 10,000 Metrics, 10,000 Totals, 2,000 dashboards, 2,000 decks, 1,000 Workflows, 100,000 Shares, 20,000 Offers, 1,000,000 Value Notes, 1,000,000 Locks, 100,000 Approvals, 1,000,000 decisions, 100,000 Threads, 20,000 Snapshots, 100,000 Alerts, 10,001 Retentions, 5,000 Contacts, 100,000 Stand-ins, 1,000,000 targets, 1,000,000 projections, 8,000,000 values);
 - that each line is JSON with no repeated field, and that `__proto__` and its like are data, never a prototype;
 - the record against its schema: types, lengths, patterns, finite numbers within range, real dates and moments;
 - text by the Pack's plain-text rules: no markup, templates, web addresses or control characters;

@@ -31,18 +31,26 @@ export const WORKSPACE_EXPORT_TOTALS_FORMAT = "ziffr.workspace-export/2";
 /** The format of a file that holds an Offer record (spec 0088): written only then, so an older Ziffr reads every other file
  * and says of this one which format it is. It may hold Totals too. */
 export const WORKSPACE_EXPORT_OFFERS_FORMAT = "ziffr.workspace-export/3";
+/** The format of a file that holds what lives inside a Workspace besides its numbers (spec 0111 ticket 3): Value Notes, Locks, Approvals and
+ * decisions, Threads, Snapshots, the exporting Owner's own Alerts, Retentions, Contacts and Stand-ins, and the asking schedule of a Workflow.
+ * Written only then, so an older Ziffr reads every other file and refuses this one by its format name, in words. It may hold everything the older formats do. */
+export const WORKSPACE_EXPORT_AFTER_FORMAT = "ziffr.workspace-export/4";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
 
 /** The records of a file, in the order they must come: a record may name only records of an earlier or the same step,
  * and a file never goes back a step. This is what lets a reader check references while it streams. */
-export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "end"] as const;
+export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin", "end"] as const;
 /** One of WORKSPACE_EXPORT_KINDS. */
 export type WorkspaceExportKind = (typeof WORKSPACE_EXPORT_KINDS)[number];
-const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, offer: 5, target: 6, projection: 6, value: 6, end: 7 };
+const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, offer: 5, target: 6, projection: 6, value: 6, note: 7, lock: 7, approval: 7, decision: 7, thread: 7, snapshot: 7, alert: 7, retention: 7, contact: 7, standin: 7, end: 8 };
+/** The kinds only a version 4 file holds: they come after the numbers, so a lock is written after its values. */
+export const WORKSPACE_EXPORT_AFTER_KINDS = ["note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin"] as const;
+/** The kinds an end record declares only where the file holds one, so a file without any is read by an older Ziffr too. */
+export const WORKSPACE_EXPORT_OPTIONAL_COUNTS = ["total", "offer", ...WORKSPACE_EXPORT_AFTER_KINDS] as const;
 
 /** The exact limits a file is held to. The two byte limits are the reader's (an Installation setting may lower or
  * raise them); the rest belong to the format. A Workspace Limit of the destination is checked by the import, not here. */
@@ -53,7 +61,12 @@ export const WORKSPACE_EXPORT_LIMITS = {
   lineBytes: 640 * 1024,
   depth: 20,
   records: 10_000_000,
-  perKind: { group: 1_000, theme: 200, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000 },
+  perKind: { group: 1_000, theme: 200, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000, note: 1_000_000, lock: 1_000_000, approval: 100_000, decision: 1_000_000, thread: 100_000, snapshot: 20_000, alert: 100_000, retention: 10_001, contact: 5_000, standin: 100_000 },
+  /** What a record of version 4 holds at most. */
+  noteText: 1000,
+  threadText: 2000,
+  threadMessages: 200,
+  snapshotFigures: 5_000,
   name: 120,
   id: 64,
   email: 254,
@@ -86,7 +99,7 @@ export type WorkspaceExportReaderLimits = { fileBytes: number; textBytes: number
 /** The kinds of record that hold things counted by `perKind`. */
 type Counted = keyof typeof L.perKind;
 // What an end record declares: `total` only where the file holds one, so a file without a Total reads as it always did.
-type Counts = Record<Exclude<Counted, "total" | "offer">, number> & { total?: number; offer?: number };
+type Counts = Record<Exclude<Counted, (typeof WORKSPACE_EXPORT_OPTIONAL_COUNTS)[number]>, number> & Partial<Record<(typeof WORKSPACE_EXPORT_OPTIONAL_COUNTS)[number], number>>;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The records, as TypeScript sees them.
@@ -115,7 +128,9 @@ export type DashboardRecord = { kind: "dashboard"; id: string; dashboard: Dashbo
 /** A deck: a Deck Template file whose Slots are filled with these Metrics, its Theme and its own Font Set. */
 export type DeckRecord = { kind: "deck"; id: string; deck: DeckTemplateFile; slots: string[][]; theme?: string; fontSet?: string };
 /** A Workflow: a Workflow Template file and the Metrics it asks for. */
-export type WorkflowRecord = { kind: "workflow"; id: string; workflow: WorkflowTemplateFile; metrics: string[] };
+export type WorkflowRecord = { kind: "workflow"; id: string; workflow: WorkflowTemplateFile; metrics: string[];
+  /** The Workflow's own asking schedule (its Prompt rule, spec 0111): an hour of the Workspace's day and the days; left out when it runs with the Workspace's daily run. Version 4. */
+  asking?: { hour: number | null; days: { kind: "every_day" } | { kind: "weekdays" } | { kind: "chosen_weekdays"; days: number[] } | { kind: "every_n_days"; n: number; from: string } | { kind: "month_day"; day: number | "last" } } };
 /** A Share: a dashboard, deck or Metric shown to a Group or a person. */
 export type ShareRecord = { kind: "share"; of: { kind: "dashboard" | "deck" | "metric"; id: string }; with: { kind: "group" | "person"; id: string } };
 /** A Target Series entry: the Target Range of one period. */
@@ -128,10 +143,30 @@ export type ValueRecord = { kind: "value"; metric: string; period: string; value
  * and what, never a value. `made` names a Metric of this file (`metric`); `received` has no such Metric here, only its name, listed
  * only when the person sees it. `workspace` is the other Workspace's name. An import leaves Offers behind: they are made again. */
 export type OfferRecord = { kind: "offer"; direction: "made" | "received"; metric?: string; name: string; workspace: string; state: "live" | "paused" | "ended"; madeAt: string; endedAt?: string; beyondMembers?: boolean };
+/** A Value Note standing on one period of a Metric (GLOSSARY: Value Note): its words as they stand now, who wrote it as a name and when. Only for a Metric of the file. Its older versions stay behind. Version 4. */
+export type NoteRecord = { kind: "note"; metric: string; period: string; text: string; by?: string; at: string };
+/** A Lock (GLOSSARY: Lock): the period of a Metric takes no more values. An import locks it after its values. Version 4. */
+export type LockRecord = { kind: "lock"; metric: string; period: string };
+/** A value waiting for an Approval (GLOSSARY: Approval): the period, who is asked as a person of the file, and the words of the task. Version 4. */
+export type ApprovalRecord = { kind: "approval"; metric: string; period: string; assignee?: string; asker?: string; text: string; at: string; heldForRange?: boolean };
+/** An Approval that was decided: the period, who decided it as a name and when. `hold` says it was a value held outside its Allowed range. Version 4. */
+export type DecisionRecord = { kind: "decision"; metric: string; period: string; by?: string; at: string; hold?: boolean };
+/** A Thread (GLOSSARY: Thread): the question or task of an Action and its replies, as names and plain text. Version 4. */
+export type ThreadRecord = { kind: "thread"; metric: string; period: string; text: string; by?: string; assignee?: string; status: "open" | "answered" | "closed"; at: string; messages?: { by?: string; text: string; at: string }[] };
+/** A Snapshot (GLOSSARY: Snapshot) of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. Version 4. */
+export type SnapshotRecord = { kind: "snapshot"; dashboard: string; label: string; start: string; end: string; takenAt: string; shown: boolean; name?: string; intro?: string; figures: { metric: string; period: string; value: number }[] };
+/** One of the exporting Owner's own Alerts (GLOSSARY: Alert), never anybody else's. No Webhook travels. Version 4. */
+export type AlertRecord = { kind: "alert"; metric: string; person: string; condition: "share_of_target" | "at_or_above" | "below" | "changed_more" | "missing_after_due"; level?: string; delivery: string; includeUnapproved: boolean; paused: boolean };
+/** A Retention (GLOSSARY: Retention): a Metric's own, or the Workspace's default when `metric` is left out. Only a confirmed one. Version 4. */
+export type RetentionRecord = { kind: "retention"; metric?: string; keepMonths: number; then: "condense" | "delete"; into?: "day" | "week" | "month" | "quarter" | "year" };
+/** A Contact (GLOSSARY: Contact): name, the email address when there is one, and the Metrics they submit. No chat link and no phone number. Version 4. */
+export type ContactRecord = { kind: "contact"; id: string; name: string; email?: string; submits: string[] };
+/** A Stand-in (GLOSSARY: Stand-in) named for a submitter of a Metric. An import makes it an invitation switched off until both people have joined. Version 4. */
+export type StandinRecord = { kind: "standin"; metric: string; submitter: string; standIn: string };
 /** The last line: how many records of each kind the file holds, so a cut-off file is noticed. */
 export type EndRecord = { kind: "end"; counts: Counts };
 /** One line of a Workspace Export. */
-export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | EndRecord;
+export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | NoteRecord | LockRecord | ApprovalRecord | DecisionRecord | ThreadRecord | SnapshotRecord | AlertRecord | RetentionRecord | ContactRecord | StandinRecord | EndRecord;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The schema.
@@ -207,7 +242,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connector link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
-      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
+      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
@@ -249,7 +284,17 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     }, ["metric", "targets", "open", "parts"]),
     record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots, fontSet: fontSetKey("The dashboard's own Font Set") }, ["id", "dashboard", "slots"]),
     record("deck", "A deck, as a ziffr.deck-template/1 document, the Metrics that fill its Slots and its Theme.", { id: id("this deck"), deck: { type: "object", description: "A ziffr.deck-template/1 document, checked by its own schema." }, slots, theme: ref("the Theme it starts with"), fontSet: fontSetKey("The deck's own Font Set") }, ["id", "deck", "slots"]),
-    record("workflow", "A Workflow, as a ziffr.workflow-template/1 document and the Metrics it asks for.", { id: id("this Workflow"), workflow: { type: "object", description: "A ziffr.workflow-template/1 document, checked by its own schema." }, metrics: refs("the Metrics it asks for", L.workflowMetrics, 1) }, ["id", "workflow", "metrics"]),
+    record("workflow", "A Workflow, as a ziffr.workflow-template/1 document and the Metrics it asks for.", { id: id("this Workflow"), workflow: { type: "object", description: "A ziffr.workflow-template/1 document, checked by its own schema." }, metrics: refs("the Metrics it asks for", L.workflowMetrics, 1),
+      asking: obj({
+        hour: { oneOf: [{ type: "integer", minimum: 0, maximum: 23 }, { type: "null" }], description: "The whole hour of the Workspace's day it asks at; null: at the Workspace's run hour." } as Schema,
+        days: { oneOf: [
+          obj({ kind: { const: "every_day" } }, ["kind"]),
+          obj({ kind: { const: "weekdays" } }, ["kind"]),
+          obj({ kind: { const: "chosen_weekdays" }, days: { type: "array", minItems: 1, maxItems: 7, items: { type: "integer", minimum: 1, maximum: 7 } } }, ["kind", "days"]),
+          obj({ kind: { const: "every_n_days" }, n: { type: "integer", minimum: 1, maximum: 365 }, from: PERIOD_START }, ["kind", "n", "from"]),
+          obj({ kind: { const: "month_day" }, day: { oneOf: [{ type: "integer", minimum: 1, maximum: 31 }, { const: "last" }] } as Schema }, ["kind", "day"]),
+        ] } as Schema,
+      }, ["hour", "days"], "The Workflow's own asking days and hour (its Prompt rule); left out when it runs with the Workspace's daily run. A file with this field is version 4. A Prompt an import carries sends nothing until its Owner says so.") }, ["id", "workflow", "metrics"]),
     record("share", "A dashboard, deck or Metric shown to a Group or a person.", {
       of: obj({ kind: { enum: ["dashboard", "deck", "metric"] }, id: ref("what is shared") }, ["kind", "id"]),
       with: obj({ kind: { enum: ["group", "person"] }, id: ref("who it is shared with") }, ["kind", "id"]),
@@ -264,6 +309,44 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       endedAt: INSTANT,
       beyondMembers: { type: "boolean", description: "Whether the Offer's switch for Beyond members is on (made only)." },
     }, ["direction", "name", "workspace", "state", "madeAt"]),
+    record("note", "A Value Note standing on one period of a Metric of the file: its words now, who wrote it as a name and when. Older versions of it stay behind. A file with such a record is version 4.", {
+      metric: ref("the Metric"), period: PERIOD_START, text: { ...appText(L.noteText), minLength: 1, description: "The note's words, on one line." }, by: { ...appText(L.name), minLength: 1, description: "Who wrote it, as a name, never an id." }, at: INSTANT,
+    }, ["metric", "period", "text", "at"]),
+    record("lock", "The period of a Metric takes no more values. An import locks it after its values. A file with such a record is version 4.", { metric: ref("the Metric"), period: PERIOD_START }, ["metric", "period"]),
+    record("approval", "A value waiting for an Approval: the period, who is asked and the words of the task. A file with such a record is version 4.", {
+      metric: ref("the Metric"), period: PERIOD_START, assignee: ref("the person asked"), asker: ref("the person who asked"), text: { ...appText(L.threadText), minLength: 1 }, at: INSTANT,
+      heldForRange: { type: "boolean", description: "Whether the value is held because it lies outside the Metric's Allowed range." },
+    }, ["metric", "period", "text", "at"]),
+    record("decision", "An Approval that was decided: the period, who decided as a name and when. A file with such a record is version 4.", {
+      metric: ref("the Metric"), period: PERIOD_START, by: { ...appText(L.name), minLength: 1, description: "Who decided it, as a name." }, at: INSTANT, hold: { type: "boolean", description: "It was a value held outside its Allowed range." },
+    }, ["metric", "period", "at"]),
+    record("thread", "The question or task of an Action about a period of a Metric and its replies, as names and text on one line. A file with such a record is version 4.", {
+      metric: ref("the Metric"), period: PERIOD_START, text: { ...appText(L.threadText), minLength: 1 }, by: { ...appText(L.name), minLength: 1, description: "Who asked, as a name." }, assignee: { ...appText(L.name), minLength: 1, description: "Who was asked, as a name." },
+      status: { enum: ["open", "answered", "closed"] }, at: INSTANT,
+      messages: { type: "array", maxItems: L.threadMessages, items: obj({ by: { ...appText(L.name), minLength: 1 }, text: { ...appText(L.threadText), minLength: 1 }, at: INSTANT }, ["text", "at"]), description: "The replies, oldest first." },
+    }, ["metric", "period", "text", "status", "at"]),
+    record("snapshot", "A Snapshot of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. A file with such a record is version 4.", {
+      dashboard: ref("the dashboard"), label: { ...appText(L.name), minLength: 1 }, start: PERIOD_START, end: PERIOD_START, takenAt: INSTANT, shown: { type: "boolean", description: "Whether it is shown (not a draft)." },
+      name: { ...appText(L.name), minLength: 1, description: "The dashboard's name then." }, intro: appText(L.threadText, "The introduction written after it was taken, on one line."),
+      figures: { type: "array", maxItems: L.snapshotFigures, items: obj({ metric: ref("the Metric"), period: PERIOD_START, value: number("The value it kept.") }, ["metric", "period", "value"]), description: "The values it kept of the Metrics of the file." },
+    }, ["dashboard", "label", "start", "end", "takenAt", "shown", "figures"]),
+    record("alert", "One of the exporting Owner's own Alerts on a Metric of the file; never another person's. No Webhook travels. A file with such a record is version 4.", {
+      metric: ref("the Metric"), person: ref("the Owner whose Alert it is"),
+      condition: { enum: ["share_of_target", "at_or_above", "below", "changed_more", "missing_after_due"] },
+      level: { type: "string", maxLength: 20, pattern: "^-?[0-9]{1,15}(?:\\.[0-9]{1,8})?$", description: "The share in % or the value the condition names." },
+      delivery: { type: "string", maxLength: 32, pattern: "^[a-z][a-z_]{0,31}$", description: "The Delivery Preference it uses." }, includeUnapproved: { type: "boolean" }, paused: { type: "boolean" },
+    }, ["metric", "person", "condition", "delivery", "includeUnapproved", "paused"]),
+    record("retention", "A confirmed Retention: a Metric's own, or the Workspace's default when `metric` is left out. A file with such a record is version 4.", {
+      metric: ref("the Metric"), keepMonths: { type: "integer", minimum: 13, maximum: 1200 }, then: { enum: ["condense", "delete"] }, into: { enum: ["day", "week", "month", "quarter", "year"], description: "What it condenses into; only with `condense`." },
+    }, ["keepMonths", "then"]),
+    record("contact", "A Contact: name, the email address when there is one, and the Metrics they submit. No chat link and no phone number travels. A file with such a record is version 4.", {
+      id: id("this Contact"), name: { ...appText(L.name), minLength: 1 },
+      email: { type: "string", minLength: 3, maxLength: L.email, pattern: "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$" },
+      submits: refs("the Metrics they submit", L.workflowMetrics),
+    }, ["id", "name", "submits"]),
+    record("standin", "The person named to stand in for a submitter of a Metric. An import makes an invitation switched off until both people have joined. A file with such a record is version 4.", {
+      metric: ref("the Metric"), submitter: ref("the submitter"), standIn: ref("the Stand-in"),
+    }, ["metric", "submitter", "standIn"]),
     record("target", "The Target Range of one period of a Metric (a Target Series entry).", { metric: ref("the Metric"), period: PERIOD_START, min: number("The lower end."), max: number("The upper end.") }, ["metric", "period"]),
     record("projection", "A value for a future period of a Metric.", { metric: ref("the Metric"), period: PERIOD_START, value: number("The projected value.") }, ["metric", "period", "value"]),
     record("value", "One observation of a Metric for one period.", {
@@ -277,7 +360,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       breakdown: { type: "array", maxItems: L.breakdown, items: obj({ label: { ...appText(L.label), minLength: 1 }, value: number("The part of the value."), parent: { ...appText(L.label), minLength: 1, description: "The label of the row of this Breakdown that this one is a part of: a row of the same list, at most 4 levels down; left out for a row at the top." } }, ["label", "value"]), description: "Labelled values that split the observation, each optionally a part of another row of the list (parent)." },
     }, ["metric", "period", "value"]),
     record("end", "The last line: how many records of each kind the file holds.", {
-      counts: obj(Object.fromEntries(Object.keys(L.perKind).map((k) => [k, { type: "integer", minimum: 0, maximum: L.perKind[k as Counted] } satisfies Schema])), Object.keys(L.perKind).filter((k) => k !== "total" && k !== "offer"), "The records of each kind, header and end not counted; `total` and `offer` only where the file holds one."),
+      counts: obj(Object.fromEntries(Object.keys(L.perKind).map((k) => [k, { type: "integer", minimum: 0, maximum: L.perKind[k as Counted] } satisfies Schema])), Object.keys(L.perKind).filter((k) => !(WORKSPACE_EXPORT_OPTIONAL_COUNTS as readonly string[]).includes(k)), "The records of each kind, header and end not counted; `total`, `offer` and the kinds of version 4 only where the file holds one."),
     }, ["counts"]),
   ],
 };
@@ -350,11 +433,13 @@ export class WorkspaceExportChecker {
   private readonly metricEntries = new Map<string, { entry: FormulaEntry; formula?: string; line: number }>();
   private readonly emails = new Set<string>();
   private readonly shares = new Set<string>();
-  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, offer: 0, target: 0, projection: 0, value: 0 };
+  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, offer: 0, target: 0, projection: 0, value: 0, note: 0, lock: 0, approval: 0, decision: 0, thread: 0, snapshot: 0, alert: 0, retention: 0, contact: 0, standin: 0 };
   /** The last target and projection read, as `metric period`: each kind is listed in strictly rising order, so a repeat is seen with no memory. */
   private last = { target: "", projection: "" };
   private declared: Counts | undefined;
   private readonly totals = new Set<string>();
+  private readonly contacts = new Set<string>();
+  private readonly contactEmails = new Set<string>();
 
   /** The lines read so far. */
   get lines(): number {
@@ -571,6 +656,17 @@ export class WorkspaceExportChecker {
         if ((r.state === "ended") !== (r.endedAt !== undefined)) at("endedAt", "is there for an ended Offer, and only for it.");
         return;
       }
+      case "note":
+      case "lock":
+      case "approval":
+      case "decision":
+      case "thread":
+      case "snapshot":
+      case "alert":
+      case "retention":
+      case "contact":
+      case "standin":
+        return this.afterRecord(r, at, known);
       case "target": {
         const m = this.metricOf(r.metric, "metric", at);
         this.period(r.period, "period", m, at);
@@ -606,6 +702,83 @@ export class WorkspaceExportChecker {
         this.declared = r.counts;
         return;
       }
+    }
+  }
+
+  /** The records of version 4: the file says so in its header, and every name is of a record listed before. */
+  private afterRecord(r: Extract<WorkspaceExportRecord, { kind: (typeof WORKSPACE_EXPORT_AFTER_KINDS)[number] }>, at: (path: string, message: string) => void, known: (kind: "person" | "dashboard" | "metric", label: string, path: string) => void) {
+    if (this.header?.format !== WORKSPACE_EXPORT_AFTER_FORMAT) at("kind", `A file with a “${r.kind}” record is ${WORKSPACE_EXPORT_AFTER_FORMAT}, and its header says so.`);
+    const periodOf = (label: string | undefined, text: string, path: string) => {
+      const m = label === undefined ? undefined : this.metrics.get(label);
+      if (label !== undefined && !m) at(path === "period" ? "metric" : path, `names “${label}”, which is no metric listed before this record.`);
+      this.period(text, path, m, at);
+    };
+    const instant = (text: string, path: string) => void (!realInstant(text) && at(path, "is not a real moment between the years 1900 and 2200."));
+    switch (r.kind) {
+      case "note":
+        periodOf(r.metric, r.period, "period");
+        instant(r.at, "at");
+        return;
+      case "lock":
+        return periodOf(r.metric, r.period, "period");
+      case "approval":
+        periodOf(r.metric, r.period, "period");
+        instant(r.at, "at");
+        if (r.assignee !== undefined) known("person", r.assignee, "assignee");
+        if (r.asker !== undefined) known("person", r.asker, "asker");
+        return;
+      case "decision":
+        periodOf(r.metric, r.period, "period");
+        return instant(r.at, "at");
+      case "thread":
+        periodOf(r.metric, r.period, "period");
+        instant(r.at, "at");
+        r.messages?.forEach((m, i) => instant(m.at, `messages[${i}].at`));
+        return;
+      case "snapshot": {
+        known("dashboard", r.dashboard, "dashboard");
+        const a = realDay(r.start);
+        const b = realDay(r.end);
+        if (!a) at("start", `“${r.start}” is not a real day between the years ${L.firstYear} and ${L.lastYear}.`);
+        if (!b) at("end", `“${r.end}” is not a real day between the years ${L.firstYear} and ${L.lastYear}.`);
+        if (r.end < r.start) at("end", "is before the start.");
+        instant(r.takenAt, "takenAt");
+        r.figures.forEach((f, i) => {
+          if (!this.metrics.has(f.metric)) at(`figures[${i}].metric`, `names “${f.metric}”, which is no metric listed before this record.`);
+          else this.period(f.period, `figures[${i}].period`, this.metrics.get(f.metric), at);
+          if (!decimalsOk(f.value, L.decimals)) at(`figures[${i}].value`, `has more than ${L.decimals} decimals.`);
+        });
+        return;
+      }
+      case "alert": {
+        known("metric", r.metric, "metric");
+        known("person", r.person, "person");
+        const needsLevel = r.condition !== "missing_after_due";
+        if (needsLevel !== (r.level !== undefined)) at("level", needsLevel ? "is the share or value the condition names." : "is not for this condition.");
+        return;
+      }
+      case "retention":
+        if (r.metric !== undefined) known("metric", r.metric, "metric");
+        if ((r.then === "condense") !== (r.into !== undefined)) at("into", "is what a Retention that condenses condenses into, and only that one.");
+        return;
+      case "contact": {
+        if (this.contacts.has(r.id)) at("id", `“${r.id}” is the label of another contact of this file: every label is used once.`);
+        this.contacts.add(r.id);
+        if (r.email !== undefined) {
+          const email = r.email.toLowerCase();
+          if (this.contactEmails.has(email)) at("email", "is the address of another contact of this file: every address is used once.");
+          this.contactEmails.add(email);
+        }
+        r.submits.forEach((m, i) => known("metric", m, `submits[${i}]`));
+        if (new Set(r.submits).size !== r.submits.length) at("submits", "names a Metric twice.");
+        return;
+      }
+      case "standin":
+        known("metric", r.metric, "metric");
+        known("person", r.submitter, "submitter");
+        known("person", r.standIn, "standIn");
+        if (r.submitter === r.standIn) at("standIn", "is the submitter: a person does not stand in for themselves.");
+        return;
     }
   }
 
