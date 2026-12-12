@@ -70,7 +70,13 @@ showcase doctor --key-file ~/.ziffr/showcase-key
 
 The server address must be `https` (plain `http` is only accepted for `localhost`), so put the Installation behind TLS, as [Running Ziffr yourself](self-hosting.md) describes.
 
-There is no screen for making a Showcase Key: the operator of the Installation makes the first one, and it is shown once, so give it to the person it is for. With that key, `POST /api/showcase/v1/login` gives a one-time sign-in link to the Partner screen at `/showcase/partner` (see [Running Showcases with a Showcase Key](showcase-service.md)). Do not share keys: one per person, and one per named purpose if a script uses it.
+No screen makes a Showcase Key. Whoever runs the Installation makes the first one with a command on the server. The person it is for must be an Installation Admin of this Installation:
+
+```bash
+docker compose exec app node docker/showcase-admin.mjs key make --person you@your-firm.example --name "my laptop"
+```
+
+The key is printed once and kept nowhere, so copy it at once. It has all three scopes and lasts 90 days unless you add `--scopes`, `--days` or `--showcase`. `key list` and `key revoke <prefix>` show and end keys; the full list of subcommands is in [Running Showcases with a Showcase Key](showcase-service.md#the-operator-makes-a-partner-and-a-first-key). With that key, `showcase login` prints a one-time sign-in link to the Partner screen at `/showcase/partner`, where you can also upload a Showcase File and see your Showcases. Do not share keys: one per person, and one per named purpose if a script uses it.
 
 Do not turn on `ZIFFR_SHOWCASE_PARTNERS` unless you intend to host Showcases for other firms. That is the managed service ADR 0009 does not allow you.
 
@@ -78,7 +84,7 @@ Do not turn on `ZIFFR_SHOWCASE_PARTNERS` unless you intend to host Showcases for
 
 1. Run Ziffr as in [Running Ziffr yourself](self-hosting.md), on its own server and domain.
 2. Set `ZIFFR_SHOWCASES` to `true`, and `ZIFFR_SHOWCASE_API` to `true`. Set the reset hour and time zone that suit you.
-3. Get a Showcase Key made as above. Check the whole way with `showcase doctor --key-file …`: it names each failure with its fix.
+3. Make a Showcase Key with the command above. Check the whole way with `showcase doctor --key-file …`: it names each failure with its fix.
 4. Run `showcase run <folder>` for a folder that passes `check`. It ends with an Access Word and a sign-in link.
 5. Open the front page of your Installation at `/showcase`, type the word, and look around as your prospect would.
 

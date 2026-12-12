@@ -6,7 +6,7 @@ If you have never seen a Showcase File, read [Writing a Showcase File](showcases
 
 ## What you need
 
-- **A Showcase Key** and the address of the Showcase service. The key starts with `zsk_`. It is shown once, when it is made, so keep it safe. The operator of the service (for Ziffr's own service, Ziffr) makes it for you and gives it to you once. The Partner screen (below) lists your keys and can end one, but does not make one.
+- **A Showcase Key** and the address of the Showcase service. The key starts with `zsk_`. It is shown once, when it is made, so keep it safe. The operator of the service (for Ziffr's own service, Ziffr) makes it for you with a command on the server (see [The operator makes a Partner and a first key](#the-operator-makes-a-partner-and-a-first-key)) and gives it to you once. The Partner screen (below) lists your keys and can end one, but does not make one.
 - **Node.js 20 or newer** on your machine.
 - **A folder with a Showcase File** that passes `check` (see below).
 
@@ -82,6 +82,7 @@ The server's address is `--server <address>` or `ZIFFR_SHOWCASE_SERVER`. The def
 | `showcase teardown <name>` | Take it down and delete it with its stored file. |
 | `showcase extend <name> <days>` | Move its end date out by 1 to 60 days. |
 | `showcase link <name> <person>` | A one-time sign-in link for one made-up person. |
+| `showcase login` | A one-time sign-in link for the Partner screen (see below). |
 
 Sending the same file twice changes nothing: the server compares a fingerprint of the file and answers that it is unchanged. A second `apply` while one is running is refused.
 
@@ -191,17 +192,60 @@ Every error comes with a sentence and a fix; none shows a path on the server or 
 | The Showcase is built, but the last step did not work | The Showcase stands. Run the same `run` again with `--new-word`. |
 | Needs attention | The stored file no longer passes the service's check. Fix the folder and `push` it again. |
 
+## The operator makes a Partner and a first key
+
+This part is for whoever runs the service. You need a shell on the server, with the app running and Showcases switched on (`ZIFFR_SHOWCASES`). The command calls the app from inside its container with the job secret the app already holds, so it needs no sign-in and no SQL. It keeps no key of its own. On an Installation of one implicit Partner (the default of [Running a Showcase service yourself](showcase-self-hosted.md)) there is no Partner to make; skip to `key make`.
+
+```bash
+# make a Partner, with its first Showcase Admin (a person is made for the address if there is none)
+docker compose exec app node docker/showcase-admin.mjs partner create acme Acme Consulting --admin anna@acme.example
+
+# make that person's first Showcase Key; the secret is printed once
+docker compose exec app node docker/showcase-admin.mjs key make --partner acme --person anna@acme.example --name "Anna's laptop"
+```
+
+Give the printed `zsk_…` key to the person. It is shown once and kept nowhere, not in a file and not in a log. If it is lost, make another.
+
+| Command | What it does |
+| --- | --- |
+| `partner create <slug> <name…> --admin <address> [--max <n>]` | Make a Partner. The slug is 1 to 12 lower-case letters and digits, starting with a letter. `--max` is how many Showcases it may hold at once (default 10). |
+| `partner list` | Every Partner with its state and how many Showcases it uses of how many it may have. |
+| `partner suspend <slug>` | Stop the Partner: its keys and Access Words stop working until you restore it. |
+| `partner restore <slug>` | Undo a suspension. |
+| `key make --partner <slug> --person <address> --name <name> [--scopes read,build,words] [--days <n>] [--showcase <name>]` | Make a key for one person of the Partner. By default it has all three scopes and lasts 90 days (1 to 365). `--showcase` limits it to one Showcase. |
+| `key list <slug>` | The Partner's keys by their first characters, with scopes and end date. Never a secret. |
+| `key revoke <prefix>` | End a key. Give its prefix as `key list` shows it (`zsk_` and 12 characters), never the whole key. |
+
+A key is made for a person who already has a role in the Partner, such as the first Admin you named with `--admin`. Someone with no role gets no key. Every change leaves a line in the Installation's audit as "Showcase operator", with no secret in it. A failure prints a plain sentence. If the command says the app does not answer, check that Showcases are switched on and that you run it inside the app container.
+
 ## The Partner screen
 
 Besides the command, you can look at your Showcases on a page of the service, `/showcase/partner`. It shows each Showcase with the days it has left, its Access Words and visits, and the keys of the Partner by their first characters (never the secret). You can extend a Showcase by 30 days, delete one that is taken down, make or revoke an Access Word (the word is shown once) and revoke a key. A Showcase Admin also sees the Partner's people; a Showcase Builder sees only their own keys.
 
-The page takes no password. Ask the service for a one-time sign-in link with a key that holds all three scopes and is not limited to one Showcase:
+### Signing in
+
+The page takes no password. Ask for a one-time sign-in link with your key, which needs all three scopes and must not be limited to one Showcase:
 
 ```bash
-curl -s -X POST -H "Authorization: Bearer $(cat ~/.ziffr/showcase-key)" https://showcase.ziffr.net/api/showcase/v1/login
+showcase login --key-file ~/.ziffr/showcase-key
 ```
 
-The answer holds a `url`. The link works once and for 10 minutes. Opening it only shows a button; pressing the button signs you in. There is no `showcase` command for this yet.
+It prints a link. The link works once and for ten minutes. Opening it only shows a button; pressing the button signs you in, and the screen then stays open for eight hours. Press "Sign out" on the screen to end it earlier. Do not share the link.
+
+### Uploading a Showcase File in the browser
+
+On the Partner screen, "Upload a Showcase File" opens a page where you choose one of your Showcases and a file: a zip of your folder or a JSON bundle. The page offers two buttons:
+
+- **Check only** reads the file and changes nothing. If it has mistakes, each one is listed with its place in the file and what is allowed there; if there are many, the list ends with how many more there are.
+- **Check and build** checks, then stores the file and builds the Showcase, and follows the build until it is done. When it is done, a link opens that Showcase's words and visits.
+
+The upload page takes files up to 3.9 MB. For a bigger file (up to 5 MB packed), use the `showcase` command. The page only changes a Showcase that already exists; to make a new Showcase, use `showcase run` or `showcase push` once.
+
+### What is not there
+
+- No screen makes a key. The operator makes the first key with the command above. A key cannot make other keys.
+- The Partner screen does not make or change Partners. That is the operator's command.
+- The service sends no email: not the key, not the sign-in link, not a warning of an end date.
 
 ## Related
 
