@@ -83,7 +83,7 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.airtable", "n8n-nodes-base.notion", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -382,6 +382,46 @@ describe("airtable-feed.json: from the records of an Airtable table to plain row
   });
 });
 
+describe("notion-feed.json: from the pages of a Notion database to plain rows", () => {
+  const wf = load("notion-feed.json");
+  const figures = (pages: Param[]) => runNode(wf, "Figures", { items: pages.map((json) => ({ json })) }).then((x) => x[0].json as { rows: Param[] });
+  it("only reads: one database query, not simplified, at most 500 pages, the login in n8n's credential", () => {
+    const read = wf.nodes.filter((n) => n.type === "n8n-nodes-base.notion");
+    expect(read.map((n) => n.name)).toEqual(["Read the database"]);
+    expect(read[0].parameters).toMatchObject({ resource: "databasePage", operation: "getAll", returnAll: false, limit: 500, simple: false });
+    expect(JSON.stringify(read[0])).toContain("notionApi");
+    expect(JSON.stringify(wf)).not.toMatch(/secret_[A-Za-z0-9]{8,}|ntn_[A-Za-z0-9]{8,}/);
+  });
+  it("reads property names without regard to capitals, takes only the day of a date, and copies nothing else", async () => {
+    const out = await figures([
+      { properties: { " Metric ": { type: "title", title: [{ plain_text: "head" }, { plain_text: "count" }] }, VALUE: { type: "number", number: 42 }, Period: { type: "date", date: { start: "2025-10-01T09:00:00.000+02:00", end: "2025-10-31" } }, Notes: { type: "rich_text", rich_text: [{ plain_text: "left out" }] } } },
+      { properties: { metric: { type: "select", select: { name: "cost" } }, value: { type: "formula", formula: { type: "number", number: 7 } } } },
+    ]);
+    expect(out.rows).toEqual([{ row: 1, metric: "headcount", value: 42, period: "2025-10-01" }, { row: 2, metric: "cost", value: 7, period: undefined }]);
+    expect(JSON.stringify(out)).not.toMatch(/left out/);
+  });
+  it("leaves text and empty numbers empty, so Ziffr's checks refuse the row with its number", async () => {
+    const out = await figures([{ properties: { metric: { type: "title", title: [{ plain_text: "a" }] }, value: { type: "rich_text", rich_text: [{ plain_text: "5" }] } } }, { properties: { metric: { type: "title", title: [{ plain_text: "b" }] }, value: { type: "number", number: null } } }, {}]);
+    expect(out.rows.map((r) => r.value)).toEqual([undefined, undefined, undefined]);
+  });
+
+  describe("settings for a database that already exists", () => {
+    const run = (st: Param, pages: Param[]) => runNode(wf, "Figures", { items: pages.map((json) => ({ json })), nodes: { Settings: [{ json: st }] } }).then((x) => x[0].json as { rows: Param[]; skipped: { row: number; why: string }[] });
+    const page = (phase: string, wert: number, datum: string) => ({ properties: { Name: { type: "title", title: [{ plain_text: "x" }] }, Phase: { type: "select", select: { name: phase } }, Wert: { type: "number", number: wert }, Datum: { type: "date", date: { start: datum } } } });
+    it("reads the named properties, maps the words of the Metric field and snaps the date to its month", async () => {
+      const out = await run({ "Metric field": " phase ", "Value field": "WERT", "Period field": "Datum", "Period unit": "month", "Metric map": '{"Lead":"zt-a","Gewonnen":"zt-b"}' }, [page("Lead", 1000, "2026-11-05"), page("Gewonnen", 750, "2026-12-03"), page("Other Thing", 1, "2026-12-03")]);
+      expect(out.rows.slice(0, 2)).toEqual([{ row: 1, metric: "zt-a", value: 1000, period: "2026-11-01" }, { row: 2, metric: "zt-b", value: 750, period: "2026-12-01" }]);
+      expect(out.skipped).toHaveLength(1);
+      expect(out.skipped[0].why).toContain("Other Thing");
+    });
+    it("fails in plain words for a bad map or unit", async () => {
+      await expect(run({ "Metric map": "{x:" }, [])).rejects.toThrow(/Metric map is not valid JSON/);
+      await expect(run({ "Period unit": "fortnight" }, [])).rejects.toThrow(/Period unit "fortnight"/);
+    });
+  });
+});
+
+
 describe("bigquery-feed.json and snowflake-feed.json: the rows of one query", () => {
   const SETUP = { bigquery: ["n8n-nodes-base.googleBigQuery", "sqlQuery", "googleBigQueryOAuth2Api"], snowflake: ["n8n-nodes-base.snowflake", "query", "snowflake"] } as const;
   for (const [id, [type, field, cred]] of Object.entries(SETUP)) {
@@ -564,6 +604,7 @@ describe("every Feed template meets the same contract", () => {
     any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
     excel: { items: [{ json: { metric: "m-a", value: 1, period: 45931 } }, { json: { Metric: "m-b", Value: 2 } }], past: "2025-10-01" },
     airtable: { items: [{ json: { id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01" } } }, { json: { id: "rec2", fields: { metric: "m-b", value: 2 } } }], past: "2025-10-01" },
+    notion: { items: [{ json: { properties: { Metric: { type: "title", title: [{ plain_text: "m-a" }] }, Value: { type: "number", number: 1 }, Period: { type: "date", date: { start: "2025-10-01" } } } } }, { json: { properties: { metric: { type: "rich_text", rich_text: [{ plain_text: "m-b" }] }, value: { type: "number", number: 2 } } } }], past: "2025-10-01" },
     "google-sheets": { items: [{ json: { metric: "m-a", value: "1", period: "2025-10-01" } }, { json: { metric: "m-b", value: "2" } }], past: "2025-10-01" },
     stripe: {
       nodes: {

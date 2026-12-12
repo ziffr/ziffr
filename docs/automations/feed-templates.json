@@ -59,6 +59,14 @@
       "needs": "An Airtable personal access token with only the scope data.records:read and access to that one base, stored as an n8n credential."
     },
     {
+      "id": "notion",
+      "label": "Notion",
+      "file": "notion-feed.json",
+      "guide": "notion-feed.md",
+      "reads": "The rows of one Notion database: a property metric (the Metric's slug), a property value (a number), and optionally a property period (a date property holding the period's first day). A database with other property names is read by naming its properties, a Metric map and a Period unit in the Settings node, all optional.",
+      "needs": "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential."
+    },
+    {
       "id": "hubspot-forecast",
       "label": "HubSpot forecast",
       "file": "hubspot-forecast-feed.json",
