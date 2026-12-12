@@ -425,6 +425,13 @@ describe("who may download, and after which sign-in", () => {
     await expect(download(s.as)).resolves.toBeTruthy();
   });
 
+  it("counts a build cut off before its first chunk toward the hour", async () => {
+    const s = await base();
+    const first = await exportWorkspace(s.as, { signal: AbortSignal.abort() });
+    await expect(first.stream.next()).rejects.toThrow();
+    expect((await auditRowsOf(s.id, "export.workspace")).filter((r) => r.kind === "export.workspace")).toHaveLength(1);
+  });
+
   it("is limited to a few downloads an hour", async () => {
     const s = await base();
     for (let i = 0; i < WORKSPACE_EXPORTS_PER_HOUR; i++) await download(s.as);

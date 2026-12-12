@@ -227,7 +227,7 @@ export async function readWorkspaceExportAll(file: string | Uint8Array, limits: 
 }
 
 /** What a writer is told: whether to gzip (the default, so large Workspaces fit) and the sizes it must stay within, which are the reader's. */
-export type WriterOptions = { gzip?: boolean; limits?: WorkspaceExportReaderLimits; sealed?: boolean; signal?: AbortSignal; owner?: string };
+export type WriterOptions = { gzip?: boolean; limits?: WorkspaceExportReaderLimits; sealed?: boolean; signal?: AbortSignal; owner?: string; onStart?: () => Promise<void> };
 
 /** The records of a file as the lines of its text: each checked by the format's own checks as it passes, and the end
  * record written from what passed, so a file cannot be cut or miscounted by the code that makes it. The text's size is
@@ -474,6 +474,9 @@ export function writeWorkspaceExport(records: AsyncIterable<WorkspaceExportRecor
         build = setTimeout(kill, BUILD_MAX_MS);
         total.unref?.();
         build.unref?.();
+        // The place is taken: the caller records the start now, before anything is built, so every attempt that
+        // got a place counts, however it ends. Only a refusal for being busy (above) leaves no trace.
+        await options.onStart?.();
         inner = spooled(linesOf(records, limits), limits, options.gzip !== false, lease, stop.signal);
         for (;;) {
           const next = await Promise.race([inner.next(), cutOff]);

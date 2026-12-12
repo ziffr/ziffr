@@ -720,8 +720,7 @@ export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?
   // The account's last sign-in, and, when the caller knows it, the start of this very session: a session that was
   // signed in long ago does not become fresh because the Owner signed in on another device a moment ago.
   if (!recent(await lastSignIn(actor.personId)) || (options.sessionStartedAt !== undefined && !recent(options.sessionStartedAt))) throw new SignInTooOld();
-  // The hour is counted from exports that began (their first bytes were written), so a refusal for being busy or for a
-  // file too big does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
+  // The hour is counted from exports that got a place, so a refusal for being busy does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
   const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("kind", "export.workspace").gte("at", new Date(now.getTime() - 3_600_000).toISOString());
   if ((count ?? 0) >= WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
   const p = await plan(actor);
@@ -730,13 +729,15 @@ export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?
   let bytes = 0;
   let complete = false;
   let started = false;
+  // Recorded as soon as the export has a place, before anything is built: an attempt that is cut off, times out or is
+  // refused as too big still counts toward the hour; only the refusal for being busy (no place taken) does not.
+  const onStart = async () => {
+    started = true;
+    await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip } });
+  };
   async function* counted() {
     try {
-      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true, signal: options.signal, owner: actor.workspaceId })) {
-        if (!started) {
-          started = true;
-          await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip } });
-        }
+      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true, signal: options.signal, owner: actor.workspaceId, onStart })) {
         bytes += chunk.byteLength;
         yield chunk;
       }

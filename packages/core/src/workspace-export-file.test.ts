@@ -251,7 +251,9 @@ describe("protection and digest", () => {
     const running = spooledExportsRunning();
     const mine = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" });
     await mine.next();
-    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a" }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    let starts = 0;
+    await expect(writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-a", onStart: async () => void starts++ }).next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    expect(starts).toBe(0);
     const other = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-b" });
     await other.next();
     expect(spooledExportsRunning()).toBe(running + 2);
@@ -300,13 +302,16 @@ describe("protection and digest", () => {
         await new Promise(() => {});
         yield { kind: "end", counts: {} } as never;
       })();
-      const stream = writeWorkspaceExport(stalled as never, { gzip: false, sealed: true, owner: "ws-stalled" });
+      let starts = 0;
+      const stream = writeWorkspaceExport(stalled as never, { gzip: false, sealed: true, owner: "ws-stalled", onStart: async () => void starts++ });
       const first = stream.next();
       const caught = first.catch((e) => e);
       for (let i = 0; i < 50 && spooledExportsRunning() === 0; i++) await realSleep(10);
       expect(spooledExportsRunning()).toBe(1);
       vi.advanceTimersByTime(BUILD_MAX_MS + 1000);
       expect(String(await caught)).toMatch(/cut off/);
+      // The attempt got a place, so it was recorded (and counts toward the hour) although no chunk ever came.
+      expect(starts).toBe(1);
       for (let i = 0; i < 100 && spools().length > before; i++) await realSleep(20);
       expect(spooledExportsRunning()).toBe(0);
       expect(spools().length).toBe(before);
