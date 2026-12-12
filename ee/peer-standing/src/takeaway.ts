@@ -13,6 +13,7 @@
 import { formatValue } from "@ziffr/core/format";
 import { periodLabel, type Span } from "@ziffr/core/periods";
 import type { ChartUnit, RankedChart } from "@ziffr/core/result-chart";
+import { ordinal } from "@ziffr/core/takeaways/standing-words";
 import { emptyTakeaway, listOf, refusalTakeaway, type NumberRow, type Takeaway, type TakeawayContext } from "@ziffr/core/takeaways/takeaway";
 import type { StandingRefusal, StandingResult } from "./standing";
 
@@ -64,13 +65,6 @@ export const STANDING_WORDS: Readonly<Record<string, string>> = WORDS;
 // {name} fills with the slot; {peersOf|n} is "peer" for 1 and "peers" otherwise.
 function say(key: Key, slots: Slots = {}): string {
   return WORDS[key].replace(/\{(\w+)(?:\|(\w+))?\}/g, (_, name: string, count?: string) => (name === "peersOf" ? (slots[count as string] === 1 ? "peer" : "peers") : String(slots[name])));
-}
-
-/** English ordinal of a place: 1st, 2nd, 3rd, 4th, 11th, 21st. */
-export function ordinal(n: number): string {
-  const tail = n % 100;
-  if (tail >= 11 && tail <= 13) return `${n}th`;
-  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
 }
 
 const near = (v: number, d: number) => Math.abs(Number(v.toFixed(d)) - v) <= 1e-9 * Math.max(1, Math.abs(v));
