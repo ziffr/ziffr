@@ -21,10 +21,10 @@ describe("a Takeaway and a value outside the allowed range", () => {
   it("adds one plain note for one value and changes nothing else (hand-worked: 7 in December 2022 against 1 to 5)", () => {
     const plain = run(metric(base));
     const t = run(metric({ ...base, allowed_min: 1, allowed_max: 5 }));
-    // The forecast's own allowed-range note (#2582) may be there too; ours is the last line, and nothing but notes differs.
+    // The forecast's own allowed-range note (#2582) and the how-sure help line (spec 0109) may be there too; ours is the last line, and nothing but notes differs.
     expect({ ...t, notes: plain.notes }).toEqual(plain);
     expect(t.notes.at(-1)).toEqual("One value of Score (7 in December 2022) is outside its allowed range of 1 to 5. It was approved, so it counts here.");
-    expect(t.notes.slice(0, -1).every((n) => n.startsWith("The forecast is above"))).toBe(true);
+    expect(t.notes.slice(0, -1).every((n) => n.startsWith("The forecast is above") || n.startsWith("Your Metric has"))).toBe(true);
   });
   it("counts several values and names the latest; an end that is missing reads as at most / at least", () => {
     const m = metric({ ...base, allowed_min: null, allowed_max: 3 });
