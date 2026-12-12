@@ -3,7 +3,7 @@
 // whole, within Ziffr's bounds, and whether the entries it names can be combined. Ziffr checks it again, against the
 // Workspace's Metrics, when a Metric is made from the entry.
 
-import { derivedPeriodProblem } from "./derived-period";
+import { derivedPeriodProblem } from "./derived-period.js";
 
 /** The longest formula, the most operations and the most digits in a number Ziffr reads. */
 export const FORMULA_LIMITS = { length: 500, operations: 50, digits: 20 } as const;
