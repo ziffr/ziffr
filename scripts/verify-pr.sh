@@ -3,7 +3,7 @@
 # Why: the same few things kept turning CI red after the push. This is `pnpm ci:local` cut down to the relevant part (owner rule:
 # changed tests only, 2 workers at most, never whole suites). Repo only, no `gh`; labels and open pull requests are out of reach.
 #   scripts/verify-pr.sh [--db|--no-db] [--force] [--since <ref>] [--labels no-release-note,no-docs-needed]
-# --db (default) runs the database tests once at the end through ~/.claude/ziffr-dbtest/dbtest.sh (it has a lock) when
+# --db (default) runs the database tests once at the end through ~/.claude/ziffr-dbtest/dbtest.sh (it has a lock; set ZIFFR_DBTEST=dbtest2.sh to use the second stack and its own lock) when
 # headroom.sh says there is room (or --force); --no-db only prints what it would have run. --since <ref> replaces the merge base.
 # --labels (or env VERIFY_LABELS) names the labels the pull request WILL carry. CI waives two precheck steps for them: no-docs-needed
 # waives 'Public surface changes come with docs', no-release-note waives 'Changes people use or run come with a release note'.
@@ -150,13 +150,14 @@ for f in $(list '^packages/core/src/.*\.db\.test\.ts$'); do dbfiles+=("${f#packa
 for f in $(list '^ee/.*\.db\.test\.ts$'); do dbfiles+=("../../$f"); done
 if [ ${#dbfiles[@]} -gt 0 ]; then
   uniq_db=$(printf '%s\n' "${dbfiles[@]}" | sort -u | tr '\n' ' ')
-  cmd="bash ~/.claude/ziffr-dbtest/dbtest.sh $PWD $uniq_db"
+  dbrun=~/.claude/ziffr-dbtest/${ZIFFR_DBTEST:-dbtest.sh}
+  cmd="bash $dbrun $PWD $uniq_db"
   if [ $db = 0 ]; then skip "database tests" "--no-db; would run: $cmd"
-  elif [ ! -x ~/.claude/ziffr-dbtest/dbtest.sh ]; then skip "database tests" "dbtest.sh not installed; run: pnpm --filter @ziffr/core exec vitest run --config vitest.db.config.ts $uniq_db"
+  elif [ ! -x "$dbrun" ]; then skip "database tests" "$dbrun not installed; run: pnpm --filter @ziffr/core exec vitest run --config vitest.db.config.ts $uniq_db"
   elif [ $force = 0 ] && [ -x ~/.claude/ziffr-dbtest/headroom.sh ] && ! room=$(bash ~/.claude/ziffr-dbtest/headroom.sh); then skip "database tests" "no room: skip DB ($room); run later: $cmd"
   else
     # shellcheck disable=SC2086
-    run "database tests" bash ~/.claude/ziffr-dbtest/dbtest.sh "$PWD" $uniq_db
+    run "database tests" bash "$dbrun" "$PWD" $uniq_db
   fi
 else skip "database tests" "nothing that needs the database changed"; fi
 
