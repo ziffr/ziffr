@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { shortPath } from "./short-path.mjs";
+import { applyNumstat, shortPath } from "./short-path.mjs";
 
 const BASE = {
   "packages/core/src/retention-words.ts": `export const A = "Keep your numbers safe.";\n`,
@@ -87,6 +87,45 @@ test("markup that could run in a guide chapter does not", () => {
   assert.equal(ask({ "docs/user-guide/16-workspace-settings.md": "# S\n<img src=x onerror=alert(1)>\n" }).short, false);
   assert.equal(ask({ "docs/user-guide/16-workspace-settings.md": "# S\n<script>x</script>\n" }).short, false);
   assert.equal(ask({ "docs/user-guide/16-workspace-settings.md": "# S\n[x](javascript:alert(1))\n" }).short, false);
+});
+
+const G = "docs/user-guide/16-workspace-settings.md";
+
+test("raw tags, character references and unsafe link schemes do not", () => {
+  for (const line of [
+    "[x](javascript&colon;alert(1))",
+    '<a href="jav&#x61;script:alert(1)">x</a>',
+    '<meta http-equiv="refresh" content="0;url=https://x.test">',
+    "[x](data:text/plain;base64,AAAA)",
+    "[x](vbscript:msgbox)",
+    "[x](file:///etc/passwd)",
+    "[x]( java\tscript:alert(1))",
+    "[x]: file:///etc/passwd",
+    "<file:///etc/passwd>",
+    "[x](",
+    "[x]:",
+    "a&Tab;b",
+    "Use <img src=x> here",
+    "<!-- hidden -->",
+    "an `escaped \\` tick <b>",
+  ]) assert.equal(ask({ [G]: `# S\n${line}\n` }).short, false, line);
+});
+
+test("ordinary sentences still take the short path", () => {
+  for (const line of [
+    "Use `Array<string>` or the `<token>` placeholder.",
+    "If a < b and b > c, then a < c.",
+    "See [the guide](../guide.md#top), [site](https://example.test/a?b=1), [mail](mailto:a@example.test) and [here](#anchor).",
+    "Visit <https://example.test> or <mailto:a@example.test>.",
+    "[ref]: https://example.test/x",
+    "Tom & Jerry cost 5 &amp; 6.",
+  ]) assert.equal(ask({ [G]: `# S\n${line}\n` }).short, true, line);
+});
+
+test("a size line that matches no file does not", () => {
+  const entries = [{ path: "GLOSSARY.md", added: 0, removed: 0, binary: false }];
+  assert.equal(applyNumstat(entries, ["1\t0\tOTHER.md"]).short, false);
+  assert.equal(applyNumstat(entries, ["1\t0\tGLOSSARY.md"]), null);
 });
 
 test("a diff that cannot be read does not", () => {

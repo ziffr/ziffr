@@ -27,6 +27,51 @@ export const DENY_PATHS = [
 // DENY, by content: an added line of a document that a page of the guide would turn into something that runs.
 export const DENY_LINES = /<script|<iframe|<object|<embed|<form|<style|javascript:|vbscript:|data:text\/html|\son\w+\s*=/i;
 
+// DENY, by content, stricter (Astro renders raw HTML and character references in the guide): an added line may carry no raw
+// tag, no character reference and no link or autolink target other than http, https, mailto, a relative path or an #anchor.
+// Raw tags inside a one-backtick code span are exempt (`Array<string>`, `<token>`); a fenced block cannot be told apart from
+// a single added line, so a tag there is refused too (fail closed: such a diff takes the normal path).
+const RAW_TAG = /<\/?[a-zA-Z!?]/;
+const CHAR_REF = /&#|&colon;|&Tab;|&NewLine;/i;
+const SAFE_SCHEME = /^(https?|mailto):/i;
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/** Why an added line is unsafe for the guide, or "" when it is fine. */
+export function unsafeLine(line) {
+  if (DENY_LINES.test(line)) return "markup that could run";
+  if (CHAR_REF.test(line)) return "a character reference";
+  // A link whose target starts on the next line cannot be read from this line alone.
+  if (/\]\(\s*$/.test(line) || /^\s*\[[^\]]*\]:\s*$/.test(line)) return "a link target on the next line";
+  const targets = [...line.matchAll(/\]\(\s*<?([^)>]*)/g)].map((m) => m[1]);
+  const def = /^\s*\[[^\]]*\]:\s*<?(\S+)/.exec(line);
+  if (def) targets.push(def[1]);
+  for (const auto of line.matchAll(/<([a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>]*)>/g)) targets.push(auto[1]);
+  for (const t of targets) {
+    const bare = t.replace(/[\x00-\x20\x7f]/g, "");
+    if (HAS_SCHEME.test(bare) && !SAFE_SCHEME.test(bare)) return `a link to ${bare.slice(0, 20)}`;
+  }
+  // Remove safe autolinks and one-backtick code spans (unless a backslash may have escaped a backtick); no tag may remain.
+  let rest = line.replace(/<(https?:|mailto:)[^\s<>]*>/gi, "");
+  if (!line.includes("\\`")) rest = rest.replace(/(?<!`)`[^`\n]+`(?!`)/g, "");
+  if (RAW_TAG.test(rest)) return "a raw HTML tag";
+  return "";
+}
+
+/** Put the numstat records onto `entries`; returns a refusal when a record matches no file (the size count must not fail open). */
+export function applyNumstat(entries, records) {
+  for (const rec of records) {
+    const [a, r, ...p] = rec.split("\t");
+    const e = entries.find((x) => x.path === p.join("\t"));
+    if (!e) return no(`the size of a changed file could not be matched: ${p.join("\t").slice(0, 60)}`);
+    if (a === "-" || r === "-") e.binary = true;
+    else {
+      e.added = Number(a);
+      e.removed = Number(r);
+    }
+  }
+  return null;
+}
+
 const matches = (patterns, value) => patterns.some((p) => p.test(value));
 const no = (reason, extra = {}) => ({ short: false, reason, ...extra });
 
@@ -47,8 +92,10 @@ export function decideEntries(entries, untracked = []) {
     if (!["A", "M"].includes(e.status)) return no(`${e.path} is ${e.status === "D" ? "deleted" : "changed in a way (" + e.status + ")"} the short path does not take`);
     if (e.oldMode !== e.newMode && e.oldMode !== "000000") return no(`${e.path} changes its file mode`);
     if (e.newMode !== "100644") return no(`${e.path} is not a plain file (mode ${e.newMode})`);
-    const bad = e.addedLines.find((l) => DENY_LINES.test(l));
-    if (bad) return no(`${e.path} adds markup that could run in the guide: ${bad.trim().slice(0, 60)}`);
+    for (const l of e.addedLines) {
+      const why = unsafeLine(l);
+      if (why) return no(`${e.path} adds ${why} in the guide: ${l.trim().slice(0, 60)}`);
+    }
   }
   return { short: true, reason: `${entries.length} file(s), ${lines} changed line(s), only Markdown documents on the allow-list`, files: entries.map((e) => e.path), lines };
 }
@@ -67,16 +114,8 @@ export function shortPath(base, { cwd = process.cwd(), worktree = false } = {}) 
       if (!m) return no(`a diff line could not be read: ${raw[i].slice(0, 40)}`);
       entries.push({ path: raw[i + 1], oldMode: m[1], newMode: m[2], status: m[3], added: 0, removed: 0, binary: false, addedLines: [] });
     }
-    for (const rec of git(cwd, [...common, "--numstat", "-z", ...range]).split("\0").filter(Boolean)) {
-      const [a, r, ...p] = rec.split("\t");
-      const e = entries.find((x) => x.path === p.join("\t"));
-      if (!e) continue;
-      if (a === "-" || r === "-") e.binary = true;
-      else {
-        e.added = Number(a);
-        e.removed = Number(r);
-      }
-    }
+    const refused = applyNumstat(entries, git(cwd, [...common, "--numstat", "-z", ...range]).split("\0").filter(Boolean));
+    if (refused) return refused;
     // The patch is read only when the cheap checks passed, so a huge or binary diff is refused before it is read.
     const small = entries.length <= MAX_FILES && entries.reduce((s, e) => s + e.added + e.removed, 0) <= MAX_LINES;
     if (small) {
