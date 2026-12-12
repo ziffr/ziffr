@@ -6,14 +6,16 @@
 // there is no person to pass besides the one signed in), after a sign-in from the last 10 minutes. No sign-in method,
 // secret, token, Webhook address, email address or phone number is read into the file, and no value, Metric or
 // Workspace content travels (that is the Workspace Export): only the names of Workspaces and of Metrics the person may
-// see today. The import is a dry run first (it writes nothing); making anything needs the digest the report showed, so
-// the file that was reported is the file that is read. Nothing sends: Alerts arrive paused, Webhooks are only listed to be
+// see today. The import is a dry run first (it writes nothing); making anything needs the digest of the file (the one in
+// its header, which the report carries), so only an unchanged file is read. That proves the file is the one checked, not
+// that a check happened, and it is not tied to a person or a time: the sign-in of the last 10 minutes does that. Nothing sends: Alerts arrive paused, Webhooks are only listed to be
 // made again, chat channels are not connected and a Delivery Preference for one is not set.
 import type { PersonMoveAlert, PersonMoveBody, PersonMoveWorkspace } from "@ziffr/pack/person-move";
 import { checkPersonMove, writePersonMove } from "@ziffr/pack/person-move";
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIdsStrict } from "./access";
 import { AlertRefused, createAlert, listMyAlerts, updateAlert } from "./alerts";
+import { AlertNotPausedError } from "./workspace-import-after";
 import type { AlertCondition } from "./alert-rules";
 import { DataDownloadLimit, DataSignInTooOld, assertOwnAccount, type Myself } from "./personal-data";
 import { db } from "./db";
@@ -94,20 +96,24 @@ export async function exportPersonMove(me: Myself, options: { sessionStartedAt: 
   if (count > PERSON_MOVES_PER_HOUR) throw new DataDownloadLimit();
   const workspaces: PersonMoveWorkspace[] = [];
   let offered = 0;
-  for (const place of await placesOf(personId)) {
+  // Two Workspaces of one name cannot be told apart when the file is read back, so neither is written: one wrong guess
+  // would put settings into the wrong Workspace.
+  const all = await placesOf(personId);
+  const nameCount = new Map<string, number>();
+  for (const p of all) nameCount.set(p.name.toLowerCase(), (nameCount.get(p.name.toLowerCase()) ?? 0) + 1);
+  const ambiguous = all.filter((p) => nameCount.get(p.name.toLowerCase())! > 1).length;
+  for (const place of all.filter((p) => nameCount.get(p.name.toLowerCase()) === 1)) {
     const actor: Actor = { personId, workspaceId: place.id, role: place.role };
     const { data: prefs, error: e1 } = await db().from("delivery_preferences").select("kind, connector, position").eq("workspace_id", place.id).eq("user_id", personId).order("position");
     const { data: hooks, error: e2 } = await db().from("webhooks").select("name").eq("workspace_id", place.id).eq("owner_id", personId).order("created_at");
     if (e1 || e2) throw new Error(FAILED);
     const byKind = new Map<string, string[]>();
     for (const r of (prefs ?? []) as Row[]) byKind.set(r.kind as string, [...(byKind.get(r.kind as string) ?? []), r.connector as string]);
-    const mine = await listMyAlerts(actor);
+    const mine = await listMyAlerts(actor, undefined, { offered: true });
     offered += mine.filter((a) => a.offered).length;
     const drafts = await listPackDrafts(actor).catch((e) => { if (e instanceof Forbidden) return []; throw e; });
-    // Two Workspaces may share a name; the file must name each once, so a later one gets a number.
-    const taken = workspaces.filter((x) => x.name.toLowerCase().replace(/ \(\d+\)$/, "") === place.name.toLowerCase()).length;
     workspaces.push({
-      name: taken ? `${place.name} (${taken + 1})` : place.name, role: place.role,
+      name: place.name, role: place.role,
       deliveryPreferences: [...byKind].filter(([k]) => ["question", "task", "reminder", "update"].includes(k)).map(([kind, ways]) => ({ kind: kind as "question", ways })),
       alerts: mine.filter((a) => !a.offered).map(toAlert),
       personalWebhooks: ((hooks ?? []) as Row[]).map((h) => String(h.name)),
@@ -121,6 +127,7 @@ export async function exportPersonMove(me: Myself, options: { sessionStartedAt: 
       { what: "Addresses and secrets of Personal Webhooks, Access Keys, calendar and spreadsheet links", count: 0 },
       { what: "Connections to Slack, Telegram, Teams and WhatsApp", count: 0 },
       { what: "Alerts on Offered Metrics of other Workspaces", count: offered },
+      { what: "Workspaces whose name another Workspace of yours shares (the file could not tell them apart)", count: ambiguous },
       { what: "Values, Metrics and every other content of a Workspace (that is the Workspace Export)", count: 0 },
     ],
   };
@@ -159,11 +166,13 @@ type Step = { actor: Actor; prefs: { kind: "question" | "task" | "reminder" | "u
 async function plan(personId: string, file: Uint8Array | string): Promise<{ report: PersonMoveReport; steps: Step[] }> {
   const checked = checkPersonMove(file);
   if (!checked.ok) throw new PersonMoveRefused(checked.problems.slice(0, 5).map((p) => `${p.line ? `line ${p.line}: ` : ""}${p.path ? `${p.path} ` : ""}${p.message}`).join("\n"));
-  const places = new Map((await placesOf(personId)).map((p) => [p.name.toLowerCase(), p]));
+  // A name that two of the person's Workspaces share is never applied to either.
+  const places = new Map<string, Awaited<ReturnType<typeof placesOf>>[number] | null>();
+  for (const p of await placesOf(personId)) places.set(p.name.toLowerCase(), places.has(p.name.toLowerCase()) ? null : p);
   const reports: PersonMoveWorkspaceReport[] = [];
   const steps: Step[] = [];
   for (const w of checked.body.workspaces) {
-    const place = places.get(w.name.toLowerCase());
+    const place = places.get(w.name.toLowerCase()) ?? undefined;
     const report: PersonMoveWorkspaceReport = { name: w.name, here: !!place, roleThere: w.role, roleHere: place?.role ?? null, deliveryPreferencesToSet: 0, deliveryPreferencesToChoose: 0, alertsToMake: 0, alertsAlreadyThere: 0, alertsLeftOut: 0, personalWebhooksToMakeAgain: w.personalWebhooks, starterKitDraftsToMakeAgain: w.starterKitDrafts.map((d) => d.name) };
     reports.push(report);
     if (!place) { report.deliveryPreferencesToChoose = w.deliveryPreferences.length; report.alertsLeftOut = w.alerts.length; continue; }
@@ -209,8 +218,8 @@ export async function previewPersonMove(me: Myself, file: Uint8Array | string, o
 }
 
 /**
- * Reads the file back into the person's own account. `confirm` must be the digest of the report the person saw, so the
- * file that was reported is the file that is read. Alerts are made and paused at once (one that cannot be paused is
+ * Reads the file back into the person's own account. `confirm` must be the digest of this file (as the dry run reports it),
+ * so only the unchanged file is read; it does not prove that the person looked at the report. Alerts are made and paused at once (one that cannot be paused is
  * taken back); nothing is sent. Answers what was made.
  */
 export async function importPersonMove(me: Myself, file: Uint8Array | string, options: { confirm: string; sessionStartedAt: Date | null; now?: Date }): Promise<{ report: PersonMoveReport; made: { deliveryPreferences: number; alerts: number; refused: number } }> {
@@ -231,7 +240,9 @@ export async function importPersonMove(me: Myself, file: Uint8Array | string, op
       try {
         await updateAlert(s.actor, id, { paused: true });
       } catch (e) {
-        await db().from("alerts").delete().eq("id", id).eq("workspace_id", s.actor.workspaceId).eq("person_id", personId);
+        const { error } = await db().from("alerts").delete().eq("id", id).eq("workspace_id", s.actor.workspaceId).eq("person_id", personId);
+        // Neither paused nor taken back: a fault that stops the import, never a refusal that leaves one Alert out.
+        if (error) throw new AlertNotPausedError();
         throw e;
       }
       made.alerts++;

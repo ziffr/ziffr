@@ -1,9 +1,10 @@
 "use server";
 // Reading a Person Move back (GLOSSARY: Person Move): two steps, both for the signed-in person alone. The first checks the
-// file and reports what would be made here, writing nothing; the second needs the digest of that report, so the file
-// that was shown is the file that is read. Alerts arrive paused; nothing is sent.
+// file and reports what would be made here, writing nothing; the second needs the digest of the file, so only the
+// unchanged file is read (that is not proof that anyone looked at the report). Alerts arrive paused; nothing is sent.
 import { Forbidden } from "@ziffr/core/actor";
 import { PERSON_MOVE_LIMITS } from "@ziffr/pack/person-move";
+import { AlertNotPausedError } from "@ziffr/core/workspace-import-after";
 import { PersonMoveRefused, PersonMoveSignInTooOld, importPersonMove, previewPersonMove, type PersonMoveReport } from "@ziffr/core/person-move";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 import { sessionStartedAt } from "@/lib/session-start";
@@ -32,6 +33,7 @@ async function run(form: FormData, confirm: string | null): Promise<PersonMoveAn
     return { ok: true, report: done.report, made: done.made };
   } catch (e) {
     if (e instanceof PersonMoveSignInTooOld || e instanceof PersonMoveRefused) return { ok: false, message: e.message };
+    if (e instanceof AlertNotPausedError) return { ok: false, message: e.message };
     if (e instanceof Forbidden) return { ok: false, message: "Ziffr cannot read this file into your account." };
     return { ok: false, message: "Ziffr could not read your file. Try again." };
   }
@@ -41,7 +43,7 @@ async function run(form: FormData, confirm: string | null): Promise<PersonMoveAn
 export async function previewPersonMoveAction(_: PersonMoveAnswer | null, form: FormData): Promise<PersonMoveAnswer> {
   return run(form, null);
 }
-/** Reads the file back, after the person confirmed the report whose digest is sent along. */
+/** Reads the file back, after the person confirmed; the digest of the file is sent along. */
 export async function importPersonMoveAction(_: PersonMoveAnswer | null, form: FormData): Promise<PersonMoveAnswer> {
   const confirm = form.get("confirm");
   return typeof confirm === "string" ? run(form, confirm) : { ok: false, message: "Check the report first." };

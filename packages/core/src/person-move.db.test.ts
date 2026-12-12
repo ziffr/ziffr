@@ -179,3 +179,24 @@ describe("importPersonMove", () => {
     expect(await alertCount(s.dst.id, s.me)).toBe(before);
   }, 180_000);
 });
+
+describe("two Workspaces of one name", () => {
+  it("are left out of the file and said so, and the import never applies to an ambiguous name", async () => {
+    const s = await setup();
+    const twin = await ws("Move Space");
+    await db().from("memberships").insert({ workspace_id: twin.id, user_id: s.me, role: "member" });
+    const { text } = await exportPersonMove({ personId: s.me }, fresh());
+    const r = checkPersonMove(text);
+    if (!r.ok) throw new Error("not readable");
+    expect(r.body.workspaces.map((w) => w.name)).not.toContain("Move Space");
+    expect(r.body.workspaces.map((w) => w.name)).not.toContain("Move Space (2)");
+    expect(r.body.leftOut.find((l) => l.what.startsWith("Workspaces whose name"))?.count).toBe(2);
+    // A file made elsewhere that names the shared name reaches neither of them.
+    const file = writePersonMove({ ...r.body, workspaces: [{ name: "Move Space", role: "member", deliveryPreferences: [], alerts: [{ metric: "Cash", kind: "below", level: "5", delivery: "email", includeUnapproved: false } as never], personalWebhooks: [], starterKitDrafts: [] }] }, { ziffr: "0.1.0", exportedAt: new Date().toISOString() });
+    const report = await previewPersonMove({ personId: s.me }, file, fresh());
+    expect(report.workspaces[0]).toMatchObject({ here: false, alertsToMake: 0 });
+    await importPersonMove({ personId: s.me }, file, { ...fresh(), confirm: report.digest });
+    expect(await alertCount(s.src.id, s.me)).toBe(2);
+    expect(await alertCount(twin.id, s.me)).toBe(0);
+  }, 180_000);
+});
