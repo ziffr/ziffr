@@ -10,6 +10,7 @@ import { readKey, runRemote, serverAddress, type RemoteDeps } from "./remote.js"
 // Built, not written out, so no secret scanner takes it for a real key.
 const PART = "x".repeat(24);
 const KEY = ["zsk", "abcd1234", PART].join("_");
+const GH_TOKEN = ["fakekey", "gh", "job"].join("-");
 const JOB = "11111111-1111-4111-8111-111111111111";
 const EXAMPLE = join(__dirname, "../../../docs/guides/examples/showcases/fund");
 
@@ -20,6 +21,7 @@ let formats: string[];
 let polls: number;
 let made: boolean;
 let linkAnswer: string | undefined;
+let loginAnswer: ((res: import("node:http").ServerResponse) => void) | undefined;
 let evilReport: boolean;
 let evilMistake: boolean;
 const ESC = "\u001b[31mX\u001b]0;pwn\u0007";
@@ -30,15 +32,20 @@ const json = (res: import("node:http").ServerResponse, status: number, body: unk
 const read = (req: IncomingMessage) => new Promise<Buffer>((r) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); });
 
 beforeEach(async () => {
-  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; evilReport = false; evilMistake = false; progress = [];
+  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; loginAnswer = undefined; evilReport = false; evilMistake = false; progress = [];
   server = createServer(async (req, res) => {
     const body = await read(req);
     seen.push({ method: req.method!, url: req.url!, auth: req.headers.authorization, body });
     const u = req.url!;
+    if (u === "/api/showcase/v1/auth/exchange" && req.method === "POST") {
+      const sent = JSON.parse(body.toString("utf8")) as { token?: string };
+      return sent.token === GH_TOKEN ? json(res, 200, { key: KEY, expiresAt: "2027-01-01T10:15:00Z", showcase: "demo" }) : json(res, 401, { error: { code: "unauthorized", message: "The token is not accepted." } });
+    }
     if (req.headers.authorization !== `Bearer ${KEY}`) return json(res, 401, { error: { code: "unauthorized", message: "The key does not work." } });
     if (u === "/api/showcase/v1/status") return json(res, 200, { formats, runnerVersion: 3, partner: { name: "Acme Consulting", slug: "acme" }, quota: { used: 1, max: 10 } });
     if (u === "/api/showcase/v1/showcases" && req.method === "POST") { made = true; return json(res, 201, { showcase: { name: "demo" } }); }
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "GET") return made ? json(res, 200, { showcase: {} }) : json(res, 404, { error: { code: "not_found", message: "No such Showcase." } });
+    if (u === "/api/showcase/v1/login" && req.method === "POST") return loginAnswer ? loginAnswer(res) : json(res, 201, { url: `${base}/showcase/partner/enter#t=fakekeytoken`, expiresAt: "2027-01-01T10:10:00Z" });
     if (u === "/api/showcase/v1/showcases/demo/links" && linkAnswer !== undefined) return json(res, 200, { link: linkAnswer });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT" && evilMistake) return json(res, 422, { ok: false, errors: [{ message: ESC, fix: ESC }], mistakes: [{ path: ESC, message: ESC, fix: ESC, line: ESC, allowed: [ESC], limit: ESC, didYouMean: ESC, extra: ESC }] });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT") return json(res, 201, { status: "stored", digest: req.headers["x-showcase-digest"], workspaces: 2 });
@@ -105,6 +112,56 @@ describe("a folder from check to a built Showcase", () => {
   });
 });
 
+describe("push --oidc (a GitHub Actions job, no key on the machine)", () => {
+  const GH = "https://actions.example.test/token";
+  const job = (over: Partial<RemoteDeps["env"]> = {}, token: string = GH_TOKEN): RemoteDeps => ({
+    ...deps,
+    env: { ACTIONS_ID_TOKEN_REQUEST_URL: `${GH}?x=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fakekeyrequest", ...over },
+    fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith(GH)) {
+        asked.push({ url: String(url), auth: new Headers(init?.headers).get("authorization") });
+        return new Response(JSON.stringify({ value: token }), { status: 200 });
+      }
+      return fetch(url, init);
+    }) as typeof fetch,
+  });
+  let asked: { url: string; auth: string | null }[];
+  beforeEach(() => { asked = []; });
+
+  it("asks GitHub for a token for this server, exchanges it, and pushes with the short key, never printing either", async () => {
+    const r = await runRemote(["push", "demo", EXAMPLE, "--oidc", "--server", base], job());
+    expect(r.code).toBe(0);
+    expect(new URL(asked[0].url).searchParams.get("audience")).toBe(base);
+    expect(asked[0].auth).toBe("Bearer fakekeyrequest");
+    expect(seen.find((x) => x.url === "/api/showcase/v1/auth/exchange")).toBeDefined();
+    expect(JSON.parse(seen.find((x) => x.url === "/api/showcase/v1/auth/exchange")!.body.toString())).toEqual({ token: GH_TOKEN, showcase: "demo" });
+    expect(seen.some((x) => x.method === "PUT" && x.auth === `Bearer ${KEY}`)).toBe(true);
+    expect(everything(r)).not.toContain(KEY);
+    expect(everything(r)).not.toContain(GH_TOKEN);
+  });
+  it("sends the Partner when given", async () => {
+    await runRemote(["push", "demo", EXAMPLE, "--oidc", "--partner", "acme", "--server", base], job());
+    expect(JSON.parse(seen.find((x) => x.url === "/api/showcase/v1/auth/exchange")!.body.toString())).toMatchObject({ partner: "acme" });
+  });
+  it("says what is missing outside a job with id-token: write, and refuses a plain-http token address", async () => {
+    const none = await runRemote(["push", "demo", EXAMPLE, "--oidc", "--server", base], { ...deps, env: {} });
+    expect(none.out.join(" ")).toContain("id-token: write");
+    expect(none.code).toBe(2);
+    const plain = await runRemote(["push", "demo", EXAMPLE, "--oidc", "--server", base], job({ ACTIONS_ID_TOKEN_REQUEST_URL: "http://actions.example.test/t" }));
+    expect(plain.code).toBe(2);
+    expect(seen).toEqual([]);
+  });
+  it("says the server's refusal in one plain sentence", async () => {
+    const r = await runRemote(["push", "demo", EXAMPLE, "--oidc", "--server", base], job({}, "fakekey-other"));
+    expect(r.code).toBe(1);
+    expect(r.out.join(" ")).toContain("did not accept the token");
+  });
+  it("does not mix with a key file or a command that names no Showcase", async () => {
+    expect((await runRemote(["push", "demo", EXAMPLE, "--oidc", "--key-file", "k", "--server", base], job())).code).toBe(2);
+    expect((await runRemote(["list", "--oidc", "--server", base], job())).code).toBe(2);
+  });
+});
+
 describe("the other commands", () => {
   it("status, verify, teardown and extend", async () => {
     expect((await go("status")).out[0]).toBe("Showcase Partner: Acme Consulting (acme)");
@@ -118,6 +175,23 @@ describe("the other commands", () => {
   it("says plainly when the server has no sign-in links yet", async () => {
     const r = await go("link", "demo", "anna");
     expect(r).toEqual({ out: ["This server cannot make sign-in links yet."], code: 1 });
+  });
+
+  it("login prints the one-time link in plain words and never the key", async () => {
+    const r = await go("login");
+    expect(r.code).toBe(0);
+    expect(r.out[1]).toBe(`${base}/showcase/partner/enter#t=fakekeytoken`);
+    expect(r.out.join(" ")).toContain("works once and for ten minutes");
+    expect(r.out.join(" ")).not.toContain(KEY);
+    expect(seen.at(-1)).toMatchObject({ method: "POST", url: "/api/showcase/v1/login" });
+    expect((await go("login", "demo")).code).toBe(2);
+  });
+
+  it("login says the server's refusal (too many links, suspended) and refuses an address on another site", async () => {
+    loginAnswer = (res) => json(res, 429, { error: { code: "too_many", message: "Too many sign-in links are waiting; use one or wait a few minutes." } });
+    expect(await go("login")).toEqual({ out: ["Too many sign-in links are waiting; use one or wait a few minutes."], code: 1 });
+    loginAnswer = (res) => json(res, 201, { url: "https://evil.example.com/x#t=a", expiresAt: "x" });
+    expect(await go("login")).toEqual({ out: ["The server did not send a link."], code: 1 });
   });
 
   it("tells a wrong key in the server's one sentence", async () => {

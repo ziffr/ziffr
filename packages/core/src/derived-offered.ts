@@ -9,6 +9,7 @@
 import { offeredKey } from "./offered-overlay";
 import { Refused, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
+import { audit, recordAudit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { openOne } from "./sealed-columns";
@@ -113,8 +114,26 @@ export async function closedForOutsiders(workspaceId: string, metricIds: readonl
 
 /** Refuses what would hand a calculated Metric to people outside the target's members, while any offered input lacks Beyond members: a Share
  * to a Guest, a View Link, and the like (spec 0104 decision 4). Judged live from the Offers, not from the Share. The reason names nothing. Metrics without offered inputs pass. */
-export async function assertOutsidersMayReceive(workspaceId: string, metricIds: readonly number[]): Promise<void> {
-  if ((await closedForOutsiders(workspaceId, metricIds)).size) throw outsideRefusal();
+export async function assertOutsidersMayReceive(workspaceId: string, metricIds: readonly number[], by: string | null = null): Promise<void> {
+  const closed = await closedForOutsiders(workspaceId, metricIds);
+  if (!closed.size) return;
+  // The target's log (spec 0104 decision 8): that a Share was refused and for which Metrics (ids), never a value or the source.
+  await recordAudit(workspaceId, by, { kind: "offer.calculation_share_refused", details: { count: closed.size, metrics: [...closed].slice(0, 10).map(String) } });
+  throw outsideRefusal();
+}
+
+/** The target's log (spec 0104 decision 8) when a Metric is made or changed to read offered numbers: the source Workspaces' names, as the Metric's own page says
+ * ("Uses numbers offered by Alder"), and the ids of the offered Metrics. Never a formula or a value. Best effort, as every log entry. */
+export async function recordCalculationMade(actor: Actor, metric: { id: number; name: string }, inputs: readonly OfferedInput[]): Promise<void> {
+  if (!inputs.length) return;
+  try {
+    const offers = await db().from("offers").select("source_workspace_id").eq("target_workspace_id", actor.workspaceId).in("id", inputs.map((i) => i.offerId));
+    if (offers.error) throw new Error("read");
+    const names = [...(await workspaceRows([...new Set((offers.data ?? []).map((o) => o.source_workspace_id as string))])).values()].map((w) => String(w.name ?? ""));
+    await audit(actor, { kind: "offer.calculation_made", object: { type: "metric", id: metric.id, name: metric.name }, details: { from: names.join(", "), inputs: [...new Set(inputs.map((i) => String(i.id)))] } });
+  } catch {
+    console.error("Offers: the new calculation could not be written to the log");
+  }
 }
 
 /** The one refusal for an outside path over offered numbers. It names nothing: the person sharing a Dashboard or Deck may not see the Metric

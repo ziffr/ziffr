@@ -136,13 +136,13 @@ export function seeded(seed: number): () => number {
 /** Values that have broken adders before: zero, negatives, tiny, huge and the famous 0.1 and 0.2. */
 const VALUES = [0, 1, -1, 0.1, 0.2, 0.3, 2.5, -7.25, 10, 100, 0.001, 1234567.89, 1e9, -1e9, 3.14];
 
-/** The steps of one sequence for a seed: 4 to 14 steps, mostly values, now and then Undo, a restart, a Lock and a decision on a Correction. */
-export function generateOps(seed: number): { rule: SubmissionRule; ops: Op[] } {
+/** The steps of one sequence for a seed: 4 to 14 steps (`steps` changes that, as the soak does), mostly values, now and then Undo, a restart, a Lock and a decision on a Correction. */
+export function generateOps(seed: number, steps: { min: number; max: number } = { min: 4, max: 14 }): { rule: SubmissionRule; ops: Op[] } {
   const next = seeded(seed);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)];
   const rules: SubmissionRule[] = ["reject", "overwrite", "add", "keep_both"];
   const ops: Op[] = [];
-  for (let i = 4 + Math.floor(next() * 11); i > 0; i--) {
+  for (let i = steps.min + Math.floor(next() * (steps.max - steps.min + 1)); i > 0; i--) {
     const r = next();
     ops.push(r < 0.55 ? { kind: "submit", value: pick(VALUES) } : r < 0.72 ? { kind: "undo" } : r < 0.8 ? { kind: "restart" } : r < 0.86 ? { kind: "lock" } : { kind: "decide", accept: next() < 0.6 });
   }
@@ -153,4 +153,22 @@ export function generateOps(seed: number): { rule: SubmissionRule; ops: Op[] } {
 export function sequenceRun(): { runs: number; seed: number } {
   const asked = Number(process.env.PERIOD_FIGURE_SEED);
   return { runs: Number(process.env.PERIOD_FIGURE_RUNS) || 200, seed: Number.isInteger(asked) && process.env.PERIOD_FIGURE_SEED ? asked : Math.floor(Math.random() * 2 ** 31) };
+}
+
+/**
+ * The shortest sequence still failing that greedy removal finds: drops halves, then quarters, down to single steps, keeping a
+ * removal when `fails` says the rest still fails. `fails` runs the steps against the database, so `budget` caps the runs.
+ */
+export async function shrinkOps(ops: readonly Op[], fails: (ops: readonly Op[]) => Promise<boolean>, budget = 150): Promise<Op[]> {
+  let best = [...ops];
+  let spent = 0;
+  for (let size = Math.ceil(best.length / 2); size >= 1; size = size === 1 ? 0 : Math.ceil(size / 2)) {
+    for (let at = 0; at < best.length && spent < budget; ) {
+      const rest = [...best.slice(0, at), ...best.slice(at + size)];
+      spent++;
+      if (rest.length > 0 && (await fails(rest))) best = rest;
+      else at += size;
+    }
+  }
+  return best;
 }

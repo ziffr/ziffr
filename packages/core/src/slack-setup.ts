@@ -30,6 +30,7 @@ export function slackManifest(site: string) {
     features: {
       bot_user: { display_name: "Ziffr", always_online: true },
       app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false },
+      slash_commands: [{ command: "/workspace", url: `${site}/api/slack/commands`, description: "Say which Workspace your numbers go to", usage_hint: "[number or name]", should_escape: false }],
     },
     oauth_config: { redirect_urls: [`${site}/api/slack/oauth`], scopes: { bot: [...SLACK_SCOPES] } },
     settings: {

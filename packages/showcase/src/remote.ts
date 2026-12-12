@@ -1,5 +1,5 @@
 // The Showcase kit's remote mode (GLOSSARY: Showcase Key, Showcase Partner): `status`, `list`, `push`, `apply`, `verify`, `reset`,
-// `teardown`, `extend` and `link` talk to a Showcase service over its admin API (/api/showcase/v1; spec 0101). The machine holds a
+// `teardown`, `extend`, `link` and `login` talk to a Showcase service over its admin API (/api/showcase/v1; spec 0101). The machine holds a
 // Showcase Key and the server's address, never a database key. The key is read from a file that only its owner may read, from the
 // environment or from a prompt, never from the arguments; it is sent only as a bearer header over TLS (plain HTTP only to this
 // machine), and it is never printed, logged or put in an address. Everything the server says is untrusted text: it is cut short and
@@ -15,7 +15,7 @@ import { peopleToVisit } from "./wrapper.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
 
 /** The commands of the remote mode. */
-export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "run", "doctor"] as const;
+export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "login", "run", "doctor"] as const;
 
 /** The address used when none is given. */
 export const DEFAULT_SERVER = "https://showcase.ziffr.net";
@@ -52,9 +52,10 @@ const USAGE_REMOTE = [
   "  showcase teardown <name>              take it down and delete it with its stored file",
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
   "  showcase link <name> <person>         a one-time sign-in link for one made-up person",
+  "  showcase login                        a one-time link that opens the Partner screen in your browser (works once, for ten minutes)",
   "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
   "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
-  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --json; --local keeps the old mode that builds on this machine (see the guide).",
+  "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --oidc (in a GitHub Actions job with id-token: write: no key, the job's own token is exchanged for a 15-minute key; needs a Trust and the name of the Showcase; --partner <slug> or ZIFFR_SHOWCASE_PARTNER where the server hosts Partners), --json; --local keeps the old mode that builds on this machine (see the guide).",
 ];
 
 /** A sentence for the person; ends the command with code 2. */
@@ -101,6 +102,29 @@ export async function readKey(keyFile: string | undefined, deps: RemoteDeps): Pr
   // The key is never shown, not even in this sentence.
   if (!KEY.test(key)) throw new Misuse("That is not a Showcase Key. It starts with zsk_ and has no spaces.");
   return key;
+}
+
+/** Asks GitHub for the job's ID token (audience: this server) and exchanges it for a Showcase Key that lasts 15 minutes. Neither the token nor
+ * the key is printed. The job needs `permissions: id-token: write`; the server needs a Trust for the repository (spec 0102 decision 26). */
+async function oidcKey(base: string, showcase: string, partner: string | undefined, deps: RemoteDeps): Promise<string> {
+  const [from, bearer] = [deps.env.ACTIONS_ID_TOKEN_REQUEST_URL, deps.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN];
+  if (!from || !bearer) throw new Misuse("No GitHub token. Give the job `permissions: id-token: write`, and run this inside GitHub Actions.");
+  let ask: URL;
+  try { ask = new URL(from); } catch { throw new Misuse("No GitHub token: the job's token address is not an address."); }
+  if (ask.protocol !== "https:") throw new Misuse("No GitHub token: the job's token address is not https.");
+  ask.searchParams.set("audience", base);
+  const post = async (url: string, init: RequestInit): Promise<Record<string, unknown>> => {
+    let res: Response;
+    try { res = await deps.fetch(url, { ...init, redirect: "error" }); } catch { throw new Failed("The token exchange did not get an answer."); }
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok || !body) throw new Failed(res.status === 401 ? "The server did not accept the token." : "The token exchange failed.");
+    return body;
+  };
+  const token = (await post(ask.toString(), { method: "GET", headers: { authorization: `Bearer ${bearer}`, accept: "application/json" } })).value;
+  if (typeof token !== "string" || !token) throw new Failed("GitHub gave no token.");
+  const made = await post(`${base}/api/showcase/v1/auth/exchange`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ token, showcase, ...(partner ? { partner } : {}) }) });
+  if (typeof made.key !== "string" || !KEY.test(made.key)) throw new Failed("The server sent no key.");
+  return made.key;
 }
 
 type Answer = { status: number; body: Record<string, unknown> | null; retryAfter?: number; serverDate?: number };
@@ -500,19 +524,22 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
   const args = [...argv];
   try {
     const json = args.includes("--json");
-    const rest = args.filter((a) => a !== "--json");
+    const rest = args.filter((a) => a !== "--json" && a !== "--oidc");
+    const oidc = args.includes("--oidc");
+    const partner = takeFlag(rest, "--partner") ?? (oidc ? deps.env.ZIFFR_SHOWCASE_PARTNER : undefined);
     const keyFile = takeFlag(rest, "--key-file");
     const server = takeFlag(rest, "--server");
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
-    const needsName = command !== "status" && command !== "list";
+    const needsName = command !== "status" && command !== "list" && command !== "login";
     const wanted = command === "push" || command === "extend" || command === "link" ? 1 : 0;
     const extras = [extra, ...more].filter((x) => x !== undefined).length;
     if ((needsName && !name) || (!needsName && name) || (command === "apply" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
     if (needsName && !NAME.test(name!)) return { out: ["A Showcase's name is lower-case letters, digits and hyphens, starting with a letter."], code: 2 };
     const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
-    const ctx: Ctx = { base, key: await readKey(keyFile, deps), deps };
+    if (oidc && (!needsName || keyFile)) return { out: ["--oidc needs the name of one Showcase and no key file."], code: 2 };
+    const ctx: Ctx = { base, key: oidc ? await oidcKey(base, name!, partner, deps) : await readKey(keyFile, deps), deps };
     const path = `/api/showcase/v1/showcases/${encodeURIComponent(name ?? "")}`;
     switch (command) {
       case "status": {
@@ -535,6 +562,13 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
         const r = await must(ctx, "PATCH", path, { bytes: JSON.stringify({ extendDays: days }), type: "application/json" });
         const s = r.showcase as { expiresAt?: unknown } | undefined;
         return { out: json ? [JSON.stringify(r)] : [`${name} now ends on ${plain(s?.expiresAt).slice(0, 10)}.`], code: 0 };
+      }
+      case "login": {
+        // The server answers {url, expiresAt}; the token is in the address after the # sign, so it is printed once and never logged.
+        const r = await must(ctx, "POST", "/api/showcase/v1/login");
+        const link = safeLink(String(r.url ?? ""), ctx.base);
+        if (!link) throw new Failed("The server did not send a link.");
+        return { out: json ? [JSON.stringify({ link, expiresAt: typeof r.expiresAt === "string" ? plain(r.expiresAt) : undefined })] : ["One-time sign-in link for your Partner screen. It works once and for ten minutes; do not share it:", link, "Open it, then press Sign in; the screen stays open for eight hours."], code: 0 };
       }
       case "link": {
         if (!/^[a-z][a-z0-9-]{0,39}$/.test(extra!)) return { out: ["A made-up person is named in lower-case letters, digits and hyphens, as in the Showcase File."], code: 2 };

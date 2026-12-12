@@ -6,6 +6,7 @@ import { plain } from "../../formula-tree";
 import { periodLabel } from "../../periods";
 import type { CanvasData, Metric, Point } from "../../types";
 import type { SlideFill, SlideSource } from "../slide-type";
+import { cannotHeadline } from "./headlines";
 
 /** A slide's Metrics in the order it lists them, with the data cut to them. */
 export type Listed = { metrics: Metric[]; data: CanvasData };
@@ -32,6 +33,17 @@ export function listedData(slide: SlideSource, data: CanvasData): Listed | null 
       totalLists: data.totalLists && only(data.totalLists, ids),
     },
   };
+}
+
+/** The first listed Metric of a slide that draws one Metric, its name, and the sentence-maker for where it cannot be shown
+ * (`what` names the thing in the headline; `ownSource` puts only that Metric in the source line). Null where a listed Metric is not there. */
+export function leadOf(slide: SlideSource, data: CanvasData, what: string, ownSource = false) {
+  const listed = listedData(slide, data);
+  if (!listed) return null;
+  const metric = listed.metrics[0]!;
+  const name = nameOf(metric);
+  const cannot = (why: string) => ({ headline: cannotHeadline(what, name), source: sourceOf(ownSource ? [metric] : listed.metrics), cannot: why });
+  return { listed, metric, name, cannot };
 }
 
 /** What a slide says where a Metric it lists is not there: nothing of any of them. */

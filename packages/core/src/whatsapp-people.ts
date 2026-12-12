@@ -16,6 +16,7 @@ import { Forbidden, type Actor } from "./actor";
 import { tellConnected } from "./connection-notices";
 import { whatsappAccountName } from "./connection-notice-words";
 import { belongs, formContact, workspaceNameOf } from "./chat-people";
+import { whatsAppHolderOf } from "./whatsapp-organisation";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
@@ -42,8 +43,9 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** The digits of the number the Workspace's WhatsApp connection answers on, or null where WhatsApp is not connected. */
 async function numberDigits(workspaceId: string): Promise<string | null> {
-  if (!whatsAppPreviewOn() || !(await whatsAppCredentials(workspaceId))) return null;
-  const { data } = await db().from("whatsapp_connections").select("display_number").eq("workspace_id", workspaceId).maybeSingle();
+  const creds = whatsAppPreviewOn() ? await whatsAppCredentials(workspaceId) : null;
+  if (!creds) return null;
+  const { data } = await db().from("whatsapp_connections").select("display_number").eq("workspace_id", creds.holderId ?? workspaceId).maybeSingle();
   const digits = String(data?.display_number ?? "").replace(/\D/g, "");
   return /^\d{5,20}$/.test(digits) ? digits : null;
 }
@@ -147,7 +149,7 @@ async function connect(workspaceId: string, personId: string, who: WhatsAppSende
   await db().from("whatsapp_links").delete().eq("workspace_id", workspaceId).eq("person_id", personId);
   const now = new Date().toISOString();
   // The number it is made under, so connecting another number later removes it (whatsapp-connection.ts).
-  const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", workspaceId).maybeSingle();
+  const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", (await whatsAppHolderOf(workspaceId)) ?? workspaceId).maybeSingle();
   const row = await sealRow("whatsapp_links", workspaceId, { id: randomUUID(), workspace_id: workspaceId, person_id: personId, phone_number_id: conn?.phone_number_id ?? null, wa_id: who.waId, wa_index: current, phone: who.phone, linked_at: now, opted_in_at: now, last_inbound_at: now, confirmation_owed_at: now });
   const { error } = await db().from("whatsapp_links").insert(row);
   return error ? null : { at: new Date(now), index: current };

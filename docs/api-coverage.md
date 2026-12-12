@@ -242,6 +242,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
+- `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
 - `offeredNotes` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
@@ -477,13 +478,16 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
+- `useSlackHere` (slack-connection.ts): the Slack switch of one Workspace (web screen only, like the connection itself)
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
 - `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `chatWorkspaceAnswer` (chat-workspace-command.ts): the /workspace command of Telegram and Teams (spec 0112 ticket 5), which tells or switches the Current Workspace of a chat account the chat app proved; chat apps only, no REST route, and a key never may
 - `switchChatWorkspace` (chat-current-workspace.ts): choosing the Current Workspace of a chat app (chat apps only, no REST route)
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
+- `useWhatsAppHere` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `getWhatsAppStatus` (whatsapp-connection.ts): the WhatsApp connection
 - `resubmitWhatsAppTemplates` (whatsapp-templates.ts): the WhatsApp message templates
 - `setWhatsAppMarketingAllowed` (whatsapp-templates.ts): the WhatsApp message templates

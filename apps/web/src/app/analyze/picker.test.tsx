@@ -65,6 +65,9 @@ describe("Pick a question", () => {
     expect(host.querySelector("aside")!.textContent).not.toMatch(/Use it when|What it is/);
     // Greyed ones carry one line of reason beside the title, and are not buttons that open anything.
     expect(corr.querySelector("button")!.getAttribute("aria-expanded")).toBeNull();
+    // The technical name sits in small type under the question, and one link at the top says how Ziffr judges numbers.
+    expect(corr.querySelector("button")!.textContent).toContain("Correlation");
+    expect(host.querySelector('aside a[href$="#how-ziffr-judges-your-numbers"]')).not.toBeNull();
   });
 
   it("opens a title in place: what it is, Use it when / Don't use it when and its fields, one at a time, and closes it again", async () => {
