@@ -34,6 +34,8 @@ export type ShowcaseRecord = {
   /** When the Showcase was last reset, and what that did (decision 26). */
   lastResetAt: string | null;
   lastReset: { workspaces?: { built: number; rebuilt: number; unchanged: number }; seconds?: number } | null;
+  /** Whether a pin or a hold keeps what is live: a file pushed meanwhile is kept as a held Version, not built (spec 0102 decision 22). */
+  held: boolean;
 };
 /** What a person is for a Partner. */
 export type ShowcaseRole = "admin" | "builder";
@@ -140,9 +142,9 @@ const asRecord = (r: Record<string, unknown>): ShowcaseRecord => ({
   name: r.name as string, state: r.state as string, bundleDigest: (r.bundle_digest as string | null) ?? null, expiresAt: r.expires_at as string,
   buildDay: (r.build_day as string | null) ?? null, runnerVersion: (r.runner_version as number | null) ?? null, createdAt: r.created_at as string,
   warning: expiryWarning(r.expires_at as string), attention: (r.attention as string | null) ?? null,
-  lastResetAt: (r.last_reset_at as string | null) ?? null, lastReset: (r.reset_report as ShowcaseRecord["lastReset"]) ?? null,
+  lastResetAt: (r.last_reset_at as string | null) ?? null, lastReset: (r.reset_report as ShowcaseRecord["lastReset"]) ?? null, held: r.held === true,
 });
-const COLUMNS = "name, state, bundle_digest, expires_at, build_day, runner_version, created_at, attention, last_reset_at, reset_report";
+const COLUMNS = "name, state, bundle_digest, expires_at, build_day, runner_version, created_at, attention, last_reset_at, reset_report, held";
 
 function checkedName(name: unknown): string {
   if (typeof name !== "string" || !NAME.test(name)) throw new Refused("A Showcase's name is lower-case letters, digits and hyphens, starting with a letter.");

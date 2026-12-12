@@ -15,7 +15,7 @@ import { peopleToVisit } from "./wrapper.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
 
 /** The commands of the remote mode. */
-export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "login", "run", "doctor"] as const;
+export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "rollback", "pin", "unpin", "hold", "unhold", "extend", "link", "login", "run", "doctor"] as const;
 
 /** The address used when none is given. */
 export const DEFAULT_SERVER = "https://showcase.ziffr.net";
@@ -50,6 +50,10 @@ const USAGE_REMOTE = [
   "  showcase apply --dry-run <name> [<folder>]  say what an apply would do (which Workspaces would be built, rebuilt or left, what differs from the live Version) without changing anything",
   "                                        --expect-live <n|none>: refuse unless Version <n> is the live one (none: no Version yet); --source <owner/name>@<commit>: the repository and commit the file comes from",
   "  showcase verify <name>                read the live Showcase back against the stored file",
+  "  showcase rollback <name> <version>    apply the stored file of an older Version again, as a new Version",
+  "  showcase pin <name> <version>         keep that Version's file past the newest ten (three at most) and hold the Showcase",
+  "  showcase unpin <name> [<version>]     take a pin away (all when none is named); the last one ends the hold",
+  "  showcase hold <name> | unhold <name>  keep what is live while pushed files wait, unchecked by a build; unhold applies the newest waiting one",
   "  showcase reset <name>                 take it down and build it again from the stored file",
   "  showcase teardown <name>              take it down and delete it with its stored file",
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
@@ -226,6 +230,7 @@ async function push(ctx: Ctx, name: string, folder: string, json: boolean, ask: 
   if (!ok(put)) throw new Failed(refusal(put));
   if (json) return { out: [JSON.stringify({ name, ...put.body })], code: 0 };
   const n = Number(put.body!.workspaces);
+  if (put.body!.status === "held") return { out: [`Kept as held Version ${Number(put.body!.version) || "?"}: ${name} is held, so it was checked but not built. Run showcase unhold ${name} to apply it.`], code: 0 };
   return { out: [`${put.body!.status === "unchanged" ? "Already stored, unchanged" : "Stored"}: ${name}${Number.isFinite(n) ? ` (${n} Workspace${n === 1 ? "" : "s"})` : ""}.`], code: 0 };
 }
 
@@ -601,9 +606,9 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
     const needsName = command !== "status" && command !== "list" && command !== "login";
-    const wanted = command === "push" || command === "extend" || command === "link" ? 1 : 0;
+    const wanted = ["push", "extend", "link", "rollback", "pin"].includes(command) ? 1 : 0;
     const extras = [extra, ...more].filter((x) => x !== undefined).length;
-    if ((needsName && !name) || (!needsName && name) || (command === "apply" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
+    if ((needsName && !name) || (!needsName && name) || (command === "apply" || command === "unpin" ? extras > 1 : extras !== wanted)) return { out: USAGE_REMOTE, code: 2 };
     if (needsName && !NAME.test(name!)) return { out: ["A Showcase's name is lower-case letters, digits and hyphens, starting with a letter."], code: 2 };
     const base = serverAddress(server ?? deps.env.ZIFFR_SHOWCASE_SERVER);
     if (oidc && (!needsName || keyFile)) return { out: ["--oidc needs the name of one Showcase and no key file."], code: 2 };
@@ -625,6 +630,17 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
         return { out: [...out, quotaLine(l.quota) ?? ""].filter(Boolean), code: 0 };
       }
       case "push": return await push(ctx, name!, extra!, json);
+      case "rollback": case "pin": case "unpin": case "hold": case "unhold": {
+        if (extra !== undefined && !/^[1-9]\d{0,8}$/.test(extra)) return { out: ["The Version is its number, as showcase versions lists it."], code: 2 };
+        const done = await must(ctx, "POST", `${path}/${command}`, extra === undefined ? undefined : { bytes: JSON.stringify({ version: Number(extra) }), type: "application/json" });
+        if (command === "rollback") return await follow(ctx, done.job as Record<string, unknown>, json);
+        if (json) return { out: [JSON.stringify(done)], code: 0 };
+        const pins = (Array.isArray(done.pinned) ? done.pinned : []).map(Number).filter(Number.isInteger);
+        const line = `${name} is ${done.held === true ? "held" : "not held"}${pins.length ? `; pinned: Version ${pins.join(", ")}` : ""}.`;
+        if (!done.job) return { out: [line], code: 0 };
+        deps.progress(line);
+        return await follow(ctx, done.job as Record<string, unknown>, json);
+      }
       case "extend": {
         const days = Number(extra);
         if (!Number.isInteger(days) || days < 1 || days > 60) return { out: ["The days are a whole number from 1 to 60."], code: 2 };
