@@ -56,7 +56,8 @@ for pkg in packages/core apps/web packages/showcase ee/*; do
   [ "$pkg" != packages/core ] && has '^packages/core/src/' && ! has "^$pkg/" && [ "$pkg" != packages/showcase ] && hit=1
   if [ $hit = 1 ]; then run "tsc $pkg" pnpm --dir "$pkg" exec tsc --noEmit; else skip "tsc $pkg" "no change"; fi
   files=$(list "^$pkg/.*\.(ts|tsx|mjs|js)$" | sed "s#^$pkg/##")
-  if [ -n "$files" ]; then
+  # Only a package with a lint script is linted by CI (pnpm -r --if-present lint); the ee/ packages have none and no eslint of their own.
+  if [ -n "$files" ] && grep -q '"lint"' "$pkg/package.json"; then
     # shellcheck disable=SC2086
     run "eslint $pkg" pnpm --dir "$pkg" exec eslint --no-warn-ignored $files
   fi
