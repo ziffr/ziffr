@@ -11,7 +11,7 @@ import { offeredKey } from "./offered-overlay";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { visibleMetricIds } from "./access";
 import { share, shareWithGroup } from "./sharing";
@@ -33,7 +33,7 @@ import { createPlace, writeInto, type Written, type WrittenPerson } from "./work
 import { applyImportPlan } from "./workspace-import-people";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { writeValueNote } from "./value-notes";
-import { createAlert } from "./alerts";
+import { AlertRefused, createAlert } from "./alerts";
 import { writeShowcaseHistory } from "./showcase-history";
 import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflows";
 import type { AlertCondition } from "./alert-rules";
@@ -116,7 +116,7 @@ async function* numbered(records: WorkspaceExportRecord[]): AsyncGenerator<{ rec
 
 /** Makes the people of the file made-up people of the Workspace: their own address under `.invalid`, no sign-in, their
  * Groups. The Runner's own person is the Workspace's Owner, so a file's Owner is an Admin here. */
-async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>, profileOf: Map<string, string>): Promise<void> {
+async function keepMadeUp(actor: Actor, showcase: string, slug: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>, profileOf: Map<string, string>): Promise<void> {
   for (const p of people) {
     const was = byLabel.get(p.label);
     const id = randomUUID();
@@ -125,9 +125,11 @@ async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[
     // made-up people. Stable for the same Showcase, so a run again makes the same address.
     const email = was && /\.invalid$/i.test(was.email) ? was.email.replace(/\.invalid$/i, `.${showcase}.invalid`) : madeUpAddress(p.plan.name, id);
     const { error } = await db().from("profiles").insert({ id, name: p.plan.name, role: "", color: "#6B7280", email, made_up_in: actor.workspaceId });
-    if (error) throw new Error("A made-up person could not be added.");
+    if (error) throw new ShowcaseRefused(error.code === "23505"
+      ? `${slug}: ${p.plan.name} could not be added: the address ${email.replace(/\.[a-z0-9-]+\.invalid$/i, ".invalid")} is already used by another made-up person of this Showcase. Give each person one address in one Workspace, such as name.workspace@example.invalid.`
+      : `${slug}: ${p.plan.name} could not be added as a made-up person.`);
     const { error: joined } = await db().from("memberships").insert({ workspace_id: actor.workspaceId, user_id: id, role: p.role });
-    if (joined) throw new Error("A made-up person could not be added.");
+    if (joined) throw new ShowcaseRefused(`${slug}: ${p.plan.name} could not be added to the Workspace.`);
     profileOf.set(p.label, id);
     await applyImportPlan(actor.workspaceId, id, p.role, { ...p.plan, groups: p.groups.map(groupOf) });
   }
@@ -184,6 +186,16 @@ async function makePacksAndFeeds(owner: Actor, c: CompiledWorkspace, written: Wr
   }
 }
 
+/** An Alert the core refused, in the file's own words: who, which Metric, and the way out. A Metric the person cannot see is answered
+ * "not found" by the core (it never says a Metric exists), so here it is told as what the file did. Anything else is passed on. */
+export function alertRefusal(slug: string, n: number, a: { metric: string; by: string | null }, e: unknown): unknown {
+  if (e instanceof ShowcaseRefused) return e;
+  const who = a.by === null ? "The Metric's owner" : `“${a.by.slice(0, 80)}”`;
+  if (e instanceof Forbidden) return new ShowcaseRefused(`${slug}: Alert ${n}: ${who} cannot see the Metric “${a.metric.slice(0, 80)}”. Name as \`by\` its owner, a submitter or a person it is shared with, or share the Metric with ${a.by === null ? "them" : `“${a.by.slice(0, 80)}”`}.`);
+  if (e instanceof AlertRefused) return new ShowcaseRefused(`${slug}: Alert ${n} on “${a.metric.slice(0, 80)}”: ${e.message}`);
+  return e;
+}
+
 /** Workflows, Stand-ins, Alerts and history (widening B). Each goes through the core's own operation as the person who owns the
  * thing: a Metric's Owner attaches its Workflow and names its Stand-in. Values were imported before a Workflow is attached, so no
  * Approval starts; the Asking Schedule is stored as intent and the daily job skips a Showcase Workspace; history is written as
@@ -208,7 +220,13 @@ async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written,
     // Away is the person's own, set by the Workspace's Owner as the core allows.
     if (s.away) await setAway(owner, person(s.submitter), s.away.starts, s.away.ends);
   }
-  for (const a of c.alerts) await createAlert(as(a.by), { metricId: metricId(a.metric), condition: a.condition as AlertCondition, delivery: a.delivery as AlertDelivery });
+  for (const [i, a] of c.alerts.entries()) {
+    try {
+      await createAlert(as(a.by), { metricId: metricId(a.metric), condition: a.condition as AlertCondition, delivery: a.delivery as AlertDelivery });
+    } catch (e) {
+      throw alertRefusal(c.slug, i + 1, a, e);
+    }
+  }
   const idOf = (label: string) => person(label);
   await writeShowcaseHistory(owner, {
     prompts: c.history.prompts.map((p) => ({ metricId: metricId(p.metric), personId: idOf(p.person), period: p.period, askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: p.reminders })),
@@ -218,19 +236,21 @@ async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written,
 }
 
 /** Builds one Workspace of the file, still marked importing, then opens it. Returns its id. A half-made one is deleted. */
-async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void): Promise<{ id: string; rangesLeftOut: number }> {
+async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void, at: { step: string } = { step: "" }): Promise<{ id: string; rangesLeftOut: number }> {
   const mark = { id: showcase, slug: c.slug, organisationId };
+  at.step = "making the Workspace";
   const workspaceId = await createPlace(actor.personId, c.header, undefined, mark);
   made(workspaceId);
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   const byLabel = new Map(c.people.map((p) => [p.id, p]));
   const profileOf = new Map<string, string>();
+  at.step = "importing the people, Metrics and values";
   const written = await writeInto(actor.personId, workspaceId, c.header, {
     records: numbered(c.records),
     totals: new Set(c.totals),
     keepSource: true,
     isSelf: () => false,
-    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel, profileOf),
+    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, c.slug, list, groupOf, byLabel, profileOf),
   });
   // A deck is made by the Runner's own person; a deck with an owner of the file is handed to them here, inside the build (the
   // core has no hand-over for a deck, and none is made for a file), before its Shares are made as that owner.
@@ -241,6 +261,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     const { error } = await db().from("decks").update({ owner_id: to }).eq("id", id).eq("workspace_id", workspaceId);
     if (error) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” could not be handed to its owner.`);
   }
+  at.step = "making the Shares";
   await makeShares(owner, c, written, profileOf);
   await makePacksAndFeeds(owner, c, written);
   // A hand-over must not show anyone a number they could not see: once the Shares are made, each deck's owner must see every Metric
@@ -267,8 +288,10 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     const by: Actor = pid === undefined ? owner : { personId: pid, workspaceId, role: roleOfLabel.get(label!) ?? "member" };
     for (const n of m.notes) await writeValueNote(by, { metricId: id, period: n.period, words: n.words });
   }
+  at.step = "making Workflows, Stand-ins, Alerts and history";
   await makeWorking(owner, c, written, profileOf, roleOfLabel, ownerLabelOf);
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
+  at.step = "making the Theme";
   const themeId = await addStandardTheme(owner, "ziffr-light");
   await saveTheme(owner, themeId, c.theme.name, c.theme.tokens, c.theme.slides);
   await setDefaultTheme(owner, themeId);
@@ -442,14 +465,27 @@ export async function applyWorkspace(actor: InstallationActor, showcase: string,
   // The Organisation goes with its last Workspace: a rebuild of the only one needs it made again.
   const organisationId = await ensureOrganisation(showcase, file.organisation.name);
   let made: string | null = null;
+  const at = { step: "starting" };
   try {
-    const { id, rangesLeftOut } = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
+    const { id, rangesLeftOut } = await build(actor, showcase, organisationId, c, digest, (x) => (made = x), at);
     return { slug: c.slug, id, action: had ? "rebuilt" : "built", ...(rangesLeftOut > 0 ? { rangesLeftOut } : {}) };
   } catch (e) {
     // Nothing half-made is kept.
     if (made) await removeWorkspace(made, showcase).catch((u) => console.error("A half-made Showcase Workspace could not be deleted:", (u as Error).message));
-    throw e;
+    throw whereItStopped(c.slug, at.step, e);
   }
+}
+
+/** A failure the Runner did not foresee, told with where it was: the Workspace of the file and the kind of thing it was making
+ * (the Partner's own words, never an internal name or a row). A refusal that already says what it says passes unchanged, and the
+ * cause stays in the app log, cut short, for whoever runs the Installation: the step, the error's name and its first stack line. */
+export function whereItStopped(slug: string, step: string, e: unknown): unknown {
+  if (e instanceof ShowcaseRefused || e instanceof Refused) return e;
+  const err = e instanceof Error ? e : new Error("unknown");
+  const line = (err.stack ?? "").split("\n").find((l) => l.trim().startsWith("at "))?.trim().slice(0, 160) ?? "";
+  console.error(`Showcase Workspace “${slug}” stopped while ${step}: ${err.name}: ${err.message.slice(0, 200)} ${line}`);
+  if (e instanceof Forbidden) return new ShowcaseRefused(`${slug}: a person in the file is not allowed to do what the file asks, while ${step}. Check who owns, submits and sees what in this Workspace.`);
+  return new ShowcaseRefused(`${slug}: the build stopped while ${step}, on a problem Ziffr did not expect. Queue it again; if it happens again, tell Ziffr this sentence.`);
 }
 
 /** What an apply of the file would do to what stands, without doing it (spec 0102 decision 21, the plan-only pass): per Workspace

@@ -13,7 +13,7 @@
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
 import { db } from "./db";
 import { packWord, track } from "./analytics";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { feedChoices, addFeedToMetric } from "./feeds";
 import { addSubmitters, createMetric, deleteMetric, metricEffects, MetricKept, SUBMITTERS_PER_CHANGE, type MetricEffects } from "./metrics";
@@ -395,7 +395,7 @@ export async function writeFormula(actor: Actor, m: { id: number; name: string }
   const { error } = why ? { error: null } : await db().from("metrics").update({ formula, sources: [] }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (why || error) {
     if (self) await deleteMetric(actor, m.id, self.name).catch(() => undefined);
-    throw new Error(`“${m.name}” could not be made${why ? `: ${why}` : "."}`);
+    throw new Refused(`“${m.name}” could not be made${why ? `: ${why}` : "."}`);
   }
   await recordVersion("metric", m.id, actor.personId, { message: "Made a Derived Metric from its Starter Kit's entry" });
 }
