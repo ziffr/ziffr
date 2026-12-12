@@ -71,7 +71,7 @@ describe("one decision publishes only on the value it was given for", () => {
   // A newer value lands between the same-value check and the write: the RPC is the first database call after the check,
   // so the newer value is submitted just before it. Nothing is written on the old yes and the stale round leaves no task;
   // the newer value's own run (onValue) is what asks.
-  async function raced(twoApprovers: boolean) {
+  async function raced(twoApprovers: boolean, newer = "3") {
     const t = await flow();
     const { w, m, ada, code, send } = t;
     const sara = (await db().from("metrics").select("owner_id").eq("id", m.id).single()).data!.owner_id as string;
@@ -84,7 +84,7 @@ describe("one decision publishes only on the value it was given for", () => {
     const spy = vi.spyOn(client, "rpc").mockImplementation(((fn: string, args: never) => {
       if (fn !== "set_period_state_if_recording") return real(fn, args);
       spy.mockRestore();
-      return submitValue({ source: "web_form", sender: code, text: "3" }, effects()).then(() => real(fn, args));
+      return submitValue({ source: "web_form", sender: code, text: newer }, effects()).then(() => real(fn, args));
     }) as never);
     await approve(w.id, task.id, ada);
     spy.mockRestore();
@@ -107,6 +107,18 @@ describe("one decision publishes only on the value it was given for", () => {
     const asked = (await db().from("actions").select("assignee_id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open")).data ?? [];
     expect(asked.map((t) => t.assignee_id)).toEqual([ada]);
     expect(asked.some((t) => t.assignee_id === eve)).toBe(false);
+    expect((await state())?.state).toBe("approval");
+  });
+
+  it("a newer value held outside the range keeps its own range task, never the stale one", async () => {
+    const { m, ed, state, latest, open } = await raced(false, "50");
+    expect((await state())?.state).not.toBe("published");
+    // The newer value was held at its own write, with its own range task: the only one open, none from the stale round.
+    expect(open.length).toBe(1);
+    await onValue(m.id, month(), ed);
+    const tasks = (await db().from("actions").select("id, held_recording_id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open")).data ?? [];
+    expect(tasks.length).toBe(1);
+    expect(Number(tasks[0].held_recording_id)).toBe(await latest());
     expect((await state())?.state).toBe("approval");
   });
 });
