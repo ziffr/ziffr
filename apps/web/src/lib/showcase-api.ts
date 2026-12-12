@@ -50,8 +50,8 @@ export async function readJsonObject(req: Request, maxBytes: number, tooBig: str
   return { body: body as Record<string, unknown> };
 }
 
-/** Wraps a route: it runs `handler` only for a key that works, holds `scope` and is within its limit. */
-export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope, handler: (actor: ShowcaseServiceActor, req: Request, ctx: C, auth: ShowcaseKeyAuth) => Promise<Response>) {
+/** Wraps a route: it runs `handler` only for a key that works, holds `scope` (or any one of several) and is within its limit. */
+export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope | ShowcaseKeyScope[], handler: (actor: ShowcaseServiceActor, req: Request, ctx: C, auth: ShowcaseKeyAuth) => Promise<Response>) {
   return async (req: Request, ctx: C): Promise<Response> => {
     try {
       if (!(await showcaseApiIsOn())) return notFound();
@@ -59,12 +59,13 @@ export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope, handler: (ac
       // A key over plain HTTP is as good as wrong: the same answer, and nothing about it is looked at.
       const auth = overTls(req) ? await authenticateShowcaseKey(secret, { address: connectingAddress(req.headers) }) : null;
       if (!auth) return showcaseError(401, "unauthorized", SHOWCASE_KEY_DOES_NOT_WORK, { "www-authenticate": "Bearer" });
-      if (!auth.scopes.includes(scope)) return showcaseError(403, "forbidden", "This key may not do this.");
+      const wanted = Array.isArray(scope) ? scope : [scope];
+      if (!wanted.some((w) => auth.scopes.includes(w))) return showcaseError(403, "forbidden", "This key may not do this.");
       const admitted = await admitShowcaseKeyCall(auth);
       if (!admitted.ok) return showcaseError(429, "rate_limited", `Too many calls with this key; try again in ${admitted.retryAfter} seconds.`, { "retry-after": String(admitted.retryAfter) });
       // A call with a write scope is recorded in the Installation's audit, once the key is right, holds the scope and is admitted
       // (so a flood over the rate limit writes no audit rows).
-      if (scope !== "showcase:read") await noteShowcaseKeyWrite(auth);
+      if (!wanted.includes("showcase:read")) await noteShowcaseKeyWrite(auth);
       return await handler(showcaseKeyActor(auth), req, ctx, auth);
     } catch (e) {
       // One Showcase that is not the Partner's, or not there: the same answer.

@@ -39,6 +39,17 @@ export async function showcasePartners() {
     /** Switches the CI token exchange off or on. */
     async setOidc(on: boolean) { await setting("ZIFFR_SHOWCASE_OIDC", on ? "true" : "false"); },
     async setQuota(column: "max_workspaces_per_showcase" | "max_showcases", value: number) { await must(db().from("showcase_partners").update({ [column]: value }).eq("id", A.id)); },
+    /** Sets (or, with null, removes) an Installation setting for a test; it is put back by `cleanup` when it was saved at the start. */
+    async setSetting(name: string, value: string | null) { if (!(name in saved)) saved[name] = ((await db().from("installation_settings").select("value").eq("name", name).maybeSingle()).data?.value as string | undefined) ?? null; await setting(name, value); },
+    /** Makes a key a pipeline key, as the CI exchange does. */
+    async makeEphemeral(keyId: string) {
+      // The database shape (showcase_keys_ephemeral_shape) wants a Trust, one Showcase and build only; the Trust cascades away with the Partner.
+      const showcase = (await must(db().from("showcases").select("id").eq("partner_id", A.id).limit(1).single())) as { id: string };
+      const trust = (await must(db().from("showcase_trusts").insert({ partner_id: A.id, showcase_id: showcase.id, repository: "fixture/repo", repository_id: 1, github_account_id: 1, refs: ["refs/heads/main"], workflow: ".github/workflows/ci.yml@refs/heads/main" }).select("id").single())) as { id: string };
+      await must(db().from("showcase_keys").update({ kind: "ephemeral", trust_id: trust.id, showcase_id: showcase.id, scopes: ["showcase:build"], expires_at: new Date(Date.now() + 30 * 60_000).toISOString() }).eq("id", keyId));
+    },
+    /** The subjects of the audit lines of the skill route that name one of these key prefixes. */
+    async skillAuditFor(prefixes: string[]) { return ((await db().from("installation_audit_events").select("subject").eq("kind", "showcase.skill_read")).data ?? []).map((e) => e.subject as string).filter((x) => prefixes.some((p) => x.includes(`/${p} `))); },
     /** How many stored files the Installation holds. */
     async storedFiles() { return ((await db().from("showcase_bundles").select("digest")).data ?? []).length; },
     async cleanup() {
