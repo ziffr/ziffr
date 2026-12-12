@@ -15,9 +15,9 @@ When Ziffr looks at your numbers (which Metrics move together, what a Metric is 
 
 | Word | What it means | What to do |
 | --- | --- | --- |
-| **Strong** | The two clearly moved together, much more than luck would give. | Worth acting on, and worth asking why. |
+| **Strong** | The two clearly moved together, much more than ordinary ups and downs would give. | Worth acting on, and worth asking why. |
 | **Moderate** | They moved together noticeably, but with a lot of other things going on. | Worth a look. Do not lean on it alone. |
-| **Weak** | A little of a link, which could be real or could be luck. | Treat it as a hint, not a finding. |
+| **Weak** | A little of a link, which could be real or could be ups and downs. | Treat it as a hint, not a finding. |
 | **Can't tell from these numbers** | The recorded numbers are too few or too mixed to show a link either way. | Do not read anything into it. This is an answer too: it says there is nothing to see in these numbers, or not enough to see it. |
 
 The last word appears as often as the others, on purpose. Two numbers that happen to wander the same way for a while are common, and it is better to be told so than to be shown a number that looks meaningful.
@@ -37,7 +37,7 @@ Some Takeaways have no strength word, because they do not say whether two things
 - **A Metric with a pattern through the year** (a peak every December, say) is set against the same months a year before, not against a straight line: "After 1 Nov 2026, Sales ran about 10.0 above where its change from a year before pointed". That is the gap to the same months a year before, less how much that gap had been growing or shrinking from year to year. The words say so, and no percentage is given. A daily Metric is set against the same day a week before, and says "a week before". It needs the same months a year earlier and at least three periods to go by; with less than that a pattern cannot be told from a change, so the Takeaway says "too little history to separate a yearly pattern from a change" and makes no claim. A pattern too faint to set against the year before gets a caution of its own and no claim either.
 - **A Metric set beside it**, one the change should not have touched, shows what ordinary ups and downs look like. If it moved too, the Takeaway says something else may have moved both.
 
-"Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month" says on which date a Metric's level or trend changed. It is the date that fits best; nearby dates may fit almost as well. It is only said when the change stands out from what luck would give among all the dates that were tried; otherwise the Takeaway says nothing stands out.
+"Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month" says on which date a Metric's level or trend changed. It is the date that fits best; nearby dates may fit almost as well. It is only said when the change stands out from what ordinary ups and downs would give among all the dates that were tried; otherwise the Takeaway says nothing stands out.
 
 ## A caution
 
@@ -64,7 +64,7 @@ A forecast, a what-if and some other results give a range: "expected 150,461 €
 
 Under a forecast, a line says how it did on the periods already known: "Over the last 12 months, the model's own range for the next month would have held 10 of 12 times." That counts the model's own range, the one the model gives before its past misses are read, so it can differ from the range shown above. It is meant to hold about 10 of 12 times; a record far below that means the model's range was often too narrow, so lean on it less.
 
-A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
+A likelihood such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
 
 ## Held the same
 
@@ -87,7 +87,7 @@ A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of read
 Some lines are about the data, not the result. Read them as the reason to wait or to look at the numbers yourself:
 
 - "Too few months to check the yearly pattern against a plain trend, so a plain trend is used." Ziffr needs two years of a Metric to look for a yearly pattern; it forecast with a straight trend instead.
-- "The past values fit this pattern with no miss at all, so the range and the chance may be too sure." The history was too tidy for Ziffr to know how far off it can be.
+- "The past values fit this pattern with no miss at all, so the range and the likelihood may be too sure." The history was too tidy for Ziffr to know how far off it can be.
 - "The ups and downs of Signups run in long swings from one month to the next, and a long swing can look like a change; read this with care." A slow wave can look like a turn. Wait for more months before acting.
 - "Pairs not scanned" under Show the numbers of a Heads-up: Ziffr ran out of working time for some pairs and did not look at them. It never makes a Heads-up from them, and the bar for the others is not lowered.
 
