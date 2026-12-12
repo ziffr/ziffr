@@ -20,8 +20,7 @@ import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
-import { calculationStoppedAt } from "@ziffr/core/calculated-stop";
-import { CALCULATION_STOPPED_WORDS } from "@ziffr/core/calculated-words";
+import { calculationStopWords } from "@ziffr/core/calculated-stop";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
@@ -235,7 +234,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const canEdit = await canEditP;
   const range = await rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner);
   // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
-  const calculationStopped = metric.uses_offered_inputs && actor.role !== "guest" ? Boolean(await calculationStoppedAt(actor.workspaceId, metric.id)) : false;
+  const calculationStopWordsShown = metric.uses_offered_inputs && actor.role !== "guest" ? await calculationStopWords(actor.workspaceId, metric.id) : null;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
@@ -292,7 +291,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       <>
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
-        {calculationStopped && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={CALCULATION_STOPPED_WORDS} />}
+        {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
         {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
