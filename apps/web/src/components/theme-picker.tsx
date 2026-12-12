@@ -30,7 +30,8 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
     const v = std ? unwrap(await addStandardTheme(std.key, true)) : picked ? Number(picked) : null;
     if (std) toast.success(`${std.name} added to this Workspace`);
     const from = v === null ? null : unwrap(await themeLogoSource(v));
-    if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? std?.name ?? "this Theme"}?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Pack ${from.pack}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this Theme", destructive: false }))) return;
+    const kit = from?.pack ?? "";
+    if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? std?.name ?? "this Theme"}?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Starter Kit ${kit}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this Theme", destructive: false }))) return;
     unwrap(await onChange(v));
   };
   return (

@@ -61,7 +61,7 @@ export function checkPackFormula(formula: string, entries: FormulaEntry[] | Map<
   const byKey = entries instanceof Map ? entries : new Map(entries.map((e) => [e.key, e]));
   for (const k of keys) {
     if (k === self.key) return `{${k}} is this entry itself: a formula cannot read its own value.`;
-    if (!byKey.has(k)) return `{${k}} is not a Metric Catalog entry of this Pack.`;
+    if (!byKey.has(k)) return `{${k}} is not a Metric Catalog entry of this Starter Kit.`;
   }
   const used = keys.map((k) => byKey.get(k)!);
   const derived = used.filter((e) => e.derived).map((e) => e.name);

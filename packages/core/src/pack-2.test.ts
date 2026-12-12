@@ -117,22 +117,22 @@ const HOSTILE: [string, Change, string, string][] = [
   ["a block without a type", block({ text: "x" }), "guide.questions[0]", "needs the field “type”"],
   ["a block that is a text", block("<b>x</b>"), "guide.questions[0]", "must be an object"],
   // Keys that must exist, and each given once.
-  ["a Position that is not there", item("incidents", { submitters: ["nobody"] }), "contents.metrics[0].submitters[0]", "which is not a Position of this Pack"],
-  ["a Position called constructor", item("incidents", { viewers: ["constructor"] }), "contents.metrics[0].viewers[0]", "which is not a Position of this Pack"],
-  ["an Approver's Position that is not there", step("approve", { by: ["area-lead", "boss"] }), "contents.workflows[0].template.steps[1].by[1]", "not a Position of this Pack"],
-  ["a Tell Position that is not there", step("tell", { to: ["boss"] }), "contents.workflows[0].template.steps[4].to[0]", "not a Position of this Pack"],
-  ["a Repeat that is not there", item("hours", { per: "region" }), "contents.metrics[1].per", "which is not a Repeat of this Pack"],
-  ["a Workflow's Repeat that is not there", (p) => (p.contents.workflows[0].per = "region"), "contents.workflows[0].per", "which is not a Repeat of this Pack"],
-  ["a dashboard's Repeat that is not there", (p) => (p.contents.dashboards[1].per = "region"), "contents.dashboards[1].per", "which is not a Repeat of this Pack"],
-  ["a Position of a Repeat that is not there", (p) => (p.positions[2].per = "region"), "positions[2].per", "which is not a Repeat of this Pack"],
+  ["a Position that is not there", item("incidents", { submitters: ["nobody"] }), "contents.metrics[0].submitters[0]", "which is not a Position of this Starter Kit"],
+  ["a Position called constructor", item("incidents", { viewers: ["constructor"] }), "contents.metrics[0].viewers[0]", "which is not a Position of this Starter Kit"],
+  ["an Approver's Position that is not there", step("approve", { by: ["area-lead", "boss"] }), "contents.workflows[0].template.steps[1].by[1]", "not a Position of this Starter Kit"],
+  ["a Tell Position that is not there", step("tell", { to: ["boss"] }), "contents.workflows[0].template.steps[4].to[0]", "not a Position of this Starter Kit"],
+  ["a Repeat that is not there", item("hours", { per: "region" }), "contents.metrics[1].per", "which is not a Repeat of this Starter Kit"],
+  ["a Workflow's Repeat that is not there", (p) => (p.contents.workflows[0].per = "region"), "contents.workflows[0].per", "which is not a Repeat of this Starter Kit"],
+  ["a dashboard's Repeat that is not there", (p) => (p.contents.dashboards[1].per = "region"), "contents.dashboards[1].per", "which is not a Repeat of this Starter Kit"],
+  ["a Position of a Repeat that is not there", (p) => (p.positions[2].per = "region"), "positions[2].per", "which is not a Repeat of this Starter Kit"],
   ["a Position key twice", (p) => (p.positions[1].key = "area-lead"), "positions[1].key", "is given twice"],
   ["a Repeat key twice", (p) => (p.repeats[1].key = "site"), "repeats[1].key", "is given twice"],
   ["a key that is a path", (p) => (p.positions[0].key = "../admin"), "positions[0].key", "a key unique among the Pack's Positions"],
   ["a __proto__ Position", item("incidents", { viewers: ["__proto__"] }), "contents.metrics[0].viewers[0]", "the key of one of the Pack's Positions"],
   ["a Position listed twice", item("incidents", { submitters: ["crew", "crew"] }), "contents.metrics[0].submitters[1]", "is listed twice"],
-  ["a Send Snapshot dashboard not in the Pack", step("send_snapshot", { dashboard: "elsewhere" }), "contents.workflows[0].template.steps[5].dashboard", "which is not a Dashboard Template of this Pack"],
+  ["a Send Snapshot dashboard not in the Pack", step("send_snapshot", { dashboard: "elsewhere" }), "contents.workflows[0].template.steps[5].dashboard", "which is not a Dashboard Template of this Starter Kit"],
   ["a dashboard of a Repeat sent by a Workflow outside it", (p) => { delete p.contents.workflows[0].per; step("send_snapshot", { dashboard: "one-site" })(p); }, "contents.workflows[0].template.steps[5].dashboard", "only a Workflow of the same Repeat can send it"],
-  ["credit that is not listed", item("incidents", { from: "other/pack" }), "contents.metrics[0].from", "not a Pack listed in “basedOn”"],
+  ["credit that is not listed", item("incidents", { from: "other/pack" }), "contents.metrics[0].from", "not a Starter Kit listed in “basedOn”"],
   ["credit listed twice", (p) => p.basedOn.push(p.basedOn[0]), "basedOn[1].id", "is listed twice"],
   ["credit with a license not on the list", (p) => (p.basedOn[0].license = "GPL-3.0"), "basedOn[0].license", "must be one of"],
   ["credit without an author", (p) => delete p.basedOn[0].author, "basedOn[0]", "needs the field “author”"],
@@ -160,7 +160,7 @@ const HOSTILE: [string, Change, string, string][] = [
   ["a Total without its targets", item("all-hours", { total: { of: "hours" } }), "contents.metrics[4].total", "needs the field “targets”"],
   ["a Total without what it adds", item("all-hours", { total: { targets: "own" } }), "contents.metrics[4].total", "needs the field “of”"],
   ["targets from somewhere else", total({ targets: "average" }), "contents.metrics[4].total.targets", "must be one of “own”, “parts”"],
-  ["a Total of an entry not there", total({ of: "nobody" }), "contents.metrics[4].total.of", "not a Metric Catalog entry of this Pack"],
+  ["a Total of an entry not there", total({ of: "nobody" }), "contents.metrics[4].total.of", "not a Metric Catalog entry of this Starter Kit"],
   ["a Total of __proto__", total({ of: "__proto__" }), "contents.metrics[4].total.of", "the key of a Metric Catalog entry"],
   ["a Total of itself", total({ of: "all-hours" }), "contents.metrics[4].total.of", "in no Repeat"],
   ["a Total of an entry outside a Repeat", total({ of: "target" }), "contents.metrics[4].total.of", "in no Repeat"],
@@ -360,7 +360,7 @@ describe("older files and older Ziffr", () => {
 describe("ziffr.workflow-template/2 outside a Pack", () => {
   it("names no Position and no dashboard", () => {
     const res = checkWorkflowTemplateFile(JSON.stringify(SITE));
-    expect(!res.ok && res.problems.every((p) => p.message.includes("only a Pack holding it can give"))).toBe(true);
+    expect(!res.ok && res.problems.every((p) => p.message.includes("only a Starter Kit holding it can give"))).toBe(true);
     expect(!res.ok && res.problems.map((p) => p.path)).toContain("steps[5].dashboard");
     expect(checkWorkflowTemplateFile(JSON.stringify({ ...SITE, steps: [{ type: "tell", condition: { kind: "changed_more", share: "12.5" } }] })).ok).toBe(true);
   });

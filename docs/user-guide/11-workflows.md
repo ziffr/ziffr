@@ -48,7 +48,7 @@ Each Workflow shows its name, who owns it and how many Metrics use it (counting 
 
 **New from a template** starts a Workflow from one of the team's **Workflow Templates**, when there are any. Pick the template, give the Workflow a name, and pick the Approvers it asks for: a template keeps how many Approvers there are, never who. For each Approver you may also pick a [Stand-in while they are Away](#when-the-approver-is-not-there). The Workflow is yours and independent of the template.
 
-Owners and Admins also have **From a Pack**, which opens [Starter Kits](19-starter-kits.md): in the **New Workflow from a template** window, or under **New workflow** while there is no Workflow Template. A page with no Workflow yet shows them **Start from a Pack**.
+Owners and Admins also have **From a Starter Kit**, which opens [Starter Kits](19-starter-kits.md): in the **New Workflow from a template** window, or under **New workflow** while there is no Workflow Template. A page with no Workflow yet shows them **Start from a Starter Kit**.
 
 **Duplicate workflow**, next to **Save workflow**, makes a copy of your Workflow and opens it: "<name> (copy)", with the same steps, Due Date, settings and Asking Schedule, and **no Metrics**. Creating it sends nothing. It copies what is saved, and asks first when you have unsaved changes. It is made as any new Workflow is, so people and Groups who have left are not in it, a Send Snapshot step has no dashboard if you may no longer take a Snapshot of that one, and Webhooks are kept only when an Owner or Admin makes the copy. Only the Workflow's owner has the button, and never a Guest.
 

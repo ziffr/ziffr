@@ -37,7 +37,7 @@ async function listed(actor: Actor): Promise<DashboardPackOffer> {
   const owner = actor.role === "owner";
   if (!found.reachable) return { from: "marketplace", reachable: false, owner, packs: [] };
   const { data, error } = await db().from("pack_installs").select("pack_id").eq("workspace_id", actor.workspaceId);
-  if (error) throw new Error("The Packs could not be read.");
+  if (error) throw new Error("The Starter Kits could not be read.");
   const mine = new Set((data ?? []).map((r) => String(r.pack_id)));
   // Suggested for this Workspace first, as on the Packs page.
   const first = found.suggested.flatMap((s) => found.packs.filter((p) => p.id === s.id));

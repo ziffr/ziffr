@@ -63,7 +63,7 @@ export default async function DecksPage() {
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <Presentation aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No decks yet" : "Nothing has been shared with you yet"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Make one from a dashboard or a Deck Template. A Pack brings templates." : "Ask whoever invited you."}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Make one from a dashboard or a Deck Template. A Starter Kit brings templates." : "Ask whoever invited you."}</p>
           <FromAPack start className="mt-4" />
         </div>
       ) : (
