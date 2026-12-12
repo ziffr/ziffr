@@ -708,7 +708,7 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
 export type WorkspaceExportDownload = { filename: string; stream: AsyncGenerator<Uint8Array>; leftOut: LeftOut[] };
 
 /**
- * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it started,
+ * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it began,
  * and hands back the stream of the file (gzipped), built while it is read and never stored. The caller sends the stream
  * as it is and, if it throws, ends the response with an error rather than a short file. When the stream ends, or is cut,
  * the Audit Log records how many bytes and values it held and whether it was complete. `now` is for tests.
@@ -720,25 +720,30 @@ export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?
   // The account's last sign-in, and, when the caller knows it, the start of this very session: a session that was
   // signed in long ago does not become fresh because the Owner signed in on another device a moment ago.
   if (!recent(await lastSignIn(actor.personId)) || (options.sessionStartedAt !== undefined && !recent(options.sessionStartedAt))) throw new SignInTooOld();
-  // The start is recorded before the limit is counted, so requests that arrive together count each other.
-  await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip: options.gzip !== false } });
+  // The hour is counted from exports that began (their first bytes were written), so a refusal for being busy or for a
+  // file too big does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
   const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("kind", "export.workspace").gte("at", new Date(now.getTime() - 3_600_000).toISOString());
-  if ((count ?? 0) > WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
+  if ((count ?? 0) >= WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
   const p = await plan(actor);
   const gzip = options.gzip !== false;
   const tally = { values: 0, leftOut: 0 };
   let bytes = 0;
   let complete = false;
+  let started = false;
   async function* counted() {
     try {
       for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true, signal: options.signal, owner: actor.workspaceId })) {
+        if (!started) {
+          started = true;
+          await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip } });
+        }
         bytes += chunk.byteLength;
         yield chunk;
       }
       complete = true;
     } finally {
-      // However it ended: finished, failed or cut off by the person closing the download.
-      await audit(actor, { kind: "export.workspace_finished", object: { type: "workspace", id: actor.workspaceId }, details: { complete, bytes, values: tally.values, numbers_left_out: tally.leftOut, left_out: p.leftOut.length } }).catch(() => {});
+      // However it ended: finished, failed or cut off by the person closing the download (nothing when it never started).
+      if (started) await audit(actor, { kind: "export.workspace_finished", object: { type: "workspace", id: actor.workspaceId }, details: { complete, bytes, values: tally.values, numbers_left_out: tally.leftOut, left_out: p.leftOut.length } }).catch(() => {});
     }
   }
   return { filename: `ziffr-workspace-${new Date().toISOString().slice(0, 10)}.jsonl${gzip ? ".gz" : ""}`, stream: counted(), leftOut: p.leftOut };

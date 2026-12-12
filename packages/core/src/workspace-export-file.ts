@@ -269,6 +269,8 @@ export const MAX_SPOOLED_EXPORTS_PER_WORKSPACE = 1;
 export const STREAM_IDLE_MS = 120_000;
 /** A download is cut off, and its file deleted, after this long however it goes. */
 export const STREAM_MAX_MS = 30 * 60_000;
+/** Building the file (reading the Workspace and gzipping it) is cut off, and its file deleted, after this long without the first byte being ready. */
+export const BUILD_MAX_MS = 10 * 60_000;
 let spoolsRunning = 0;
 const runningFor = new Map<string, number>();
 
@@ -282,6 +284,34 @@ export class WorkspaceExportBusy extends Error {
 
 /** How many spooled exports run now (a test reads it). */
 export const spooledExportsRunning = (): number => spoolsRunning;
+
+/** One export's place (the server's and the Workspace's) and its folder, freed once however the export ends or is cut off. */
+type Lease = { dir: string; release: () => Promise<void> };
+
+/** Takes a place for one export, or refuses with `WorkspaceExportBusy`. */
+function takeSlot(owner?: string): Lease {
+  if (owner && (runningFor.get(owner) ?? 0) >= MAX_SPOOLED_EXPORTS_PER_WORKSPACE) throw new WorkspaceExportBusy(true);
+  if (spoolsRunning >= MAX_SPOOLED_EXPORTS) throw new WorkspaceExportBusy();
+  spoolsRunning++;
+  if (owner) runningFor.set(owner, (runningFor.get(owner) ?? 0) + 1);
+  let freed = false;
+  const lease: Lease = {
+    dir: "",
+    release: async () => {
+      if (freed) return;
+      freed = true;
+      // The folder goes first, so a place is never free while its file is still on the disk.
+      if (lease.dir) await rm(lease.dir, { recursive: true, force: true }).catch(() => {});
+      spoolsRunning--;
+      if (owner) {
+        const n = (runningFor.get(owner) ?? 1) - 1;
+        if (n > 0) runningFor.set(owner, n);
+        else runningFor.delete(owner);
+      }
+    },
+  };
+  return lease;
+}
 
 /** Removes spool folders a crashed process left behind (only this module's own names, only ones nobody has touched for
  * hours: a running export refreshes its folder every minute); best effort, never throws. Called at server start and before each export. */
@@ -309,11 +339,7 @@ export async function sweepSpools(): Promise<void> {
  * `finally`); if the server stops in the middle, the next start sweeps it. At most `MAX_SPOOLED_EXPORTS` run at once.
  * `signal` (the request closing) stops the writing at the next line. No part of the name or place comes from outside.
  */
-async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportReaderLimits, gzip: boolean, signal?: AbortSignal, owner?: string): AsyncGenerator<Uint8Array> {
-  if (owner && (runningFor.get(owner) ?? 0) >= MAX_SPOOLED_EXPORTS_PER_WORKSPACE) throw new WorkspaceExportBusy(true);
-  if (spoolsRunning >= MAX_SPOOLED_EXPORTS) throw new WorkspaceExportBusy();
-  spoolsRunning++;
-  if (owner) runningFor.set(owner, (runningFor.get(owner) ?? 0) + 1);
+async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportReaderLimits, gzip: boolean, lease: Lease, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
   let dir = "";
   let touch: ReturnType<typeof setInterval> | undefined;
   try {
@@ -323,6 +349,8 @@ async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportRe
     };
     await sweepSpools();
     dir = await mkdtemp(join(tmpdir(), SPOOL_PREFIX));
+    lease.dir = dir;
+    stopped();
     // A long export keeps its folder fresh, so the sweep never takes it for a leftover.
     touch = setInterval(() => void utimes(dir, new Date(), new Date()).catch(() => {}), SPOOL_TOUCH_MS);
     touch.unref?.();
@@ -391,13 +419,7 @@ async function* spooled(lines: AsyncGenerator<string>, limits: WorkspaceExportRe
     yield* createReadStream(outPath);
   } finally {
     if (touch) clearInterval(touch);
-    spoolsRunning--;
-    if (owner) {
-      const n = (runningFor.get(owner) ?? 1) - 1;
-      if (n > 0) runningFor.set(owner, n);
-      else runningFor.delete(owner);
-    }
-    if (dir) await rm(dir, { recursive: true, force: true });
+    await lease.release();
   }
 }
 
@@ -423,29 +445,53 @@ export function writeWorkspaceExport(records: AsyncIterable<WorkspaceExportRecor
     // While the person is not reading, a timer waits: past the idle time, or the longest time, the inner writer is
     // returned, which deletes its folder and frees its places, and the next read ends with a plain refusal.
     return (async function* () {
-      const inner = spooled(linesOf(records, limits), limits, options.gzip !== false, options.signal, options.owner);
-      let dead = false;
+      const lease = takeSlot(options.owner);
+      const stop = new AbortController();
+      if (options.signal?.aborted) stop.abort();
+      else options.signal?.addEventListener("abort", () => stop.abort(), { once: true });
       let idle: ReturnType<typeof setTimeout> | undefined;
       let total: ReturnType<typeof setTimeout> | undefined;
+      let build: ReturnType<typeof setTimeout> | undefined;
+      let dead = false;
+      let inner: AsyncGenerator<Uint8Array> | undefined;
+      let cut!: (e: unknown) => void;
+      // Rejects when a timer cuts the export off, so a read that never comes back (a stalled database or disk) is left behind.
+      const cutOff = new Promise<never>((_, reject) => (cut = reject));
+      cutOff.catch(() => {});
+      const gone = "The download stopped being read or took too long, and was cut off. Start it again.";
       const kill = () => {
+        if (dead) return;
         dead = true;
-        void inner.return(undefined).catch(() => {});
+        stop.abort();
+        // The folder and both places are freed now, whatever the writing is waiting for.
+        void lease.release();
+        void inner?.return(undefined).catch(() => {});
+        cut(new WorkspaceExportProblem([{ path: "", line: null, message: gone }]));
       };
       try {
+        // The timers start before anything is built, so a build that never yields cannot hold a place for good.
+        total = setTimeout(kill, STREAM_MAX_MS);
+        build = setTimeout(kill, BUILD_MAX_MS);
+        total.unref?.();
+        build.unref?.();
+        inner = spooled(linesOf(records, limits), limits, options.gzip !== false, lease, stop.signal);
         for (;;) {
-          const next = await inner.next();
+          const next = await Promise.race([inner.next(), cutOff]);
+          clearTimeout(build);
           if (next.done) return;
-          if (dead) refuse("The download stopped being read or took too long, and was cut off. Start it again.");
-          total ??= setTimeout(kill, STREAM_MAX_MS);
+          if (dead) refuse(gone);
           idle = setTimeout(kill, STREAM_IDLE_MS);
+          idle.unref?.();
           yield counted(next.value);
           clearTimeout(idle);
-          if (dead) refuse("The download stopped being read or took too long, and was cut off. Start it again.");
+          if (dead) refuse(gone);
         }
       } finally {
         clearTimeout(idle);
         clearTimeout(total);
-        await inner.return(undefined).catch(() => {});
+        clearTimeout(build);
+        await lease.release();
+        if (!dead) await inner?.return(undefined).catch(() => {});
       }
     })();
   }

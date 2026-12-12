@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import { MAX_SPOOLED_EXPORTS, STREAM_IDLE_MS, spooledExportsRunning, sweepSpools, WorkspaceExportBusy, readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
+import { BUILD_MAX_MS, MAX_SPOOLED_EXPORTS, STREAM_IDLE_MS, spooledExportsRunning, sweepSpools, WorkspaceExportBusy, readWorkspaceExport, readWorkspaceExportAll, WorkspaceExportProblem, writeWorkspaceExport, writeWorkspaceExportAll } from "./workspace-export-file";
 
 const metric = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" } as const;
 const RECORDS: WorkspaceExportRecord[] = [
@@ -287,6 +287,33 @@ describe("protection and digest", () => {
       expect(spooledExportsRunning()).toBe(0);
       expect(spools().length).toBe(before);
       await expect(stream.next()).rejects.toThrow(/cut off/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cuts off a build that never produces a chunk at the build timeout and frees both places and the folder", async () => {
+    const before = spools().length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stalled = (async function* () {
+        await new Promise(() => {});
+        yield { kind: "end", counts: {} } as never;
+      })();
+      const stream = writeWorkspaceExport(stalled as never, { gzip: false, sealed: true, owner: "ws-stalled" });
+      const first = stream.next();
+      const caught = first.catch((e) => e);
+      for (let i = 0; i < 50 && spooledExportsRunning() === 0; i++) await realSleep(10);
+      expect(spooledExportsRunning()).toBe(1);
+      vi.advanceTimersByTime(BUILD_MAX_MS + 1000);
+      expect(String(await caught)).toMatch(/cut off/);
+      for (let i = 0; i < 100 && spools().length > before; i++) await realSleep(20);
+      expect(spooledExportsRunning()).toBe(0);
+      expect(spools().length).toBe(before);
+      // Both places are free again: the same Workspace can start another.
+      const again = writeWorkspaceExport(RECORDS, { gzip: false, sealed: true, owner: "ws-stalled" });
+      await again.next();
+      await again.return(undefined);
     } finally {
       vi.useRealTimers();
     }
