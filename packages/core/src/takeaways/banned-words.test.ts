@@ -1,13 +1,12 @@
 // The banned-word test (spec 0109, "The banned-word test"): every text a Takeaway, Heads-up or picker entry can show, and the plain-words parts of the
 // guides, are scanned against BANNED_WORDS. A failure names the file (or key) and the term. An allow-list holds exact strings, each with its reason.
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repoFile } from "../test/repo-file";
 import { ENTRIES, WANTS, textsOf } from "../method-picker";
 import { BANNED_WORDS } from "./banned-words";
 import { LANGUAGES, WORDING } from "./wording";
 
-const ROOT = resolve(__dirname, "../../../..");
 /** Hits in `text`, as "where: term in text". A {slot} is a name in code, not a word shown, so it is left out. */
 const hits = (where: string, text: string, guide = false): string[] => BANNED_WORDS.filter((b) => b.pattern.test(text.replace(/\{[^}]*\}/g, "")) && !(guide && b.inGuides === false)).map((b) => `${where}: ${b.term} in "${text.slice(0, 90)}"`);
 
@@ -45,7 +44,7 @@ describe("the method picker texts", () => {
 function guideLines(file: string, skip: (heading: string) => boolean): string[] {
   const out: string[] = [];
   let heading = "";
-  for (const line of readFileSync(resolve(ROOT, file), "utf8").replace(/```[\s\S]*?```/g, "").split("\n")) {
+  for (const line of readFileSync(repoFile(file), "utf8").replace(/```[\s\S]*?```/g, "").split("\n")) {
     const h = /^#{1,6}\s+(\S[^\n]*)$/.exec(line);
     if (h) heading = h[1];
     else if (!skip(heading) && line.trim()) out.push(line);
