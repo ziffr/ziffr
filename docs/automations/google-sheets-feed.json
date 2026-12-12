@@ -207,7 +207,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent, a value was refused, or the tries ran out; \"Ziffr did not take the values\" says why.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 that says \"wait\": Ziffr's first call with this key may still be running\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop(said('Ziffr says this Idempotency-Key was used before for other values.'));\n// Any other 409 is waited out with the same key. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return stop(said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.'));\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error' });\n"
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent or a value was refused; \"Ziffr did not take the values\" says why;\n//  - lookup: the tries ran out; \"What Ziffr recorded\" asks GET /api/v1/idempotency/{key} first, so the error says how far Ziffr got.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 `in_progress`: Ziffr's first call with this key still runs (or a dead one is taken over after 60 s of quiet)\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop('The same Idempotency-Key was used for other numbers.');\n// Any other 409 is waited out with the same key, `in_progress` included. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return out('lookup', { why: said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.') + ' Key: ' + shaped.key + '.' });\nconst itemsDone = status === 409 && code === 'in_progress' && Number.isFinite(Number(err.items_done)) ? Number(err.items_done) : null;\nconst progress = itemsDone === null ? undefined : 'Ziffr is still working on this batch: ' + itemsDone + ' of ' + shaped.items.length + ' items recorded so far.';\nif (progress) console.log(progress);\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error', ...(progress ? { progress } : {}) });\n"
       },
       "id": "107c5cec-37ce-5edf-8caa-c708b061b29e",
       "name": "What now",
@@ -290,6 +290,29 @@
               },
               "renameOutput": true,
               "outputKey": "stop"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lookup"
             }
           ]
         },
@@ -319,7 +342,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\nconst gave = $input.first().json;\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why);\nreturn [];\n"
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\n// It is reached two ways: straight from \"Route\" (the batch will not be taken; the item holds `why`), or after \"What Ziffr recorded\"\n// (the tries ran out; the item is that node's answer to GET /api/v1/idempotency/{key}, and \"What now\" holds the reason).\n// If the lookup fails too, the old message is all there is.\nconst here = $input.first().json;\nlet gave = here;\nlet recorded = '';\nif (here.why === undefined) {\n  gave = $('What now').itemMatching(0).json;\n  const status = Number(here.statusCode ?? here.status);\n  const body = here.body !== null && typeof here.body === 'object' ? here.body : {};\n  if (status === 200 && (body.state === 'running' || body.state === 'done') && Number.isFinite(Number(body.items_total))) {\n    const results = Array.isArray(body.results) ? body.results : [];\n    const refused = results.filter((r) => r && r.status === 'refused');\n    recorded = ' Ziffr has ' + Number(body.items_done) + ' of ' + Number(body.items_total) + ' items recorded' + (body.state === 'running' ? ' (the batch is not finished)' : '') + '.';\n    if (refused.length > 0) recorded += ' Refused: ' + refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ') + (refused.length > 10 ? '; and more' : '') + '. Fix those by hand.';\n    recorded += ' Do not send the recorded ones again, and do not make a new key for the same numbers.';\n  }\n}\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why + recorded);\nreturn [];\n"
       },
       "id": "d9904774-6e88-529e-af03-2a762611c831",
       "name": "Ziffr did not take the values",
@@ -329,6 +352,38 @@
         1980,
         440
       ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "ddf5f2bd-97e6-5b65-adca-abea49184ce7",
+      "name": "What Ziffr recorded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -541,6 +596,24 @@
             "index": 0
           }
         ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "What Ziffr recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What Ziffr recorded": {
+      "main": [
         [
           {
             "node": "Ziffr did not take the values",
