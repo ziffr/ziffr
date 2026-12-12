@@ -27,6 +27,7 @@ export const UNDO_REFUSALS = {
   archived: "This Metric is archived. Restore it first.",
   locked: "This period is locked. Propose a Correction instead.",
   folded: "The readings of this value were folded into one figure. Propose a Correction instead.",
+  condensed: "That value can no longer be taken back: the older values it replaced were already condensed.",
   approved: "Someone else has approved this value. Propose a Correction instead.",
   being_decided: "This value is being decided right now. Try again in a moment.",
   corrected: "A Correction has been made for this period, so the value cannot be undone.",
@@ -45,7 +46,7 @@ export type Undone = { metric: string; period: string; empty?: boolean; value?: 
 type Answer = { refused?: UndoRefusal; empty?: boolean; rejudge?: boolean; closed?: { id: number; from: "open" | "answered" }[] };
 
 /** Refusals that tell what others did with the period. A key that may not read values gets one answer for all of them. */
-const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "folded", "being_decided", "corrected", "filled_in", "breakdown", "unchanged"]);
+const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "folded", "condensed", "being_decided", "corrected", "filled_in", "breakdown", "unchanged"]);
 
 /** Keeps the database's words in the log; the person is told in Ziffr's own. */
 function broke(words: string, cause: unknown): never {

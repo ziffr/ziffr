@@ -125,6 +125,44 @@ describe("writers racing on one period", () => {
   });
 });
 
+describe("Undo after a Lock that condensed the period (#2815)", () => {
+  /** Two values (10 then 20, a Sum); the second one's write took the first out of the figure (as a skipped, inexact Average fold leaves it),
+   * then the period is locked, its non-live Raw Records are rolled up (no fold), and it is unlocked. */
+  async function lockedAndUnlocked(replaced: boolean) {
+    const s = await setup();
+    const m = await metricOf(s, "add", "sum");
+    await submit(s, m.slug, 10); await submit(s, m.slug, 20);
+    if (replaced) {
+      const { data: rec } = await db().from("value_recordings").select("raw_write_id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+      const { data: first } = await db().from("raw_records").select("id").eq("metric_id", m.id).eq("period_start", period).order("id").limit(1);
+      expect((await db().from("raw_records").update({ state: "superseded", left_at_write: rec![0].raw_write_id }).eq("id", first![0].id)).error).toBeNull();
+    }
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" });
+    expect((await db().rpc("roll_up_locked_period", { p_metric: m.id, p_period: period })).error).toBeNull();
+    await db().from("period_states").delete().eq("metric_id", m.id).eq("period_start", period);
+    return { s, m };
+  }
+  const everything = async (s: Setup, metricId: number) => ({
+    figure: await figure(s, metricId),
+    raws: (await db().from("raw_records").select("id, state, left_at_write, write_id").eq("metric_id", metricId).eq("period_start", period).order("id")).data,
+  });
+
+  it("refuses when the Raw Records it replaced are gone, and changes nothing", async () => {
+    const { s, m } = await lockedAndUnlocked(true);
+    const before = await everything(s, m.id);
+    await expect(undoValue(s.actor, { metric: m.slug, period })).rejects.toThrow("That value can no longer be taken back: the older values it replaced were already condensed.");
+    expect(await everything(s, m.id)).toEqual(before);
+    expect((await db().from("value_recordings").select("undone_at").eq("metric_id", m.id).eq("period_start", period)).data!.every((r) => r.undone_at === null)).toBe(true);
+  });
+
+  it("still takes back a value that replaced nothing, after a Lock and an unlock", async () => {
+    const { s, m } = await lockedAndUnlocked(false);
+    await undoValue(s.actor, { metric: m.slug, period });
+    expect((await figure(s, m.id)).value).toBe(10);
+    expect(await raws(s, m.id)).toEqual([10]);
+  });
+});
+
 describe("the lock order", () => {
   const sql = readFileSync(new URL("../../../supabase/migrations/20270717000000_raw_records_take_back.sql", import.meta.url), "utf8");
   const body = (name: string) => { const from = sql.indexOf(`function ${name}(`); return sql.slice(from, sql.indexOf("$$;", sql.indexOf("$$", from) + 2)); };
