@@ -6,8 +6,12 @@
 "Churn rate"
 <span style=width: 87.36458643568223%; background: var(--chart-1);>
 "0,87"
+<p data-testid=judgement-row>
+"Yes, they move together●●●Quite sure, three of threeQuite sure"
 "Over 23 months, Revenue and Churn rate moved with Operating cost the most."
 "Compared by change, growth removed, over 23 months."
+<button data-base-ui-click-trigger= data-slot=sheet-trigger>
+"How sure are we?"
 "This shows what has gone together, not what caused what."
 "Show the numbers"
 "Revenuer 0,88, compared by change, growth removed, over 23 months"
