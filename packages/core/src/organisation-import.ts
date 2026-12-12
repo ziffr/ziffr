@@ -232,11 +232,22 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
   // that dies at any point leaves a row the stale sweep undoes. The Organisation's id is chosen here and noted first.
   const group = randomUUID();
   const madeOrganisation = report.organisation === "new" ? randomUUID() : null;
-  const beat = () => db().from("workspace_imports").update({ updated_at: new Date().toISOString() }).eq("id", group).eq("held_group", true);
+  // The heartbeat is refreshed before and after every step and by a timer; a refresh that fails, or finds the row claimed by the
+  // sweep (or gone), stops the import (a blocked event loop can stall the timer, so the steps cannot rely on it).
+  let beatFailed = false;
+  const beat = async () => {
+    const { data, error } = await db().from("workspace_imports").update({ updated_at: new Date().toISOString() }).eq("id", group).eq("held_group", true).is("claimed_at", null).select("id");
+    if (error || data?.length !== 1) throw new ImportProblem("The import lost its place (it stood still too long) and was ended.");
+  };
+  const alive = async () => {
+    if (beatFailed) throw new ImportProblem("The import lost its place (it stood still too long) and was ended.");
+    await beat();
+  };
   let heart: ReturnType<typeof setInterval> | null = null;
+  let undone = true;
   try {
     await db().from("workspace_imports").insert({ id: group, created_by: personId, status: "done", step: "Organisation import", held_group: true, organisation_id: madeOrganisation, made_organisation: madeOrganisation !== null }).throwOnError();
-    heart = setInterval(() => { void beat().then(() => undefined, () => undefined); }, Math.max(1000, (STALE_SECONDS * 1000) / 4));
+    heart = setInterval(() => { void beat().catch(() => { beatFailed = true; }); }, Math.max(1000, (STALE_SECONDS * 1000) / 4));
     if (madeOrganisation) {
       // Re-checked in the statement that creates it, under a per-person lock: two confirms at once make one Organisation.
       const org = await createFirstOrganisation({ personId }, report.organisationName, madeOrganisation);
@@ -244,6 +255,7 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
       organisationId = org.id;
     }
     for (const [i, f] of read.files.entries()) {
+      await alive();
       const job = await claimUpload(personId);
       await db().from("workspace_imports").update({ import_group: group }).eq("id", job).eq("created_by", personId).throwOnError();
       const copy = await copyForImport(f.path);
@@ -258,25 +270,27 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
       const status = await importStatus(personId, begun.id);
       if (status?.status !== "done" || !status.workspaceId) throw new ImportProblem(`${report.workspaces[i].name}: ${status?.problem ?? "the import did not finish."}`);
       made.push({ label: f.label, workspaceId: status.workspaceId });
+      await alive();
     }
     const { made: offersMade, notMade } = await makeOffers(personId, report, made);
-    // Opened together, last: until now no Workspace of this import was visible to anyone.
-    const { data: opened, error } = await db().from("workspaces").update({ importing_at: null }).in("id", made.map((m) => m.workspaceId)).not("importing_at", "is", null).select("id");
-    if (error || opened?.length !== made.length) throw new Error("The Workspaces could not be opened for use.");
+    await alive();
+    // Opened together, last, in ONE database step that locks the group, refuses when the sweep claimed it, and opens all or none.
+    const { data: opened, error } = await db().rpc("open_import_group", { p_group: group, p_workspaces: made.map((m) => m.workspaceId) });
+    if (error || opened !== made.length) throw new ImportProblem("The import was ended before it could finish.");
     return { organisationId, workspaces: made, offersMade, offersNotMade: [...report.offers.cannot, ...notMade] };
   } catch (e) {
     if (heart) clearInterval(heart);
     heart = null;
-    for (const m of made.reverse()) await undoWorkspace(m.workspaceId).catch((u) => console.error("An Organisation import could not undo a Workspace:", (u as Error)?.name));
+    for (const m of made.reverse()) await undoWorkspace(m.workspaceId).catch((u) => { undone = false; console.error("An Organisation import could not undo a Workspace:", (u as Error)?.name); });
     // Only the Organisation this import made (the id it noted), and only while it holds no Workspace.
-    if (madeOrganisation) await deleteOrganisationIfEmpty(madeOrganisation).catch((u) => console.error("An Organisation import could not undo its Organisation:", (u as Error)?.name));
+    if (madeOrganisation) await deleteOrganisationIfEmpty(madeOrganisation).catch((u) => { undone = false; console.error("An Organisation import could not undo its Organisation:", (u as Error)?.name); });
     const words = e instanceof ImportProblem || e instanceof ArchiveProblem || e instanceof Forbidden ? e.message : null;
     if (!words) console.error("An Organisation import stopped on something unexpected:", (e as Error)?.name);
     throw new Error(`${words ?? "The import stopped on something unexpected."} Nothing was kept: every Workspace and Organisation this import made was removed.`);
   } finally {
     if (heart) clearInterval(heart);
-    // Done or undone: the group row's work is over (the Workspace jobs keep their own rows).
-    await db().from("workspace_imports").delete().eq("id", group).eq("held_group", true);
+    // Done or undone: the group row's work is over. When an undo failed it stays, so the stale sweep finds it and tries again.
+    if (undone) await db().from("workspace_imports").delete().eq("id", group).eq("held_group", true);
   }
 }
 

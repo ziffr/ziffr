@@ -13,11 +13,11 @@ import { WorkspaceExportProblem, writeWorkspaceExportAll } from "./workspace-exp
 import { claimUpload, importStatus, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
 import { workspace } from "./test/db-fixtures";
 
-// A hook on the key destruction, the step between the importing check and the delete, to open the Workspace "meanwhile".
+// A hook before the one locked step that destroys the keys and deletes the Workspace, to open the Workspace "meanwhile".
 const hook = vi.hoisted(() => ({ before: null as null | (() => Promise<void>) }));
 vi.mock("./workspace-keys", async (orig) => {
   const real = await orig<typeof import("./workspace-keys")>();
-  return { ...real, destroyWorkspaceKeys: async (id: string) => { const f = hook.before; hook.before = null; if (f) await f(); return real.destroyWorkspaceKeys(id); } };
+  return { ...real, undoImportingWorkspace: async (id: string) => { const f = hook.before; hook.before = null; if (f) await f(); return real.undoImportingWorkspace(id); } };
 });
 
 const cleanups: (() => Promise<void>)[] = [];
