@@ -27,7 +27,8 @@ export type OrganisationExportManifest = { format: typeof ORGANISATION_EXPORT_FO
 export type OrganisationExportManifestCheck = { ok: true; manifest: OrganisationExportManifest } | { ok: false; problems: string[] };
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
-const FILE = /^[0-9]{2,3}(-[a-z0-9]{1,40}){0,8}\.jsonl\.gz$/;
+/** The name of a Workspace file inside the archive (after `workspaces/`): a number and up to eight plain words, never a path. */
+export const ORGANISATION_EXPORT_FILE = /^[0-9]{2,3}(-[a-z0-9]{1,40}){0,8}\.jsonl\.gz$/;
 const LABEL = /^w[0-9]{1,3}$/;
 // Text from the manifest is shown to a person: no control characters, and a size limit.
 const PLAIN = /^[^\u0000-\u001f\u007f<>]+$/u;
@@ -69,7 +70,7 @@ export function checkOrganisationExportManifest(input: unknown): OrganisationExp
       else if (labels.has(w.label)) problems.push(`${at}.label: used twice.`);
       else labels.add(w.label);
       if (!text(w.name, 80)) problems.push(`${at}.name: must be plain text of 1 to 80 characters.`);
-      if (typeof w.file !== "string" || !FILE.test(w.file)) problems.push(`${at}.file: must be a plain file name such as “01-sales.jsonl.gz”.`);
+      if (typeof w.file !== "string" || !ORGANISATION_EXPORT_FILE.test(w.file)) problems.push(`${at}.file: must be a plain file name such as “01-sales.jsonl.gz”.`);
       else if (files.has(w.file)) problems.push(`${at}.file: used twice.`);
       else files.add(w.file);
       if (!count(w.size, ORGANISATION_EXPORT_MAX_FILE_BYTES) || w.size === 0) problems.push(`${at}.size: must be a whole number of bytes, at most ${ORGANISATION_EXPORT_MAX_FILE_BYTES.toLocaleString("en")}.`);

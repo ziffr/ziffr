@@ -54,7 +54,7 @@ import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
 import { assertWorkspaceRoom, organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
-import { installationIsHosted } from "./organisations";
+import { installationIsHosted, organisationActor } from "./organisations";
 import { assertMayStart } from "./trials";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
@@ -214,7 +214,14 @@ export async function dropUpload(personId: string, job: string, path?: string): 
 }
 
 /** What starts an import besides the file: the reader's sizes, and the confirmation of the dry-run report the person saw (a file of version 4 starts nothing without it). */
-export type ImportOptions = { limits?: WorkspaceExportReaderLimits; confirmation?: string };
+export type ImportOptions = {
+  limits?: WorkspaceExportReaderLimits;
+  confirmation?: string;
+  /** For the Organisation import only (never from a browser): the Organisation, made by the caller with the person as its Admin, the Workspace is made in. */
+  organisationId?: string;
+  /** For the Organisation import only: leave the Workspace hidden (marked importing) when it is written, so the caller can undo it with its siblings. */
+  hold?: boolean;
+};
 
 /** The dry run (spec 0111 ticket 4): reads the file at `path` for a claimed place, checks everything the import checks
  * and writes nothing, then answers with the report to show. The job row is removed and the file deleted however it ends. */
@@ -245,7 +252,7 @@ export async function beginImport(personId: string, job: string, path: string, o
     await dropUpload(personId, job, path);
     throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
   }
-  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation) };
+  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold }) };
 }
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
@@ -317,7 +324,7 @@ async function endStaleImports(): Promise<void> {
 }
 
 /** Deletes a Workspace that is being imported, with its key and the person rows made for it. Only one marked importing. */
-async function undoWorkspace(workspaceId: string): Promise<void> {
+export async function undoWorkspace(workspaceId: string): Promise<void> {
   const { data: marked } = await db().from("workspaces").select("id").eq("id", workspaceId).not("importing_at", "is", null).maybeSingle();
   if (!marked) return;
   await destroyWorkspaceKeys(workspaceId);
@@ -359,7 +366,7 @@ function progressWriter(id: string) {
 }
 
 /** The whole job: check, create, write, finish, or undo and say why. Never throws: the job row says how it ended. */
-async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string): Promise<void> {
+async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean } = {}): Promise<void> {
   const job = progressWriter(id);
   // A heartbeat, so a long step that writes no record is not taken for a dead job.
   const beat = setInterval(() => void job.write({}).catch(() => undefined), 20_000);
@@ -369,20 +376,23 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
     // A file of version 4 brings in more than numbers: the person has seen this very report and said yes before anything is written.
     if (checked.report.mustConfirm && confirmation !== checked.report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");
     await job.write({ status: "importing", step: "Creating the Workspace", records_done: 0, records_total: checked.records, workspace_name: checked.header.workspace.name });
-    workspaceId = await createPlace(personId, checked.header);
+    workspaceId = await createPlace(personId, checked.header, undefined, undefined, into.organisationId);
     await job.write({ workspace_id: workspaceId });
     const counts = await writeImport(path, limits, personId, workspaceId, checked, job);
     // Done: the Workspace stops being marked and appears in the Owner's list, only while the job is still running (a job
     // that was ended as stopped has its Workspace undone, never opened).
     const { data: still } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
     if (!still) throw new Error("The import was ended before it finished.");
-    const { error } = await db().from("workspaces").update({ importing_at: null }).eq("id", workspaceId);
-    if (error) throw new Error("The Workspace could not be opened for use.");
-    // A stale claim may have ended the job in the moment between: then the Workspace is marked again and undone.
-    const { data: after } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
-    if (!after) {
-      await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", workspaceId);
-      throw new Error("The import was ended before it finished.");
+    // Held (by the Organisation import): the caller opens it with its siblings or undoes them all.
+    if (!into.hold) {
+      const { error } = await db().from("workspaces").update({ importing_at: null }).eq("id", workspaceId);
+      if (error) throw new Error("The Workspace could not be opened for use.");
+      // A stale claim may have ended the job in the moment between: then the Workspace is marked again and undone.
+      const { data: after } = await db().from("workspace_imports").select("id").eq("id", id).in("status", ACTIVE).maybeSingle();
+      if (!after) {
+        await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", workspaceId);
+        throw new Error("The import was ended before it finished.");
+      }
     }
     await audit({ personId, workspaceId, role: "owner" }, { kind: "workspace.imported", object: { type: "workspace", id: workspaceId }, details: { ...counts } });
     await db().from("workspace_imports").update({ status: "done", step: "Done", counts, records_done: checked.records, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE);
@@ -446,14 +456,16 @@ export type ShowcaseMark = { id: string; slug: string; organisationId: string };
 /** Makes the Workspace, marked importing, with its Owner, its key and the starting Theme: what createWorkspace makes,
  * and not shown to anyone until what fills it ends. The key is made before anything is written to it. `practiceFor`
  * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
-export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark): Promise<string> {
+export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark, intoOrganisation?: string): Promise<string> {
   // Where only Showcases live, the Runner's Workspaces (marked) are the only ones that may be made, whoever asks.
   refuseNewWorkspaceInShowcaseOnly(showcase !== undefined);
   await assertNotMadeUp({ personId }, "do that in a Showcase");
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
   // It lands where a Workspace the person starts would, so an import never goes round an allowance with a new Organisation.
   // A Showcase's Workspace is not counted either: it lands in the Showcase's own Organisation, marked at the insert (spec 0098).
-  const org = practiceFor || showcase ? null : await organisationOfNewWorkspace(personId);
+  // `intoOrganisation` is for the Organisation import, which made the Organisation for this person a moment ago: checked again here.
+  if (intoOrganisation) await organisationActor({ personId }, intoOrganisation);
+  const org = practiceFor || showcase ? null : intoOrganisation ?? (await organisationOfNewWorkspace(personId));
   const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(org ? { organisation_id: org } : {}), ...(practiceFor ? { practice_for: practiceFor } : {}), ...(showcase ? { organisation_id: showcase.organisationId, showcase_id: showcase.id, showcase_slug: showcase.slug } : {}) }).select("id").single();
   // As when starting one: a running trial's place counts where trials are kept (nothing on a self-hosted Installation).
   if (org) await assertMayStart(org);

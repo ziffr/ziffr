@@ -105,8 +105,8 @@ class OrganisationExportBusy extends WorkspaceExportBusy {
   }
 }
 
-/** The 512-byte header of one tar entry (ustar), for a plain file named by this module: never a name from outside. */
-function tarHeader(name: string, size: number, mtime: Date): Buffer {
+/** The 512-byte header of one tar entry (ustar), for a plain file named by this module: never a name from outside. Exported for the tests that build archives. */
+export function tarHeader(name: string, size: number, mtime: Date): Buffer {
   const h = Buffer.alloc(512);
   h.write(name, 0, 100, "ascii");
   h.write("0000600\0", 100, "ascii");
@@ -123,7 +123,8 @@ function tarHeader(name: string, size: number, mtime: Date): Buffer {
   h.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148, "ascii");
   return h;
 }
-const pad = (size: number) => Buffer.alloc((512 - (size % 512)) % 512);
+/** The zero padding that ends a tar entry's data. */
+export const pad = (size: number) => Buffer.alloc((512 - (size % 512)) % 512);
 
 /** An Organisation Export being downloaded: its file's name, the Workspaces it will hold (counts and what is left out, known before it starts) and the archive as a stream. */
 export type OrganisationExportDownload = { filename: string; stream: AsyncGenerator<Uint8Array>; workspaces: { name: string; counts: ExportPreview["counts"]; leftOut: ExportPreview["leftOut"] }[] };
