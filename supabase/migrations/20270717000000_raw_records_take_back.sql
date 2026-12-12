@@ -2,7 +2,7 @@
 -- value back (Undo) or correcting it (Correction) works on the Raw Records in the same transaction as the value, so the live
 -- Raw Records keep making the Period Figure and no figure stands in for them. Add-only; the figures of existing Metrics do not change.
 -- Every write notes the write it belongs to (raw_records.write_id: the id of the write's own Raw Record; value_recordings.raw_write_id),
--- and what it took out of the figure (raw_records.ended_by). Undo voids the first and puts the second back. A Correction voids the
+-- and what it took out of the figure (raw_records.left_at_write). Undo voids the first and puts the second back. A Correction voids the
 -- period's live Raw Records and writes one live Raw Record of the corrected figure, so it never edits a Raw Record and a locked
 -- or rolled-up period (later tickets) has nothing to edit. Lock order, everywhere: the period's advisory lock, then the
 -- value_recordings row, the period state, the Actions, the observation's row, last the period's Raw Records.
@@ -12,10 +12,10 @@
 select set_config('ziffr.demo_seed', 'on', true);
 
 alter table raw_records add column if not exists write_id bigint;
-alter table raw_records add column if not exists ended_by bigint;
+alter table raw_records add column if not exists left_at_write bigint;
 alter table value_recordings add column if not exists raw_write_id bigint;
 create index if not exists raw_records_write on raw_records (metric_id, period_start, write_id) where write_id is not null;
-create index if not exists raw_records_ended_by on raw_records (metric_id, period_start, ended_by) where ended_by is not null;
+create index if not exists raw_records_left_at_write on raw_records (metric_id, period_start, left_at_write) where left_at_write is not null;
 
 create or replace function public.record_value_checked(
   p_metric int, p_period date, p_op text, p_new_id bigint, p_value numeric, p_value_sealed text, p_submitter text, p_source text,
@@ -36,7 +36,7 @@ begin
     v_was := current_setting('ziffr.demo_seed', true);
     perform set_config('ziffr.demo_seed', 'on', true);
     if coalesce((p_raw->>'supersede')::boolean, false) then
-      update raw_records set state = 'superseded', ended_by = (p_raw->>'id')::bigint where metric_id = p_metric and period_start = p_period and state = 'live';
+      update raw_records set state = 'superseded', left_at_write = (p_raw->>'id')::bigint where metric_id = p_metric and period_start = p_period and state = 'live';
     end if;
     if p_raw->'baseline' is not null and jsonb_typeof(p_raw->'baseline') = 'object' then
       insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, write_id)
@@ -204,7 +204,7 @@ begin
     v_was := current_setting('ziffr.demo_seed', true);
     perform set_config('ziffr.demo_seed', 'on', true);
     update raw_records set state = 'voided' where metric_id = p_metric and period_start = p_period and write_id = r.raw_write_id and state = 'live';
-    update raw_records set state = 'live', ended_by = null where metric_id = p_metric and period_start = p_period and ended_by = r.raw_write_id and state in ('superseded', 'voided');
+    update raw_records set state = 'live', left_at_write = null where metric_id = p_metric and period_start = p_period and left_at_write = r.raw_write_id and state in ('superseded', 'voided');
     perform set_config('ziffr.demo_seed', coalesce(v_was, ''), true);
   end if;
   update value_recordings set undone_at = now(), undone_history_id = v_undone where id = r.id;
@@ -240,7 +240,7 @@ begin
   end if;
   v_was := current_setting('ziffr.demo_seed', true);
   perform set_config('ziffr.demo_seed', 'on', true);
-  update raw_records set state = 'voided', ended_by = (p_raw->>'id')::bigint where metric_id = p_metric and period_start = p_period and state = 'live';
+  update raw_records set state = 'voided', left_at_write = (p_raw->>'id')::bigint where metric_id = p_metric and period_start = p_period and state = 'live';
   insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, write_id)
     overriding system value
     values ((p_raw->>'id')::bigint, p_workspace, p_metric, p_period, (p_raw->>'value')::numeric, p_raw->>'value_sealed', 'live', 'correction', (p_raw->>'id')::bigint);
