@@ -330,6 +330,8 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       };
       rows("targets");
       rows("projections");
+      // The allowed range (spec 0107): two ends in order. A number outside the format's size is already refused by the schema.
+      if (typeof m.allowedMin === "number" && typeof m.allowedMax === "number" && m.allowedMin > m.allowedMax) add(k, `${at}.allowedMin`, { message: "The lowest allowed is above the highest allowed.", fix: "Swap them, or change one." });
       for (const [field, max, length] of [["tags", LIMITS.tags, LIMITS.tagLength], ["otherNames", LIMITS.otherNames, LIMITS.otherNameLength]] as const) {
         const seen = new Set<string>();
         strings(m[field]).slice(0, max).forEach((t, j) => {
@@ -545,7 +547,7 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
 }
 
 /** The Metric fields a Metric calculated from offered numbers cannot hold: it takes no values, no people and no Workflow, and the Runner does not build targets, tags or Other Names on it yet. */
-const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow"] as const;
+const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow", "allowedMin", "allowedMax"] as const;
 
 /** What the file's Workspaces say about calculated Metrics (spec 0104 decision 13): which Metrics an Offer lets the receiver calculate from (`allowCalculations` is on, and off when not said), which Metrics are calculated, and a Metric's period. */
 function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknown, max?: number) => Record<string, unknown>[]) {

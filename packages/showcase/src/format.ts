@@ -68,6 +68,8 @@ export const MetricSchema = z.strictObject({
   projections: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods + 24).describe("The position of the period: 0 is the oldest."), value: number.describe("The projected number.") })).max(LIMITS.points).optional().describe("A projection for the period at that position; may lie after the newest value."),
   tags: z.array(z.string().min(1).max(LIMITS.tagLength)).max(LIMITS.tags).optional().describe("Tags, such as Region or Stage."),
   otherNames: z.array(z.string().min(1).max(LIMITS.otherNameLength)).max(LIMITS.otherNames).optional().describe("Other Names the Metric is known by."),
+  allowedMin: number.optional().describe("The lowest value the Metric can hold (its allowed range). Leave it out when you do not know it. Not above `allowedMax`. A Total or a Derived Metric takes no range: it is left out when the Showcase is built, and so is one the Metric's own `targets` lie outside of."),
+  allowedMax: number.optional().describe("The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it."),
   totalOf: z.array(slug).min(1).max(LIMITS.totalParts).optional().describe("Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own."),
   submitters: z.array(slug).max(LIMITS.submitters).optional().describe("People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started."),
   workflow: slug.optional().describe("The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started."),

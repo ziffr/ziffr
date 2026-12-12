@@ -237,6 +237,22 @@ export const BRIEF_QUESTIONS: readonly BriefQuestion[] = [
     challenge: "What range is normal for it, and what would a bad month look like? A number with a unit, please: percent, days, minutes, euros.",
   },
   {
+    id: "allowed-range",
+    section: "numbers",
+    question: "For any of these, is there a lowest or highest value it can never go outside of (a share is 0 to 100, a count is never below 0)? Only if they know.",
+    why: "It becomes the Metric's allowed range, so a value outside it waits for a decision. A Total or a worked-out number takes none, and neither does a range its own targets lie outside of.",
+    suggested: ONE(
+      "Net revenue retention is never below 0 percent; gross margin is between 0 and 100 percent. The others have no fixed range.",
+      "Scrap rate and OEE are between 0 and 100 percent; on-time-in-full too. Nothing else.",
+      "Conversion and yield are between 0 and 100 percent; open corrective actions never go below 0.",
+      "Aircraft availability is between 0 and 100 percent; missions per month never go below 0.",
+    ),
+    fields: ["workspaces[].metrics[].allowedMin", "workspaces[].metrics[].allowedMax"],
+    research: "a percentage or share (0 to 100), a count (never below 0), a stated hard limit or capacity",
+    askIf: { question: "ranges", says: "they know a lowest or highest value for one of the numbers" },
+    challenge: "Is that a hard edge the number can never cross, or only what is normal? Only a hard edge goes in; leave it out when unsure.",
+  },
+  {
     id: "calculated",
     section: "numbers",
     question: "Which of these numbers are worked out from others: margins, rates, ratios, totals?",
@@ -415,7 +431,7 @@ export type BriefTopic = {
 export const BRIEF_TOPICS: readonly BriefTopic[] = [
   { id: "business", title: "The business", questions: ["company"], done: "a made-up company, its sector, size and country" },
   { id: "argument", title: "Who looks and what they argue about", questions: ["audience"], done: "who reads the numbers and the decision the meeting ends with" },
-  { id: "numbers", title: "The key numbers", questions: ["keep-awake", "ranges"], done: "the headline Metrics with a unit, a normal range and a bad month" },
+  { id: "numbers", title: "The key numbers", questions: ["keep-awake", "ranges", "allowed-range"], done: "the headline Metrics with a unit, a normal range and a bad month, and an allowed range where they know one" },
   { id: "calculated", title: "Numbers worked out from others", questions: ["calculated"], done: "each margin, rate, ratio or total with its inputs, or a statement that there are none" },
   { id: "reporters", title: "Who reports each number", questions: ["reporters"], done: "who answers for each group of numbers, and the tool they use" },
   { id: "arrival", title: "How each number arrives, and when", questions: ["arrival"], done: "per group of Metrics: channel and schedule" },

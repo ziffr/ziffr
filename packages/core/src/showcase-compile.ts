@@ -360,7 +360,7 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
     if (m.totalOf) pending.push({ id: m.id, parts: m.totalOf, first: pos(0) });
     // The Metric Owner: the file's, else its first Owner or Admin; none means the Workspace's Owner (the Runner's person) keeps it.
     const owner = metricOwner(ws, m);
-    records.push({ kind: "metric", id: m.id, key: m.id, metric: file1, ...(m.otherNames?.length ? { otherNames: m.otherNames } : {}), ...(m.tags?.length ? { tags: m.tags } : {}), ...(owner ? { owner } : {}), ...(m.submitters?.length ? { submitters: m.submitters } : {}) } satisfies MetricRecord);
+    records.push({ kind: "metric", id: m.id, key: m.id, metric: file1, ...(m.otherNames?.length ? { otherNames: m.otherNames } : {}), ...(m.tags?.length ? { tags: m.tags } : {}), ...(owner ? { owner } : {}), ...(m.submitters?.length ? { submitters: m.submitters } : {}), ...(m.allowedMin !== undefined ? { allowedMin: m.allowedMin } : {}), ...(m.allowedMax !== undefined ? { allowedMax: m.allowedMax } : {}) } satisfies MetricRecord);
   });
   // A Total's record follows the Metrics (a Total takes its own targets), and its file is of the later format.
   for (const t of pending) records.push({ kind: "total", metric: t.id, targets: "own", open: false, parts: t.parts.map((metric) => ({ metric, first: t.first })) } satisfies TotalRecord);
