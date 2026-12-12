@@ -77,7 +77,7 @@ If the Usage Key was revoked or mistyped, the run fails with "did not accept the
 
 ## The figures
 
-State, taken at the end of the day: `workspaces`, `workspaces-trial`, `workspaces-free`, `workspaces-paid`, `people`, `people-active-7d`, `workspaces-active-7d`, `metrics`, `metrics-archived`, `dashboards`, `widgets`, `decks`, `workflows`, `feeds`, `packs-installed`.
+State, taken at the end of the day: `workspaces`, `workspaces-trial`, `workspaces-free`, `workspaces-paid`, `people`, `people-active-7d`, `workspaces-active-7d`, `metrics`, `metrics-archived`, `dashboards`, `widgets`, `decks`, `workflows`, `feeds`, `packs-installed`. The API answer (`GET /installation/usage`) also carries `starter_kits_installed` and `starter_kits` (the Starter Kits held by at least three Workspaces) as copies of `packs_installed` and `packs`; both names work and neither is deprecated yet.
 
 Events, added up over the period: `workspaces-created`, `trials-started`, `trials-kept`, `trials-closed`, `sizes-booked`, `workspaces-deleted`, `signups`, `values-web`, `values-email`, `values-slack`, `values-telegram`, `values-api`, `values-feed`, `values-mcp`, `values-derived`, `api-calls`, `feed-calls`, `mcp-calls`, `emails-sent`, `views-dashboards`, `views-decks`, `views-metrics`.
 

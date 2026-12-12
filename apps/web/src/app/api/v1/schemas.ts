@@ -740,7 +740,9 @@ const UsageDayShape = z.object({
   ...Object.fromEntries(USAGE_FIGURES.map((k) => [k, z.number().int().nonnegative().optional().describe(
     USAGE_SPLIT_FIGURES.includes(k as (typeof USAGE_SPLIT_FIGURES)[number]) ? "A figure split by kind or Source; left out, and named in `withheld`, while fewer than 3 Workspaces are behind the totals." : "A count; a figure that counts a state is as of the end of the UTC day, one that counts events is the sum over the day.")])),
   packs: z.array(z.object({ id: z.string(), installs: z.number().int().min(3) })).optional().describe("Marketplace Starter Kits held by at least 3 Workspaces, with how many (the field keeps its name `packs`); an uploaded Starter Kit is never named."),
-  withheld: z.array(z.string()).describe("The names of figures left out because too few Workspaces are behind them, or `packs` (Starter Kits)."),
+  starter_kits: z.array(z.object({ id: z.string(), installs: z.number().int().min(3) })).optional().describe("The same as `packs`, under the public name: present exactly where `packs` is, with the same content. Both stay; neither is deprecated yet."),
+  starter_kits_installed: z.number().int().nonnegative().optional().describe("The same as `packs_installed`, under the public name: present exactly where it is, with the same count."),
+  withheld: z.array(z.string()).describe("The names of figures left out because too few Workspaces are behind them, or `packs` (Starter Kits; `starter_kits` is left out together with it and is not named separately)."),
 });
 
 /** GET /installation/usage answers this: one object per day that has figures, oldest first. */
