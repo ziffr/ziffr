@@ -120,7 +120,8 @@ export function ancestryRule(rows: VersionRow[], repository: string, ask: (commi
       return { go: true, expectLive: live.seq, note: `Live is Version ${live.seq}, applied ${live.source.kind === "git" ? `from ${live.source.repository || "another repository"}` : "by hand"}, not from ${repository}. It will be replaced.` };
     }
     const commit = live.source.commit ?? "";
-    if (!/^[0-9a-f]{7,64}$/i.test(commit)) return { go: false, message: `Live is Version ${live.seq}, but its commit is not one that can be compared. Apply by hand if you mean to replace it.` };
+    // Only a whole hash (40 or 64): a shorter one could also be the name of a tag or branch in the checkout, which would stand in for the live commit.
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(commit)) return { go: false, message: `Live is Version ${live.seq}, but its commit is not one that can be compared. Apply by hand if you mean to replace it.` };
     const answer = await ask(commit);
     const short = commit.slice(0, 7);
     if (answer === "no") return { go: false, message: `The live Showcase is already at a newer commit (${short}). To go back, use showcase rollback.` };

@@ -689,7 +689,9 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
   let github = false;
   try { github = takeFlag(args, "--format") === "github"; } catch { return { out: ["--format takes github."], code: 2 }; }
   if (args.includes("--format")) return { out: ["--format takes github."], code: 2 };
-  const r = await runRemoteInner(args, deps);
+  // In github mode the progress lines go through the same escaping as the result: one can name the live Version's repository, which the server sent.
+  const safe: RemoteDeps = github ? { ...deps, progress: (line) => { for (const l of githubOutput([line], 0)) deps.progress(l); } } : deps;
+  const r = await runRemoteInner(args, safe);
   return github ? { out: githubOutput(r.out, r.code), code: r.code } : r;
 }
 

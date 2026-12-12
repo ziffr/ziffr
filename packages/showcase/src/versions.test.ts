@@ -16,7 +16,7 @@ const BASE = "http://127.0.0.1:9";
 const ghEnv = { GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "orion-studio/showcases", GITHUB_SHA: "A".repeat(7) + "b2c3d4", GITHUB_REF_NAME: "main", GITHUB_SERVER_URL: "https://github.com", GITHUB_RUN_ID: "77", GITHUB_ACTOR: "anna-k" };
 
 const row = (o: Partial<VersionRow> & { seq: number }): Record<string, unknown> => ({
-  digest: "d", state: "superseded", source: { kind: "git", repository: "orion-studio/showcases", commit: "9f3c2ab1", ref: "main", actor: "anna-k" }, restoredFrom: null,
+  digest: "d", state: "superseded", source: { kind: "git", repository: "orion-studio/showcases", commit: "9f3c2ab100000000000000000000000000000000", ref: "main", actor: "anna-k" }, restoredFrom: null,
   provenance: "verified", appliedAt: "2026-03-12T14:02:00Z", format: "ziffr.showcase/1", metaLabel: "Orion fund, second round", pinned: false, bundleKept: true, result: null, ...o,
 });
 
@@ -96,6 +96,24 @@ describe("apply-from-git", () => {
     expect(r.code).toBe(1);
     expect(r.out.join(" ")).toContain("fetch-depth: 0");
   });
+  it("refuses a short live commit, which a tag in the checkout could stand in for", async () => {
+    const s = stand([row({ seq: 14, state: "live", source: { kind: "git", repository: "orion-studio/showcases", commit: "9f3c2ab1", ref: "main" } })]);
+    const r = await go(depsFor(s.fakeFetch, { gitIsAncestor: async () => { throw new Error("not asked"); } }), "apply-from-git", "demo", EXAMPLE);
+    expect(r.code).toBe(1);
+    expect(r.out.join(" ")).toContain("not one that can be compared");
+  });
+  it("sends progress lines through the GitHub escaping with --format github", async () => {
+    const evil = "o/r::%0A\n##[error]x";
+    const s = stand([row({ seq: 4, state: "live", source: { kind: "git", repository: evil, commit: "abcdef1", ref: "main" } })]);
+    const lines: string[] = [];
+    const d = depsFor(s.fakeFetch);
+    await go({ ...d, progress: (l: string) => lines.push(l) }, "apply-from-git", "demo", EXAMPLE, "--format", "github");
+    const text = lines.join("\n");
+    expect(text).toContain("not from");
+    expect(text).not.toContain("::");
+    expect(text).not.toContain("##[");
+    expect(lines.every((l) => !l.includes("\n"))).toBe(true);
+  });
   it("refuses to undo a rollback", async () => {
     const s = stand([row({ seq: 15, state: "live", source: { kind: "rollback" }, restoredFrom: 12 })]);
     const r = await go(depsFor(s.fakeFetch), "apply-from-git", "demo", EXAMPLE);
@@ -107,7 +125,7 @@ describe("apply-from-git", () => {
     const s = stand([live]);
     const r = await go(depsFor(s.fakeFetch, { gitIsAncestor: async (c) => { asked.push(c); return "yes"; } }), "apply-from-git", "demo", EXAMPLE);
     expect(r.code).toBe(0);
-    expect(asked).toEqual(["9f3c2ab1"]);
+    expect(asked).toEqual(["9f3c2ab100000000000000000000000000000000"]);
     const put = s.seen.find((x) => x.method === "PUT")!;
     expect(JSON.parse(put.headers["x-showcase-source"]!)).toMatchObject({ kind: "git", repository: "orion-studio/showcases", ref: "main", actor: "anna-k" });
     expect(put.headers["x-showcase-expect-live"]).toBe("14");
