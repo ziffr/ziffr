@@ -11,7 +11,7 @@ import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { drawMarketplacePacks, offerDashboardPacks } from "@/app/pack-actions";
 import { marketplaceSetUpPath, packSetUpPath, PACKS_PAGE } from "@/app/use-pack/paths";
-import { PackCardPicture } from "@/app/settings/packs/marketplace-card";
+import { PackCardPicture } from "@/app/settings/starter-kits/marketplace-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";

@@ -11,7 +11,7 @@ test("a new Pack in UI text fails", () => {
   assert.equal(sayPack(ui, '<Button label="Use this pack" />'), true);
   assert.equal(sayPack("packages/mcp/src/tools.ts", 'description: "Lists the Packs of the Workspace",'), true);
   assert.equal(sayPack("docs/user-guide/05-x.md", "Open the Packs page."), true);
-  assert.equal(sayPack("docs/user-guide/05-x.md", "<!-- screens: apps/web/src/app/settings/packs/** -->"), false);
+  assert.equal(sayPack("docs/user-guide/05-x.md", "<!-- screens: apps/web/src/app/settings/starter-kits/** -->"), false);
 });
 
 test("allowed places pass: format, package, board pack, code font, code names, comments, tests", () => {

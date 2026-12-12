@@ -18,7 +18,7 @@ describe("Where would you like to start?", () => {
     const h = start();
     for (const words of ["Where would you like to start?", "Create your first figure", "Install a Starter Kit", "Try the example", "Continue setting up", "Ziffr asks you once a day how many cups of coffee you drank, so you see how it works."]) expect(h).toContain(words);
     expect(h).toContain('href="/metrics/new"');
-    expect(h).toContain('href="/settings/packs"');
+    expect(h).toContain('href="/settings/starter-kits"');
     expect(h).toContain('href="/first-steps?step=value"');
     expect(h).not.toContain("ask a colleague");
   });

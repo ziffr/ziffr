@@ -60,7 +60,7 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; window.history.replaceState(null, "", "/settings/packs"); });
+afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; window.history.replaceState(null, "", "/settings/starter-kits"); });
 
 describe("the views each person gets", () => {
   it("opens Find a Starter Kit for an Owner, with Installed counted and what needs a look said", async () => {

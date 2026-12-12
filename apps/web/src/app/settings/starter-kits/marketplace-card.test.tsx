@@ -7,7 +7,7 @@ import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackPreview } from "@ziffr/core/packs";
 
 vi.mock("@/app/pack-actions", () => ({ drawMarketplacePacks: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/settings/packs" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits" }));
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="drawing" />, Preview: () => <div />, PackWidgetPreview: () => <div /> }));
 vi.mock("@/components/pack-numbers", () => ({ PackNumbersView: () => <div>where the numbers come from</div> }));
 vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ back: () => {}, open: () => {} }) }));

@@ -20,7 +20,7 @@ describe("From a Starter Kit", () => {
   it("leads to Packs, as Start from a Starter Kit on an empty page and From a Starter Kit where something new is made", async () => {
     await show(<PackOffers may>{all}</PackOffers>);
     const links = [...host.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/settings/packs", "/settings/packs"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/settings/starter-kits", "/settings/starter-kits"]);
     expect(links.map((a) => a.textContent!.trim().replace(/Ready-made.*/, ""))).toEqual(["Start from a Starter Kit", "From a Starter Kit"]);
   });
 

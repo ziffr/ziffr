@@ -21,7 +21,7 @@ import { readPackUpdate, readUninstall, takeNewVersion, uninstallPack, updatePac
 export async function removePackDraft(id: string) {
   return attempt(async () => {
     await deletePackDraft(await currentActor(), String(id ?? ""));
-    revalidatePath("/settings/packs");
+    revalidatePath("/settings/starter-kits");
   });
 }
 
@@ -34,7 +34,7 @@ export async function downloadPackDraftFile(id: string) {
 export async function uploadPackDraftFile(text: string) {
   return attempt(async () => {
     const done = await uploadPackDraft(await currentActor(), text);
-    if (done.kind === "added") revalidatePath("/settings/packs");
+    if (done.kind === "added") revalidatePath("/settings/starter-kits");
     return done;
   });
 }
@@ -48,7 +48,7 @@ export async function comparePackDraftFile(id: string, text: string) {
 export async function replacePackDraftFile(id: string, text: string, seen: string) {
   return attempt(async () => {
     const done = await replacePackDraftFromUpload(await currentActor(), String(id ?? ""), text, String(seen ?? ""));
-    if (done.kind === "replaced") revalidatePath("/settings/packs");
+    if (done.kind === "replaced") revalidatePath("/settings/starter-kits");
     return done;
   });
 }
@@ -57,7 +57,7 @@ export async function replacePackDraftFile(id: string, text: string, seen: strin
 export async function importDraftFromGithub(address: string) {
   return attempt(async () => {
     const done = await importPackDraftFromGithub(await currentActor(), String(address ?? ""));
-    if (done.kind === "added") revalidatePath("/settings/packs");
+    if (done.kind === "added") revalidatePath("/settings/starter-kits");
     return done;
   });
 }

@@ -8,7 +8,7 @@ import { ROUTE_TIERS } from "./route-tiers";
 // Every file that links a phone-first or phone-ok screen to a Desktop-first route, with the routes it names.
 const SOURCES: [string, string[]][] = [
   ["app/actions/[id]/page.tsx", ["/workflows"]],
-  ["app/dashboards/start-screen.tsx", ["/settings/packs"]],
+  ["app/dashboards/start-screen.tsx", ["/settings/starter-kits"]],
   ["app/first-steps/screens/workspace.tsx", ["/welcome/import"]],
   ["app/metrics/[slug]/analysis-tab.tsx", ["/analyze"]],
   ["app/metrics/[slug]/fill-past.tsx", ["/paste-values"]],
@@ -18,7 +18,7 @@ const SOURCES: [string, string[]][] = [
   ["app/settings/library/recipes-section.tsx", ["/settings/library/playground"]],
   ["app/setup/ways.tsx", ["/paste-values"]],
   ["components/metric-workflow.tsx", ["/workflows"]],
-  ["app/settings/library/page.tsx", ["/settings/packs"]],
+  ["app/settings/library/page.tsx", ["/settings/starter-kits"]],
 ];
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 

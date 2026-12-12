@@ -51,7 +51,7 @@ export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; pu
   return (
     <section aria-label="My Starter Kits">
       <NewDraft lead="Starter Kits you are making. Only you see them.">
-        <Link href="/settings/packs/new" className={buttonVariants({ className: "h-11" })}>Create a Starter Kit</Link>
+        <Link href="/settings/starter-kits/new" className={buttonVariants({ className: "h-11" })}>Create a Starter Kit</Link>
       </NewDraft>
       {!left.length ? <p className="text-sm text-muted-foreground">No Starter Kit Draft yet.</p> : (
         <ul className="stock divide-y divide-[var(--border)] rounded-[var(--radius-card)]">
@@ -71,7 +71,7 @@ function DraftRow({ draft: d, publishing, pending, onCheck, onDelete }: { draft:
   const open = d.published ? "Update" : "Continue";
   // A Hand-over nobody confirmed yet is finished on the draft's Publish step, where publishing is offered.
   const waits = publishing && d.publish?.state === "waiting-for-person";
-  const openLink = (variant: "outline" | "ghost") => <Link href={`/settings/packs/drafts/${d.id}`} aria-label={`${open} ${name}`} className={buttonVariants({ variant, className: "h-11" })}>{open}</Link>;
+  const openLink = (variant: "outline" | "ghost") => <Link href={`/settings/starter-kits/drafts/${d.id}`} aria-label={`${open} ${name}`} className={buttonVariants({ variant, className: "h-11" })}>{open}</Link>;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 text-sm sm:px-5">
       <div className="min-w-0 flex-1 basis-60 space-y-1">

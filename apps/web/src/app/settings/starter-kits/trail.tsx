@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 /** "Workspace > Packs > page": Packs leads back to the list, at `href` where a view of it is meant. */
-export function PacksTrail({ page, href = "/settings/packs" }: { page: string; href?: string }) {
+export function PacksTrail({ page, href = "/settings/starter-kits" }: { page: string; href?: string }) {
   return (
     <Breadcrumb>
       <BreadcrumbList>

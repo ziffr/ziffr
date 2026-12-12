@@ -15,7 +15,7 @@ const STEPS: { step: DraftStep; name: string; at: string }[] = [
 ];
 
 /** Where a step of a draft is. */
-export const stepPath = (id: string, step: DraftStep) => `/settings/packs/drafts/${id}${STEPS[step - 1].at}`;
+export const stepPath = (id: string, step: DraftStep) => `/settings/starter-kits/drafts/${id}${STEPS[step - 1].at}`;
 /** What a step is called. */
 export const stepName = (step: DraftStep) => STEPS[step - 1].name;
 

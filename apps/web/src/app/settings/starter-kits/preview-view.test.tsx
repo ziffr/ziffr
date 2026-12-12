@@ -10,7 +10,7 @@ import { Refused } from "@/lib/action-error";
 
 const toasts = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toasts }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/settings/packs" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits" }));
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="dashboard-drawing" />, Preview: () => <div /> }));
 vi.mock("@/components/pack-numbers", () => ({ PackNumbersView: () => <div>where the numbers come from</div> }));
 import { SlideOverProvider } from "@/components/slide-over-host";

@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("next/navigation", () => ({ unstable_rethrow() {}, useSearchParams: () => new URLSearchParams(), usePathname: () => "/first-steps" }));
 vi.mock("./actions", () => ({ readSet: async () => ({}), readSets: async () => ({}) }));
 vi.mock("@/app/pack-actions", () => ({}));
-import { PackPreviewView } from "@/app/settings/packs/preview-view";
+import { PackPreviewView } from "@/app/settings/starter-kits/preview-view";
 import { packRefOf, packSetUpPath } from "@/app/use-pack/paths";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { bundledPacks, INCLUDED_PACK_ORDER } from "@ziffr/core/included-packs";

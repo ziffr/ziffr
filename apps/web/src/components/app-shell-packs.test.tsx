@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const at = vi.hoisted(() => ({ path: "/settings/packs" }));
+const at = vi.hoisted(() => ({ path: "/settings/starter-kits" }));
 // The Setup Guide's server actions reach the core, which a component test never loads (spec 0052).
 vi.mock("@/app/setup/actions", () => ({ hideSetup: vi.fn(), reopenSetup: vi.fn(), skipStep: vi.fn(), readSetupSteps: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => at.path, useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
@@ -24,7 +24,7 @@ if (!window.matchMedia) window.matchMedia = ((q: string) => ({ matches: false, m
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
 let host: HTMLElement; let root: Root;
-async function show(packs: boolean, path = "/settings/packs") {
+async function show(packs: boolean, path = "/settings/starter-kits") {
   at.path = path;
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   await act(async () => { root.render(<AppShell workspace={workspaceTree("owner", packs)} settings={settingsGroups("owner", packs)} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
@@ -42,7 +42,7 @@ describe("Packs in the sidebar", () => {
     const r = rows(sidebar());
     expect(r.indexOf("Starter Kits")).toBe(r.indexOf("Connectors") + 1);
     expect(r.slice(r.indexOf("Starter Kits") + 1, r.indexOf("Settings") + 1)).toEqual(["Settings"]);
-    expect(sidebar().querySelector('a[href="/settings/packs"]')).not.toBeNull();
+    expect(sidebar().querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
     expect(marked()).toEqual(["Starter Kits"]);
     expect(settingsList()).toBeNull();
   });
@@ -60,6 +60,6 @@ describe("Packs in the sidebar", () => {
   it("stays in the Settings list for everyone else", async () => {
     await show(false);
     expect(rows(sidebar())).not.toContain("Starter Kits");
-    expect(settingsList()!.querySelector('a[href="/settings/packs"]')).not.toBeNull();
+    expect(settingsList()!.querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
   });
 });
