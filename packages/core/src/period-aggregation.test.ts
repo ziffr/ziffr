@@ -37,6 +37,15 @@ describe("isInPeriodAggregation", () => {
   });
 });
 
+describe("planFigure with a summary that is off by a rounding step", () => {
+  it("takes the stand-in path: the mean of the stored figure and the new value, the Raw Records superseded", () => {
+    const summary = { first: 1, last: 5, min: 1, max: 5, count: 2, sum: 6, hi: 6, lo: 0 };
+    // The summary makes the Average 3; the stored figure is one step away, so the live values do not make it.
+    const plan = planFigure("average", { stored: 3.0000000000000004, live: [], summary, value: 5, replacesFilledIn: false });
+    expect(plan).toEqual({ after: figureOf("average", [3.0000000000000004, 5]), supersede: true, baseline: 3.0000000000000004 });
+  });
+});
+
 describe("planFigure", () => {
   it("joins the new value to Raw Records that make the stored figure", () => {
     expect(planFigure("sum", { stored: 3, live: [1, 2], value: 4, replacesFilledIn: false })).toEqual({ after: 7, supersede: false, baseline: null });
