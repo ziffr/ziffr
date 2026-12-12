@@ -182,7 +182,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
   if (!Array.isArray(items) || !items.length || items.length > VALUES_PER_CALL) throw new Refused(`Send 1 to ${VALUES_PER_CALL} values in one call.`);
   // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again.
   const results: ApiItemResult[] = resumedResults(progress, items.length);
-  let untouched = results.every((r) => r.status === "which_period");
+  let untouched = results.every((r) => r.status === "which_period" || (r.status === "refused" && r.code === "raw_allowance"));
   const already = results.length;
   // One after the other: two values for the same period meet the Submission Rule in the order sent.
   for (const [at, { metric: named, ...input }] of items.entries()) {
@@ -194,7 +194,8 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
       if (r.ok) results.push({ metric, status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}) });
       else if (r.reason === "which_period") results.push({ metric, status: "which_period", detail: r.detail });
       else results.push({ metric, status: "refused", code: CODE[r.reason], detail: r.detail, ...(r.note ? { note: r.note } : {}) });
-      if (r.ok || (r.reason !== "which_period" && r.reason !== "wrong_unit")) untouched = false;
+      // A refusal by the allowance wrote nothing and ends when it is raised, so a call with only such answers is not kept under its key.
+      if (r.ok || (r.reason !== "which_period" && r.reason !== "wrong_unit" && r.reason !== "raw_allowance")) untouched = false;
     } catch (e) {
       // Answered in its place and never thrown: a call that failed part way would be sent again whole, and the values
       // already written would be written twice.

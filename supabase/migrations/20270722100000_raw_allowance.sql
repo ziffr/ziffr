@@ -1,7 +1,7 @@
 -- The allowance on Raw Records (spec 0110, ticket 11; GLOSSARY: Raw Record allowance): a safeguard against a runaway Feed, never a product limit
 -- (price stays per Metric). A Workspace may hold this many live Raw Records: its own number if one was set (Installation Admin), else 100000, or
 -- 2000 for each Metric of its plan's Workspace Limit when that is more. A write that would take it over is refused whole (ZF456), nothing is deleted,
--- and raising the number or the plan lifts it. The check is a count that stops at the allowance (partial index); within a tenth of the allowance (at most
+-- and raising the number or the plan lifts it. The check is a count that stops at the allowance (partial index; it reads one entry per live row, so it costs as much as the Workspace holds); within a tenth of the allowance (at most
 -- 1000 rows) of it, writes take the Workspace's advisory lock after the period's and count again, so the last rows are exact. Further out, a burst of
 -- writes that read the count at the same moment may together pass the margin by at most the rows they add (up to ten each). Add-only; it touches
 -- no Raw Record and no figure. Down path (by hand): restore record_value_checked from 20270718000000, drop raw_allowance_of, claim_raw_allowance_notice,
@@ -55,7 +55,8 @@ begin
     v_grow := 1 + (case when jsonb_typeof(p_raw->'baseline') = 'object' then 1 else 0 end) + coalesce(jsonb_array_length(p_raw->'fold'->'parts'), 0)
       - coalesce(jsonb_array_length(p_raw->'fold'->'delete_ids'), 0) - (case when coalesce((p_raw->>'supersede')::boolean, false) then v_live else 0 end);
     if v_grow > 0 then
-      -- Cheap: the count stops at the allowance (partial index raw_records_live_workspace). Far from it nothing is locked; within the margin the
+      -- The count stops at the allowance (partial index raw_records_live_workspace) but reads one index entry per live row of the Workspace (about 90,000 near the default),
+      -- while the period's lock is held: not cheap, kept for being exact (follow-up: a per-Workspace counter). Far from the allowance nothing is locked; within the margin the
       -- Workspace's lock is taken (after the period's, as in the lock order) and the count is made again, so the last rows are never over-spent.
       select count(*) into v_held from (select 1 from raw_records where workspace_id = v_ws and state = 'live' limit v_allow + 1) x;
       if v_held + v_grow > v_allow - least(1000, v_allow / 10) then

@@ -2,7 +2,8 @@
 // a machine-readable answer, the Owners are told once per allowance number, nothing is deleted, and raising it lifts the refusal. Against the real database.
 import { afterAll, describe, expect, it } from "vitest";
 import "./workflow-engine";
-import { submitObservation } from "./api-submissions";
+import { submitObservation, submitObservations } from "./api-submissions";
+import { addCorrectedValue } from "./replace-value";
 import { db } from "./db";
 import { periodStart, shiftPeriod, JANUARY } from "./periods";
 import { installationAdmin, opened, workspace } from "./test/db-fixtures";
@@ -24,7 +25,7 @@ async function setup(allowance: number | null) {
   const put = (i: number, value = i + 1) => submitObservation(actor, m.slug, { value, period: periodAt(i) });
   const live = async () => (await db().from("raw_records").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).eq("state", "live")).count ?? 0;
   const notices = async () => (await db().from("deliveries").select("id, subject").eq("workspace_id", w.id).eq("kind", "notice")).data ?? [];
-  return { w, owner, m, put, live, notices };
+  return { w, owner, ann, actor, m, put, live, notices };
 }
 
 describe("the allowance on Raw Records", () => {
@@ -97,6 +98,22 @@ describe("the allowance on Raw Records", () => {
     // One period takes many values: the fold keeps it to a few rows, so the allowance is never reached by it.
     for (let v = 1; v <= 30; v++) expect((await s.put(0, v)).ok, `value ${v}`).toBe(true);
     expect(await s.live()).toBeLessThanOrEqual(12);
+  });
+
+  it("answers a Correction into an empty period in plain words and tells the Owners once", async () => {
+    const s = await setup(12);
+    for (let i = 0; i < 12; i++) expect((await s.put(i)).ok).toBe(true);
+    await expect(addCorrectedValue({ workspaceId: s.w.id, metricId: s.m.id, period: periodAt(12) }, 5, s.owner, true)).rejects.toThrow(RAW_ALLOWANCE_WORDS);
+    expect(await s.live()).toBe(12);
+    expect(await s.notices()).toHaveLength(1);
+  });
+
+  it("does not keep a call with only allowance refusals as settled: the batch says untouched", async () => {
+    const s = await setup(12);
+    for (let i = 0; i < 12; i++) expect((await s.put(i)).ok).toBe(true);
+    const r = await submitObservations(s.actor, [{ metric: s.m.slug, value: 1, period: periodAt(12) }, { metric: s.m.slug, value: 2, period: periodAt(13) }]);
+    expect(r.results.every((x) => x.status === "refused" && x.code === "raw_allowance")).toBe(true);
+    expect(r.untouched).toBe(true);
   });
 
   it("measures a sealed Raw Record (the number the spec records)", async () => {
