@@ -5,6 +5,7 @@
 // keeps its figures to the last digit; Average is the exact sum over the exact count; Min and Max compare.
 import { addUp } from "./adding-up";
 import { exactTotal } from "./exact";
+import type { Summary } from "./raw-fold";
 
 /** How a period's figure is made from the values that arrived for it (the Metric's In-period Aggregation). */
 export type InPeriodAggregation = "last" | "first" | "sum" | "average" | "min" | "max";
@@ -28,8 +29,21 @@ export function figureOf(kind: InPeriodAggregation, values: readonly number[]): 
   }
 }
 
+/** The figure of a summary of folded values (raw-fold.ts) and the values that came after it, oldest first; with no summary, the figure of the values. Sum goes on from the summary's sum step by step, so a folded period has the figure an unfolded one has, to the last digit. */
+export function figureOfWithSummary(kind: InPeriodAggregation, summary: Summary | null, values: readonly number[]): number | null {
+  if (!summary) return figureOf(kind, values);
+  switch (kind) {
+    case "last": return values.length ? values[values.length - 1] : summary.last;
+    case "first": return summary.first;
+    case "sum": return values.reduce(addUp, summary.sum);
+    case "average": return exactTotal([summary.hi, summary.lo, ...values], summary.count + values.length);
+    case "min": return values.reduce((a, b) => (b < a ? b : a), summary.min);
+    case "max": return values.reduce((a, b) => (b > a ? b : a), summary.max);
+  }
+}
+
 /** What the core knows of a period when a value arrives. `live` is the opened live Raw Records, oldest first, or null when one did not open. */
-export type PeriodSight = { stored: number | null; live: readonly number[] | null; value: number; replacesFilledIn: boolean };
+export type PeriodSight = { stored: number | null; live: readonly number[] | null; value: number; replacesFilledIn: boolean; /** What an earlier fold left of the period's older values, if it did (raw-fold.ts). */ summary?: Summary | null };
 
 /** What to write: the new figure, whether the live Raw Records are superseded first, and the one figure that stands in for them when they are. */
 export type FigurePlan = { after: number; supersede: boolean; baseline: number | null };
@@ -41,8 +55,9 @@ export type FigurePlan = { after: number; supersede: boolean; baseline: number |
  * submitter replaces is replaced whole, whatever the aggregation.
  */
 export function planFigure(kind: InPeriodAggregation, s: PeriodSight): FigurePlan {
-  if (s.replacesFilledIn) return { after: s.value, supersede: s.live === null || s.live.length > 0, baseline: null };
-  if (s.live !== null && figureOf(kind, s.live) === s.stored) return { after: figureOf(kind, [...s.live, s.value]) as number, supersede: false, baseline: null };
+  const summary = s.summary ?? null;
+  if (s.replacesFilledIn) return { after: s.value, supersede: s.live === null || s.live.length > 0 || Boolean(summary), baseline: null };
+  if (s.live !== null && figureOfWithSummary(kind, summary, s.live) === s.stored) return { after: figureOfWithSummary(kind, summary, [...s.live, s.value]) as number, supersede: false, baseline: null };
   const values = s.stored === null ? [s.value] : [s.stored, s.value];
-  return { after: figureOf(kind, values) as number, supersede: s.live === null || s.live.length > 0, baseline: s.stored };
+  return { after: figureOf(kind, values) as number, supersede: s.live === null || s.live.length > 0 || Boolean(summary), baseline: s.stored };
 }

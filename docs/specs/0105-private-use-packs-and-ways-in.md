@@ -75,7 +75,7 @@ Order from the owner: build the first two, then the rest. **Basics fit the Free 
 | 2 | **Project budget: wedding** | Venue, Catering, Attire, Photo and video, Music, Flowers, Rings, Other (rule "add up", yearly, Target each, lower is better); Total spent (Derived, sum of the eight); Guests confirmed. 10 in all. Renamed for a renovation, a trip or a move. | Draft exists (PR #2499). |
 | 3 | **Home energy** (the name has no vendor in it, decision 15) | PV production (kWh a day), Grid import, Grid export, House consumption, Battery level, EV charging (6); Self-consumption share, Autarky share, Money saved (3 Derived); a price per kWh (1) = 10. | New. Needs the Home Assistant guide first. |
 | 4 | **Spending, month by month** | Monthly categories (sum, Targets, lower is better), unusual-value check, a bank export through a sheet, never a bank login. | New. Small. |
-| 5 | **Subscriptions** | Monthly total, number, yearly cost (Derived), saved by cancelling; a monthly Prompt. | Recommended **not** as a Pack of its own: Ziffr keeps numbers, not a list of items. Fold its four Metrics into Spending as an optional part. Open, not blocking (Q2): the owner has not answered; recommendation yes. It only affects the Spending kit. |
+| 5 | **Subscriptions** | Monthly total, number, yearly cost (Derived), saved by cancelling; a monthly Prompt. | Recommended **not** as a Pack of its own: Ziffr keeps numbers, not a list of items. Fold its four Metrics into Spending as an optional part. Decided (Q2, 2026-12-12): yes, Subscriptions go inside the Spending starter kit. |
 
 One reusable budget Pack or several named ones: **one Pack, one rename note** (the draft's choice). The Marketplace page may offer it under three names later; one file, one version history.
 
@@ -148,7 +148,7 @@ Estimates are agent time (calendar time for one agent, from measured throughput)
 | 3 | **Publish Packs 1 and 2** from My Packs. | Tickets 1 and 2, notice live (owner) | 30 minutes, owner-run (second factor) |
 | 4 | **Home Assistant guide and Home energy Pack:** the REST command, the daily automation, history if possible, the Pack of 10. | Ticket 1 | 3 to 5 hours, plus the owner's try-out |
 | 5 | **Apple Health Shortcut guide** (a Shortcut file or its steps, a daily automation, aggregates only). | Ticket 1 | 2 to 3 hours, plus a real iPhone |
-| 6 | **Spending, month by month Pack** and its sheet route; subscriptions folded in unless Q2 is answered no. | Ticket 1, owner's answer to Q2 (open, not blocking the other tickets) | 2 to 3 hours |
+| 6 | **Spending, month by month Pack** and its sheet route; subscriptions folded in (Q2 decided yes). | Ticket 1 | 2 to 3 hours |
 | 7 | **Version 0.2.0 of Packs 1 and 2** with Other Names. | #2507, ticket 3 | 1 hour |
 | 8 | **Version 0.3.0** with an allowed range and weekly averages. | #2512, #2511, ticket 3 | 1 to 2 hours |
 | 9 | **n8n templates for Oura and Withings** after checking each API for individuals. | Spec 0043 pattern, ticket 5 | 3 to 4 hours each, plus the owner's n8n try-out |
@@ -164,7 +164,7 @@ Question numbers are those of the decision sheet. Answered by the owner on 2026-
 | Q | Question | Answer |
 | --- | --- | --- |
 | 1 | One budget starter kit with a rename note, or three named files? | **Yes, one kit.** Decision 11. Owner answered. |
-| 2 | Fold subscriptions into Spending, or drop them? | **Open, not blocking.** Only the Spending kit (ticket 6) waits. Recommendation: yes, fold in; it can be split out later. |
+| 2 | Fold subscriptions into Spending, or drop them? | **Yes.** Subscriptions go inside the Spending starter kit (decided 2026-12-12); it can be split out later. |
 | 3 | "Not for medical use" in the first line of the check-in page? | **Yes.** Decision 13. Owner answered. |
 | 4 | An agent drafts the privacy line for the owner to edit? | **Yes.** Decision 14. Owner answered. |
 | 5 | "For Home Assistant" in the Home energy kit's name or only its text? | **Text only.** Decision 15. Owner answered (recommendation accepted). |

@@ -110,6 +110,8 @@ export type AfterDate = {
   /** What the values after the date averaged. */
   actual: number;
   gap: number;
+  /** The degrees of freedom of the gap's range (Student's t curve): what the sureness cut points of the gap are read on (takeaways/detectability.ts). */
+  df: number;
   half: number;
   /** How far the gap must be from 0 before the Takeaway says something changed: the half-width of its 95 % range (`CLAIM`). */
   bar: number;
@@ -344,7 +346,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, df, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
@@ -422,7 +424,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
   // Spec 0109: found where the bar is cleared; else "nothing stands out" only where a clear step (3 times the usual misses) would have shown. Where the pattern cannot be told
   // from a change, the misses carry over or the values lie on an exact line, the reading cannot be trusted, so it is never "nothing".
-  const judged = gapJudgement({ claims, gap: result.gap, bar: result.bar, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
+  const judged = gapJudgement({ claims, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
   return {
     sentence,
     clear: claims,
