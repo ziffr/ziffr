@@ -93,5 +93,8 @@ function bandOf(own: number, s: Pick<Shown, "middle" | "q1" | "q3">, polarity: "
 /** The reduced results of every live view given to this person's Workspace as a company, newest first; "Not available" ones stay in the list. */
 export async function myAnonymousStandings(actor: Actor): Promise<AnonymousStanding[]> {
   const ids = await viewIdsForCompany(actor);
-  return Promise.all(ids.map((id) => readAnonymousStanding(actor, id)));
+  // A view this person may not load (they cannot see the company's Metric, or it is not theirs) is left out before anything is shown: a card, even
+  // one saying "Not available", would tell them the fund published to their Workspace. "Not available" stays for the later refusals (grant, changed set).
+  const mine = (await Promise.all(ids.map(async (id) => ((await loadView(actor, id)) === null ? null : id)))).filter((id): id is string => id !== null);
+  return Promise.all(mine.map((id) => readAnonymousStanding(actor, id)));
 }

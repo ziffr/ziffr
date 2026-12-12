@@ -460,6 +460,10 @@ To give a Contact a login later, invite them by email and pick them under **who 
 
 In the demo, adding a Contact says "The demo can't be changed."
 
+## Anonymous views
+
+Only an Owner of a fund on the Portfolio plan sees **Anonymous views** here, or any Owner while a published view still exists so it can be withdrawn. It publishes to one company where it stands among peers, without naming anyone; see [Offered Metrics](21-offered-metrics.md#where-a-company-stands-without-naming-anyone).
+
 ## Connectors
 
 [Workspace → Connectors](app:/connectors) shows how Ziffr reaches people and how numbers come in and go out. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. It has three tabs, **Apps**, **Coming in** and **Going out**: each is one list of rows, and a row opens its own page. A Guest has no **Coming in**. Old addresses lead to the new places. On a phone only **Who gets what** says it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)).
