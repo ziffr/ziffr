@@ -10,7 +10,7 @@ import { db } from "./db";
 import { expectLiveRefusal, linkedRefusal, type ApplyAsk } from "./showcase-apply-guard";
 import { checkBundleBytes, type BundleCheck } from "./showcase-api";
 import { planShowcaseBuild } from "./showcase-runner";
-import { ShowcaseSlowDown, assertDigestMatches, claimedDigestOf, heldShowcase, liveVersionSeq, quotaRefusal } from "./showcase-upload";
+import { assertDigestMatches, claimedDigestOf, heldShowcase, liveVersionSeq, quotaRefusal, refusal } from "./showcase-upload";
 import { storedFile } from "./showcase-job";
 import { getShowcaseVersion } from "./showcase-versions";
 import type { ShowcaseServiceActor } from "./showcase-service";
@@ -26,14 +26,11 @@ export type ShowcaseDryRunResult =
 /** The file a dry run looks at: the one sent with the request, or (when none is sent) the one already stored for the Showcase. */
 export type DryRunFile = { bytes: Uint8Array; contentType: string | undefined; claimedDigest?: string | null };
 
-/** A dry run that sends a file costs a compile, so it counts as an upload against the Partner's uploads per hour (no budget of its
- * own): the same log row an upload leaves. Not atomic with the count (a soft cap, unlike the upload's locked one), which is enough here
- * because a dry run stores nothing. A dry run of the stored file is already bounded by the read limit of the route. */
+/** A dry run that sends a file costs a compile, so it takes one of the Partner's uploads per hour (no budget of its own): counted and
+ * logged in one locked step by the database. Fails closed: any error that is not the quota's own is a refusal too. */
 async function spendDryRun(partner: { id: string; max_uploads_per_hour: number }): Promise<void> {
-  const since = new Date(Date.now() - 3_600_000).toISOString();
-  const { count } = await db().from("showcase_upload_log").select("partner_id", { count: "exact", head: true }).eq("partner_id", partner.id).gt("at", since);
-  if ((count ?? 0) >= partner.max_uploads_per_hour) throw new ShowcaseSlowDown("Your Partner has uploaded or tried too many files this hour. Try again later.");
-  await db().from("showcase_upload_log").insert({ partner_id: partner.id });
+  const { error } = await db().rpc("showcase_dry_run_spend", { p_partner: partner.id, p_uploads_per_hour: partner.max_uploads_per_hour });
+  if (error) throw refusal(error) ?? new Error("The dry run could not be counted.");
 }
 
 /** Tells what an apply of the file would do to this Showcase now. Changes nothing anywhere. */

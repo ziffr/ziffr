@@ -78,7 +78,7 @@ async function installationWorkspaceCap(): Promise<number> {
 }
 
 /** The sentence for a database refusal of the upload or the queue; never the database's own words. */
-function refusal(error: { message?: string } | null, workspaces?: number, h?: Held, cap?: number): Error | null {
+export function refusal(error: { message?: string } | null, workspaces?: number, h?: Held, cap?: number): Error | null {
   if (!error) return null;
   const m = String(error.message ?? "");
   if (m.includes("showcase_job_active")) return new ShowcaseConflict("A job of this Showcase is still running or waiting. Wait for it to finish, or cancel it, and try again.");

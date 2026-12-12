@@ -101,6 +101,9 @@ describe("the cost of a dry run", () => {
     await dryRunShowcase(A(), NAME, { bytes: json(file("Two")), contentType: "application/json" });
     await expect(dryRunShowcase(A(), NAME, { bytes: json(file("Two")), contentType: "application/json" })).rejects.toThrow(/too many files/);
     await dryRunShowcase(A(), NAME, null);
+    // Fail closed: with no uploads allowed at all the first dry run of a file is refused, never let through.
+    await db().from("showcase_partners").update({ max_uploads_per_hour: 0 }).eq("id", fx.A.id);
+    await expect(dryRunShowcase(A(), NAME, { bytes: json(file("Two")), contentType: "application/json" })).rejects.toThrow(/too many files/);
     await db().from("showcase_partners").update({ max_uploads_per_hour: 1000 }).eq("id", fx.A.id);
   });
 });
