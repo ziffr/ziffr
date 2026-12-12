@@ -58,6 +58,26 @@ Money numbers are sensitive. Ziffr keeps only the amounts you send, never a bank
 
 **Tip:** digits only, no currency word. Say "flowers 450" into the microphone on your phone keyboard; the voice-message button does not work.
 
+## 4. Marketplace page: Spending, month by month (with Subscriptions)
+
+**Title:** Spending, month by month
+
+**Short line (under 140 characters):** What you spend each month in five categories, and what your subscriptions cost. Private to you.
+
+**Text:**
+
+Send each cost when you pay it, for example "food 45", and Ziffr adds it to its category for the month. Spent this month adds the categories up. A dashboard shows the month, each category against the amount you planned, and your subscriptions.
+
+Once a month Ziffr asks what your subscriptions cost: the total per month and how many you pay for. It works out what that is over a year, and adds up what you saved by cancelling. Not using subscriptions? Leave those four Metrics out: the rest works on its own.
+
+Money numbers are sensitive. Ziffr keeps only the amounts you send, never a bank login and never an account number. If you start from a bank export, add up each category in your own sheet and send only the totals. Only you see your numbers, unless you share the dashboard with your partner; make them a Submitter if they should add costs too. Read what we keep and who can see it in the privacy notice (link).
+
+**What you need:** your planned amount for each category, and a chat app, an email address or the web form. Room for 10 Metrics: the Free plan holds 10, so this Starter Kit fills it (6 without the subscriptions). Together with another Starter Kit you need the Small plan.
+
+**Tip:** digits only, no currency word. Say "food 45" into the microphone on your phone keyboard; the voice-message button does not work.
+
+**Good to know:** the biggest category is not worked out for you: Ziffr's formulas have no "largest of" yet, so read it from the dashboard bars.
+
 ## Open points for the owner
 
 - "starter kit" is the public word here. The Pack files and the app still say "Pack" (#2516, call a Pack a starter everywhere), so the app and these texts will disagree until that lands.
