@@ -176,6 +176,8 @@ Only for an Installation that sends through Amazon SES; with any other mail serv
 
 A **permanent bounce** or a **complaint** (someone reported the mail as spam) blocks the address for all mail Ziffr sends, in every Workspace: a Mail Block. Temporary bounces block nothing. A bounce blocks exactly the address that bounced; a complaint blocks the mailbox, however it is spelled. Ziffr keeps only a one-way fingerprint.
 
+A Workspace is told of a block only where its own mail caused it, so nobody can test other people's addresses. For that Ziffr needs the id Amazon SES gives each mail, which its SMTP server answers with; through another SMTP relay the block holds, but no Workspace is told of it.
+
 **Sign-in is not blocked.** A sign-in link or code, a sign-up or recovery mail, the mail about a changed address and the code that confirms deleting an account are mails a person asks for, and they still go to a blocked address. So nobody is locked out, and the sign-in screen says nothing about an address. Where Supabase Auth sends sign-in mail itself (no Send Email Hook), Ziffr's blocks do not touch it.
 
 ### Set up

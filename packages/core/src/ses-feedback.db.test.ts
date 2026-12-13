@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sendAuthEmail } from "./auth-email";
 import { db } from "./db";
-import { MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, sendDelivery, sendMail, type OutgoingMail } from "./mail";
+import { MAIL_FAILED, MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, mailBlockMarks, sendDelivery, sendMail, type OutgoingMail } from "./mail";
 import { handleSesCall, liftMailBlock, peopleMailDoesNotReach } from "./ses-feedback";
 import { sesTopic, snsSignedText, type SnsMessage } from "./sns-message";
 import { AAL2, installationAdmin, workspace } from "./test/db-fixtures";
@@ -24,7 +24,7 @@ const cleanups: (() => Promise<unknown>)[] = [];
 const env = { ...process.env };
 
 beforeAll(() => {
-  Object.assign(process.env, { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "z@example.test", ZIFFR_SITE_URL: "https://app.example.test" });
+  Object.assign(process.env, { ZIFFR_SES_SNS_TOPIC_ARN: topic.arn, ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "z@example.test", ZIFFR_SITE_URL: "https://app.example.test" });
   dir = mkdtempSync(join(tmpdir(), "sns-"));
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=sns.amazonaws.com", "-keyout", join(dir, "k.pem"), "-out", join(dir, "c.pem")], { stdio: "ignore" });
   key = readFileSync(join(dir, "k.pem"), "utf8");
@@ -42,8 +42,8 @@ function call(fields: Partial<SnsMessage>): string {
   const m = { Type: "Notification", MessageId: randomUUID(), TopicArn: topic.arn, Message: "{}", Timestamp: new Date().toISOString(), SignatureVersion: "2", SigningCertURL: `https://${topic.host}/SimpleNotificationService-abc.pem`, Signature: "", ...fields } as SnsMessage;
   return JSON.stringify({ ...m, Signature: createSign("RSA-SHA256").update(snsSignedText(m), "utf8").sign(key, "base64") });
 }
-const bounce = (address: string, bounceType = "Permanent") => call({ Message: JSON.stringify({ notificationType: "Bounce", bounce: { bounceType, bouncedRecipients: [{ emailAddress: address }] } }) });
-const complaint = (address: string) => call({ Message: JSON.stringify({ eventType: "Complaint", complaint: { complainedRecipients: [{ emailAddress: address }] } }) });
+const bounce = (address: string, bounceType = "Permanent", sentId?: string) => call({ Message: JSON.stringify({ notificationType: "Bounce", ...(sentId ? { mail: { messageId: sentId } } : {}), bounce: { bounceType, bouncedRecipients: [{ emailAddress: address }] } }) });
+const complaint = (address: string, sentId?: string) => call({ Message: JSON.stringify({ eventType: "Complaint", ...(sentId ? { mail: { messageId: sentId } } : {}), complaint: { complainedRecipients: [{ emailAddress: address }] } }) });
 const address = () => `${randomUUID().slice(0, 8)}@blocks.test`;
 
 const sent: string[] = [];
@@ -105,39 +105,51 @@ describe("a blocked address", () => {
     await handleSesCall(complaint(who), topic, { fetcher });
     sent.length = 0;
     await expect(sendMail(mail(who), null, transport)).rejects.toBeInstanceOf(MailBlocked);
-    await expect(sendMail(mail(who), null, transport)).rejects.toThrow(MAIL_NOT_ARRIVING);
+    await expect(sendMail(mail(who), null, transport)).rejects.toThrow(MAIL_FAILED);
     expect(sent).toEqual([]);
     await sendAuthEmail({ user: { email: who }, email_data: { email_action_type: "magiclink", token_hash: "a".repeat(32), redirect_to: "https://app.example.test/auth/callback" } }, transport);
     expect(sent).toEqual([who]);
   });
 
-  it("ends a queued Delivery at once, with words that give no reason", async () => {
+  it("ends a queued Delivery at once, naming the block only when this Workspace's mail caused it", async () => {
     const w = await workspace("Queued");
     cleanups.push(w.cleanup);
     const who = address();
     const person = await w.person("member", { email: who });
+    const queued = async () => (await db().from("deliveries").insert({ connector: "email", recipient_id: person, sender_id: null, kind: "notice", workspace_id: w.id, subject: "s", body: "t", mail_state: "queued" }).select("id").single().throwOnError()).data!.id as number;
+    const outcome = async (id: number) => (await db().from("deliveries").select("mail_state, last_error").eq("id", id).single().throwOnError()).data;
+    // Blocked by a mail that was not this Workspace's: an ordinary failure.
     await handleSesCall(complaint(who), topic, { fetcher });
-    const { data } = await db().from("deliveries").insert({ connector: "email", recipient_id: person, sender_id: null, kind: "notice", workspace_id: w.id, subject: "s", body: "t", mail_state: "queued" }).select("*").single().throwOnError();
     sent.length = 0;
-    await sendDelivery(data.id, transport);
-    const after = (await db().from("deliveries").select("mail_state, last_error").eq("id", data.id).single().throwOnError()).data!;
+    const first = await queued();
+    await sendDelivery(first, transport);
+    expect(await outcome(first)).toEqual({ mail_state: "failed", last_error: MAIL_FAILED });
+    await db().from("mail_block_sources").insert({ address_hash: mailBlockMarks(who).complaint, workspace_id: w.id }).throwOnError();
+    const second = await queued();
+    await sendDelivery(second, transport);
+    expect(await outcome(second)).toEqual({ mail_state: "failed", last_error: MAIL_NOT_ARRIVING });
     expect(sent).toEqual([]);
-    expect(after).toEqual({ mail_state: "failed", last_error: MAIL_NOT_ARRIVING });
   });
 
-  it("is shown to Owners and Admins of the person's own Workspace only, and lifted by an Installation Admin only", async () => {
+  it("is shown only to the Workspace whose mail caused it, and lifted by an Installation Admin only", async () => {
     const [mine, theirs] = [await workspace("Blocks"), await workspace("Other")];
     cleanups.push(mine.cleanup, theirs.cleanup);
     const who = address();
     const boss = await mine.person("owner");
     const reached = await mine.person("member", { email: who });
     const outsider = await mine.contact({ email: who });
+    // The other Workspace types the same address in as a Contact, to probe it.
     const other = await theirs.person("owner");
-    await handleSesCall(bounce(who), topic, { fetcher });
+    const probe = await theirs.contact({ email: who });
+    const sentId = `0100${randomUUID()}-000000`;
+    await sendMail(mail(who), mine.id, async () => ({ messageId: "m", providerId: sentId }));
+    await handleSesCall(bounce(who, "Permanent", sentId), topic, { fetcher });
     const owner = { personId: boss, workspaceId: mine.id, role: "owner" as const };
+    const otherOwner = { personId: other, workspaceId: theirs.id, role: "owner" as const };
     expect((await peopleMailDoesNotReach(owner)).sort()).toEqual([reached, outsider].sort());
     expect(await peopleMailDoesNotReach({ ...owner, role: "member" })).toEqual([]);
-    expect(await peopleMailDoesNotReach({ personId: other, workspaceId: theirs.id, role: "owner" })).toEqual([]);
+    expect(probe).toBeTruthy();
+    expect(await peopleMailDoesNotReach(otherOwner)).toEqual([]);
     await expect(liftMailBlock({ personId: boss, assurance: AAL2 }, who)).rejects.toThrow();
     expect(await mailBlocked(who)).toBe(true);
     const admin = await installationAdmin();
