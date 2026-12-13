@@ -5,8 +5,6 @@ import { db } from "./db";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { unseenOnObjects } from "./reveal-consent";
 import { trimObject } from "./take-off";
-import { descriptionAfterDeletion } from "./deck-edits";
-import { ensureBaseline } from "./versions";
 import { recordVersion, type VersionType } from "./versions";
 import { audit } from "./audit-log";
 import { LAST_OWNER_MESSAGE } from "./last-owner-message";
