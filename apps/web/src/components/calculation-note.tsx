@@ -23,7 +23,7 @@ export function CalculationWords({ note, derived, formula }: Shown) {
   );
 }
 
-/** "How it is calculated", closed until opened; nothing where there is neither a note nor a formula. */
+/** "How it is defined", closed until opened; nothing where there is neither a note nor a formula. */
 export function CalculationDisclosure({ className, ...shown }: Shown & { className?: string }) {
   if (!shown.note && !shown.derived) return null;
   return (
