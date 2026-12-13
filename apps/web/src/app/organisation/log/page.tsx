@@ -58,9 +58,9 @@ export default async function OrganisationLogPage({ searchParams }: { searchPara
       </ul>
       {last > 1 && (
         <nav className="flex items-center justify-between text-sm" aria-label="Pages">
-          {log.page > 1 ? <Link href={href(log.page - 1)} className="inline-flex min-h-11 items-center">Previous</Link> : <span />}
+          {log.page > 1 ? <Link href={href(log.page - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center">Previous</Link> : <span />}
           <span>Page {log.page} of {last}</span>
-          {log.page < last ? <Link href={href(log.page + 1)} className="inline-flex min-h-11 items-center">Next</Link> : <span />}
+          {log.page < last ? <Link href={href(log.page + 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center">Next</Link> : <span />}
         </nav>
       )}
     </ListPage>
