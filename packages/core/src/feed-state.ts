@@ -42,6 +42,17 @@ export async function liveSetFingerprint(workspaceId: string, metricId: number, 
   return ((data ?? [])[0]?.set_fingerprint as string | null | undefined) ?? null;
 }
 
+/** The fingerprint of the last set the Feed sent for the period, live or not (a Correction or a person's value may have taken its rows away), null when its last word was an empty period or it sent none. A resend of it is answered unchanged. */
+export async function lastSetFingerprint(metricId: number, period: string, feedId: string): Promise<string | null> {
+  const { data } = await db().from("feed_set_marks").select("fingerprint").eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  return (data?.fingerprint as string | undefined) ?? null;
+}
+
+/** Forgets the last set of a Feed for a period (the Feed said the period is empty and there is no live set to remove). */
+export async function forgetLastSet(metricId: number, period: string, feedId: string): Promise<void> {
+  await db().from("feed_set_marks").delete().eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period);
+}
+
 /** A set to write: its summary and fingerprint, or null to remove the Feed's set (the Feed said the period is empty). */
 export type SetWrite = { fingerprint: string; summary: Summary } | null;
 

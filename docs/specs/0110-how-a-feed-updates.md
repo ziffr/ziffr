@@ -264,3 +264,11 @@ Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** 
 - Taking away the only thing in a period (an empty flag from the Feed with no other value or set left) is refused with `would_be_empty`: a period always keeps a figure. Owner may overrule.
 - The pre-recording checks (Unusual Value, a Lock's proposed Correction) see the set's own figure, and 0 on removal.
 - A State call may carry up to 20,000 items; an Events call keeps 500.
+
+### A resend after a roll-up, a Correction or a person's value (fix round 1 of ticket 7)
+
+- **A period that holds a live Feed set is never rolled up, folded or consolidated** (the nightly job, the Lock's roll-up, the rolling fold and Consolidate all leave it; Consolidate says why in plain words). A set is already one summary; folding it would take it for the period's old summary and count it twice when the Feed sent it again. The Lock still removes the Raw Records that are no longer live.
+- **The Feed's last set is remembered apart from its rows** (`feed_set_marks`: Feed, Metric, period, keyed fingerprint). A resend of that same set is answered `unchanged` and writes nothing, even when the set's rows are gone because of a Correction, because a person's value on the mismatch path superseded every live row, or because the Lock cleaned up. So a person's corrected figure is never inflated by a routine resend (set [5], corrected to 9, resend [5]: the figure stays 9). A set that really changed is written as the new set: the figure is every live block plus the new set (9 and [6] make 15). An empty answer from the Feed forgets the mark. Undo of a Correction brings the set's rows back, and the mark still matches them.
+- A set that meets a Lock after the Feed's own check is answered `locked`: no proposal, no notification, nothing written.
+- A State set holds numbers only: a breakdown is refused (`breakdown_not_allowed`) with the earlier set staying, instead of being dropped silently.
+- `would_be_empty` stays; its words say only that the set is empty and the period would be left without a figure, not whether another person has a value there.

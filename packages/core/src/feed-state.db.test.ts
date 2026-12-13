@@ -11,7 +11,16 @@ import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { opened, workspace } from "./test/db-fixtures";
 import { FEED_FIXTURES, FEED_MODE_FIXTURES, SHUFFLE_ORIGINAL } from "./test/feed-fixtures";
 import { aggregate } from "./test/period-figure-harness";
+import { rollUpAtLock, rollUpJob } from "./raw-roll-up";
+import { readForReplacing, replaceValue } from "./replace-value";
+import { submitObservation } from "./api-submissions";
+import { consolidationPreview } from "./consolidate-period";
 
+const lie = vi.hoisted(() => ({ on: false }));
+vi.mock("./submissions", async (orig) => {
+  const real = await orig<typeof import("./submissions")>();
+  return { ...real, isLocked: async (metricId: number, period: string) => (lie.on ? false : real.isLocked(metricId, period)) };
+});
 const cleanups: (() => Promise<void>)[] = [];
 afterAll(async () => { for (const c of cleanups.splice(0)) await c(); });
 const period = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", -2);
@@ -153,6 +162,87 @@ describe("a State Feed's set replaces its earlier set", () => {
     }
     expect(effects.notifyCorrection).not.toHaveBeenCalled();
     expect(await figure(w, m.id)).toBe(3);
+    const { data: actions } = await db().from("actions").select("id").eq("workspace_id", w.id).eq("metric_id", m.id);
+    expect(actions ?? []).toEqual([]);
+  });
+});
+
+/** A Feed's State set beside a person's value (3), on a Sum Metric the person may submit to. */
+async function withPerson(over: Record<string, unknown> = {}) {
+  const f = await feedOn("state", { in_period_aggregation: "sum", submission_rule: "overwrite", ...over });
+  const ann = await f.w.person("member");
+  await f.w.token(f.m.id, ann); await f.w.share(f.m.id, ann);
+  const person = (value: number) => submitObservation(f.w.actor(ann, "member"), f.m.slug, { value, period });
+  return { ...f, person };
+}
+
+describe("a routine resend never counts a set twice (spec 0110, a resend after a Correction)", () => {
+  it("Lock, unlock, resend: the set is not rolled up and the resend is unchanged", async () => {
+    const { w, m, feed, person } = await withPerson();
+    await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    expect((await person(3)).ok).toBe(true);
+    expect(await figure(w, m.id)).toBe(6);
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
+    await rollUpAtLock(m.id, period);
+    expect((await raw(m.id)).filter((r) => r.feed_id === feed.feedId).length).toBe(8);
+    await db().from("period_states").delete().eq("metric_id", m.id).eq("period_start", period);
+    const r = await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    expect(r[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(6);
+  });
+
+  it("the nightly roll-up leaves a period that holds a set, and a consolidation of it is refused", async () => {
+    const { w, m, feed, person } = await withPerson({ raw_roll_up_days: 1 });
+    await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    await person(3);
+    await rollUpJob(new Date());
+    expect((await raw(m.id)).filter((r) => r.feed_id === feed.feedId).length).toBe(8);
+    expect((await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet()))[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(6);
+    const pre = await consolidationPreview(w.actor((await base()).owner), m.id, period);
+    expect(pre.ok).toBe(false);
+  });
+
+  it("Correction, then the same resend: the figure stays the corrected one; a changed set is added to it", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+    const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+    const place = { workspaceId: w.id, metricId: m.id, period };
+    await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+    expect(await figure(w, m.id)).toBe(9);
+    expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(9);
+    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(15);
+  });
+
+  it("a person's value on the mismatch path supersedes the rows; the same resend is still unchanged", async () => {
+    const { w, m, feed, person } = await withPerson();
+    await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    // The stored figure no longer matches what the live rows make (as after an edit outside), so the next value supersedes them all.
+    const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).limit(1);
+    const row = (await opened("observations", w.id, (await db().from("observations").select("id, value, value_sealed").eq("id", data![0].id)).data))[0];
+    expect(row).toBeTruthy();
+    await db().from("observations").update({ value: 100, value_sealed: null }).eq("id", data![0].id);
+    expect((await person(4)).ok).toBe(true);
+    const figureNow = await figure(w, m.id);
+    expect((await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet()))[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(figureNow);
+  });
+
+  it("a State set refuses a breakdown, and answers a Lock that lands meanwhile without proposing", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    const r = await submitFeedObservations(feed, [{ metric: m.slug, period, value: 3, breakdown: [{ label: "a", value: 3 }] }], quiet());
+    expect(r[0].status).toBe("refused");
+    expect(await figure(w, m.id)).toBeNull();
+    // The Lock lands after the Feed's own check: the check answers "not locked" once, only takeValue sees the Lock.
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
+    lie.on = true;
+    const effects = quiet();
+    const res = await submitFeedObservations(feed, set(m.slug, [3]), effects);
+    lie.on = false;
+    expect(res[0].status).toBe("locked");
+    expect(effects.notifyCorrection).not.toHaveBeenCalled();
     const { data: actions } = await db().from("actions").select("id").eq("workspace_id", w.id).eq("metric_id", m.id);
     expect(actions ?? []).toEqual([]);
   });

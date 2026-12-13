@@ -74,7 +74,8 @@ export async function consolidationPreview(actor: Actor, metricId: number, perio
   const { data: state } = await db().from("period_states").select("state").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).maybeSingle();
   // A number nobody has vouched for yet is not shown, not even to the person who changes the Metric.
   if (state?.state === "approval") return { ok: false, why: "This period is waiting for Approval. Consolidate its readings once it is decided." };
-  const { rows, values, summary, whole } = await liveRawOf(ws, m.id, period);
+  const { rows, values, summary, whole, withSet } = await liveRawOf(ws, m.id, period);
+  if (withSet) return { ok: false, why: "A Feed sends this period as a whole set, so its readings are not consolidated." };
   if (!values.length) return { ok: false, why: NOTHING };
   if (!whole) return { ok: false, why: "These readings cannot be consolidated safely, so they stay as they are." };
   const kind = await aggregationOf(m.id);

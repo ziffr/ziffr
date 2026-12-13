@@ -76,13 +76,15 @@ export async function rollUpJob(now = new Date()): Promise<RollUpResult> {
 }
 
 /** The live Raw Records of one period as the fold sees them: the loose values (oldest first), the one summary they would join and the newest id; `whole` is false when a summary is not whole or a value does not open (nothing is then guessed at). Reads sealed values to count and compute only; the caller decides who may be told what. */
-export async function liveRawOf(workspaceId: string, metricId: number, period: string): Promise<{ rows: { id: number; part: string | null; value: unknown }[]; values: number[]; summary: Summary | null; whole: boolean }> {
+export async function liveRawOf(workspaceId: string, metricId: number, period: string): Promise<{ rows: { id: number; part: string | null; value: unknown }[]; values: number[]; summary: Summary | null; whole: boolean; withSet: boolean }> {
   const cipher = await workspaceCipher(workspaceId);
-  const { data } = await db().from("raw_records").select("id, value, value_sealed, summary_part").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").order("id");
+  const { data } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").order("id");
+  // A Feed's State set is a summary of its own: a period that holds one is not folded (the set would be taken for the period's old summary and counted twice when the Feed sent it again), so nothing is offered to fold.
+  if ((data ?? []).some((r) => (r as { feed_id: string | null }).feed_id !== null)) return { rows: [], values: [], summary: null, whole: false, withSet: true };
   const rows = ((data ?? []) as { id: number; summary_part: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
   const summary = summaryOf(rows.filter((r) => r.part !== null));
   const whole = summary !== undefined && rows.every((r) => typeof r.value === "number");
-  return { rows, values: rows.filter((r) => r.part === null).map((r) => r.value as number), summary: summary ?? null, whole };
+  return { rows, values: rows.filter((r) => r.part === null).map((r) => r.value as number), summary: summary ?? null, whole, withSet: false };
 }
 
 /** Folds every live value of one period (an open one, or a locked one when `locked`), and its old summary, into one summary, if the period still holds more than the summary alone. False when there was nothing to fold, the fold would not keep the figure exactly (the Raw Records then stay as they are), the period changed meanwhile or, when `expect` is given, no longer holds the Raw Records the person was shown (same count, same newest id). */

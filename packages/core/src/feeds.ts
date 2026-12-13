@@ -18,7 +18,7 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, feedSetRecording, liveSetFingerprint, setFingerprints, type FeedUpdateMode } from "./feed-state";
+import { FEED_STATE_MAX, feedSetRecording, forgetLastSet, lastSetFingerprint, liveSetFingerprint, setFingerprints, type FeedUpdateMode } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { figureOfWithSummary } from "./period-aggregation";
@@ -369,7 +369,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
 }
 
 type Target = { metric: Metric; token: string };
-type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean };
+type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean; breakdown: boolean };
 
 /** A State Feed's call (spec 0110, ticket 7): the items of one Metric and period are one set, the Feed's whole answer for that period, and each
  * set is one write that replaces the Feed's earlier set, or nothing when it is the same set (compared by value, in the core: a keyed fingerprint,
@@ -379,7 +379,8 @@ async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string,
   const groups = new Map<string, SetGroup>();
   const keyOf = (raw: FeedItem) => `${String(raw?.metric ?? "")}\0${raw?.period ? String(raw.period) : ""}`;
   for (const raw of items) {
-    const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false };
+    const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false, breakdown: false };
+    if (Array.isArray(raw?.breakdown) && raw.breakdown.length) g.breakdown = true;
     if (raw?.empty === true) g.empty = true;
     else if (typeof raw?.value === "number" && Number.isFinite(raw.value)) g.values.push(raw.value);
     else if (raw?.value !== undefined && raw?.value !== null) g.bad = true;
@@ -403,20 +404,28 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   if (!g.target) return refuse("not_found", "This Feed does not submit values to that Metric.");
   const { metric, token } = g.target;
   const period = g.named ?? periodStart(day, metric.period, await yearStartFor(feed.workspaceId, metric.period));
+  if (g.breakdown) return refuse("breakdown_not_allowed", "A State set holds numbers only; a breakdown is not kept, so the set was not taken and the earlier set stays.");
   if (g.bad) return refuse("not_a_number", "A value is a finite number; the set was not taken and the earlier set stays.");
   if (g.empty && g.values.length) return refuse("empty_with_values", "A set is either empty or holds values, not both; the earlier set stays.");
   if (!g.empty && !g.values.length) return refuse("empty_set", "A set of no values is refused; send empty: true to say the period is empty.");
-  const own = await liveSetFingerprint(feed.workspaceId, metric.id, period, feed.feedId);
   const fingerprints = g.empty ? [] : await setFingerprints(feed.workspaceId, g.values);
-  // The same set, or nothing to remove: nothing is written, so no history, Approval, Workflow run or notification follows.
-  if (g.empty ? own === null : own !== null && fingerprints.includes(own)) return { metric: g.slug, period, status: "unchanged", detail: g.empty ? "The period had no set from this Feed." : "The set is the one this Feed sent before." };
+  // The same set, or nothing to remove: nothing is written, so no history, Approval, Workflow run or notification follows. "The same set" is the Feed's
+  // last one even when its rows are gone (a Correction or a person's value took them away, or the Lock cleaned up): sent again it would count twice, so it
+  // stays answered until the Feed's data really changes (spec 0110, "A resend after a Correction").
+  const last = await lastSetFingerprint(metric.id, period, feed.feedId);
+  if (g.empty) {
+    if (await liveSetFingerprint(feed.workspaceId, metric.id, period, feed.feedId) === null) {
+      if (last !== null) await forgetLastSet(metric.id, period, feed.feedId);
+      return { metric: g.slug, period, status: "unchanged", detail: "The period had no set from this Feed." };
+    }
+  } else if (last !== null && fingerprints.includes(last)) return { metric: g.slug, period, status: "unchanged", detail: "The set is the one this Feed sent before." };
   // A locked period has no raw records left to put a set among, so a set has no figure to propose: it is answered locked and nothing is proposed, sent or written (a Feed's value for a locked period is a proposal only in Events mode; spec 0110 note).
   if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   if (g.empty) {
     // Taking the only set away would leave the period with no figure: refused, the set stays (spec 0110 note).
     const live = () => db().from("raw_records").select("id", { count: "exact", head: true }).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live");
     const [{ count: loose }, { count: others }] = await Promise.all([live().is("feed_id", null), live().not("feed_id", "is", null).neq("feed_id", feed.feedId)]);
-    if (!(loose ?? 0) && !(others ?? 0)) return refuse("would_be_empty", "Removing this set would leave the period with no value; the set stays.");
+    if (!(loose ?? 0) && !(others ?? 0)) return refuse("would_be_empty", "The set is empty and the period would be left without a figure; the set stays.");
   }
   const aggregation = await aggregationOf(metric.id);
   if (!aggregation) return refuse("period", "The Metric's rules refused the value.");
@@ -427,7 +436,7 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
     source: "api", sender: token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
     text: JSON.stringify({ set: g.values.length, period }).slice(0, 200), value: { value, breakdown: [] }, period: g.named ?? undefined,
   }, feedSetRecording(feed.feedId, summary ? { fingerprint: fingerprints[0], summary } : null), effects);
-  if (r.outcome === "proposed_locked") return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set went to the Metric's owner as a proposed correction." };
+  if (r.outcome === "proposed_locked") return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
   const { data: state } = await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
   const waiting = state?.state === "approval";
