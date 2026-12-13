@@ -279,3 +279,81 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
     expect(actions ?? []).toEqual([]);
   });
 });
+
+describe("a Feed's mark follows its rows (spec 0110, the Feed's own undone set and a second edit)", () => {
+  const notices = async (workspaceId: string) => ((await db().from("deliveries").select("id").eq("workspace_id", workspaceId).eq("kind", "notice")).data ?? []).length;
+  const newestId = async (metricId: number) => Number(((await db().from("observations").select("id").eq("metric_id", metricId).eq("period_start", period).order("id", { ascending: false }).limit(1)).data ?? [])[0].id);
+  /** The take-back of the newest recording of the Feed, as the database does it (a Feed cannot undo through the core). */
+  const undoNewest = async (workspaceId: string, metricId: number, feedId: string) => {
+    const { data: rec } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
+    // A Feed's write is marked "imported", which Undo refuses today; the mark is lifted here to run the take-back itself, as it would run if a Feed's write could be undone.
+    await db().from("value_recordings").update({ refusal: null }).eq("id", rec![0].id);
+    const { data, error } = await db().rpc("undo_value", { p_workspace: workspaceId, p_metric: metricId, p_period: period, p_recording: rec![0].id, p_person: feedId, p_access_key: null });
+    expect(error).toBeNull();
+    expect((data as { refused?: string }).refused).toBeUndefined();
+  };
+  const correct = async (w: { id: string }, metricId: number, value: number) => {
+    const place = { workspaceId: w.id, metricId, period };
+    await replaceValue(place, (await readForReplacing(place, await newestId(metricId)))!, value, false);
+  };
+
+  it("Undo of the Feed's own first write, then a changed set: it is a first write and replaces, not refused", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+    await undoNewest(w.id, m.id, feed.feedId);
+    expect(await figure(w, m.id)).toBeNull();
+    expect((await raw(m.id)).length).toBe(0);
+    const r = (await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0];
+    expect(r.status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(6);
+  });
+
+  it("Undo, then a changed set replaces: the earlier set came back, and its resend is not unchanged for the undone one", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+    await submitFeedObservations(feed, set(m.slug, [6]), quiet());
+    await undoNewest(w.id, m.id, feed.feedId);
+    expect(await figure(w, m.id)).toBe(5);
+    expect((await raw(m.id)).length).toBe(8);
+    expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
+    expect((await submitFeedObservations(feed, set(m.slug, [7]), quiet()))[0].status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(7);
+    // The set that was undone is a new set again: it is written, not answered unchanged.
+    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(6);
+  });
+
+  it("a second edit after the rows come back sends a new notice", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+    await correct(w, m.id, 9);
+    const before = await notices(w.id);
+    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("refused");
+    const first = await notices(w.id);
+    expect(first).toBeGreaterThan(before);
+    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("refused");
+    expect(await notices(w.id)).toBe(first);
+    // The rows come back live the way a take-back puts them (state live, left_at_write cleared): the notice is owed again.
+    const back = await db().from("raw_records").update({ state: "live", left_at_write: null }).eq("metric_id", m.id).eq("period_start", period).eq("feed_id", feed.feedId).eq("state", "voided").select("id");
+    expect(back.data?.length).toBe(8);
+    const mark = async () => (await db().from("feed_set_marks").select("edit_noticed").eq("feed_id", feed.feedId).eq("metric_id", m.id)).data![0].edit_noticed;
+    expect(await mark()).toBe(false);
+    await correct(w, m.id, 11);
+    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("refused");
+    expect(await notices(w.id)).toBe(first + (first - before));
+    expect(await mark()).toBe(true);
+    expect(await figure(w, m.id)).toBe(11);
+  });
+
+  it("Correction, Lock with its clean-up, unlock, then a resend: unchanged and the corrected figure stays", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    await correct(w, m.id, 9);
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
+    await rollUpAtLock(m.id, period);
+    await db().from("period_states").delete().eq("metric_id", m.id).eq("period_start", period);
+    expect((await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet()))[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(9);
+    expect((await submitFeedObservations(feed, set(m.slug, [3]), quiet()))[0].status).toBe("refused");
+  });
+});

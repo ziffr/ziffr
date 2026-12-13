@@ -162,3 +162,56 @@ export async function shrinkOps(ops: readonly Op[], fails: (ops: readonly Op[]) 
   }
   return best;
 }
+
+/** One step of a State Feed sequence (spec 0110 ticket 7): two State Feeds and a person on one Sum Metric and one period. */
+export type StateOp =
+  | { kind: "set"; feed: 0 | 1; values: number[] }
+  | { kind: "empty"; feed: 0 | 1 }
+  | { kind: "emptyUnflagged"; feed: 0 | 1 }
+  | { kind: "person"; value: number }
+  | { kind: "rollup" }
+  | { kind: "restart" };
+
+/** What a State step did: the answer a Feed gets (recorded, unchanged, refused) or that a person's value was recorded. */
+export type StateOutcome = "recorded" | "unchanged" | "refused" | "ignored";
+
+/** The oracle for State Feeds on a Sum Metric: each Feed's newest set replaces only its own set; people's values stay; an identical resend is unchanged; an empty set is refused unless flagged, and removing the only thing in the period is refused. */
+export class FeedStateModel {
+  private sets: (number[] | null)[] = [null, null];
+  private last: (string | null)[] = [null, null];
+  private people: number[] = [];
+  /** The figure the stored Period Figure must equal. */
+  figure(): number | null {
+    const all = [...this.people, ...(this.sets[0] ?? []), ...(this.sets[1] ?? [])];
+    return all.length ? aggregate("sum", all) : null;
+  }
+  /** Applies a step and says what it must do. */
+  apply(op: StateOp): StateOutcome {
+    if (op.kind === "restart" || op.kind === "rollup") return "ignored";
+    if (op.kind === "person") { this.people.push(op.value); return "recorded"; }
+    if (op.kind === "emptyUnflagged") return "refused";
+    if (op.kind === "empty") {
+      if (this.sets[op.feed] === null) return "unchanged";
+      if (!this.people.length && this.sets[1 - op.feed] === null) return "refused";
+      this.sets[op.feed] = null; this.last[op.feed] = null;
+      return "recorded";
+    }
+    const key = [...op.values].sort((a, b) => a - b).join(",");
+    if (this.last[op.feed] === key) return "unchanged";
+    this.sets[op.feed] = [...op.values]; this.last[op.feed] = key;
+    return "recorded";
+  }
+}
+
+/** The steps of one State sequence for a seed: mostly sets (small pools, so identical resends and alternations happen), now and then an empty answer, a refused empty set without the flag, a person's value, a roll-up job and a restart. */
+export function generateStateOps(seed: number): StateOp[] {
+  const next = seeded(seed);
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)];
+  const pools: number[][] = [[1, 2], [2, 1], [0.1, 0.2], [5], [-3, 0, 7.25], [1e9, -1e9, 3.14], [10, 10, 10]];
+  const ops: StateOp[] = [];
+  for (let i = 4 + Math.floor(next() * 11); i > 0; i--) {
+    const r = next(); const feed = (next() < 0.5 ? 0 : 1) as 0 | 1;
+    ops.push(r < 0.5 ? { kind: "set", feed, values: pick(pools) } : r < 0.62 ? { kind: "empty", feed } : r < 0.68 ? { kind: "emptyUnflagged", feed } : r < 0.82 ? { kind: "person", value: pick([1, 2.5, -4, 0.1, 100]) } : r < 0.9 ? { kind: "rollup" } : { kind: "restart" });
+  }
+  return ops;
+}
