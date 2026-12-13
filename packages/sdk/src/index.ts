@@ -663,10 +663,11 @@ export type WidgetSettings = {
 /** A period a widget can show a Metric by (GLOSSARY: Display Period). */
 export type DisplayPeriod = "week" | "month" | "quarter" | "half" | "year";
 
-/** What adding a widget sends: a view with Metrics, or a team Widget Template with Metric slugs per Slot. */
+/** What adding a widget sends: a view with Metrics, or a team Widget Template with Metric slugs per Slot. `confirmReveal: true` says the
+ * people the dashboard is shown to, its owner too, may see these Metrics; without it the request is refused when some would newly see one. */
 export type NewWidget =
-  | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings }
-  | { template: number; fills: string[][]; title?: string };
+  | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings; confirmReveal?: boolean }
+  | { template: number; fills: string[][]; title?: string; confirmReveal?: boolean };
 
 /** A template to build with: a built-in view, a team Widget Template or a Dashboard Template, with its Slots. */
 export type Template = { id: string | number; kind: "view" | "widget" | "dashboard"; name: string; description: string; slots: { label: string; multiple: boolean; suggested: string[] }[] };

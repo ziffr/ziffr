@@ -1,7 +1,7 @@
 // The ways a person has access to one Metric, dashboard or deck, as the sharer may know them (GLOSSARY: Share, Viewer,
 // Editor, Group, Submitter, Guest, Member). Read-only and for the Share panel: "who has access, and where it comes from".
 // The rules are the ones that decide what a person sees (visibility.ts `visibleMetricIdsFrom`: owner, Submitter, a Share
-// on them or on a Group they are in, a dashboard or deck shared with them); a Workspace Role grants nothing by itself.
+// on them or on a Group they are in, a dashboard or deck they own or that is shared with them); a Workspace Role grants nothing by itself.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { getGroups, getRawShares, peopleFor, tokenFacts, visibleDashboards, visibleDecks, type ObjectType } from "./access";
@@ -65,12 +65,14 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
   }
   if (type === "metric") {
     for (const t of tokens) if (t.metric_id === id && tokenValid(t, tokens)) add(t.submitter_id, { kind: "submitter", standIn: !!t.stands_in_for });
-    // Dashboards and decks that show it and that the ACTOR sees: whoever they are shared with (not their owner) sees the Metric through them.
+    // Dashboards and decks that show it and that the ACTOR sees: whoever owns them or has them shared sees the Metric through them (#2949).
     // Widgets and decks of every dashboard are read (paged, strictly) so a way through one the actor cannot see is still found; only the actor's own are named.
-    const [mineDash, mineDecks, widgetRows, deckRows] = await Promise.all([
+    const [mineDash, mineDecks, widgetRows, deckRows, ownerDash, ownerDecks] = await Promise.all([
       visibleDashboards(ws, actor.personId, undefined, true), visibleDecks(ws, actor.personId, undefined, true),
       allRows<{ dashboard_id: number | null; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), STRICT)),
       allRows<{ id: number; document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to), STRICT)),
+      mustRead(db().from("dashboards").select("id, owner_id").eq("workspace_id", ws), STRICT).then((r) => r.data ?? []),
+      mustRead(db().from("decks").select("id, owner_id").eq("workspace_id", ws), STRICT).then((r) => r.data ?? []),
     ]);
     const showing = {
       dashboard: new Set(widgetRows.filter((w) => widgetMetricIds(w.metric_ids, w.settings).includes(id)).map((w) => w.dashboard_id as number)),
@@ -79,7 +81,14 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
     const names = new Map<string, { type: "dashboard" | "deck"; id: number; name: string }>();
     for (const d of mineDash) if (showing.dashboard.has(d.id)) names.set(`dashboard:${d.id}`, { type: "dashboard", id: d.id, name: d.name });
     for (const d of mineDecks) if (showing.deck.has(d.id)) names.set(`deck:${d.id}`, { type: "deck", id: d.id, name: d.name });
-    // The same expansion the rules use; a person who owns the dashboard has it by that, not by a Share.
+    // The owner of a dashboard or deck sees what it shows, as the rules say (visibleMetricIdsFrom); named or hidden as for a Share.
+    for (const [type, rows] of [["dashboard", ownerDash], ["deck", ownerDecks]] as const) {
+      for (const o of rows) {
+        if (!showing[type].has(o.id)) continue;
+        const named = names.get(`${type}:${o.id}`);
+        add(o.owner_id, named ? { kind: "on", ...named } : { kind: "on", type, hidden: true });
+      }
+    }
     for (const s of expandGroupShares(ws, raw, groups)) {
       const named = names.get(`${s.object_type}:${s.object_id}`);
       if (s.user_id && (s.object_type === "dashboard" || s.object_type === "deck") && showing[s.object_type].has(s.object_id)) add(s.user_id, named ? { kind: "on", ...named } : { kind: "on", type: s.object_type, hidden: true });

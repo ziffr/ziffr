@@ -3,6 +3,7 @@
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
 // Metrics the person adding it sees. Every function takes the Actor first.
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
+import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
@@ -189,11 +190,13 @@ export async function makeMadeDeckFromSnapshot(actor: Actor, snapshotId: number)
 /** Adds a Widget as a new slide at the end of a made deck (spec 0069). Owner and Editors only; never a deck the demo came
  * with. Everyone the deck is shared with then sees the slide's Metrics, as with any slide; a View Link made before keeps
  * to the slides it had. */
-export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number): Promise<void> {
+export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number, opts: { confirmReveal?: boolean } = {}): Promise<void> {
   assertCan(actor, "create");
   const { description } = await writableDeck(actor, id);
   // A random id: that of a slide removed earlier may still be on a View Link's list, which must not show this one.
   const { slide } = await slideFromWidget(actor, widgetId, freshId());
+  // The deck's owner and everyone it is shared with see the slide's Metrics: the person who adds it says they know (#2949).
+  await assertRevealConfirmed(actor, { type: "deck", id }, slide.metrics, opts.confirmReveal);
   const next = descriptionWithSlide(description, slide);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "deck", id, slide.metrics);

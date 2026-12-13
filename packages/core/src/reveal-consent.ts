@@ -1,0 +1,66 @@
+// Who would newly see a Metric when it is put on a Dashboard or Deck, and the consent the person who puts it there gives
+// first (GLOSSARY: Dashboard, Deck, Share, Guest; #2949). A dashboard's or deck's owner sees every Metric on it, and so does
+// everyone it is shared with, so adding a Metric can show it to people who could not see it before. The core decides; the
+// browser only asks. Read-only apart from the refusal; the people it names are ids, turned to names for the editor by `revealAsk`.
+import { Refused, type Actor } from "./actor";
+import { getGroups, getRawShares, peopleFor, visibilityOfMany } from "./access";
+import { peopleIn } from "./submissions";
+import { db } from "./db";
+import { expandGroupShares } from "./visibility";
+import { getMetrics } from "./workspace-data";
+
+/** What may carry a consent: a Dashboard or a Deck. */
+export type RevealTarget = { type: "dashboard" | "deck"; id: number };
+
+/** Refused because adding the Metrics would show them to people who cannot see them yet and the caller did not pass `confirmReveal`.
+ * The message carries the count only; `people` (ids) is for the core's own caller, which names those the editor may see. */
+export class RevealNeedsConfirm extends Refused {
+  constructor(readonly people: readonly string[], readonly ownerId: string, readonly metricCount: number) {
+    super(`${people.length} ${people.length === 1 ? "person" : "people"} would also see ${metricCount === 1 ? "this Metric" : "these Metrics"} through this dashboard or deck. Ask the person to confirm, then repeat the request with confirmReveal: true.`);
+    this.name = "RevealNeedsConfirm";
+  }
+}
+
+/** The people (never the actor) who see the Dashboard or Deck, by owning it or a Share, and do not yet see one of these Metrics
+ * of this Workspace. Offered Metrics of another Workspace are not among them: their own rules decide (Offers). */
+export async function newViewers(actor: Pick<Actor, "workspaceId" | "personId">, target: RevealTarget, metricIds: readonly number[]): Promise<{ ownerId: string; people: string[] }> {
+  const ws = actor.workspaceId;
+  const { data: obj } = await db().from(target.type === "deck" ? "decks" : "dashboards").select("owner_id").eq("workspace_id", ws).eq("id", target.id).maybeSingle();
+  if (!obj) return { ownerId: "", people: [] };
+  const metrics = await getMetrics(ws);
+  const own = new Set(metrics.map((m) => m.id));
+  const shown = [...new Set(metricIds.filter((id) => own.has(id)))];
+  if (!shown.length) return { ownerId: obj.owner_id, people: [] };
+  const [raw, groups] = await Promise.all([getRawShares(ws), getGroups(ws)]);
+  const audience = new Set<string>([obj.owner_id]);
+  for (const s of expandGroupShares(ws, raw, groups)) if (s.object_type === target.type && s.object_id === target.id && s.user_id) audience.add(s.user_id);
+  audience.delete(actor.personId);
+  if (!audience.size) return { ownerId: obj.owner_id, people: [] };
+  const sight = await visibilityOfMany(ws, metrics);
+  return { ownerId: obj.owner_id, people: [...audience].filter((p) => { const sees = sight(p).metrics; return shown.some((id) => !sees.has(id)); }) };
+}
+
+/** The one gate: refuses unless `confirmReveal` is true when someone would newly see one of the Metrics through the target. With nobody
+ * newly seeing, nothing extra is asked. Does not widen who may put a Metric there: the caller has checked the edit right and that the actor sees it. */
+export async function assertRevealConfirmed(actor: Pick<Actor, "workspaceId" | "personId">, target: RevealTarget, metricIds: readonly number[], confirmReveal: boolean | undefined): Promise<void> {
+  if (confirmReveal === true) return;
+  const { ownerId, people } = await newViewers(actor, target, metricIds);
+  if (people.length) throw new RevealNeedsConfirm(people, ownerId, new Set(metricIds).size);
+}
+
+/** What the person is told before they confirm. Names only of people the editor may see in the Workspace (peopleFor): a Guest editor gets a count alone. */
+export type RevealAsk = { count: number; names: string[]; owner: string | null; guests: number; metrics: number };
+
+/** Turns the refusal into what the editor's screen shows: the count, the names the actor may already see (at most 5), the owner when they may see that name, and how many are Guests. */
+export async function revealAsk(actor: Pick<Actor, "workspaceId" | "personId" | "role">, e: RevealNeedsConfirm): Promise<RevealAsk> {
+  const all = await peopleIn(actor.workspaceId);
+  const visible = new Map((await peopleFor(actor, all)).map((p) => [p.id, p.name]));
+  const role = new Map(all.map((p) => [p.id, p.role]));
+  return {
+    count: e.people.length,
+    names: e.people.filter((p) => p !== e.ownerId && visible.has(p)).slice(0, 5).map((p) => visible.get(p)!),
+    owner: e.people.includes(e.ownerId) ? (visible.get(e.ownerId) ?? null) : null,
+    guests: e.people.filter((p) => role.get(p) === "guest").length,
+    metrics: e.metricCount,
+  };
+}

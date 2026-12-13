@@ -1578,10 +1578,11 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
       fills: fills.optional(),
       title: z.string().max(200).optional(),
       settings: settings.optional(),
+      confirm_reveal: z.boolean().optional().describe("Only after the user has said yes to this: everyone who sees the dashboard, its owner included, will see these Metrics. Without it the request is refused, with how many people would newly see them."),
     },
     annotations: writes,
-  }, ({ dashboard_id, view, metrics, template, fills, title, settings }) => guarded(async () => answer({
-    widget: await ziffr.dashboards.addWidget(dashboard_id, template !== undefined ? { template, fills: fills ?? [], title } : { view, metrics: metrics ?? [], title, settings }),
+  }, ({ dashboard_id, view, metrics, template, fills, title, settings, confirm_reveal }) => guarded(async () => answer({
+    widget: await ziffr.dashboards.addWidget(dashboard_id, template !== undefined ? { template, fills: fills ?? [], title, confirmReveal: confirm_reveal } : { view, metrics: metrics ?? [], title, settings, confirmReveal: confirm_reveal }),
   })));
 
   server.registerTool("update_widget", {

@@ -685,6 +685,7 @@ export const AddWidget = z.object({
   fills: z.array(slugList.min(1)).max(50).optional().describe("With `template`: Metric slugs for each Slot, in order."),
   title: z.string().max(200).optional(),
   settings: KeySettings.optional(),
+  confirmReveal: z.boolean().optional().describe("Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics. Without it the request is refused, naming how many people would newly see them, when there are any."),
 }).strict().refine((b) => (b.template === undefined) !== (b.metrics === undefined), { message: "Send `view` and `metrics`, or `template` and `fills`." });
 
 /** PATCH /dashboards/{id}/widgets/{widgetId} takes this. */
