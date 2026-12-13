@@ -20,6 +20,8 @@ vi.mock("@/app/access-actions", () => ({
   decideAccess: async () => ({}),
   requestAccess: async () => "",
   accessWays: () => (waysMock.impl ?? waysDefault)(),
+  hiddenPlacementCount: async () => ({ dashboards: 0, decks: 0 }),
+  takeMetricOffHidden: async () => ({ dashboards: 0, decks: 0 }),
   pendingShares: async () => [{ id: 7, email: "new@guest.test", role: "viewer", invitedAs: "guest", expiresAt: "2999-01-01T00:00:00Z" }],
 }));
 vi.mock("@/app/view-link-actions", () => ({
@@ -130,6 +132,7 @@ describe("Share in the side panel", () => {
     expect(panel()!.textContent).toContain("ask an Owner or Admin");
     expect(panel()!.querySelector('input[type="email"]')).toBeNull();
     expect(panel()!.textContent).toContain("A single Metric has no View Link");
+    expect(panel()!.textContent).not.toContain("Take it off dashboards and decks");
   });
 
   it("says on a deck, before anything is shared, who will not see which Snapshot Parts", async () => {
