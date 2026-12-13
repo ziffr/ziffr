@@ -27,6 +27,10 @@ const minutes = Number(process.env.SOAK_MINUTES) || 12;
 const [minSteps, maxSteps] = (process.env.SOAK_STEPS ?? "20-60").split("-").map(Number);
 const steps = { min: minSteps || 20, max: Math.max(minSteps || 20, maxSteps || 60) };
 
+// One made-up Submitter sends every sequence's values, far more in a night than a person's daily limit (value-admission.ts): raise it for this run.
+process.env.ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY ??= "1000000";
+process.env.ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY ??= "1000000";
+
 /** Runs the steps on a fresh Metric and says where the stored figure first differs from the model, or null when it never does. */
 async function firstDifference(fx: Fixture, rule: SubmissionRule, ops: readonly Op[]): Promise<string | null> {
   const model = new PeriodModel(rule);
