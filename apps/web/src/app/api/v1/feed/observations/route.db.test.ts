@@ -52,8 +52,10 @@ describe("POST /api/v1/feed/observations", () => {
   it("does not keep a batch the Raw Record allowance refused whole: the same Idempotency-Key works once it is raised", async () => {
     const { w, m, secret } = await setup();
     const admin = await installationAdmin(); cleanups.push(admin.cleanup);
-    await setRawAllowance(admin.actor, w.id, 1);
-    expect((await call(secret, { items: [{ metric: m.slug, value: 1, period: monthsAgo(3) }] })).status).toBe(200);
+    // The smallest legal allowance is 10: fill it with ten Periods, then the eleventh is refused.
+    await setRawAllowance(admin.actor, w.id, 10);
+    const fill = await call(secret, { items: Array.from({ length: 10 }, (_, i) => ({ metric: m.slug, value: 1, period: monthsAgo(i + 3) })) });
+    expect((await fill.json()).results.map((r: { status: string }) => r.status)).toEqual(Array(10).fill("recorded"));
     const items = [{ metric: m.slug, value: 5, period: monthsAgo(1) }];
     const refused = await call(secret, { items }, { "idempotency-key": "allow-1" });
     expect(refused.status).toBe(200);
@@ -66,8 +68,9 @@ describe("POST /api/v1/feed/observations", () => {
   it("keeps the key of a mixed batch (one recorded, one refused by the allowance), so it is never recorded twice", async () => {
     const { w, m, secret } = await setup();
     const admin = await installationAdmin(); cleanups.push(admin.cleanup);
-    await setRawAllowance(admin.actor, w.id, 2);
-    expect((await call(secret, { items: [{ metric: m.slug, value: 1, period: monthsAgo(3) }] })).status).toBe(200);
+    await setRawAllowance(admin.actor, w.id, 10);
+    const fill = await call(secret, { items: Array.from({ length: 9 }, (_, i) => ({ metric: m.slug, value: 1, period: monthsAgo(i + 3) })) });
+    expect((await fill.json()).results.map((r: { status: string }) => r.status)).toEqual(Array(9).fill("recorded"));
     const items = [{ metric: m.slug, value: 5, period: monthsAgo(1) }, { metric: m.slug, value: 6, period: monthsAgo(2) }];
     const first = await call(secret, { items }, { "idempotency-key": "allow-2" });
     const results = (await first.json()).results;
