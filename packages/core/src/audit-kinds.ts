@@ -128,6 +128,8 @@ export const AUDIT_KINDS = {
   "workflow.snapshot_sent": "sent the Snapshot of a period of the Workflow",
   "away.set": "set the Away dates of",
   "away.cleared": "cleared the Away dates of",
+  "person.organisation_blocked": "paused, for the whole Organisation, the access of",
+  "person.organisation_unblocked": "brought back, for the whole Organisation, the access of",
   "value.filled_in": "filled in a value for someone, of",
   "approval.given": "approved a value of",
   "value.approved_outside_range": "approved a value outside the allowed range of",

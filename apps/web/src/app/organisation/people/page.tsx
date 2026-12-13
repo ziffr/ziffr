@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { currentActor } from "@/lib/viewer";
-import { MakeAdminButton, StepDownButton } from "./buttons";
+import { BlockButton, MakeAdminButton, StepDownButton, UnblockButton } from "./buttons";
 
 /** Always read fresh: who works here changes while people are added and removed. */
 export const dynamic = "force-dynamic";
@@ -54,14 +54,19 @@ export default async function OrganisationPeoplePage({ searchParams }: { searchP
           <li key={p.personId}>
             <Card className="gap-2 p-4">
               <div className="min-w-0">
-                <p className="font-medium break-words">{p.name}{p.isOrganisationAdmin && <span className="ml-2 text-xs text-muted-foreground">Organisation Admin</span>}</p>
+                <p className="font-medium break-words">{p.name}{p.isOrganisationAdmin && <span className="ml-2 text-xs text-muted-foreground">Organisation Admin</span>}{p.blocked && <span className="ml-2 text-xs font-medium text-destructive">Blocked</span>}</p>
                 {p.email && <p className="text-sm text-muted-foreground break-all">{p.email}</p>}
               </div>
               <ul className="flex flex-col gap-1 text-sm">
                 {p.workspaces.map((w) => <li key={w.workspaceId} className="break-words">{w.workspaceName}: {ROLE[w.role] ?? w.role}, {metrics(w.metricsOwned)}</li>)}
               </ul>
               {p.personId === actor.personId ? (p.isOrganisationAdmin && <StepDownButton />)
-                : !p.isOrganisationAdmin && p.workspaces.some((w) => w.role !== "guest") && <MakeAdminButton personId={p.personId} name={p.name} />}
+                : !p.isOrganisationAdmin && (
+                  <div className="flex flex-col gap-2">
+                    {!p.blocked && p.workspaces.some((w) => w.role !== "guest") && <MakeAdminButton personId={p.personId} name={p.name} />}
+                    {p.blocked ? <UnblockButton personId={p.personId} name={p.name} /> : <BlockButton personId={p.personId} name={p.name} />}
+                  </div>
+                )}
             </Card>
           </li>
         ))}

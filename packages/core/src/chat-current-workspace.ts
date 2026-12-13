@@ -6,6 +6,7 @@
 // here: only a person's own memberships count. Nothing in this file says anything of a Workspace the person may not use.
 import type { Actor } from "./actor";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { isShowcaseWorkspace, practiceFor, wayOpen } from "./practice";
 
@@ -73,6 +74,8 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
     if (w && at.app === "slack" && !(w.organisations?.implicit ? installers.has(w.id) : Boolean(w.slack_used_at))) continue;
     // A Practice or Showcase Workspace is reached only where its way is open (practice.ts).
     if (!w || (place.within && !place.within.includes(w.id))) continue;
+    // An Organisation Block leaves its Workspaces out of the list (the account block cannot reach here: it has no sign-in).
+    if (await personBlockedIn(actor.personId, w.id)) continue;
     // WhatsApp is no way of a Practice Workspace (it may not switch it on at all), so only the others are asked.
     // Teams has no switch of its own in practice.ts; its Practice Workspaces send nothing, so they are left out.
     if (at.app === "whatsapp" || (at.app === "teams" ? (await practiceFor(w.id)) === null && !(await isShowcaseWorkspace(w.id)) : await wayOpen(w.id, at.app))) out.push({ id: w.id, name: w.name });

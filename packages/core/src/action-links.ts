@@ -17,7 +17,7 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { canSee } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { isPracticeWorkspace } from "./practice";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { postReply } from "./threads";
 import { approve, getState, sendBack } from "./workflow-engine";
 import { changeActionState } from "./action-state";
@@ -71,7 +71,7 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   if (!w || w.trial_closed_at || w.closed_because || w.closed_by_admin_at || (w.trial_ends_at && new Date(String(w.trial_ends_at)) <= now)) return null;
   if (!(await actionLinksAllowed(ws)) || (await isPracticeWorkspace(ws))) return null;
   // A Guest signs in; a Blocked User does nothing.
-  if (!member || member.role === "guest" || (await personBlocked(person).catch(() => true))) return null;
+  if (!member || member.role === "guest" || (await personBlockedIn(person, ws).catch(() => true))) return null;
   // Someone who is Away has a Stand-in taking over (spec 0085, the stricter rule): their links wait for them to be back.
   if (await isAway(person, ws, now)) return null;
   const { data: sealed } = await db().from("actions").select("id, workspace_id, metric_id, period_start, asker_id, assignee_id, question, kind, purpose, status").eq("id", l.action_id).eq("workspace_id", ws).maybeSingle();
@@ -143,7 +143,7 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
     db().from("workspaces").select("trial_ends_at, trial_closed_at, closed_because, closed_by_admin_at").eq("id", workspaceId).maybeSingle(),
     db().from("memberships").select("role, action_links_off_at").eq("workspace_id", workspaceId).eq("user_id", a.assignee_id).maybeSingle(),
   ]);
-  if (!w || w.trial_closed_at || w.closed_because || w.closed_by_admin_at || !member || member.role === "guest" || (await personBlocked(String(a.assignee_id)).catch(() => true))) return null;
+  if (!w || w.trial_closed_at || w.closed_because || w.closed_by_admin_at || !member || member.role === "guest" || (await personBlockedIn(String(a.assignee_id), workspaceId).catch(() => true))) return null;
   // Someone who said "This wasn't me" gets no new link until they, or an Owner, allow links again; nor someone who is Away
   // (a Stand-in takes over, and an Away person's links do not work anyway).
   if (member.action_links_off_at) return null;

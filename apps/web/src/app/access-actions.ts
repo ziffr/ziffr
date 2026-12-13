@@ -5,11 +5,18 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { asVisitor } from "@/lib/demo-write";
 import * as sharing from "@ziffr/core/sharing";
+import * as ways from "@ziffr/core/access-ways";
 import type { ObjectType } from "@ziffr/core/access";
 
 /** Who can see it and why; the owner also gets open requests. */
 export async function whoCanSee(type: ObjectType, id: number) {
   return sharing.whoCanSee(await currentActor(), type, Number(id));
+}
+
+/** The ways people have access to a Metric, dashboard or deck, for the Share panel: what the person asking may know (the core decides). `only` names the people to look at. */
+export async function accessWays(type: ObjectType, id: number, only?: string[]) {
+  const ids = Array.isArray(only) ? only.slice(0, 500).map(String) : undefined;
+  return ways.accessWays(await currentActor(), type, Number(id), ids);
 }
 
 /** Asks the owner for access; the owner hears about it. */

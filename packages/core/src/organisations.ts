@@ -174,8 +174,10 @@ export async function addOrganisationAdmin(actor: OrganisationActor, personId: s
     : { data: [], error: null };
   if (e2) throw new Error("The people could not be read.");
   if (!m?.length) throw new Refused("That person holds no role in this Organisation's Workspaces.");
-  const { error: e3 } = await db().from("organisation_admins").upsert({ organisation_id: actor.organisationId, person_id: personId }, { onConflict: "organisation_id,person_id", ignoreDuplicates: true });
+  // Under the Organisation's block lock: a person who is blocked (or blocked meanwhile) is never made an Admin.
+  const { data: added, error: e3 } = await db().rpc("add_organisation_admin_unblocked", { p_org: actor.organisationId, p_person: personId });
   if (e3) throw new Error("The Admin could not be added.");
+  if (added !== true) throw new Refused("This person is blocked in the Organisation. Unblock them first.");
 }
 
 /** An Organisation Admin steps down. The last one cannot: another has to be made first. */

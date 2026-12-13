@@ -24,6 +24,7 @@ export async function adminSetup(on: { setting?: boolean; feature?: boolean; hos
   await screensOn(organisation, on);
   const cleanup = async () => {
     delete process.env.ZIFFR_CLOUD_KEY;
+    await db().from("organisation_blocks").delete().eq("organisation_id", organisation);
     await db().from("organisation_requests").delete().eq("organisation_id", organisation);
     await db().from("organisation_log").delete().eq("organisation_id", organisation);
     await db().from("installation_settings").delete().eq("name", "ZIFFR_ORGANISATION_ADMIN");
