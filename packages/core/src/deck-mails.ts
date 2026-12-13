@@ -9,6 +9,9 @@
 // (claim_deck_mail). The words are fixed: nothing a key writes reaches the subject or body. The file is made at the moment
 // of sending from what the person may see then. There is no list of bounced addresses in Ziffr; what is honoured is the
 // stop link in each Deck Mail and the stop link of invitations.
+//
+// Mail to people outside goes from a sender of its own (ZIFFR_DECK_MAIL_FROM), so a complaint about one does not hurt the
+// emails Ziffr needs. A hosted Installation mails no deck without it; a self-hosted one falls back to its usual sender.
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { visibleDecks } from "./access";
 import { issuer } from "./assistant-connections";
@@ -16,12 +19,15 @@ import { auditOrRefuse, audit } from "./audit-log";
 import { db } from "./db";
 import { readDeck, type ReadDeck } from "./deck-read";
 import { refuseInDemo } from "./demo";
+import { hostedByCloud } from "./installation-days";
 import { linkTo } from "./deliveries";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { brandedParts, headerSafe, isAddress, mailboxKey, mailboxMark, mailOn, sendMail, sentByLine, type MailTransport } from "./mail";
 import { unlinked } from "./mail-links";
+import { installationIsHosted } from "./organisations";
 import { assertMayLeave } from "./practice";
 import { openNames } from "./sealed-columns";
+import { settingsInEffectFresh } from "./settings-in-effect";
 import { assertNotTrial } from "./trials";
 import { unsubscribeSigner } from "./unsubscribe-token";
 import { workspaceLook } from "./workspace-look";
@@ -40,6 +46,7 @@ export const DECK_MAIL_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
 const POWERPOINT_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const NOT_FOUND = "That was not found.";
+const SES_CONFIGURATION_SET = /^[A-Za-z0-9_-]{1,64}$/;
 // A look-alike letter, a zero-width or a direction character would show the person another address than the one mailed.
 const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 const GONE = "This mail was already sent or declined, or it is more than a day old. Prepare it again if you still want it.";
@@ -166,6 +173,18 @@ export async function removeApprovedAddress(actor: Actor, id: number): Promise<v
   await audit(actor, { kind: "deck_mail.address_removed", details: { address: data[0].address as string } });
 }
 
+// The sender of mail to people outside and its SES configuration set; refused on a hosted Installation that has no sender yet.
+async function deckSender(): Promise<{ from?: string; sesConfigurationSet?: string }> {
+  const settings = await settingsInEffectFresh();
+  const raw = settings.ZIFFR_DECK_MAIL_FROM?.trim() ?? "";
+  const from = isAddress(raw.match(/<([^>]+)>\s*$/)?.[1] ?? raw) && headerSafe(raw) === raw ? raw : undefined;
+  if (!from && (hostedByCloud(process.env as Record<string, string | undefined>) || (await installationIsHosted()))) {
+    throw new Refused("Mailing decks is not set up on this Ziffr yet. Download the deck and send it yourself.");
+  }
+  const set = settings.ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET?.trim() ?? "";
+  return { ...(from ? { from } : {}), ...(SES_CONFIGURATION_SET.test(set) ? { sesConfigurationSet: set } : {}) };
+}
+
 /** Writes a Deck Mail for a key's creator to send. Nothing is mailed. `deck` is a deck the person may open and Ziffr made. */
 export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; format?: unknown; email: unknown }): Promise<{ id: number; url: string; deck: { id: number; name: string }; format: "powerpoint"; recipient: string; approved: boolean; expiresAt: string }> {
   assertKeySendsDecks(actor);
@@ -177,6 +196,7 @@ export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; f
   const given = typeof input.email === "string" ? input.email.trim() : "";
   const email = given.toLowerCase();
   if (!PRINTABLE_ASCII.test(given) || !isAddress(email)) throw new Refused("Enter one valid email address, in plain letters, digits and signs, with no spaces or hidden characters.");
+  await deckSender();
   const read = await readDeck(person, Number(input.deck), { forFile: true });
   const expiresAt = new Date(Date.now() + DECK_MAIL_HOURS * 3_600_000).toISOString();
   const { data: made, error } = await db().from("deck_mails").insert({ workspace_id: actor.workspaceId, sender_id: actor.personId, access_key_id: Number(actor.key.id), deck_id: read.deck.id, format: "powerpoint", recipient_email: email, recipient_key: mailboxKey(email), expires_at: expiresAt }).select("id").single();
@@ -250,6 +270,8 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   if (row.status !== "open") throw new Refused(GONE);
   if (accessKeyId !== null && !(await isApproved(person, row.recipient_email))) throw new Refused(notApproved(row.id));
   if (await stopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
+  // Asked before the try is spent: a mail that cannot go yet stays to be sent.
+  const sender = await deckSender();
   // Read for this person, now: a deck they may no longer open, or a slide with a Metric they no longer see, stays behind.
   const read = await readDeck(person, row.deck_id, { forFile: true });
   const today = await workspaceToday(person.workspaceId);
@@ -282,7 +304,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
     throw e;
   }
   try {
-    await sendMail(mail, person.workspaceId, transport);
+    await sendMail({ ...mail, ...sender }, person.workspaceId, transport);
   } catch {
     // It may or may not have left, so it is never tried again by itself.
     await db().from("deck_mails").update({ status: "failed" }).eq("id", row.id);

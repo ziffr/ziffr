@@ -32,10 +32,10 @@ export default async function DeckMailPage({ params, searchParams }: { params: P
       <Link href={safeBack(back) ?? "/schedule"} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
       <PageHeader title="Send this deck?" keepOnPhone sub="An assistant or program prepared this. Nothing is sent until you press Send." />
       <div className="stock space-y-4 rounded-[var(--radius-card)] p-5">
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr] max-sm:[&>dd]:mb-2">
           <dt className="text-muted-foreground">To</dt><dd className="break-all font-medium">{mail.recipient}</dd>
-          <dt className="text-muted-foreground">Deck</dt><dd className="break-words"><Link href={`/decks/${mail.deck.id}`} className="underline">{mail.deck.name}</Link></dd>
-          <dt className="text-muted-foreground">File</dt><dd className="break-all">{deckFileName(mail.deck.name, "powerpoint")} (PowerPoint, with what you may see when it is sent)</dd>
+          <dt className="text-muted-foreground">Deck</dt><dd className="break-words"><Link href={`/decks/${mail.deck.id}`} className="underline max-sm:flex max-sm:min-h-11 max-sm:items-center">{mail.deck.name}</Link></dd>
+          <dt className="text-muted-foreground">File</dt><dd className="[overflow-wrap:anywhere]">{deckFileName(mail.deck.name, "powerpoint")} (PowerPoint, with what you may see when it is sent)</dd>
           <dt className="text-muted-foreground">From</dt><dd>Ziffr, with your name. Replies go to you. The words are fixed.</dd>
           <dt className="text-muted-foreground">Prepared by</dt><dd>{mail.preparedBy ?? "an assistant or program that is no longer connected"}</dd>
           <dt className="text-muted-foreground">Can be sent until</dt><dd>{formatDate(mail.expiresAt)}</dd>

@@ -29,8 +29,8 @@ const file: DeckMailFile = async () => ({ filename: "Quarter.pptx", content: Buf
 const address = () => `chair-${randomUUID().slice(0, 8)}@example.test`;
 
 function outbox() {
-  const sent: { to: string; subject: string; text: string; replyTo?: string; files: string[] }[] = [];
-  const transport: MailTransport = async (m) => { sent.push({ to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo, files: (m.files ?? []).map((f) => f.filename) }); return { messageId: "stub" }; };
+  const sent: { to: string; subject: string; text: string; replyTo?: string; files: string[]; from?: string; sesConfigurationSet?: string }[] = [];
+  const transport: MailTransport = async (m) => { sent.push({ to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo, files: (m.files ?? []).map((f) => f.filename), from: m.from, sesConfigurationSet: m.sesConfigurationSet }); return { messageId: "stub" }; };
   return { sent, transport };
 }
 
@@ -60,6 +60,32 @@ async function approve(s: Awaited<ReturnType<typeof setup>>, to: string) {
 }
 
 describe("a Deck Mail", () => {
+  it("goes from the deck sender to the recipient only, and from the usual sender when self-hosted has none", async () => {
+    const s = await setup(); const plain = outbox();
+    await sendDeckMail(s.person, (await s.prepare()).id, {}, file, plain.transport);
+    expect(plain.sent.map((x) => [x.from, x.sesConfigurationSet])).toEqual([[undefined, undefined], [undefined, undefined]]);
+    process.env.ZIFFR_DECK_MAIL_FROM = "Ziffr <decks@send.example.test>";
+    process.env.ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET = "ziffr-deck-mail";
+    cleanups.push(async () => { delete process.env.ZIFFR_DECK_MAIL_FROM; delete process.env.ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET; });
+    const own = outbox();
+    await sendDeckMail(s.person, (await s.prepare()).id, {}, file, own.transport);
+    expect(own.sent.map((x) => [x.from, x.sesConfigurationSet])).toEqual([["Ziffr <decks@send.example.test>", "ziffr-deck-mail"], [undefined, undefined]]);
+  });
+
+  it("is refused on a hosted Installation until the deck sender is set, without spending the try", async () => {
+    const s = await setup(); const mail = outbox();
+    const waiting = await s.prepare();
+    process.env.ZIFFR_CLOUD_KEY = "k".repeat(32);
+    cleanups.push(async () => { delete process.env.ZIFFR_CLOUD_KEY; delete process.env.ZIFFR_DECK_MAIL_FROM; });
+    await expect(s.prepare()).rejects.toThrow("Mailing decks is not set up");
+    await expect(sendDeckMail(s.person, waiting.id, {}, file, mail.transport)).rejects.toThrow("Mailing decks is not set up");
+    expect(mail.sent).toEqual([]);
+    expect((await getDeckMail(s.person, waiting.id))?.status).toBe("open");
+    process.env.ZIFFR_DECK_MAIL_FROM = "Ziffr <decks@send.example.test>";
+    await sendDeckMail(s.person, waiting.id, {}, file, mail.transport);
+    expect(mail.sent[0].from).toBe("Ziffr <decks@send.example.test>");
+  });
+
   it("is mailed only when the person presses Send, with fixed words, their Reply-To and a mail to them", async () => {
     const s = await setup(); const mail = outbox(); const to = address();
     const m = await s.prepare(to);

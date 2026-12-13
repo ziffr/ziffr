@@ -253,6 +253,8 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_SMTP_URL` | Mail server | secret | The SMTP server, with its user and password: smtps:// for port 465, smtp:// for 587 or 25. |
 | `ZIFFR_MAIL_FROM` | Sender | `Ziffr <ziffr@example.com>` | The address emails come from, with a name if you like. Your mail server must be allowed to send as it. |
+| `ZIFFR_DECK_MAIL_FROM` | Sender of mailed decks | `Ziffr <decks@send.example.com>` | An address only for decks mailed to people outside, best on a subdomain of its own. Your mail server must be allowed to send as it. Empty: hosted Ziffr mails no deck; a self-hosted one uses the usual sender. |
+| `ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET` | Amazon SES configuration set for mailed decks | `ziffr-deck-mail` | Only with Amazon SES: the configuration set mailed decks are sent under. Empty: none. |
 
 **Replies by email**
 
