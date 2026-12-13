@@ -187,7 +187,8 @@ export async function decideJoin(id: number, approve: boolean) {
 /** Removes a member and hands everything they own to a successor; their Tokens, shares and keys end. */
 export async function removeMemberWithHandover(personId: string, successorId: string) {
   return attempt(async () => {
-    await removeMember(await currentActor(), String(personId), String(successorId));
+    const result = await removeMember(await currentActor(), String(personId), String(successorId));
     done();
+    return { recheckFailed: result.recheckFailed };
   });
 }

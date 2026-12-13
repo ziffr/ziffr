@@ -23,11 +23,11 @@ const done = () => revalidatePath("/", "layout");
 export type { DropSource } from "@ziffr/core/dashboards";
 
 /** Drops something onto a dashboard: always an independent copy (GLOSSARY: Widget). */
-export async function placeWidget(dashboardId: number, source: DropSource, pos?: { x: number; y: number }, confirmReveal?: boolean): Promise<void | { reveal: RevealAsk } | ActionError> {
+export async function placeWidget(dashboardId: number, source: DropSource, pos?: { x: number; y: number }, confirmReveal?: boolean, expectedCount?: number): Promise<void | { reveal: RevealAsk } | ActionError> {
   return attemptAsVisitor("canvas-actions:placeWidget", async () => {
     const actor = await currentActor();
     try {
-      await dash.placeWidget(actor, Number(dashboardId), source, pos, { confirmReveal: confirmReveal === true });
+      await dash.placeWidget(actor, Number(dashboardId), source, pos, { confirmReveal: confirmReveal === true, ...(confirmReveal === true && Number.isSafeInteger(expectedCount) ? { expectedCount } : {}) });
     } catch (e) {
       // Someone would newly see the Metric: the core says so and the person confirms (#2949); the answer carries names only the editor may see.
       if (e instanceof RevealNeedsConfirm) return { reveal: await revealAsk(actor, e) };

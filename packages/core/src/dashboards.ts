@@ -284,12 +284,12 @@ export async function saveDashboardText(actor: Actor, dashboardId: number, text:
 
 /** Drops something onto a dashboard: always an independent copy (GLOSSARY: Widget). Without a position it lands in
  * the first free place in reading order. Returns the new widget's id. */
-export async function placeWidget(actor: Actor, dashboardId: number, source: DropSource, pos?: { x: number; y: number }, opts: { confirmReveal?: boolean } = {}): Promise<number> {
+export async function placeWidget(actor: Actor, dashboardId: number, source: DropSource, pos?: { x: number; y: number }, opts: { confirmReveal?: boolean; expectedCount?: number } = {}): Promise<number> {
   // Who may put a Metric here is unchanged: the owner and Editors of the dashboard, for Metrics they see themselves (specFrom).
   await assertCanEditDashboard(actor, dashboardId);
   const spec = await specFrom(actor, source);
   // Whoever the dashboard is shown to (its owner too) sees the Metric from now on: the person who adds it must say they know (#2949).
-  await assertRevealConfirmed(actor, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings), opts.confirmReveal);
+  await assertRevealConfirmed(actor, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings), opts.confirmReveal, opts.expectedCount);
   await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), dashboardId);
   await assertVisitorRoom(actor, dashboardId, spec.settings);
   // A dashboard that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
