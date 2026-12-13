@@ -6,10 +6,11 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { blockUser, endAccessAgain, signOutUser, unblockUser } from "@/app/installation-actions";
+import type { RoleCounts } from "@ziffr/core/installation-users";
 import { useConfirm, type ConfirmOptions } from "@/components/confirm-dialog";
 
 /** The person an action is about: only what the confirmations name. */
-export type ActionUser = { userId: string; name: string | null; email: string | null; status: "active" | "blocked" | "never_signed_in"; installationAdmin: boolean; you: boolean };
+export type ActionUser = { userId: string; name: string | null; email: string | null; status: "active" | "blocked" | "never_signed_in"; installationAdmin: boolean; you: boolean; roles?: RoleCounts };
 
 /** The actions for one User, each asking first, and the dialog to draw once. */
 export function useUserActions(u: ActionUser) {

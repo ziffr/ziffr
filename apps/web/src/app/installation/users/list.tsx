@@ -10,6 +10,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PanelBadge, RoleCounts, USER_STATUS } from "../panel-list";
+import { deleteAccountReason } from "./delete-account-reason";
 import { useUserActions } from "./user-actions";
 
 /** The table, newest sign-up first. */
@@ -51,10 +52,17 @@ function UserRow({ user: u }: { user: InstallationUser }) {
           <DropdownMenuTrigger aria-label={`Actions for ${a.who}`} disabled={a.pending} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] hover:bg-muted max-md:size-11">
             <MoreHorizontalIcon className="size-4" aria-hidden />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuContent align="end" className="w-72">
             <DropdownMenuItem onClick={() => router.push(href)}>Open</DropdownMenuItem>
             <DropdownMenuItem onClick={a.signOut}>Sign out everywhere</DropdownMenuItem>
             {u.status === "blocked" ? <DropdownMenuItem onClick={a.unblock}>Unblock</DropdownMenuItem> : a.mayBlock && (<><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onClick={a.block}>Block</DropdownMenuItem></>)}
+            {a.mayBlock && u.email && (() => {
+              const reason = deleteAccountReason(u.roles);
+              return (<>
+                <DropdownMenuItem variant="destructive" disabled={!!reason} onClick={() => router.push(`${href}#delete-account`)}>Delete account</DropdownMenuItem>
+                {reason && <p className="px-2 pb-1.5 text-xs text-muted-foreground">{reason}</p>}
+              </>);
+            })()}
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>

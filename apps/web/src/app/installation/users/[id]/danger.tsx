@@ -4,6 +4,7 @@
 // only what the page shows; the core decides.
 import { Button } from "@/components/ui/button";
 import { DeleteAccount } from "../delete-account";
+import { deleteAccountReason } from "../delete-account-reason";
 import { useUserActions, type ActionUser } from "../user-actions";
 
 /** The Danger zone for one User. */
@@ -19,7 +20,7 @@ export function PersonDanger({ user: u }: { user: ActionUser }) {
           <Button type="button" variant="outline" size="sm" disabled={a.pending} onClick={a.endAgain}>End their access again</Button>
           <Button type="button" variant="outline" size="sm" disabled={a.pending} onClick={a.unblock}>Unblock</Button>
         </>) : a.mayBlock && <Button type="button" variant="destructive" size="sm" disabled={a.pending} onClick={a.block}>Block</Button>}
-        {a.mayBlock && <DeleteAccount userId={u.userId} who={a.who} email={u.email} />}
+        {a.mayBlock && <DeleteAccount userId={u.userId} who={a.who} email={u.email} reason={deleteAccountReason(u.roles)} />}
         <Button type="button" variant="outline" size="sm" disabled>Request deletion</Button>
         <Button type="button" variant="outline" size="sm" disabled>Erase now</Button>
       </div>
