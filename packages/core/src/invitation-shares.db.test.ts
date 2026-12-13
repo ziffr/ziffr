@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { acceptInvitation, inviteAndShare, revokeInvitation } from "./invitations";
-import { pendingShares, withdrawPendingShare } from "./invitation-shares";
+import { dropExpiredPendingShares, pendingShares, recheckGuestShares, withdrawPendingShare } from "./invitation-shares";
 import { workspace } from "./test/db-fixtures";
 
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -85,6 +85,10 @@ describe("invite and share", () => {
     await expect(pendingShares(w.actor(ben, "member"), "metric", m.id)).resolves.toEqual([]);
     const [one] = await pendingShares(w.actor(sara), "metric", m.id);
     await expect(withdrawPendingShare(w.actor(ben, "member"), one.id)).rejects.toEqual(forbidden);
+    // An Admin who does not see the Metric takes nothing back from it by id.
+    const hidden = await w.person("admin");
+    await expect(withdrawPendingShare(w.actor(hidden, "admin"), one.id)).rejects.toEqual(forbidden);
+    expect((await pendingShares(w.actor(sara), "metric", m.id)).length).toBe(1);
     await withdrawPendingShare(w.actor(ad, "admin"), one.id);
     expect(await pendingShares(w.actor(sara), "metric", m.id)).toEqual([]);
     const { data: inv } = await db().from("invitations").select("id, revoked_at").eq("email", to).single();
@@ -100,5 +104,32 @@ describe("invite and share", () => {
     expect(sent[0].subject).not.toContain("Weekly sales");
     const { data: log } = await db().from("audit_log").select("*").eq("workspace_id", w.id);
     expect(JSON.stringify(log)).not.toContain("Weekly sales");
+  });
+  it("re-checks a Guest's shares after the accept and takes back one that may no longer be received", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
+    expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
+    expect(await recheckGuestShares((await db().from("invitations").select("id").eq("email", to).single()).data!.id, w.id, gil)).toBe(0);
+    expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
+    // The thing is no longer one a Guest may receive (here it is gone): the Share goes, and nothing names it.
+    const { data: inv } = await db().from("invitations").select("id").eq("email", to).single();
+    await db().from("invitation_shares").update({ object_id: 2147483000 }).eq("invitation_id", inv!.id);
+    await db().from("shares").update({ object_id: 2147483000 }).eq("workspace_id", w.id).eq("user_id", gil);
+    expect(await recheckGuestShares(inv!.id as number, w.id, gil)).toBe(1);
+    expect((await db().from("shares").select("id").eq("workspace_id", w.id).eq("user_id", gil)).data).toEqual([]);
+  });
+  it("drops the pending shares of an invitation that has run out", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
+    const to = address("old");
+    await inviteAndShare(w.actor(sara), { email: to, role: "member", type: "metric", id: m.id, access: "viewer" });
+    const { data: inv } = await db().from("invitations").select("id").eq("email", to).single();
+    const count = async () => (await db().from("invitation_shares").select("id").eq("invitation_id", inv!.id)).data!.length;
+    await dropExpiredPendingShares(w.id);
+    expect(await count()).toBe(1);
+    await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", inv!.id);
+    await dropExpiredPendingShares(w.id);
+    expect(await count()).toBe(0);
   });
 });

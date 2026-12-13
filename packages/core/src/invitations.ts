@@ -24,7 +24,7 @@ import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey,
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
-import { appliedShares, applicableShareIds, pendingShareNames } from "./invitation-shares";
+import { appliedShares, applicableShareIds, dropExpiredPendingShares, pendingShareNames, recheckGuestShares } from "./invitation-shares";
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
 import type { ShareRole } from "./types";
@@ -369,6 +369,13 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     if (error) throw new Error("Joining did not work. Try again.");
     if (result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
     if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
+    // A Guest's shares are checked once more now the database has made them (fail closed: a failed check or removal is an error, never a share left standing).
+    if ((existing ? (existing.role as string) : (inv.role as string)) === "guest") {
+      try { await recheckGuestShares(inv.id, inv.workspace_id as string, who.personId); }
+      catch (e) { console.error("A Guest's shares of an invitation could not be re-checked:", e instanceof Error ? e.message : e); throw new Error("Joining worked, but what was shared with you could not be checked. Ask whoever invited you to share it again."); }
+    }
+    // Housekeeping, never in the way of the joining.
+    dropExpiredPendingShares(inv.workspace_id as string).catch(() => {});
     // The Shares it made, recorded as the sharer's own (as a direct Share is). A failed record never undoes the joining.
     try {
       for (const sh of await appliedShares(inv.id, inv.workspace_id as string)) {
