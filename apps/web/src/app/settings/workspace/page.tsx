@@ -25,6 +25,7 @@ import { YearStartForm } from "./year-start";
 import { QuickAddForm } from "./quick-add";
 import { OrganisationNameForm } from "./organisation-name";
 import { organisationToRename } from "@ziffr/core/organisations";
+import { organisationAdminScreensOn } from "@ziffr/core/organisation-gate";
 import { AcceptsOffersForm } from "./accepts-offers";
 import { AnonymousViewsForm } from "./anonymous-views";
 import { anonymousCandidates, listAnonymousViews, showAnonymousControls } from "@ziffr/ee-peer-standing";
@@ -78,7 +79,7 @@ export default async function WorkspaceSettingsPage() {
   return (
     <FormPage title="Workspace" sub={canEdit ? "The workspace's name, its day, when its year starts, how it writes and reads numbers and computes Attainment, and what kind of business it is." : demo ? "The demo can't be changed." : "Only Owners and Admins change these."}>
         <WorkspaceNameForm name={name} canEdit={canEdit} />
-        {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} lastRename={organisation.lastRename} />}
+        {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} lastRename={organisation.lastRename} peopleLink={await organisationAdminScreensOn(organisation.id)} />}
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
         {/* Links written before the Plan page existed (#size, #billing) lead there, for whoever sees it. */}

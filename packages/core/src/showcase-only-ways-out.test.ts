@@ -60,6 +60,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/account-deletion.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/workspace-deletion-request.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/auth-email.ts": via("sendMail only: refused as 'Email is not set up'"),
+  "packages/core/src/organisation-people.ts": via("the Organisation Admin screens exist only on a hosted Installation (assertOrganisationAdminScreens), and sendMail refuses"),
   "packages/core/src/invitations.ts": via("assertMayLeave throws on this Installation, and sendMail refuses"),
   "packages/core/src/inbound-email.ts": via("answers through sendMail, which refuses; no inbound mail is set up either (inboundEnabled needs mailEnabled)"),
   "packages/core/src/mail-capture.ts": via("answers through sendMail, which refuses; Quick add needs mail"),

@@ -385,6 +385,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setQuickAdd",
     "settings-actions:setAcceptsOffers",
     "settings-actions:renameOrganisation",
+    "organisation/people/actions:makeOrganisationAdmin",
+    "organisation/people/actions:stepDownAsOrganisationAdmin",
     "offer-actions:makeOffer",
     "offer-actions:withdrawOffer",
     "offer-actions:setOfferBeyond",

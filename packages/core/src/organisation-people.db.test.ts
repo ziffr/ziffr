@@ -1,0 +1,85 @@
+// The Organisation's people list against the real database (GLOSSARY: Organisation, Organisation Admin, Allowance; spec 0114): the
+// shape, what is left out, a person in two Organisations, and every way the screens stay off.
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { Forbidden } from "./actor";
+import { listOrganisationPeople } from "./organisation-people";
+import { adminSetup } from "./test/organisation-admin-fixtures";
+import { implicitOrganisationId, workspace } from "./test/db-fixtures";
+import { organisationAdminScreensOn } from "./organisation-gate";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
+const setup = async (on: Parameters<typeof adminSetup>[0] = {}) => { const s = await adminSetup(on); cleanups.push(s.cleanup); return s; };
+
+describe("listOrganisationPeople", () => {
+  it("gives names, roles, Metric counts, invitations and Allowance use, and no Metric name or value", async () => {
+    const s = await setup();
+    const member = await s.w.person("member", { email: "ben@example.org" });
+    const guest = await s.w.person("guest");
+    await s.w.metric(member, { name: "Secret revenue" });
+    await s.w.metric(member, { name: "Secret margin" });
+    await s.w.metric(member, { name: "Gone", archived_at: new Date().toISOString() });
+    await db().from("invitations").insert({ workspace_id: s.w.id, token: `tok${randomUUID().replace(/-/g, "")}`, role: "member", email: "new@example.org", created_by: s.owner, expires_at: new Date(Date.now() + 864e5).toISOString() }).throwOnError();
+    const list = await listOrganisationPeople({ personId: s.owner, organisationId: s.organisation });
+    const ben = list.people.find((p) => p.personId === member)!;
+    expect(ben.workspaces).toEqual([{ workspaceId: s.w.id, workspaceName: "People", role: "member", metricsOwned: 2 }]);
+    expect(ben.email).toBe("ben@example.org");
+    expect(list.people.find((p) => p.personId === guest)!.workspaces[0]!.role).toBe("guest");
+    expect(list.people.find((p) => p.personId === s.owner)!.isOrganisationAdmin).toBe(true);
+    expect(list.people.every((p) => p.blocked === false)).toBe(true);
+    expect(list.invitations).toHaveLength(1);
+    expect(list.invitations[0]).toMatchObject({ email: "new@example.org", role: "member", workspaceName: "People", invitedBy: expect.any(String) });
+    expect(list.allowances.people.used).toBe(2);
+    expect(list.allowances.guests.used).toBe(1);
+    expect(list.allowances.workspaces.used).toBe(1);
+    expect(JSON.stringify(list)).not.toMatch(/Secret|Gone/);
+  });
+
+  it("leaves out made-up people, Contacts, and Practice and Trial Workspaces; searches; pages", async () => {
+    const s = await setup();
+    const real = await s.w.person("member", { email: "findme@example.org" });
+    await s.w.contact({ email: "contact@example.org" });
+    const practice = await workspace("Practice", { organisation: s.organisation, practice: true });
+    cleanups.push(practice.cleanup);
+    const trial = await workspace("Trial", { organisation: s.organisation });
+    cleanups.push(trial.cleanup);
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 864e5).toISOString() }).eq("id", trial.id).throwOnError();
+    const trialPerson = await trial.person("member");
+    const all = await listOrganisationPeople({ personId: s.owner, organisationId: s.organisation });
+    expect(all.people.map((p) => p.personId).sort()).toEqual([s.owner, real].sort());
+    expect(all.people.map((p) => p.personId)).not.toContain(trialPerson);
+    const found = await listOrganisationPeople({ personId: s.owner, organisationId: s.organisation }, { search: "FINDME" });
+    expect(found.people.map((p) => p.personId)).toEqual([real]);
+    expect(found.total).toBe(1);
+    expect((await listOrganisationPeople({ personId: s.owner, organisationId: s.organisation }, { page: 2 })).people).toEqual([]);
+  });
+
+  it("shows a person of two Organisations only here, with only this Organisation's Workspaces", async () => {
+    const s = await setup();
+    const shared = await s.w.person("member");
+    const elsewhere = await workspace("Elsewhere");
+    cleanups.push(elsewhere.cleanup);
+    await db().from("memberships").insert({ workspace_id: elsewhere.id, user_id: shared, role: "member" }).throwOnError();
+    const list = await listOrganisationPeople({ personId: s.owner, organisationId: s.organisation });
+    expect(list.people.find((p) => p.personId === shared)!.workspaces.map((w) => w.workspaceName)).toEqual(["People"]);
+  });
+
+  it("is refused for a non-Admin, for another Organisation's Admin, with the setting off, with the feature missing, and on a self-hosted Installation", async () => {
+    const s = await setup();
+    const member = await s.w.person("member");
+    await expect(listOrganisationPeople({ personId: member, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
+    const foreign = await workspace("Foreign");
+    cleanups.push(foreign.cleanup);
+    const stranger = await foreign.person("owner");
+    await expect(listOrganisationPeople({ personId: stranger, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_ORGANISATION_ADMIN");
+    await expect(listOrganisationPeople({ personId: s.owner, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
+    const noFeature = await setup({ feature: false, hosted: false });
+    await expect(listOrganisationPeople({ personId: noFeature.owner, organisationId: noFeature.organisation })).rejects.toBeInstanceOf(Forbidden);
+    // A self-hosted Installation cannot hold an Organisation of its own (the database keeps ZIFFR_HOSTED on then), so the screens
+    // are off there for the one Organisation it has: the implicit one.
+    expect(await organisationAdminScreensOn(await implicitOrganisationId())).toBe(false);
+  });
+});
