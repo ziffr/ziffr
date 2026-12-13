@@ -18,7 +18,10 @@ const saved: Record<string, string | undefined> = {};
 beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
 afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+// The hosted flag goes last: it cannot be removed while Workspaces with an Organisation of their own still exist, and a flag
+// left on makes the next test file in the shard (Slack's, for one) see a hosted Installation.
+const lastCleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); for (const c of lastCleanups.splice(0)) await c(); });
 async function ws(name = "Closing") { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
 async function admin() { const a = await installationAdmin(); cleanups.push(a.cleanup); return a.actor; }
 async function signsIn(personId: string) {
@@ -159,7 +162,7 @@ const hosted = async () => {
   const was = !!(await db().from("installation_settings").select("name").eq("name", "ZIFFR_HOSTED").maybeSingle()).data;
   await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
   process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
-  cleanups.push(async () => { delete process.env.ZIFFR_CLOUD_KEY; if (!was) await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED"); });
+  lastCleanups.push(async () => { delete process.env.ZIFFR_CLOUD_KEY; if (!was) await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED").throwOnError(); });
 };
 
 describe("fix round 1", () => {
