@@ -214,12 +214,15 @@ describe("add people without asking", () => {
     expect(results.filter((r) => r.state === "approved").length).toBeLessThanOrEqual(AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR / 5);
   });
 
-  it("switching back on clears a stale audit flag", async () => {
+  it("a system switch-off then an Owner switching it on again: the Audit Log has the off line once, then the on line", async () => {
     const s = await setup();
+    const other = await s.w.person("owner");
     await setAddWithoutAsking(s.ownerActor, true);
-    await setAddWithoutAsking(s.ownerActor, false);
-    await db().from("workspaces").update({ org_auto_add_audit_due: true }).eq("id", s.w.id).throwOnError();
-    await setAddWithoutAsking(s.ownerActor, true);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
+    expect((await db().from("workspaces").select("org_auto_add_audit_due").eq("id", s.w.id).single()).data?.org_auto_add_audit_due).toBe(true);
+    await setAddWithoutAsking(s.w.actor(other, "owner"), true);
+    const kinds = (await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id")).data?.map((r) => r.kind);
+    expect(kinds).toEqual(["org_add.on", "org_add.off", "org_add.on"]);
     expect((await db().from("workspaces").select("org_auto_add_audit_due").eq("id", s.w.id).single()).data?.org_auto_add_audit_due).toBe(false);
   });
 

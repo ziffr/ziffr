@@ -72,9 +72,11 @@ export async function setAddWithoutAsking(actor: Actor, on: boolean): Promise<vo
   await assertOrganisationAdminScreens(org.id);
   const { data: ws } = await db().from("workspaces").select("org_auto_add, practice_for, trial_ends_at, closed_because").eq("id", actor.workspaceId).maybeSingle();
   if (!ws || ws.practice_for || ws.trial_ends_at || ws.closed_because) throw new Refused("This setting is not available for this Workspace.");
+  // A switch-off the system made earlier still owes its Audit Log line: write it before this change, so it is recorded exactly once.
+  if (on) await settleSwitch(actor.workspaceId, org.id, null, false);
   if ((ws.org_auto_add === true) === on) return;
   // Claim the change, so two Owners clicking at once log one line each way.
-  const { data: done, error } = await db().from("workspaces").update({ org_auto_add: on, org_auto_add_by: on ? actor.personId : null, ...(on ? { org_auto_add_audit_due: false } : {}) })
+  const { data: done, error } = await db().from("workspaces").update({ org_auto_add: on, org_auto_add_by: on ? actor.personId : null })
     .eq("id", actor.workspaceId).eq("org_auto_add", !on).select("id");
   if (error) throw new Error("The setting could not be changed.");
   if (!done?.length) return;
