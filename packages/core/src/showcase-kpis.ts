@@ -49,6 +49,9 @@ function line(v: unknown, max: number): string | null {
 const count = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000 ? (v as number) : null);
 
 /** One entry of the file as it may be served, with what it is filed under; null when anything about it is not as it should be. */
+/** A count too small to serve (it could point at one interview) goes out as 0, whatever the file says. */
+const floored = (n: number) => (n < KPI_MIN_INTERVIEWS ? 0 : n);
+
 function readEntry(raw: unknown): { industry: unknown; useType: unknown; suggestion: KpiSuggestion } | null {
   if (typeof raw !== "object" || raw === null) return null;
   const e = raw as Record<string, unknown>;
@@ -59,7 +62,7 @@ function readEntry(raw: unknown): { industry: unknown; useType: unknown; suggest
   if (goodDirection !== "up" && goodDirection !== "down" && goodDirection !== "range" && goodDirection !== "") return null;
   if (source !== "seed" && source !== "interviews") return null;
   if (source === "interviews" && agreed < KPI_MIN_INTERVIEWS) return null;
-  return { industry: e.industry, useType: e.useType, suggestion: { name, function: fn, unit, goodDirection, calculated, formula, source, agreed, accepted, changed } };
+  return { industry: e.industry, useType: e.useType, suggestion: { name, function: fn, unit, goodDirection, calculated, formula, source, agreed: floored(agreed), accepted: floored(accepted), changed: floored(changed) } };
 }
 
 /** The suggestions of the file at `path` that fit, in the file's order; empty when the file cannot be used. Pure of the database. */
