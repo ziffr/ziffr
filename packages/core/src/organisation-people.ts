@@ -40,18 +40,21 @@ const PAGE_SIZE = 25;
 const MAX_SEARCH = 100;
 const READ_PAGE = 1000; // the database's default row cap: a read of more rows has to go in pages
 
-// A person's id: a uuid, with the short prefix some ids carry (profile ids are text). Checked on the server before it is used.
+// A person's id: a uuid, with the short prefix some ids carry (profile ids are text; test fixtures use one). Checked on the server before
+// it is used. What makes a person appointable is a sign-in, not the shape of the id (a Feed, a Contact or a made-up person has none).
 const PERSON_ID = /^(?:[a-z]{1,8}-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Reads every row of a query in pages of `pageSize` (default the database's row cap), so a large Organisation is never cut short.
- * `page` must give the same stable order each time. Throws on a read error. */
+ * It reads on until an empty page: a deployment whose row cap is below `pageSize` returns short pages that are not the last.
+ * `page` must give the same stable order each time (offset paging is not one snapshot). Throws on a read error. */
 export async function readAllRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, pageSize = READ_PAGE): Promise<T[]> {
   const rows: T[] = [];
-  for (let from = 0; ; from += pageSize) {
+  for (let from = 0; ; ) {
     const { data, error } = await page(from, from + pageSize - 1);
     if (error) throw new Error("The people could not be read.");
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < pageSize) return rows;
+    if (!data?.length) return rows;
+    rows.push(...data);
+    from += data.length; // by what came back, not by `pageSize`: a shorter page must not skip rows
   }
 }
 
@@ -155,10 +158,11 @@ export async function appointOrganisationAdmin(actor: { personId: string; organi
   const admin: OrganisationActor = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
   if (typeof personId !== "string" || !PERSON_ID.test(personId)) throw new Refused("Pick a person.");
-  // A Showcase's or Practice's made-up person has no sign-in and is never an Organisation Admin.
-  const { data: target, error: targetError } = await db().from("profiles").select("made_up_in").eq("id", personId).maybeSingle();
+  // Only a person with a sign-in can be appointed: a made-up person, a Contact, a Feed or any other pseudo-person has none. An unknown
+  // id and one outside the Organisation get the same answer as someone holding no role here, so nobody learns who exists.
+  const { data: target, error: targetError } = await db().from("profiles").select("auth_user_id, made_up_in").eq("id", personId).maybeSingle();
   if (targetError) throw new Error("The person could not be read.");
-  if (!target || target.made_up_in) throw new Refused("Pick a person.");
+  if (!target || !target.auth_user_id || target.made_up_in) throw new Refused("That person holds no role in this Organisation's Workspaces.");
   const before = new Set((await listOrganisationAdmins(admin)).map((a) => a.personId));
   if (await organisationBlockedPerson(admin.organisationId, personId)) throw new Refused("This person is blocked in the Organisation. Unblock them first.");
   await addOrganisationAdmin(admin, personId);

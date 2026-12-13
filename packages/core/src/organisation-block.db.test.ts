@@ -150,7 +150,7 @@ describe("blockPerson and unblockPerson", () => {
 
   it("a block racing an appointment never leaves a blocked Organisation Admin", async () => {
     const s = await setup();
-    const ben = await s.w.person("member");
+    const ben = await s.w.person("member", { signIn: true });
     const me = { personId: s.owner, organisationId: s.organisation };
     await Promise.allSettled([blockPerson(me, ben), appointOrganisationAdmin(me, ben)]);
     const { data: isAdmin } = await db().from("organisation_admins").select("person_id").eq("organisation_id", s.organisation).eq("person_id", ben);

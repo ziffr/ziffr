@@ -15,7 +15,7 @@ const lines = async (org: string) => ((await db().from("organisation_log").selec
 describe("appointing and stepping down", () => {
   it("appoints a Member, logs it once, and an Admin may step down when another remains", async () => {
     const s = await setup();
-    const member = await s.w.person("member");
+    const member = await s.w.person("member", { signIn: true });
     await appointOrganisationAdmin({ personId: s.owner, organisationId: s.organisation }, member);
     await appointOrganisationAdmin({ personId: s.owner, organisationId: s.organisation }, member);
     expect(await isAdmin(s.organisation, member)).toBe(true);
@@ -48,7 +48,7 @@ describe("appointing and stepping down", () => {
 
   it("reaches a pure administrator: invited, approved, appointed, then removed from the Workspace", async () => {
     const s = await setup();
-    const member = await s.w.person("member");
+    const member = await s.w.person("member", { signIn: true });
     await appointOrganisationAdmin({ personId: s.owner, organisationId: s.organisation }, member);
     await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", member).throwOnError();
     expect(await isAdmin(s.organisation, member)).toBe(true);

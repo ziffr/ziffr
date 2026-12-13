@@ -116,11 +116,13 @@ describe("listOrganisationPeople", () => {
     expect(list.total).toBe(1011); // the Owner and the 1,010
   });
 
-  it("reads in pages until the last short one, and fails closed on an error", async () => {
+  it("reads in pages until an empty one, so a row cap below the page size cuts nothing, and fails closed on an error", async () => {
     const calls: [number, number][] = [];
     const rows = await readAllRows<number>(async (from, to) => { calls.push([from, to]); return { data: Array.from({ length: Math.max(0, Math.min(to + 1, 7) - from) }, (_, i) => from + i), error: null }; }, 3);
     expect(rows).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(calls).toEqual([[0, 2], [3, 5], [6, 8]]);
+    expect(calls).toEqual([[0, 2], [3, 5], [6, 8], [7, 9]]);
+    const capped = await readAllRows<number>(async (from, to) => ({ data: [0, 1, 2, 3, 4].slice(from, Math.min(to + 1, from + 2)), error: null }), 1000); // the server cuts every page to 2 rows
+    expect(capped).toEqual([0, 1, 2, 3, 4]);
     await expect(readAllRows(async () => ({ data: null, error: new Error("x") }))).rejects.toThrow();
   });
 
@@ -132,6 +134,15 @@ describe("listOrganisationPeople", () => {
     cleanups.push(showcase.cleanup);
     const madeUp = await showcase.madeUp("member");
     await expect(appointOrganisationAdmin(actor, madeUp)).rejects.toBeInstanceOf(Refused);
+    // A profile without a sign-in that is not made up (a Contact) is refused too, and an unknown id gets the same answer as a person outside the Organisation.
+    const contact = await s.w.contact({ email: "contact@example.org" });
+    const outsider = await workspace("Elsewhere");
+    cleanups.push(outsider.cleanup);
+    const outsideId = await outsider.person("owner", { signIn: true }); // has a sign-in, but holds no role here
+    const answers = [];
+    for (const id of [contact, crypto.randomUUID(), outsideId]) answers.push(await appointOrganisationAdmin(actor, id).catch((e) => (e as Error).message));
+    expect(new Set(answers).size).toBe(1);
+    expect(answers[0]).toBe("That person holds no role in this Organisation's Workspaces.");
     expect((await db().from("organisation_admins").select("person_id").eq("organisation_id", s.organisation).eq("person_id", madeUp)).data).toEqual([]);
   });
 
@@ -141,7 +152,7 @@ describe("listOrganisationPeople", () => {
     cleanups.push(showcase.cleanup);
     const madeUp = await showcase.madeUp("member");
     await db().from("organisation_admins").upsert({ organisation_id: s.organisation, person_id: madeUp }).throwOnError();
-    const member = await s.w.person("member");
+    const member = await s.w.person("member", { signIn: true });
     await expect(appointOrganisationAdmin({ personId: madeUp, organisationId: s.organisation }, member)).rejects.toBeInstanceOf(Forbidden);
     await expect(stepDownOrganisationAdmin({ personId: madeUp, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
     expect((await db().from("organisation_admins").select("person_id").eq("organisation_id", s.organisation).eq("person_id", madeUp)).data).toHaveLength(1);
