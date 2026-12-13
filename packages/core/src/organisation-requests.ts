@@ -35,7 +35,6 @@ const ROLE_WORD: Record<string, string> = { guest: "a Guest", member: "a Member"
 /** What the Admin gets back when filing: the same words for every address, whether it has an account or not. */
 export type AddRequestResult = { state: "waiting" | "approved"; invited?: number; failed?: { email: string; reason: string }[] };
 
-type Row = { id: number; request_id: number; workspace_id: string; state: string; created_at: string; organisation_requests: { id: number; organisation_id: string; kind: string; requested_by: string; role: string | null; emails: string[]; address_count: number; created_at: string } };
 
 async function name(personId: string): Promise<string> {
   const { data } = await db().from("profiles").select("name").eq("id", personId).maybeSingle();

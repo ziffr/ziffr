@@ -45,6 +45,8 @@ revoke all on table organisation_request_workspaces from public, anon, authentic
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('organisation_requests', 'requested_by', 'kept', null),
   ('organisation_requests', 'subject_person_id', 'kept', null),
+  -- Addresses of people who may not be in Ziffr yet, held only while the request waits and dropped when it is answered or withdrawn.
+  ('organisation_requests', 'emails', 'not_a_person', null),
   ('organisation_request_workspaces', 'decided_by', 'kept', null);
 
 insert into demo_closed_tables (table_name, reason) values
