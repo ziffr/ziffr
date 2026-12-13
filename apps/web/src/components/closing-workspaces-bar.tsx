@@ -4,7 +4,7 @@ import Link from "next/link";
 import { closingWorkspacesOf } from "@ziffr/core/account-and-workspaces-deletion";
 
 /** The notice: one sentence per closing Workspace and the link to the download page. */
-export function ClosingWorkspacesBar({ workspaces }: { workspaces: { name: string; runAt: string }[] }) {
+function ClosingWorkspacesBar({ workspaces }: { workspaces: { name: string; runAt: string }[] }) {
   return (
     <p role="status" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs text-[var(--foreground)] sm:px-6">
       <span>{workspaces.map((w) => `${w.name} will be deleted on ${new Date(w.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`).join(". ")}. It takes no new content.</span>
