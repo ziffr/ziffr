@@ -3,7 +3,7 @@
 // sits after the other questions because it takes many Metrics of one kind (3 to 50) rather than a few in named Slots. The person
 // ticks the Metrics on the canvas that measure the same thing, may name a day inside the period they want, and asks. With more peers
 // than the Workspace's Feature Access allows the button is greyed and the reason is said in a line; the server checks it again.
-// The answer is shown in place: the chart above its words, as under the canvas. Only what the server returned is shown.
+// The answer is shown in place: its words first, then the chart, as under the canvas. Only what the server returned is shown.
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { CanvasMetric } from "@ziffr/core/analysis-picker";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
@@ -82,8 +82,7 @@ export function StandingEntry({ canvas }: { canvas: CanvasMetric[] }) {
           {message && <p role="alert" className="text-xs text-destructive">{message}</p>}
           {shown && (
             <div role="status" className="space-y-2 border-t border-[var(--border)] pt-3">
-              <ResultCharts chart={shown.takeaway.chart} describedBy={words} style={shown.style} yearStart={shown.yearStart} />
-              <TakeawayView id={words} takeaway={shown.takeaway} />
+              <TakeawayView id={words} takeaway={shown.takeaway} picture={<ResultCharts chart={shown.takeaway.chart} describedBy={words} style={shown.style} yearStart={shown.yearStart} />} />
               {/* The widget keeps the picks and the day, never this result: it is worked out again, for whoever opens it, each time. */}
               <Button type="button" variant="outline" disabled={pending} onClick={() => { const name = window.prompt("Save to your widgets as:", "Where does each stand?"); if (name) start(() => keepAsWidget(shown.widget, name)); }}><BookmarkPlus aria-hidden /> Save as widget</Button>
             </div>

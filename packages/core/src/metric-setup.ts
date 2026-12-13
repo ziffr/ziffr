@@ -49,15 +49,15 @@ const NAMES_MAX = 8;
 /** Words other people wrote, for the assistant's text: in quotes, without quote marks, line breaks or control characters, cut to 80. */
 export const quoted = (s: string) => `“${s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"“”„‟«»]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)}”`;
 /** A person in a line: their name, and whether it is the viewer. */
-type Party = { name: string; self: boolean };
+export type Party = { name: string; self: boolean; /** A Feed, not a person. */ system?: boolean };
 /** Parties as words: for the screen the viewer is "you" (first) and the others plain; for the assistant every name is quoted. */
 const partyWords = (all: Party[], say: boolean) => (say ? all.map((p) => quoted(p.name)) : [...all.filter((p) => p.self).map(() => "you"), ...all.filter((p) => !p.self).map((p) => p.name)]);
 
 const list = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 const names = (all: string[]) => list(all.length > NAMES_MAX ? [...all.slice(0, NAMES_MAX), `${all.length - NAMES_MAX} more`] : all);
 
-/** Who of the Metric's Submitters this person may see, by name: as the Metric's page shows them. Not their stand-ins. */
-async function submittersSeen(actor: Actor, metric: Pick<Metric, "id">): Promise<Party[]> {
+/** Who of the Metric's Submitters this person may see, by name: as the Metric's page shows them. Not their stand-ins. The caller has checked that the person sees the Metric. */
+export async function submittersSeen(actor: Actor, metric: Pick<Metric, "id">): Promise<Party[]> {
   const { data: tokens } = await db().from("tokens").select("submitter_id").eq("metric_id", metric.id).eq("workspace_id", actor.workspaceId).is("stands_in_for", null);
   const ids = [...new Set((tokens ?? []).map((t) => t.submitter_id as string))];
   if (!ids.length) return [];
@@ -65,7 +65,7 @@ async function submittersSeen(actor: Actor, metric: Pick<Metric, "id">): Promise
   const [people, { data: feeds }] = await Promise.all([peopleFor(actor), actor.role === "guest" ? Promise.resolve({ data: [] }) : db().from("feeds").select("person_id, name").eq("workspace_id", actor.workspaceId).in("person_id", ids)]);
   const feed = new Map((feeds ?? []).map((f) => [f.person_id as string, f.name as string]));
   const person = new Map(people.map((p) => [p.id, p.name]));
-  return ids.flatMap((id) => (feed.has(id) ? [{ name: feed.get(id)!, self: id === actor.personId }] : person.has(id) ? [{ name: person.get(id)!, self: id === actor.personId }] : [])).sort((a, b) => a.name.localeCompare(b.name));
+  return ids.flatMap((id) => (feed.has(id) ? [{ name: feed.get(id)!, self: id === actor.personId, system: true }] : person.has(id) ? [{ name: person.get(id)!, self: id === actor.personId }] : [])).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Who sees the Metric and why, from the sharing panel's own answer: the owner, and those it is shared with or through a Group. */

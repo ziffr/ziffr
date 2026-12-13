@@ -18,7 +18,7 @@ import { SHOWCASE_FORMAT } from "./vocabulary.js";
 import { ancestryRule, asPlan, clean, diffSide, liveAndNewest, readSource, readVersions, sideSeq, versionLine, type DiffSide, type GitSource, type SourceFlags, type VersionRow } from "./versions.js";
 
 /** The commands of the remote mode. */
-export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "versions", "diff", "rollback", "pin", "unpin", "hold", "unhold", "apply-from-git", "extend", "link", "login", "run", "doctor"] as const;
+export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "versions", "diff", "rollback", "pin", "unpin", "hold", "unhold", "apply-from-git", "extend", "link", "login", "kpis", "run", "doctor"] as const;
 
 /** The address used when none is given. */
 export const DEFAULT_SERVER = "https://showcase.ziffr.net";
@@ -68,6 +68,7 @@ const USAGE_REMOTE = [
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
   "  showcase link <name> <person>         a one-time sign-in link for one made-up person; --workspace <slug> when the person is in several",
   "  showcase login                        a one-time link that opens the Partner screen in your browser (works once, for ten minutes)",
+  "  showcase kpis --industry <key> --use-type <type> [--function <name>]  numbers usually asked for, to propose in an interview (empty where the server has none for your Key)",
   "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
   "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
   "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --oidc (in a GitHub Actions job with id-token: write: no key, the job's own token is exchanged for a 15-minute key; needs a Trust and the name of the Showcase; --partner <slug> or ZIFFR_SHOWCASE_PARTNER where the server hosts Partners), --json, --format github (the result as GitHub annotations, safe for a job summary); --local keeps the old mode that builds on this machine (see the guide).",
@@ -732,6 +733,35 @@ async function listCommand(ctx: Ctx, json: boolean): Promise<RunResult> {
   return { out: [...out, quotaLine(l.quota) ?? ""].filter(Boolean), code: 0 };
 }
 
+/** The three words of `kpis`, taken out of the arguments as the server's query; other commands keep theirs. */
+function takeKpiFlags(rest: string[]): URLSearchParams {
+  const asked = new URLSearchParams();
+  if (rest[0] !== "kpis") return asked;
+  for (const [flag, field] of [["--industry", "industry"], ["--use-type", "useType"], ["--function", "function"]] as const) {
+    const v = takeFlag(rest, flag);
+    if (v !== undefined) asked.set(field, v);
+  }
+  return asked;
+}
+
+/** `kpis`: the server's suggestions for one industry and kind of use, each with where it comes from. Server text is untrusted and cut. */
+async function kpisCommand(ctx: Ctx, asked: URLSearchParams, json: boolean): Promise<RunResult> {
+  const got = await must(ctx, "GET", `/api/showcase/v1/kpis?${asked.toString()}`);
+  if (json) return { out: [JSON.stringify(got)], code: 0 };
+  const rows = (Array.isArray(got.kpis) ? got.kpis : []).slice(0, 100) as Record<string, unknown>[];
+  if (!rows.length) return { out: ["No suggestions for this industry and kind of use."], code: 0 };
+  const often = (v: unknown) => (Number(v) >= 3 ? `${Number(v)} or more` : "fewer than 3");
+  return {
+    out: rows.map((r) => {
+      const good = r.goodDirection === "up" || r.goodDirection === "down" ? `${r.goodDirection} is good` : r.goodDirection === "range" ? "good within a range" : "";
+      const facts = [plain(r.function), plain(r.unit), good, r.calculated === true ? `calculated${r.formula ? `: ${plain(r.formula)}` : ""}` : ""].filter(Boolean).join("; ");
+      const from = r.source === "interviews" ? `from interviews: agreed ${often(r.agreed)}, accepted as proposed ${often(r.accepted)}, changed ${often(r.changed)}` : "starter suggestion, not yet backed by interviews";
+      return `${plain(r.name)} (${facts}) [${from}]`;
+    }),
+    code: 0,
+  };
+}
+
 async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResult> {
   const args = [...argv];
   try {
@@ -741,6 +771,7 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
     const keyFile = takeFlag(rest, "--key-file");
     const server = takeFlag(rest, "--server");
     const sourceFlags = takeSourceFlags(rest);
+    const asked = takeKpiFlags(rest);
     const ask = takeAsk(rest);
     const workspace = takeFlag(rest, "--workspace");
     // A CI job with no key of its own uses the job's identity token (decision 26): the key lasts 15 minutes and is never stored.
@@ -763,7 +794,7 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
-    const needsName = command !== "status" && command !== "list" && command !== "login";
+    const needsName = command !== "status" && command !== "list" && command !== "login" && command !== "kpis";
     const optionalName = command === "status";
     const wanted = command === "diff" ? 2 : ["push", "extend", "link", "rollback", "pin", "apply-from-git"].includes(command) ? 1 : 0;
     const extras = [extra, ...more].filter((x) => x !== undefined).length;
@@ -807,6 +838,7 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
         const s = r.showcase as { expiresAt?: unknown } | undefined;
         return { out: json ? [JSON.stringify(r)] : [`${name} now ends on ${plain(s?.expiresAt).slice(0, 10)}.`], code: 0 };
       }
+      case "kpis": return await kpisCommand(ctx, asked, json);
       case "login": {
         // The server answers {url, expiresAt}; the token is in the address after the # sign, so it is printed once and never logged.
         const r = await must(ctx, "POST", "/api/showcase/v1/login");

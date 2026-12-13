@@ -53,11 +53,14 @@ A switch is on for `true`, `1` or `yes`, and off otherwise. A value that cannot 
 | `ZIFFR_SHOWCASE_RESET_HOUR` | The quiet hour, 0 to 23, at which the nightly reset starts. | `3` |
 | `ZIFFR_SHOWCASE_TIMEZONE` | The time zone the reset hour is read in, for example `Europe/Berlin`. A name that is not a time zone means UTC. | `UTC` |
 | `ZIFFR_SHOWCASE_SKILL_FILE` | The path, inside the app container, of a plain markdown file with the richer Showcase skill text for your Partners. Mount it as a read-only plain file (a symbolic link is refused); it is not part of the repository. A standard Showcase Key of a Partner is served that text; a pipeline key and everyone else get the basic text. | not set |
+| `ZIFFR_SHOWCASE_KPI_FILE` | The path, inside the app container, of a JSON file with the numbers usually asked for, served by `showcase kpis` to a Partner's own standard Showcase Key. Mount it as a read-only plain file of at most 2 MB (a symbolic link is refused); it is not part of the repository. The format is below the table. | not set |
 | `ZIFFR_SHOWCASE_READS_PER_MINUTE` | How many calls a minute one Showcase Key may make to the admin API. | `120` |
 | `ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR` | How many wrong keys one network address may send in an hour before every key from it is refused. | `20` |
 | `ZIFFR_SHOWCASE_WRONG_WORDS_PER_HOUR` | The same for wrong Access Words typed on the front page. | `10` |
 | `ZIFFR_SHOWCASE_WORK_BITS` | Switches on a small puzzle on the front page, from 1 to 22. The larger the number, the longer a visitor's browser works before it may try a word. Raise it when somebody guesses words in bulk. | `0` (off) |
 | `ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL` | The most Workspaces all Showcases together may hold. | `2000` |
+
+The file of `ZIFFR_SHOWCASE_KPI_FILE` is `{"version": 1, "entries": [...]}`, best suggestion first. Each entry holds `industry` (a word of the Showcase File), `useType` (`company-dashboard`, `team-monitoring`, `project`, `personal`, `portfolio` or `other`), `function` (the business function that owns the number), `name`, `unit`, `goodDirection` (`up`, `down`, `range` or empty), `calculated`, `formula`, `source` (`seed` for a suggestion you wrote ahead, `interviews` for one summed from interviews), and the counts `agreed`, `accepted` and `changed`. Round the counts before you write them. An `interviews` entry with `agreed` below 3 is never served. A pipeline key, and a server without a usable file, get an empty list.
 
 The nightly reset needs the clock, the same one that calls every other [scheduled job](jobs.md). The Docker set-up has it. If you use your own Supabase project, set the [jobs](jobs.md) up first.
 
