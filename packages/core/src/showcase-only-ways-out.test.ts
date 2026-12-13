@@ -65,6 +65,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/inbound-email.ts": via("answers through sendMail, which refuses; no inbound mail is set up either (inboundEnabled needs mailEnabled)"),
   "packages/core/src/mail-capture.ts": via("answers through sendMail, which refuses; Quick add needs mail"),
   "packages/core/src/operator-import.ts": via("the customer's mail is queued (deliverEmailNotice, queue: true: it ends in the Outbox) and the operator's copy goes through sendMail, which refuses; both failures are caught and the import is never undone by them"),
+  "packages/core/src/deck-mails.ts": via("sendMail only: refused as 'Email is not set up'; assertMayLeave throws"),
   "packages/core/src/share-proposals.ts": via("sendMail only: refused as 'Email is not set up'; assertMayLeave throws"),
   "packages/core/src/mailbox-poller.ts": via("reads through the locked IMAP connector; its refusals go through sendMail, which refuses"),
   "packages/core/src/slack-send.ts": via("sendSlackDelivery asks heldBack, true here; callSlack refuses"),
