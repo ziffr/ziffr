@@ -12,15 +12,20 @@ import { fillWidgetText } from "./placeholders";
 import type { ColumnsElement, FigureElement, GapTableElement, MetricTableElement, SlideTone } from "@ziffr/pack/slide-element";
 import type { CanvasData, Metric, Period, Point, YearStart } from "./types";
 
-/** How one element writes large numbers: as they are, in thousands or in millions. */
-export type SlideScale = { div: 1 | 1000 | 1_000_000; suffix: "" | "k" | "M" };
+/** How one element writes large numbers: as they are, in thousands, millions or billions. */
+export type SlideScale = { div: 1 | 1000 | 1_000_000 | 1_000_000_000; suffix: "" | "k" | "M" | "bn" };
+
+/** The word for each scale's letter, as a title or a unit spells it out. */
+export const SCALE_WORD = { k: "thousand", M: "million", bn: "billion" } as const;
 
 const PLAIN_SCALE: SlideScale = { div: 1, suffix: "" };
 
-/** The scale for numbers as large as `largest`: millions from a million, thousands from ten thousand. */
+/** The scale for numbers as large as `largest`: thousands from ten thousand, millions from a million, billions from a
+ * billion. A number that would read "1,000" in the smaller scale takes the larger one. */
 export function scaleOf(largest: number): SlideScale {
   const size = Math.abs(largest);
-  if (size >= 1_000_000) return { div: 1_000_000, suffix: "M" };
+  if (size >= 999_995_000) return { div: 1_000_000_000, suffix: "bn" };
+  if (size >= 999_500) return { div: 1_000_000, suffix: "M" };
   if (size >= 10_000) return { div: 1000, suffix: "k" };
   return PLAIN_SCALE;
 }
@@ -54,10 +59,12 @@ export function elementScale(m: Metric, ctx: Pick<SlideContext, "data" | "metric
 export function writeSlideValue(m: Metric, v: number | null | undefined, scale: SlideScale, data: CanvasData, opts: { bare?: boolean; change?: boolean; between?: boolean } = {}): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
   let s = scale;
-  // Two decimals of a million hide anything under 5,000.
-  if (!opts.bare && v !== 0 && s.div > 1 && Math.abs(v) / s.div < (s.suffix === "M" ? 0.005 : 0.5)) s = scaleOf(v);
-  const decimals = s.suffix === "M" ? 2 : s.suffix === "k" ? 0 : m.decimals;
+  // Two decimals of a million hide anything under 5,000, of a billion anything under 5 million.
+  if (!opts.bare && v !== 0 && s.div > 1 && Math.abs(v) / s.div < (s.suffix === "k" ? 0.5 : 0.005)) s = scaleOf(v);
   const n = v / s.div;
+  let decimals = s.suffix === "k" ? 0 : s.suffix ? 2 : m.decimals;
+  // A bare number cannot take a smaller scale, its column names the unit: it gets the decimals that show it instead.
+  if (opts.bare && s.suffix && n !== 0 && Math.abs(n) < (s.suffix === "k" ? 0.5 : 0.005)) decimals = Math.min(6, -Math.floor(Math.log10(Math.abs(n))));
   if (opts.bare) return writeNumber(n, decimals, data.numberStyle, opts.change ? { change: true } : {});
   const unit = m.unit ?? "";
   if (unit === "%" && (opts.change || opts.between)) {
@@ -84,7 +91,7 @@ export const scaleUnit = (m: Metric, scale: SlideScale) => `${scale.suffix}${sca
 /** A chart's own title: the Metric and its unit, without saying a word twice ("Members", not "Members, members"). */
 function chartTitle(m: Metric, scale: SlideScale): string {
   const unit = m.unit ?? "";
-  if (isWord(unit) && m.name.toLowerCase().endsWith(unit.toLowerCase())) return scale.suffix ? `{metric}, ${scale.suffix === "M" ? "millions" : "thousands"}` : "{metric}";
+  if (isWord(unit) && m.name.toLowerCase().endsWith(unit.toLowerCase())) return scale.suffix ? `{metric}, ${SCALE_WORD[scale.suffix]}s` : "{metric}";
   return scaleUnit(m, scale) ? "{metric}, {scale}" : "{metric}";
 }
 

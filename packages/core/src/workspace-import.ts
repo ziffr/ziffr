@@ -321,16 +321,16 @@ export async function resumeWorkspaceImport(actor: Actor, job: string, path: str
   const { data: place } = await db().from("workspaces").select("importing_at").eq("id", j.workspace_id).maybeSingle();
   if (member?.role !== "owner" || !place?.importing_at) return refuse("That Workspace is no longer being imported, so the import cannot be continued.");
   if ((await fileDigest(path)) !== j.file_digest) return refuse("This is not the file the import started with, so it cannot be continued. Give the same file again.");
-  const { count: running } = await db().from("workspace_imports").select("id", { count: "exact", head: true }).in("status", ["checking", "importing"]);
-  if ((running ?? 0) >= MAX_RUNNING_IMPORTS) return refuse("This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes.");
   const sealed = (j.checkpoint as unknown as { sealed?: string }).sealed;
   const text = typeof sealed === "string" ? (await workspaceCipher(j.workspace_id)).open({ table: "workspace_imports", column: "checkpoint", row: job }, sealed) : null;
   if (!text) return refuse(NOT_RESUMABLE);
   const opened = JSON.parse(text) as SavedCheckpoint;
-  // Claimed by the update (only a stopped job), so two resumes do not both run; it sets the new run token, so a stalled older process stops.
+  // Claimed under the lock that counts the imports that run, so resumes and first starts together cannot pass the Installation's limit. It
+  // takes only a stopped job, so two resumes do not both run, and sets the new run token, so a stalled older process stops.
   const run = randomUUID();
-  const { data: claimed, error } = await db().from("workspace_imports").update({ status: "importing", run_id: run, step: "Checking the file", temp_path: path.slice(0, 300), problem: null, finished_at: null, updated_at: new Date().toISOString() }).eq("id", job).eq("created_by", actor.personId).eq("status", "stopped").select("id");
-  if (error || !claimed?.length) return refuse(error?.code === "23505" ? "You already have an import running. Wait until it ends." : NOT_RESUMABLE);
+  const { data: claimed, error } = await db().rpc("resume_workspace_import", { p_job: job, p_person: actor.personId, p_run: run, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
+  if (claimed === "busy") return refuse("This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes.");
+  if (error || claimed !== "ok") return refuse(error?.code === "23505" ? "You already have an import running. Wait until it ends." : NOT_RESUMABLE);
   return { id: job, done: runImport(job, actor.personId, path, options.limits ?? importLimits(), options.confirmation, { checkpointEveryMs: options.checkpointEveryMs }, { workspaceId: j.workspace_id, checkpoint: opened, digest: j.file_digest, run }) };
 }
 

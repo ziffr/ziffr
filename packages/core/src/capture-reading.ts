@@ -182,6 +182,8 @@ function readFor(rest: string, figure: CaptureFigure, ctx: CaptureContext): Fit 
   const units = unitsOf(figure);
   // "5M" beside a unit of "m" or "k" is five metres or five million: asked about.
   if (units.some((u) => u === "k" || u === "m") && /\d\s?[kKM](?!\p{L})/u.test(rest)) return { ok: false, kind: "unclear", words: [figure.unit] };
+  // The same for billions beside a unit of "bn".
+  if (units.includes("bn") && /\d\s?bn(?!\p{L})/u.test(rest)) return { ok: false, kind: "unclear", words: [figure.unit] };
   const folded = fold(rest);
   const text = place(rest, unitPlaces(folded, units));
   const yearStart = ctx.yearStartOf(figure.period);
@@ -373,7 +375,7 @@ export function splitCapture(message: string, figures: readonly CaptureFigure[],
     const last = kept[kept.length - 1];
     const oneNumber =
       last && !s.named && [...text.slice(last.to, s.from)].every((c) => COMMA.test(c) || (c !== PLACED && /\s/u.test(c))) &&
-      /\p{N}\s?[kKM]?\s*$/u.test(bare.slice(last.from, last.to)) && /^\s*[+\-−]?\p{N}/u.test(bare.slice(s.from, s.to));
+      /\p{N}\s?(?:[kKM]|bn)?\s*$/u.test(bare.slice(last.from, last.to)) && /^\s*[+\-−]?\p{N}/u.test(bare.slice(s.from, s.to));
     if (oneNumber) kept[kept.length - 1] = { ...last, to: s.to, dated: last.dated || s.dated, worded: last.worded || s.worded };
     else kept.push(s);
   }

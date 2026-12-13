@@ -13,7 +13,7 @@ import { approveOrganisationRequest, openOrganisationRequests, requestAddPeople 
 import * as deliveries from "./deliveries";
 
 // Pass-through to the real Audit Log, unless a test sets a hook (to fail a line).
-const auditHook = { failNext: false, bumpNext: null as null | (() => Promise<void>) };
+const auditHook = { failNext: false, bumpNext: null as null | (() => Promise<void>), bumpOwed: null as null | (() => Promise<void>) };
 vi.mock("./audit-log", async (importOriginal) => {
   const real = await importOriginal<typeof import("./audit-log")>();
   return {
@@ -25,7 +25,9 @@ vi.mock("./audit-log", async (importOriginal) => {
     // The switch prepares its lines here and a database function writes them: failing the preparation fails the whole change.
     sealedAuditRowIn: async (...args: Parameters<typeof real.sealedAuditRowIn>) => {
       if (auditHook.failNext) { auditHook.failNext = false; throw new Error("no line"); }
-      return real.sealedAuditRowIn(...args);
+      const row = await real.sealedAuditRowIn(...args);
+      if (auditHook.bumpOwed) { const bump = auditHook.bumpOwed; auditHook.bumpOwed = null; await bump(); }
+      return row;
     },
     sealedAuditRow: async (...args: Parameters<typeof real.sealedAuditRow>) => {
       if (auditHook.failNext) { auditHook.failNext = false; throw new Error("no line"); }
@@ -38,7 +40,7 @@ vi.mock("./audit-log", async (importOriginal) => {
 });
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { auditHook.failNext = false; auditHook.bumpNext = null; vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
+afterEach(async () => { auditHook.failNext = false; auditHook.bumpNext = null; auditHook.bumpOwed = null; vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
 
 /** An Organisation whose Admin is only a Member of the Workspace, plus the Workspace's Owner. */
 async function setup() {
@@ -296,6 +298,20 @@ describe("add people without asking", () => {
     const rows = (await db().from("audit_events").select("kind, actor_id").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id", { ascending: false })).data ?? [];
     expect(rows[0]).toMatchObject({ kind: "org_add.on", actor_id: s.owner });
     expect((await db().from("workspaces").select("org_auto_add").eq("id", s.w.id).single()).data?.org_auto_add).toBe(true);
+  });
+
+  it("the owed off line also takes a fresh id when a newer line got there first", async () => {
+    const s = await setup();
+    const other = await s.w.person("owner");
+    await setAddWithoutAsking(s.ownerActor, true);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
+    auditHook.bumpOwed = async () => {
+      await db().from("audit_events").insert({ workspace_id: s.w.id, actor_id: null, actor_name: "Ziffr", kind: "org_add.on", object_type: "workspace", object_id: s.w.id, object_name: "x", details: {} }).throwOnError();
+    };
+    await addWithoutAskingState(s.w.actor(other, "owner"));
+    const kinds = (await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id")).data?.map((r) => r.kind);
+    expect(kinds).toEqual(["org_add.on", "org_add.on", "org_add.off"]);
+    expect((await db().from("workspaces").select("org_auto_add_audit_due").eq("id", s.w.id).single()).data?.org_auto_add_audit_due).toBe(false);
   });
 
   it("a lost race gives an error and writes nothing: a person who stopped being an Owner meanwhile cannot switch it on", async () => {

@@ -1,5 +1,6 @@
 // The Organisation Log screen's read against the real database (GLOSSARY: Organisation Log; spec 0114, ticket #2919): the gate, paging,
 // the filter and the search (also with wildcard characters), the erased person's wording and the words of each kind.
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
@@ -117,5 +118,17 @@ describe("organisationLog", () => {
 
   it("words every kind", () => {
     for (const kind of ORGANISATION_LOG_KINDS) expect(wordOrganisationLogLine({ kind, actor: "Anna", subject: "Ben", workspace: null })).toMatch(/\.$/);
+  });
+});
+
+describe("a search that matches very many people", () => {
+  it("still reads the log", async () => {
+    const s = await setup();
+    const ids = Array.from({ length: 1000 }, () => `t-${randomUUID()}`);
+    cleanups.unshift(async () => { await db().from("organisation_log").delete().eq("organisation_id", s.organisation); for (let i = 0; i < ids.length; i += 100) await db().from("profiles").delete().in("id", ids.slice(i, i + 100)); });
+    await db().from("profiles").insert(ids.map((id, i) => ({ id, name: `Manypeople ${i}`, role: "", color: "#000" }))).throwOnError();
+    await db().from("organisation_log").insert(ids.map((id) => ({ organisation_id: s.organisation, kind: "Person blocked", actor_id: s.owner, subject_person_id: id }))).throwOnError();
+    const found = await organisationLog({ personId: s.owner, organisationId: s.organisation }, { person: "Manypeople" });
+    expect(found.total).toBe(1000);
   });
 });

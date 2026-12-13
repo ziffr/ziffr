@@ -61,12 +61,20 @@ async function setup() {
   return { w, owner, actor, list, metric, release, deps: { base: "https://ziffr.test", resolveTxt: async () => records, transport } };
 }
 
-async function signedIn(s: Awaited<ReturnType<typeof setup>>, address: string) {
+/**
+ * Invites an address and signs it in. The address is made new on each call: the invitation ledger and the sign-in limits
+ * outlive a test's Workspace. The sign-in mail is sent by a deferred task, which is awaited here (#2529).
+ */
+async function signedIn(s: Awaited<ReturnType<typeof setup>>, name: string) {
+  const address = `${crypto.randomUUID().slice(0, 8)}-${name}`;
   const inv = await inviteRecipient(s.actor, s.list.id, address, s.deps);
-  const nonce = (await requestRecipientLink(address, { network: null, base: s.deps.base, transport })).nonce;
-  await wait(50);
-  const code = sent.filter((m) => m.to === address).at(-1)!.text.match(/#([A-Za-z0-9_-]{43})/)![1]!;
-  const session = await redeemRecipientLink(code, nonce);
+  const before = sent.length;
+  let sending: Promise<void> | undefined;
+  const asked = await requestRecipientLink(address, { network: null, base: s.deps.base, transport, defer: (task) => { sending = task(); } });
+  expect(asked.problem).toBeNull();
+  await sending;
+  const code = sent.slice(before).find((m) => m.to === address)!.text.match(/#([A-Za-z0-9_-]{43})/)![1]!;
+  const session = await redeemRecipientLink(code, asked.nonce);
   return { inv, actor: (await recipientFromSession(session))! };
 }
 
@@ -204,6 +212,6 @@ describe("limits and the log", () => {
     const events = await opened("audit_events", s.w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", s.w.id).like("kind", "release_import_link.%").order("id")).data, { dropId: true });
     expect(events!.map((e) => e.kind)).toEqual(["release_import_link.made", "release_import_link.revoked"]);
     expect(JSON.stringify(events)).not.toContain(secret);
-    expect(JSON.stringify(events)).not.toContain("a@x.com");
+    expect(JSON.stringify(events)).not.toContain("a@x.com"); // the end of the address signed in with
   });
 });

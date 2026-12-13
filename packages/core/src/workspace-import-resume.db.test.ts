@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { db } from "./db";
 import { writeWorkspaceExportAll } from "./workspace-export-file";
-import { endStaleImports, importStatus, resumeWorkspaceImport, startWorkspaceImport, claimUpload, previewWorkspaceImport, uploadPathFor, RESUME_WINDOW_SECONDS } from "./workspace-import";
+import { endStaleImports, importStatus, resumeWorkspaceImport, startWorkspaceImport, claimUpload, previewWorkspaceImport, uploadPathFor, MAX_RUNNING_IMPORTS, RESUME_WINDOW_SECONDS } from "./workspace-import";
 import { openRows } from "./sealed-columns";
 import { workspace } from "./test/db-fixtures";
 
@@ -36,7 +36,7 @@ vi.mock("./sealed-columns", async (orig) => {
     return real.reserveIds(table, n);
   } };
 });
-// A second stalled process (the old one of a resume): when armed, the second read of a file (the writing pass) waits before it hands out the record of a Contact.
+// A second stalled process (the old one of a resume): when armed, the second read of a file (the writing pass) waits before it hands out the record of a Value Note.
 const stall = vi.hoisted(() => ({ armed: false, reads: 0, reached: false, wait: Promise.resolve(), open: () => undefined as void }));
 vi.mock("./workspace-export-file", async (orig) => {
   const real = await orig<typeof import("./workspace-export-file")>();
@@ -46,7 +46,7 @@ vi.mock("./workspace-export-file", async (orig) => {
     stall.armed = false;
     return (async function* () {
       for await (const x of it) {
-        if (x.record.kind === "contact") { stall.reached = true; await stall.wait; }
+        if (x.record.kind === "note") { stall.reached = true; await stall.wait; }
         yield x;
       }
     })();
@@ -80,9 +80,7 @@ afterEach(async () => {
   crash.after = null; crash.keep = false; gate.armed = false; gate.open(); stall.armed = false; stall.open(); noToken.armed = false;
   for (const id of made.splice(0)) {
     await db().from("observations").delete().eq("workspace_id", id);
-    const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", id);
     await db().from("workspaces").delete().eq("id", id);
-    if (contacts?.length) await db().from("profiles").delete().in("id", contacts.map((c) => c.person_id));
   }
   for (const c of cleanups.splice(0)) await c();
 });
@@ -246,6 +244,27 @@ describe("resuming a stopped import", () => {
     expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
   });
 
+  it("holds the Installation's limit of running imports when several are resumed at once", async () => {
+    const jobs: { person: string; email: string; id: string; ws: string }[] = [];
+    for (let n = 0; n <= MAX_RUNNING_IMPORTS; n++) {
+      const { person, email } = await importer();
+      const s = await stopped(person, records(email), 2, 0);
+      jobs.push({ person, email, id: s.id, ws: s.ws });
+    }
+    const files = await Promise.all(jobs.map((j) => fileOf(records(j.email), j.person)));
+    const tries = await Promise.allSettled(jobs.map((j, i) => resumeWorkspaceImport(asOwner(j.person, j.ws), j.id, files[i])));
+    const started = tries.flatMap((t) => (t.status === "fulfilled" ? [t.value] : []));
+    expect(started).toHaveLength(MAX_RUNNING_IMPORTS);
+    const refused = tries.findIndex((t) => t.status === "rejected");
+    expect(String((tries[refused] as PromiseRejectedResult).reason)).toMatch(/as many Workspaces as it does at once/);
+    expect((await db().from("workspace_imports").select("status").eq("id", jobs[refused].id).single()).data?.status).toBe("stopped");
+    await Promise.all(started.map((t) => t.done));
+    // With the places free again, the refused one continues.
+    const late = await resumeWorkspaceImport(asOwner(jobs[refused].person, jobs[refused].ws), jobs[refused].id, await fileOf(records(jobs[refused].email)));
+    await late.done;
+    expect((await importStatus(jobs[refused].person, late.id))?.status).toBe("done");
+  });
+
   it("never deletes a file another person's job names when it refuses", async () => {
     const { person, email } = await importer();
     const stranger = await importer();
@@ -281,12 +300,14 @@ describe("resuming a stopped import", () => {
     expect(status.problem).toMatch(/could not be started.*Try again/);
   });
 
-  it("a stalled old process cannot drop the resumed run's checkpoint or write a Contact a second time", async () => {
+  it("a stalled old process cannot drop the resumed run's checkpoint or write a Value Note a second time", async () => {
     const { person, email } = await importer();
-    // Version 4: a Contact is written after the values and cannot be written twice; the person confirms the report first.
+    // Version 4: a Value Note is written after the values, and nothing in the database refuses a second one; the person confirms the report first.
     const withLast = (): WorkspaceExportRecord[] => {
       const [h, ...rest] = records(email);
-      return [{ ...h, format: "ziffr.workspace-export/4", ziffr: "0.50.0" } as WorkspaceExportRecord, ...rest, { kind: "contact", id: "c1", name: "Cleo", email: "cleo@example.test", submits: ["m1"] }];
+      // Exactly four batches of values: none may be left waiting at the note, or writing them would stop the old process before it gets there.
+      let values = 0;
+      return [{ ...h, format: "ziffr.workspace-export/4", ziffr: "0.50.0" } as WorkspaceExportRecord, ...rest.filter((r) => r.kind !== "value" || ++values <= 2000), { kind: "note", metric: "m1", period: "1990-01-01", text: "Stock count day", at: "2026-11-01T09:00:00Z" }];
     };
     const confirmation = (await previewWorkspaceImport(person, await claimUpload(person), await fileOf(withLast()))).confirmation;
     const whole = await startWorkspaceImport(person, await fileOf(withLast()), { confirmation });
@@ -295,7 +316,7 @@ describe("resuming a stopped import", () => {
     expect(full.status).toBe("done");
     made.push(full.workspaceId!);
 
-    // The old process stalls after its last checkpoint, just before the Contact; the sweep stops it, the person resumes, then it wakes.
+    // The old process stalls after its last checkpoint, just before the note; the sweep stops it, the person resumes, then it wakes.
     stall.armed = true; stall.reads = 0; stall.reached = false;
     stall.wait = new Promise<void>((resolve) => { stall.open = resolve; });
     const old = await startWorkspaceImport(person, await fileOf(withLast()), { confirmation, checkpointEveryMs: 0 });
@@ -315,7 +336,6 @@ describe("resuming a stopped import", () => {
 
     expect(await importStatus(person, old.id)).toMatchObject({ status: "done", problem: null, counts: full.counts });
     expect(await shape(ws)).toEqual(await shape(full.workspaceId!));
-    const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", ws);
-    expect(contacts).toHaveLength(1);
+    expect((await db().from("value_notes").select("id", { count: "exact", head: true }).eq("workspace_id", ws)).count).toBe(1);
   });
 });

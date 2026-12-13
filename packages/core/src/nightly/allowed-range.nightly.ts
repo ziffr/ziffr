@@ -43,6 +43,14 @@ function aroundForecast(v: number, lo: number, hi: number, d: ReturnType<typeof 
   return { allowed_min: min, allowed_max: max };
 }
 
+/** What a range added to the notes: `all` without `had`, which must all still be there, word for word and in their order; null if one is not.
+ * A range's note need not be the last one: a forecast may follow it with the line on how many more periods a yearly pattern needs. */
+function added(all: string[], had: string[]): string[] | null {
+  let next = 0;
+  const rest = all.filter((line) => (line === had[next] ? (next++, false) : true));
+  return next === had.length ? rest : null;
+}
+
 /** The notes the rule says a forecast must carry: which of the four, and the end as printed. */
 function expectedForecastNotes(m: Metric, plain: { value: number; lo: number; hi: number }) {
   const [v, lo, hi] = [plain.value, plain.lo, plain.hi].map(printed);
@@ -97,10 +105,11 @@ describe("the allowed range never changes what a Method says, only whether it no
           const m = metricOf("x", around);
           const t = forecastTakeaway(m, series.x, ctx);
           if (bytes(withoutNotes(t)) !== bytes(withoutNotes(plain))) fail(where, `a range ${bytes(around)} changed the forecast, not only its notes`);
-          if (bytes(t.notes.slice(0, plain.notes.length)) !== bytes(plain.notes)) fail(where, `a range ${bytes(around)} changed the notes the forecast had`);
+          const extra = added(t.notes, plain.notes);
+          if (extra === null) fail(where, `a range ${bytes(around)} changed the notes the forecast had`);
           const expected = expectedForecastNotes(m, { value: plain.figures[0].value, lo: plain.range.lo, hi: plain.range.hi });
-          const said = allowedNotesOf(t.notes.slice(plain.notes.length));
-          if (t.notes.length !== plain.notes.length + said.length) fail(where, `a note of an unknown kind with the range ${bytes(around)}: ${t.notes.slice(plain.notes.length).join(" | ")}`);
+          const said = allowedNotesOf(extra ?? []);
+          if (extra !== null && extra.length !== said.length) fail(where, `a note of an unknown kind with the range ${bytes(around)}: ${extra.join(" | ")}`);
           if (bytes(said) !== bytes(expected)) fail(where, `with the range ${bytes(around)} the forecast ${plain.figures[0].value} (${plain.range.text}) should carry ${bytes(expected)} but carries ${bytes(said)}`);
           if (expected.length > 0) counts.withNote++;
         }
@@ -133,11 +142,11 @@ describe("the allowed range never changes what a Method says, only whether it no
           // 3: a range that does touch recorded values changes the notes only, and says so exactly when one of the Metrics read has a value outside it.
           const hit = go(touching, touching);
           if (bytes(withoutNotes(hit.t)) !== bytes(withoutNotes(none.t))) { fail(label, `a range ${bytes(touching)} changed more than the notes`); continue; }
-          if (bytes(hit.t.notes.slice(0, none.t.notes.length)) !== bytes(none.t.notes)) fail(label, "a range changed the notes the output had");
+          const lines = added(hit.t.notes, none.t.notes);
+          if (lines === null) { fail(label, "a range changed the notes the output had"); continue; }
           if (none.t.kind !== "answer") continue;
           const used = run.id === "what-if" ? [xs, ys] : [xs];
           const outside = used.some((vs) => vs.some((v) => (touching.allowed_min !== null && v < touching.allowed_min) || (touching.allowed_max !== null && v > touching.allowed_max)));
-          const lines = hit.t.notes.slice(none.t.notes.length);
           const noted = lines.filter((l) => l.includes(OUTSIDE));
           if (outside) counts.touched++;
           if (outside && noted.length === 0) fail(label, `a recorded value lies outside ${bytes(touching)} and the output does not say so`);
