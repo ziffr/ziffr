@@ -813,7 +813,7 @@ Deleting the Metric, sharing it, choosing its Workflow and Stand-ins, locking pe
 
 ## Versions
 
-**⋯** → **Versions** opens a panel on the right that lists the Metric's description as it was after each change, newest first: who changed it, when, and what changed, such as "Changed its description", "Changed how it is calculated" or "Takes values from the Feed …". A change of how the Metric is calculated is always a Version of its own, so you can see when the number began to mean something else and what it said before. Changes by one person within ten minutes form one Version.
+**⋯** → **Versions** opens a panel on the right that lists the Metric's description as it was after each change, newest first: who changed it, when, and what changed, such as "Changed its description", "Changed how it is defined" or "Takes values from the Feed …". A change of how the Metric is calculated is always a Version of its own, so you can see when the number began to mean something else and what it said before. Changes by one person within ten minutes form one Version.
 
 The Metric Owner can:
 
