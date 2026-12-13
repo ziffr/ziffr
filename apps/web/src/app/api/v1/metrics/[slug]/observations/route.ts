@@ -35,6 +35,8 @@ export const POST = metricRoute("values:submit", async (actor, req, slug) => {
     if (r.reason === "wrong_unit") return { ...errorBody("unprocessable", r.detail), keep: false };
     if (r.reason === "locked") return errorBody("locked", r.detail);
     if (r.reason === "period_condensed") return errorBody("period_condensed", r.detail);
+    // Nothing was recorded and the refusal ends when the allowance is raised: a retry under the same key is answered afresh.
+    if (r.reason === "raw_allowance") return { ...errorBody("raw_allowance", r.detail), keep: false };
     if (r.reason === "not_submitter") return errorBody("forbidden", r.detail);
     return errorBody("unprocessable", r.detail);
   };

@@ -161,6 +161,10 @@ _Avoid_: Backfill, migration, sync
 The standing permission that links one submitter to one metric. Every incoming value is checked against a token, which is usually invisible and implied by who sent the value and where. On the personal form link, which needs no sign-in, it records the current period or one that was asked for from it.
 _Avoid_: Key, code, credential
 
+**Raw Record allowance**:
+How many live Raw Records a Workspace may hold at once (spec 0110, ticket 11): its own number if an Installation Admin set one, else 100,000, or 2,000 for each Metric of its plan's Workspace Limit when that is more. A safeguard against a runaway Feed, never a product limit (price stays per Metric). A write that would take the Workspace over it is refused whole with the code `raw_allowance`, nothing is deleted, the Owners are told once for each allowance number, and raising the allowance or the plan lifts it.
+_Avoid_: Quota, storage limit
+
 **Raw Record**:
 One submitted value of a period, kept as it came (spec 0110). The Period Figure is worked out from a period's live Raw Records by the Metric's In-period Aggregation. A Raw Record is live, superseded, voided or folded; only live ones count. Ticket 1 only converts every stored value into one; nothing reads them yet.
 _Avoid_: Row, entry, submission

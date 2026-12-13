@@ -7,7 +7,7 @@ const WORDS: Record<string, string> = {
   "user.blocked": "Blocked", "user.unblocked": "Unblocked", "user.signed_out": "Signed out everywhere", "user.items_ended": "Ended what they made", "person.data_downloaded": "Downloaded their own data",
   "session.expired": "Admin session ended (time limit)", "session.signed_out": "Signed out", "session.signed_out_everywhere": "Signed out everywhere",
   "user.deleted": "Account deleted", "user.delete_failed": "Account deletion failed",
-  "workspace.trial_extended": "Trial extended", "workspace_limit.set": "Limit changed", "workspace_limit.removed": "Own limit removed", "workspace.closed": "Closed", "workspace.reopened": "Reopened",
+  "workspace.trial_extended": "Trial extended", "workspace_limit.set": "Limit changed", "workspace_limit.removed": "Own limit removed", "raw_allowance.set": "Raw Records allowance changed", "raw_allowance.removed": "Raw Records allowance set back to the default", "workspace.closed": "Closed", "workspace.reopened": "Reopened",
 };
 
 /** The lines, newest first, or a sentence that there are none. */

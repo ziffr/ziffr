@@ -51,7 +51,7 @@ const ENDPOINTS: Endpoint[] = [
     errors: [
       { status: 403, description: "Or the key's creator's role may not create Metrics (Guests), or `submitters` without the scope metrics:edit. `workspace_limit`: the workspace holds as many Metrics as its Workspace Limit allows (after 14 days over it, or beyond 10 % more); the answer says how many it holds and its limit, and nothing was created." },
       { status: 422, description: "A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created." },
-      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
+      { status: 409, description: "`raw_allowance`: the Workspace has reached its allowance of Raw Records, so nothing was recorded or deleted; its Owner has been told, and sending the value again after the allowance is raised works. `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
     ],
   },
   {

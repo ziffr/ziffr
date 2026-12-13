@@ -14,7 +14,7 @@ export const AUDIT_KINDS = [
   "person.data_downloaded", "practice_workspace.made", "practice_workspace.removed", "setting.removed", "setting.set", "setting.test_email", "setting.test_mailbox",
   "session.expired", "session.signed_out", "session.signed_out_everywhere", "setting.test_replies", "setting.test_telegram", "trial_limits.set", "usage_key.made", "usage_key.revoked",
   "user.blocked", "user.unblocked", "user.signed_out", "user.items_ended", "user.deleting", "user.deleted", "user.delete_failed",
-  "workspace_limit.removed", "workspace_limit.set", "workspace.cancelled", "workspace.closed", "workspace.reopened", "workspace.key_changed",
+  "workspace_limit.removed", "workspace_limit.set", "raw_allowance.removed", "raw_allowance.set", "workspace.cancelled", "workspace.closed", "workspace.reopened", "workspace.key_changed",
   "workspace.key_destroyed", "workspace.deleted_unused", "workspace.deleted_now", "workspace.trial_extended", "account_deletion.admin_cancelled", "workspace.deletion_cancelled_admin",
 ] as const;
 
