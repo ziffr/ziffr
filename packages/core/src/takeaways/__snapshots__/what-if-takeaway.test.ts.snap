@@ -90,6 +90,8 @@ exports[`how the Recipe chooses what to follow > fits again without the driver t
  ],
  "state": null,
  "sureness": 1,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Mid",
@@ -170,6 +172,8 @@ exports[`how the Recipe chooses what to follow > says nothing of an order or of 
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Double visits",
@@ -255,6 +259,8 @@ exports[`how the Recipe chooses what to follow > says nothing of an order or of 
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -374,6 +380,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 1,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -541,6 +549,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 2,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -664,6 +674,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 1,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -792,6 +804,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -922,6 +936,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -1008,6 +1024,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -1145,6 +1163,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -1267,6 +1287,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 1,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Signups",
@@ -1385,6 +1407,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 1,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Revenue",
@@ -1497,6 +1521,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 3,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Double visits",
@@ -1625,6 +1651,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 2,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Far",
@@ -1755,6 +1783,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  ],
  "state": null,
  "sureness": 2,
+ "sees": null,
+ "help": null,
  "rows": [
   {
    "name": "Revenue",

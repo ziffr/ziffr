@@ -79,6 +79,8 @@
 <p data-testid=judgement-row>
 "Yes, they move together●●○Fairly sure, two of threeFairly sure"
 "Churn rate and Operating cost tend to move together over 23 months (moderate)."
+"With your 23 months, Ziffr sees a link only when the two move almost in step."
+"More months will help."
 "Compared by change, growth removed, over 23 months."
 "Many values of Churn rate repeat, so this reading is rough."
 <button data-base-ui-click-trigger= data-slot=sheet-trigger>
