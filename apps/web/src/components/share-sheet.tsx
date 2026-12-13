@@ -8,6 +8,7 @@ import { InviteAndShare, PendingRows } from "@/components/invite-and-share";
 import { told } from "@/lib/action-toast";
 import { useSlideOver } from "@/components/slide-over-host";
 import { usePanel } from "@/lib/panel-param";
+import { COULD_NOT_CHECK, removalSaid } from "@/components/share-sheet-words";
 import { LeftOut, LeftOutNote, useDeckGaps } from "@/components/left-out";
 import { Avatar } from "@/components/avatar";
 import { Alert } from "@/components/ui/alert";
@@ -68,7 +69,6 @@ const HINTS: Record<"metric" | "dashboard" | "deck", { viewer: string; editor: s
   deck: { viewer: "Can present it.", editor: "Can also change its slides." },
 };
 
-const COULD_NOT_CHECK = "Could not check who still sees it.";
 
 /** One way of access in plain words, for the small text under a name (the same four ways as the user guide: owner, Submitter, a Share, a dashboard or deck). */
 function wayWords(w: AccessWay): string {
@@ -133,8 +133,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
     const a = (await accessWays(objectType, objectId).catch(() => null)) as PersonAccess[] | null;
     setCheckFailed(!a);
     if (a) setAccess(a);
-    const left = removed && a ? a.find((x) => x.personId === id)?.ways ?? [] : [];
-    setSaid(removed ? (!a ? COULD_NOT_CHECK : left.length ? `${name} still sees this: ${left.map(wayWords).join(", ")}.` : `${name} no longer sees this.`) : null);
+    setSaid(removed ? removalSaid(name, id, a, wayWords) : null);
   };
   const shown = find.trim() ? others.filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase())) : others;
   const select = (label: string, value: string, onChange: (v: string) => void) => (
