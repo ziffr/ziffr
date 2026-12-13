@@ -258,6 +258,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `clearOfferedCanvas` (offered-canvas.ts): clears the offered rows of a person's own canvas when they set it; a canvas is for a person only (spec 0088 ticket 9)
 - `markOfferedExplained` (offered-canvas.ts): the mark of the one to explain on a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)
 - `offeredCanvasView` (offered-canvas.ts): what the Analyze page draws of Offered Metrics for a signed-in member; programs name no Offered Metric (spec 0088 ticket 9)
+- `readOfferedNames` (offered-metrics.ts): the names of the Offered Metrics a signed-in member may pick from on the Analyze page, under the checks of `readOfferedMetrics`; reached only through `offeredCanvasView` (#2838)
 - `offeredForPicker` (offered-canvas.ts): the Offered Metrics the picker may read for a signed-in member, as `member`; a key reads none (spec 0088 ticket 9)
 - `saveSlideLayout` (templates.ts): saving and managing templates and slide layouts
 - `saveDeckTemplate` (templates.ts): saving and managing templates and slide layouts
