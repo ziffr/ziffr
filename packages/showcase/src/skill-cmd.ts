@@ -122,8 +122,12 @@ export async function runSkill(argv: string[], deps: RemoteDeps, cwd: string, ho
     }
     if (cmd === "zip") {
       const target = out ?? "showcase-file-skill.zip";
-      if (existsSync(resolve(cwd, target)) && !force) return { out: [`${target} exists already. Nothing was written; run it again with --force to replace it.`], notes: [], code: 1 };
-      writeFileSync(resolve(cwd, target), skillZip());
+      // "wx" refuses an existing file and a link, also one that points nowhere.
+      try { writeFileSync(resolve(cwd, target), skillZip(), { flag: force ? "w" : "wx" }); }
+      catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+        return { out: [`${target} exists already. Nothing was written; run it again with --force to replace it.`], notes: [], code: 1 };
+      }
       return { out: [`Wrote ${target}. Upload it in claude.ai or Claude Desktop under Customize, Skills (code execution must be on).`], notes: [], code: 0 };
     }
     if (cmd === "install") {
