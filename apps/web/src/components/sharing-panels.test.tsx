@@ -14,6 +14,10 @@ vi.mock("@/app/access-actions", () => ({
   whoCanSee: async () => ({ owner: "p1", requests: [], people: [{ person: "p2", how: ["Shared as Viewer"] }] }),
   decideAccess: async () => ({}),
   requestAccess: async () => "",
+  accessWays: async () => [
+    { personId: "p1", level: "owner", ways: [{ kind: "owner" }] },
+    { personId: "p2", level: "viewer", ways: [{ kind: "direct", role: "viewer" }, { kind: "group", role: "viewer", groupId: 1, name: "Everyone in the workspace", everyone: true }] },
+  ],
 }));
 vi.mock("@/app/view-link-actions", () => ({
   listViewLinks: async () => [{ id: 1, label: "Advisory board", revoked: false, expires_at: "2999-01-01", frozen: false, showNames: false, snapshotLabel: null }],
@@ -98,13 +102,25 @@ describe("Share in the side panel", () => {
     expect(new URL(window.location.href).searchParams.has("panel")).toBe(false);
   });
 
-  it("says why Invite someone is closed, right above its greyed fields", async () => {
+  it("has sections that say where access comes from, and no invitation in the panel", async () => {
     await act(async () => { root.render(<SlideOverProvider><ShareSheet objectType="deck" objectId={2} name="Review" ownerId="p1" people={people} shares={[]} canInvite /></SlideOverProvider>); });
     await act(async () => button("Share").click()); await tick();
-    await act(async () => button("Invite someone").click()); await tick();
-    expect(panel()!.textContent).toContain("This trial has ended, so nobody can be invited any more.");
-    expect(panel()!.querySelector<HTMLInputElement>('input[type="email"]')!.disabled).toBe(true);
-    expect(button("Invite").disabled).toBe(true);
+    const text = panel()!.textContent!;
+    const order = ["Who has access", "Share with a person", "Good to know"].map((h) => text.indexOf(h));
+    expect(order.every((i) => i >= 0) && [...order].sort((x, y) => x - y).join() === order.join()).toBe(true);
+    expect(text).toContain("shared directly · through Everyone in the workspace");
+    expect(text).toContain("Only people already in this workspace. To add someone new, go to Members and Groups");
+    expect(panel()!.querySelector('a[href="/team"]')).not.toBeNull();
+    // Inviting into the Workspace is on Members and Groups only: no address field, no Member or Guest choice, no Invite button.
+    expect(panel()!.querySelector('input[type="email"]')).toBeNull();
+    expect(text).not.toMatch(/Invite someone|Guest \(sees only/);
+  });
+
+  it("tells a person who may not add people to ask an Owner or Admin", async () => {
+    await act(async () => { root.render(<SlideOverProvider><ShareSheet objectType="metric" objectId={2} name="Sales" ownerId="p1" people={people} shares={[]} /></SlideOverProvider>); });
+    await act(async () => button("Share").click()); await tick();
+    expect(panel()!.textContent).toContain("ask an Owner or Admin");
+    expect(panel()!.textContent).toContain("A single Metric has no View Link");
   });
 
   it("says on a deck, before anything is shared, who will not see which Snapshot Parts", async () => {

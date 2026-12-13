@@ -800,9 +800,9 @@ The Feed's [README](../../packages/feed-sql/README.md) has every setting of the 
 
 ## Sharing a Metric
 
-**Share** belongs to the Metric Owner. For each person, and for each Group (people who join later are included), choose **No access**, **Viewer** or **Editor**.
+**Share** belongs to the Metric Owner. For each person, and for each Group, choose **No access**, **Viewer** or **Editor**.
 
-**Invite someone…** at the bottom of the Share window is for someone who is not in the Workspace yet, such as when you are the only one in it. Owners and Admins enter an email address and choose **Member** or **Guest** (a Guest sees only what is shared with them), and Ziffr invites them the same way as the **Members and Groups** page: it emails the link when mail is set up and shows it to send yourself. A person is shared with once they have joined and appear in the list. Everyone else sees "Ask an Owner or Admin to invite them" (for a dashboard or deck).
+The Share panel has four sections. **Who has access** lists everyone who sees it and where each one's access comes from (owns it, submits it, shared directly, through a Group, on a dashboard or deck); a person can have it in several ways. **Share with a person** lists the people already in the Workspace, each with one menu: **No access**, **Viewer** or **Editor**, with a line saying what each lets them do. **Share with a Group** does the same for each Group, and says that **Everyone in the workspace** is every Member, now and later, and never a Guest. **Good to know** says that being a Member gives nothing by itself, that removing a Share leaves the other ways, and how to show something to someone without an account. When you take a Share away and the person still sees it another way, the panel says so. The panel does not invite anyone: to share with someone who is not in the Workspace yet, add them on **Members and Groups** first (only Owners and Admins can; others are told to ask one), then come back and share. All the ways are in [Who sees a Metric: all the ways](10-metrics.md#who-sees-a-metric-all-the-ways).
 
 | Role | What they can do |
 | --- | --- |
