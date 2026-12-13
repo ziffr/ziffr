@@ -26,3 +26,6 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
 insert into demo_closed_tables (table_name, reason) values
   ('organisation_log', 'The Organisation Log belongs to the Organisation, never to the demo.')
 on conflict (table_name) do nothing;
+
+-- It has a workspace_id (the Workspace a line is about, if any), so it gets the demo guard like every such table.
+select attach_demo_guard('organisation_log');
