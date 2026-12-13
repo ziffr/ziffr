@@ -6,7 +6,7 @@
 // in the answer to `key.make`, with no-store, and is never logged; a failure answers its plain words, never the database's.
 import { Refused } from "@ziffr/core/actor";
 import {
-  operatorListKeys, operatorListPartners, operatorMakeKey, operatorMakePartner, operatorRevokeKey, operatorSuspendPartner, showcaseOperator,
+  operatorListKeys, operatorListPartners, operatorMakeKey, operatorMakePartner, operatorRevokeKey, operatorSetKpiRecording, operatorSuspendPartner, showcaseOperator,
 } from "@ziffr/core/showcase-operator";
 import { ShowcaseRefused, showcasesAreOn } from "@ziffr/core/showcase-switch";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
@@ -39,6 +39,9 @@ export async function POST(req: Request) {
       case "partner.suspend":
       case "partner.restore":
         await operatorSuspendPartner(op, c.slug, c.command === "partner.suspend");
+        return Response.json({ ok: true }, { headers: HEADERS });
+      case "partner.record":
+        await operatorSetKpiRecording(op, c.slug, c.on);
         return Response.json({ ok: true }, { headers: HEADERS });
       case "key.make":
         return Response.json({ key: await operatorMakeKey(op, c.input) }, { headers: HEADERS });

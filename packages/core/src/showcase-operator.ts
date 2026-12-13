@@ -11,7 +11,7 @@ import { Refused } from "./actor";
 import { db } from "./db";
 import { recordServiceEvent } from "./installation-admins";
 import { isAddress } from "./mail";
-import { allPartners, insertPartner, partnersAreHosted, setPartnerSuspended, type ShowcasePartner } from "./showcase-service";
+import { allPartners, insertPartner, partnersAreHosted, setKpiRecording, setPartnerSuspended, type ShowcasePartner } from "./showcase-service";
 import { endKey, keysOf, makeShowcaseKey, type ShowcaseKeyInfo } from "./showcase-keys";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 
@@ -106,4 +106,12 @@ export async function operatorRevokeKey(op: ShowcaseOperator, prefix: string): P
   const { data } = await db().from("showcase_keys").select("id, showcase_partners(slug)").eq("prefix", prefix).maybeSingle();
   if (!data) throw new Refused("No such key.");
   await endKey(null, data.id as string, `${(data.showcase_partners as unknown as { slug: string } | null)?.slug ?? "?"}/${prefix}`);
+}
+
+/** Switches a Partner's recording of proposed against built key numbers on or off, by its slug. */
+export async function operatorSetKpiRecording(op: ShowcaseOperator, slug: string, on: boolean): Promise<void> {
+  await ready(op);
+  const p = await partnerBySlug(slug);
+  await setKpiRecording(p.id, on);
+  await recordServiceEvent("Showcase operator", on ? "showcase.partner_recording_on" : "showcase.partner_recording_off", p.slug);
 }

@@ -198,6 +198,13 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
   const limit = opts.workspaceLimit ?? WORKSPACE_LIMIT;
   if (workspaces.length > limit) out.push({ path: "workspaces", message: `The file makes ${workspaces.length} Workspaces; this Installation allows ${limit}.`, limit: `at most ${limit}`, fix: `Cut the list (or the loop's list) to ${limit} or fewer.` });
   const slugs = workspaces.map((w) => (typeof w.slug === "string" ? w.slug : ""));
+  // The numbers of the interview's proposal; a Metric's `proposed` must be one of them.
+  const proposed = new Set<number>();
+  list((doc.proposal as { kpis?: unknown } | undefined)?.kpis, LIMITS.proposed).forEach((p, i) => {
+    if (typeof p.n !== "number") return;
+    if (proposed.has(p.n)) out.push({ path: `proposal.kpis[${i}].n`, message: `Two proposed numbers have the reference number ${p.n}.`, fix: "Give each its own number." });
+    proposed.add(p.n);
+  });
   const slugSet = new Set(slugs.filter(Boolean));
   let totalMetrics = 0;
   // What each Workspace of the file holds and offers, for the offered references of widgets (spec 0100 decision 17).
@@ -225,6 +232,7 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       const id = typeof m.id === "string" ? m.id : undefined;
       if (id && ids.has(id)) add(k, `${at}.id`, { message: `Two Metrics of this Workspace have the id “${s80(id)}”.`, fix: "Give each Metric its own id." });
       if (id) ids.add(id);
+      if (typeof m.proposed === "number" && !proposed.has(m.proposed)) add(k, `${at}.proposed`, { message: `No key number of \`proposal\` has the reference number ${m.proposed}.`, fix: "Add it to `proposal.kpis`, or remove `proposed` (the person added this Metric)." });
       const key = typeof m.key === "string" ? m.key : undefined;
       const pack = typeof m.pack === "string" ? m.pack : undefined;
       if (pack && !key) add(k, `${at}.pack`, { message: "A Metric names a Pack but no `key`.", fix: "Add the Catalog `key` the Pack offers, or remove `pack`." });

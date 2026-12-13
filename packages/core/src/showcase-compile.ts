@@ -1,7 +1,7 @@
 // Compiling a Showcase File (GLOSSARY: Showcase, Showcase File) into the records of a Workspace Export, so the one import
 // builds it (spec 0098: one build path). Pure: no database, no clock (the caller says what today is), nothing random (the
 // numbers come from the seeded generator). The same file on the same day gives the same records.
-import { generate, isCalculatedOverOffered, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
+import { generate, isCalculatedOverOffered, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, UNITS, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
@@ -141,6 +141,16 @@ function metricFile(m: ShowcaseMetric, currency: string, at: string): MetricFile
     format: "ziffr.metric/2", name: m.name!, period: m.period ?? "month", aggregation: m.aggregation ?? "last", polarity: m.polarity ?? "higher",
     unit: u.unit, valueFormat: u.format, ...(m.formula ? { formula: m.formula } : {}),
   } as MetricFile;
+}
+
+/** A Metric of a file as its interview's proposal speaks of it: the name it is built with, the file's word for its unit and
+ * what is good (GLOSSARY: Showcase File, `proposal`). */
+export function metricShape(m: ShowcaseMetric): { name: string; unit: string; polarity: string } {
+  const f = metricFile(m, "XXX", "proposal");
+  const unit = m.key
+    ? f.valueFormat === "currency" || f.valueFormat === "percent" ? f.valueFormat : f.unit === "x" ? "multiple" : (UNITS as readonly string[]).includes(f.unit) ? f.unit : "number"
+    : m.unit ?? "number";
+  return { name: f.name, unit, polarity: f.polarity };
 }
 
 /** The dashboard of the file as a record: a Pack's Dashboard Template with the slots this Workspace can fill (a widget

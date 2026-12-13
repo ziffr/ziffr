@@ -29,6 +29,10 @@ A Showcase Builder may extend or delete any of the Partner's Showcases, not only
 
 Your Partner's limits hold here as everywhere: the number of uploads and builds an hour, and of Workspaces. A refusal says which one. A Showcase that is not your Partner's cannot be chosen.
 
+### Proposed against built numbers
+
+A Showcase File may hold the key numbers the interview proposed (`proposal`), and each Metric built from one carries its number (`proposed`). Where your Partner records them, a build keeps, for each, the industry, what the Showcase is for, name, unit, direction, and whether it was kept, changed, removed or added. A number whose name holds a word of a made-up company or person of the file is left out. Recording is off until the operator switches it on for your Partner; a new build replaces what was kept, and deleting the Showcase removes it. It never appears in the handover document.
+
 ## Go back to an older Version, or hold one
 
 Every build of a Showcase is a **Version**. If the newest one is wrong, the Showcase command can apply an older one again (`showcase rollback <name> <version>`): it becomes a new Version and the old one stays. Only the files of the newest ten Versions and of **pinned** ones are kept; a rollback to a Version whose file is gone says so and changes nothing.

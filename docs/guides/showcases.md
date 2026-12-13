@@ -91,6 +91,7 @@ Every field of the file, generated from the schema. A test fails when this block
 | `format` | exactly `ziffr.showcase/1`; required | Always ziffr.showcase/1. |
 | `meta` | object | Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it. See `meta`. |
 | `brief` | object | The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered. See `brief`. |
+| `proposal` | object | The key numbers the interview proposed, each with a number. The handover document never prints it. See `proposal`. |
 | `mode` | exactly `showcase` | Only showcase (made-up people and numbers) exists for now. |
 | `organisation` | object; required | The one Organisation whose Workspaces the file makes. See `organisation`. |
 | `themes` | list of objects, at most 50 items | Looks that Workspaces may use. See `themes[]`. |
@@ -156,6 +157,25 @@ The confirmed requirements and open questions of the brief, and where the file c
 | `ref` | text, matching `^[RO][1-9][0-9]{0,2}$`; required | The requirement (R1) or open question (O1) this line covers. |
 | `results` | list of texts, 1 to 10 items | Where in the file it is built: places such as workspaces[0].metrics[2]. Each must exist. |
 | `gap` | text, 1 to 280 characters | Instead of results: what the format cannot express yet, and why. Named, never hidden. |
+
+#### `proposal`
+
+The key numbers the interview proposed, each with a number. The handover document never prints it.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `industry` | one of 18 words, such as `saas`, `ecommerce`, `retail`, `wholesale`, `manufacturing`, `construction`, `real_estate`, `professional_services` (`pnpm showcase vocabulary` lists all); required | The industry the proposal was made for. |
+| `useType` | one of `company-dashboard`, `team-monitoring`, `project`, `personal`, `portfolio`, `other`; required | What the Showcase is for. |
+| `kpis` | list of objects, 1 to 200 items; required | The key numbers you proposed, including those the person dropped or changed. See `proposal.kpis[]`. |
+
+#### `proposal.kpis[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `n` | whole number, 1 to 999; required | The reference number; never reused. A Metric built from it names it in `proposed`. |
+| `name` | text, 1 to 80 characters; required | The name as proposed, without company or people names. |
+| `unit` | one of `number`, `currency`, `percent`, `days`, `months`, `hours`, `multiple`, `people`; required | The unit as proposed. |
+| `polarity` | one of `higher`, `lower`, `target`; required | Whether higher, lower or a target is good. |
 
 #### `organisation`
 
@@ -288,6 +308,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `allowedMax` | number, -1000000000000 to 1000000000000 | The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it. |
 | `totalOf` | list of texts, 1 to 50 items | Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own. |
 | `submitters` | list of texts, at most 100 items | People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started. |
+| `proposed` | whole number, 1 to 999 | The number `n` of the key number in the file's `proposal` that this Metric was built from. Keep it when the person renames or changes the Metric; leave it out for one they added. |
 | `workflow` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started. |
 
 #### `workspaces[].metrics[].points[]`

@@ -66,6 +66,8 @@ When answers come back (the saved file, pasted text or a scan):
 
 `brief` in the file holds `version: 1`, `requirements` (`{id: "R1", text, level}`), `openQuestions` (`{id: "O1", text, reason, owner, date, assumption}`) and `coverage`: one line per requirement `{ref: "R1", results: ["workspaces[0].metrics[2]"]}`, or `{ref: "R7", gap: "the format cannot express this, because ..."}` when the format has no place for it. Name every gap and its reason; do not hide one. Then `check` is an error for a requirement with no coverage line or a result that points at nothing. It is never an error for an open question; it only warns when one names no assumption. An open question's coverage line points at where the file uses its guess.
 
+Write what you proposed into the file's `proposal`: `industry`, `useType` and `kpis`, one entry for every key number you suggested (`n`, `name`, `unit`, `polarity`; no company or person names), and give each Metric built from one of them that number as `proposed`; keep the numbers, and keep an entry the person changed or dropped.
+
 ### How each number arrives
 
 For each group of Metrics, state the channel and the schedule: a Metric's `source` and `submittedBy`, a `connectors` entry with a `schedule`, or a `feeds` entry. All of it is intent in a Showcase: every message stays in the Outbox. In a file with a `brief`, `check` warns (it does not fail) for a Metric of which nothing is said. Calculated Metrics need nothing.
