@@ -811,6 +811,45 @@ The Feed's [README](../../packages/feed-sql/README.md) has every setting of the 
 
 Deleting the Metric, sharing it, choosing its Workflow and Stand-ins, locking periods, accepting **Corrections** and restoring Versions stay with the Metric Owner. Sharing a dashboard also lets everyone on that Share see the Metrics on it (see [The Dashboard screens](12-dashboards.md)).
 
+### Who sees a Metric: all the ways
+
+A person sees a Metric when **any one** of these holds:
+
+1. They **own** it.
+2. They **submit** it (they are its Submitter).
+3. A **Share** names them, or names a Group they are in. That includes the built-in Group **Everyone in the workspace**: every Member, now and later, never a Guest.
+4. It is on a **dashboard or deck** shared with them. They see it through that dashboard or deck.
+
+Being a Member of the Workspace, or an Owner or Admin of it, gives **no Metric by itself**: a Workspace Role grants no Metric. **Everyone in the workspace** is a Group like any other, so it only counts where a Share names it. When two Shares give different roles, the stronger one wins (**Editor** over **Viewer**). Removing one way leaves the others open.
+
+A **View Link** is not one of these ways: it exists only for a dashboard or deck, never for one Metric.
+
+**A Member** (the Metric is not theirs, they do not submit it, and it is on no shared dashboard or deck):
+
+| Share with the person | Share with Everyone in the workspace | Do they see it? |
+| --- | --- | --- |
+| none | No access | No (being a Member grants nothing) |
+| Viewer | No access | Yes (directly) |
+| none | Viewer | Yes (through Everyone) |
+| Viewer | Viewer | Yes (the stronger role wins) |
+| removed | Viewer stays | Yes (still through Everyone) |
+| Viewer stays | removed | Yes (still directly) |
+| removed | removed | No |
+
+**A Guest** (a Guest is not in Everyone in the workspace):
+
+| Share with the person, or a Group they are in | Share with Everyone in the workspace | Do they see it? |
+| --- | --- | --- |
+| none | Viewer | No (Everyone leaves Guests out) |
+| Viewer | any | Yes |
+| removed | any | No |
+
+**Doors that stay open when you remove a Share:**
+
+- The person **submits** the Metric.
+- The Metric is on a **dashboard or deck shared** with them.
+- The person **owns** it.
+
 ## Versions
 
 **⋯** → **Versions** opens a panel on the right that lists the Metric's description as it was after each change, newest first: who changed it, when, and what changed, such as "Changed its description", "Changed how it is calculated" or "Takes values from the Feed …". A change of how the Metric is calculated is always a Version of its own, so you can see when the number began to mean something else and what it said before. Changes by one person within ten minutes form one Version.
