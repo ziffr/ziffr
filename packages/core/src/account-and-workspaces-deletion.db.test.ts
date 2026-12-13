@@ -1,6 +1,7 @@
 // "Delete account and its Workspaces" (issue #2946; GLOSSARY: Deleted person), against the real database: the plan (only
 // Workspaces the person alone owns), the refusals, the notices to everyone, the closing, the run on the day, and the download
 // of what a person owns.
+import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runAccountDeletion, keepMyAccount } from "./account-deletion";
@@ -20,8 +21,13 @@ async function ws(name = "Closing") { const w = await workspace(name); cleanups.
 async function admin() { const a = await installationAdmin(); cleanups.push(a.cleanup); return a.actor; }
 async function signsIn(personId: string) {
   const email = `zora-${randomUUID().slice(0, 8)}@example.test`;
-  const { data, error } = await db().auth.admin.createUser({ email, email_confirm: true });
+  const password = `pw-${randomUUID()}`;
+  const { data, error } = await db().auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw error;
+  // A real sign-in, so the "last 10 minutes" rule of the download is met honestly.
+  const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error: e2 } = await client.auth.signInWithPassword({ email, password });
+  if (e2) throw e2;
   cleanups.push(async () => { await db().auth.admin.deleteUser(data.user.id); });
   await db().from("profiles").update({ auth_user_id: data.user.id, email }).eq("id", personId).throwOnError();
   return { email, userId: data.user.id };
@@ -145,7 +151,7 @@ describe("download what you own", () => {
   }
   it("gives a Member their own Metrics with the history, and nothing of another's", async () => {
     let mem = ""; let mine = { id: 0 }; let theirs = { id: 0 };
-    const { w, me } = await closing(async (w, me) => {
+    const { w } = await closing(async (w, me) => {
       mem = await w.person("member"); await signsIn(mem);
       mine = await w.metric(mem, { name: "My visits" }); theirs = await w.metric(me, { name: "Boss revenue" });
       await db().from("observations").insert([{ metric_id: mine.id, workspace_id: w.id, period_start: "2026-01-01", value: 5, submitter_id: mem, source: "web_form" }, { metric_id: theirs.id, workspace_id: w.id, period_start: "2026-01-01", value: 9, submitter_id: me, source: "web_form" }]).throwOnError();
@@ -156,20 +162,20 @@ describe("download what you own", () => {
     expect(csv.body).toMatch(/"2026-01-01","5"/);
     await expect(downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: theirs.id }, recently)).rejects.toThrow();
   });
-  it("names no Metric on a dashboard that the person cannot see", async () => {
+  it("names a Metric a Guest sent a value to but cannot see as 'A Metric'", async () => {
     let mem = ""; let hidden = { id: 0 };
     const { w } = await closing(async (w, me) => {
-      mem = await w.person("member"); await signsIn(mem);
+      mem = await w.person("guest"); await signsIn(mem);
       hidden = await w.metric(me, { name: "Hidden boss revenue" });
-      const { data: d } = await db().from("dashboards").insert({ workspace_id: w.id, name: "Mine", owner_id: mem }).select("id").single();
-      await db().from("widgets").insert({ dashboard_id: d!.id, workspace_id: w.id, owner_id: mem, template: "number", metric_ids: [hidden.id] }).throwOnError();
+      await db().from("observations").insert({ metric_id: hidden.id, workspace_id: w.id, period_start: "2026-01-01", value: 7, submitter_id: mem, source: "web_form" }).throwOnError();
     });
-    const file = (await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently)).body;
-    expect(file).not.toMatch(/Hidden boss revenue/);
+    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently)).body);
+    expect(JSON.stringify(file)).not.toMatch(/Hidden boss revenue/);
+    expect(file.yourValues.map((v: { metric: string }) => v.metric)).toEqual(["A Metric"]);
   });
   it("gives a Guest only their own values, refuses a stranger and an old sign-in, and limits to three an hour", async () => {
     let g = ""; let m = { id: 0 };
-    const { w, me } = await closing(async (w, me) => { g = await w.person("guest"); await signsIn(g); m = await w.metric(me, { name: "Boss revenue" });
+    const { w } = await closing(async (w, me) => { g = await w.person("guest"); await signsIn(g); m = await w.metric(me, { name: "Boss revenue" });
       await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 3, submitter_id: g, source: "web_form" }, { metric_id: m.id, workspace_id: w.id, period_start: "2026-02-01", value: 4, submitter_id: me, source: "web_form" }]).throwOnError();
     });
     const stranger = await (await ws("Elsewhere")).person("member"); await signsIn(stranger);
@@ -177,6 +183,7 @@ describe("download what you own", () => {
     expect(file.metrics).toEqual([]); expect(file.yourValues).toHaveLength(1);
     await expect(downloadOwnedInWorkspace({ personId: stranger }, { workspaceId: w.id }, recently)).rejects.toThrow();
     await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, { sessionStartedAt: new Date(Date.now() - 3_600_000) })).rejects.toThrow(/Sign in again/);
+    await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
     await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
     await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).rejects.toThrow(/times in the last hour/);
   });

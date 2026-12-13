@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { WorkspaceFacts } from "@ziffr/core/account-and-workspaces-deletion";
 import { requestAccountDeletion } from "@/app/installation-actions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -57,7 +58,7 @@ export function DeleteWithWorkspaces({ userId, who, email, facts, leave, stays }
       {facts.length > 0 && (
         <div className="space-y-2 rounded-[var(--radius-card)] border border-destructive/60 p-4">
           <p>This deletes {plural(facts.length, "Workspace")}{others > 0 ? ` with ${plural(others, "other person", "other people")}` : ""} in seven days, with everything in them.</p>
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> I have checked: delete these Workspaces too.</label>
+          <label className="flex min-h-11 items-center gap-2"><Checkbox checked={checked} onCheckedChange={(on) => setChecked(on === true)} /> I have checked: delete these Workspaces too.</label>
           <Button type="button" variant="destructive" className="min-h-11" disabled={pending || !checked || !typed.trim() || reason.trim().length < 3 || !!stays} onClick={() => go("account_and_workspaces")}>Delete account and its Workspaces</Button>
         </div>
       )}
