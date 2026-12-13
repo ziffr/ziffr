@@ -508,6 +508,7 @@ const CASES: Record<string, Case> = {
   "organisation/requests/actions:withdrawRequest": { blocked: () => [1] },
   "settings/organisation-requests/actions:approveRequest": { blocked: () => [1] },
   "settings/organisation-requests/actions:declineRequest": { blocked: () => [1] },
+  "settings/organisation-requests/actions:setAddWithoutAskingSwitch": { blocked: () => [true] },
   "offer-actions:makeOffer": { blocked: (i) => [i.ownMetric, "d3e00000-0000-4000-8000-000000000002"] },
   "offer-actions:withdrawOffer": { blocked: () => ["d3e00000-0000-4000-8000-000000000003"] },
   "offer-actions:setOfferBeyond": { blocked: () => ["d3e00000-0000-4000-8000-000000000003", true] },

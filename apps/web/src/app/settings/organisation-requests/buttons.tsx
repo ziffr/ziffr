@@ -4,8 +4,10 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { shown, unwrap } from "@/lib/action-error";
-import { approveRemoval, approveRequest, declineRequest } from "./actions";
+import { approveRemoval, approveRequest, declineRequest, setAddWithoutAskingSwitch } from "./actions";
 
 /** Approve or decline one request. */
 export function AnswerButtons({ id }: { id: number }) {
@@ -30,6 +32,33 @@ export function AnswerButtons({ id }: { id: number }) {
         }
       })}>Say no</Button>
     </div>
+  );
+}
+
+/** The Owners' switch "Organisation Admins may add people here without asking": off by default, with the risk in plain words. */
+export function AddWithoutAskingSwitch({ on, by, warning }: { on: boolean; by: string | null; warning: string }) {
+  const [pending, start] = useTransition();
+  const [checked, setChecked] = useState(on);
+  const save = (next: boolean) => start(async () => {
+    setChecked(next);
+    try {
+      unwrap(await setAddWithoutAskingSwitch(next));
+      toast.success(next ? "Switched on" : "Switched off");
+    } catch (err) {
+      setChecked(!next);
+      toast.error("Not saved", { description: shown(err) });
+    }
+  });
+  return (
+    <Card className="gap-2 p-4 text-sm">
+      <label className="flex min-h-11 items-center gap-3 font-medium">
+        <Checkbox checked={checked} disabled={pending} onCheckedChange={(v) => save(v === true)} />
+        Organisation Admins may add people here without asking
+      </label>
+      <p className="font-medium">{checked ? (by && on ? `On, switched on by ${by}.` : "On.") : "Off."}</p>
+      <p className="text-muted-foreground">{warning}</p>
+      <p className="text-muted-foreground">Only Members and Guests are added this way, never Owners or Admins. You are told each time, and you can switch it off at any time.</p>
+    </Card>
   );
 }
 
