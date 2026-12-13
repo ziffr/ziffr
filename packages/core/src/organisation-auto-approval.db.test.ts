@@ -13,7 +13,7 @@ import { approveOrganisationRequest, openOrganisationRequests, requestAddPeople 
 import * as deliveries from "./deliveries";
 
 // Pass-through to the real Audit Log, unless a test sets a hook (to fail a line).
-const auditHook = { failNext: false };
+const auditHook = { failNext: false, bumpNext: null as null | (() => Promise<void>) };
 vi.mock("./audit-log", async (importOriginal) => {
   const real = await importOriginal<typeof import("./audit-log")>();
   return {
@@ -29,13 +29,16 @@ vi.mock("./audit-log", async (importOriginal) => {
     },
     sealedAuditRow: async (...args: Parameters<typeof real.sealedAuditRow>) => {
       if (auditHook.failNext) { auditHook.failNext = false; throw new Error("no line"); }
-      return real.sealedAuditRow(...args);
+      const row = await real.sealedAuditRow(...args);
+      // Lets a test write a newer line after this one's id was reserved, as a parallel change would.
+      if (auditHook.bumpNext) { const bump = auditHook.bumpNext; auditHook.bumpNext = null; await bump(); }
+      return row;
     },
   };
 });
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { auditHook.failNext = false; vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
+afterEach(async () => { auditHook.failNext = false; auditHook.bumpNext = null; vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
 
 /** An Organisation whose Admin is only a Member of the Workspace, plus the Workspace's Owner. */
 async function setup() {
@@ -273,6 +276,26 @@ describe("add people without asking", () => {
     const orgLines = (await db().from("organisation_log").select("kind").eq("workspace_id", s.w.id).order("id")).data?.map((r) => r.kind) ?? [];
     expect(orgLines.filter((k) => k === "Adding without asking on")).toHaveLength(2);
     expect((await db().from("workspaces").select("org_auto_add, org_auto_add_audit_due").eq("id", s.w.id).single()).data).toMatchObject({ org_auto_add: true, org_auto_add_audit_due: false });
+  });
+
+  it("a block committed after the page was read is refused: the Owner who was blocked cannot switch it on", async () => {
+    const s = await setup();
+    const other = await s.w.person("owner");
+    const stale = s.w.actor(other, "owner");
+    await blockPerson(s.who, other);
+    await expect(setAddWithoutAsking(stale, true)).rejects.toBeInstanceOf(Forbidden);
+    expect((await db().from("workspaces").select("org_auto_add, org_auto_add_by").eq("id", s.w.id).single()).data).toMatchObject({ org_auto_add: false, org_auto_add_by: null });
+  });
+
+  it("a newer line makes it retry with fresh ids, so the newest line is the true one", async () => {
+    const s = await setup();
+    auditHook.bumpNext = async () => {
+      await db().from("audit_events").insert({ workspace_id: s.w.id, actor_id: null, actor_name: "Ziffr", kind: "org_add.off", object_type: "workspace", object_id: s.w.id, object_name: "x", details: {} }).throwOnError();
+    };
+    await setAddWithoutAsking(s.ownerActor, true);
+    const rows = (await db().from("audit_events").select("kind, actor_id").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id", { ascending: false })).data ?? [];
+    expect(rows[0]).toMatchObject({ kind: "org_add.on", actor_id: s.owner });
+    expect((await db().from("workspaces").select("org_auto_add").eq("id", s.w.id).single()).data?.org_auto_add).toBe(true);
   });
 
   it("a lost race gives an error and writes nothing: a person who stopped being an Owner meanwhile cannot switch it on", async () => {
