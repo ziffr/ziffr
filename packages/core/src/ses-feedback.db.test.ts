@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mailDeletionCancelledByAdmin } from "./account-deletion-mail";
 import { sendAuthEmail } from "./auth-email";
 import { db } from "./db";
 import { inviteByEmail } from "./invitations";
@@ -101,12 +102,24 @@ describe("a call of SNS", () => {
 });
 
 describe("a blocked address", () => {
+  it("still gets the mails about its own account's deletion", async () => {
+    const who = address();
+    const w = await workspace("Blocked and leaving");
+    cleanups.push(w.cleanup);
+    const me = await w.person("owner");
+    await db().from("profiles").update({ email: who }).eq("id", me).throwOnError();
+    await handleSesCall(complaint(who), topic, { fetcher });
+    sent.length = 0;
+    expect(await mailDeletionCancelledByAdmin(me, transport)).toBe(true);
+    expect(sent).toEqual([who]);
+  });
+
   it("gets no mail, and still gets the sign-in email it asked for", async () => {
     const who = address();
     await handleSesCall(complaint(who), topic, { fetcher });
     sent.length = 0;
-    // Nobody's Workspace is told: it answers as sent, and nothing is handed over.
-    expect(await sendMail(mail(who), null, transport)).toMatch(/^<.+>$/);
+    // Mail of no Workspace is refused, never reported as sent.
+    await expect(sendMail(mail(who), null, transport)).rejects.toBeInstanceOf(MailBlocked);
     expect(sent).toEqual([]);
     await sendAuthEmail({ user: { email: who }, email_data: { email_action_type: "magiclink", token_hash: "a".repeat(32), redirect_to: "https://app.example.test/auth/callback" } }, transport);
     expect(sent).toEqual([who]);

@@ -30,7 +30,8 @@ async function send(to: string, subject: string, paragraphs: string[], button?: 
   // The address stands whole on a line of its own, as in the sign-in emails (the HTML part turns it into the button).
   const text = [...paragraphs, ...(button ? [`<${button.url}>`] : [])].join("\n\n");
   const sentBy = "Sent by Ziffr because of your account.";
-  await sendMail({ to, subject, text, html: ziffrEmailHtml({ text, ...(button ? { action: button } : {}), preheader: paragraphs[0].slice(0, 120), sentBy }), ...(button ? { action: button } : {}) }, null, transport);
+  // These go even to an address under a Mail Block: the person has to learn what happens to their account.
+  await sendMail({ to, subject, text, html: ziffrEmailHtml({ text, ...(button ? { action: button } : {}), preheader: paragraphs[0].slice(0, 120), sentBy }), ...(button ? { action: button } : {}), evenIfBlocked: true }, null, transport);
 }
 
 /** Tells the person their account will be deleted on `runAt`, how to keep it and what to save first. True when it went; never throws. */

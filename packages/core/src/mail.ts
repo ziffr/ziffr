@@ -248,7 +248,8 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
   const blocked = !mail.evenIfBlocked && (await mailBlocked(mail.to));
-  if (blocked && workspaceId !== null && (await blockedByOwnMail(workspaceId, mail.to))) throw new MailBlocked();
+  // Mail of no Workspace is always refused: it tells nothing about another Workspace, and a send that looked done would lose it.
+  if (blocked && (workspaceId === null || (await blockedByOwnMail(workspaceId, mail.to)))) throw new MailBlocked();
   const message = composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.sesConfigurationSet ? { sesConfigurationSet: mail.sesConfigurationSet } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.files ? { files: mail.files } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) });
   const sent = blocked ? droppedMail() : await transport(message);
   if (workspaceId !== null) await noteSent(workspaceId, sent.providerId, settings);

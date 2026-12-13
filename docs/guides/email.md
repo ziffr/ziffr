@@ -180,9 +180,9 @@ A **permanent bounce** or a **complaint** (someone reported the mail as spam) bl
 
 A Workspace is told of a block only where its own mail caused it, so nobody can test other people's addresses. For that Ziffr needs the id Amazon SES gives each mail, which its SMTP server answers with; through another SMTP relay the block holds, but no Workspace is told of it.
 
-For every other Workspace a mail to a blocked address looks sent, and is not handed to the mail server, the way Amazon's own suppression list accepts and drops. If someone says a mail that shows as sent never arrived, lift the block for their address; the server log says "A mail was not handed over" each time, without the address.
+Another mail that belongs to no Workspace, such as a welcome mail, is not sent and counts as failed. For every other Workspace a mail to a blocked address looks sent, and is not handed to the mail server, the way Amazon's own suppression list accepts and drops. If someone says a mail that shows as sent never arrived, lift the block for their address; the server log says "A mail was not handed over" each time, without the address.
 
-**Sign-in is not blocked.** A sign-in link or code, a sign-up or recovery mail, the mail about a changed address and the code that confirms deleting an account are mails a person asks for, and they still go to a blocked address. So nobody is locked out, and the sign-in screen says nothing about an address. Where Supabase Auth sends sign-in mail itself (no Send Email Hook), Ziffr's blocks do not touch it.
+**Sign-in is not blocked.** A sign-in link or code (a Release List Recipient's link too), a sign-up or recovery mail, the mail about a changed address, the code that confirms deleting an account and the mails that follow about that deletion still go to a blocked address. So nobody is locked out, and the sign-in screen says nothing about an address. Where Supabase Auth sends sign-in mail itself (no Send Email Hook), Ziffr's blocks do not touch it.
 
 ### Set up
 
