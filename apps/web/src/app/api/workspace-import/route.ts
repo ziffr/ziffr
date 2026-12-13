@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     return say(forPeople(e) ?? "The import could not be started.", 400);
   }
   await sweepUploads().catch(() => undefined);
-  const path = uploadPathFor(person.personId);
+  const path = uploadPathFor(person);
   let size = 0;
   let beat = 0;
   const stop = new AbortController();
