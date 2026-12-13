@@ -18,9 +18,8 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   if (demoOnly() || showcaseOnly()) redirect("/login");
   const { token } = await params;
   const who = await signedIn();
-  if (!who) redirect("/login");
   // The core names the inviter only for the person signed in with the invited address.
-  const info = await invitationFor(token, who.verifiedEmail);
+  const info = await invitationFor(token, who?.verifiedEmail ?? null);
   if (!info || !info.usable) {
     return (
       <AuthShell>
@@ -28,6 +27,8 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
       </AuthShell>
     );
   }
+  // Only a signed-in person goes on: a bare link never shows which address it is for.
+  if (!who) redirect("/login");
   if (info.forEmail && info.forEmail !== who.verifiedEmail) {
     // A failed check, or an address the provider has not proven, offers no deletion.
     const fresh = Boolean(who.verifiedEmail) && (await isNewAccount({ personId: who.personId }, await currentSessionClaim()).catch(() => false));
