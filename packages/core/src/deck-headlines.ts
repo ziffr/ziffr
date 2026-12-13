@@ -5,6 +5,8 @@
 // Rules held here: nothing missing is taken as 0; a change is only against the period just before; a period that is not
 // over is said as "so far" and never compared with a full one; where "largest" cannot be told (a tie among too many, a row
 // without a value, a remainder as large as a named part) nothing is claimed; a number that is not 0 never reads 0.
+// A slide writes a Metric's newest value under the headline, so a sentence naming an earlier period never comes before
+// what the newest one holds, even where that period is not over (#2238).
 //
 // Visibility: a headline is written from nothing but what it is handed. The caller hands in only the viewer's own cut of the
 // data, and only the parts and rows that viewer sees.
@@ -34,7 +36,7 @@ const STREAK = 3;
 const MOST_TIED = 3;
 
 /** The rule a proposal comes from; `plain` is the title where none applies. */
-export type HeadlineRule = "target" | "change" | "streak" | "on-target" | "parts" | "share" | "gap" | "plain";
+export type HeadlineRule = "target" | "so-far" | "change" | "streak" | "on-target" | "parts" | "share" | "gap" | "plain";
 /** One proposed headline. */
 export type Headline = { rule: HeadlineRule; text: string };
 
@@ -143,6 +145,14 @@ function targetDraft(w: Writer, m: Metric, p: Point): Draft | null {
   return draft(`${at.range ? "hl-range" : "hl-target"}-${side}`, { gap });
 }
 
+// What a period that is not over holds so far, where no target is there to say it beside.
+function soFarDraft(w: Writer, m: Metric, p: Point): Draft | null {
+  const value = valueOf(w, m, p.value);
+  if (value === null) return null;
+  const phrase = when(w, p.period, m.period);
+  return { rule: "so-far", names: [m.name], build: ([name]) => w.say("hl-running", { name, value, when: phrase }) };
+}
+
 // The change into the last of these points from the period just before; null where that period has no value.
 function changeDraft(w: Writer, m: Metric, points: Point[]): Draft | null {
   const now = points.at(-1);
@@ -186,12 +196,14 @@ function streakDraft(w: Writer, m: Metric, points: Point[]): Draft | null {
   return { rule: "streak", names: [m.name], build: ([name]) => w.say(way > 0 ? "hl-rose-streak" : "hl-fell-streak", { name, n, span: m.period, value, when: phrase }) };
 }
 
-// What one Metric's own values say: against its target at the latest period, and the movement into the latest period that is over.
+// What one Metric's own values say: against its target at the latest period, what that period holds so far, and the movement into the latest period that is over.
 function ownDrafts(w: Writer, m: Metric, upTo?: string) {
   const points = pointsOf(w, m, upTo);
   const over = points.filter((p) => !running(w, p.period, m.period));
   const latest = points.at(-1);
-  return { target: latest ? targetDraft(w, m, latest) : null, streak: streakDraft(w, m, over), change: changeDraft(w, m, over) };
+  const target = latest ? targetDraft(w, m, latest) : null;
+  const soFar = latest && !target && running(w, latest.period, m.period) ? soFarDraft(w, m, latest) : null;
+  return { target, soFar, streak: streakDraft(w, m, over), change: changeDraft(w, m, over) };
 }
 
 // Of the drafts naming 1 to `count` things, the one naming the most with none of them cut; else the one naming the first alone.
@@ -209,8 +221,9 @@ function nameList(w: Writer, names: string[], total: number): string {
 }
 
 // "3 of 5 targets met in October 2026; not met: Churn and Costs", over each Metric's latest period that is over. Only a
-// Metric with a target and a value in such a period has a target to meet.
-function onTargetDraft(w: Writer, metrics: Metric[]): Draft | null {
+// Metric with a target and a value in such a period has a target to meet. `earlier`: the sentence names one date, and a
+// Metric has a newer value than that.
+function onTargetDraft(w: Writer, metrics: Metric[]): (Draft & { earlier: boolean }) | null {
   let skipped = false;
   const counted = metrics.flatMap((metric) => {
     const points = pointsOf(w, metric);
@@ -227,11 +240,12 @@ function onTargetDraft(w: Writer, metrics: Metric[]): Draft | null {
   const off = counted.filter((c) => !c.on).map((c) => c.metric.name);
   const [m, n] = [counted.length, counted.length - off.length];
   const slots = { m, n, when: phrase };
+  const earlier = same && skipped;
   // Two that are both met are "both", never "all 2"; one alone is no count and gets its Metric's own headline.
   const whole = n === 0 ? "hl-none-on" : m === 2 ? "hl-both-on" : "hl-all-on";
-  if (off.length === 0 || n === 0) return { rule: "on-target", names: [], build: () => w.say(whole, slots) };
+  if (off.length === 0 || n === 0) return { rule: "on-target", earlier, names: [], build: () => w.say(whole, slots) };
   // As many of the Metrics that are not on target as the budget holds, the rest counted.
-  return fullest(off.length, (shown) => ({ rule: "on-target", names: off.slice(0, shown), build: (names) => w.say("hl-some-off", { ...slots, names: nameList(w, names, off.length) }) }));
+  return { ...fullest(off.length, (shown) => ({ rule: "on-target", names: off.slice(0, shown), build: (names) => w.say("hl-some-off", { ...slots, names: nameList(w, names, off.length) }) })), earlier };
 }
 
 // The largest of some sizes, as many as `preferred` allows without parting two that are level; none where too many are.
@@ -381,11 +395,13 @@ function plainPeriod(w: Writer, subject: HeadlineSubject, metrics: Metric[]): st
 function draftsFor(w: Writer, subject: HeadlineSubject): (Draft | null)[] {
   if (subject.show === "metrics") {
     const own = ownDrafts(w, subject.metrics[0]);
-    return [subject.metrics.length > 1 ? onTargetDraft(w, subject.metrics) : null, own.target, own.streak, own.change];
+    const all = subject.metrics.length > 1 ? onTargetDraft(w, subject.metrics) : null;
+    const lead = [own.target, own.soFar];
+    return [...(all?.earlier ? [...lead, all] : [all, ...lead]), own.streak, own.change];
   }
   if (subject.show === "metric") {
     const own = ownDrafts(w, subject.metric);
-    return [own.target, own.streak, own.change];
+    return [own.target, own.soFar, own.streak, own.change];
   }
   const own = ownDrafts(w, subject.metric, subject.period);
   // A Metric's own movement is only added where it reaches the slide's period: an older one is not what the slide is about.
