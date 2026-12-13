@@ -6,6 +6,7 @@ import { Forbidden } from "./actor";
 import { organisationLog } from "./organisation-log-screen";
 import { ORGANISATION_LOG_KINDS, writeOrganisationLog } from "./organisation-log";
 import { wordOrganisationLogLine } from "./organisation-log-words";
+import { blockPerson } from "./organisation-block";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -76,6 +77,31 @@ describe("organisationLog", () => {
     expect((await organisationLog(me, { person: "ben.ortiz" })).entries.map((e) => e.kind)).toEqual(["Person blocked"]);
     for (const wild of ["%", "_", "*", "\\", "b_n"]) expect((await organisationLog(me, { person: wild })).total).toBe(0);
     expect((await organisationLog(me, { person: "zzz-nobody" })).total).toBe(0);
+  });
+
+  it("never counts or shows a person outside the Organisation, and never calls the search too broad because of them", async () => {
+    const s = await setup();
+    const tag = `same${Date.now()}`;
+    const inside = `t2944-${tag}-in`;
+    const outside = Array.from({ length: 201 }, (_, i) => `t2944-${tag}-out-${i}`);
+    await db().from("profiles").insert([inside, ...outside].map((id) => ({ id, name: `${tag} Pat`, role: "", color: "#000", email: null }))).throwOnError();
+    cleanups.push(async () => { await db().from("profiles").delete().in("id", [inside, ...outside]); });
+    await writeOrganisationLog({ organisationId: s.organisation, kind: "Person blocked", actorId: s.owner, subjectPersonId: inside });
+    const me = { personId: s.owner, organisationId: s.organisation };
+    const found = await organisationLog(me, { person: tag });
+    expect(found.total).toBe(1);
+    expect(found.entries[0]!.subject).toBe(`${tag} Pat`);
+    expect(found.tooBroad).toBe(false);
+    // A name nobody here has answers the same whether or not others on the Installation have it.
+    const nobody = await organisationLog(me, { person: `${tag}-zzz` });
+    expect({ total: nobody.total, tooBroad: nobody.tooBroad }).toEqual({ total: 0, tooBroad: false });
+  });
+
+  it("refuses a person who is blocked in the Organisation", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
+    await expect(organisationLog({ personId: ben, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
   });
 
   it("calls an erased person 'a former person' and hides their address", async () => {

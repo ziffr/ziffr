@@ -12,6 +12,7 @@ import { listOrganisationPeople } from "./organisation-people";
 import { personBlockedIn } from "./user-block";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 import { workspace } from "./test/db-fixtures";
+import { setRole } from "./invitations";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
@@ -48,6 +49,21 @@ describe("blockPerson and unblockPerson", () => {
     await expect(blockPerson(me, s.owner)).rejects.toThrow(/yourself/);
     await expect(blockPerson(me, "nobody")).rejects.toThrow();
     await expect(blockPerson({ personId: ben, organisationId: s.organisation }, admin2)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("refuses to demote or remove the last Owner who is not blocked, so a role change cannot race a block", async () => {
+    const s = await setup();
+    const ben = await s.w.person("owner");
+    await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
+    const acting = { personId: s.owner, workspaceId: s.w.id, role: "owner" as const };
+    // The other Owner is blocked, so the one who is not blocked stays an Owner (the database says so, also under a race).
+    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner/);
+    await expect(db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError()).rejects.toBeTruthy();
+    // With the block lifted, the change is fine.
+    await unblockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
+    await setRole(acting, s.owner, "admin");
+    const { data } = await db().from("memberships").select("role").eq("workspace_id", s.w.id).eq("user_id", s.owner).single();
+    expect(data!.role).toBe("admin");
   });
 
   it("refuses the last Owner who is not blocked and names the Workspace", async () => {
@@ -134,7 +150,7 @@ describe("blockPerson and unblockPerson", () => {
 
   it("a block racing an appointment never leaves a blocked Organisation Admin", async () => {
     const s = await setup();
-    const ben = await s.w.person("member");
+    const ben = await s.w.person("member", { signIn: true });
     const me = { personId: s.owner, organisationId: s.organisation };
     await Promise.allSettled([blockPerson(me, ben), appointOrganisationAdmin(me, ben)]);
     const { data: isAdmin } = await db().from("organisation_admins").select("person_id").eq("organisation_id", s.organisation).eq("person_id", ben);

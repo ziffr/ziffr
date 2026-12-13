@@ -38,6 +38,25 @@ export type OrganisationPeopleList = {
 
 const PAGE_SIZE = 25;
 const MAX_SEARCH = 100;
+const READ_PAGE = 1000; // the database's default row cap: a read of more rows has to go in pages
+
+// A person's id: a uuid, with the short prefix some ids carry (profile ids are text; test fixtures use one). Checked on the server before
+// it is used. What makes a person appointable is a sign-in, not the shape of the id (a Feed, a Contact or a made-up person has none).
+const PERSON_ID = /^(?:[a-z]{1,8}-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Reads every row of a query in pages of `pageSize` (default the database's row cap), so a large Organisation is never cut short.
+ * It reads on until an empty page: a deployment whose row cap is below `pageSize` returns short pages that are not the last.
+ * `page` must give the same stable order each time (offset paging is not one snapshot). Throws on a read error. */
+export async function readAllRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, pageSize = READ_PAGE): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; ) {
+    const { data, error } = await page(from, from + pageSize - 1);
+    if (error) throw new Error("The people could not be read.");
+    if (!data?.length) return rows;
+    rows.push(...data);
+    from += data.length; // by what came back, not by `pageSize`: a shorter page must not skip rows
+  }
+}
 
 async function counted(fn: "organisation_people_count" | "organisation_guest_count" | "organisation_workspace_count", organisationId: string): Promise<number> {
   const { data, error } = await db().rpc(fn, { p_org: organisationId });
@@ -61,7 +80,7 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
   const ids = [...names.keys()];
 
   const [members, adminRows, pending, usedPeople, usedGuests, usedWorkspaces, limitPeople, limitGuests, limitWorkspaces] = await Promise.all([
-    ids.length ? db().from("memberships").select("user_id, workspace_id, role, profiles!inner(name, email, made_up_in)").in("workspace_id", ids) : Promise.resolve({ data: [], error: null }),
+    ids.length ? readAllRows((from, to) => db().from("memberships").select("user_id, workspace_id, role, profiles!inner(name, email, made_up_in)").in("workspace_id", ids).order("workspace_id").order("user_id").range(from, to)).then((data) => ({ data, error: null })) : Promise.resolve({ data: [], error: null }),
     listOrganisationAdmins(admin),
     ids.length ? db().from("invitations").select("email, role, workspace_id, created_by").in("workspace_id", ids).is("revoked_at", null).is("accepted_at", null).gt("expires_at", new Date().toISOString()).order("id", { ascending: false }).limit(200) : Promise.resolve({ data: [], error: null }),
     counted("organisation_people_count", admin.organisationId),
@@ -93,10 +112,9 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
     if (blockError) throw new Error("The blocks could not be read.");
     const blocked = new Set((blockRows ?? []).map((b) => b.person_id as string));
     for (const p of shown) p.blocked = blocked.has(p.personId);
-    const { data: owned, error } = await db().from("metrics").select("owner_id, workspace_id").in("workspace_id", ids).in("owner_id", shown.map((p) => p.personId)).is("archived_at", null);
-    if (error) throw new Error("The Metrics could not be counted.");
+    const owned = await readAllRows((from, to) => db().from("metrics").select("owner_id, workspace_id").in("workspace_id", ids).in("owner_id", shown.map((p) => p.personId)).is("archived_at", null).order("id").range(from, to));
     const tally = new Map<string, number>();
-    for (const r of owned ?? []) { const k = `${r.owner_id}|${r.workspace_id}`; tally.set(k, (tally.get(k) ?? 0) + 1); }
+    for (const r of owned) { const k = `${r.owner_id}|${r.workspace_id}`; tally.set(k, (tally.get(k) ?? 0) + 1); }
     for (const p of shown) for (const w of p.workspaces) w.metricsOwned = tally.get(`${p.personId}|${w.workspaceId}`) ?? 0;
   }
 
@@ -139,7 +157,12 @@ export async function tell(to: string | null, subject: string, text: string): Pr
 export async function appointOrganisationAdmin(actor: { personId: string; organisationId: string }, personId: string): Promise<void> {
   const admin: OrganisationActor = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
-  if (typeof personId !== "string" || !personId || personId.length > 64) throw new Refused("Pick a person.");
+  if (typeof personId !== "string" || !PERSON_ID.test(personId)) throw new Refused("Pick a person.");
+  // Only a person with a sign-in can be appointed: a made-up person, a Contact, a Feed or any other pseudo-person has none. An unknown
+  // id and one outside the Organisation get the same answer as someone holding no role here, so nobody learns who exists.
+  const { data: target, error: targetError } = await db().from("profiles").select("auth_user_id, made_up_in").eq("id", personId).maybeSingle();
+  if (targetError) throw new Error("The person could not be read.");
+  if (!target || !target.auth_user_id || target.made_up_in) throw new Refused("That person holds no role in this Organisation's Workspaces.");
   const before = new Set((await listOrganisationAdmins(admin)).map((a) => a.personId));
   if (await organisationBlockedPerson(admin.organisationId, personId)) throw new Refused("This person is blocked in the Organisation. Unblock them first.");
   await addOrganisationAdmin(admin, personId);

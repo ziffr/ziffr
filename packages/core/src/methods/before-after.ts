@@ -25,6 +25,7 @@ import { afterChart } from "../result-charts";
 import { checkSuitability, SEASON_LENGTH, type Finding } from "../suitability";
 import { decimalsApart, plainValue, SHARE_UNIT, signedText, sizeText } from "../takeaways/sizes";
 import { atMost, gapJudgement, type Judgement } from "../takeaways/judging";
+import { gapOutlook, type Outlook } from "../takeaways/outlook";
 import { answerTakeaway, refusalTakeaway, sayIn, stamp, type Figure, type NumberRow, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { CaseKey, Slots } from "../takeaways/wording";
 import type { Point } from "../types";
@@ -351,7 +352,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
 type Refused = { refusals: string[] };
-type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]>; judged: Judgement };
+type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]>; judged: Judgement; outlook: Outlook };
 const refused = (x: Refused | Piece): x is Refused => "refusals" in x;
 
 // One series' Takeaway pieces: the date, the checks, the gap and its range written in the unit (or as a share of the trend).
@@ -429,6 +430,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
     sentence,
     clear: claims,
     judged,
+    outlook: gapOutlook(judged, { before: result.before, since: result.after, sinceDate: since, span, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, yearly, unit, expected: result.share ? result.expected : null }, ctx),
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },
@@ -496,6 +498,7 @@ function afterDateTakeawayWithin(name: string, points: Point[], span: Span, date
     ...answerTakeaway(method),
     // The Metric asked about decides; a Metric beside it that moved as well caps how sure (something else may be at work).
     ...stamp(beside && besideMoved ? atMost(main.judged, 2) : main.judged),
+    ...main.outlook,
     sentence: sentences.join(" "),
     range: main.range,
     basis: sayIn(main.yearly ? "ba-basis-year" : "ba-basis", { n: main.counts.before, m: main.counts.after, since, span, back: main.back }, ctx),

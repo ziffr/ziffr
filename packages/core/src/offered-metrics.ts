@@ -72,10 +72,21 @@ const READ_FAILED = "Offered Metrics could not be read. Try again in a moment.";
 /** The Metrics of the source Workspaces this person may read as Offered Metrics in the actor's Workspace, by the id asked
  * for: the offered data, or null (one answer for every kind of refusal). Throws Forbidden only for a malformed request. */
 export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, audience: OfferAudience): Promise<Record<number, OfferedMetric | null>> {
+  return readServed(actor, ids, audience, carry);
+}
+
+/** Only the names (and source Workspace names) of the Offered Metrics this person may read, as `member`: decided exactly as
+ * `readOfferedMetrics` decides (one set of checks), without reading a value. For lists to pick from, drawn on every pick (#2838). */
+export async function readOfferedNames(actor: Actor, ids: unknown): Promise<Record<number, { name: string; source: string } | null>> {
+  return readServed(actor, ids, "member", async (_id, source, _all, served) => new Map(served.map((m) => [m.id, { name: m.name, source }])));
+}
+
+/** The checks of an Offer, with `open` to say what is taken from the Metrics that pass them. */
+async function readServed<T>(actor: Actor | KeyActor, ids: unknown, audience: OfferAudience, open: (sourceId: string, sourceName: string, all: Metric[], served: Metric[], withOwner: boolean) => Promise<Map<number, T>>): Promise<Record<number, T | null>> {
   if (!Array.isArray(ids) || ids.length > MAX_OFFERED_METRICS || !ids.every(isId)) throw new Forbidden("Ask for at most 200 Metrics by id.");
   if (audience !== "member" && audience !== "beyond") throw new Forbidden("Say who is asking.");
   const wanted = [...new Set(ids as number[])];
-  const out: Record<number, OfferedMetric | null> = Object.fromEntries(wanted.map((id) => [id, null]));
+  const out: Record<number, T | null> = Object.fromEntries(wanted.map((id) => [id, null]));
   if (!wanted.length) return out;
   // A Feed, a Webhook or a Recipient is nobody here, whatever the type says (they have no person).
   const who = actor as unknown as Record<string, unknown>;
@@ -128,7 +139,7 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
       if (await standsBehind(m, o.created_by as string | null, members, sees)) served.push(m);
     }
     if (!served.length) continue;
-    const opened = await carry(sourceId, sources.get(sourceId)!.name as string, metrics, served, !beyond);
+    const opened = await open(sourceId, sources.get(sourceId)!.name as string, metrics, served, !beyond);
     for (const [id, data] of opened) out[id] = data;
   }
   return out;

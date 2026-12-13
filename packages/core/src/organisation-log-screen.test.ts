@@ -1,21 +1,37 @@
 // The Organisation Log read fails closed (GLOSSARY: Organisation Log; spec 0114, #2919): a database error throws, never an empty list.
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Which table's read fails; the log read of a search first names the people in the log, then looks the profiles up.
+const state = vi.hoisted(() => ({ failing: "organisation_log" as "organisation_log" | "profiles" }));
 
 vi.mock("./organisations", () => ({ organisationActor: async (_a: unknown, id: string) => ({ personId: "p", organisationId: id }) }));
 vi.mock("./organisation-gate", () => ({ assertOrganisationAdminScreens: async () => undefined }));
 vi.mock("./db", () => {
-  const chain: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "order", "in", "ilike", "is", "limit"]) chain[m] = () => chain;
-  chain.range = async () => ({ data: null, error: { message: "boom" }, count: null });
-  chain.then = (res: (v: unknown) => void) => res({ data: null, error: { message: "boom" } });
-  return { db: () => ({ from: () => chain }) };
+  const make = (table: string) => {
+    const fails = table === state.failing;
+    // The log lists two people so the profile lookup is reached; the failing table answers with an error.
+    const result = fails ? { data: null, error: { message: "boom" }, count: null } : { data: [{ actor_id: "a", subject_person_id: "s" }], error: null, count: 1 };
+    const chain: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "order", "in", "ilike", "is", "not", "limit"]) chain[m] = () => chain;
+    chain.range = async () => result;
+    chain.then = (res: (v: unknown) => void) => res(result);
+    return chain;
+  };
+  return { db: () => ({ from: (table: string) => make(table) }) };
 });
 
 import { organisationLog } from "./organisation-log-screen";
 
 describe("organisationLog read errors", () => {
+  beforeEach(() => {
+    state.failing = "organisation_log";
+  });
   it("throws on a read error, with and without a search", async () => {
     await expect(organisationLog({ personId: "p", organisationId: "o" })).rejects.toThrow("could not be read");
+    await expect(organisationLog({ personId: "p", organisationId: "o" }, { person: "ben" })).rejects.toThrow("could not be read");
+  });
+  it("throws when only the profile read of a search fails", async () => {
+    state.failing = "profiles";
     await expect(organisationLog({ personId: "p", organisationId: "o" }, { person: "ben" })).rejects.toThrow("could not be read");
   });
 });
