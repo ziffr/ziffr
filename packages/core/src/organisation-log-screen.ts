@@ -22,7 +22,7 @@ const MAX_SEARCH = 100;
 const MAX_MATCHES = 2000;
 /** How many log lines per column are read to learn which people the log names; more than this and the search asks to be narrowed. */
 export const MAX_LOG_PEOPLE_ROWS = 5000;
-const PROFILE_CHUNK = 200;
+const PROFILE_CHUNK = 100;
 const FORMER = "a former person";
 const ROLES = new Set(["owner", "admin", "member", "guest"]);
 
@@ -84,9 +84,10 @@ export async function organisationLog(actor: { personId: string; organisationId:
     }
     const ids = [...matched];
     const found = new Set<number>();
-    if (ids.length) {
+    // In chunks: thousands of ids in one request are too large to send.
+    for (let i = 0; i < ids.length; i += PROFILE_CHUNK) {
       for (const column of ["actor_id", "subject_person_id"] as const) {
-        let q = db().from("organisation_log").select("id").eq("organisation_id", admin.organisationId).in(column, ids);
+        let q = db().from("organisation_log").select("id").eq("organisation_id", admin.organisationId).in(column, ids.slice(i, i + PROFILE_CHUNK));
         if (kind) q = q.eq("kind", kind);
         const { data, error } = await q.order("id", { ascending: false }).limit(MAX_MATCHES);
         if (error) throw new Error("The Organisation Log could not be read.");

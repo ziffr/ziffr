@@ -34,12 +34,17 @@ async function settleSwitch(workspaceId: string, organisationId: string, by: str
     }
     // The owed line is written once and the flag cleared in one transaction under a lock (settle_add_without_asking_line): two settlers
     // cannot both write it, and it can never land after a later "on" line. A failure leaves the flag, so the line is never lost.
-    const { data: due, error } = await db().from("workspaces").select("org_auto_add_audit_due").eq("id", workspaceId).maybeSingle();
-    if (error) return false;
-    if (due?.org_auto_add_audit_due !== true) return true;
-    const event = await sealedAuditRowIn(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } });
-    const { error: settleError } = await db().rpc("settle_add_without_asking_line", { p_workspace: workspaceId, p_event: event });
-    return !settleError;
+    // A "no" means another caller wrote it, or a newer line is there already: look again, once, with a fresh id.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { data: due, error } = await db().from("workspaces").select("org_auto_add_audit_due").eq("id", workspaceId).maybeSingle();
+      if (error) return false;
+      if (due?.org_auto_add_audit_due !== true) return true;
+      const event = await sealedAuditRowIn(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } });
+      const { data: written, error: settleError } = await db().rpc("settle_add_without_asking_line", { p_workspace: workspaceId, p_event: event });
+      if (settleError) return false;
+      if (written === true) return true;
+    }
+    return false;
   } catch { return false; /* the switch is already off; a missing log line never turns it back on */ }
 }
 
