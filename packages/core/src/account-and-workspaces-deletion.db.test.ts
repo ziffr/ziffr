@@ -3,7 +3,7 @@
 // of what a person owns.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { runAccountDeletion, keepMyAccount } from "./account-deletion";
 import { closingWorkspacesOf, splitOwned, tellOthers, workspaceFacts } from "./account-and-workspaces-deletion";
 import { mailDeletionRefused } from "./account-deletion-mail";
@@ -13,6 +13,12 @@ import { downloadOwnedInWorkspace, OWNED_VALUES_PER_FILE } from "./owned-data-do
 import { setCloudFeatureOrganisation } from "./feature-access";
 import { installationAdmin, organisationIdOf, workspace } from "./test/db-fixtures";
 
+// Lets a test act between the run's reads of the blocks (a block landing during the run).
+const hooks = vi.hoisted(() => ({ afterSplit: undefined as undefined | (() => Promise<void>) }));
+vi.mock("./account-and-workspaces-deletion", async (orig) => {
+  const m = await orig<typeof import("./account-and-workspaces-deletion")>();
+  return { ...m, splitOwned: async (id: string) => { const r = await m.splitOwned(id); await hooks.afterSplit?.(); return r; } };
+});
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 const saved: Record<string, string | undefined> = {};
 beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
@@ -135,6 +141,34 @@ describe("on the day", () => {
     expect(await exists(w.id)).toBe(true);
     expect((await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("user_id", me)).data).toHaveLength(1);
     expect(await rowOf(me)).toMatchObject({ confirmed_at: null, refused: "owns_workspace" });
+  });
+
+  it("a block that lands between the check and sign-out ends the request before sign-out (#2986)", async () => {
+    const a = await admin(); const w = await ws("Blocked in the gap"); const y = await w.person("owner");
+    const me = await w.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    await makeDue(me);
+    // The block lands right after the run's first read of the blocks; the second read, right before sign-out, sees it.
+    let calls = 0;
+    hooks.afterSplit = async () => { if (++calls === 1) await block(w, y); };
+    try { expect(await runAccountDeletion(me)).toBe("refused"); } finally { hooks.afterSplit = undefined; }
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(await exists(w.id)).toBe(true);
+    expect((await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("user_id", me)).data).toHaveLength(1);
+    expect(await rowOf(me)).toMatchObject({ confirmed_at: null, refused: "owns_workspace" });
+  });
+
+  it("what a partial run did is kept on the request and cleared when it ends (#2986)", async () => {
+    const a = await admin(); const w = await ws("Second"); const y = await w.person("owner"); const me = await w.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    // An earlier run deleted a first Workspace and signed the person out, then failed; the request kept what it did.
+    await db().from("account_deletions").update({ run_done: { signedOut: true, removedFrom: 0, deleted: 1 }, refused: "failed" }).eq("person_id", me).throwOnError();
+    await block(w, y);
+    await makeDue(me);
+    // The run reads what the request kept (the mails are worded from it, see the words test below) and clears it with the request.
+    expect((await rowOf(me))?.run_done).toEqual({ signedOut: true, removedFrom: 0, deleted: 1 });
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await rowOf(me))?.run_done).toEqual({});
   });
 
   it("hands a Workspace that stays to an unblocked Owner, not to a blocked one who joined earlier", async () => {
