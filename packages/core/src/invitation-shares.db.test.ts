@@ -1,7 +1,7 @@
 // Invite and share in one step (ticket #2942), against the real database and Mailpit: the pending share of an invitation is made with it, applied in the
 // same transaction as the membership when it is accepted, and never otherwise.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { acceptInvitation, inviteAndShare, revokeInvitation } from "./invitations";
@@ -131,5 +131,20 @@ describe("invite and share", () => {
     await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", inv!.id);
     await dropExpiredPendingShares(w.id);
     expect(await count()).toBe(0);
+  });
+  it("fails closed when the applied shares cannot be read for the re-check", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
+    const { data: inv } = await db().from("invitations").select("id").eq("email", to).single();
+    const real = db().from.bind(db());
+    const spy = vi.spyOn(db(), "from").mockImplementation(((t: string) => (t === "invitation_shares" ? { select: () => ({ eq: () => ({ eq: () => ({ not: async () => ({ data: null, error: { message: "boom" } }) }) }) }) } : real(t as never))) as never);
+    try {
+      await expect(recheckGuestShares(inv!.id as number, w.id, gil, true)).rejects.toThrow();
+      expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
+      expect(await recheckGuestShares(inv!.id as number, w.id, gil, false)).toBe(-1);
+    } finally { spy.mockRestore(); }
+    expect(await shareOf(w.id, m.id, gil)).toBeNull();
   });
 });

@@ -83,8 +83,16 @@ export async function applicableShareIds(invitationId: number, workspaceId: stri
 /** After an accept made a Guest's shares: re-checks each against what a Guest may receive NOW and removes the Share of any that no longer passes (the database function
  * checks ownership, membership and "view only", not the members-only rule of Offered numbers, which could have changed since `applicableShareIds`). Fail closed: a thing that
  * cannot be read or checked loses its Share. Returns how many were taken away, for the caller's log (a number, never a name). */
-export async function recheckGuestShares(invitationId: number, workspaceId: string, personId: string): Promise<number> {
-  const { data } = await db().from("invitation_shares").select("object_type, object_id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).not("applied_at", "is", null);
+export async function recheckGuestShares(invitationId: number, workspaceId: string, personId: string, wasMember = true): Promise<number> {
+  const { data, error: readError } = await db().from("invitation_shares").select("object_type, object_id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).not("applied_at", "is", null);
+  if (readError) {
+    // Fail closed: what was applied cannot be read, so for a person who joined with this invitation every Share they hold is taken back (they hold only what it gave);
+    // for one who was already a member nothing can be told apart, so the error stands.
+    if (wasMember) throw new Error("The shares of an invitation could not be re-checked.");
+    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("user_id", personId);
+    if (error) throw new Error("The shares of an invitation could not be taken back.");
+    return -1;
+  }
   let removed = 0;
   for (const r of data ?? []) {
     if (await guestMayReceive(workspaceId, r.object_type as ObjectType, r.object_id as number)) continue;

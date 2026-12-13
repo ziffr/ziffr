@@ -371,7 +371,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
     // A Guest's shares are checked once more now the database has made them (fail closed: a failed check or removal is an error, never a share left standing).
     if ((existing ? (existing.role as string) : (inv.role as string)) === "guest") {
-      try { await recheckGuestShares(inv.id, inv.workspace_id as string, who.personId); }
+      try { await recheckGuestShares(inv.id, inv.workspace_id as string, who.personId, Boolean(existing)); }
       catch (e) { console.error("A Guest's shares of an invitation could not be re-checked:", e instanceof Error ? e.message : e); throw new Error("Joining worked, but what was shared with you could not be checked. Ask whoever invited you to share it again."); }
     }
     // Housekeeping, never in the way of the joining.
