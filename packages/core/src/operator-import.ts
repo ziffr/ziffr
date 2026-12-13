@@ -66,7 +66,7 @@ export async function previewOperatorImport(operator: InstallationActor, custome
   try {
     const t = await targetOf(operator, customerId);
     await assertPlanHolds(t.organisationId, [await readFileCounts(path, t.address)]);
-    const job = await claimUpload(t.customerId, true);
+    const job = await claimUpload(t.customerId, operator);
     return await previewWorkspaceImport(t.customerId, job, await copyOf(path), { metricLimit: t.metricLimit });
   } finally {
     await rm(path, { force: true });
@@ -86,9 +86,9 @@ export async function operatorImportWorkspace(operator: InstallationActor, custo
     const t = await targetOf(operator, customerId);
     await assertPlanHolds(t.organisationId, [await readFileCounts(path, t.address)]);
     const digest = await digestOf(path);
-    const report = await previewWorkspaceImport(t.customerId, await claimUpload(t.customerId, true), await copyOf(path), { metricLimit: t.metricLimit });
+    const report = await previewWorkspaceImport(t.customerId, await claimUpload(t.customerId, operator), await copyOf(path), { metricLimit: t.metricLimit });
     if (typeof confirmation !== "string" || confirmation !== report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");
-    const begun = await beginImport(t.customerId, await claimUpload(t.customerId, true), await copyOf(path), { confirmation: report.confirmation, metricLimit: t.metricLimit });
+    const begun = await beginImport(t.customerId, await claimUpload(t.customerId, operator), await copyOf(path), { confirmation: report.confirmation, metricLimit: t.metricLimit });
     await begun.done;
     const status = await importStatus(t.customerId, begun.id);
     if (status?.status !== "done" || !status.workspaceId) throw new ImportProblem(status?.problem ?? "The import did not finish. Nothing was kept.");
@@ -101,15 +101,15 @@ export async function operatorImportWorkspace(operator: InstallationActor, custo
 }
 
 /** The operator target for an Organisation file: the customer's Organisation, and the Plan check over every Workspace of the archive. */
-function operatorTarget(t: Target): OperatorTarget {
-  return { metricLimit: t.metricLimit, importerAddress: t.address, check: async (files) => { await assertPlanHolds(t.organisationId, files); } };
+function operatorTarget(operator: InstallationActor, t: Target): OperatorTarget {
+  return { operator, metricLimit: t.metricLimit, importerAddress: t.address, check: async (files) => { await assertPlanHolds(t.organisationId, files); } };
 }
 
 /** The dry run of an Organisation archive for a customer: the Plan check across all its Workspaces first, then the combined report (counts only). Deletes the archive. */
 export async function previewOperatorOrganisationImport(operator: InstallationActor, customerId: string, archivePath: string): Promise<OrganisationImportReport> {
   try {
     const t = await targetOf(operator, customerId);
-    return await previewArchiveForOperator(t.customerId, await copyOf(archivePath), operatorTarget(t));
+    return await previewArchiveForOperator(operator, t.customerId, await copyOf(archivePath), operatorTarget(operator, t));
   } finally {
     await rm(archivePath, { force: true });
   }
@@ -120,7 +120,7 @@ export async function operatorImportOrganisation(operator: InstallationActor, cu
   try {
     const t = await targetOf(operator, customerId);
     const digest = await digestOf(archivePath);
-    const result = await importArchiveForOperator(t.customerId, await copyOf(archivePath), confirmation, operatorTarget(t));
+    const result = await importArchiveForOperator(operator, t.customerId, await copyOf(archivePath), confirmation, operatorTarget(operator, t));
     await announce(operator, t, "organisation", result.workspaces.map((w) => w.workspaceId), digest, { workspaces: result.workspaces.length, offers: result.offersMade });
     return result;
   } finally {
@@ -138,7 +138,7 @@ async function announce(operator: InstallationActor, t: Target, kind: "workspace
   const many = workspaceIds.length > 1;
   const subject = many ? "Ziffr moved your Workspaces in" : "Ziffr moved your Workspace in";
   const date = new Date().toISOString().slice(0, 10);
-  const text = `Hello ${t.customerName || "there"},\n\nGood news: on ${date} we moved ${many ? `your ${workspaceIds.length} Workspaces` : "your Workspace"} into Ziffr from the file you gave us.\n\nYou are the Owner ${many ? "of each" : "of it"}. Nobody at Ziffr is a member, and we cannot open what is in ${many ? "them" : "it"}. You can see this in the Audit Log of ${many ? "each Workspace" : "the Workspace"}. Alerts that came with the file are paused, so nothing sends a message until you switch it on.\n\nIf this was not what you expected, just reply and tell us.`;
+  const text = `Hello ${t.customerName || "there"},\n\nGood news: on ${date} we moved ${many ? `your ${workspaceIds.length} Workspaces` : "your Workspace"} into Ziffr from the file you gave us.\n\nYou are the Owner ${many ? "of each" : "of it"}. Nobody at Ziffr is a member of ${many ? "them" : "it"} or can see ${many ? "them" : "it"} in Ziffr. You can see this in the Audit Log of ${many ? "each Workspace" : "the Workspace"}. Alerts that came with the file are paused, so nothing sends a message until you switch it on.\n\nIf this was not what you expected, just reply and tell us.`;
   try {
     await deliverEmailNotice(workspaceIds[0], { recipientId: t.customerId, subject, text, link: null, ref: "operator_import", queue: true });
   } catch (e) {

@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createHash, randomUUID } from "node:crypto";
@@ -184,7 +185,10 @@ function wordsOf(e: unknown): string | null {
  * may not make a Workspace, or with an import under way already, and otherwise a job row in the state "uploading". It
  * counts against the person only, so a slow upload blocks nobody else; the Installation's limit is held when the
  * import begins. Words for the person. The upload route calls this first, then `beginImport` or `dropUpload`. */
-export async function claimUpload(personId: string, forOperator = false): Promise<string> {
+export async function claimUpload(personId: string, operator?: InstallationActor): Promise<string> {
+  // The operator branch checks the fresh Installation Admin itself, so no caller can reach it without that check.
+  if (operator) await assertFreshInstallationAdmin(operator);
+  const forOperator = !!operator;
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();
   // Only operator-import.ts passes `forOperator`, after it has checked who asks and that the person's Organisation has a paid Plan (spec 0111 ticket 8).

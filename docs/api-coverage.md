@@ -549,6 +549,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `operatorImportWorkspace` (operator-import.ts): a fresh Installation Admin of hosted Ziffr only, for a customer with a paid Plan; never a customer button, so no route or screen (spec 0111 ticket 8)
 - `previewOperatorOrganisationImport` (operator-import.ts): the dry run of an Organisation archive for a customer; as `operatorImportOrganisation`.
 - `operatorImportOrganisation` (operator-import.ts): the same for an Organisation archive, all or none (spec 0111 ticket 8)
+- `previewArchiveForOperator` (organisation-import.ts): internal helper of `previewOperatorOrganisationImport`; checks the fresh Installation Admin itself, never reached on its own
+- `importArchiveForOperator` (organisation-import.ts): internal helper of `operatorImportOrganisation`; checks the fresh Installation Admin itself, never reached on its own
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)

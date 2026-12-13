@@ -33,6 +33,7 @@ import { readVerifiedWorkspaceExport } from "./workspace-export-file";
 import { readFileCounts, type FileCounts } from "./operator-plan";
 import { beginImport, claimUpload, endStaleImports, importLimits, importOffered, importStatus, ImportProblem, previewWorkspaceImport, STALE_SECONDS, undoWorkspace } from "./workspace-import";
 import { confirmationOf, type ImportReport } from "./workspace-import-report";
+import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { ArchiveProblem, readOrganisationArchive, type ReadArchive } from "./organisation-archive";
 
 /** One Offer to make again: by the labels of its two Workspaces and the name of the Metric. */
@@ -61,7 +62,7 @@ const NOT_FOR_KEYS = "An Organisation import is for a signed-in person, not for 
 const MAX_OFFERS = 20_000;
 
 /** For the operator import only (never from a browser; operator-import.ts makes it after the operator and the customer's paid Plan are checked): the Workspaces join the customer's existing Organisation, and `check` refuses what its Plan cannot hold before anything is made. */
-export type OperatorTarget = { metricLimit: number | null; importerAddress: string | null; check: (files: FileCounts[]) => Promise<void> };
+export type OperatorTarget = { operator: InstallationActor; metricLimit: number | null; importerAddress: string | null; check: (files: FileCounts[]) => Promise<void> };
 
 /** Who may import: a signed-in person who may make a Workspace here, on an Installation that takes imports. Throws in plain words. */
 async function assertMayImport(person: { personId: string; viaKey?: true; key?: unknown }): Promise<void> {
@@ -135,7 +136,7 @@ async function checkArchive(personId: string, read: ReadArchive, op?: OperatorTa
   const named: { label: string; name: string; offers: Awaited<ReturnType<typeof offersOfFile>>["made"] }[] = [];
   for (const [i, f] of files.entries()) {
     // The Workspace import's own dry run, exactly as for one file: it claims a place, reads, deletes its copy and its job.
-    const job = await claimUpload(personId, !!op);
+    const job = await claimUpload(personId, op?.operator);
     const copy = await copyForImport(f.path);
     let report: ImportReport;
     try {
@@ -262,7 +263,7 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
     }
     for (const [i, f] of read.files.entries()) {
       await alive();
-      const job = await claimUpload(personId, !!op);
+      const job = await claimUpload(personId, op?.operator);
       await db().from("workspace_imports").update({ import_group: group }).eq("id", job).eq("created_by", personId).throwOnError();
       const copy = await copyForImport(f.path);
       let begun: Awaited<ReturnType<typeof beginImport>>;
@@ -324,8 +325,10 @@ async function makeOffers(personId: string, report: OrganisationImportReport, ma
 }
 
 /** The operator's dry run of an Organisation file for a customer (spec 0111 ticket 8): the Plan check first, then the report. Writes nothing; deletes the archive. Only operator-import.ts calls it. */
-export async function previewArchiveForOperator(customerId: string, archivePath: string, op: OperatorTarget): Promise<OrganisationImportReport> {
+export async function previewArchiveForOperator(operator: InstallationActor, customerId: string, archivePath: string, op: OperatorTarget): Promise<OrganisationImportReport> {
   try {
+    // First of all and by itself, so no future route reaches the import without the fresh Installation Admin check.
+    await assertFreshInstallationAdmin(operator);
     return await withArchive(archivePath, async (read) => (await checkArchive(customerId, read, op)).report);
   } finally {
     await rm(archivePath, { force: true });
@@ -333,8 +336,9 @@ export async function previewArchiveForOperator(customerId: string, archivePath:
 }
 
 /** The operator's confirm step: as `importOrganisation`, with the customer as the importing Owner and the Workspaces in the customer's Organisation. All or none. Only operator-import.ts calls it. */
-export async function importArchiveForOperator(customerId: string, archivePath: string, confirmation: unknown, op: OperatorTarget): Promise<OrganisationImportResult> {
+export async function importArchiveForOperator(operator: InstallationActor, customerId: string, archivePath: string, confirmation: unknown, op: OperatorTarget): Promise<OrganisationImportResult> {
   try {
+    await assertFreshInstallationAdmin(operator);
     return await withArchive(archivePath, async (read) => {
       const { report, reports } = await checkArchive(customerId, read, op);
       if (typeof confirmation !== "string" || confirmation !== report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");

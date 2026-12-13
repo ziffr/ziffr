@@ -6,11 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import type { InstallationActor } from "./installation-admins";
 import { db } from "./db";
 import { writeWorkspaceExportAll } from "./workspace-export-file";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { auditRowsOf, installationAdmin, workspace } from "./test/db-fixtures";
 import { archiveOf } from "./test/organisation-archive";
+import { importArchiveForOperator, previewArchiveForOperator } from "./organisation-import";
+import { claimUpload } from "./workspace-import";
 import { operatorImportOrganisation, operatorImportWorkspace, previewOperatorImport, previewOperatorOrganisationImport } from "./operator-import";
 import { exportOrganisation, organisationExportState } from "./organisation-export";
 import { exportWorkspace, previewWorkspaceExport, workspaceExportState } from "./workspace-export";
@@ -115,6 +118,18 @@ describe("operator import of a Workspace", () => {
     const stale = { ...op, assurance: { ...op.assurance, lastVerifiedAt: new Date(Date.now() - 3 * 3600_000).toISOString() } };
     await expect(operatorImportWorkspace(stale, c.person, await fileOf(records), "x")).rejects.toThrow();
     expect(await workspacesNamed(records[0].kind === "header" ? records[0].workspace.name : "")).toEqual([]);
+  });
+
+  it("refuses the internal helpers called directly without a fresh Installation Admin", async () => {
+    const op = await operator();
+    const c = await customer();
+    const stale = { ...op, assurance: { ...op.assurance, lastVerifiedAt: new Date(Date.now() - 3 * 3600_000).toISOString() } };
+    const target = (who: InstallationActor) => ({ operator: who, metricLimit: null, importerAddress: null, check: async () => {} });
+    for (const who of [{ personId: c.person } as InstallationActor, stale]) {
+      await expect(previewArchiveForOperator(who, c.person, "/nonexistent.zip", target(who))).rejects.toThrow();
+      await expect(importArchiveForOperator(who, c.person, "/nonexistent.zip", "x", target(who))).rejects.toThrow();
+      await expect(claimUpload(c.person, who)).rejects.toThrow();
+    }
   });
 
   it("refuses on an Installation Ziffr Cloud does not host", async () => {
