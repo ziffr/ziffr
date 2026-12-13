@@ -37,3 +37,10 @@ export async function adminSetup(on: { setting?: boolean; feature?: boolean; hos
   };
   return { w, owner, organisation, cleanup };
 }
+
+/** Blocks a person in the Organisation of a Workspace by the row alone, for tests of what a block stops; returns the undo. */
+export async function blockInOrganisationOf(workspaceId: string, personId: string) {
+  const organisation = await organisationIdOf(workspaceId);
+  await db().from("organisation_blocks").insert({ organisation_id: organisation, person_id: personId, blocked_by: personId }).throwOnError();
+  return async () => { await db().from("organisation_blocks").delete().eq("organisation_id", organisation).eq("person_id", personId); };
+}

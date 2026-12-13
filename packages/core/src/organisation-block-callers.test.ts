@@ -43,6 +43,11 @@ const ACCOUNT_ONLY: Record<string, string> = {
 /** Modules that build an Actor (written `: Actor = {`, `(): Actor => ({`, `{ ... } as unknown as Actor`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
  * builds one is either in IN_WORKSPACE (it asks `personBlockedIn`) or here. */
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
+  "packages/core/src/actor.ts": "creatorOf turns an Access Key's creator into their Actor; access-keys asks the block when the key is used",
+  "packages/core/src/demo-role-packs.ts": "the demo's own people; the demo is never in an Organisation",
+  "packages/core/src/offered-beyond.ts": "nobody is acting: it reads an Offer for a View Link, Snapshot link or Deck share as its maker; whether the link lives is decided by the link",
+  "packages/core/src/organisation-import.ts": "makes Offers between Workspaces the import has just made for the importer",
+  "packages/core/src/organisation-removal.ts": "a stand-in Owner for the Organisation Admin's removal call, whose own right is checked first",
   "packages/core/src/demo-snapshots.ts": "the demo's own people; the demo is never in an Organisation",
   "packages/core/src/first-steps.ts": "makes a brand-new Workspace for the signed-in person; the paused page keeps a blocked person out of the app (open point: creating one inside the paused Organisation)",
   "packages/core/src/practice-copy.ts": "fills a Workspace the person has just made themself",
@@ -62,6 +67,10 @@ const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/usage-digest.ts": "builds a notice for the owner, sent through deliverNotice, which holds a blocked recipient's message in the Outbox",
 };
 
+/** The ways an Actor is written: a typed object, a cast (also through `unknown` or `never` for an object with a role), `satisfies`,
+ * and an arrow function typed to return one. */
+const BUILDS_ACTOR = /(?::\s*Actor\s*=\s*\{|\}\s*as\s+(?:unknown\s+as\s+)?Actor\b(?!\[)|\}\s*satisfies\s+Actor\b|<Actor>\s*\{|\):\s*(?:Promise<)?Actor>?\s*=>\s*\(?\{|\brole\b[^{}]*\}\s*as\s+never\b)/;
+
 describe("Organisation Block callers", () => {
   it("every file asking personBlockedIn is listed", () => {
     expect(hits(/\bpersonBlockedIn\(/)).toEqual(IN_WORKSPACE);
@@ -70,7 +79,7 @@ describe("Organisation Block callers", () => {
     expect(hits(/\bpersonBlocked\(/)).toEqual(Object.keys(ACCOUNT_ONLY).sort());
   });
   it("every core file that builds an Actor for a person in a Workspace asks personBlockedIn or is justified", () => {
-    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && /(?::\s*Actor\s*=\s*\{|\)\s*:\s*Actor\s*=>\s*\(?\s*\{|\}\s*as\s+unknown\s+as\s+Actor\b|\}\s*as\s+Actor\b(?!\[)|\}\s*satisfies\s+Actor\b|<Actor>\s*\{)/.test(s)).map(([f]) => f).sort();
+    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && !f.startsWith("packages/core/src/test/") && BUILDS_ACTOR.test(s)).map(([f]) => f).sort();
     const unlisted = building.filter((f) => !IN_WORKSPACE.includes(f) && !(f in ACTS_WITHOUT_ASKING));
     expect(unlisted).toEqual([]);
     // A justification is dropped once the file asks the block itself, and every one names a file that still builds an Actor.

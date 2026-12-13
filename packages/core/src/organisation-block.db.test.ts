@@ -1,5 +1,5 @@
 // Block and unblock a person for an Organisation against the real database (GLOSSARY: Organisation Block; spec 0114, ticket #2917).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { setCloudFeatureOrganisation } from "./feature-access";
 import { Forbidden } from "./actor";
@@ -16,6 +16,10 @@ import { setRole } from "./invitations";
 import type { Actor } from "./actor";
 import { chatWorkspacesOf } from "./chat-current-workspace";
 import { sealSecret, slackBotContext } from "./secrets";
+import { sendingHeldBack } from "./user-block";
+import { tell } from "./organisation-people";
+
+vi.mock("./organisation-people", async (importOriginal) => ({ ...(await importOriginal<typeof import("./organisation-people")>()), tell: vi.fn(async () => {}) }));
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
@@ -60,7 +64,7 @@ describe("blockPerson and unblockPerson", () => {
     await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
     const acting = { personId: s.owner, workspaceId: s.w.id, role: "owner" as const };
     // The other Owner is blocked, so the one who is not blocked stays an Owner (the database says so, also under a race).
-    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner/);
+    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner who is not blocked, and the other Owner is blocked/);
     await expect(db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError()).rejects.toBeTruthy();
     // With the block lifted, the change is fine.
     await unblockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
@@ -199,5 +203,28 @@ describe("blockPerson and unblockPerson", () => {
     await unblockPerson(me, ben);
     expect((await chatWorkspacesOf({ personId: ben } as Actor, place)).map((w) => w.id)).toEqual([s.w.id]);
     await db().from("slack_installations").delete().eq("team_id", teamId);
+  });
+});
+
+describe("what else an Organisation Block stops", () => {
+  it("leaves the Workspace out of the chat list, holds its messages in the Outbox and tells the Owners the reason", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member", { email: "ben@example.org" });
+    const boss = await s.w.person("owner", { email: "owner-two@example.org" });
+    const other = await workspace("Elsewhere");
+    cleanups.push(other.cleanup);
+    await db().from("memberships").insert({ workspace_id: other.id, user_id: ben, role: "member" }).throwOnError();
+    const names = async () => (await chatWorkspacesOf(s.w.actor(ben, "member"), { app: "telegram" })).map((w) => w.id).sort();
+    expect(await names()).toEqual([s.w.id, other.id].sort());
+    expect(await sendingHeldBack(s.w.id, ben)).toBeNull();
+    vi.mocked(tell).mockClear();
+    await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben, "Left the company");
+    expect(await names()).toEqual([other.id]);
+    expect(await sendingHeldBack(s.w.id, ben)).toBe("Kept in the Outbox: this person is blocked in this Organisation.");
+    expect(await sendingHeldBack(other.id, ben)).toBeNull();
+    const toOwner = vi.mocked(tell).mock.calls.filter(([to]) => to === "owner-two@example.org");
+    expect(toOwner).toHaveLength(1);
+    expect(toOwner[0]![2]).toContain("The reason given: Left the company");
+    expect(boss).toBeTruthy();
   });
 });
