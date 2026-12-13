@@ -27,6 +27,16 @@ describe("metricCatalog", () => {
       for (const s of c.segments ?? []) expect(["b2b", "b2c"], where).toContain(s);
     }
   });
+  it("holds about thirty personal Metrics in plain words, with no Target Range set for the person", async () => {
+    const personal = ((await metricCatalog(NOWHERE)) as CatalogMetric[]).filter((c) => c.category === "Personal");
+    expect(personal.length).toBeGreaterThanOrEqual(30);
+    const names = personal.map((c) => c.name);
+    for (const n of ["Sleep score", "Resting heart rate", "Steps", "Mood", "Net worth", "Books finished", "Body weight", "Hours of sleep"]) expect(names, n).toContain(n);
+    expect(names.filter((n) => n === "Body weight")).toHaveLength(1);
+    const added = personal.filter((c) => c.name === "Steps" || c.name === "Net worth" || c.name === "Water");
+    expect(added.map((c) => [c.name, c.target_min, c.target_max])).toEqual(expect.arrayContaining([["Steps", null, null], ["Net worth", null, null], ["Water", null, null]]));
+    expect(personal.find((c) => c.name === "Net worth")).toMatchObject({ format: "currency", period: "month", aggregation: "last" });
+  });
   it("suggests quarterly and yearly Metrics where that is how they are reported", async () => {
     const period = new Map(((await metricCatalog(NOWHERE)) as CatalogMetric[]).map((c) => [c.name, c.period]));
     expect([period.get("Net Promoter Score"), period.get("Headcount"), period.get("Annual revenue target")]).toEqual(["quarter", "quarter", "year"]);
