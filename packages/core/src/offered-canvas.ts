@@ -18,7 +18,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
-import { MAX_OFFERED_METRICS, readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import { MAX_OFFERED_METRICS, readOfferedMetrics, readOfferedNames, type OfferedMetric } from "./offered-metrics";
 import { OFFERED_WINDOW, windowNote } from "./offered-limits";
 import { isOfferedKey, overlayMetric } from "./offered-overlay";
 import type { BreakdownRow, Metric, Point } from "./types";
@@ -122,13 +122,13 @@ export async function offeredCanvasView(actor: Actor): Promise<OfferedCanvasView
   if (error) throw new Error(READ_FAILED);
   const live = new Map((data ?? []).map((o) => [o.metric_id as number, o.id as string]));
   const ids = [...new Set([...rows.map((r) => r.metric_id), ...live.keys()])].slice(0, MAX_OFFERED_METRICS);
-  const read = await readOfferedMetrics(actor, ids, "member");
+  const read = await readOfferedNames(actor, ids);
   const onCanvas = rows.map((r): OfferedOnCanvas => {
     const m = live.get(r.metric_id) === r.offer_id ? read[r.metric_id] : null;
-    return m ? { id: r.metric_id, explains: r.explains, state: "available", name: m.name, source: m.source_workspace_name } : { id: r.metric_id, explains: r.explains, state: "ended" };
+    return m ? { id: r.metric_id, explains: r.explains, state: "available", name: m.name, source: m.source } : { id: r.metric_id, explains: r.explains, state: "ended" };
   });
   const on = new Set(rows.map((r) => r.metric_id));
-  const addable = ids.flatMap((id) => (!on.has(id) && read[id] ? [{ id, name: read[id]!.name, source: read[id]!.source_workspace_name }] : []));
+  const addable = ids.flatMap((id) => (!on.has(id) && read[id] ? [{ id, name: read[id]!.name, source: read[id]!.source }] : []));
   return { onCanvas, addable };
 }
 

@@ -4,7 +4,7 @@
 // the right and "Pick a question" the Method picker in the same panel, which leaves the canvas usable on a wide screen. The answer is
 // not in the panel: it appears directly under the canvas, newest first. Nothing else runs an analysis here; a Method that is left out
 // says so in the list.
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
 import { canvasAdd, canvasExplain, canvasRemove, canvasSet, type DropSource } from "@/app/canvas-actions";
 import { told } from "@/lib/action-toast";
@@ -34,23 +34,28 @@ const sameIds = (a: number[], b: number[]) => a.length === b.length && b.every((
 // Outside the demo the canvas is the person's own and kept between visits: the server holds it and the page sends it again after each
 // change. The demo saves nothing (GLOSSARY: Demo Mode) and its database refuses every write, so there the canvas lives on this page
 // only, until the visitor leaves it (#827).
+// A change is drawn at once and saved behind it, so the next pick never waits (#2838). Each change is said as a step from what is
+// shown (not as a whole list), so several that are still on their way add up; Next sends the saves one at a time, in the order made.
+// A save that is refused says so and the canvas goes back to what the server holds. The drawn canvas is a promise only: what is read
+// and saved is decided by the core, and a Metric the page has no data for is not drawn.
+type Canvas = { ids: number[]; mark: number | null };
+type Step = (canvas: Canvas) => Canvas;
+
 function useCanvasState({ onCanvas, explained = null, demo = false }: AnalyzeProps) {
-  const [pending, start] = useTransition();
-  const [kept, setKept] = useState(onCanvas);
-  const [keptMark, setKeptMark] = useState<number | null>(explained);
-  const ids = demo ? kept : onCanvas;
-  const mark = demo ? keptMark : explained;
-  const change = (next: number[], save: () => Promise<unknown>, nextMark: number | null = mark) => {
-    if (demo) { setKept(next.filter((id, i) => next.indexOf(id) === i)); setKeptMark(nextMark); return Promise.resolve(true); }
-    return new Promise<boolean>((done) => start(async () => { done(!told(await save())); }));
+  const [, start] = useTransition();
+  const [kept, setKept] = useState<Canvas>({ ids: onCanvas, mark: explained });
+  const [sent, expect] = useOptimistic<Canvas, Step>({ ids: onCanvas, mark: explained }, (canvas, step) => step(canvas));
+  const { ids, mark } = demo ? kept : sent;
+  const change = (step: Step, save: () => Promise<unknown>) => {
+    if (demo) { setKept(step); return Promise.resolve(true); }
+    return new Promise<boolean>((done) => start(async () => { expect(step); done(!told(await save())); }));
   };
-  const explain = (id: number) => { if (demo) setKeptMark(id); else start(async () => { told(await canvasExplain(id)); }); };
-  return { ids, mark, pending, change, explain };
+  return { ids, mark, change };
 }
 
 function AnalyzeCanvas(props: AnalyzeProps) {
   const { data, open = false, writes = false, offeredIds = [] } = props;
-  const { ids, mark, pending, change, explain } = useCanvasState(props);
+  const { ids, mark, change } = useCanvasState(props);
   // From this width the panel stands beside the canvas, as a dashboard's Add widget panel does; below it, it is the Slide-over.
   const docked = useMedia("(min-width: 1024px)", true);
   const [urlOpen, setUrl] = usePanel("methods");
@@ -69,13 +74,14 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   const explainedId = explainedOf(ids, mark);
   const inOrder = ids.map((id) => data.metrics.find((m) => m.id === id)!).filter(Boolean);
   const example = useExample(data, inOrder.length === 0);
-  const take = (id: number) => void change(ids.filter((i) => i !== id), () => canvasRemove(id), markAfterRemoval(ids, mark, id));
-  const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change([...ids, s.id], () => canvasAdd([s.id])); };
-  const clear = () => { setResults([]); void change([], () => canvasSet([]), null); };
+  const take = (id: number) => void change((c) => ({ ids: c.ids.filter((i) => i !== id), mark: markAfterRemoval(c.ids, c.mark, id) }), () => canvasRemove(id));
+  const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change((c) => ({ ids: c.ids.includes(s.id) ? c.ids : [...c.ids, s.id], mark: c.mark }), () => canvasAdd([s.id])); };
+  const explain = (id: number) => void change((c) => ({ ids: c.ids, mark: id }), () => canvasExplain(id));
+  const clear = () => { setResults([]); void change(() => ({ ids: [], mark: null }), () => canvasSet([])); };
 
   // The example: its Metrics go on the canvas with the one to explain marked, and once they are there the panel opens on its question
   // (opened sooner, the list would be fitted to the canvas as it was).
-  const tryExample = async (e: Example) => { if (await change(e.ids, () => canvasSet(e.ids, e.explains), e.explains)) setAfter(e); };
+  const tryExample = async (e: Example) => { if (await change(() => ({ ids: e.ids, mark: e.explains }), () => canvasSet(e.ids, e.explains))) setAfter(e); };
   if (after && sameIds(ids, after.ids)) { setAfter(null); setOpenEntry(after.entry); setPanel("methods"); }
 
   // `?headsup=` is used once: left in the address, every change to the canvas would draw the page with it again and put back what was
@@ -107,7 +113,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   return (
     <div ref={root} className={cn("grid items-start gap-4", docked && panel && "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem]")}>
       <div className="min-w-0 space-y-4">
-        <CanvasBoard ms={inOrder} explainedId={explainedId} pending={pending} panel={panel} docked={docked} onPanel={(kind) => (panel === kind ? close() : setPanel(kind))} onExample={example ? () => void tryExample(example) : undefined} onDrop={drop} onClear={clear} onExplain={explain} onRemove={take} />
+        <CanvasBoard ms={inOrder} explainedId={explainedId} panel={panel} docked={docked} onPanel={(kind) => (panel === kind ? close() : setPanel(kind))} onExample={example ? () => void tryExample(example) : undefined} onDrop={drop} onClear={clear} onExplain={explain} onRemove={take} />
         {/* Why the person is here, in the Heads-up's own words: the question looks at all the values, not only at what was new. */}
         {cameFor && results.length > 0 && <p dir="auto" className="break-words text-sm text-muted-foreground">Your Heads-up: {cameFor.sentence}</p>}
         <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} />
