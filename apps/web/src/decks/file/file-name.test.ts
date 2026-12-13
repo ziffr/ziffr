@@ -1,9 +1,14 @@
 // The name of a downloaded deck's file (spec 0069; GLOSSARY: Deck).
 import { describe, expect, it } from "vitest";
 
-import { deckFileName, downloadedWords } from "./file-name";
+import { deckFileName, deckPdfName, downloadedWords } from "./file-name";
 
 describe("the name of a deck's file", () => {
+  it("names a PDF made on the server the same way", () => {
+    expect(deckPdfName("Board/Q3:2026")).toBe("Board Q3 2026.pdf");
+    expect(deckPdfName("  ")).toBe("Deck.pdf");
+  });
+
   it("is the deck's name, and says which file is the one for Google Slides or the plain one", () => {
     expect(deckFileName("Monthly review", "powerpoint")).toBe("Monthly review.pptx");
     expect(deckFileName("Monthly review", "google")).toBe("Monthly review (Google Slides).pptx");
