@@ -13,13 +13,22 @@ import { TRIAL_LIMIT_NAMES } from "../trial-limits";
 export async function workspace(name = "Test", options: { practice?: boolean; organisation?: string } = {}) {
   const id = randomUUID();
   const people: string[] = [];
+  const authUsers: string[] = [];
   // A Practice Workspace (spec 0063) is made for one person, who is its Owner: `practiceFor`, made with person("owner", { id }).
   const practiceFor = options.practice ? `t-${randomUUID()}` : null;
   await must(db().from("workspaces").insert({ id, name, ...(practiceFor ? { practice_for: practiceFor } : {}), ...(options.organisation ? { organisation_id: options.organisation } : {}) }));
-  const person = async (role: "owner" | "admin" | "member" | "guest", over: { id?: string; email?: string; slack_handle?: string } = {}) => {
+  const person = async (role: "owner" | "admin" | "member" | "guest", over: { id?: string; email?: string; slack_handle?: string; signIn?: boolean } = {}) => {
     const pid = over.id ?? `t-${randomUUID()}`;
     people.push(pid);
-    await must(db().from("profiles").insert({ id: pid, name: `${role} ${pid.slice(2, 6)}`, role: "", color: "#000", email: over.email ?? null, slack_handle: over.slack_handle ?? null }));
+    // `signIn`: a real login (an auth user) behind the person, for what only a person with a sign-in may be (an Organisation Admin).
+    let authUserId: string | null = null;
+    if (over.signIn) {
+      const { data: auth, error } = await db().auth.admin.createUser({ email: `s-${randomUUID()}@signin.test`, email_confirm: true });
+      if (error || !auth.user) throw new Error("Test setup: the sign-in was not made.");
+      authUserId = auth.user.id;
+      authUsers.push(authUserId);
+    }
+    await must(db().from("profiles").insert({ id: pid, name: `${role} ${pid.slice(2, 6)}`, role: "", color: "#000", email: over.email ?? null, slack_handle: over.slack_handle ?? null, ...(authUserId ? { auth_user_id: authUserId } : {}) }));
     await must(db().from("memberships").insert({ workspace_id: id, user_id: pid, role }));
     return pid;
   };
@@ -86,6 +95,7 @@ export async function workspace(name = "Test", options: { practice?: boolean; or
     const gone = await db().from("workspaces").delete().eq("id", id);
     if (gone.error) console.error(`Test cleanup: Workspace ${id} was not deleted: ${gone.error.message}`);
     if (people.length) await db().from("profiles").delete().in("id", people);
+    for (const u of authUsers) await db().auth.admin.deleteUser(u);
   };
   /** Changes columns of a Metric as stored (a Source switched off, a Metric archived), for a test of what a sender then gets. */
   const patchMetric = async (metricId: number, patch: Record<string, unknown>) => { await must(db().from("metrics").update(patch).eq("id", metricId)); };
