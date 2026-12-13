@@ -17,7 +17,7 @@ import { REFUSED, resumedResults, type BatchProgress } from "./api-submissions";
 import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
-import { submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
+import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
 import { FEED_STATE_MAX, feedSetRecording, liveSetFingerprint, setFingerprints, type FeedUpdateMode } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
@@ -410,6 +410,8 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   const fingerprints = g.empty ? [] : await setFingerprints(feed.workspaceId, g.values);
   // The same set, or nothing to remove: nothing is written, so no history, Approval, Workflow run or notification follows.
   if (g.empty ? own === null : own !== null && fingerprints.includes(own)) return { metric: g.slug, period, status: "unchanged", detail: g.empty ? "The period had no set from this Feed." : "The set is the one this Feed sent before." };
+  // A locked period has no raw records left to put a set among, so a set has no figure to propose: it is answered locked and nothing is proposed, sent or written (a Feed's value for a locked period is a proposal only in Events mode; spec 0110 note).
+  if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   if (g.empty) {
     // Taking the only set away would leave the period with no figure: refused, the set stays (spec 0110 note).
     const live = () => db().from("raw_records").select("id", { count: "exact", head: true }).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live");

@@ -141,4 +141,19 @@ describe("a State Feed's set replaces its earlier set", () => {
     expect(await figure(w, m.id)).toBeNull();
     expect((await raw(m.id)).length).toBe(0);
   });
+
+  it("answers locked for a locked period and proposes nothing, not even for an empty set", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
+    const effects = quiet();
+    for (const items of [set(m.slug, [9]), empty(m.slug)]) {
+      const r = await submitFeedObservations(feed, items, effects);
+      expect(r[0].status).toBe("locked");
+    }
+    expect(effects.notifyCorrection).not.toHaveBeenCalled();
+    expect(await figure(w, m.id)).toBe(3);
+    const { data: actions } = await db().from("actions").select("id").eq("workspace_id", w.id).eq("metric_id", m.id);
+    expect(actions ?? []).toEqual([]);
+  });
 });
