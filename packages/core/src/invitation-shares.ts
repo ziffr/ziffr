@@ -34,9 +34,11 @@ export async function pendingShares(actor: Actor, type: ObjectType, id: number):
 /** Takes a pending share back: the invitation stays, the person just gets nothing through it. The person who made it and the Owners and Admins may. */
 export async function withdrawPendingShare(actor: Actor, id: number): Promise<void> {
   if (!Number.isInteger(id)) throw new Forbidden();
-  const { data: row } = await db().from("invitation_shares").select("id, workspace_id, invitations!inner(created_by)").eq("id", id).is("applied_at", null).maybeSingle();
+  const { data: row } = await db().from("invitation_shares").select("id, workspace_id, object_type, object_id, invitations!inner(created_by)").eq("id", id).is("applied_at", null).maybeSingle();
   const by = (row?.invitations as unknown as { created_by: string | null } | undefined)?.created_by;
   if (!row || row.workspace_id !== actor.workspaceId || !(can(actor, "manage-members") || (can(actor, "share") && by === actor.personId))) throw new Forbidden();
+  // As the list does: an Admin who cannot see the thing takes nothing back from it by id (being Admin opens no Metric).
+  if (!KINDS.includes(row.object_type as ObjectType) || !(await canSee(actor, row.object_type as ObjectType, row.object_id as number))) throw new Forbidden();
   const { error } = await db().from("invitation_shares").delete().eq("id", id).eq("workspace_id", actor.workspaceId).is("applied_at", null);
   if (error) throw new Error("The share could not be taken back.");
 }
@@ -76,4 +78,34 @@ export async function applicableShareIds(invitationId: number, workspaceId: stri
   const ids: number[] = [];
   for (const r of data ?? []) if (!asGuest || (await guestMayReceive(workspaceId, r.object_type as ObjectType, r.object_id as number))) ids.push(r.id as number);
   return ids;
+}
+
+/** After an accept made a Guest's shares: re-checks each against what a Guest may receive NOW and removes the Share of any that no longer passes (the database function
+ * checks ownership, membership and "view only", not the members-only rule of Offered numbers, which could have changed since `applicableShareIds`). Fail closed: a thing that
+ * cannot be read or checked loses its Share. Returns how many were taken away, for the caller's log (a number, never a name). */
+export async function recheckGuestShares(invitationId: number, workspaceId: string, personId: string, wasMember = true): Promise<number> {
+  const { data, error: readError } = await db().from("invitation_shares").select("object_type, object_id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).not("applied_at", "is", null);
+  if (readError) {
+    // Fail closed: what was applied cannot be read, so for a person who joined with this invitation every Share they hold is taken back (they hold only what it gave);
+    // for one who was already a member nothing can be told apart, so the error stands.
+    if (wasMember) throw new Error("The shares of an invitation could not be re-checked.");
+    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("user_id", personId);
+    if (error) throw new Error("The shares of an invitation could not be taken back.");
+    return -1;
+  }
+  let removed = 0;
+  for (const r of data ?? []) {
+    if (await guestMayReceive(workspaceId, r.object_type as ObjectType, r.object_id as number)) continue;
+    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("object_type", r.object_type).eq("object_id", r.object_id).eq("user_id", personId);
+    if (error) throw new Error("A share could not be taken back.");
+    removed++;
+  }
+  return removed;
+}
+
+/** Housekeeping: drops the pending shares of this Workspace whose invitation has run out, so they do not wait for the next invite-and-share to be cleaned. Rows hold no content. */
+export async function dropExpiredPendingShares(workspaceId: string): Promise<void> {
+  const { data } = await db().from("invitations").select("id").eq("workspace_id", workspaceId).lte("expires_at", new Date().toISOString()).limit(500);
+  const ids = (data ?? []).map((i) => i.id as number);
+  if (ids.length) await db().from("invitation_shares").delete().eq("workspace_id", workspaceId).in("invitation_id", ids).is("applied_at", null);
 }
