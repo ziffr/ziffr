@@ -32,7 +32,7 @@ const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) 
 
 /** The distinctive words of the file's company, Workspace and people names. */
 function nameWords(file: ExpandedShowcase): Set<string> {
-  const names = [file.organisation.name];
+  const names = [file.organisation.name, file.meta?.author ?? "", file.meta?.label ?? ""];
   for (const w of file.workspaces) {
     names.push(w.name, ...(w.people ?? []).map((p) => p.name));
     for (const m of w.metrics ?? []) names.push(m.submittedBy ?? "");
@@ -62,11 +62,11 @@ export function kpiRows(file: ExpandedShowcase): KpiRow[] {
     industry: proposal.industry,
     use_type: proposal.useType,
     outcome,
-    proposed_name: p?.name ?? null,
-    proposed_unit: p?.unit ?? null,
+    proposed_name: p?.name.slice(0, 80) ?? null,
+    proposed_unit: p?.unit.slice(0, 20) ?? null,
     proposed_direction: p ? DIRECTION[p.polarity]! : null,
-    built_name: b?.name ?? null,
-    built_unit: b?.unit ?? null,
+    built_name: b?.name.slice(0, 80) ?? null,
+    built_unit: b?.unit.slice(0, 20) ?? null,
     built_direction: b ? DIRECTION[b.polarity]! : null,
   });
   const rows = proposal.kpis.map((p) => {
