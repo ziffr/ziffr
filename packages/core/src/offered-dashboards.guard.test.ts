@@ -85,6 +85,7 @@ describe("who may read Offered Metrics", () => {
       .map((f) => relative(root, f));
     expect(users.filter((f) => ![
       "packages/core/src/deck-read.ts", // the read itself
+      "packages/core/src/deck-pdf.ts", // ticket #2732: the server-made PDF is a file that leaves Ziffr, so the same `forFile` read, as the person themselves
       "packages/core/src/api-decks.ts", // ticket #2732: a key's read, always `forFile` (beyond: the Offer's switch, no source named)
       "packages/core/src/deck-mails.ts", // ticket #2934: a mailed Deck leaves Ziffr, so the same `forFile` read as a key's file (beyond: the Offer's switch, no source named)
       "packages/core/src/demo-role-packs.ts", // reads a demo Deck as the demo's own lead, to check it, never sent
