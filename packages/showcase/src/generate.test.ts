@@ -1,6 +1,6 @@
 // The Showcase generator (GLOSSARY: Showcase File): same seed, same numbers; each shape moves as it says.
 import { describe, expect, it } from "vitest";
-import { generate, hashSeed, random } from "./generate.js";
+import { generate, hashSeed, random, seriesLimits } from "./generate.js";
 import { SHAPES } from "./vocabulary.js";
 
 describe("generate", () => {
@@ -39,6 +39,26 @@ describe("generate", () => {
 });
 
 /** The expected draw, computed again the long way. */
+describe("limits of made-up history", () => {
+  it("keeps a percentage between 0 and 100 in every shape, also near the edge", () => {
+    for (const shape of SHAPES) {
+      for (let n = 0; n < 40; n++) {
+        const limits = seriesLimits({ level: 99.5 }, true);
+        for (const x of generate({ shape, level: 99.5, periods: 36, seed: `${shape}/${n}`, ...limits })) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          expect(x).toBeLessThanOrEqual(100);
+        }
+      }
+    }
+  });
+
+  it("takes the file's allowed range, and does not cap a percentage the file puts above 100", () => {
+    expect(seriesLimits({ level: 50, allowedMin: 10, allowedMax: 60 }, true)).toEqual({ min: 10, max: 60 });
+    expect(seriesLimits({ level: 110 }, true)).toEqual({ min: 0, max: undefined });
+    expect(seriesLimits({ level: 50 }, false)).toEqual({ min: undefined, max: undefined });
+  });
+});
+
 function r2(seed: string, index: number): number {
   const r = random(hashSeed(seed));
   let v = 0;

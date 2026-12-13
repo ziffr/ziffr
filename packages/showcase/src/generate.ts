@@ -8,7 +8,7 @@ type Source = (typeof SOURCES)[number];
 type ShowcasePerson = NonNullable<ShowcaseWorkspace["people"]>[number];
 
 /** What decides the numbers of one Metric: how they move, where they sit, how many, and what makes them differ. */
-export type SeriesSpec = { shape: Shape; level?: number; from?: number; to?: number; periods: number; seed: string };
+export type SeriesSpec = { shape: Shape; level?: number; from?: number; to?: number; periods: number; seed: string; min?: number; max?: number };
 
 /** A 32-bit hash of the text (FNV-1a), the start of the generator's state. */
 export function hashSeed(text: string): number {
@@ -42,6 +42,16 @@ function curve(shape: Shape, t: number): number {
   }
 }
 
+/** The range made-up numbers stay in: the file's allowed range; a percent Metric that states none keeps to 0 and to 100 while its
+ * own inputs (level, from, to, targets) do, so a share never reads 107% and a rate that does pass 100 (net revenue retention)
+ * is left as written. */
+export function seriesLimits(m: { allowedMin?: number | undefined; allowedMax?: number | undefined; level?: number | undefined; from?: number | undefined; to?: number | undefined; targets?: readonly { value: number }[] | undefined }, percent: boolean): { min?: number; max?: number } {
+  const inputs = [m.level, m.from, m.to, ...(m.targets ?? []).map((t) => t.value)].filter((v): v is number => v !== undefined);
+  const min = m.allowedMin ?? (percent && inputs.every((v) => v >= 0) ? 0 : undefined);
+  const max = m.allowedMax ?? (percent && inputs.every((v) => v <= 100) ? 100 : undefined);
+  return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+}
+
 /** The numbers of one Metric, oldest first, rounded to two decimals. A Metric with `from` and `to` runs between them; with a
  * `level` it moves around it; with neither it sits around 100. A literal list of values is never generated. */
 export function generate(spec: SeriesSpec): number[] {
@@ -49,10 +59,16 @@ export function generate(spec: SeriesSpec): number[] {
   const rnd = random(hashSeed(spec.seed));
   const hasRun = spec.from !== undefined && spec.to !== undefined;
   const mid = spec.level ?? (hasRun ? (spec.from! + spec.to!) / 2 : 100);
-  const from = hasRun ? spec.from! : mid * (spec.shape === "declining" ? 1.25 : spec.shape === "flat" ? 1 : 0.85);
-  const to = hasRun ? spec.to! : mid * (spec.shape === "declining" ? 0.75 : spec.shape === "flat" ? 1 : 1.15);
+  const lo = spec.min ?? -Infinity, hi = spec.max ?? Infinity;
+  const within = (v: number) => Math.min(hi, Math.max(lo, v));
+  // Ends the file did not state stop short of the range's edge, so a series near it does not lie flat against it.
+  const end = (v: number) => (v > mid && Number.isFinite(hi) ? Math.min(v, mid + Math.max(0, hi - mid) * 0.8) : v < mid && Number.isFinite(lo) ? Math.max(v, mid - Math.max(0, mid - lo) * 0.8) : v);
+  const from = hasRun ? spec.from! : end(mid * (spec.shape === "declining" ? 1.25 : spec.shape === "flat" ? 1 : 0.85));
+  const to = hasRun ? spec.to! : end(mid * (spec.shape === "declining" ? 0.75 : spec.shape === "flat" ? 1 : 1.15));
   const span = to - from;
-  const scale = Math.max(Math.abs(mid), Math.abs(span), 1);
+  // The wobble shrinks near an edge of the range (a 99.5% rate moves by hundredths, not by two points).
+  const room = Math.max(0, Math.min(hi - mid, mid - lo));
+  const scale = Math.min(Math.max(Math.abs(mid), Math.abs(span), 1), Math.max(room * 10, Math.abs(span), 1));
   const out: number[] = [];
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 1 : i / (n - 1);
@@ -61,7 +77,7 @@ export function generate(spec: SeriesSpec): number[] {
     // A little noise on every shape; a lot on the volatile one. It always draws, so a longer series starts the same way.
     const noise = (rnd() - 0.5) * (spec.shape === "volatile" ? 0.3 : spec.shape === "flat" ? 0.04 : 0.02) * scale;
     v += noise;
-    out.push(Math.round(v * 100) / 100);
+    out.push(within(Math.round(v * 100) / 100));
   }
   return out;
 }

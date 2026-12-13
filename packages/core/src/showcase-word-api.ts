@@ -31,7 +31,7 @@ async function personOfFile(uuid: string, showcaseId: string, person: unknown, w
   const { file } = await storedFile(uuid);
   const found = file.workspaces.flatMap((w) => (workspace === undefined || w.slug === workspace ? (w.people ?? []).filter((p) => p.id === person).map((p) => ({ workspaceSlug: w.slug, email: p.email })) : []));
   if (found.length === 0) throw new ShowcaseRefused("That is not a written-out person of the Showcase File.");
-  if (found.length > 1) throw new ShowcaseRefused("More than one Workspace has that person: name the Workspace too.");
+  if (found.length > 1) throw new ShowcaseRefused(`More than one Workspace has that person: name the Workspace too (${found.map((f) => f.workspaceSlug).join(", ")}).`);
   return { workspaceSlug: found[0].workspaceSlug, email: found[0].email.replace(/\.invalid$/i, `.${showcaseId}.invalid`) };
 }
 

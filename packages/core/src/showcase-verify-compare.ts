@@ -37,7 +37,7 @@ export type SideWorking = {
 /** One Share as a line of words: of what (`metric:<name>` or `dashboard:<name>`), with whom (`person:<address>` or `group:<name>`), in which role. */
 export type SideShare = { of: string; with: string; role: string };
 /** One dashboard: its name and, widget by widget in order, the view and the names of its Metrics. */
-export type SideDashboard = { name: string; widgets: { view: string; metrics: string[] }[] };
+export type SideDashboard = { name: string; owner: string | null; widgets: { view: string; metrics: string[] }[] };
 /** One deck: its name, its owner's address (null: the Workspace's Owner) and, slide by slide, the Metrics of its widgets. */
 export type SideDeck = { name: string; owner: string | null; slides: string[][] };
 /** What a made-up person sees: the names of the Metrics, dashboards and decks. */
@@ -196,6 +196,7 @@ function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
   const fd = byKey(t, "Dashboards", `${at}.dashboards`, f.dashboards, (d) => d.name);
   for (const k of t.keys("Dashboards", `${at}.dashboards`, e.dashboards.map((d) => d.name), [...fd.keys()])) {
     const ed = e.dashboards.find((d) => d.name === k)!, got = fd.get(k)!;
+    t.one("Dashboards", `${at}.dashboards[${k}].owner`, ed.owner, got.owner);
     t.one("Widgets", `${at}.dashboards[${k}].widgets.length`, ed.widgets.length, got.widgets.length);
     ed.widgets.forEach((w, i) => {
       const g = got.widgets[i];

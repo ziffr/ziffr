@@ -50,6 +50,13 @@ describe("the checker, widening C", () => {
     expect(paths(file({ decks: [{ name: "Board", owner: "bo" }], shares: [] }))).toContain("workspaces[0].decks[0].owner");
   });
 
+  it("refuses a dashboard whose owner does not see a Metric on it", () => {
+    const dashboards = [{ name: "Board", owner: "bo", widgets: [{ view: "number", metric: "sales" }] }];
+    expect(paths(file({ dashboards, shares: [] }))).toContain("workspaces[0].dashboards[0].owner");
+    expect(paths(file({ dashboards, shares: [{ metric: "sales", person: "bo" }] }))).not.toContain("workspaces[0].dashboards[0].owner");
+    expect(paths(file({ dashboards: [{ ...dashboards[0], owner: "ana" }], shares: [] }))).not.toContain("workspaces[0].dashboards[0].owner");
+  });
+
   it("refuses a Pack listed twice", () => {
     expect(paths(file({ packs: [{ pack: "ziffr/sales" }, { pack: "ziffr/sales" }] }))).toContain("workspaces[0].packs[1].pack");
   });
