@@ -87,6 +87,16 @@ const ATTEMPTS = 12;
 const BUDGET_MS = 5000;
 const CONFLICT = "ZF409";
 
+/** Whether a live Raw Record with no Feed is a rolled-up summary part (summary_part) or a baseline (written before a value in the same write, so its write_id is not its own id). Such a row carries the source of the write that made it, not of the values inside. Keep in step with record_feed_set. */
+export const isRolledUp = (r: { summary_part: string | null; write_id: number | null; id: number }): boolean => r.summary_part !== null || (r.write_id !== null && Number(r.write_id) !== Number(r.id));
+
+/** Whether the period holds a live rolled-up summary or baseline that no Feed owns: with "Feed wins over other channels" on, the Feed's changed set is then refused, because the summary cannot be split into people's and programs' values. */
+export async function holdsRolledUp(workspaceId: string, metricId: number, period: string): Promise<boolean> {
+  const { data, error } = await db().from("raw_records").select("id, summary_part, write_id").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").is("feed_id", null);
+  if (error) throw new Error("The period's values did not read.");
+  return ((data ?? []) as { id: number; summary_part: string | null; write_id: number | null }[]).some(isRolledUp);
+}
+
 /** What a Feed's set asks of its recording: `wins` (the switch is on), `afterPerson` (it sent a set before), and, filled in by the recording, `replaced` (people's rows were taken). */
 export type ReplaceWish = { wins: boolean; afterPerson: boolean; replaced?: boolean };
 
@@ -107,10 +117,12 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
-      const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, person: r.feed_id === null && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+      const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
+      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
       // Re-decided at every try: the Feed's own rows may have come back, or gone, since the last one.
       const replacePeople = wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
+      // A rolled-up summary or baseline may hold people's and programs' values together and cannot be split: takeSet refuses before this; if one appeared meanwhile, nothing is written.
+      if (replacePeople && rawRows.some((r) => r.mixed)) return { data: null, error: { message: "The period holds a rolled-up summary of earlier values." } };
       const loose = rawRows.filter((r) => r.feed === null && !(replacePeople && r.person));
       const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId));
       const older = summaryOf(loose.filter((r) => r.part !== null));

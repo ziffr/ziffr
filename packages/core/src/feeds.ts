@@ -18,7 +18,7 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, feedSetRecording, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
+import { FEED_STATE_MAX, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { figureOfWithSummary } from "./period-aggregation";
@@ -459,7 +459,9 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   // counted beside it. It is refused, nothing is written or proposed, and the Owners are told once.
   // With "Feed wins over other channels" on (the default) the changed set instead replaces the person's figure, in the same write as it replaces the Feed's set.
   const wins = !g.empty && last !== null && live === null && (await feedWinsOverPeople(feed.workspaceId, feed.feedId));
-  if (!g.empty && last !== null && live === null && !wins) {
+  // A rolled-up summary or baseline of earlier values cannot be split into people's and programs' values: it is treated like a person's edit and the changed set is refused.
+  const mixed = wins && (await holdsRolledUp(feed.workspaceId, metric.id, period));
+  if (!g.empty && last !== null && live === null && (!wins || mixed)) {
     await tellOwnersPeriodEdited(feed.workspaceId, metric.name, metric.id, period, feed.feedId);
     return refuse("period_edited_by_person", PERIOD_EDITED_WORDS);
   }

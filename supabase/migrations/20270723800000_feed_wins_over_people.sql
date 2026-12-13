@@ -1,7 +1,7 @@
 -- Feed wins over other channels (spec 0110): a switch on the Feed, on by default (also for Feeds that exist). On: a State Feed's changed set for a period
 -- a person edited replaces the person's value or Correction (those live Raw Records are superseded by the same write as the Feed's set, so Undo brings them back;
 -- values other programs sent, by API key, MCP, Connector or another Feed, stay);
--- off: the changed set is refused as before (period_edited_by_person). Add-only: a column with a default, and record_feed_set with one branch more.
+-- off: the changed set is refused as before (period_edited_by_person). If the period already holds a rolled-up summary of earlier values, the Feed's changed set is refused and the Owners are told, because the summary cannot be split. Add-only: a column with a default, and record_feed_set with one branch more.
 alter table feeds add column wins_over_people boolean not null default true;
 
 create or replace function public.record_feed_set(
@@ -32,7 +32,15 @@ begin
   if coalesce((p_set->>'replace_people')::boolean, false) then
     update raw_records set state = 'superseded', left_at_write = v_write
       where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null
-        and source in ('web_form', 'mail', 'slack', 'telegram', 'teams', 'whatsapp', 'correction');
+        and source in ('web_form', 'mail', 'slack', 'telegram', 'teams', 'whatsapp', 'correction')
+        and summary_part is null and (write_id is null or write_id = id);
+    -- A rolled-up summary (summary_part) or a baseline (write_id differs from its own id) carries the source of the write that made it, not of the values
+    -- inside, which may come from people and programs together. Replacing it could lose a program's values, keeping it would count people's twice, so core
+    -- refuses before this (period_edited_by_person); if one appeared meanwhile, the write is retried and refused then.
+    if exists (select 1 from raw_records where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null
+               and (summary_part is not null or (write_id is not null and write_id <> id))) then
+      raise exception 'The period''s raw records changed meanwhile.' using errcode = 'ZF409';
+    end if;
   end if;
   insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, summary_part, write_id, feed_id, set_fingerprint)
     overriding system value

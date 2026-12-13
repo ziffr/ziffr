@@ -295,6 +295,32 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
       expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
     });
 
+    // A rolled-up summary carries the source of the write that triggered the fold, not of the values inside (people's and programs' together), so it cannot be split.
+    for (const [name, source] of [["B: an API value triggered the fold", "api"], ["A: a person's web-form value triggered the fold", "web_form"]] as const) {
+      it(`on: a period holding a rolled-up summary refuses the changed set, nothing lost or doubled (${name})`, async () => {
+        const { w, m, feed, person } = await withPerson();
+        expect((await db().from("metrics").update({ raw_keep_newest: 3 }).eq("id", m.id)).error).toBeNull();
+        await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+        const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+        const place = { workspaceId: w.id, metricId: m.id, period };
+        await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+        for (const v of [2, 3, 4, 5]) expect((await person(v)).ok).toBe(true);
+        const summary = (await raw(m.id)).filter((x) => x.summary_part !== null);
+        expect(summary.length).toBeGreaterThan(0);
+        // The write that triggered the fold decides the summary's source.
+        expect((await db().from("raw_records").update({ source }).eq("metric_id", m.id).eq("period_start", period).eq("state", "live").not("summary_part", "is", null)).error).toBeNull();
+        const figureBefore = await figure(w, m.id);
+        const liveBefore = (await raw(m.id)).map((x) => x.id).sort();
+        const before = await notices(w.id);
+        const r = (await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0];
+        expect((r as { code?: string }).code).toBe("period_edited_by_person");
+        expect(await figure(w, m.id)).toBe(figureBefore);
+        expect((await raw(m.id)).map((x) => x.id).sort()).toEqual(liveBefore);
+        expect(await notices(w.id)).toBeGreaterThan(before);
+        expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
+      });
+    }
+
     it("on: a locked period still answers locked", async () => {
       const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
       await submitFeedObservations(feed, set(m.slug, [5]), quiet());
