@@ -62,11 +62,13 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   const [open, setOpen] = useState(true);
   const [pending, start] = useTransition();
   const head = useRef<HTMLHeadingElement>(null);
-  // The newest result gets focus and is scrolled to, so a person who asked from the panel lands on the answer.
+  const card = useRef<HTMLElement>(null);
+  // The newest result gets focus and is scrolled to, so a person who asked from the panel lands on the answer. The whole card is
+  // scrolled to, not its heading: the heading alone would stop at the bottom edge, with the answer under it still out of sight.
   useEffect(() => {
     if (!focus) return;
     head.current?.focus({ preventScroll: true });
-    head.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [focus]);
   const save = () => {
     const { done, title } = item;
@@ -76,7 +78,7 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   };
   const body = `result-${item.key}`;
   return (
-    <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card" aria-label={`Result: ${item.title}`}>
+    <section ref={card} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card max-md:scroll-mb-[calc(3.25rem+1px+env(safe-area-inset-bottom))]" aria-label={`Result: ${item.title}`}>
       <h3 ref={head} tabIndex={-1} className="m-0 text-sm font-medium outline-none">
         <Button type="button" variant="ghost" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="h-auto w-full min-w-0 items-start justify-start gap-2 whitespace-normal p-3 text-left font-medium">
           <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
