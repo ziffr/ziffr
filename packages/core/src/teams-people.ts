@@ -24,7 +24,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { teamsAppNow, teamsChatLink, teamsId, teamsMember, type TeamsApp, type TeamsMember } from "./teams-api";
 import { askTeamsContactToConfirm, TEAMS_CONFIRM_MINUTES, teamsAddressMarks, teamsConfirmationAddress, teamsTenantOf, type TeamsAccount, type TeamsConfirmRequest } from "./teams-confirm";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { quickAddOf } from "./workspace-settings";
 
 /** How long a code to link an account works. */
@@ -323,7 +323,7 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
     if (!(await isContact(workspaceId, personId))) return no();
     return { outcome: "contact", workspaceId, personId, ...(await askTeamsContactToConfirm(workspaceId, personId, { ...account, name: confirmed.name })) };
   }
-  if (!(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return no();
+  if (!(await isMember(workspaceId, personId)) || (await personBlockedIn(personId, workspaceId))) return no();
   const linked = await linkMember(workspaceId, personId, account, confirmed.name);
   return linked ? { outcome: "linked", workspaceId, personId, ...linked } : no();
 }
@@ -377,7 +377,7 @@ export async function linkTeamsConnector(workspaceId: string, personId: string, 
   const tenantId = from.tenantId.toLowerCase();
   const app = await teamsAppNow();
   if (!app || (await teamsTenantOf(workspaceId)) !== tenantId) return null;
-  if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return null;
+  if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlockedIn(personId, workspaceId))) return null;
   const address = (await verifiedSignInAddress(personId))?.trim().toLowerCase();
   if (!address) return null;
   const confirmed = await teamsMember(app, from);

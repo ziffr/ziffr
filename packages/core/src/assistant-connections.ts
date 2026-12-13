@@ -9,6 +9,7 @@
 // RFC 8252), a code works once for ten minutes, and a refresh token or code presented twice ends the connection.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { assertNotMadeUp } from "./made-up-person";
 import { ASSISTANT_SCOPES, Forbidden, KEY_ONLY_SCOPES, type Actor, type KeyActor, type Scope } from "./actor";
 import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
@@ -633,6 +634,7 @@ export async function addWorkspaceToConnection(actor: Actor, to: { connectionId:
   const ws = String(workspaceId ?? "");
   const m = UUID.test(ws) ? (await personsWorkspaces(actor.personId, [ws])).get(ws) : undefined;
   if (!m) throw new Error("Pick one of your own workspaces.");
+  if (await personBlockedIn(actor.personId, ws)) throw new Error("Your access to that workspace is paused. An Organisation Admin can lift the pause.");
   const inThere: Actor = { personId: actor.personId, workspaceId: ws, role: m.role };
   await assertKeysAllowed(ws);
   // The end date is the connection's; only the scopes are checked here (any valid date passes).

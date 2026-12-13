@@ -20,7 +20,7 @@ import { openNames } from "./sealed-columns";
 import type { SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { answerReadingOf, quickAddOf } from "./workspace-settings";
 
 /** How long a taken mail is remembered: far past the hours in which it could be taken. */
@@ -46,7 +46,7 @@ export async function takeUnaskedEmail(
   if (!email.verified && email.failed) return "unverified";
   const membership = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (membership.error) throw new Error("The membership could not be read.");
-  if (!membership.data || (await personBlocked(personId))) return "refused";
+  if (!membership.data || (await personBlockedIn(personId, workspaceId))) return "refused";
   // Where no answer may go, nothing is taken: its sender could not know of it.
   if (!(await mailOn())) return "refused";
   // An old or undated message may be one sent again by somebody who kept it.

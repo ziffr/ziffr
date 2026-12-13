@@ -17,7 +17,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { teamsApp, teamsAppNow, teamsChatLink, teamsId, teamsOn, type TeamsApp } from "./teams-api";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { zipFile } from "./zip";
 
 /** How long a code to connect works. */
@@ -95,7 +95,7 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
   const workspaceId = c.workspace_id as string;
   const personId = c.person_id as string;
   if (Date.now() - new Date(c.created_at as string).getTime() > TEAMS_CODE_MINUTES * 60_000) return refused(workspaceId);
-  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams")) || (await trialEnded(workspaceId)) || (await personBlocked(personId))) return refused(workspaceId);
+  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams")) || (await trialEnded(workspaceId)) || (await personBlockedIn(personId, workspaceId))) return refused(workspaceId);
   const member = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (member.error) throw new Error("The membership could not be read.");
   const role = member.data?.role;

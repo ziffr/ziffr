@@ -24,7 +24,7 @@ import { closeQuestions, questionsIn } from "./note-question";
 import { SLACK_ANSWER_BUTTONS } from "./slack-buttons";
 import { isSlackCapturePress, pressedSlackCapture, takeUnaskedSlack } from "./slack-capture";
 import { openEntryWindow, openNotesWindow, SLACK_WINDOWS, slackSay, takeWindow } from "./slack-window";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 
 /** Largest event taken from Slack, in bytes; they are far smaller. */
 export const MAX_SLACK_BYTES = 64 * 1024;
@@ -209,7 +209,7 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): P
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return "expired";
   if (action.action_id === SLACK_BUTTONS.approve && d.action_id) {
     // A Blocked User decides nothing (spec 0066).
-    if (await personBlocked(d.recipient_id)) return "refused";
+    if (await personBlockedIn(d.recipient_id, d.workspace_id as string)) return "refused";
     // Slack vouches for who pressed it, unlike an email's From: an Approval is taken here, by the same path as in
     // Ziffr, which checks the person is this approval's approver and it is still open.
     try {
@@ -223,7 +223,7 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): P
   }
   if (action.action_id === SLACK_ANSWER_BUTTONS.enterAll && d.kind === "prompt" && d.combined) {
     // A Blocked User records nothing (spec 0066), and a Practice Workspace shows its names to its own person only.
-    if ((await personBlocked(d.recipient_id)) || !(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${presser}`))) return "refused";
+    if ((await personBlockedIn(d.recipient_id, d.workspace_id as string)) || !(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${presser}`))) return "refused";
     if (await openEntryWindow(bot, d, str(p.trigger_id))) return "opened";
     await slackSay(bot, channel, ts, presser, "Nothing here can be entered in Slack now. Use the link in the message.");
     return "refused";
@@ -247,7 +247,7 @@ async function ownRequest(bot: SlackBot, id: number, user: string) {
   if ((await personOfSlackUser(bot.workspaceId, bot.teamId, user)) !== d.recipient_id) return { no: "wrong_user" as const };
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return { no: "expired" as const };
   // A Blocked User records nothing (spec 0066), and a Practice Workspace shows its names to its own person only.
-  if ((await personBlocked(d.recipient_id)) || !(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${user}`))) return { no: "refused" as const };
+  if ((await personBlockedIn(d.recipient_id, d.workspace_id as string)) || !(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${user}`))) return { no: "refused" as const };
   return { d: d as typeof d & { slack_channel: string; slack_ts: string } };
 }
 

@@ -12,6 +12,7 @@
 import { Forbidden, SCOPE_LABEL, type Scope } from "./actor";
 import { readableActions, visibleDashboards, visibleMetricIdsStrict } from "./access";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { openNames, openRows, UNREADABLE_NAME, type OpenedTable } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -119,6 +120,9 @@ async function sightIn(ws: string, personId: string) {
   if (unread || error) throw new Error(FAILED);
   if (!member || !space || space.importing_at || space.closed_by_admin_at || space.deleting_at) return null;
   if ((await trialStatus(ws))?.ended) return null;
+  // An Organisation Block ends their sight here as a closed Workspace does: their own records stay in the file, but no current name
+  // of a Metric, Dashboard or Group they merely see (or were shared after the block). Throws when the block cannot be read.
+  if (await personBlockedIn(personId, ws)) return null;
   const metrics = await getMetrics(ws);
   const visible = await visibleMetricIdsStrict(ws, personId, metrics);
   const metricNames = new Map(metrics.filter((m) => visible.has(m.id)).map((m) => [m.id, m.name]));
@@ -251,7 +255,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   return {
     workspace: sight ? sight.name : label,
     youSeeIt: !!sight,
-    ...(sight ? { yourRole: sight.role, joined: sight.joined, yourGroups: groups } : { why: "You are no longer in this Workspace, or it is closed or has ended." }),
+    ...(sight ? { yourRole: sight.role, joined: sight.joined, yourGroups: groups } : { why: "You are no longer in this Workspace, or it is closed or has ended, or your access to it is paused." }),
     contactDetails: contacts.map((c) => ({ email: c.email, phone: c.phone, slackHandle: c.slack_handle, added: c.created_at })),
     connections: [
       ...slack.map((l) => ({ channel: "Slack", yourSlackId: l.slack_user_id, email: l.email, linked: l.linked_at })),

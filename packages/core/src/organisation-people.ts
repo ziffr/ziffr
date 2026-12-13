@@ -9,6 +9,7 @@ import { sendMail } from "./mail";
 import { addOrganisationAdmin, leaveOrganisation, listOrganisationAdmins, organisationActor, type OrganisationActor } from "./organisations";
 import { assertOrganisationAdminScreens } from "./organisation-gate";
 import { writeOrganisationLog } from "./organisation-log";
+import { organisationBlockedPerson } from "./organisation-block-state";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
@@ -16,7 +17,7 @@ import { resolveWorkspaceAllowance } from "./workspace-allowance";
 /** One person's place in one Workspace of the Organisation, with how many Metrics they own there (archived ones left out). */
 export type OrganisationPersonWorkspace = { workspaceId: string; workspaceName: string; role: "owner" | "admin" | "member" | "guest"; metricsOwned: number };
 
-/** One person of the Organisation as the list shows them. `blocked` is false until the Organisation Block exists. */
+/** One person of the Organisation as the list shows them. `blocked` is the Organisation Block (spec 0114), not the account-wide one. */
 export type OrganisationPerson = { personId: string; name: string; email: string | null; blocked: boolean; isOrganisationAdmin: boolean; workspaces: OrganisationPersonWorkspace[] };
 
 /** An invitation still waiting, with the Workspace and role it is for and who made it. */
@@ -88,6 +89,10 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
 
   // Counts only: the owner and the Workspace of each live Metric of the people on this page, never its name or a value.
   if (shown.length) {
+    const { data: blockRows, error: blockError } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", admin.organisationId).in("person_id", shown.map((p) => p.personId));
+    if (blockError) throw new Error("The blocks could not be read.");
+    const blocked = new Set((blockRows ?? []).map((b) => b.person_id as string));
+    for (const p of shown) p.blocked = blocked.has(p.personId);
     const { data: owned, error } = await db().from("metrics").select("owner_id, workspace_id").in("workspace_id", ids).in("owner_id", shown.map((p) => p.personId)).is("archived_at", null);
     if (error) throw new Error("The Metrics could not be counted.");
     const tally = new Map<string, number>();
@@ -112,18 +117,20 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
   };
 }
 
-async function personFacts(id: string): Promise<{ name: string; email: string | null }> {
+/** A person's name and email for a notice (the name falls back to "Someone"). */
+export async function personFacts(id: string): Promise<{ name: string; email: string | null }> {
   const { data } = await db().from("profiles").select("name, email").eq("id", id).maybeSingle();
   return { name: (data?.name as string | null) || "Someone", email: (data?.email as string | null) ?? null };
 }
 
-async function organisationName(id: string): Promise<string> {
+/** The Organisation's name, for a notice. */
+export async function organisationName(id: string): Promise<string> {
   const { data } = await db().from("organisations").select("name").eq("id", id).maybeSingle();
   return (data?.name as string | null) || "your Organisation";
 }
 
 /** Tells a person by mail, best effort: an unsent mail never undoes the change it is about. */
-async function tell(to: string | null, subject: string, text: string): Promise<void> {
+export async function tell(to: string | null, subject: string, text: string): Promise<void> {
   if (!to) return;
   try { await sendMail({ to, subject, text }, null); } catch { /* mail not set up or refused: the log line still stands */ }
 }
@@ -134,6 +141,7 @@ export async function appointOrganisationAdmin(actor: { personId: string; organi
   await assertOrganisationAdminScreens(admin.organisationId);
   if (typeof personId !== "string" || !personId || personId.length > 64) throw new Refused("Pick a person.");
   const before = new Set((await listOrganisationAdmins(admin)).map((a) => a.personId));
+  if (await organisationBlockedPerson(admin.organisationId, personId)) throw new Refused("This person is blocked in the Organisation. Unblock them first.");
   await addOrganisationAdmin(admin, personId);
   if (before.has(personId)) return; // already an Admin: nothing changed, nothing to write or tell
   await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Admin added", actorId: admin.personId, subjectPersonId: personId });
