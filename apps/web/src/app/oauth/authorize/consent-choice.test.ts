@@ -30,10 +30,18 @@ describe("the two lists to permissions per Workspace", () => {
     expect(allowedLine(all, c)).toBe("Allows 2 permissions in 3 Workspaces, some of them narrowed.");
   });
 
-  it("is no longer narrowed once every ticked Workspace is back", () => {
+  it("is no longer narrowed once every Workspace is back", () => {
     const c: Choice = { workspaces: ["a", "b"], scopes: ["metrics:write"], only: {} };
-    expect(narrow(all, narrow(all, c, "metrics:write", "a", false), "metrics:write", "a", true).only).toEqual({});
+    expect(narrow(all, narrow(all, { ...c, workspaces: every }, "metrics:write", "a", false), "metrics:write", "a", true).only).toEqual({});
     expect(widen(narrow(all, c, "metrics:write", "a", false), "metrics:write").only).toEqual({});
+  });
+
+  it("keeps a Workspace left out even after it was unticked and another ticked again", () => {
+    let c: Choice = { workspaces: every, scopes: ["metrics:write"], only: {} };
+    c = narrow(all, c, "metrics:write", "c", false);
+    c = { ...c, workspaces: ["a", "b"] };
+    c = narrow(all, narrow(all, c, "metrics:write", "a", false), "metrics:write", "a", true);
+    expect(rows(all, { ...c, workspaces: every }).find((r) => r.id === "c")?.scopes).toEqual([]);
   });
 
   it("never grants what a Workspace does not offer", () => {

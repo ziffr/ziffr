@@ -35,13 +35,14 @@ export const rows = (all: ConsentWorkspace[], c: Choice) =>
 export const isNarrowed = (all: ConsentWorkspace[], c: Choice, s: Scope) =>
   c.scopes.includes(s) && appliesTo(all, c, s).length < chosenWorkspaces(all, c).filter((w) => offers(w, s)).length;
 
-/** Ticks or unticks one Workspace for one permission. With all ticked Workspaces back, it is no longer narrowed. */
+/** Ticks or unticks one Workspace for one permission. It stops being narrowed only when every Workspace that offers it is
+ * in again, ticked or not: one left out stays out, also after it was unticked for a while. */
 export function narrow(all: ConsentWorkspace[], c: Choice, s: Scope, id: string, on: boolean): Choice {
   const open = chosenWorkspaces(all, c).filter((w) => offers(w, s)).map((w) => w.id);
   const before = c.only[s] ?? open;
   const next = on ? [...new Set([...before, id])] : before.filter((x) => x !== id);
   const only = { ...c.only, [s]: next };
-  if (open.every((x) => next.includes(x))) delete only[s];
+  if (all.filter((w) => offers(w, s)).every((w) => next.includes(w.id))) delete only[s];
   return { ...c, only };
 }
 

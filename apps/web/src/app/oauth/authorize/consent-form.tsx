@@ -3,7 +3,7 @@
 // where it sends the person back, then two questions asked once (spec 0089): which Workspaces (a tick each, one default;
 // left out with only one) and what it may do there (only reading ticked to begin with), a permission narrowed to some
 // Workspaces only on the person's click; then until when. The assistant's name is its own claim, shown as text, never as a link or markup.
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
@@ -87,6 +87,8 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
   const here = workspaces.some((w) => w.id === currentWorkspace) ? currentWorkspace : workspaces[0]?.id ?? "";
   const [choice, setChoice] = useState<Choice>(() => ({ workspaces: here ? [here] : [], scopes: first.length ? first : ["metrics:read"], only: {} }));
   const [chosenDefault, setChosenDefault] = useState(here);
+  // Ticks clicked before the page is live would not be sent, so Connect waits for it.
+  const live = useSyncExternalStore(() => () => {}, () => true, () => false);
   const sent = rows(workspaces, choice);
   // The default is always one of the ticked rows.
   const def = sent.some((r) => r.id === chosenDefault) ? chosenDefault : sent[0]?.id ?? "";
@@ -154,7 +156,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
       <div className="space-y-2">
         <p role="status" className="text-sm break-words">{why ?? allowedLine(workspaces, choice)}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" name="answer" value="allow" disabled={pending || why !== null}>Connect</Button>
+          <Button type="submit" name="answer" value="allow" disabled={!live || pending || why !== null}>Connect</Button>
           <Button type="submit" name="answer" value="deny" variant="outline" disabled={pending}>Cancel</Button>
         </div>
       </div>
