@@ -12,6 +12,7 @@ import { restsOnTotal } from "./totals";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { deliverHeadsUp } from "./deliveries";
 import { headsUpMessage, WEEKLY_CAP } from "./heads-up-message";
 import { myHeadsUps, settingsOf } from "./heads-up-state";
@@ -32,6 +33,7 @@ export async function deliverHeadsUpsTo(ws: string, personId: string, opts: { no
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
   // Only a member is told: a Contact or someone who left is not.
   if (!member) return 0;
+  if (await personBlockedIn(personId, ws)) return 0; // an Organisation Block holds the person: nothing is built or sent as them
   const settings = await settingsOf(ws, personId);
   if (!settings.show || !settings.byMessage) return 0;
   const actor: Actor = { personId, workspaceId: ws, role: member.role as WorkspaceRoleName };
