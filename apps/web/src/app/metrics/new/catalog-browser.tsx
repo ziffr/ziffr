@@ -52,7 +52,7 @@ export function CatalogBrowser({ items, fit, money, numberStyle, onPick, compact
         {personalCount > 0 && (
           <div role="tablist" aria-label="Kind of example" className="flex gap-1.5">
             {([["business", "Business", items.length - personalCount], ["personal", "Personal", personalCount]] as const).map(([id, label, n]) => (
-              <Button key={id} type="button" role="tab" size="sm" variant={tab === id ? "default" : "outline"} aria-selected={tab === id} onClick={() => { setTab(id); setCategory(null); setOnlySuited(false); }} className={`${chip} max-sm:flex-1`}>{label} ({n})</Button>
+              <Button key={id} type="button" role="tab" size="sm" variant={tab === id ? "default" : "outline"} aria-selected={tab === id} onClick={() => { setTab(id); setCategory(null); setOnlySuited(false); }} className="min-w-0 flex-1 rounded-full px-2 max-md:min-h-11 sm:flex-none sm:px-3">{label} ({n})</Button>
             ))}
           </div>
         )}
