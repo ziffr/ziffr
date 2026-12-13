@@ -82,7 +82,7 @@ describe("organisationLog", () => {
     const s = await setup();
     const ben = await s.w.person("member", { email: "gone@example.org" });
     await writeOrganisationLog({ organisationId: s.organisation, kind: "Person blocked", actorId: s.owner, subjectPersonId: ben });
-    await db().from("profiles").update({ erased_at: new Date().toISOString(), name: null, email: null }).eq("id", ben).throwOnError();
+    await db().from("profiles").update({ erased_at: new Date().toISOString(), name: "Erased", email: null }).eq("id", ben).throwOnError();
     const e = (await organisationLog({ personId: s.owner, organisationId: s.organisation })).entries[0]!;
     expect(e.subject).toBe("a former person");
     expect(e.subjectEmail).toBeNull();

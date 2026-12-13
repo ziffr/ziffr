@@ -21,9 +21,9 @@ const MAX_MATCHES = 2000;
 const FORMER = "a former person";
 const ROLES = new Set(["owner", "admin", "member", "guest"]);
 
-/** Makes a search term safe for ilike: `\`, `%`, `_` are escaped and `*` (PostgREST's own wildcard) is dropped. */
+/** Makes a search term safe for ilike: `\`, `%`, `_` are escaped (`*` is dropped by the caller). */
 function likePattern(term: string): string {
-  return `%${term.replace(/[*]/g, "").replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
 const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100000 ? v : undefined);
@@ -34,14 +34,19 @@ export async function organisationLog(actor: { personId: string; organisationId:
   await assertOrganisationAdminScreens(admin.organisationId);
   const page = Number.isInteger(options.page) && (options.page as number) >= 1 && (options.page as number) <= MAX_PAGE ? (options.page as number) : 1;
   const kind = typeof options.kind === "string" && (ORGANISATION_LOG_KINDS as readonly string[]).includes(options.kind) ? (options.kind as OrganisationLogKind) : null;
-  const term = typeof options.person === "string" ? options.person.trim().slice(0, MAX_SEARCH) : "";
+  const asked = typeof options.person === "string" ? options.person.trim().slice(0, MAX_SEARCH) : "";
+  // `*` is PostgREST's own wildcard and is dropped; a term that was only wildcards matches nobody, never everybody.
+  const term = asked.replace(/[*]/g, "");
+  const nobody = asked !== "" && term === "";
   const cols = "id, kind, actor_id, subject_person_id, workspace_id, details, created_at";
   type Row = { id: number; kind: OrganisationLogKind; actor_id: string | null; subject_person_id: string | null; workspace_id: string | null; details: Record<string, unknown> | null; created_at: string };
   const from = (page - 1) * PAGE_SIZE;
   let rows: Row[] = [];
   let total = 0;
 
-  if (!term) {
+  if (nobody) {
+    total = 0;
+  } else if (!term) {
     let q = db().from("organisation_log").select(cols, { count: "exact" }).eq("organisation_id", admin.organisationId);
     if (kind) q = q.eq("kind", kind);
     const { data, error, count: n } = await q.order("id", { ascending: false }).range(from, from + PAGE_SIZE - 1);
