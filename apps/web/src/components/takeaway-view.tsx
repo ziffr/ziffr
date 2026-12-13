@@ -21,6 +21,9 @@ export function TakeawayView({ takeaway: t, children, id, picture }: { takeaway:
     <>
       {words && <JudgementRow words={words} />}
       <p className={first ? "text-base text-foreground" : "text-foreground"}>{t.sentence}</p>
+      {/* What the check can see and what would help (spec 0109): the core's own lines. */}
+      {t.sees && <p className="widget-text-xs">{t.sees}</p>}
+      {t.help && <p className="widget-text-xs">{t.help}</p>}
     </>
   );
   const notes = (

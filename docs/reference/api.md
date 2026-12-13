@@ -781,6 +781,8 @@ The analyses Ziffr already works out for one Metric, as its page shows them: its
 | `takeaways[].takeaway.notes` | array of string | yes |  |
 | `takeaways[].takeaway.track` | string or null | yes |  |
 | `takeaways[].takeaway.footer` | string or null | yes |  |
+| `takeaways[].takeaway.sees` | string or null | yes | What the check can see with this history, or null. |
+| `takeaways[].takeaway.help` | string or null | yes | What would make the result clearer, or null. |
 | `takeaways[].takeaway.state` | `"found"`, `"nothing"`, `"too-early"` or null | yes | What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if: these carry only sureness). |
 | `takeaways[].takeaway.sureness` | integer, 1 to 3 or null | yes | How sure, 1 (not very sure) to 3 (quite sure). Null on a refusal. A forecast and a what-if have it without a state. |
 | `takeaways[].takeaway.figures` | array of object | yes |  |
@@ -890,6 +892,8 @@ Runs one Method of GET /analyses on the Metrics named for its Slots, with its se
 | `takeaway.notes` | array of string | yes |  |
 | `takeaway.track` | string or null | yes |  |
 | `takeaway.footer` | string or null | yes |  |
+| `takeaway.sees` | string or null | yes | What the check can see with this history, or null. |
+| `takeaway.help` | string or null | yes | What would make the result clearer, or null. |
 | `takeaway.state` | `"found"`, `"nothing"`, `"too-early"` or null | yes | What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if: these carry only sureness). |
 | `takeaway.sureness` | integer, 1 to 3 or null | yes | How sure, 1 (not very sure) to 3 (quite sure). Null on a refusal. A forecast and a what-if have it without a state. |
 | `takeaway.figures` | array of object | yes |  |
@@ -943,6 +947,8 @@ What Ziffr noticed that the key's creator may want to know: two Metrics that sta
 | `items[].takeaway.notes` | array of string | yes |  |
 | `items[].takeaway.track` | string or null | yes |  |
 | `items[].takeaway.footer` | string or null | yes |  |
+| `items[].takeaway.sees` | string or null | yes | What the check can see with this history, or null. |
+| `items[].takeaway.help` | string or null | yes | What would make the result clearer, or null. |
 | `items[].takeaway.state` | `"found"`, `"nothing"`, `"too-early"` or null | yes | What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if: these carry only sureness). |
 | `items[].takeaway.sureness` | integer, 1 to 3 or null | yes | How sure, 1 (not very sure) to 3 (quite sure). Null on a refusal. A forecast and a what-if have it without a state. |
 | `items[].takeaway.figures` | array of object | yes |  |
