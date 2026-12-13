@@ -40,22 +40,28 @@ begin
     if held then return false; end if;
   end loop;
 
-  -- What is kept by address and would go with the account: something waiting for them, or a trial already had.
+  -- What erase_person removes by address or mailbox, and somebody else (or the mailbox's own no) put there: any of it
+  -- keeps the account, in whatever state it is. Each line matches a delete there the way that delete matches, so a
+  -- delete added there needs a line here. trial_spent is what this address already had. Left out: sign_in_requests,
+  -- this very sign-in's own rows.
   return not (
-    exists (select 1 from invitations i where (lower(i.email) = address or i.address_key = p_mailbox)
-            and i.accepted_at is null and i.revoked_at is null and i.expires_at > now())
+    exists (select 1 from invitations i where lower(i.email) = address or i.address_key = p_mailbox)
+    or exists (select 1 from invitation_stops s where s.address_key = p_mailbox)
     or exists (select 1 from organisation_requests r, unnest(r.emails) e where lower(e) = address)
     or exists (select 1 from share_proposals s where lower(s.recipient_email) = address or s.recipient_key = p_mailbox)
-    or exists (select 1 from release_list_recipients l where lower(l.email) = address
-               or l.address_hash = encode(sha256(convert_to(address, 'UTF8')), 'hex'))
+    or exists (select 1 from release_list_recipients l
+               where l.address_hash = encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex'))
     or exists (select 1 from deck_mails d where lower(d.recipient_email) = address or d.recipient_key = p_mailbox)
     or exists (select 1 from deck_mail_approvals a where a.address = lower(p_address) or a.address_key = p_mailbox)
+    or exists (select 1 from practice_ways w where w.address_key = p_mailbox or lower(w.destination) = address)
+    or exists (select 1 from held_replies h where h.address_hash = encode(sha256(convert_to(address, 'UTF8')), 'hex'))
     or exists (select 1 from trial_spent t where t.address_hash = encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex'))
   );
 end $$;
 
 -- erase_person, but only for a new and empty account. The row lock makes anything that would tie something to the
--- person wait, so what was asked still holds when the erasing happens.
+-- person wait, so what was asked still holds when the erasing happens. Intake rows that only came from this mailbox are
+-- another Workspace's record, written before the account existed, so their sender stays.
 create function erase_new_account(p_person text, p_session uuid, p_address text, p_mailbox text, p_sign_in_key text,
   p_server_admins text[], p_found jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -64,7 +70,7 @@ begin
   if not new_empty_account(p_person, p_session, p_address, p_mailbox, p_server_admins) then
     return jsonb_build_object('outcome', 'not_new');
   end if;
-  return erase_person(p_person, p_address, p_mailbox, p_sign_in_key, p_server_admins, p_found);
+  return erase_person(p_person, p_address, p_mailbox, p_sign_in_key, p_server_admins, p_found - 'intake');
 end $$;
 
 revoke all on function new_empty_account(text, uuid, text, text, text[]) from public, anon, authenticated;
