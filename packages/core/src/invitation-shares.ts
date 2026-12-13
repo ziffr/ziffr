@@ -80,26 +80,22 @@ export async function applicableShareIds(invitationId: number, workspaceId: stri
   return ids;
 }
 
-/** After an accept made a Guest's shares: re-checks each against what a Guest may receive NOW and removes the Share of any that no longer passes (the database function
- * checks ownership, membership and "view only", not the members-only rule of Offered numbers, which could have changed since `applicableShareIds`). Fail closed: a thing that
- * cannot be read or checked loses its Share. Returns how many were taken away, for the caller's log (a number, never a name). */
-export async function recheckGuestShares(invitationId: number, workspaceId: string, personId: string, wasMember = true): Promise<number> {
-  const { data, error: readError } = await db().from("invitation_shares").select("object_type, object_id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).not("applied_at", "is", null);
-  if (readError) {
-    // Fail closed: what was applied cannot be read, so for a person who joined with this invitation every Share they hold is taken back (they hold only what it gave);
-    // for one who was already a member nothing can be told apart, so the error stands.
-    if (wasMember) throw new Error("The shares of an invitation could not be re-checked.");
-    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("user_id", personId);
-    if (error) throw new Error("The shares of an invitation could not be taken back.");
-    return -1;
+/** What accepting an email invitation did, as the database function answers from inside its own transaction: the role the person holds, whether this
+ * accept made them a member, and the Shares it created (never one they already had). */
+export type Accepted = { result: "gone" | "full" } | { result: "ok"; role: string; joined: boolean; made: { type: ObjectType; id: number }[] };
+
+/** After an accept created a Guest's Shares: re-checks each against what a Guest may receive NOW and removes any that no longer passes (the database function
+ * checks ownership, membership and "view only", not the members-only rule of Offered numbers, which could have changed since `applicableShareIds`). `made` is what the
+ * accept itself answered, so nothing is read again that could fail or take a Share the person had before. Fail closed: a thing that cannot be checked loses its Share, and
+ * one failed removal does not leave the others unchecked. Returns how many were taken away, for the caller's log (a number, never a name). */
+export async function recheckGuestShares(workspaceId: string, personId: string, made: { type: ObjectType; id: number }[]): Promise<number> {
+  let removed = 0, failed = 0;
+  for (const r of made) {
+    if (await guestMayReceive(workspaceId, r.type, r.id)) continue;
+    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("object_type", r.type).eq("object_id", r.id).eq("user_id", personId);
+    if (error) failed++; else removed++;
   }
-  let removed = 0;
-  for (const r of data ?? []) {
-    if (await guestMayReceive(workspaceId, r.object_type as ObjectType, r.object_id as number)) continue;
-    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("object_type", r.object_type).eq("object_id", r.object_id).eq("user_id", personId);
-    if (error) throw new Error("A share could not be taken back.");
-    removed++;
-  }
+  if (failed) throw new Error("A share could not be taken back.");
   return removed;
 }
 
