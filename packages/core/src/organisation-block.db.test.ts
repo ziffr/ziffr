@@ -64,7 +64,7 @@ describe("blockPerson and unblockPerson", () => {
     await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
     const acting = { personId: s.owner, workspaceId: s.w.id, role: "owner" as const };
     // The other Owner is blocked, so the one who is not blocked stays an Owner (the database says so, also under a race).
-    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner who is not blocked, and the other Owner is blocked/);
+    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner who is not blocked.*they do not count: ask an Organisation Admin/);
     await expect(db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError()).rejects.toBeTruthy();
     // With the block lifted, the change is fine.
     await unblockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
