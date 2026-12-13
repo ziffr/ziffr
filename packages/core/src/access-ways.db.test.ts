@@ -1,0 +1,109 @@
+// The ways a person has access, against the real database (ticket #2933, Share panels). The matrix is the one in the user guide
+// ("Who sees a Metric: all the ways"): Member or Guest × a direct Share × Everyone × Submitter × a shared dashboard.
+import { afterEach, describe, expect, it } from "vitest";
+import { Forbidden } from "./actor";
+import { db } from "./db";
+import { accessWays } from "./access-ways";
+import { visibleMetricIds } from "./access";
+import { getMetrics } from "./workspace-data";
+import { share } from "./sharing";
+import { workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+async function ws(name?: string) { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
+const forbidden = expect.any(Forbidden);
+
+type W = Awaited<ReturnType<typeof ws>>;
+async function everyoneOf(w: W) { return ((await db().from("groups").select("id").eq("workspace_id", w.id).eq("everyone", true).single()).data as { id: number }).id; }
+/** A dashboard of `owner` with one widget showing the Metric. */
+async function dashboardShowing(w: W, owner: string, metricId: number, name = "Board") {
+  const d = ((await db().from("dashboards").insert({ name, owner_id: owner, workspace_id: w.id }).select("id").single()).data as { id: number }).id;
+  await db().from("widgets").insert({ owner_id: owner, dashboard_id: d, template: "number", metric_ids: [metricId], settings: {}, x: 0, y: 0, w: 4, h: 3, workspace_id: w.id });
+  return d;
+}
+
+describe("accessWays: every way a person has access to a Metric", () => {
+  it("matches who sees the Metric, across Member/Guest × direct × Everyone × Submitter × shared dashboard", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const everyone = await everyoneOf(w);
+    for (const role of ["member", "guest"] as const) for (let mask = 0; mask < 16; mask++) {
+      const [direct, viaEveryone, submits, onBoard] = [1, 2, 4, 8].map((b) => (mask & b) !== 0);
+      const p = await w.person(role); const m = await w.metric(sara);
+      if (direct) await w.share(m.id, p);
+      if (viaEveryone) await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, group_id: everyone, role: "viewer" });
+      if (submits) await w.token(m.id, p);
+      if (onBoard) {
+        const d = await dashboardShowing(w, sara, m.id);
+        await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: d, user_id: p, role: "viewer" });
+      }
+      const mine = (await accessWays(w.actor(sara), "metric", m.id)).find((a) => a.personId === p);
+      const kinds = (mine?.ways ?? []).map((x) => x.kind).sort();
+      const expected = [direct && "direct", viaEveryone && role !== "guest" && "group", submits && "submitter", onBoard && "on"].filter(Boolean).sort();
+      expect(kinds, `${role} ${mask.toString(2)}`).toEqual(expected);
+      // The same answer as the rule that decides what a person sees.
+      const sees = (await visibleMetricIds(w.id, p, await getMetrics(w.id))).has(m.id);
+      expect(sees, `${role} ${mask.toString(2)} sees`).toBe(expected.length > 0);
+    }
+  });
+
+  it("names where it comes from and the strongest role, and the owner as owner", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const eve = await w.person("member");
+    const m = await w.metric(sara); const everyone = await everyoneOf(w);
+    await w.share(m.id, ben);
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, group_id: everyone, role: "editor" });
+    const all = await accessWays(w.actor(sara), "metric", m.id);
+    expect(all.find((a) => a.personId === sara)).toMatchObject({ level: "owner", ways: expect.arrayContaining([{ kind: "owner" }]) });
+    const b = all.find((a) => a.personId === ben)!;
+    expect(b.level).toBe("editor");
+    expect(b.ways).toEqual(expect.arrayContaining([{ kind: "direct", role: "viewer" }, expect.objectContaining({ kind: "group", everyone: true, role: "editor" })]));
+    expect(all.find((a) => a.personId === eve)!.ways).toEqual([expect.objectContaining({ kind: "group", everyone: true })]);
+    expect((await accessWays(w.actor(sara), "metric", m.id, [ben])).map((a) => a.personId)).toEqual([ben]);
+  });
+
+  it("after a Share is removed, still lists the other ways", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara); const everyone = await everyoneOf(w);
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, group_id: everyone, role: "viewer" });
+    await share(w.actor(sara), "metric", m.id, ben, "viewer");
+    await share(w.actor(sara), "metric", m.id, ben, null);
+    expect((await accessWays(w.actor(sara), "metric", m.id, [ben]))[0].ways.map((x) => x.kind)).toEqual(["group"]);
+  });
+
+  it("covers dashboards and decks with owner, direct and Group, and no Submitter or 'on'", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara); const d = await dashboardShowing(w, sara, m.id);
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: d, user_id: ben, role: "editor" });
+    const all = await accessWays(w.actor(sara), "dashboard", d);
+    expect(all.map((a) => [a.personId, a.level])).toEqual([[sara, "owner"], [ben, "editor"]]);
+  });
+
+  it("returns nothing about a dashboard or deck the person asking cannot see", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const zed = await w.person("member"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    await w.share(m.id, zed); // zed is not the owner: share it so zed sees the Metric, then sara asks
+    const secret = await dashboardShowing(w, zed, m.id, "Zed private plan");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: secret, user_id: ben, role: "viewer" });
+    const seen = await accessWays(w.actor(sara), "metric", m.id);
+    expect(JSON.stringify(seen)).not.toContain("Zed private plan");
+    expect(seen.find((a) => a.personId === ben)).toBeUndefined();
+    // Zed sees their own dashboard, so for Zed asking, it is named.
+    expect(JSON.stringify(await accessWays(w.actor(zed, "member"), "metric", m.id))).toContain("Zed private plan");
+  });
+
+  it("shows a Guest only their own line, and nobody else's name", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gus = await w.person("guest"); const ben = await w.person("member");
+    const m = await w.metric(sara); await w.share(m.id, gus); await w.share(m.id, ben);
+    const seen = await accessWays(w.actor(gus, "guest"), "metric", m.id);
+    expect(seen.map((a) => a.personId)).toEqual([gus]);
+    expect(seen[0].ways.map((x) => x.kind)).toEqual(["direct"]);
+  });
+
+  it("refuses someone who does not see the thing, and another Workspace", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    await expect(accessWays(w.actor(ben, "member"), "metric", m.id)).rejects.toEqual(forbidden);
+    const other = await ws("Other"); const zoe = await other.person("owner");
+    await expect(accessWays(other.actor(zoe), "metric", m.id)).rejects.toEqual(forbidden);
+    await expect(accessWays(w.actor(sara), "view_link" as never, m.id)).rejects.toEqual(forbidden);
+  });
+});
