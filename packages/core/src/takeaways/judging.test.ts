@@ -225,6 +225,7 @@ describe("forecast and what-if sureness (spec 0109 ticket 8)", () => {
     expect([at(12, 10), at(12, 9), at(12, 8), at(12, 7), at(6, 4), at(5, 5), at(12, 10, true)]).toEqual([3, 3, 2, 1, 2, 1, 2]);
     // 7 of 12 held is 58 %, under the 3 in 5 that "fairly" needs (FORECAST_SURE): Not very sure; 8 of 12 (67 %) is the first Fairly sure.
     expect(forecastSureness(null, false)).toBe(1);
+    expect(at(0, 0)).toBe(1);
   });
   it("takes a what-if's sureness from its weakest row", () => {
     const row = (kind: string, strength: string | null = null) => ({ kind, strength });
