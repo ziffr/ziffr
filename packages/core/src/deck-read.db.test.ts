@@ -78,35 +78,21 @@ describe("reading a made deck", () => {
     }
   });
 
-  // A deck's Share opens the Metrics its slides list, so only the deck's own owner can come to miss one.
-  it("leaves no title, headline or answer of a slide with a Metric the person no longer sees, and refuses a change of it", async () => {
+  // The owner of a deck sees every Metric on its slides (#2949), so losing the Share of one later leaves the owner's own deck whole.
+  it("keeps every slide of the owner's own deck when the Share of a Metric on it is taken away", async () => {
     const { w, ben, secret } = await setup();
     await w.share(secret.id, ben);
     const bens = w.actor(ben, "member");
     const dashboard = await createDashboard(bens, "Ben's board");
     await placeWidget(bens, dashboard, { type: "metric", id: secret.id });
     const deck = await makeDeckFromDashboard(bens, dashboard);
-    const slide = (await readDeck(bens, deck)).deck.description.slides.find((s) => s.type === "chart")!.id;
-    await saveMadeDeck(bens, deck, { slides: [{ id: slide, headline: "Hidden headline", answers: [{ question: "Hidden question", text: "Hidden answer" }] }] });
     await w.unshare(secret.id, ben);
-
     const read = await readDeck(bens, deck);
-    expect(read.leftOut).toBeGreaterThan(0);
-    expect(read.deck.description.slides.map((s) => s.type)).toEqual(["cover", "about"]);
-    for (const word of ["Hidden", "Secret churn", secret.slug]) expect(JSON.stringify(read)).not.toContain(word);
-    await expect(saveMadeDeck(bens, deck, { slides: [{ id: slide, headline: "Mine" }] })).rejects.toThrow(Forbidden);
-    await clearDeckAnswers(bens, deck);
-    const { data } = await db().from("decks").select("document").eq("id", deck).single();
-    expect(JSON.stringify(data!.document)).toContain("Hidden answer");
-    // A dashboard that shows it makes no slides any more, and leaves no empty deck.
-    await expect(makeDeckFromDashboard(bens, dashboard)).rejects.toThrow(Refused);
-    expect((await db().from("decks").select("id").eq("workspace_id", w.id).eq("owner_id", ben)).data).toHaveLength(1);
-    // Nor does Ben bring back a Version that holds words about it.
-    const [latest] = (await listVersions(bens, "deck", deck)).versions;
-    await expect(restoreVersion(bens, latest.id, noEffects)).rejects.toThrow();
+    expect(read.leftOut).toBe(0);
+    expect(read.deck.description.slides.map((s) => s.type)).toContain("chart");
   });
 
-  it("tells only the owner which Metrics a Share would open, and none the owner no longer sees", async () => {
+  it("tells only the owner which Metrics a Share would open, those on the deck included", async () => {
     const { w, sara, ben, open, secret } = await setup();
     await w.share(secret.id, ben);
     const bens = w.actor(ben, "member");
@@ -116,7 +102,7 @@ describe("reading a made deck", () => {
     expect((await deckMetricsToShare(bens, deck)).sort()).toEqual([open.id, secret.id].sort());
     await expect(deckMetricsToShare(w.actor(sara), deck)).rejects.toThrow(Forbidden);
     await w.unshare(secret.id, ben);
-    expect(await deckMetricsToShare(bens, deck)).toEqual([open.id]);
+    expect((await deckMetricsToShare(bens, deck)).sort()).toEqual([open.id, secret.id].sort());
   });
 
   it("lets an Editor of the deck change it", async () => {
