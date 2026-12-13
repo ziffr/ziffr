@@ -45,7 +45,8 @@ describe("taking a Metric off dashboards and decks its owner cannot see", () => 
     expect((await visibleMetricIds(w.id, sara, await getMetrics(w.id))).has(m.id)).toBe(false);
     for (const [type, id] of [["dashboard", d], ["deck", deck]] as const) {
       const { versions } = await listVersions(w.actor(sara, "member"), type, id);
-      expect(versions[0].message).toBe("1 Metric taken off");
+      expect(versions[0].message).toBe("A Metric was taken off by its owner");
+      expect(versions[0].author).toBeNull();
     }
     expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
   });
@@ -59,6 +60,7 @@ describe("taking a Metric off dashboards and decks its owner cannot see", () => 
     await placeWidget(w.actor(ben, "member"), mine, { type: "metric", id: m.id });
     const second = await createDeck(w.actor(sara, "member"), "Frozen deck");
     await saveDeck(w.actor(sara, "member"), second, frozen(m.id));
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
     await takeMetricOffHidden(w.actor(ben, "member"), m.id);
     expect(await widgets(d)).toBe(1);
     expect(await widgets(mine)).toBe(1);
@@ -78,9 +80,46 @@ describe("taking a Metric off dashboards and decks its owner cannot see", () => 
   });
 
   it("answers counts only, never an id or a name", async () => {
-    const { w, ben, m } = await setup();
+    const { w, ben, sara, m } = await setup();
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
     const out = await takeMetricOffHidden(w.actor(ben, "member"), m.id);
     expect(Object.keys(out).sort()).toEqual(["dashboards", "decks"]);
     expect(Object.values(out).every((n) => typeof n === "number")).toBe(true);
+  });
+
+  it("takes nothing off while the object's owner still holds a Share: no count, nothing deleted", async () => {
+    const { w, ben, m, d, deck } = await setup();
+    expect(await countHiddenPlacements(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+    expect(await widgets(d)).toBe(1);
+    expect(JSON.stringify((await db().from("decks").select("document").eq("id", deck).single()).data!.document)).toContain(`[${m.id}]`);
+  });
+
+  it("after the Share is taken back only that widget goes: Sara's other widgets stay", async () => {
+    const { w, ben, sara, m, d } = await setup();
+    const other = await w.metric(sara);
+    await placeWidget(w.actor(sara, "member"), d, { type: "metric", id: other.id });
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    expect(await countHiddenPlacements(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 1, decks: 1 });
+    await takeMetricOffHidden(w.actor(ben, "member"), m.id);
+    expect(await widgets(d)).toBe(1);
+  });
+
+  it("still takes it off when Sara shares her board with Ben: whether the owner sees the object is irrelevant", async () => {
+    const { w, ben, sara, m, d, deck } = await setup();
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    await share(w.actor(sara, "member"), "dashboard", d, ben, "viewer");
+    await share(w.actor(sara, "member"), "deck", deck, ben, "viewer");
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 1, decks: 1 });
+    expect(await widgets(d)).toBe(0);
+  });
+
+  it("works for a deck alone, and a second run finds nothing", async () => {
+    const { w, ben, sara, m, d, deck } = await setup();
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    await db().from("widgets").delete().eq("dashboard_id", d);
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 1 });
+    expect(JSON.stringify((await db().from("decks").select("document").eq("id", deck).single()).data!.document)).not.toContain(`[${m.id}]`);
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
   });
 });

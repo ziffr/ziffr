@@ -125,7 +125,7 @@ export async function openVersionSnapshot(ws: string, type: VersionType, id: num
 
 /** Records the object's current state. Edits by the same person within ten minutes merge into one version. A hand-over
  * gives the ids of its two people, so that its message can be rewritten when one of them is erased. */
-export async function recordVersion(type: VersionType, id: number, author: string, given: { message?: string; name?: string; always?: boolean; handover?: { from: string; to: string } } = {}) {
+export async function recordVersion(type: VersionType, id: number, author: string | null, given: { message?: string; name?: string; always?: boolean; handover?: { from: string; to: string } } = {}) {
   const noted = note.getStore();
   const opts = noted ? { ...given, message: given.message ? `${given.message}; ${noted.charAt(0).toLowerCase()}${noted.slice(1)}` : noted } : given;
   const loaded = await loadSnapshot(type, id);
@@ -170,7 +170,7 @@ export async function recordVersion(type: VersionType, id: number, author: strin
 }
 
 /** Before the first tracked change, keep the state as it was, so there is always something to go back to. */
-export async function ensureBaseline(type: VersionType, id: number, author: string) {
+export async function ensureBaseline(type: VersionType, id: number, author: string | null) {
   const { count } = await db().from("versions").select("*", { count: "exact", head: true }).eq("object_type", type).eq("object_id", id);
   if (count) return;
   const loaded = await loadSnapshot(type, id);

@@ -4,7 +4,7 @@
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
-import { visibleDashboards, visibleDecks } from "./access";
+import { unseenOnObjects, type RevealTarget } from "./reveal-consent";
 import { audit } from "./audit-log";
 import { descriptionAfterDeletion } from "./deck-edits";
 import { deckWithout, listWithout } from "./metric-delete-rules";
@@ -16,7 +16,7 @@ import { widgetMetricIds } from "./widget-metrics";
 /** Takes `gone` off one dashboard or deck: a widget keeps its other Metrics when its list allows, else goes whole; a deck loses
  * what `deckWithout` takes, and slides that keep a Snapshot's numbers stay as they are. A Version before keeps what was there.
  * Any failed read or write throws `fail()`. */
-export async function trimObject(ws: string, t: { type: "dashboard" | "deck"; id: number }, gone: ReadonlySet<number>, by: string, fail: () => Error): Promise<void> {
+export async function trimObject(ws: string, t: { type: "dashboard" | "deck"; id: number }, gone: ReadonlySet<number>, by: string | null, fail: () => Error): Promise<void> {
   await ensureBaseline(t.type, t.id, by);
   if (t.type === "dashboard") {
     const { data: widgets, error } = await db().from("widgets").select("id, template, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", t.id);
@@ -39,20 +39,35 @@ export async function trimObject(ws: string, t: { type: "dashboard" | "deck"; id
 
 const STRICT = "Ziffr could not check where the Metric is shown. Try again.";
 
-/** The dashboards and decks of the Workspace that show this Metric live and that the actor cannot see; ids stay inside the core. */
+/** The dashboards and decks of the Workspace that show this Metric live and whose own owner cannot see it any other way: no Share,
+ * Group, Token or Stand-in of theirs, and no other dashboard or deck of theirs. Whether the Metric's owner can see the object is
+ * irrelevant. Per object: its owner's sight is worked out leaving the object itself out (`unseenOnObjects`, `excludeTargets`), so an
+ * object cannot justify itself, and a person who still holds a Share keeps their dashboard. Ids stay inside the core. */
 async function hiddenPlacements(actor: Actor, metricId: number): Promise<{ dashboards: number[]; decks: number[] }> {
   const ws = actor.workspaceId;
-  const [mineDash, mineDecks, widgetRows, deckRows] = await Promise.all([
-    visibleDashboards(ws, actor.personId, undefined, true), visibleDecks(ws, actor.personId, undefined, true),
+  const [widgetRows, deckRows] = await Promise.all([
     allRows<{ dashboard_id: number | null; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), STRICT)),
     allRows<{ id: number; document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to), STRICT)),
   ]);
-  const seenDash = new Set(mineDash.map((d) => d.id));
-  const seenDeck = new Set(mineDecks.map((d) => d.id));
-  const dashboards = [...new Set(widgetRows.filter((w) => w.dashboard_id !== null && widgetMetricIds(w.metric_ids, w.settings).includes(metricId)).map((w) => w.dashboard_id as number))].filter((id) => !seenDash.has(id));
+  const dashIds = [...new Set(widgetRows.filter((w) => w.dashboard_id !== null && widgetMetricIds(w.metric_ids, w.settings).includes(metricId)).map((w) => w.dashboard_id as number))];
   // Live use only: a slide that keeps a Snapshot's numbers opens no Metric (deckMetricIds).
-  const decks = deckRows.filter((d) => deckMetricIds(d.document, d.made).includes(metricId) && !seenDeck.has(d.id)).map((d) => d.id);
-  return { dashboards, decks };
+  const deckIds = deckRows.filter((d) => deckMetricIds(d.document, d.made).includes(metricId)).map((d) => d.id);
+  const owners = new Map<string, RevealTarget[]>();
+  const ownersOf = async (table: "dashboards" | "decks", type: RevealTarget["type"], ids: number[]) => {
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await db().from(table).select("id, owner_id").eq("workspace_id", ws).in("id", ids.slice(i, i + 200));
+      if (error) throw new Error(STRICT);
+      for (const r of (data ?? []) as { id: number; owner_id: string | null }[]) if (r.owner_id) owners.set(r.owner_id, [...(owners.get(r.owner_id) ?? []), { type, id: r.id }]);
+    }
+  };
+  await ownersOf("dashboards", "dashboard", dashIds);
+  await ownersOf("decks", "deck", deckIds);
+  const hidden = { dashboards: [] as number[], decks: [] as number[] };
+  for (const [owner, objects] of owners) {
+    const unseen = await unseenOnObjects(ws, owner, objects, new Set(), true);
+    for (const o of objects) if (unseen.get(`${o.type}:${o.id}`)?.has(metricId)) (o.type === "deck" ? hidden.decks : hidden.dashboards).push(o.id);
+  }
+  return hidden;
 }
 
 /** Only the Metric's owner may look at or use this; a Metric of another Workspace or one that does not exist is the same refusal. */
@@ -70,8 +85,8 @@ export async function countHiddenPlacements(actor: Actor, metricId: number): Pro
 }
 
 /** "Take it off dashboards and decks I can't see": the Metric's owner takes their Metric off every dashboard and deck that shows
- * it and that they cannot see, so a person who lost sight of it (a removed Share) keeps it nowhere. Goes through the same
- * trimming as a hand-over; each object gets a Version saying how many Metrics were taken off, never which. Idempotent: a second
+ * it and whose own owner can see it no other way (a removed Share), so it stays nowhere it is only seen by its own placement. Goes
+ * through the same trimming as a hand-over; each object gets a Version that names no one, never which Metric. Idempotent: a second
  * run finds nothing. Answers counts only. */
 export async function takeMetricOffHidden(actor: Actor, metricId: number): Promise<{ dashboards: number; decks: number }> {
   refuseInDemo(actor);
@@ -81,8 +96,9 @@ export async function takeMetricOffHidden(actor: Actor, metricId: number): Promi
   const fail = () => new Error("Ziffr could not take it off everywhere. Try again: what is already off stays off.");
   const done = { dashboards: 0, decks: 0 };
   for (const t of [...h.dashboards.map((id) => ({ type: "dashboard" as const, id })), ...h.decks.map((id) => ({ type: "deck" as const, id }))]) {
-    await trimObject(actor.workspaceId, t, gone, actor.personId, fail);
-    await recordVersion(t.type, t.id, actor.personId, { message: "1 Metric taken off", always: true });
+    // No author on these Versions: the owner of the object would learn who owns a Metric on their board (like a person who left).
+    await trimObject(actor.workspaceId, t, gone, null, fail);
+    await recordVersion(t.type, t.id, null, { message: "A Metric was taken off by its owner", always: true });
     done[t.type === "deck" ? "decks" : "dashboards"]++;
   }
   if (done.dashboards + done.decks) await audit(actor, { kind: "metric.taken_off_hidden", object: { type: "metric", id: metricId, name: "" }, details: { dashboards: done.dashboards, decks: done.decks } });
