@@ -30,6 +30,7 @@ import { cloudEnabled } from "./cloud-api";
 import { resolveFeature, withoutCloud } from "./feature-access";
 import { organisationOfNewWorkspace, resolveWorkspaceAllowance } from "./workspace-allowance";
 import { readVerifiedWorkspaceExport } from "./workspace-export-file";
+import { readFileCounts, type FileCounts } from "./operator-plan";
 import { beginImport, claimUpload, endStaleImports, importLimits, importOffered, importStatus, ImportProblem, previewWorkspaceImport, STALE_SECONDS, undoWorkspace } from "./workspace-import";
 import { confirmationOf, type ImportReport } from "./workspace-import-report";
 import { ArchiveProblem, readOrganisationArchive, type ReadArchive } from "./organisation-archive";
@@ -58,6 +59,9 @@ export type OrganisationImportReport = {
 const NOT_FOR_KEYS = "An Organisation import is for a signed-in person, not for a key.";
 /** The most Offers one import reads from its files (20,000 for each file are allowed; an Organisation has far fewer). */
 const MAX_OFFERS = 20_000;
+
+/** For the operator import only (never from a browser; operator-import.ts makes it after the operator and the customer's paid Plan are checked): the Workspaces join the customer's existing Organisation, and `check` refuses what its Plan cannot hold before anything is made. */
+export type OperatorTarget = { metricLimit: number | null; importerAddress: string | null; check: (files: FileCounts[]) => Promise<void> };
 
 /** Who may import: a signed-in person who may make a Workspace here, on an Installation that takes imports. Throws in plain words. */
 async function assertMayImport(person: { personId: string; viaKey?: true; key?: unknown }): Promise<void> {
@@ -116,24 +120,26 @@ async function allowanceFor(personId: string, adding: number, organisation: "new
 }
 
 /** Everything both steps share: the archive read, each file dry-run, the Offers worked out. Writes nothing. */
-async function checkArchive(personId: string, read: ReadArchive): Promise<{ report: OrganisationImportReport; reports: ImportReport[] }> {
+async function checkArchive(personId: string, read: ReadArchive, op?: OperatorTarget): Promise<{ report: OrganisationImportReport; reports: ImportReport[] }> {
   const { manifest, files } = read;
   const hosted = await installationIsHosted();
-  const organisation = hosted ? "new" : "installation";
+  const organisation = hosted && !op ? "new" : "installation";
   // First of all, so a retry after a crash finds the Organisation and hidden Workspaces the dead import left already gone.
   await endStaleImports();
   // A new Organisation is only for a person who has none to join: one who administers an Organisation here keeps new Workspaces in it,
   // as when they start one themselves, so an import never goes round the Workspace and trial allowances with a second Organisation.
-  if (hosted && (await organisationOfNewWorkspace(personId))) throw new ImportProblem("You already administer an Organisation on this Ziffr, and its Workspaces stay in it: an Organisation import would make a second one. Nothing was imported.");
+  // The operator import joins the customer's Organisation on purpose, and counts the Plan itself.
+  if (op) await op.check(await Promise.all(read.files.map((f) => readFileCounts(f.path, op.importerAddress))));
+  if (hosted && !op && (await organisationOfNewWorkspace(personId))) throw new ImportProblem("You already administer an Organisation on this Ziffr, and its Workspaces stay in it: an Organisation import would make a second one. Nothing was imported.");
   const reports: ImportReport[] = [];
   const named: { label: string; name: string; offers: Awaited<ReturnType<typeof offersOfFile>>["made"] }[] = [];
   for (const [i, f] of files.entries()) {
     // The Workspace import's own dry run, exactly as for one file: it claims a place, reads, deletes its copy and its job.
-    const job = await claimUpload(personId);
+    const job = await claimUpload(personId, !!op);
     const copy = await copyForImport(f.path);
     let report: ImportReport;
     try {
-      report = await previewWorkspaceImport(personId, job, copy);
+      report = await previewWorkspaceImport(personId, job, copy, op ? { metricLimit: op.metricLimit } : {});
     } catch (e) {
       await rm(copy, { force: true });
       await db().from("workspace_imports").delete().eq("id", job).eq("created_by", personId);
@@ -142,7 +148,7 @@ async function checkArchive(personId: string, read: ReadArchive): Promise<{ repo
     reports.push(report);
     named.push({ label: f.label, name: report.workspaceName, offers: (await offersOfFile(f.path)).made });
   }
-  const allowance = await allowanceFor(personId, files.length, organisation);
+  const allowance = op ? null : await allowanceFor(personId, files.length, organisation);
   const byName = new Map<string, string[]>();
   for (const n of named) byName.set(n.name, [...(byName.get(n.name) ?? []), n.label]);
   const on = await offersAreOn();
@@ -225,7 +231,7 @@ export async function importOrganisation(person: { personId: string; viaKey?: tr
 }
 
 /** Makes everything of a confirmed report, or undoes it all and says why. */
-async function makeAll(personId: string, read: ReadArchive, report: OrganisationImportReport, reports: ImportReport[]): Promise<OrganisationImportResult> {
+async function makeAll(personId: string, read: ReadArchive, report: OrganisationImportReport, reports: ImportReport[], op?: OperatorTarget): Promise<OrganisationImportResult> {
   const made: { label: string; workspaceId: string }[] = [];
   let organisationId: string | null = null;
   // ONE row for the whole import with a heartbeat (see `endStaleOrganisationImports`): written before anything is made, so a process
@@ -256,12 +262,12 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
     }
     for (const [i, f] of read.files.entries()) {
       await alive();
-      const job = await claimUpload(personId);
+      const job = await claimUpload(personId, !!op);
       await db().from("workspace_imports").update({ import_group: group }).eq("id", job).eq("created_by", personId).throwOnError();
       const copy = await copyForImport(f.path);
       let begun: Awaited<ReturnType<typeof beginImport>>;
       try {
-        begun = await beginImport(personId, job, copy, { confirmation: reports[i].confirmation, ...(organisationId ? { organisationId } : {}), hold: true });
+        begun = await beginImport(personId, job, copy, { confirmation: reports[i].confirmation, ...(organisationId ? { organisationId } : {}), hold: true, ...(op ? { metricLimit: op.metricLimit } : {}) });
       } catch (e) {
         await rm(copy, { force: true });
         throw e;
@@ -315,4 +321,26 @@ async function makeOffers(personId: string, report: OrganisationImportReport, ma
     }
   }
   return { made: count, notMade };
+}
+
+/** The operator's dry run of an Organisation file for a customer (spec 0111 ticket 8): the Plan check first, then the report. Writes nothing; deletes the archive. Only operator-import.ts calls it. */
+export async function previewArchiveForOperator(customerId: string, archivePath: string, op: OperatorTarget): Promise<OrganisationImportReport> {
+  try {
+    return await withArchive(archivePath, async (read) => (await checkArchive(customerId, read, op)).report);
+  } finally {
+    await rm(archivePath, { force: true });
+  }
+}
+
+/** The operator's confirm step: as `importOrganisation`, with the customer as the importing Owner and the Workspaces in the customer's Organisation. All or none. Only operator-import.ts calls it. */
+export async function importArchiveForOperator(customerId: string, archivePath: string, confirmation: unknown, op: OperatorTarget): Promise<OrganisationImportResult> {
+  try {
+    return await withArchive(archivePath, async (read) => {
+      const { report, reports } = await checkArchive(customerId, read, op);
+      if (typeof confirmation !== "string" || confirmation !== report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");
+      return await makeAll(customerId, read, report, reports, op);
+    });
+  } finally {
+    await rm(archivePath, { force: true });
+  }
 }

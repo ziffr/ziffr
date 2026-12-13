@@ -85,6 +85,7 @@ export const AUDIT_KINDS = {
   "theme.added": "added the standard Theme",
   "theme.imported": "imported the Theme",
   "workspace.imported": "finished importing a Workspace Export into",
+  "workspace.moved_in_by_ziffr": "moved in from a Workspace Export, at the Owner's request, the Workspace",
   "pack.installed": "installed the Starter Kit",
   "pack.updated": "updated the Starter Kit",
   "pack.uninstalled": "uninstalled the Starter Kit",

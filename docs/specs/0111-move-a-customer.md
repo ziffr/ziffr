@@ -166,7 +166,7 @@ Estimates are for Claude Code agent time, from measured throughput on similar pu
 | 5 | **Organisation Export** (a manifest and one file per Workspace, partial where the person sees less); who may (Opus review) | 3 | 4 hours |
 | 6 | Organisation import: Organisation, Workspaces and Offers made again, Allowance checks | 4, 5 | 5 hours |
 | 7 | Resumable import: checkpoint, resume with the same digest, big-Workspace test (5 million values) | 4 | 4 hours |
-| 8 | Operator import into hosted Ziffr with a Plan check, Audit Log on both sides and both emails (Opus review) | 6 | 4 hours |
+| 8 | Operator import into hosted Ziffr with a Plan check, Audit Log on both sides and both emails (Opus review). **Built (#2818):** core only in `operator-import.ts` and `operator-plan.ts`, no screen. Core has no operator Plan setter for a customer who has no Workspace yet, so the operation only checks and answers "set the Plan first" (Ziffr Cloud sets the Plan). Runbook: sign in as an Installation Admin with a fresh code, call `previewOperatorImport` (or `previewOperatorOrganisationImport`) with the customer's account id and the file, read the counts, then `operatorImportWorkspace` (or `operatorImportOrganisation`) with the report's confirmation. A run that stops half way can only be resumed by the customer, who does not have the file, so the sweep undoes it: import again. | 6 | 4 hours |
 | 9 | Person Move (small): export and import of a person's own settings | 4 | 2 hours |
 | 10 | The round trip and extreme tests, threat model entries, the user guide chapter and the self-hosting guide | 6, 7, 8 | 4 hours |
 

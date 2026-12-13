@@ -545,6 +545,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits
 - `setRawAllowance` (raw-allowance.ts): Installation Admin only, like the Workspace limits; no screen yet (spec 0110 ticket 11)
+- `previewOperatorImport` (operator-import.ts): the operator's dry run of a Workspace file for a customer; as `operatorImportWorkspace`.
+- `operatorImportWorkspace` (operator-import.ts): a fresh Installation Admin of hosted Ziffr only, for a customer with a paid Plan; never a customer button, so no route or screen (spec 0111 ticket 8)
+- `previewOperatorOrganisationImport` (operator-import.ts): the dry run of an Organisation archive for a customer; as `operatorImportOrganisation`.
+- `operatorImportOrganisation` (operator-import.ts): the same for an Organisation archive, all or none (spec 0111 ticket 8)
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
