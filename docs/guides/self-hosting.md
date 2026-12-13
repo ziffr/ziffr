@@ -253,6 +253,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_SMTP_URL` | Mail server | secret | The SMTP server, with its user and password: smtps:// for port 465, smtp:// for 587 or 25. |
 | `ZIFFR_MAIL_FROM` | Sender | `Ziffr <ziffr@example.com>` | The address emails come from, with a name if you like. Your mail server must be allowed to send as it. |
+| `ZIFFR_SES_SNS_TOPIC_ARN` | Amazon SNS topic for bounces and reports | `arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback` | Only with Amazon SES: the topic SES tells about mail that bounced or was reported as spam. Ziffr then stops mailing those addresses. Empty: Ziffr learns nothing about them. |
 
 **Replies by email**
 

@@ -15,7 +15,7 @@ import { useSlideOver } from "@/components/slide-over-host";
 import { createGroup, decideJoin, inviteEveryone, resendInvitation, revokeInvitation, setHeldRole } from "@/app/team-actions";
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
 import { formatDate } from "@ziffr/core/format";
-import { Contacts } from "./screen";
+import { Contacts, NO_MAIL } from "./screen";
 import { GroupPanel, InvitePanel, PersonPanel, ROLES } from "./team-panels";
 import { setTeamData, type TeamData } from "./team-store";
 
@@ -44,7 +44,7 @@ export function TeamTabs({ data }: { data: TeamData }) {
       <div role="tabpanel" id="team-tabpanel" aria-labelledby={`team-tab-${tab}`}>
         {tab === "people" && <People data={data} />}
         {tab === "groups" && <Groups data={data} />}
-        {tab === "contacts" && <Contacts contacts={data.contacts} canEdit={data.canEdit} />}
+        {tab === "contacts" && <Contacts contacts={data.contacts} noMail={data.noMail} canEdit={data.canEdit} />}
       </div>
     </div>
   );
@@ -103,6 +103,7 @@ function People({ data }: { data: TeamData }) {
                 <span className="min-w-0 flex-1 basis-40">
                   <span className="block font-medium">{p.name}</span>
                   {p.role && <span className="block text-xs text-muted-foreground">{p.role}</span>}
+                  {data.noMail.includes(p.id) && <span className="block text-xs text-destructive">{NO_MAIL}</span>}
                 </span>
                 <span className="text-muted-foreground">{ROLES.find((r) => r.id === p.workspaceRole)?.label}</span>
                 {tags.length > 0 && <span className="flex flex-wrap gap-1">{tags.map((g) => <span key={g.id} className="rounded-full bg-muted px-2 py-0.5 text-xs">{g.name}</span>)}</span>}

@@ -349,6 +349,8 @@ Under **Set up elsewhere** are the rules kept on other pages: [Your Alerts](#you
 
 Under **Always sent** are the emails that cannot be stopped, each with the reason: sign-in; security; your account, Workspace and plan; work that waits for you; answers to what you did; invitations, shares and release notices (invitations and release notices carry their own stop link); and the one welcome email.
 
+If mail to your own address bounced for good or was reported as spam, this page says that it does not arrive: Ziffr then sends you only the sign-in links and codes you ask for, until an Installation Admin lifts this.
+
 ### Requests for numbers by email
 
 You stop them with **Unsubscribe from these emails** at the foot of one of these emails, or your mail app's own unsubscribe button. Questions, tasks and replies keep coming. The link opens a page that asks **Stop being asked for numbers by email?**; nothing stops until you press **Stop asking me by email**. The page that follows offers **Undo** for 30 minutes, which needs no sign-in. Using the old email again later never switches anything back on.

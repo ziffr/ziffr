@@ -15,6 +15,7 @@ import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
 import { MAILBOX_IS_READ, mailboxConfigured, mailboxReplyAddressIf } from "./mailbox";
 import { effectiveLimit } from "./limits";
+import { Refused } from "./actor";
 import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -53,7 +54,10 @@ export const OPT_OUT_KINDS = ["prompt", "reminder"];
  * `action` is the address Ziffr itself added to the words: the HTML's button, never taken from the words (mail-links.ts). */
 export type OutgoingMail = { to: string; subject: string; text: string; html?: string; logo?: { content: Buffer; contentType: string }; fromName?: string; replyTo?: string; unsubscribe?: string; action?: MailAction;
   /** A sender of its own instead of ZIFFR_MAIL_FROM, from the Installation's settings only (Tips, spec 0091). */
-  from?: string };
+  from?: string;
+  /** Set only for a code or link the person has just asked for to get in or to prove who they are (a sign-in email, the
+   * code to delete an account): it goes even to an address under a Mail Block, so nobody is locked out silently. */
+  evenIfBlocked?: true };
 
 /** Who really stands behind a message that goes to someone outside the Workspace, for its footer: the person, how to
  * reach them, and what they did ("invited you to", "shared a dashboard with you from"). */
@@ -98,6 +102,18 @@ export const isAddress = (s: unknown): s is string => typeof s === "string" && s
 /** A header value, or a name people chose put into a message, on one line: line breaks (Unicode ones too) and other
  * control characters become spaces, at most 200 characters. */
 export const headerSafe = (s: string) => String(s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+
+/** What a person who waits on a blocked address is told (GLOSSARY: Mail Block). It gives no reason: a bounce or a report
+ * may come from another Workspace's mail, and nothing about that is theirs to learn. */
+export const MAIL_NOT_ARRIVING = "Mail to this address does not arrive, so Ziffr does not send to it.";
+
+/** Refused because of a Mail Block. */
+export class MailBlocked extends Refused {
+  readonly code = "EBLOCKED";
+  constructor() {
+    super(`${MAIL_NOT_ARRIVING} An Installation Admin can lift this.`);
+  }
+}
 
 /** The mailbox an address reaches, for counting mail to one person: lower case, no "+tag", and for Gmail no dots
  * (Gmail ignores both), so the same inbox is not counted as many. */
@@ -155,6 +171,8 @@ export function smtpTransportWith(settings: Settings): MailTransport {
     refuseWayOutInShowcaseOnly();
     // A made-up person's address (spec 0063) is never handed to a mail server, whoever asks.
     if (neverRouted(mail.to)) throw Object.assign(new Error("That address cannot be mailed."), { code: "ENOROUTE" });
+    // Every email Ziffr hands to a mail server passes here, so a Mail Block holds for all of them.
+    if (!mail.evenIfBlocked && (await mailBlocked(mail.to))) throw new MailBlocked();
     const url = settings.ZIFFR_SMTP_URL!;
     const options = smtpOptions(url);
     if (!options) throw Object.assign(new Error("The mail server address is not an smtp: or smtps: address."), { code: "EBADADDRESS" });
@@ -222,7 +240,8 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
-  return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}) }))).messageId;
+  if (!mail.evenIfBlocked && (await mailBlocked(mail.to))) throw new MailBlocked();
+  return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) }))).messageId;
 }
 
 /** Whether the signed forward is set up with these settings (spec 0004, ticket #73): sending works,
@@ -261,6 +280,19 @@ export function initialMailState(connector: string, workspaceId: string, setting
 
 /** The mailbox an address reaches, as it is kept with a stop: its hash, never the address. */
 export const mailboxMark = (address: string) => hashed(mailboxKey(address));
+
+/** The two hashes a Mail Block can be kept under: a bounce is of the address exactly (another "+tag" may well arrive),
+ * a report is by whoever reads the mailbox, so it holds for every spelling of it. The kind is part of what is hashed, so
+ * the one can never be taken for the other. */
+export const mailBlockMarks = (address: string) => ({ bounce: hashed(`bounce:${String(address).trim().toLowerCase()}`), complaint: hashed(`complaint:${mailboxKey(address)}`) });
+
+/** Whether this address is under a Mail Block. A list that cannot be read throws: nothing is sent then. */
+export async function mailBlocked(address: string): Promise<boolean> {
+  const marks = mailBlockMarks(address);
+  const { data, error } = await db().from("mail_blocks").select("address_hash").in("address_hash", [marks.bounce, marks.complaint]).limit(1);
+  if (error) throw new Error("The list of addresses mail does not arrive at could not be read. Try again in a moment.");
+  return (data ?? []).length > 0;
+}
 
 /** The address a workspace keeps for a person: a Contact's stored one, or a member's own (proven at sign-in). Null
  * for anyone who is neither in that workspace, or has no usable address. */
@@ -309,6 +341,7 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   if (claimed.workspace_id === DEMO_WORKSPACE_ID || !mailEnabled(settings)) return never("Email is not set up.");
   const to = await addressIn(claimed.workspace_id, claimed.recipient_id);
   if (!to || neverRouted(to)) return never("No usable email address for this person here.");
+  if (await mailBlocked(to)) return never(MAIL_NOT_ARRIVING);
   // From a Practice Workspace (spec 0063) only to its own person, at the very address switched on: `to` is where this
   // message goes, and nothing below changes it.
   if (await heldBack(claimed.workspace_id, "email", { recipientId: claimed.recipient_id, destination: to })) return keepInOutbox(id, PRACTICE_HELD);

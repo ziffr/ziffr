@@ -157,6 +157,15 @@ The mail server is a secret. Once saved, the page never shows it again, only tha
 
 Sign-in links go out through this mail server too, where the sign-in service hands them to Ziffr, as a Ziffr run with Docker does by itself. Otherwise the sign-in service keeps the mail server from the server's settings for them.
 
+### Mail that does not arrive
+
+With Amazon SES, Ziffr can learn that a mail bounced for good or was reported as spam. It then sends no more mail to that address, in any Workspace: a Mail Block. A temporary bounce blocks nothing. Sign-in links and codes a person asks for are still sent, so nobody is locked out. With any other mail server, nothing changes.
+
+- **Amazon SNS topic for bounces and reports**: the ARN of the topic your SES reports to. Leave it empty to switch this off. The set-up in AWS is in the [email guide](../guides/email.md#bounces-and-spam-reports-amazon-ses).
+- **Lift a Mail Block**: type the address and choose **Lift**, when you know mail to it works again.
+
+Owners and Admins see "Mail to this address does not arrive" beside that person or Contact on the Team page, and nothing about why or where else it happened.
+
 ## Replies by email
 
 People can answer a Prompt, a question or a task by replying to its email, once mail works and replies are set up. There are two ways to get the replies back: **A mailbox** (simple, recommended if you host Ziffr yourself) and **Forwarding by a mail provider** (advanced). Choose one to see its fields and its test; choosing saves and removes nothing.
@@ -415,7 +424,7 @@ The page shows counts and version numbers only, never a key, not even in wrapped
 
 ## Tips
 
-Tips are short emails about one thing Ziffr can do that a person has not used yet. They are off on every Ziffr until you choose **Offered** for **Tips by email** (or set `ZIFFR_TIPS=true` on the server). While off, nobody is asked, nobody sees the switch, no new yes is taken and no Tip is sent. While offered, each Owner, Admin and Member is asked once on Home after their first value, and only their own yes counts; they find the switch under [Emails](17-your-settings.md#tips-by-email). Tips need [Mail](#mail), and the server's [scheduled jobs](../guides/jobs.md) send them: Docker Compose calls them in the daytime; elsewhere add `POST /api/jobs/tips` to your scheduler. **Sender of Tips** (`ZIFFR_TIPS_MAIL_FROM`) is optional: an address only for Tips, so that complaints about them do not hurt the delivery of the emails that ask for numbers. Your mail server must be allowed to send as it; empty means the usual sender. Ziffr keeps no list of addresses that bounced, so watch your mail provider for that. Check what your law asks before you switch Tips on.
+Tips are short emails about one thing Ziffr can do that a person has not used yet. They are off on every Ziffr until you choose **Offered** for **Tips by email** (or set `ZIFFR_TIPS=true` on the server). While off, nobody is asked, nobody sees the switch, no new yes is taken and no Tip is sent. While offered, each Owner, Admin and Member is asked once on Home after their first value, and only their own yes counts; they find the switch under [Emails](17-your-settings.md#tips-by-email). Tips need [Mail](#mail), and the server's [scheduled jobs](../guides/jobs.md) send them: Docker Compose calls them in the daytime; elsewhere add `POST /api/jobs/tips` to your scheduler. **Sender of Tips** (`ZIFFR_TIPS_MAIL_FROM`) is optional: an address only for Tips, so that complaints about them do not hurt the delivery of the emails that ask for numbers. Your mail server must be allowed to send as it; empty means the usual sender. Where Ziffr learns of bounces and spam reports ([below](#mail-that-does-not-arrive)), it sends no Tips to those addresses; otherwise watch your mail provider for that. Check what your law asks before you switch Tips on.
 
 **Tips on by default in trials** (`ZIFFR_TIPS_DEFAULT_FOR_TRIALS`, off unless you choose **On by default**) is meant for hosted Ziffr. While Tips are offered, every Owner, Admin and Member who joins a running trial from then on gets them without being asked (and keeps them once a plan is bought); people who joined before Ziffr first had the setting on are never added, except people who said no, used a stop link or stopped Ziffr's emails for requests, the usage summary or invitations. The sign-in page, the page that joins a trial and First Steps tell them. Check what your law asks before you choose it. Ziffr checks all of this before each Tip: a trial that ends without a plan gets no more, and switching the setting off stops them for everyone who did not say yes themselves.
 

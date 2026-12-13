@@ -678,6 +678,10 @@ _Avoid_: Customer, subscriber, login
 A User an Installation Admin has blocked: they cannot sign in, every session of theirs ended, nothing acts as them (replies, form links) and nothing is sent to them, until they are unblocked. What they made or hold is revoked for good, in all their Workspaces: View Links, Access Keys and connected assistants, Feed Keys and the keys of Feeds they made, Webhooks they made (switched off), their Personal Webhooks, Calendar Links and open links in messages. Unblocking does not bring these back. Workspaces, Metrics, Shares and Feeds themselves carry on. Nobody blocks themself or an Installation Admin. Not an Organisation Block, which one Organisation's Admin sets for that Organisation only.
 _Avoid_: Banned, suspended, deactivated, disabled user
 
+**Mail Block**:
+An address Ziffr sends no more mail to, because mail to it bounced for good or was reported as spam (only where an Installation receives its mail provider's reports from Amazon SES). It holds for every Workspace and is kept as a one-way fingerprint, never as the address. Sign-in links and codes a person asks for still go. An Owner or Admin reads at most that mail to a person or Contact of their Workspace does not arrive, never why or since when; only an Installation Admin lifts it. Temporary bounces make none. Not a Blocked User, and not a person's own unsubscribe.
+_Avoid_: Suppression, blacklist, blocklist, bounce list
+
 **Closed Workspace**:
 A Workspace an Installation Admin has closed: nobody can sign in to it, and nothing acts for it (its Access Keys, Feeds, View Links, form links, Webhooks and mail), until it is reopened. Everything in it is kept. Its members read "This Workspace is closed. Ask" and the contact the Installation Admin wrote. Not a Trial Workspace that ended or one closed because its Plan was cancelled: those are deleted after their days, a Closed Workspace is not deleted for being unused.
 _Avoid_: Suspended Workspace, disabled Workspace, locked Workspace

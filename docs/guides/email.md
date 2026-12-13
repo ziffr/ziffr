@@ -170,6 +170,29 @@ Every Prompt and reminder email has a one-click link, worded at the foot of the 
 - **Undo** on the page that has just stopped them (`undoEmailStop`): a secret made by that stop alone, valid 30 minutes and once. A link used again gets none.
 - The email the Metric's owner may have sent to them (`email-resume.ts`, `/api/unsubscribe/again/{token}`): a notice Delivery under the usual sending limits and trial, Practice, demo and Blocked rules, at most once in 30 days per person and Workspace, only to the mailbox they unsubscribed from. Its link is made as it is sent (only its hash is kept), has no reply address, works once for seven days and only on the page's button.
 
+## Bounces and spam reports (Amazon SES)
+
+Only for an Installation that sends through Amazon SES; with any other mail server nothing changes. Amazon reviews an account at a bounce rate of 5% and may stop its sending at 10%, so Ziffr should learn which addresses bounce. It receives SES's reports over Amazon SNS at `POST /api/email/ses-feedback`. Without a configured topic that address does not exist.
+
+A **permanent bounce** or a **complaint** (someone reported the mail as spam) blocks the address for all mail Ziffr sends, in every Workspace: a Mail Block. Temporary bounces block nothing. A bounce blocks exactly the address that bounced; a complaint blocks the mailbox, however it is spelled. Ziffr keeps only a one-way fingerprint.
+
+**Sign-in is not blocked.** A sign-in link or code, a sign-up or recovery mail, the mail about a changed address and the code that confirms deleting an account are mails a person asks for, and they still go to a blocked address. So nobody is locked out, and the sign-in screen says nothing about an address. Where Supabase Auth sends sign-in mail itself (no Send Email Hook), Ziffr's blocks do not touch it.
+
+### Set up
+
+Use the AWS region your SES sends from.
+
+1. **Create an SNS topic** (type Standard), for example `ziffr-mail-feedback`, and set its signature version to 2: `aws sns set-topic-attributes --topic-arn <topic ARN> --attribute-name SignatureVersion --attribute-value 2`.
+2. **Let only SES publish to it.** The topic's access policy allows `sns:Publish` to the service `ses.amazonaws.com` with a condition on `AWS:SourceAccount` being your account, and to nobody else outside your account. Anyone who can publish to the topic can block addresses.
+3. **Tell Ziffr the topic**, before you subscribe: set `ZIFFR_SES_SNS_TOPIC_ARN` to the topic's ARN, on the Installation settings page or in the environment.
+4. **Subscribe the address**: protocol HTTPS, endpoint `https://ziffr.example.com/api/email/ses-feedback` (your site), raw message delivery off. Ziffr confirms the subscription itself; it shows **Confirmed** within a minute.
+5. **Send SES's reports to the topic**, for the identity (domain) you send from: **Notifications**, choose the topic for **Bounce** and **Complaint** feedback. With a configuration set, an SNS event destination for Bounce and Complaint does the same. Use one of the two.
+6. **Let SES suppress bounces only**: `aws sesv2 put-account-suppression-attributes --suppressed-reasons BOUNCE`. With `COMPLAINT` in that list, SES itself silently drops every later mail to someone who reported one mail, sign-in links included. Addresses already on SES's list for a complaint are sent again once the setting is bounces only.
+
+To try it, send a mail to `bounce@simulator.amazonses.com` or `complaint@simulator.amazonses.com` (Amazon's simulator, which does not count against your rates), for example by inviting that address, then invite it again: the invitation says that mail to it does not arrive.
+
+An Installation Admin lifts a block on the Installation settings page, under **Mail**, by typing the address. If the address also sits on SES's suppression list, remove it there too: `aws sesv2 delete-suppressed-destination --email-address <address>`.
+
 ## Trying it locally
 
 Local Supabase runs Mailpit. Start Ziffr with `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425`, `ZIFFR_MAIL_FROM` and `ZIFFR_SITE_URL=http://localhost:3000`, and every email lands at http://127.0.0.1:55424. The database tests send real mail there.

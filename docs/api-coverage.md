@@ -592,6 +592,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `approveOrganisationRequest` (organisation-requests.ts): an Owner or Admin of a Workspace answers an Organisation Request at the screen; the invitations it makes are the ordinary ones (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
+- `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 
 ## app-only: what a page reads
 
@@ -705,6 +706,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `versionAccess` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listVersions` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `trialUsage` (trial-usage.ts): the trial bar and Try it show an Owner or Admin what the trial has used; the API has no such page
+- `peopleMailDoesNotReach` (ses-feedback.ts): the note on the Team page, for Owners and Admins signed in, that mail to a person does not arrive
 
 ## keys-only: needs a person's check
 

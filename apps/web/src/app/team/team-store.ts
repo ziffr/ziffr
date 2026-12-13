@@ -22,6 +22,8 @@ export type TeamData = {
   canTransfer: boolean;
   people: Member[];
   contacts: Profile[];
+  /** People Ziffr does not mail because of a Mail Block: filled for Owners and Admins only, empty for everyone else. */
+  noMail: string[];
   /** The Groups a person can be put in (not "Everyone in the workspace", which Ziffr keeps itself). */
   groups: Group[];
   away: { user_id: string; starts: string; ends: string }[];

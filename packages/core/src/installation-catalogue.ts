@@ -48,6 +48,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "The SMTP server, with its user and password: smtps:// for port 465, smtp:// for 587 or 25." },
   { name: "ZIFFR_MAIL_FROM", section: "mail", label: "Sender", secret: false, placeholder: "Ziffr <ziffr@example.com>",
     help: "The address emails come from, with a name if you like. Your mail server must be allowed to send as it." },
+  { name: "ZIFFR_SES_SNS_TOPIC_ARN", section: "mail", label: "Amazon SNS topic for bounces and reports", secret: false, placeholder: "arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback",
+    help: "Only with Amazon SES: the topic SES tells about mail that bounced or was reported as spam. Ziffr then stops mailing those addresses. Empty: Ziffr learns nothing about them." },
   { name: "ZIFFR_INBOUND_DOMAIN", section: "replies", label: "Domain for replies", secret: false, placeholder: "in.ziffr.example.com",
     help: "The domain replies go to; its MX record points at your inbound mail provider." },
   { name: "ZIFFR_INBOUND_SECRET", section: "replies", label: "Signing secret", secret: true,

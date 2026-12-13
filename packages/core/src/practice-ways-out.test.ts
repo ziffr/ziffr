@@ -27,6 +27,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/share-proposals.ts": "no proposal by email is made or confirmed; sendMail gets the Workspace",
   "apps/web/src/middleware.ts": "asks the database (service role) whether a Showcase visit is alive; it sends nothing to anyone and knows no Practice Workspace",
   "apps/web/src/app/auth-actions.ts": "signing in: a .invalid address is refused before the sign-in service is asked",
+  "packages/core/src/ses-feedback.ts": "asks Amazon SNS alone, at the configured topic's host, for its certificate and to confirm the subscription; it sends nothing to anyone and knows no Workspace",
   "packages/core/src/mailbox-client.ts": "reads and deletes mail in the Installation's own Mailbox; it sends nothing and knows no Workspace",
   "packages/core/src/mailbox-poller.ts": "takes a reply only for a reply address of a real Workspace (receiveEmail); its refusals are answered through sendMail with the Workspace, which refuses a Practice Workspace",
   // Slack. A bot is handed out by slackBot alone, and none for a Practice Workspace.

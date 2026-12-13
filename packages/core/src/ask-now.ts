@@ -1,6 +1,7 @@
 // Ask me now (spec 0021; GLOSSARY: Prompt). A Metric's owner who also submits it asks for its current period's
 // Prompt at once, on their own Connector, instead of waiting for the Workflow. It is the same Prompt the Workflow
 // sends, through the same queue and checks (in a trial, to its Owner only), so it shows how asking works for real.
+import { MAIL_NOT_ARRIVING } from "./mail";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { CHOOSABLE_CONNECTOR_IDS, CONNECTOR_IDS, CONNECTORS, type ConnectorId } from "./connectors/index";
@@ -40,6 +41,7 @@ const SHOWN_REASONS = new Set<string>([
   "Slack is not set up.", "Slack is not connected.", "Slack is not connected any more.", "Slack asked to wait.",
   ...Object.values(NO_WAY_HERE),
   TEAMS_NOT_CONNECTED, "Teams asked to wait.", TEAMS_NOT_FOUND,
+  MAIL_NOT_ARRIVING,
   "Telegram is off in this workspace.", "Not connected to Telegram.", "Telegram asked to wait.", "They blocked Ziffr's bot in Telegram.",
 ]);
 /** The line shown for a reason that is not one of Ziffr's own. */

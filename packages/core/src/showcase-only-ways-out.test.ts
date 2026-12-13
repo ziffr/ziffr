@@ -48,6 +48,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/installation-replies.ts": lock("the MX lookup of the replies domain is skipped; no replies come in"),
   "packages/core/src/trial-count.ts": lock("sends nothing"),
   "packages/core/src/installation-settings.ts": lock("the Turnstile secret check refuses; the Installation Admin's other checks reach Slack, Telegram and Teams only through the locked calls above"),
+  "packages/core/src/ses-feedback.ts": lock("the one fetch (Amazon's certificate and subscription confirmation) refuses, and the address does not exist"),
   "packages/core/src/feedback-github.ts": lock("the default fetch refuses; feedback is also refused from a Showcase Workspace when it is written"),
   "apps/web/src/lib/turnstile.ts": lock("the check is closed (false) without a call"),
   "apps/web/src/app/auth-actions.ts": lock("no sign-in link by email and no provider sign-in (that would be a sign-up and a mailed link); a Builder's sign-in is a one-time link"),

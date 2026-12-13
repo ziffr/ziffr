@@ -20,7 +20,7 @@ import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./acto
 import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
-import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
+import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
 import { sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
@@ -146,7 +146,8 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
     return true;
   } catch (e) {
     // Only the kind of failure: the server's own words may hold addresses or settings.
-    await db().from("invitations").update({ email_error: `The mail server refused it (${(e as { code?: string }).code ?? "error"}).` }).eq("id", id);
+    const code = (e as { code?: string }).code;
+    await db().from("invitations").update({ email_error: code === "EBLOCKED" ? MAIL_NOT_ARRIVING : `The mail server refused it (${code ?? "error"}).` }).eq("id", id);
     return false;
   }
 }
