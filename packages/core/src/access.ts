@@ -113,13 +113,15 @@ export type DeckAccess = { id: number; name: string; owner_id: string; updated_a
 /** Decks of the current workspace the viewer owns or that were shared with them (directly or through a Group).
  * `shares` saves reading them again when the caller already has them. */
 export async function visibleDecks(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DeckAccess[]> {
-  // Read page by page (newest first, the id breaks ties so no page repeats or skips a deck); `strict`: a failed page throws.
+  // Read page by page in id order (unique and never changed by an edit, so no page repeats or skips a deck while it is read;
+  // updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
   const [decks, all] = await Promise.all([
-    allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("updated_at", { ascending: false }).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
     shares ?? getShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "deck", decks, all);
-  return decks.filter((d) => roles.has(d.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
+  // Newest first; the id breaks a tie so the order is the same on every read.
+  return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
 }
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */
@@ -454,10 +456,12 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   if (type === "metric") {
     for (const t of tokens ?? []) if (t.metric_id === id && tokenValid(t, tokens ?? [])) add(t.submitter_id, t.stands_in_for ? "stand-in" : "submits values");
     // Dashboards and decks that show it, and whoever they are shared with.
-    const [{ data: widgetRows }, { data: dashboards }, { data: decks }] = await Promise.all([
-      db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null),
-      db().from("dashboards").select("id, name, owner_id").eq("workspace_id", ws),
-      db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", ws),
+    // Page by page in id order: a plain read stops at 1,000 rows, and a missing row would make a person look as if they had less access.
+    // A failed page throws (mustRead) instead of reading as an empty one.
+    const [widgetRows, dashboards, decks] = await Promise.all([
+      allRows<{ dashboard_id: number | null; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), STRICT_WORDS)),
+      allRows<{ id: number; name: string; owner_id: string }>((from, to) => mustRead(db().from("dashboards").select("id, name, owner_id").eq("workspace_id", ws).order("id").range(from, to), STRICT_WORDS)),
+      allRows<{ id: number; name: string; owner_id: string; document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", ws).order("id").range(from, to), STRICT_WORDS)),
     ]);
     // Only dashboards and decks the viewer can see are named.
     const [myDash, myDecks] = await Promise.all([visibleDashboards(ws, viewer), visibleDecks(ws, viewer)]);
@@ -470,8 +474,8 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
         if (s.group_id) for (const u of groups.find((x) => x.id === s.group_id)?.members ?? []) add(u, label);
       }
     };
-    for (const d of dashboards ?? []) if ((widgetRows ?? []).some((w) => w.dashboard_id === d.id && widgetMetricIds(w.metric_ids, w.settings).includes(id))) via("dashboard", d.id, d.name, d.owner_id);
-    for (const d of decks ?? []) if (deckMetricIds(d.document, d.made).includes(id)) via("deck", d.id, d.name, d.owner_id);
+    for (const d of dashboards) if (widgetRows.some((w) => w.dashboard_id === d.id && widgetMetricIds(w.metric_ids, w.settings).includes(id))) via("dashboard", d.id, d.name, d.owner_id);
+    for (const d of decks) if (deckMetricIds(d.document, d.made).includes(id)) via("deck", d.id, d.name, d.owner_id);
   }
   // A Guest does not see who else is in the Workspace (peopleFor): of the audience only their own line, and the owner
   // is not named (the viewer's own id when it is theirs, otherwise none).
