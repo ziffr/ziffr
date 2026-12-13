@@ -44,7 +44,7 @@ const printedEnds = (t: ReturnType<typeof forecastTakeaway>) => t.range!.text.sp
 
 describe("where a range crosses a bound the history never crossed", () => {
   it("is found for 0 on any Metric and for 100 only on a percentage, and only where no recorded value crossed it (against the reference written apart)", () => {
-    const grid = [[], [0, 5], [3, 9], [-1, 4], [0, 50, 100], [0, 50, 101], [-2, 120]];
+    const grid = [[], [0, 5], [3, 9], [-1, 4], [0, 50, 100], [0, 50, 101], [-2, 120], [-0.3, 100.3], [-0.03, 100.03]];
     for (const isShare of [false, true]) {
       for (const recorded of grid) {
         for (const [low, high] of [[-3, 4], [0.5, 4], [10, 99], [10, 130], [-3, 130], [101, 140], [0, 100], [-0.5, 100.5], [-0.11, 5], [-0.49, 100.49], [-0.51, 100.51], [-0.04, 100.04], [-0.06, 100.06], [-0.2, 100.2]]) {
@@ -108,6 +108,16 @@ describe("a printed end of a thousand or more is still read as a number", () => 
   it("finds a high end of 1,234 % above 100 and a low end of -1,234 below 0 (a group mark in the printed text must not hide it)", () => {
     expect(rangeCrossings([5, 50], { lo: 1, hi: 1234.4 }, true, 0)).toEqual({ below: false, above: true });
     expect(rangeCrossings([5, 50], { lo: -1234.4, hi: 1 }, false, 0)).toEqual({ below: true, above: false });
+  });
+});
+
+describe("the recorded values are compared as printed (issue #2558)", () => {
+  it("a value of 100.3 shown as 100 never passed 100, and one of -0.3 shown as 0 never went below 0", () => {
+    expect(rangeCrossings([90, 100.3], { lo: 95, hi: 101 }, true, 0)).toEqual({ below: false, above: true });
+    expect(rangeCrossings([-0.3, 5], { lo: -1, hi: 4 }, false, 0)).toEqual({ below: true, above: false });
+    // At one decimal both show, so the history did cross and nothing is said.
+    expect(rangeCrossings([90, 100.3], { lo: 95, hi: 101 }, true, 1)).toEqual({ below: false, above: false });
+    expect(rangeCrossings([-0.3, 5], { lo: -1, hi: 4 }, false, 1)).toEqual({ below: false, above: false });
   });
 });
 

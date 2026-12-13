@@ -399,10 +399,12 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   // before pointed (a week before, for days), said so in the sentence (the straight line would call every peak a change, issue 2489),
   // and the periods without a value then are said. Where there is too little history for that, no claim is made.
   const yearly = result.yearly;
-  // Too little history (under a season and 3 periods before the date) cannot tell a yearly hump from a change, however the misses of the
+  // Too little history (under a season and `MIN_CHANGES` periods before the date) cannot tell a yearly hump from a change, however the misses of the
   // line look: a 52-week hump seen over 24 to 36 weeks almost never carries over by the test, and was called a change in 40 to 78 % of runs.
   // So where the Metric has a season (`short` is only set then: fewer than `MIN_CHANGES` periods before the date with a value a season
-  // earlier, issue 2559) no claim is made.
+  // earlier, issue 2559) no claim is made. That is not only weekly ones: with no period missing, a Metric counted by day with under 15 days
+  // before the date, by week under 60 weeks, by month under 20 months, by quarter under 12 quarters or by half-year under 10 half-years,
+  // whether or not it has a pattern. Only a yearly Metric has no season.
   const shown = result.short;
   const noClaim = shown || result.maybe;
   // No claim either where the values before the date lie exactly on their line (the bar is 0, and any gap would pass it) or where their
