@@ -98,6 +98,17 @@ describe("a Correction is a live Raw Record of the corrected figure", () => {
     expect((await figure(s, beside.id)).value).toBe(9);
   });
 
+  it("of an earlier value, where every value is kept, leaves the latest value as the figure and its Raw Record (#2790)", async () => {
+    const s = await setup();
+    const m = await metricOf(s, "keep_both", "last");
+    await submit(s, m.slug, 5); const first = (await figure(s, m.id)).id!;
+    await submit(s, m.slug, 7);
+    const was = await readForReplacing(place(s, m.id), first);
+    await replaceValue(place(s, m.id), was!, 6, false);
+    expect((await figure(s, m.id)).value).toBe(7);
+    expect(await raws(s, m.id)).toEqual([7]);
+  });
+
   it("refuses a value that changed meanwhile, with nothing written", async () => {
     const s = await setup();
     const m = await metricOf(s, "add", "sum");
@@ -172,6 +183,16 @@ describe("Undo after a Lock that condensed the period (#2815)", () => {
 });
 
 describe("the lock order", () => {
+  it("takes the period's lock before reading which recordings exist (#2790)", () => {
+    const later = readFileSync(new URL("../../../supabase/migrations/20270729500000_period_lock_before_recordings.sql", import.meta.url), "utf8");
+    for (const name of ["public.record_value_checked", "public.record_feed_set"]) {
+      const from = later.indexOf(`function ${name}(`);
+      const text = later.slice(from, later.indexOf("end $$;", from));
+      expect(text.indexOf("pg_advisory_xact_lock"), name).toBeGreaterThan(-1);
+      expect(text.indexOf("pg_advisory_xact_lock"), name).toBeLessThan(text.indexOf("from value_recordings"));
+    }
+  });
+
   const sql = readFileSync(new URL("../../../supabase/migrations/20270717000000_raw_records_take_back.sql", import.meta.url), "utf8");
   const body = (name: string) => { const from = sql.indexOf(`function ${name}(`); return sql.slice(from, sql.indexOf("$$;", sql.indexOf("$$", from) + 2)); };
   it("takes the period's lock first and the Raw Records last, in every writer of this ticket", () => {
