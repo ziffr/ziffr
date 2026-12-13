@@ -49,8 +49,8 @@ export function DeleteWithWorkspaces({ userId, who, email, facts, leave, stays }
       <div className="space-y-2">
         <label className="block"><span className="mb-1 block font-medium">Type {who}&rsquo;s email address to confirm</span>
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" inputMode="email" className="min-h-11 text-base" /></label>
-        <label className="block"><span className="mb-1 block font-medium">Why (kept in the Installation audit log, which only Installation Admins read; needed to delete the Workspaces)</span>
-          <Input value={reason} maxLength={80} onChange={(e) => setReason(e.target.value)} autoComplete="off" className="min-h-11 text-base" /></label>
+        <label className="block"><span className="mb-1 block font-medium">Why (kept with the request while it runs; needed to delete the Workspaces)</span>
+          <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} autoComplete="off" className="min-h-11 text-base" /></label>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="min-h-11" disabled={pending || !typed.trim()} onClick={() => go("account_only")}>Delete account only</Button>

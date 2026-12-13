@@ -17,8 +17,8 @@ import { actingAdmin, recordInstallationEvent, recordInstallationEventStrict, se
 import { mailOn, type MailTransport } from "./mail";
 import { splitOwned, tellOthers, whyWorkspacesStay, workspaceFacts, type DeletionMode } from "./account-and-workspaces-deletion";
 
-/** The longest reason an Installation Admin may record: the audit line holds 120 letters, the person's id takes 37. */
-export const DELETION_REASON_MAX = 80;
+/** The longest reason an Installation Admin may record. */
+export const DELETION_REASON_MAX = 300;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FAILED = "That did not work. Try again.";
@@ -51,7 +51,7 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   // The reason of "Delete account and its Workspaces" is recorded with the request (words only, never read by the job).
   const reason = typeof options.reason === "string" ? options.reason.trim() : "";
   if (mode === "account_and_workspaces") {
-    if (reason.length < 3 || reason.length > DELETION_REASON_MAX) throw new Refused(`Say why, in 3 to ${DELETION_REASON_MAX} letters. It is kept in the Installation's audit log, which only Installation Admins can read.`);
+    if (reason.length < 3 || reason.length > DELETION_REASON_MAX) throw new Refused(`Say why, in 3 to ${DELETION_REASON_MAX} letters. It is kept with the request while it runs.`);
     if (options.workspacesChecked !== true) throw new Refused("Tick the box to confirm that these Workspaces are deleted too.");
   }
   const plan = await planFor(personId);
@@ -102,8 +102,9 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
     // The mode and counts only: never a Workspace name, a reason text or content.
     if (mode === "account_and_workspaces") {
       await recordInstallationEventStrict(actor.personId, "user.deletion_requested_with_workspaces", `${personId}:${split.sole.length}:${split.coOwned.length}`);
-      // The admin's own words, in the Installation's audit only (read by Installation Admins; a person's own data download lists its kinds, never its subject).
-      await recordInstallationEventStrict(actor.personId, "user.deletion_reason", `${personId}:${reason}`);
+      // Only the reason's length and a short hash, never its words: the audit is permanent and outlives the person's erasure.
+      // The words stay on the request itself (account_deletions.reason), which is cleared when it ends.
+      await recordInstallationEventStrict(actor.personId, "user.deletion_reason", `${personId}:${reason.length}:${createHash("sha256").update(reason).digest("hex").slice(0, 12)}`);
     }
   } catch {
     await takeBack();

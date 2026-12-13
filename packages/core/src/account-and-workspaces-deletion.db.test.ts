@@ -200,12 +200,15 @@ describe("fix round 1", () => {
     expect((await db().rpc("delete_workspace_now_if_sole", { p_workspace: w2.id, p_person: me2 })).data).toBe(false);
     expect(await exists(w2.id)).toBe(true); void other;
   });
-  it("keeps the admin's reason in the audit, and ends a request that runs into trouble by telling the others", async () => {
+  it("keeps the admin's reason with the request and only its length and hash in the audit, and ends a request that runs into trouble by telling the others", async () => {
     const a = await admin(); const w = await ws("Reason"); const me = await w.person("owner"); const u = await signsIn(me);
     await requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "  Left the company  " });
-    const { data } = await db().from("installation_audit_events").select("subject").eq("kind", "user.deletion_reason").eq("subject", `${me}:Left the company`);
+    const { data } = await db().from("installation_audit_events").select("subject").eq("kind", "user.deletion_reason").like("subject", `${me}:%`);
     expect(data).toHaveLength(1);
-    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "x".repeat(81) })).rejects.toThrow(/3 to 80/);
+    expect(data![0].subject).toMatch(new RegExp(`^${me}:16:[0-9a-f]{12}$`));
+    expect(JSON.stringify(data)).not.toMatch(/Left the company/);
+    expect((await rowOf(me))?.reason).toBe("Left the company");
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "x".repeat(301) })).rejects.toThrow(/3 to 300/);
   });
 });
 
