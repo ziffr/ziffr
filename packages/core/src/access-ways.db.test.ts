@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { accessWays } from "./access-ways";
-import { visibleMetricIds } from "./access";
+import { audience, visibleDecks, visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { share } from "./sharing";
 import { inviteAndShare } from "./invitations";
@@ -115,6 +115,27 @@ describe("accessWays: every way a person has access to a Metric", () => {
     await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: last, user_id: ben, role: "viewer" });
     const seen = await accessWays(w.actor(sara), "metric", m.id);
     expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", id: last, name: "Last board" }]);
+  });
+
+  it("lists the people on a dashboard and a deck past the first thousand of each (audience)", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    await db().from("dashboards").insert(Array.from({ length: 1000 }, (_, i) => ({ name: `Filler ${i}`, owner_id: sara, workspace_id: w.id })));
+    const last = await dashboardShowing(w, sara, m.id, "Last board");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: last, user_id: ben, role: "viewer" });
+    const seen = await audience(w.id, "metric", m.id, sara);
+    expect(seen?.people.find((p) => p.person === ben)?.how).toContain("on the dashboard Last board");
+  });
+
+  it("pages decks by id and sorts newest first, past the first thousand", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const rows = Array.from({ length: 1001 }, (_, i) => ({ name: `Deck ${i}`, owner_id: sara, workspace_id: w.id, updated_at: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString() }));
+    await db().from("decks").insert(rows);
+    const seen = await visibleDecks(w.id, sara, undefined, true);
+    expect(seen).toHaveLength(1001);
+    expect(new Set(seen.map((d) => d.id)).size).toBe(1001);
+    expect(seen.map((d) => d.updated_at)).toEqual([...seen.map((d) => d.updated_at)].sort().reverse());
+    expect(seen[0].name).toBe("Deck 1000");
   });
 
   it("shows a Guest only their own line, and nobody else's name", async () => {
