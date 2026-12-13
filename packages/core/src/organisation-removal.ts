@@ -182,6 +182,12 @@ export async function approveRemovalRequest(actor: Actor, id: number, successorI
     if (request) await db().from("organisation_request_workspaces").update({ state: "waiting", decided_by: null, decided_at: null }).eq("id", id);
     throw new Refused("That request was already answered, or is not a removal for this Workspace.");
   }
+  // A request by someone who has since stopped being an Organisation Admin is not carried out; the Owners can only say Not now.
+  const { data: stillAdmin } = await db().from("organisation_admins").select("person_id").eq("organisation_id", org.id).eq("person_id", request.requested_by).maybeSingle();
+  if (!stillAdmin) {
+    await db().from("organisation_request_workspaces").update({ state: "waiting", decided_by: null, decided_at: null }).eq("id", id);
+    throw new Refused("The person who asked is no longer an Organisation Admin, so this cannot be carried out. You can say Not now.");
+  }
   const person = request.subject_person_id;
   const total = (await countsOf(actor.workspaceId, person).catch(() => ({ total: 0 }))).total;
   try {

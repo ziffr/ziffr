@@ -103,4 +103,14 @@ describe("requestRemoval (waiting)", () => {
     await expect(requestRemoval({ personId: other.owner, organisationId: s.organisation }, { personId: s.anna, workspaces: "all", removeNow: false })).rejects.toThrow();
     expect(await s.roleOf(s.anna)).toBe("member");
   });
+
+  it("does not carry out a request whose Admin has since stepped down, but Not now still works", async () => {
+    const s = await setup();
+    await requestRemoval(s.who, { personId: s.anna, workspaces: [s.w.id], removeNow: false });
+    const id = await waitingId(s.w.id);
+    await db().from("organisation_admins").delete().eq("organisation_id", s.organisation).eq("person_id", s.admin);
+    await expect(approveRemovalRequest(s.ownerActor, id, s.second)).rejects.toThrow(/no longer an Organisation Admin/);
+    expect(await s.roleOf(s.anna)).toBe("member");
+    await declineOrganisationRequest(s.ownerActor, id);
+  });
 });
