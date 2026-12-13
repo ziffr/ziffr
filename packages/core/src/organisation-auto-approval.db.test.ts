@@ -22,6 +22,15 @@ vi.mock("./audit-log", async (importOriginal) => {
       if (auditHook.failNext) { auditHook.failNext = false; return false; }
       return real.recordAudit(...args);
     },
+    // The switch prepares its lines here and a database function writes them: failing the preparation fails the whole change.
+    sealedAuditRowIn: async (...args: Parameters<typeof real.sealedAuditRowIn>) => {
+      if (auditHook.failNext) { auditHook.failNext = false; throw new Error("no line"); }
+      return real.sealedAuditRowIn(...args);
+    },
+    sealedAuditRow: async (...args: Parameters<typeof real.sealedAuditRow>) => {
+      if (auditHook.failNext) { auditHook.failNext = false; throw new Error("no line"); }
+      return real.sealedAuditRow(...args);
+    },
   };
 });
 
@@ -258,11 +267,22 @@ describe("add people without asking", () => {
     const third = await s.w.person("owner");
     await setAddWithoutAsking(s.ownerActor, true);
     await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
-    await Promise.allSettled([setAddWithoutAsking(s.w.actor(other, "owner"), true), setAddWithoutAsking(s.w.actor(third, "owner"), true)]);
+    await Promise.all([setAddWithoutAsking(s.w.actor(other, "owner"), true), setAddWithoutAsking(s.w.actor(third, "owner"), true)]);
     const kinds = (await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id")).data?.map((r) => r.kind) ?? [];
-    expect(kinds.slice(0, 2)).toEqual(["org_add.on", "org_add.off"]);
-    expect(kinds.at(-1)).toBe("org_add.on");
+    expect(kinds).toEqual(["org_add.on", "org_add.off", "org_add.on"]);
+    const orgLines = (await db().from("organisation_log").select("kind").eq("workspace_id", s.w.id).order("id")).data?.map((r) => r.kind) ?? [];
+    expect(orgLines.filter((k) => k === "Adding without asking on")).toHaveLength(2);
     expect((await db().from("workspaces").select("org_auto_add, org_auto_add_audit_due").eq("id", s.w.id).single()).data).toMatchObject({ org_auto_add: true, org_auto_add_audit_due: false });
+  });
+
+  it("a lost race gives an error and writes nothing: a person who stopped being an Owner meanwhile cannot switch it on", async () => {
+    const s = await setup();
+    const other = await s.w.person("owner");
+    const stale = s.w.actor(other, "owner");
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", s.w.id).eq("user_id", other).throwOnError();
+    await expect(setAddWithoutAsking(stale, true)).rejects.toBeInstanceOf(Forbidden);
+    expect((await db().from("workspaces").select("org_auto_add").eq("id", s.w.id).single()).data?.org_auto_add).toBe(false);
+    expect((await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"])).data).toEqual([]);
   });
 
   it("a switch with no Owner behind it adds nobody: there is no override", async () => {
