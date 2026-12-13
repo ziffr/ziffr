@@ -5,6 +5,7 @@
 // in the core, the same code the Recipes use, so the minimums, ranges, strength words and footers are the same. The answer is handed to
 // the page (`onResult`), which shows it under the canvas; it is not drawn here. Everything is asked of the core through server actions:
 // the list names only Metrics this person sees.
+import { STANCE_HREF } from "@/components/judgement-row";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { EntryView, PickerList } from "@ziffr/core/analysis-picker";
@@ -63,7 +64,7 @@ export function MethodPicker({ ids, explains = null, writes = false, openEntry =
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">Pick the question you want answered. What fits the Metrics on the canvas comes first; a question that does not fit stays here, greyed, with the reason.</p>
       {/* The stance statement (spec 0109): one link at the top, not repeated on every result. */}
-      <p className="text-xs"><a href="/guide/13-analyze#how-ziffr-judges-your-numbers" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">How Ziffr judges your numbers</a></p>
+      <p className="text-xs"><a href={STANCE_HREF} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">How Ziffr judges your numbers</a></p>
       {failed && <p role="alert" className="text-xs text-destructive">The list could not be loaded. Try again in a moment.</p>}
       {list?.notice && <p role="note" className="text-xs text-muted-foreground">{list.notice}</p>}
       {!list && !failed && <p className="text-xs text-muted-foreground">Loading the list…</p>}

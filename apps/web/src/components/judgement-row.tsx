@@ -17,6 +17,9 @@ export function JudgementRow({ words: w }: { words: JudgementWords }) {
   );
 }
 
+/** The guide's section on Ziffr's careful stance, in the app's own guide. */
+export const STANCE_HREF = "/guide/analyze#how-ziffr-judges-your-numbers";
+
 /** The text button that opens the sheet: at least 44 px tall, never a hover tip. */
 export function HowSureButton({ words: w }: { words: JudgementWords }) {
   return (
@@ -29,6 +32,7 @@ export function HowSureButton({ words: w }: { words: JudgementWords }) {
         <div className="space-y-3 px-4 pb-4 text-base">
           <p className="font-medium">{w.plain}</p>
           {w.sheet.lines.map((l) => <p key={l}>{l}</p>)}
+          <p><a href={STANCE_HREF} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4">{w.sheet.stance}</a></p>
         </div>
       </SheetContent>
     </Sheet>

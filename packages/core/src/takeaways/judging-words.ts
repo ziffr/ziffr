@@ -52,7 +52,7 @@ export type JudgementWords = {
   plain: string;
   sureness: Sureness;
   /** The short parts of the "How sure are we?" sheet, in order. */
-  sheet: { title: string; lines: string[] };
+  sheet: { title: string; lines: string[]; /** The words of the link to the guide's stance, "How Ziffr judges your numbers". */ stance: string };
 };
 
 /** The words of a Takeaway's state and sureness, or null where it makes no claim (a refusal). A forecast and a what-if have the sureness only. Link results carry a strength word and read "they move together". */
@@ -65,7 +65,7 @@ export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strengt
     const dots = surenessDots(t.sureness);
     return {
       state: null, sure, dots, aria: say(`sure-aria-${t.sureness}`, {}, ctx), plain: say("state-row-sure-only", { dots, sure }, ctx), sureness: t.sureness,
-      sheet: { title: say("how-sure-title", {}, ctx), lines: [say(t.range ? "how-sure-forecast" : "how-sure-what-if", {}, ctx), say(`how-sure-step-${t.sureness}`, {}, ctx), say("how-sure-careful", {}, ctx)] },
+      sheet: { title: say("how-sure-title", {}, ctx), lines: [say(t.range ? "how-sure-forecast" : "how-sure-what-if", {}, ctx), say(`how-sure-step-${t.sureness}`, {}, ctx), say("how-sure-careful", {}, ctx)], stance: say("how-sure-stance", {}, ctx) },
     };
   }
   const j: Judgement = { state: t.state, sureness: t.sureness };
@@ -78,6 +78,6 @@ export function judgementWords(t: Pick<Takeaway, "state" | "sureness" | "strengt
     aria: say(`sure-aria-${t.sureness}`, {}, ctx),
     plain,
     sureness: t.sureness,
-    sheet: { title: say("how-sure-title", {}, ctx), lines: [say(`how-sure-${t.state}`, {}, ctx), say(`how-sure-step-${t.sureness}`, {}, ctx), say("how-sure-careful", {}, ctx)] },
+    sheet: { title: say("how-sure-title", {}, ctx), lines: [say(`how-sure-${t.state}`, {}, ctx), say(`how-sure-step-${t.sureness}`, {}, ctx), say("how-sure-coin", {}, ctx), say("how-sure-careful", {}, ctx)], stance: say("how-sure-stance", {}, ctx) },
   };
 }

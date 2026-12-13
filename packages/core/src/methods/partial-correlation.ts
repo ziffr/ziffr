@@ -151,7 +151,7 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   const key = strength === "cant-tell" ? "partial-cant-tell" : r < 0 ? "partial-opposite" : "partial-together";
   const listed = listOf(names.held, ctx);
   const allowance = allowed ? { allowed: { a: names.a, b: names.b, eff: nEff, span, season: lost > 0 } } : {};
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn(lost > 0 ? "basis-held-adjusted" : "basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, judged: linkJudgement({ strength, r, n: nEff - held, bar: CHANCE_BY_TRIES[0], caution: capped }), ...allowance });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn(lost > 0 ? "basis-held-adjusted" : "basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, link: { r, effective: nEff - held, bar: CHANCE_BY_TRIES[0], span }, judged: linkJudgement({ strength, r, n: nEff - held, bar: CHANCE_BY_TRIES[0], caution: capped }), ...allowance });
   return {
     ...answer,
     numbers: [
