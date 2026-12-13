@@ -56,11 +56,11 @@ export async function tagListsToFix(dashboardId: number): Promise<number> {
 }
 
 /** "Fix the list": replaces each Tag widget by the Metrics the owner sees now (spec 0038). */
-export async function fixListsForLink(dashboardId: number, confirmReveal?: boolean): Promise<number | { reveal: RevealAsk } | ActionError> {
+export async function fixListsForLink(dashboardId: number, confirmReveal?: boolean, expectedCount?: number): Promise<number | { reveal: RevealAsk } | ActionError> {
   return attempt(async () => {
     const actor = await currentActor();
     try {
-      const n = await fixTagLists(actor, Number(dashboardId), { confirmReveal: confirmReveal === true });
+      const n = await fixTagLists(actor, Number(dashboardId), { confirmReveal: confirmReveal === true, ...(confirmReveal === true && Number.isSafeInteger(expectedCount) ? { expectedCount } : {}) });
       revalidatePath("/", "layout");
       return n;
     } catch (e) {

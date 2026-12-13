@@ -42,12 +42,14 @@ export async function newViewers(actor: Pick<Actor, "workspaceId" | "personId">,
   return { ownerId: obj.owner_id, people: [...audience].filter((p) => { const sees = sight(p).metrics; return shown.some((id) => !sees.has(id)); }) };
 }
 
-/** The one gate: refuses unless `confirmReveal` is true when someone would newly see one of the Metrics through the target. With nobody
+/** The one gate: refuses unless `confirmReveal` is true (and, when `expectedCount` is given, no more people than that would now see it) when someone would newly see one of the Metrics through the target. With nobody
  * newly seeing, nothing extra is asked. Does not widen who may put a Metric there: the caller has checked the edit right and that the actor sees it. */
-export async function assertRevealConfirmed(actor: Pick<Actor, "workspaceId" | "personId">, target: RevealTarget, metricIds: readonly number[], confirmReveal: boolean | undefined): Promise<void> {
-  if (confirmReveal === true) return;
+export async function assertRevealConfirmed(actor: Pick<Actor, "workspaceId" | "personId">, target: RevealTarget, metricIds: readonly number[], confirmReveal: boolean | undefined, expectedCount?: number): Promise<void> {
+  // A plain `confirmReveal: true` (API, MCP) stands for whatever there is. The web passes the count its person was shown:
+  // when more people would see it now, that yes is stale and the question is asked again with the new count.
+  if (confirmReveal === true && expectedCount === undefined) return;
   const { ownerId, people } = await newViewers(actor, target, metricIds);
-  if (people.length) throw new RevealNeedsConfirm(people, ownerId, new Set(metricIds).size);
+  if (confirmReveal === true ? people.length > (expectedCount as number) : people.length) throw new RevealNeedsConfirm(people, ownerId, new Set(metricIds).size);
 }
 
 /** What the person is told before they confirm. Names only of people the editor may see in the Workspace (peopleFor): a Guest editor gets a count alone. */
