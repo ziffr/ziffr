@@ -41,6 +41,8 @@ import { AccountDeletionBar } from "@/components/account-deletion-bar";
 import { WorkspaceDeletionBar } from "@/components/workspace-deletion-bar";
 import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
 import { myAccountDeletion } from "@ziffr/core/account-deletion";
+import { closingWorkspacesOf } from "@ziffr/core/account-and-workspaces-deletion";
+import { ClosingWorkspacesBar } from "@/components/closing-workspaces-bar";
 import { organisationNamesOfWorkspaces } from "@ziffr/core/new-workspace-placement";
 import { orderForSwitcher } from "@ziffr/core/switcher-organisation-labels";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
@@ -191,7 +193,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
   const demoChanges = demo && demoChangesInEffect(settings);
-  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, deletion, workspaceGoing] = await Promise.all([
+  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, deletion, workspaceGoing, closing] = await Promise.all([
     trial && !trial.ended ? trialUsage(actor) : null,
     // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
     // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
@@ -208,6 +210,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demo ? null : myAccountDeletion(actor).catch(() => null),
     // A waiting deletion of this Workspace (spec 0084), for Owners and Admins only: its day and Cancel on every page.
     demo ? null : workspaceDeletionNotice(actor).catch(() => null),
+    // Workspaces going with their only Owner's account (#2946): the day and the download, for everyone in them.
+    demo || actor.key ? null : closingWorkspacesOf(actor.personId).catch(() => null),
   ]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
@@ -244,6 +248,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
       {overLimit && <OverLimitBar words={overLimit} />}
       {workspaceGoing && <WorkspaceDeletionBar canCancel={actor.role === "owner"} day={new Date(workspaceGoing.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
+      {closing?.some((w) => w.workspaceId === workspaceId) && <ClosingWorkspacesBar workspaces={closing.filter((w) => w.workspaceId === workspaceId)} />}
       {deletion && <AccountDeletionBar now={deletion.path === "now"} day={new Date(deletion.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       {/* After signing in, once, on a phone (spec 0055): the demo is no sign-in, and an ended trial has nothing to come back
           to. It waits while the Setup line or the First Steps line asks for something. */}

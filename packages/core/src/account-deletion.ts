@@ -14,6 +14,9 @@ import { erasePerson } from "./erase-person";
 import { removeMember } from "./handover";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { ServerFault } from "./server-fault";
+import { splitOwned, storedPlan, tellOthers } from "./account-and-workspaces-deletion";
+import { whyWorkspaceStays } from "./workspace-deletion-request";
+import { deleteWorkspaceWith } from "./unused-workspaces";
 import { keepAddressForLastEmail, mailDeletionConfirmed, mailDeletionRefused, noticeErased, sendDeletionReminders, sendLastEmails } from "./account-deletion-mail";
 
 /** Days a deletion waits when a Workspace is shared; the account works and can be kept meanwhile. */
@@ -204,10 +207,12 @@ export async function keepMyAccount(actor: Actor): Promise<void> {
     if (error) throw new ServerFault(FAILED);
     return !!data?.length;
   };
-  if (await attempt()) return;
+  // The Workspaces that were closing for this request, read before it is cleared, so their people can be told it was kept.
+  const closing = await storedPlan(personId).catch(() => []);
+  if (await attempt()) { if (closing.length) await tellOthers(personId, closing, { cancelled: true }); return; }
   // A run may have ended between the update and the read below, so ask once more before refusing.
   const { data: row, error: e2 } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
-  if (!e2 && row?.confirmed_at && (await attempt())) return;
+  if (!e2 && row?.confirmed_at && (await attempt())) { if (closing.length) await tellOthers(personId, closing, { cancelled: true }); return; }
   if (e2) throw new ServerFault(FAILED);
   if (row?.confirmed_at) throw new Refused("Your account is already being deleted and cannot be kept.");
 }
@@ -258,7 +263,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
   const now = Date.now();
   const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();
   const { data: claimed, error: e1 } = await db().from("account_deletions").update({ run_started_at: new Date(now).toISOString() })
-    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id, confirmed_at, path, requested_by_admin");
+    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id, confirmed_at, path, requested_by_admin, mode, plan_workspace_ids");
   if (e1) throw new ServerFault(FAILED);
   if (!claimed?.length) return "busy";
   const lease: RunLease = { mine: new Date(now).toISOString(), confirmedAt: claimed[0].confirmed_at as string };
@@ -279,8 +284,14 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
   };
   try {
     const plan = await planFor(personId);
-    if (plan.owned.length) return await stop("owns_workspace", true);
-    if (plan.blocked) return await stop("only_admin", true);
+    // "Delete account and its Workspaces" (#2946): the Workspaces only this person owns, and only those in the plan stored
+    // with the request, go with the account. One that has another Owner now is only left; a sole-owned one that is not in
+    // the plan (they became its Owner since) stops the run, as ever.
+    const withWorkspaces = claimed[0].mode === "account_and_workspaces";
+    const planned = new Set((claimed[0].plan_workspace_ids as string[] | null) ?? []);
+    const split = withWorkspaces ? await splitOwned(personId) : { sole: [], coOwned: [] };
+    if (plan.owned.length && !(withWorkspaces && split.sole.every((w) => planned.has(w.workspaceId)))) return await stop("owns_workspace", true);
+    if (plan.blocked && !(withWorkspaces && plan.owned.length && plan.blocked.startsWith("You own a Workspace"))) return await stop("only_admin", true);
     // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.
     if (claimed[0].requested_by_admin && (await isInstallationAdmin({ personId }))) return await stop("only_admin", true);
     // Decided again at run time (spec 0071): confirmed as "now", but a shared Workspace came since, so the wait applies. The
@@ -298,12 +309,31 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // nothing has happened yet (the removal below still refuses an Owner inside the database's own row lock).
     const { data: nowOwned, error: eo } = await db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner").limit(1);
     if (eo) throw new ServerFault(FAILED);
-    if (nowOwned?.length) return await stop("owns_workspace", true);
+    if (nowOwned?.length && !withWorkspaces) return await stop("owns_workspace", true);
     const { data: who } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
     if (who?.auth_user_id) {
       const { error: out } = await db().rpc("sign_out_everywhere", { p_user: who.auth_user_id as string });
       if (out) throw new ServerFault(FAILED);
       done.signedOut = true;
+    }
+    if (withWorkspaces) {
+      let deleted = 0;
+      for (const w of split.sole) {
+        if (!(await stillConfirmed(personId, lease))) return "none";
+        // A paid plan that came since is never touched: the request ends and the person is told.
+        if (await whyWorkspaceStays(w.workspaceId)) return await stop("owns_workspace", true);
+        const gone = await deleteWorkspaceWith(w.workspaceId, () => db().rpc("delete_workspace_now", { p_workspace: w.workspaceId, p_person: personId }), true);
+        if (gone) deleted++;
+      }
+      // A Workspace with another Owner (a new one came, or it was never sole) is only left, handed to that Owner.
+      for (const w of split.coOwned) {
+        if (!(await stillConfirmed(personId, lease))) return "none";
+        const successor = await takingOver(w.workspaceId, personId);
+        if (!successor) throw new ServerFault(FAILED);
+        await removeMember({ personId: successor, workspaceId: w.workspaceId, role: "owner" }, personId, successor);
+        done.removedFrom++;
+      }
+      await auditIds(`account_deletion.workspaces_deleted_${deleted}`, personId); // the count only, never a name
     }
     for (const w of plan.leaving) {
       // Kept meanwhile (the lease had lapsed): stop and leave things as they are; the request no longer exists.

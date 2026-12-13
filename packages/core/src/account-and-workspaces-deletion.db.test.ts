@@ -1,0 +1,158 @@
+// "Delete account and its Workspaces" (issue #2946; GLOSSARY: Deleted person), against the real database: the plan (only
+// Workspaces the person alone owns), the refusals, the notices to everyone, the closing, the run on the day, and the download
+// of what a person owns.
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { runAccountDeletion, keepMyAccount } from "./account-deletion";
+import { closingWorkspacesOf, splitOwned, workspaceFacts } from "./account-and-workspaces-deletion";
+import { db } from "./db";
+import { accountDeletionFacts, requestUserAccountDeletion } from "./installation-account-deletion-request";
+import { downloadOwnedInWorkspace } from "./owned-data-download";
+import { installationAdmin, workspace } from "./test/db-fixtures";
+
+const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
+const saved: Record<string, string | undefined> = {};
+beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
+afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+async function ws(name = "Closing") { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
+async function admin() { const a = await installationAdmin(); cleanups.push(a.cleanup); return a.actor; }
+async function signsIn(personId: string) {
+  const email = `zora-${randomUUID().slice(0, 8)}@example.test`;
+  const { data, error } = await db().auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  cleanups.push(async () => { await db().auth.admin.deleteUser(data.user.id); });
+  await db().from("profiles").update({ auth_user_id: data.user.id, email }).eq("id", personId).throwOnError();
+  return { email, userId: data.user.id };
+}
+const sent: { to: string; subject: string; text: string }[] = [];
+const transport = async (m: { to: string; subject: string; text: string }): Promise<{ messageId: string }> => { sent.push({ to: m.to, subject: m.subject, text: m.text }); return { messageId: "t" }; };
+const BOTH = { mode: "account_and_workspaces", reason: "Left the company", workspacesChecked: true };
+const rowOf = async (personId: string) => (await db().from("account_deletions").select("*").eq("person_id", personId).maybeSingle()).data;
+const exists = async (id: string) => !!(await db().from("workspaces").select("id").eq("id", id).maybeSingle()).data;
+const makeDue = (personId: string) => db().from("account_deletions").update({ run_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", personId).throwOnError();
+
+describe("the plan", () => {
+  it("deletes only Workspaces the person alone owns; a Workspace with another Owner is only left", async () => {
+    const mine = await ws("Mine"); const shared = await ws("Shared");
+    const me = await mine.person("owner"); await shared.person("owner");
+    await db().from("memberships").insert({ workspace_id: shared.id, user_id: me, role: "owner" }).throwOnError();
+    await mine.person("member");
+    const split = await splitOwned(me);
+    expect(split.sole.map((w) => w.workspaceId)).toEqual([mine.id]);
+    expect(split.coOwned.map((w) => w.workspaceId)).toEqual([shared.id]);
+    const [facts] = await workspaceFacts(split.sole);
+    expect(facts.people).toEqual({ owner: 1, admin: 0, member: 1, guest: 0 });
+    expect(JSON.stringify(facts)).not.toMatch(/Field visits/);
+  });
+});
+
+describe("the request", () => {
+  it("needs a reason and the ticked box, tells everyone else at once, and marks the Workspace closing", async () => {
+    const a = await admin(); const w = await ws(); const me = await w.person("owner"); const u = await signsIn(me);
+    const member = await w.person("member", { email: `m-${randomUUID().slice(0, 6)}@example.test` });
+    const guest = await w.person("guest", { email: `g-${randomUUID().slice(0, 6)}@example.test` });
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, { mode: "account_and_workspaces", reason: "", workspacesChecked: true })).rejects.toThrow(/why/i);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, workspacesChecked: false })).rejects.toThrow(/Tick the box/);
+    expect(await rowOf(me)).toBeNull();
+    // The default mode still refuses a person who owns a Workspace.
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never)).rejects.toThrow(/owns/);
+    sent.length = 0;
+    const r = await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    expect(r).toMatchObject({ mode: "account_and_workspaces", workspaces: 1 });
+    const row = await rowOf(me);
+    expect(row).toMatchObject({ mode: "account_and_workspaces", plan_workspace_ids: [w.id], reason: "Left the company" });
+    for (const p of [member, guest]) {
+      const address = (await db().from("profiles").select("email").eq("id", p).single()).data!.email as string;
+      const mail = sent.find((m) => m.to === address);
+      expect(mail?.text).toMatch(/will be deleted on/);
+      expect(mail?.text).toMatch(/download what you own/);
+      expect(mail?.text).not.toMatch(/Left the company/);
+    }
+    expect((await closingWorkspacesOf(member)).map((c) => c.workspaceId)).toEqual([w.id]);
+    // The closing Workspace takes no new content; keeping the account ends that.
+    const metric = db().from("metrics").insert({ slug: `m-${randomUUID().slice(0, 6)}`, name: "X", owner_id: me, workspace_id: w.id, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["web_form"] });
+    expect((await metric).error?.message).toMatch(/closing/);
+    sent.length = 0;
+    await keepMyAccount({ personId: me, workspaceId: w.id, role: "owner" } as never);
+    expect(sent.find((m) => m.text.includes("will not be deleted after all"))).toBeDefined();
+    expect(await closingWorkspacesOf(member)).toEqual([]);
+  });
+
+  it("is refused while a Workspace has a paid plan, and touches no billing", async () => {
+    const a = await admin(); const w = await ws(); const me = await w.person("owner"); const u = await signsIn(me);
+    await db().from("workspace_limits").upsert({ workspace_id: w.id, set_by: "cloud" }).throwOnError();
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH)).rejects.toThrow(/paid plan/);
+    expect(await rowOf(me)).toBeNull();
+    expect((await db().from("workspace_limits").select("set_by").eq("workspace_id", w.id).single()).data?.set_by).toBe("cloud");
+  });
+
+  it("shows the Installation Admin counts only", async () => {
+    const a = await admin(); const w = await ws(); const me = await w.person("owner"); const u = await signsIn(me);
+    await w.metric(me, { name: "Secret revenue" });
+    const facts = await accountDeletionFacts(a, u.userId);
+    expect(facts.delete[0]).toMatchObject({ name: "Closing", metrics: 1 });
+    expect(JSON.stringify(facts)).not.toMatch(/Secret revenue/);
+  });
+});
+
+describe("on the day", () => {
+  it("deletes the Workspaces in the plan, leaves a co-owned one, and narrows when a new Owner appeared", async () => {
+    const a = await admin(); const only = await ws("Only"); const later = await ws("Later co-owned");
+    const me = await only.person("owner"); const u = await signsIn(me);
+    await db().from("memberships").insert({ workspace_id: later.id, user_id: me, role: "owner" }).throwOnError();
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    expect((await rowOf(me))?.plan_workspace_ids).toEqual([only.id, later.id].sort());
+    // Before the day, another Owner joins "Later co-owned": it is left, not deleted.
+    const other = await later.person("owner");
+    await makeDue(me);
+    expect(await runAccountDeletion(me)).toBe("erased");
+    expect(await exists(only.id)).toBe(false);
+    expect(await exists(later.id)).toBe(true);
+    expect((await db().from("memberships").select("user_id").eq("workspace_id", later.id).eq("user_id", other)).data).toHaveLength(1);
+  });
+
+  it("stops when the person became the only Owner of a Workspace that was not in the plan", async () => {
+    const a = await admin(); const only = await ws("Planned"); const extra = await ws("Added later");
+    const me = await only.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    await db().from("memberships").insert({ workspace_id: extra.id, user_id: me, role: "owner" }).throwOnError();
+    await makeDue(me);
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect(await exists(only.id)).toBe(true);
+    expect(await exists(extra.id)).toBe(true);
+  });
+});
+
+describe("download what you own", () => {
+  const recently = { sessionStartedAt: new Date() };
+  async function closing() {
+    const a = await admin(); const w = await ws(); const me = await w.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    return { w, me };
+  }
+  it("gives a Member their own Metrics with the history, and nothing of another's", async () => {
+    const { w, me } = await closing();
+    const mem = await w.person("member"); await signsIn(mem);
+    const mine = await w.metric(mem, { name: "My visits" }); const theirs = await w.metric(me, { name: "Boss revenue" });
+    await db().from("observations").insert([{ metric_id: mine.id, workspace_id: w.id, period_start: "2026-01-01", value: 5, submitter_id: mem, source: "web_form" }, { metric_id: theirs.id, workspace_id: w.id, period_start: "2026-01-01", value: 9, submitter_id: me, source: "web_form" }]).throwOnError();
+    const json = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently);
+    expect(json.body).toMatch(/My visits/); expect(json.body).not.toMatch(/Boss revenue/);
+    const csv = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: mine.id }, recently);
+    expect(csv.body).toMatch(/"2026-01-01","5"/);
+    await expect(downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: theirs.id }, recently)).rejects.toThrow();
+  });
+  it("gives a Guest only their own values, refuses a stranger and an old sign-in, and limits to three an hour", async () => {
+    const { w, me } = await closing();
+    const g = await w.person("guest"); await signsIn(g); const stranger = await (await ws("Elsewhere")).person("member"); await signsIn(stranger);
+    const m = await w.metric(me, { name: "Boss revenue" });
+    await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 3, submitter_id: g, source: "web_form" }, { metric_id: m.id, workspace_id: w.id, period_start: "2026-02-01", value: 4, submitter_id: me, source: "web_form" }]).throwOnError();
+    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).body);
+    expect(file.metrics).toEqual([]); expect(file.yourValues).toHaveLength(1);
+    await expect(downloadOwnedInWorkspace({ personId: stranger }, { workspaceId: w.id }, recently)).rejects.toThrow();
+    await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, { sessionStartedAt: new Date(Date.now() - 3_600_000) })).rejects.toThrow(/Sign in again/);
+    await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
+    await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).rejects.toThrow(/times in the last hour/);
+  });
+});
