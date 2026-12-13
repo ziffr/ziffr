@@ -340,6 +340,8 @@ async function theMail(person: Actor, row: Row, read: ReadDeck, made: { filename
       to: row.recipient_email,
       subject: `A deck from ${named(who.name)}`,
       text, ...parts,
+      // The sender line names the person, not the Workspace: the reader outside Ziffr knows them ("<name> via Ziffr").
+      fromName: named(who.name),
       ...(who.email && isAddress(who.email) ? { replyTo: who.email } : {}),
       ...(stopUrl ? { unsubscribe: stopUrl } : {}),
       files: [{ filename: made.filename, content: made.content, contentType: POWERPOINT_TYPE }],

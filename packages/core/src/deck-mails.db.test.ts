@@ -29,8 +29,8 @@ const file: DeckMailFile = async () => ({ filename: "Quarter.pptx", content: Buf
 const address = () => `chair-${randomUUID().slice(0, 8)}@example.test`;
 
 function outbox() {
-  const sent: { to: string; subject: string; text: string; replyTo?: string; files: string[]; from?: string; sesConfigurationSet?: string }[] = [];
-  const transport: MailTransport = async (m) => { sent.push({ to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo, files: (m.files ?? []).map((f) => f.filename), from: m.from, sesConfigurationSet: m.sesConfigurationSet }); return { messageId: "stub" }; };
+  const sent: { to: string; subject: string; text: string; replyTo?: string; files: string[]; from?: string; sesConfigurationSet?: string; fromName?: string }[] = [];
+  const transport: MailTransport = async (m) => { sent.push({ to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo, files: (m.files ?? []).map((f) => f.filename), from: m.from, sesConfigurationSet: m.sesConfigurationSet, fromName: m.fromName }); return { messageId: "stub" }; };
   return { sent, transport };
 }
 
@@ -93,6 +93,8 @@ describe("a Deck Mail", () => {
     expect(mail.sent).toEqual([]);
     await sendDeckMail(s.person, m.id, {}, file, mail.transport);
     expect(mail.sent.map((x) => [x.to, x.files, x.replyTo])).toEqual([[to, ["Quarter.pptx"], s.email], [s.email, [], undefined]]);
+    // The recipient sees who it is from; the note back to the person keeps the normal sender.
+    expect(mail.sent[0].fromName).toBeTruthy();
     expect(mail.sent[0].text).toContain("Quarter");
     expect(mail.sent[1].text).toContain(to);
     expect(await listApprovedAddresses(s.person)).toEqual([]);
