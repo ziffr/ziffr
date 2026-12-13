@@ -35,7 +35,7 @@ export function AnswerButtons({ id }: { id: number }) {
 }
 
 /** The Owners' switch "Organisation Admins may add people here without asking": off by default, with the risk in plain words. */
-export function AddWithoutAskingSwitch({ on, warning }: { on: boolean; warning: string }) {
+export function AddWithoutAskingSwitch({ on, by, warning }: { on: boolean; by: string | null; warning: string }) {
   const [pending, start] = useTransition();
   const [checked, setChecked] = useState(on);
   const save = (next: boolean) => start(async () => {
@@ -54,6 +54,7 @@ export function AddWithoutAskingSwitch({ on, warning }: { on: boolean; warning: 
         <Checkbox checked={checked} disabled={pending} onCheckedChange={(v) => save(v === true)} />
         Organisation Admins may add people here without asking
       </label>
+      <p className="font-medium">{checked ? (by && on ? `On, switched on by ${by}.` : "On.") : "Off."}</p>
       <p className="text-muted-foreground">{warning}</p>
       <p className="text-muted-foreground">Only Members and Guests are added this way, never Owners or Admins. You are told each time, and you can switch it off at any time.</p>
     </Card>

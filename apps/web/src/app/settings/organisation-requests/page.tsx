@@ -24,7 +24,7 @@ export default async function OrganisationRequestsInbox() {
   const asking = actor.role === "owner" ? await addWithoutAskingState(actor) : null;
   return (
     <ListPage title="Organisation Requests" sub={`The people who look after ${organisation.name} ask you here. Nothing happens until you say yes.`} keepOnPhone>
-      {asking?.available && <AddWithoutAskingSwitch on={asking.on} warning={ADD_WITHOUT_ASKING_WARNING} />}
+      {asking?.available && <AddWithoutAskingSwitch on={asking.on} by={asking.by} warning={ADD_WITHOUT_ASKING_WARNING} />}
       {requests.length === 0 && <p className="text-sm text-muted-foreground">Nothing is waiting.</p>}
       <ul className="flex flex-col gap-3">
         {requests.map((r) => (

@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
 import { adminSetup } from "./test/organisation-admin-fixtures";
-import { addWithoutAskingState, AUTO_ADDS_PER_ADMIN_PER_HOUR, setAddWithoutAsking } from "./organisation-auto-approval";
+import { addWithoutAskingState, AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR, AUTO_ADD_PEOPLE_PER_WORKSPACE_PER_HOUR, setAddWithoutAsking } from "./organisation-auto-approval";
+import { blockPerson } from "./organisation-block";
 import { organisationLog } from "./organisation-log-screen";
-import { openOrganisationRequests, requestAddPeople } from "./organisation-requests";
+import { approveOrganisationRequest, openOrganisationRequests, requestAddPeople } from "./organisation-requests";
 import * as deliveries from "./deliveries";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -27,7 +28,7 @@ async function setup() {
 describe("add people without asking", () => {
   it("is off by default and a request waits", async () => {
     const s = await setup();
-    expect(await addWithoutAskingState(s.ownerActor)).toEqual({ available: true, on: false });
+    expect(await addWithoutAskingState(s.ownerActor)).toEqual({ available: true, on: false, by: null });
     expect(await requestAddPeople(s.who, { emails: ["a@example.org"], workspace: s.w.id, role: "member" })).toEqual({ state: "waiting" });
     expect(await s.invitedTo("a@example.org")).toEqual([]);
     expect(await openOrganisationRequests(s.ownerActor)).toHaveLength(1);
@@ -88,6 +89,41 @@ describe("add people without asking", () => {
     await s.w.setRole(s.owner, "member");
     expect(await requestAddPeople(s.who, { emails: ["x@example.org"], workspace: s.w.id, role: "member" })).toEqual({ state: "waiting" });
     expect(await s.invitedTo("x@example.org")).toEqual([]);
+    // The switch is cleared by the database and reads as off; both logs say so, once.
+    const row = (await db().from("workspaces").select("org_auto_add, org_auto_add_by").eq("id", s.w.id).single()).data;
+    expect(row).toEqual({ org_auto_add: false, org_auto_add_by: null });
+    const other = await s.w.person("owner");
+    expect(await addWithoutAskingState(s.w.actor(other, "owner"))).toEqual({ available: true, on: false, by: null });
+    expect((await organisationLog(s.who, { kind: "Adding without asking off" })).entries).toHaveLength(1);
+    expect((await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).eq("kind", "org_add.off")).data).toHaveLength(1);
+  });
+
+  it("an Owner who leaves the Workspace clears the switch", async () => {
+    const s = await setup();
+    await s.w.person("owner");
+    await setAddWithoutAsking(s.ownerActor, true);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
+    expect((await db().from("workspaces").select("org_auto_add").eq("id", s.w.id).single()).data?.org_auto_add).toBe(false);
+    expect((await organisationLog(s.who, { kind: "Adding without asking off" })).entries).toHaveLength(1);
+  });
+
+  it("a blocked Owner behind the switch: the request waits and the switch reads off", async () => {
+    const s = await setup();
+    const second = await s.w.person("owner");
+    await setAddWithoutAsking(s.w.actor(second, "owner"), true);
+    await blockPerson(s.who, second);
+    expect(await requestAddPeople(s.who, { emails: ["blk@example.org"], workspace: s.w.id, role: "member" })).toEqual({ state: "waiting" });
+    expect(await s.invitedTo("blk@example.org")).toEqual([]);
+    expect((await db().from("workspaces").select("org_auto_add, org_auto_add_by").eq("id", s.w.id).single()).data).toEqual({ org_auto_add: false, org_auto_add_by: null });
+    expect((await organisationLog(s.who, { kind: "Adding without asking off" })).entries).toHaveLength(1);
+  });
+
+  it("the settings card names who switched it on", async () => {
+    const s = await setup();
+    await setAddWithoutAsking(s.ownerActor, true);
+    const state = await addWithoutAskingState(s.ownerActor);
+    expect(state.on).toBe(true);
+    expect(typeof state.by).toBe("string");
   });
 
   it("an Admin of another Organisation cannot use it, nor flip this Workspace's switch", async () => {
@@ -103,14 +139,49 @@ describe("add people without asking", () => {
     expect((await db().from("workspaces").select("org_auto_add").eq("id", s.w.id).single()).data?.org_auto_add).toBe(true);
   });
 
-  it("the per-Admin hourly limit holds: further requests wait for an Owner", async () => {
+  it("counts people, not requests: one request of 20 addresses counts 20", async () => {
     const s = await setup();
     await setAddWithoutAsking(s.ownerActor, true);
-    for (let i = 0; i < AUTO_ADDS_PER_ADMIN_PER_HOUR; i++) {
-      expect((await requestAddPeople(s.who, { emails: [`p${i}@example.org`], workspace: s.w.id, role: "member" })).state).toBe("approved");
-    }
-    expect(await requestAddPeople(s.who, { emails: ["over@example.org"], workspace: s.w.id, role: "member" })).toEqual({ state: "waiting" });
-    expect(await s.invitedTo("over@example.org")).toEqual([]);
+    const twenty = (p: string) => Array.from({ length: 20 }, (_, i) => `${p}${i}@example.org`);
+    expect((await requestAddPeople(s.who, { emails: twenty("a"), workspace: s.w.id, role: "member" })).state).toBe("approved");
+    expect((await requestAddPeople(s.who, { emails: twenty("b"), workspace: s.w.id, role: "member" })).state).toBe("approved");
+    expect((await db().from("organisation_request_workspaces").select("auto_people").eq("workspace_id", s.w.id).eq("state", "approved")).data?.map((r) => r.auto_people)).toEqual([20, 20]);
+    // 40 so far; 20 more would pass 50 for this Admin: it waits.
+    expect(await requestAddPeople(s.who, { emails: twenty("c"), workspace: s.w.id, role: "member" })).toEqual({ state: "waiting" });
+    expect(await s.invitedTo("c0@example.org")).toEqual([]);
+  });
+
+  it("20 parallel requests of 5 people cannot exceed the cap, and Owners' manual approvals are unaffected", async () => {
+    const s = await setup();
+    await setAddWithoutAsking(s.ownerActor, true);
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) => requestAddPeople(s.who, { emails: [0, 1, 2, 3, 4].map((k) => `q${i}x${k}@example.org`), workspace: s.w.id, role: "member" })));
+    const approved = results.filter((r) => r.state === "approved").length;
+    expect(approved).toBe(AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR / 5);
+    expect(AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR).toBeLessThanOrEqual(AUTO_ADD_PEOPLE_PER_WORKSPACE_PER_HOUR);
+    const sum = (await db().from("organisation_request_workspaces").select("auto_people").eq("workspace_id", s.w.id)).data?.reduce((n, r) => n + r.auto_people, 0);
+    expect(sum).toBeLessThanOrEqual(AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR);
+    // An Owner answers a waiting one by hand: no limit applies.
+    const waiting = await openOrganisationRequests(s.ownerActor);
+    expect(waiting.length).toBe(20 - approved);
+    const done = await approveOrganisationRequest(s.ownerActor, waiting[0].id);
+    expect(done.invited).toBe(5);
+  });
+
+  it("the Admin hears the same when an address fails, and the Owners' notice lists only those invited", async () => {
+    const s = await setup();
+    const notice = vi.spyOn(deliveries, "deliverNotice").mockResolvedValue(undefined as never);
+    await setAddWithoutAsking(s.ownerActor, true);
+    const invitations = await import("./invitations");
+    const real = invitations.inviteByEmail;
+    vi.spyOn(invitations, "inviteByEmail").mockImplementation(async (a, i) => { if (i.email === "bad@example.org") throw new Error("secret detail"); return real(a, i); });
+    expect(await requestAddPeople(s.who, { emails: ["good@example.org", "bad@example.org"], workspace: s.w.id, role: "member" })).toEqual({ state: "approved" });
+    expect(await requestAddPeople(s.who, { emails: ["bad@example.org"], workspace: s.w.id, role: "member" })).toEqual({ state: "approved" });
+    expect(await openOrganisationRequests(s.ownerActor)).toEqual([]);
+    const texts = notice.mock.calls.filter(([, n]) => n.recipientId === s.owner).map(([, n]) => n.text as string);
+    const first = texts.find((t) => t.includes("good@example.org"))!;
+    expect(first).toMatch(/: good@example\.org\./);
+    expect(first).toContain("One address could not be invited (bad@example.org)");
+    expect(first).not.toContain("secret detail");
   });
 
   it("a switch with no Owner behind it adds nobody: there is no override", async () => {
