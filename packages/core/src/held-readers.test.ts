@@ -66,6 +66,7 @@ const TABLE: Record<string, string> = {
   "packages/core/src/workflow-engine.ts": RECORD,
   "packages/core/src/workspace-import.ts": "reads back the values of the Workspace it is restoring, to check count and sum against the file; fails or passes, shows no number",
   "packages/core/src/workspace-import-after.ts": "reads the latest value of a period of the Workspace it is restoring, to file a Value Note under it, as that Workspace's Owner",
+  "packages/core/src/feed-state.ts": "recomputes the Period Figure from the Feed's set inside the core, for the Actor's Workspace; shows no number to the Feed",
   "packages/core/src/demo-role-packs.ts": "writes demo values",
   "packages/core/src/practice-fill.ts": "writes practice values",
 };

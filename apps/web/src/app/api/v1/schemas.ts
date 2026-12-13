@@ -535,7 +535,10 @@ const FeedItem = z.object({
   value: z.number().optional().describe("The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true."),
   empty: z.boolean().optional().describe("State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per region."),
-}).strict();
+}).strict().superRefine((it, ctx) => {
+  // A value is required unless the item says the period is empty (state mode): a missing number stays a 400 that names the field.
+  if (it.value === undefined && it.empty !== true) ctx.addIssue({ code: "custom", path: ["value"], message: "Required: send the value, or empty: true to say the period is empty." });
+});
 
 /** POST /api/v1/feed/observations takes this. */
 export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(20000).describe("1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole.") }).strict();

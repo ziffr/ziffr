@@ -16,9 +16,14 @@ describe("a Feed's batch", () => {
   it("is refused whole for a made-up day (a real month with an impossible day is the core's to refuse, see feed-extreme.db.test.ts)", () => {
     for (const period of ["2025-13-45", "not a day"]) expect(FeedBatch.safeParse({ items: [item({ period })] }).success, period).toBe(false);
   });
-  it("holds 1 to 500 items", () => {
+  it("needs a value unless the item says the period is empty", () => {
+    expect(FeedBatch.safeParse({ items: [{ metric: "visits" }] }).success).toBe(false);
+    expect(FeedBatch.safeParse({ items: [{ metric: "visits", empty: true }] }).success).toBe(true);
+  });
+  it("holds 1 to 20,000 items (the core and the route keep an events Feed to 500 a call)", () => {
     expect(FeedBatch.safeParse({ items: [] }).success).toBe(false);
     expect(FeedBatch.safeParse({ items: Array.from({ length: 500 }, () => item()) }).success).toBe(true);
-    for (const n of [501, 100_000]) expect(FeedBatch.safeParse({ items: Array.from({ length: n }, () => item()) }).success).toBe(false);
+    expect(FeedBatch.safeParse({ items: Array.from({ length: 20_000 }, () => item()) }).success).toBe(true);
+    for (const n of [20_001, 100_000]) expect(FeedBatch.safeParse({ items: Array.from({ length: n }, () => item()) }).success).toBe(false);
   });
 });

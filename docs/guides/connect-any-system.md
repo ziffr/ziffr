@@ -137,7 +137,7 @@ A refused call is `{ "error": { "code": "…", "message": "…" } }`; nothing in
 
 | HTTP | Usual cause |
 |---|---|
-| 400 | Not JSON, no `Content-Type: application/json`, a field of the wrong shape (the message names it), or a body over 1 MB. |
+| 400 | Not JSON, no `Content-Type: application/json`, a field of the wrong shape (the message names it), or a body over 4 MB. |
 | 401 | No `Authorization: Bearer …` header, or the key is wrong, ended or revoked. A key in the address is not read. |
 | 403 | Your own Access Key instead of a Feed Key. |
 | 409 | `idempotency_conflict`: an `Idempotency-Key` used again with other items. `in_progress`: its first call still runs (see `Retry-After`). |
@@ -153,7 +153,7 @@ For each Feed, over all its keys:
 
 - About **60 calls a minute**, `GET` and `POST` together.
 - **10,000 values in 24 hours**. Refused items count too; a batch that would pass the limit is refused whole.
-- **500 items** and **1 MB** in one call, and one `POST` at a time.
+- **500 items** and **4 MB** in one call, and one `POST` at a time.
 
 Whoever runs your Ziffr can change the first two. Send many numbers in one call rather than one call each.
 
