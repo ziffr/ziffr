@@ -467,6 +467,199 @@
         1970,
         300
       ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "1beb3d6c-6899-53fc-9a08-3b1f16d94e72",
+      "name": "Airtable pings",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "webhookId": "ce675d85-7453-58c5-af21-9342931804e0",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 3
+            }
+          ]
+        }
+      },
+      "id": "83a240db-304a-56e3-9860-0652a02fe028",
+      "name": "Keep the webhook alive",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1100
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8d105c3c-6697-546c-9d57-5d62e824ac39",
+              "name": "baseId",
+              "value": "REPLACE-WITH-THE-BASE-ID",
+              "type": "string"
+            },
+            {
+              "id": "14a9cb1c-6bd6-512b-bdb8-ebfaaf9950fd",
+              "name": "webhookId",
+              "value": "REPLACE-WITH-THE-AIRTABLE-WEBHOOK-ID",
+              "type": "string"
+            },
+            {
+              "id": "12f2a7df-27c2-5e8b-8749-e3d62eb23d8d",
+              "name": "macSecret",
+              "value": "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "26068f41-500e-536f-8997-cb76d71b7e29",
+      "name": "Webhook settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Airtable -> Ziffr (spec 0110), the change path, step 1: is this a real ping from our Airtable webhook?\n// Airtable sends a \"ping\" (no data, only \"something changed\") with a signature: the header X-Airtable-Content-MAC holds\n// \"hmac-sha256=\" and the hex HMAC-SHA256 of the raw body, made with the webhook's MAC secret (its base64 form is what Airtable\n// shows once when the webhook is made). Anything that does not pass is dropped with no side effect: this node returns nothing,\n// so no later node runs, and n8n answers every caller alike. Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.\n// This node only decides \"real or not\" and hands on the cursor; it holds no rule about numbers.\nconst crypto = require('crypto');\nconst input = $input.first().json;\n// The daily visit that keeps the webhook alive comes through the same Settings node but is not a ping.\nif (!input.headers || typeof input.headers !== 'object') return [];\nconst headers = Object.fromEntries(Object.entries(input.headers).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst secret = String(input.macSecret || '').trim();\nif (!secret || secret.startsWith('REPLACE')) return [];\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nif (raw.length === 0 || raw.length > 20000) return [];\n// 1. The signature, over the raw body, compared in constant time.\nconst m = /^hmac-sha256=([0-9a-fA-F]{64})$/.exec(headers['x-airtable-content-mac'] || '');\nif (!m) return [];\nconst expected = crypto.createHmac('sha256', Buffer.from(secret, 'base64')).update(raw, 'utf8').digest();\nconst given = Buffer.from(m[1], 'hex');\nif (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return [];\n// 2. Only after that is the body read; it must name our base and our webhook (ids are checked for their shape before they go into an address).\nlet ping;\ntry { ping = JSON.parse(raw); } catch (e) { return []; }\nconst baseId = ping && ping.base && ping.base.id;\nconst webhookId = ping && ping.webhook && ping.webhook.id;\nif (!/^app[A-Za-z0-9]{14}$/.test(String(baseId)) || !/^ach[A-Za-z0-9]{14}$/.test(String(webhookId))) return [];\nif (baseId !== String(input.baseId || '').trim() || webhookId !== String(input.webhookId || '').trim()) return [];\n// 3. Where we read up to last time. A ping is only \"something changed\": a repeated ping, or one for changes already read, finds nothing new.\nconst state = $getWorkflowStaticData('global');\nconst cursor = Number.isInteger(state.airtableCursor) && state.airtableCursor > 0 ? state.airtableCursor : undefined;\nreturn [{ json: { baseId, webhookId, cursor } }];\n"
+      },
+      "id": "0d1e38b7-0894-5639-a309-711ec0b9a597",
+      "name": "Check the ping",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.airtable.com/v0/bases/' + $json.baseId + '/webhooks/' + $json.webhookId + '/payloads?limit=50' + ($json.cursor ? '&cursor=' + $json.cursor : '') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {}
+      },
+      "id": "a0caea95-55a4-58c5-b72d-b306a9d42727",
+      "name": "Read what changed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        900
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Airtable -> Ziffr (spec 0110), the change path, step 3: keep the cursor, and go on only when there is something new.\n// Airtable answers { payloads: [...], cursor: <number>, mightHaveMore: <boolean> }. The payloads are never read: the table is read\n// again in full by the nodes that follow, so a ping, a repeated ping and a nightly read all end in the same figures and\n// Ziffr decides what they mean. The cursor is what makes repeats free: a ping for changes already read finds no payloads, and\n// this node stops the run. Static data only lasts while the workflow is active, which is how a production workflow runs.\nconst answer = $input.first().json || {};\nconst payloads = Array.isArray(answer.payloads) ? answer.payloads : null;\nif (payloads === null || !Number.isInteger(answer.cursor) || answer.cursor < 1) throw new Error('Airtable did not answer with a list of changes. Check that the access token has the scope webhook:manage and that the webhook id is the one of this table.');\nconst state = $getWorkflowStaticData('global');\nstate.airtableCursor = answer.cursor;\nif (payloads.length === 0) return [];\nreturn [{ json: { changes: Math.min(payloads.length, 50), mightHaveMore: answer.mightHaveMore === true } }];\n"
+      },
+      "id": "c1deb3c7-f347-5793-818f-fc5e2ef18c89",
+      "name": "Keep the cursor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Airtable -> Ziffr (spec 0110), the change path: once a day, ask Airtable to keep the webhook alive.\n// Airtable ends a webhook after 7 days without a refresh, so the daily visit asks for one (a refresh adds 7 days). This node lets\n// only that visit through (a ping is not one) and checks the two ids before they go into an address.\nconst input = $input.first().json;\nif (input.headers) return [];\nconst baseId = String(input.baseId || '').trim();\nconst webhookId = String(input.webhookId || '').trim();\nif (!/^app[A-Za-z0-9]{14}$/.test(baseId) || !/^ach[A-Za-z0-9]{14}$/.test(webhookId)) throw new Error('Webhook settings: fill in the base id (starts with app) and the webhook id (starts with ach), or switch the nodes for changes off again.');\nreturn [{ json: { baseId, webhookId } }];\n"
+      },
+      "id": "104b6b60-0a04-5f32-84c0-4638002face4",
+      "name": "Only on the daily visit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.airtable.com/v0/bases/' + $json.baseId + '/webhooks/' + $json.webhookId + '/refresh' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {}
+      },
+      "id": "1926b361-a1b2-5ba8-97cf-76402a94af84",
+      "name": "Refresh the webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        1100
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day is on (as shipped).\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off Every day.\nBoth: switch all three on; Every day is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.",
+        "width": 520,
+        "height": 240
+      },
+      "id": "68cfcc2e-bd47-5aef-8821-f5fcb359cda3",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Check the ping\n\nOnly a ping signed with this webhook's MAC secret goes on; a forged, unsigned or foreign ping stops here and nothing happens. Fill in Webhook settings and give Airtable pings a long random path.",
+        "width": 440,
+        "height": 130
+      },
+      "id": "7fc6cdb0-8db6-51bb-8a6d-9a3721009134",
+      "name": "Note Check the ping",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        1180
+      ]
     }
   ],
   "connections": {
@@ -588,6 +781,88 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable pings": {
+      "main": [
+        [
+          {
+            "node": "Webhook settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep the webhook alive": {
+      "main": [
+        [
+          {
+            "node": "Webhook settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook settings": {
+      "main": [
+        [
+          {
+            "node": "Check the ping",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Only on the daily visit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the ping": {
+      "main": [
+        [
+          {
+            "node": "Read what changed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read what changed": {
+      "main": [
+        [
+          {
+            "node": "Keep the cursor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep the cursor": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only on the daily visit": {
+      "main": [
+        [
+          {
+            "node": "Refresh the webhook",
             "type": "main",
             "index": 0
           }
