@@ -1,6 +1,6 @@
 // "Take it off dashboards and decks I can't see" (#2958 item 6; GLOSSARY: Metric Owner, Share, Version), against the real database.
-import { afterEach, describe, expect, it } from "vitest";
-import { visibleMetricIds } from "./access";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { visibilityOfMany, visibleMetricIds } from "./access";
 import { Forbidden } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { createDeck, saveDeck } from "./decks";
@@ -10,6 +10,9 @@ import { countHiddenPlacements, takeMetricOffHidden } from "./take-off";
 import { listVersions } from "./version-history";
 import { getMetrics } from "./workspace-data";
 import { workspace } from "./test/db-fixtures";
+
+// Counts the Workspace-wide visibility reads (a spy that still calls the real one).
+vi.mock("./access", async (orig) => ({ ...(await orig<typeof import("./access")>()), visibilityOfMany: vi.fn((await orig<typeof import("./access")>()).visibilityOfMany) }));
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -154,6 +157,23 @@ describe("taking a Metric off dashboards and decks its owner cannot see", () => 
     expect(await widgets(d)).toBe(0);
     expect(await widgets(d2)).toBe(0);
     expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+  });
+
+  it("reads the Workspace's visibility once per round, however many boards and owners there are", async () => {
+    const { w, ben, sara, m } = await setup();
+    for (let i = 0; i < 3; i++) {
+      const p = await w.person("member");
+      await share(w.actor(ben, "member"), "metric", m.id, p, "viewer");
+      const b = await createDashboard(w.actor(p, "member"), `Board ${i}`);
+      await placeWidget(w.actor(p, "member"), b, { type: "metric", id: m.id });
+      await share(w.actor(ben, "member"), "metric", m.id, p, null);
+    }
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    vi.mocked(visibilityOfMany).mockClear();
+    const n = (await countHiddenPlacements(w.actor(ben, "member"), m.id));
+    expect(n).toEqual({ dashboards: 4, decks: 1 });
+    // Five owners, five boards: one round finds all hidden, a second may not be needed; never one read per owner.
+    expect(vi.mocked(visibilityOfMany).mock.calls.length).toBeLessThanOrEqual(2);
   });
 
   it("keeps a board whose owner still holds a Share on the Metric, and the board of a person who sees the Metric through it", async () => {

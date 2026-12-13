@@ -4,13 +4,14 @@
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
-import { unseenOnObjects, type RevealTarget } from "./reveal-consent";
+import { visibilityOfMany } from "./access";
+import type { RevealTarget } from "./reveal-consent";
 import { audit } from "./audit-log";
 import { descriptionAfterDeletion } from "./deck-edits";
 import { deckWithout, listWithout } from "./metric-delete-rules";
 import { ensureBaseline, recordVersion } from "./versions";
 import { deckMetricIds } from "./visibility";
-import { allRows, mustRead } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { widgetMetricIds } from "./widget-metrics";
 
 /** Takes `gone` off one dashboard or deck: a widget keeps its other Metrics when its list allows, else goes whole; a deck loses
@@ -41,7 +42,7 @@ const STRICT = "Ziffr could not check where the Metric is shown. Try again.";
 
 /** The dashboards and decks of the Workspace that show this Metric live and whose own owner cannot see it any other way: no Share,
  * Group, Token or Stand-in of theirs, and no other dashboard or deck of theirs. Whether the Metric's owner can see the object is
- * irrelevant. Judged to a fixpoint with every candidate board blanked (`unseenOnObjects`, `blankBoards`), so no board justifies itself
+ * irrelevant. Judged to a fixpoint with every candidate board blanked (`visibilityOfMany`, `blank`), so no board justifies itself
  * or another candidate, and a person who still holds a Share keeps their dashboard. Ids stay inside the core. */
 async function hiddenPlacements(actor: Actor, metricId: number): Promise<{ dashboards: number[]; decks: number[] }> {
   const ws = actor.workspaceId;
@@ -66,15 +67,20 @@ async function hiddenPlacements(actor: Actor, metricId: number): Promise<{ dashb
   // alive (two people viewing each other's boards, or a chain). A candidate whose owner still sees it by a route that does not
   // depend on a candidate (own Metric, a Share on it, a board that is not a candidate) stays and is no longer a candidate; because
   // it now counts as showing the Metric for its viewers, the rest is judged again. Each round only shrinks the set: bounded.
+  // The Workspace's visibility data is read once per round, not once per owner: `visibilityOfMany` answers for every person. The
+  // Metric is on each candidate board by construction, so "unseen" is only whether the board's owner lacks sight of it.
+  const metrics = await getMetrics(ws);
+  const metricExists = metrics.some((m) => m.id === metricId);
   const cand = new Set<string>([...dashIds.map((id) => `dashboard:${id}`), ...deckIds.map((id) => `deck:${id}`)]);
   for (let round = 0; round <= dashIds.length + deckIds.length + 1; round++) {
     const blank = { dashboards: new Set(dashIds.filter((id) => cand.has(`dashboard:${id}`))), decks: new Set(deckIds.filter((id) => cand.has(`deck:${id}`))) };
     const kept: string[] = [];
+    const sight = await visibilityOfMany(ws, metrics, undefined, undefined, blank);
     for (const [owner, objects] of owners) {
       const mine = objects.filter((o) => cand.has(`${o.type}:${o.id}`));
       if (!mine.length) continue;
-      const unseen = await unseenOnObjects(ws, owner, mine, new Set(), false, blank);
-      for (const o of mine) if (!unseen.get(`${o.type}:${o.id}`)?.has(metricId)) kept.push(`${o.type}:${o.id}`);
+      const unseen = metricExists && !sight(owner).metrics.has(metricId);
+      if (!unseen) for (const o of mine) kept.push(`${o.type}:${o.id}`);
     }
     if (!kept.length) break;
     for (const k of kept) cand.delete(k);
