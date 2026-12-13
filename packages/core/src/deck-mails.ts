@@ -7,8 +7,8 @@
 // person; a key sends only its own prepared mail and only to an exactly approved address; deck, format, recipient and person
 // are fixed when it is prepared; it is tried at most once and not after DECK_MAIL_HOURS, a file that could not be made included; the limits are counted under a lock
 // (claim_deck_mail). The words are fixed: nothing a key writes reaches the subject or body. The file is made at the moment
-// of sending from what the person may see then. There is no list of bounced addresses in Ziffr; what is honoured is the
-// stop link in each Deck Mail and the stop link of invitations.
+// of sending from what the person may see then. Honoured are the stop link in each Deck Mail, the stop link of invitations
+// and Mail Blocks (mail.ts): an address under a block this Workspace's mail caused is refused, one under another's looks sent.
 //
 // Mail to people outside goes from a sender of its own (ZIFFR_DECK_MAIL_FROM), so a complaint about one does not hurt the
 // emails Ziffr needs. A hosted Installation mails no deck without it; a self-hosted one falls back to its usual sender.

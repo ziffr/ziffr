@@ -394,6 +394,8 @@ The tabs, selects, checkboxes and tables on this page, on the Audit Log and on t
 
 **People** has one row per person: name and job, role, their Groups as small tags and, only when it applies, "Away" with the dates. Search by name or email, or filter by role or Group. Choose a row to open the person beside the page (see [Members and their roles](#members-and-their-roles)). Owners and Admins also see **Works in** in that panel: the **Business Function** each person chose under **Your profile → In this Workspace** (Sales, Finance and so on, or a dash when they gave none). Ziffr shows it to no one else: Members and Guests do not see it, and it is in no Export, View Link, Snapshot or answer to a program. See [In this Workspace](17-your-settings.md#in-this-workspace).
 
+**Mail that does not arrive.** Where Ziffr learns of bounces and spam reports ([Installation settings](18-installation-settings.md#mail-that-does-not-arrive)) and a mail of your Workspace caused one, Owners and Admins see "Mail to this address does not arrive. An Installation Admin can lift this." beside a person or a Contact, and an invitation to such an address says that it was not mailed.
+
 ### Members and their roles
 
 The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom. An Owner also finds [Transfer ownership](#transfer-ownership) there. When someone said "This wasn't me" about a link in an email, an Owner also finds **Links by email** in their panel, which says the links are off for them, with **Allow again** (the person can also allow them again themselves, see [Actions](15-actions.md)).

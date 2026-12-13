@@ -255,6 +255,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_MAIL_FROM` | Sender | `Ziffr <ziffr@example.com>` | The address emails come from, with a name if you like. Your mail server must be allowed to send as it. |
 | `ZIFFR_DECK_MAIL_FROM` | Sender of mailed decks | `Ziffr <decks@send.example.com>` | An address only for decks mailed to people outside, best on a subdomain of its own. Your mail server must be allowed to send as it. Empty: hosted Ziffr mails no deck; a self-hosted one uses the usual sender. |
 | `ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET` | Amazon SES configuration set for mailed decks | `ziffr-deck-mail` | Only with Amazon SES: the configuration set mailed decks are sent under. Empty: none. |
+| `ZIFFR_SES_SNS_TOPIC_ARN` | Amazon SNS topic for bounces and reports | `arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback` | Only with Amazon SES: the topic SES tells about mail that bounced or was reported as spam. Ziffr then stops mailing those addresses. Empty: Ziffr learns nothing about them. |
 
 **Replies by email**
 

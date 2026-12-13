@@ -9,6 +9,7 @@ import * as admins from "@ziffr/core/installation-admins";
 import * as settings from "@ziffr/core/installation-settings";
 import * as replies from "@ziffr/core/installation-replies";
 import * as mailboxTest from "@ziffr/core/mailbox-test";
+import * as sesFeedback from "@ziffr/core/ses-feedback";
 import * as telegramTest from "@ziffr/core/installation-telegram-test";
 import * as limits from "@ziffr/core/workspace-limits-admin";
 import * as keyChange from "@ziffr/core/workspace-key-change";
@@ -99,6 +100,11 @@ export async function checkTelegram(): Promise<Result> {
 /** Sends a test email to your own address with the mail settings in effect. */
 export async function sendTestEmail(): Promise<Result> {
   return run(async (a) => `Sent to ${(await settings.sendTestEmail(a)).to}. Look in that inbox.`);
+}
+
+/** Lets Ziffr mail an address again that bounced or reported a mail as spam. */
+export async function liftMailBlock(address: string): Promise<Result> {
+  return run(async (a) => ((await sesFeedback.liftMailBlock(a, String(address ?? "").slice(0, 400))) ? "Lifted. Ziffr mails this address again." : "Ziffr was not holding back mail to this address."));
 }
 
 /** Sends the mailbox a message with a plus address, reads it back over IMAP, and says what worked or failed. */

@@ -7,6 +7,7 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { myDeliverySettings } from "@ziffr/core/profile";
 import { mailOn } from "@ziffr/core/mail";
+import { myMailBlocked } from "@ziffr/core/ses-feedback";
 import { headsUpSettings, mutedMetrics } from "@ziffr/core/heads-up-state";
 import { tipChoice } from "@ziffr/core/tips";
 import { FormPage, SettingsSection } from "@/components/page-templates";
@@ -36,13 +37,15 @@ const ALWAYS = [
 
 export default async function EmailsPage() {
   const actor = await currentActor();
-  const [settings, demo, heads, muted, mail, tips] = await Promise.all([
+  const [settings, demo, heads, muted, mail, tips, blocked] = await Promise.all([
     myDeliverySettings(actor), isDemo(), headsUpSettings(actor), mutedMetrics(actor), mailOn(),
     // A failed read hides only the Tips switch, not the whole page.
     tipChoice(actor).catch(() => ({ offered: false, wants: null })),
+    myMailBlocked(actor.personId).catch(() => false),
   ]);
   return (
     <FormPage title="Emails" sub="Every kind of email Ziffr sends you, and which you can stop.">
+      {blocked && <p role="status" className="max-w-[62ch] text-sm text-destructive">Mail to your address does not arrive, so Ziffr sends you only sign-in links and codes you ask for. An Installation Admin can lift this.</p>}
       <SettingsSection title="You can stop these" description={!demo && !mail ? "This Ziffr sends no email at the moment. Your choices are kept." : undefined}>
         <RequestsSwitch on={!settings.optedOut} canEdit={!demo} />
         <HeadsUpForm show={heads.show} byMessage={heads.byMessage} muted={muted} canEdit={!demo} />

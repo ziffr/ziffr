@@ -4,7 +4,7 @@
 // Settings page). Only to a member or Contact of the
 // Delivery's workspace, at the address that workspace keeps, never in the demo, and nothing at all without settings.
 // Addresses are looked up when sending and never stored with the Delivery.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -15,6 +15,7 @@ import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
 import { MAILBOX_IS_READ, mailboxConfigured, mailboxReplyAddressIf } from "./mailbox";
 import { effectiveLimit } from "./limits";
+import { Refused } from "./actor";
 import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -57,7 +58,10 @@ export type OutgoingMail = { to: string; subject: string; text: string; html?: s
   /** The Amazon SES configuration set to send it under, from the Installation's settings only (Deck Mails). */
   sesConfigurationSet?: string;
   /** Files that go with it: a Deck Mail's PowerPoint file (deck-mails.ts) and nothing else. */
-  files?: { filename: string; content: Buffer; contentType: string }[] };
+  files?: { filename: string; content: Buffer; contentType: string }[];
+  /** Set only for a code or link the person has just asked for to get in or to prove who they are (a sign-in email, the
+   * code to delete an account): it goes even to an address under a Mail Block, so nobody is locked out silently. */
+  evenIfBlocked?: true };
 
 /** Who really stands behind a message that goes to someone outside the Workspace, for its footer: the person, how to
  * reach them, and what they did ("invited you to", "shared a dashboard with you from"). */
@@ -91,7 +95,7 @@ export function composed(mail: OutgoingMail): OutgoingMail {
 }
 
 /** Sends one email and returns the provider's Message-ID; tests pass their own. */
-export type MailTransport = (mail: OutgoingMail) => Promise<{ messageId: string }>;
+export type MailTransport = (mail: OutgoingMail) => Promise<{ messageId: string; providerId?: string }>;
 
 // An address as a person types it, with nothing that could start another header or name a second recipient.
 const ADDRESS = /^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+\.[^\s@<>,;:"()[\]\\]+$/;
@@ -102,6 +106,18 @@ export const isAddress = (s: unknown): s is string => typeof s === "string" && s
 /** A header value, or a name people chose put into a message, on one line: line breaks (Unicode ones too) and other
  * control characters become spaces, at most 200 characters. */
 export const headerSafe = (s: string) => String(s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+
+/** What a person who waits on a blocked address is told (GLOSSARY: Mail Block), only in the Workspace whose own mail
+ * caused the block. It gives no reason. */
+export const MAIL_NOT_ARRIVING = "Mail to this address does not arrive, so Ziffr does not send to it.";
+
+/** Refused because of a Mail Block. */
+export class MailBlocked extends Refused {
+  readonly code = "EBLOCKED";
+  constructor() {
+    super(`${MAIL_NOT_ARRIVING} An Installation Admin can lift this.`);
+  }
+}
 
 /** The mailbox an address reaches, for counting mail to one person: lower case, no "+tag", and for Gmail no dots
  * (Gmail ignores both), so the same inbox is not counted as many. */
@@ -175,8 +191,13 @@ export function smtpTransportWith(settings: Settings): MailTransport {
       transporter?.t.close();
       transporter = { key, t: nodemailer.createTransport(connect) };
     }
+    // Every email Ziffr hands to a mail server passes here, so a Mail Block holds for all of them. Asked after the
+    // host check, so a refused server is refused as such even when the list of blocks cannot be read.
+    if (!mail.evenIfBlocked && (await mailBlocked(mail.to))) throw new MailBlocked();
     const info = await transporter.t.sendMail(smtpMessage(mail, settings));
-    return { messageId: String(info.messageId ?? "") };
+    // Amazon SES answers "250 Ok <its id>", the id its later report of a bounce names.
+    const providerId = String(info.response ?? "").match(/^250 Ok ([0-9A-Za-z-]{20,100})\s*$/i)?.[1];
+    return { messageId: String(info.messageId ?? ""), ...(providerId ? { providerId } : {}) };
   };
 }
 
@@ -227,7 +248,29 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
-  return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.sesConfigurationSet ? { sesConfigurationSet: mail.sesConfigurationSet } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.files ? { files: mail.files } : {}) }))).messageId;
+  const blocked = !mail.evenIfBlocked && (await mailBlocked(mail.to));
+  // Mail of no Workspace is always refused: it tells nothing about another Workspace, and a send that looked done would lose it.
+  if (blocked && (workspaceId === null || (await blockedByOwnMail(workspaceId, mail.to)))) throw new MailBlocked();
+  const message = composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.sesConfigurationSet ? { sesConfigurationSet: mail.sesConfigurationSet } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.files ? { files: mail.files } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) });
+  const sent = blocked ? droppedMail() : await transport(message);
+  if (workspaceId !== null) await noteSent(workspaceId, sent.providerId, settings);
+  return sent.messageId;
+}
+
+/** What a send to a blocked address gives where the sender must not be told (GLOSSARY: Mail Block): what an ordinary
+ * send gives, with nothing handed over, as Amazon's own suppression list does. Any difference would say something about
+ * another Workspace's mail. The log names no address. */
+function droppedMail(): { messageId: string; providerId?: string } {
+  console.warn("A mail was not handed over: its address is under a Mail Block.");
+  return { messageId: `<${randomUUID()}@ziffr>` };
+}
+
+/** Remembers which Workspace one mail was sent for, by the provider's id alone, so that a later report of a bounce can
+ * say whose mail caused the block. Kept only where those reports are received; a failure never undoes the send. */
+async function noteSent(workspaceId: string, providerId: string | undefined, settings: Settings): Promise<void> {
+  if (!providerId || !settings.ZIFFR_SES_SNS_TOPIC_ARN) return;
+  const { error } = await db().from("mail_sent_marks").upsert({ provider_id: providerId, workspace_id: workspaceId }, { onConflict: "provider_id", ignoreDuplicates: true });
+  if (error) console.warn("A sent mail could not be noted for the provider's reports.");
 }
 
 /** Whether the signed forward is set up with these settings (spec 0004, ticket #73): sending works,
@@ -266,6 +309,27 @@ export function initialMailState(connector: string, workspaceId: string, setting
 
 /** The mailbox an address reaches, as it is kept with a stop: its hash, never the address. */
 export const mailboxMark = (address: string) => hashed(mailboxKey(address));
+
+/** The two hashes a Mail Block can be kept under: a bounce is of the address exactly (another "+tag" may well arrive),
+ * a report is by whoever reads the mailbox, so it holds for every spelling of it. The kind is part of what is hashed, so
+ * the one can never be taken for the other. */
+export const mailBlockMarks = (address: string) => ({ bounce: hashed(`bounce:${String(address).trim().toLowerCase()}`), complaint: hashed(`complaint:${mailboxKey(address)}`) });
+
+/** Whether this address is under a Mail Block. A list that cannot be read throws: nothing is sent then. */
+export async function mailBlocked(address: string): Promise<boolean> {
+  const marks = mailBlockMarks(address);
+  const { data, error } = await db().from("mail_blocks").select("address_hash").in("address_hash", [marks.bounce, marks.complaint]).limit(1);
+  if (error) throw new Error("The list of addresses mail does not arrive at could not be read. Try again in a moment.");
+  return (data ?? []).length > 0;
+}
+
+/** Whether this Workspace's own mail caused a block of this address. Only then may its people be told of it: anything
+ * else would say something about another Workspace's mail. */
+export async function blockedByOwnMail(workspaceId: string, address: string): Promise<boolean> {
+  const marks = mailBlockMarks(address);
+  const { data } = await db().from("mail_block_sources").select("address_hash").eq("workspace_id", workspaceId).in("address_hash", [marks.bounce, marks.complaint]).limit(1);
+  return (data ?? []).length > 0;
+}
 
 /** The address a workspace keeps for a person: a Contact's stored one, or a member's own (proven at sign-in). Null
  * for anyone who is neither in that workspace, or has no usable address. */
@@ -314,6 +378,10 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   if (claimed.workspace_id === DEMO_WORKSPACE_ID || !mailEnabled(settings)) return never("Email is not set up.");
   const to = await addressIn(claimed.workspace_id, claimed.recipient_id);
   if (!to || neverRouted(to)) return never("No usable email address for this person here.");
+  // Only the Workspace whose mail caused a block is told. Any other goes through every step as usual, down to
+  // "sent", and only the hand-over is left out.
+  const blocked = await mailBlocked(to);
+  if (blocked && (await blockedByOwnMail(claimed.workspace_id, to))) return never(MAIL_NOT_ARRIVING);
   // From a Practice Workspace (spec 0063) only to its own person, at the very address switched on: `to` is where this
   // message goes, and nothing below changes it.
   if (await heldBack(claimed.workspace_id, "email", { recipientId: claimed.recipient_id, destination: to })) return keepInOutbox(id, PRACTICE_HELD);
@@ -408,8 +476,10 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   }
   try {
     const parts = await brandedParts(claimed.workspace_id, { text: words, stop, action, preferences });
-    const { messageId } = await (transport === smtpTransport ? smtpTransportWith(settings) : transport)(composed({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe, action }));
+    const message = composed({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe, action });
+    const { messageId, providerId } = blocked ? droppedMail() : await (transport === smtpTransport ? smtpTransportWith(settings) : transport)(message);
     await db().from("deliveries").update({ mail_state: "sent", attempts, sent_at: new Date().toISOString(), provider_id: messageId.slice(0, 300) || null, last_error: null }).eq("id", id);
+    await noteSent(claimed.workspace_id, providerId, settings);
     return "sent";
   } catch (e) {
     // The server's own words may hold addresses or settings: only its kind of failure is kept.

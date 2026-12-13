@@ -307,6 +307,7 @@ const CASES: Record<string, Case> = {
   "installation-actions:receiveTestEmail": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:confirmMailServerName": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:sendTestEmail": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:liftMailBlock": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:startTelegramTest": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:setWorkspaceLimit": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:blockUser": { outside: "the Installation, not the demo Workspace" },
