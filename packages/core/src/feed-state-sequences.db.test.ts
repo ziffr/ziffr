@@ -7,7 +7,7 @@ import type { FeedActor } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { submitObservation } from "./api-submissions";
 import { db } from "./db";
-import { addFeedToMetric, createFeed, createFeedKey, submitFeedObservations, type FeedItem } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, setFeedWinsOverPeople, submitFeedObservations, type FeedItem } from "./feeds";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { rollUpJob } from "./raw-roll-up";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -37,6 +37,8 @@ describe("State Feed sequences against the reference model", () => {
       for (const n of [0, 1]) {
         const { id } = await createFeed(w.actor(owner), `Feed ${n}`, "state");
         await addFeedToMetric(w.actor(owner), m.id, id);
+        // The model is the "off" behaviour (a changed set after a person's edit is refused); the switch has its own tests in feed-state.db.test.ts.
+        await setFeedWinsOverPeople(w.actor(owner), id, false);
         const { secret } = await createFeedKey(w.actor(owner), id, { name: "k", expiresOn: inDays(30) });
         feeds.push((await actorForSecret(secret)) as FeedActor);
       }

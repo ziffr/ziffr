@@ -1,0 +1,63 @@
+-- Feed wins over other channels (spec 0110): a switch on the Feed, on by default (also for Feeds that exist). On: a State Feed's changed set for a period
+-- a person edited replaces the person's value or Correction (those live Raw Records are superseded by the same write as the Feed's set, so Undo brings them back;
+-- values other programs sent, by API key, MCP, Connector or another Feed, stay);
+-- off: the changed set is refused as before (period_edited_by_person). If the period already holds a rolled-up summary of earlier values, the Feed's changed set is refused and the Owners are told, because the summary cannot be split. Add-only: a column with a default, and record_feed_set with one branch more.
+alter table feeds add column wins_over_people boolean not null default true;
+
+create or replace function public.record_feed_set(
+  p_metric int, p_period date, p_op text, p_new_id bigint, p_value numeric, p_value_sealed text, p_submitter text, p_source text,
+  p_access_key bigint, p_imported boolean, p_expect_id bigint, p_expect_count int, p_expect_value text, p_expect_rows int, p_rows jsonb,
+  p_entered_by text, p_hold jsonb, p_fits boolean, p_set jsonb
+) returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_ws uuid; v_live int; v_max bigint; v_was text; v_rec bigint; v_write bigint;
+begin
+  if p_set is null or jsonb_typeof(p_set) <> 'object' or (p_set->>'feed_id') is null then raise exception 'Not a Feed set.'; end if;
+  select coalesce(max(id), 0) into v_rec from value_recordings where metric_id = p_metric and period_start = p_period;
+  v_id := public.record_value_checked(p_metric, p_period, p_op, p_new_id, p_value, p_value_sealed, p_submitter, p_source, p_access_key, p_imported, p_expect_id, p_expect_count, p_expect_value, p_expect_rows, p_rows, p_entered_by, p_hold, p_fits, null);
+  select workspace_id into v_ws from metrics where id = p_metric;
+  select count(*), coalesce(max(r.id), 0) into v_live, v_max from raw_records r where r.metric_id = p_metric and r.period_start = p_period and r.state = 'live';
+  if v_live is distinct from (p_set->>'expect_live')::int or v_max is distinct from (p_set->>'expect_max')::bigint then
+    raise exception 'The period''s raw records changed meanwhile.' using errcode = 'ZF409';
+  end if;
+  v_write := (p_set->>'id')::bigint;
+  v_was := current_setting('ziffr.demo_seed', true);
+  perform set_config('ziffr.demo_seed', 'on', true);
+  update raw_records set state = 'superseded', left_at_write = v_write
+    where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id = p_set->>'feed_id';
+  -- Feed wins over other channels (spec 0110): where a person's value or Correction stands in the Feed's place and the Feed's switch is on, core asks
+  -- (replace_people) for the people's live rows to be superseded by this same write, so Undo of the write brings them back with the Feed's earlier set.
+  -- Only rows written by a person go: those without a Feed whose source is a way a human enters a value (the web form, which is also the self-check and
+  -- a filled-in value; a Correction, written with the source 'correction'; a reply by mail, Slack, Telegram, Teams or WhatsApp). What a program sent (source 'api':
+  -- an Access Key, MCP, a Connector or an Events-mode Feed) stays, as do other Feeds' sets.
+  if coalesce((p_set->>'replace_people')::boolean, false) then
+    update raw_records set state = 'superseded', left_at_write = v_write
+      where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null
+        and source in ('web_form', 'mail', 'slack', 'telegram', 'teams', 'whatsapp', 'correction')
+        and summary_part is null and (write_id is null or write_id = id);
+    -- A rolled-up summary (summary_part) or a baseline (write_id differs from its own id) carries the source of the write that made it, not of the values
+    -- inside, which may come from people and programs together. Replacing it could lose a program's values, keeping it would count people's twice, so core
+    -- refuses before this (period_edited_by_person); if one appeared meanwhile, the write is retried and refused then.
+    if exists (select 1 from raw_records where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null
+               and (summary_part is not null or (write_id is not null and write_id <> id))) then
+      raise exception 'The period''s raw records changed meanwhile.' using errcode = 'ZF409';
+    end if;
+  end if;
+  insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, summary_part, write_id, feed_id, set_fingerprint)
+    overriding system value
+    select (x->>'id')::bigint, v_ws, p_metric, p_period, (x->>'value')::numeric, x->>'value_sealed', 'live', p_source, x->>'part', v_write, p_set->>'feed_id', p_set->>'fingerprint'
+      from jsonb_array_elements(coalesce(p_set->'parts', '[]'::jsonb)) x;
+  perform set_config('ziffr.demo_seed', coalesce(v_was, ''), true);
+  -- The last set the Feed sent for the period, kept apart from the rows: a Correction, a person's value that supersedes the rows, or the Lock's
+  -- clean-up takes the rows away, and the Feed's routine resend of the same set must not then be written again (it would count twice).
+  if p_set->>'fingerprint' is null then
+    delete from feed_set_marks where feed_id = p_set->>'feed_id' and metric_id = p_metric and period_start = p_period;
+  else
+    insert into feed_set_marks (feed_id, metric_id, period_start, fingerprint) values (p_set->>'feed_id', p_metric, p_period, p_set->>'fingerprint')
+      on conflict (feed_id, metric_id, period_start) do update set fingerprint = excluded.fingerprint, updated_at = now(), edit_noticed = false;
+  end if;
+  update value_recordings set raw_write_id = v_write where id = (select max(x.id) from value_recordings x where x.metric_id = p_metric and x.period_start = p_period) and id > v_rec;
+  return v_id;
+end $$;
+revoke execute on function public.record_feed_set(int, date, text, bigint, numeric, text, text, text, bigint, boolean, bigint, int, text, int, jsonb, text, jsonb, boolean, jsonb) from public, anon, authenticated;
+grant execute on function public.record_feed_set(int, date, text, bigint, numeric, text, text, text, bigint, boolean, bigint, int, text, int, jsonb, text, jsonb, boolean, jsonb) to service_role;
+

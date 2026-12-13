@@ -76,6 +76,8 @@ When a Feed is connected for the first time, it can bring in the history of past
 
 A Workspace may hold only so many stored values at once (its **allowance on Raw Records**, 100,000 unless your plan or your Installation Admin sets another). It is a safeguard against a Feed that sends far more than it should, not a limit on what you may track. When it is reached, the next value is refused with the code `raw_allowance` (HTTP 409, so a program or an n8n template can read it and wait), the Workspace's Owners are told once, and nothing is deleted or changed. Raising the allowance lets values through again.
 
+**When a person and a Feed disagree.** Each Feed has a switch, "Feed wins over other channels", under Feeds in the Workspace settings (Owners and Admins). It is on by default. While it is on, a changed set from the Feed replaces what people entered by hand for that period (values from other programs stay), and the Owners are told which Feed did it. Undoing the Feed's write brings the hand-entered value back. While it is off, the value entered by hand stays, the Feed's changed set is refused and the Owners are told once. If the period already holds a rolled-up summary of earlier values, the Feed's changed set is refused and the Owners are told, because the summary cannot be split. A set the Feed already sent is never counted twice in either case, and a locked period is not changed.
+
 A Feed is never sent Prompts. If a Feed's value is missing after the Due Date, the Workflow tells the Metric Owner, so a broken Feed gets noticed.
 
 ### An AI assistant

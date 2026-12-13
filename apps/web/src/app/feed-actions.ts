@@ -21,6 +21,14 @@ export async function renameFeed(feedId: string, name: string) {
   });
 }
 
+/** Turns "Feed wins over other channels" on or off for a Feed (Owners and Admins). */
+export async function setFeedWinsOverPeople(feedId: string, on: boolean) {
+  return attempt(async () => {
+    await feeds.setFeedWinsOverPeople(await currentActor(), String(feedId), on === true);
+    revalidatePath("/connectors/coming-in/feeds");
+  });
+}
+
 /** Deletes a Feed: its keys stop, its values stay (Owners and Admins). */
 export async function deleteFeed(feedId: string) {
   return attempt(async () => {
