@@ -402,10 +402,11 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
 }
 
 /** Why the database kept this Owner. Where there is another Owner, they are blocked, and "make someone else Owner" alone would mislead. */
-export async function lastOwnerWords(workspaceId: string, leavingId: string): Promise<string> {
-  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", leavingId);
+export async function lastOwnerWords(actor: Actor, leavingId: string): Promise<string> {
+  // Only the acting person's own Workspace: the sentence says whether another Owner there is blocked.
+  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).eq("role", "owner").neq("user_id", leavingId);
   for (const o of data ?? []) {
-    if (await personBlockedIn(o.user_id as string, workspaceId).catch(() => false)) return "A workspace keeps at least one Owner who is not blocked, and the other Owner is blocked. Make someone else Owner first.";
+    if (await personBlockedIn(o.user_id as string, actor.workspaceId).catch(() => false)) return"A workspace keeps at least one Owner who is not blocked, and the other Owner is blocked. Make someone else Owner first.";
   }
   return "A workspace keeps at least one Owner. Make someone else Owner first.";
 }
@@ -441,7 +442,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   const roleEvent = { kind: "member.role_changed" as const, object: { type: "person" as const, id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } };
   const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
   // The database refuses to leave a workspace without an Owner, also when two changes race.
-  const refused = async (message: string) => new Error(/at least one Owner/.test(message) ? await lastOwnerWords(actor.workspaceId, personId) : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
+  const refused = async (message: string) => new Error(/at least one Owner/.test(message) ? await lastOwnerWords(actor, personId) : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
   // Leaving Guest: no key from before comes back to life. Ended before the change, so none works in between.
   if (promoted) await revokeKeysForGuestChange(actor, personId);
   if (involvesGuest) {
