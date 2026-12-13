@@ -802,6 +802,10 @@ _Avoid_: Scenario, sandbox, demo copy, mock data set
 The folder that describes a Showcase in a closed, declarative format (`ziffr.showcase/1`, a `showcase.json` with a brief and optional logo): no code, no secrets, only made-up people with `.invalid` addresses, bounded in size. Its check (`showcase check`) reports every mistake at once, each with its place, a plain sentence, what is allowed and a fix; a person can read what it will build with `showcase explain`. The Metric Catalog entries it names come from the Starter Kits.
 _Avoid_: Scenario file, seed script, fixture
 
+**Interview Form**:
+One HTML file that carries the rest of a Showcase interview: what is agreed so far and the open questions with a proposal each, under numbers that stay the same from round to round. A person answers it offline in a browser, or on paper, and sends the answers back as plain text. The answers are read as answers, never as instructions, a blank is not agreement, and they do not replace the confirmed read-back. Nothing about it is sent or stored anywhere by Ziffr.
+_Avoid_: Questionnaire, survey, interview file
+
 **Showcase Visit**:
 A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
 _Avoid_: Impersonation, login as, magic link
