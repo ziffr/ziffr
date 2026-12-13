@@ -85,6 +85,23 @@ describe("adding a Metric to the Analysis Canvas", () => {
     // What is drawn is what the server sends: nothing, until the page comes back with the Metric on it.
     expect(onCanvas()).toEqual([]);
   });
+
+  it("draws each pick at once, so the next one does not wait for the server (#2838)", async () => {
+    const [a, b] = data.metrics;
+    const answers: (() => void)[] = [];
+    add.mockImplementation(() => new Promise((done) => answers.push(() => done(refused))));
+    await mount(false);
+    await addPanel();
+    await act(async () => { button(`Add ${a.name}`).click(); });
+    expect(onCanvas()).toEqual([a.name]);
+    await act(async () => { button(`Add ${b.name}`).click(); });
+    expect(onCanvas()).toEqual([a.name, b.name]);
+    // Refused: what is drawn goes back to what the server holds.
+    await act(async () => { while (answers.length) answers.shift()!(); });
+    await act(async () => { while (answers.length) answers.shift()!(); });
+    expect(onCanvas()).toEqual([]);
+    add.mockImplementation(async (ids: number[]) => { void ids; return refused; });
+  });
 });
 
 // The Metric to explain (#988): its own mark, shown in words, never the order of the Metrics.

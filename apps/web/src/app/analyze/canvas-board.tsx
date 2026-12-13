@@ -40,7 +40,7 @@ function EmptyCanvas({ opens, onExample }: { opens: Opens; onExample?: () => voi
 }
 
 /** The canvas: a drop area for Metrics from the Pool (a drag or the + there), their chips, and the empty state. */
-export function CanvasBoard({ ms, explainedId, pending, panel, docked, onPanel, onExample, onDrop, onClear, onExplain, onRemove }: { ms: Metric[]; explainedId: number | null; pending: boolean; /** The panel that is open. */ panel: CanvasPanel | null; /** The panel stands beside the canvas instead of covering the page. */ docked: boolean; /** A button asked for a panel. */ onPanel: (kind: CanvasPanel) => void; /** Absent when there is no example to show. */ onExample?: () => void; onDrop: (s: DropSource | null) => void; onClear: () => void; onExplain: (id: number) => void; onRemove: (id: number) => void }) {
+export function CanvasBoard({ ms, explainedId, panel, docked, onPanel, onExample, onDrop, onClear, onExplain, onRemove }: { ms: Metric[]; explainedId: number | null; /** The panel that is open. */ panel: CanvasPanel | null; /** The panel stands beside the canvas instead of covering the page. */ docked: boolean; /** A button asked for a panel. */ onPanel: (kind: CanvasPanel) => void; /** Absent when there is no example to show. */ onExample?: () => void; onDrop: (s: DropSource | null) => void; onClear: () => void; onExplain: (id: number) => void; onRemove: (id: number) => void }) {
   const opens: Opens = (kind) => ({ type: "button", "data-opens": kind, "aria-expanded": panel === kind, "aria-haspopup": docked ? undefined : "dialog", onClick: () => onPanel(kind) });
   const [over, setOver] = useState(false);
   const n = ms.length;
@@ -72,7 +72,7 @@ export function CanvasBoard({ ms, explainedId, pending, panel, docked, onPanel, 
       </div>
       {n === 0
         ? <EmptyCanvas opens={opens} onExample={onExample} />
-        : <CanvasChips ms={ms} explainedId={explainedId} onExplain={onExplain} onRemove={onRemove} disabled={pending} />}
+        : <CanvasChips ms={ms} explainedId={explainedId} onExplain={onExplain} onRemove={onRemove} />}
     </div>
   );
 }

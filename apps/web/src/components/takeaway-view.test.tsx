@@ -7,7 +7,7 @@ import { judgementWords } from "@ziffr/core/takeaways/judging-words";
 import { headsUpMessage } from "@ziffr/core/heads-up-message";
 import { TakeawayView } from "./takeaway-view";
 
-const takeaway = { kind: "answer", method: "Pearson", sentence: "Support tickets and Return rate tend to move together over 17 months (moderate).", refusal: null, strength: "moderate", strengthText: "moderate", range: null, basis: "compared month by month", assumptions: ["It assumes the link is a straight line."], cautions: ["This result is pulled by 1 month far from the rest."], notes: ["Rank correlation was used instead."], track: "The range would have held 10 of 12 times.", footer: "This shows what moved together; it does not show why.", figures: [], numbers: [], state: null, sureness: null } as Takeaway;
+const takeaway = { kind: "answer", method: "Pearson", sentence: "Support tickets and Return rate tend to move together over 17 months (moderate).", refusal: null, strength: "moderate", strengthText: "moderate", range: null, basis: "compared month by month", assumptions: ["It assumes the link is a straight line."], cautions: ["This result is pulled by 1 month far from the rest."], notes: ["Rank correlation was used instead."], track: "The range would have held 10 of 12 times.", footer: "This shows what moved together; it does not show why.", figures: [], numbers: [], state: null, sureness: null, sees: null, help: null } as Takeaway;
 
 describe("TakeawayView", () => {
   it("with a picture, reads the answer and its caution first, then the picture, then the rest, and a refusal in the same place", () => {
