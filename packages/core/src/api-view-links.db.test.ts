@@ -81,9 +81,10 @@ describe("listing and revoking View Links with a key", () => {
     await expect(revokeViewLinkWithKey(t.saraKey, deckLinkId)).rejects.toBeInstanceOf(Forbidden);
     const { data: still } = await db().from("view_links").select("revoked_at").eq("id", deckLinkId).single();
     expect(still?.revoked_at).toBeNull();
-    // Listing takes a dashboard's id: the deck's id is no dashboard of Sara's (ids of the two tables can coincide, so
-    // when it does, the list is her dashboard's and must still not carry the deck's link).
-    if (deckId !== t.saraDash.id && deckId !== t.adamDash.id) {
+    // Listing takes a dashboard's id: the deck's id is no dashboard of Sara's. Ids of the two tables can coincide: if
+    // the deck's id equals Adam's dashboard id, that is another person's dashboard and Forbidden still applies; only
+    // when it equals Sara's own dashboard id is the list hers, and it must still not carry the deck's link.
+    if (deckId !== t.saraDash.id) {
       await expect(listViewLinksWithKey(t.saraKey, deckId)).rejects.toBeInstanceOf(Forbidden);
     } else {
       expect((await listViewLinksWithKey(t.saraKey, deckId)).map((l) => l.id)).not.toContain(deckLinkId);

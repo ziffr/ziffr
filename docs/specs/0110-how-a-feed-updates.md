@@ -83,7 +83,7 @@ A monthly Metric fed 1000 times a day would store 30,000 raw records a month. St
 
 **Rules around it**
 
-- **History.** `observation_history` grows with every change. The history entries of records that are folded or rolled up are folded too: one entry per fold or roll-up ("31 readings became 1 figure: 80.3"), so history is bounded by the same rule as the records. The figure's own changes stay (they are what people read); only the per-reading entries go.
+- **History.** `observation_history` grows with every change. The history entries of records that are folded or rolled up are folded too: one entry per fold or roll-up ("31 readings became 1 figure: 80.3"), so history is bounded by the same rule as the records. The figure's own changes stay (they are what people read); only the per-reading entries go. Only readings adjacent in time are merged: a kept entry (a Correction, a person's own value, a baseline, an Undo, a reading still loose) ends a run, and readings after it start a new entry of their own, so the figure as a Correction left it stays the boundary of the history.
 - **Undo.** Undo of a reading works while the record is unfolded: it is voided and the figure recomputed. Folded or rolled up, Undo says so and offers a Correction. Undo of a fold is not promised (still open, see the end).
 - **Corrections and Locks.** A Correction changes the figure; the raw records of a locked period are already gone, so a Correction never has to edit them.
 - **Approvals.** What an Approver judges is the figure so far, the same as today's running total. A new reading changes the figure and is judged again by the Workflow's own rules, unchanged.

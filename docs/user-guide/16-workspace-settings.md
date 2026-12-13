@@ -78,6 +78,24 @@ The new Workspace has its own key: everything private in it is sealed again unde
 
 An Installation can lower or raise the size the import accepts with `ZIFFR_IMPORT_MAX_FILE_MB` (200 by default, the size of the file) and `ZIFFR_IMPORT_MAX_TEXT_MB` (1,024 by default, the size once unpacked).
 
+### Moving a customer
+
+Moving a customer means taking a whole Workspace, or an Organisation of several, from one Ziffr to another, for example from a Ziffr you run to hosted Ziffr or the other way. A file comes out of the old Ziffr and is imported into the new one. Nothing is switched off by the move, so choose a quiet moment and keep the old Ziffr until you have checked the new one.
+
+**What you can move.** Everything a [Workspace Export](#workspace-export) holds, as [From a Workspace Export](#from-a-workspace-export) lists it, and with version 4 also notes on a period, Locks, Alerts (paused), Contacts, Stand-ins and the days a Workflow asks. An Organisation Export is one file for each Workspace and a list; its import makes the Organisation, all its Workspaces and the Offers between them, or nothing at all.
+
+**What stays behind.** Sign-ins and passwords, Access Keys, Feed Keys, Webhooks and the connections to Slack, Teams, Telegram or WhatsApp, the Workspace's key, the Outbox and the Audit Log, and the chat links of Contacts. Someone connects those again. What a particular file leaves out, and why, is in the report the page shows before you import.
+
+**The file is not encrypted.** Anyone who holds it can read every value. Keep it as private as the Workspace, send it only to someone who is to have it, and delete it once the import is done. It is not a backup either: Ziffr keeps no copy.
+
+**What to check afterwards.** Open the new Workspace and compare the counts in the report with what you see on the Metrics, Team and dashboards pages. Open a Metric that matters to you and compare a few values and its history. Then: set the people's roles and choose **Invite everyone**; look at the paused Alerts and switch on the ones you want; connect Slack, Teams, Telegram, email and Webhooks again; give each Feed a new key; open each deck once. The import itself sends nothing, so nobody has had a message from the new Ziffr yet. Switch off the old Workspace only after this.
+
+**How long it takes.** A small Workspace is ready in a minute. One with millions of values takes longer; the page shows how many lines it has read, and you can leave and come back.
+
+**"The import stopped".** This is not a fault in the file: the server was restarted or the job ran out of time. What was written is kept, with a checkpoint that says where it stopped. The same file, given again, continues from there and ends as an uninterrupted import would, with no value twice. This works for **6 hours**; after that the half-made Workspace is deleted with its key and you start again with the file. A different file is refused. Today the page shows that the import stopped and why, and the Installation's own tools continue it; there is no button for it yet. An import that failed because of the file or a limit says so, keeps nothing and is not continued.
+
+**An Organisation import never stops half-way.** If anything fails, every Workspace and the Organisation it made are deleted again, and you start again.
+
 ### On a Ziffr that offers trials
 
 Hosted Ziffr offers **Trial Workspaces** instead; a Ziffr that somebody else runs has none, and every Workspace made there is an ordinary one. What the page then says works in a trial, email first, follows what this Ziffr is set up with, also on its [Installation settings](18-installation-settings.md) page. The sign-in page then says, in one line under its heading, that a new address gets an account from the same link; the demo, where it is offered, is a **Try the demo** button under the form. On a wide screen a panel with example screens of Ziffr, all with made-up figures, sits beside the form; on a phone the form comes first and the panel follows below. **User guide**, **Imprint**, **Privacy notice** and **Terms** are at the foot of the form. Where the Ziffr has set it up, a short check against bots by Cloudflare sits above **Send me a sign-in link**; the button works once it has passed. After signing in, First Steps makes one Trial Workspace for you alone. It starts empty, and First Steps leads you to your first metric, or to a ready-made set; nothing in it is made up, so the first value is yours. Add the Metrics you really track as in any Workspace; once you have recorded a value of your own, you can invite colleagues by email (see below), nothing is sent to a Contact for real, and, where this Ziffr deletes trials, the trial is deleted after the number of days the page names (where it keeps them, it stays as an ordinary Workspace).
