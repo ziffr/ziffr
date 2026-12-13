@@ -90,7 +90,17 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
                 {(Object.keys(POLARITY_LABEL) as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
               </NativeSelect>
             </div>
+            {/* The Target Range, as the Metric's own page sets it (Edit details): the core checks both numbers again. */}
+            <div>
+              <Label htmlFor="derived-target-min" className="mb-1.5 block">Target from</Label>
+              <Input id="derived-target-min" name="target_min" type="number" step="any" inputMode="decimal" placeholder="no lower target" aria-describedby="derived-targets-help" className="h-11 text-base md:h-9 md:text-sm" />
+            </div>
+            <div>
+              <Label htmlFor="derived-target-max" className="mb-1.5 block">Target up to</Label>
+              <Input id="derived-target-max" name="target_max" type="number" step="any" inputMode="decimal" placeholder="no upper target" aria-describedby="derived-targets-help" className="h-11 text-base md:h-9 md:text-sm" />
+            </div>
           </div>
+          <p id="derived-targets-help" className="mt-4 text-xs text-muted-foreground">The Target Range applies to every period. Targets for single periods and Projections are not set on a calculated Metric: it reads those of its Metrics. Nobody enters its values, so it has no allowed range, no note to ask for and no Unusual Value check.</p>
           <div id="derived-period-help" aria-live="polite" className="mt-4 space-y-1 text-sm">
             {problem ? <p role="status" className="text-destructive">{problem}</p> : longerPeriod && (
               <>
