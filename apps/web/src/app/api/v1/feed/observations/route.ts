@@ -3,19 +3,21 @@
 // counted over all its keys, and a batch that would cross that is refused whole, so a run never half-succeeds silently.
 // One batch runs at a time per Feed; the claim is one locked database step, so parallel requests cannot pass it.
 import { once, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { claimFeedBatch, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
-import { errorBody, feedRoute, jsonBody } from "@/lib/api";
+import { claimFeedBatch, FEED_BATCH_MAX, feedUpdateMode, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
+import { ApiError, errorBody, feedRoute, jsonBody } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { FeedBatch, FeedBatchAnswer } from "../../schemas";
 
 /** A batch of 500 values with Breakdowns fits in this. */
-const MAX_BATCH_BODY = 1024 * 1024;
+const MAX_BATCH_BODY = 4 * 1024 * 1024;
 
 /** Records a batch. 200 with a result per item; 409 for a reused Idempotency-Key with another body; 429 when the day's
  * limit would be crossed. */
 export const POST = feedRoute(async (feed, req) => {
   const idem = idempotencyKey(req);
   const { items } = FeedBatch.parse(await jsonBody(req, MAX_BATCH_BODY));
+  // A Feed that updates as events takes 500 items a call; one that updates as state takes a whole set, up to the schema's limit (spec 0110).
+  if (items.length > FEED_BATCH_MAX && (await feedUpdateMode(feed.workspaceId, feed.feedId)) === "events") throw new ApiError("invalid_request", `This Feed takes at most ${FEED_BATCH_MAX} items in a call; a Feed that updates as state takes more.`);
   let retryAfter: number | null = null;
   let taken = 0;
   const answer = async (run?: BatchRun): Promise<StoredAnswer> => {

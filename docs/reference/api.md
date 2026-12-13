@@ -1515,6 +1515,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `name` | string | yes | The Feed's name, as values from it show in Ziffr. |
+| `update_mode` | `"state"`, `"events"` | yes | How this Feed updates. state: the items of one Metric and period are the whole set, and the newest set replaces this Feed's earlier set (an identical set changes nothing); up to 20,000 items a call. events: every value stays; up to 500 items a call. |
 | `year_start_month` | integer, 1 to 12 | yes | The month the workspace's fiscal year starts in, 1 (January) to 12: where its Metrics' quarters and years start. |
 | `metrics` | object | yes | The Metrics it submits to and that take API values. |
 | `metrics.items` | array of object | yes | This page, at most `limit` long. |
@@ -1554,10 +1555,11 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `items` | array of object (at most 500) | yes | 1 to 500 values; each is taken or refused on its own. |
+| `items` | array of object (at most 20000) | yes | 1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole. |
 | `items[].metric` | string | yes | The Metric's slug, as GET /feed lists it. |
 | `items[].period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
-| `items[].value` | number | yes | The value. With a breakdown, the total; the rows need not add up to it. |
+| `items[].value` | number | no | The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true. |
+| `items[].empty` | boolean | no | State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused. |
 | `items[].breakdown` | array of object (at most 500) | no | The value's parts, such as per region. |
 | `items[].breakdown[].label` | string, at most 200 characters | yes |  |
 | `items[].breakdown[].value` | number | yes |  |
@@ -1570,7 +1572,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `results` | array of object | yes | One per item, in the order sent. |
 | `results[].metric` | string | yes |  |
 | `results[].period` | string or null | yes | The period it was meant for, YYYY-MM-DD; null when the Metric was not found. |
-| `results[].status` | `"recorded"`, `"awaiting_approval"`, `"locked"`, `"refused"` | yes | recorded; waiting for Approval (an Unusual Value, or every value under its Workflow); locked (it went to the Metric's owner as a proposed Correction); or refused. |
+| `results[].status` | `"recorded"`, `"awaiting_approval"`, `"locked"`, `"unchanged"`, `"refused"` | yes | recorded; waiting for Approval (an Unusual Value, or every value under its Workflow); locked (it went to the Metric's owner as a proposed Correction); or refused. |
 | `results[].imported` | boolean | no | An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval. |
 | `results[].code` | string | no | Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token. |
 | `results[].detail` | string | yes |  |

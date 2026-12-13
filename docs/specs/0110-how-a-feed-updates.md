@@ -257,3 +257,10 @@ Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** 
 - Known limit (#2790): after a Correction or an Undo, the stored figure stands in for the Raw Records it replaced, so an Average then means the average of what counts, not of every value that came in (10 and 20, a Correction to 18, then 30 gives 24, pinned in `raw-records-take-back.db.test.ts`). Say so in the guide when ticket 9 offers Average, or make Correction and Undo write Raw Records first.
 - Known limit: after a Lock roll-up, an unlock followed by a new value counts the Average again from the stored figure (the baseline path).
 - Not measured yet: the 30,000-value volume run (rows stored per period are at most K + 8 by construction).
+
+## Notes from ticket 7 (State and Events with replacement)
+
+- A set is stored as one summary of eight Raw Records marked with the Feed's id and a keyed fingerprint of its sorted values (never a plain hash). A period that holds Feed sets is not folded or rolled up, so time order stays exact; this is a known limit.
+- Taking away the only thing in a period (an empty flag from the Feed with no other value or set left) is refused with `would_be_empty`: a period always keeps a figure. Owner may overrule.
+- The pre-recording checks (Unusual Value, a Lock's proposed Correction) see the set's own figure, and 0 on removal.
+- A State call may carry up to 20,000 items; an Events call keeps 500.

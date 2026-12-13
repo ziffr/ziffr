@@ -513,6 +513,7 @@ const FeedMetric = z.object({
 /** GET /api/v1/feed answers this. */
 export const FeedOverview = z.object({
   name: z.string().describe("The Feed's name, as values from it show in Ziffr."),
+  update_mode: z.enum(["state", "events"]).describe("How this Feed updates. state: the items of one Metric and period are the whole set, and the newest set replaces this Feed's earlier set (an identical set changes nothing); up to 20,000 items a call. events: every value stays; up to 500 items a call."),
   year_start_month: z.number().int().min(1).max(12).describe("The month the workspace's fiscal year starts in, 1 (January) to 12: where its Metrics' quarters and years start."),
   metrics: pageOf(FeedMetric).describe("The Metrics it submits to and that take API values."),
 });
@@ -531,18 +532,19 @@ export const ApiWorkspace = z.object({
 const FeedItem = z.object({
   metric: slugParam.describe("The Metric's slug, as GET /feed lists it."),
   period: periodDate.optional().describe("The period's first day, YYYY-MM-DD; the current period if left out."),
-  value: z.number().describe("The value. With a breakdown, the total; the rows need not add up to it."),
+  value: z.number().optional().describe("The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true."),
+  empty: z.boolean().optional().describe("State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per region."),
 }).strict();
 
 /** POST /api/v1/feed/observations takes this. */
-export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(500).describe("1 to 500 values; each is taken or refused on its own.") }).strict();
+export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(20000).describe("1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole.") }).strict();
 
 /** What became of one item, in the order sent. Its words never hold an earlier value: a Feed may not read values. */
 const FeedItemResult = z.object({
   metric: z.string(),
   period: z.string().nullable().describe("The period it was meant for, YYYY-MM-DD; null when the Metric was not found."),
-  status: z.enum(["recorded", "awaiting_approval", "locked", "refused"]).describe("recorded; waiting for Approval (an Unusual Value, or every value under its Workflow); locked (it went to the Metric's owner as a proposed Correction); or refused."),
+  status: z.enum(["recorded", "awaiting_approval", "locked", "unchanged", "refused"]).describe("recorded; waiting for Approval (an Unusual Value, or every value under its Workflow); locked (it went to the Metric's owner as a proposed Correction); or refused."),
   imported: z.boolean().optional().describe("An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval."),
   code: z.string().optional().describe("Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token."),
   detail: z.string(),

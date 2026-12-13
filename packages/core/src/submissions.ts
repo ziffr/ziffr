@@ -128,6 +128,11 @@ export function submitValue(input: SubmissionInput, effects: SubmissionEffects =
   return takeValue(input, effects, provenSenderId, false, recordObservation);
 }
 
+/** Takes a Feed's State set as one value of its period (spec 0110, ticket 7; feed-state.ts): everything submitValue checks (the Feed's Token, the Metric's Sources, Locks, Workflow, limits, the intake log) applies; only the recording is the Feed's own. */
+export function submitFeedSet(input: SubmissionInput, record: Recording, effects: SubmissionEffects = submissionEffects): Promise<SubmissionResult> {
+  return takeValue(input, effects, undefined, false, record);
+}
+
 /** What the capture operation settles before it records, and what the intake tells it back. Built by the core only,
  * never from what a browser sends: it is an argument of its own so that no submission can carry it. */
 type Captured = {

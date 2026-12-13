@@ -70,3 +70,50 @@ export function foldKeepsFigure(kind: InPeriodAggregation, older: Summary | null
   if (kind === "average" && minus(plus(fractionOf(next.hi), fractionOf(next.lo)), exact).num !== BigInt(0)) return false;
   return figureOfWithSummary(kind, older, [...folded, ...kept]) === figureOfWithSummary(kind, next, kept);
 }
+
+/** One step of a period in time order: a loose value, or a run of values kept as their summary (an older fold, or a Feed's State set). */
+export type Block = number | Summary;
+
+const asSummary = (b: Block): Summary => (typeof b === "number" ? foldInto(null, [b]) : b);
+
+/** The summary of two runs of values, the first older than the second: what folding both would make (the exact total survives as two doubles). */
+export function joinSummaries(a: Summary, b: Summary): Summary {
+  const exact = plus(plus(fractionOf(a.hi), fractionOf(a.lo)), plus(fractionOf(b.hi), fractionOf(b.lo)));
+  const hi = nearest(exact);
+  return { first: a.first, last: b.last, min: b.min < a.min ? b.min : a.min, max: b.max > a.max ? b.max : a.max, count: a.count + b.count, sum: addUp(a.sum, b.sum), hi, lo: nearest(minus(exact, fractionOf(hi))) };
+}
+
+/** The figure of blocks in time order (spec 0110, ticket 7). With no more than one summary, first, it is exactly what figureOfWithSummary makes; with a Feed's set among loose values the runs are joined first. Null for none. */
+export function figureOfBlocks(kind: InPeriodAggregation, blocks: readonly Block[]): number | null {
+  if (!blocks.length) return null;
+  const [head, ...rest] = blocks;
+  if (rest.every((b) => typeof b === "number")) return typeof head === "number" ? figureOfWithSummary(kind, null, blocks as number[]) : figureOfWithSummary(kind, head, rest as number[]);
+  return figureOfWithSummary(kind, blocks.map(asSummary).reduce(joinSummaries), []);
+}
+
+/** The Feed sets among a period's live Raw Records (`feed` is set on their parts): each Feed's summary at the id of its first part, or undefined when one is not whole (the caller then trusts nothing). */
+export function setBlocksOf(rows: readonly { id: number; part: string | null; feed: string | null; value: unknown }[]): { at: number; feed: string; summary: Summary }[] | undefined {
+  const by = new Map<string, typeof rows[number][]>();
+  for (const r of rows) if (r.feed !== null) by.set(r.feed, [...(by.get(r.feed) ?? []), r]);
+  const out: { at: number; feed: string; summary: Summary }[] = [];
+  for (const [feed, parts] of by) {
+    const summary = summaryOf(parts);
+    if (!summary) return undefined;
+    out.push({ at: Math.min(...parts.map((p) => p.id)), feed, summary });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** A period's blocks oldest first: the fold's summary (older than everything), then loose values and Feed sets by the id they were written at. */
+export function orderBlocks(summary: Summary | null, values: readonly { id: number; value: number }[], sets: readonly { at: number; summary: Summary }[]): Block[] {
+  const later = [...values.map((v) => ({ at: v.id, block: v.value as Block })), ...sets.map((s) => ({ at: s.at, block: s.summary as Block }))].sort((a, b) => a.at - b.at).map((x) => x.block);
+  return summary ? [summary, ...later] : later;
+}
+
+/** What to write when a value arrives in a period that holds a Feed's set: as planFigure, with the blocks (in time order) for the live Raw Records. */
+export function planFigureBlocks(kind: InPeriodAggregation, s: { stored: number | null; blocks: readonly Block[] | null; value: number; replacesFilledIn: boolean }): { after: number; supersede: boolean; baseline: number | null } {
+  if (s.replacesFilledIn) return { after: s.value, supersede: true, baseline: null };
+  if (s.blocks !== null && figureOfBlocks(kind, s.blocks) === s.stored) return { after: figureOfBlocks(kind, [...s.blocks, s.value]) as number, supersede: false, baseline: null };
+  const values = s.stored === null ? [s.value] : [s.stored, s.value];
+  return { after: figureOfBlocks(kind, values) as number, supersede: true, baseline: s.stored };
+}

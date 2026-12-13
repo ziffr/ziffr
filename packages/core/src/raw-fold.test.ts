@@ -1,6 +1,6 @@
 // The summary of folded Raw Records (spec 0110, ticket 4; GLOSSARY: Raw Record, In-period Aggregation): folding changes no figure.
 import { describe, expect, it } from "vitest";
-import { foldInto, foldKeepsFigure, partsOf, summaryOf, SUMMARY_PARTS } from "./raw-fold";
+import { figureOfBlocks, foldInto, foldKeepsFigure, partsOf, summaryOf, SUMMARY_PARTS, type Block } from "./raw-fold";
 import { figureOf, figureOfWithSummary, IN_PERIOD_AGGREGATIONS, planFigure } from "./period-aggregation";
 import { seeded } from "./test/period-figure-harness";
 
@@ -96,5 +96,27 @@ describe("a fold that would lose digits", () => {
     for (const kind of IN_PERIOD_AGGREGATIONS) expect(foldKeepsFigure(kind, null, plain.slice(0, 3), [plain[3]]), kind).toBe(true);
     // The unfolded values keep their exact Average; nothing was changed by asking.
     expect(figureOf("average", wide)).toBe(figureOf("average", wide));
+  });
+});
+
+describe("a Feed's set among other values (spec 0110, ticket 7)", () => {
+  it("makes the figure of all the values in time order, however they are cut into loose values and sets", () => {
+    const all = values(30);
+    for (const kind of IN_PERIOD_AGGREGATIONS) {
+      for (let a = 1; a < all.length; a += 4) {
+        for (const b of [a + 1, a + 5, all.length]) {
+          const blocks: Block[] = [...all.slice(0, a - 1), foldInto(null, all.slice(a - 1, a + 1 > b ? b : a + 1)), ...all.slice(Math.min(b, a + 1), b), ...all.slice(b)].slice(0);
+          const flat = [...all.slice(0, a - 1), ...all.slice(a - 1, a + 1 > b ? b : a + 1), ...all.slice(Math.min(b, a + 1))];
+          expect(figureOfBlocks(kind, blocks), `${kind} ${a} ${b}`).toBe(figureOf(kind, flat));
+        }
+      }
+    }
+  });
+
+  it("is figureOfWithSummary when no set stands among loose values, and null for none", () => {
+    const all = values(12);
+    const s = foldInto(null, all.slice(0, 5));
+    for (const kind of IN_PERIOD_AGGREGATIONS) expect(figureOfBlocks(kind, [s, ...all.slice(5)])).toBe(figureOfWithSummary(kind, s, all.slice(5)));
+    expect(figureOfBlocks("sum", [])).toBeNull();
   });
 });
