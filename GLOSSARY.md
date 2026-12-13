@@ -43,7 +43,7 @@ A Derived Metric that adds up a list of Metrics it keeps, its parts, such as the
 _Avoid_: Roll-up, consolidation, group sum
 
 **Aggregation**:
-How a metric's values combine into a longer period: summed (revenue, deals), averaged (a score), the last value (a balance), or not at all (a rate).
+How a metric's values combine into a longer period, shown in the Metric form as **How periods add up**: summed (revenue, deals), averaged (a score), the last value (a balance), or not at all (a rate). An average is the plain average of the periods' figures, not weighted: a month with 100 readings counts the same as one with 3 (an "average of averages"). Not the In-period Aggregation (how one period's value is made).
 _Avoid_: Roll-up, rollup method, combine rule
 
 **Display Period**:
@@ -166,19 +166,23 @@ How many live Raw Records a Workspace may hold at once (spec 0110, ticket 11): i
 _Avoid_: Quota, storage limit
 
 **Raw Record**:
-One submitted value of a period, kept as it came (spec 0110). The Period Figure is worked out from a period's live Raw Records by the Metric's In-period Aggregation. A Raw Record is live, superseded, voided or folded; only live ones count. Ticket 1 only converts every stored value into one; nothing reads them yet.
+One submitted value of a period, kept as it came (spec 0110). The Period Figure is worked out from a period's live Raw Records by the Metric's In-period Aggregation. A Raw Record is live, superseded, voided or folded; only live ones count. While a period is open, Ziffr folds older ones into one summary so the figure stays exact; a folded Raw Record cannot be taken back on its own, a Correction is the way back.
 _Avoid_: Row, entry, submission
 
-**In-period Aggregation**:
-How a Metric's live Raw Records become the Period Figure: Last, First, Sum, Average, Min or Max. It replaces the Submission Rule (overwrite and keep both become Last, add up becomes Sum, reject becomes First). Not the Aggregation between periods (how periods roll up into a year).
-_Avoid_: Update mode, combine rule
+**Period Figure**:
+The number a period holds for a Metric, made from the period's live Raw Records by the Metric's In-period Aggregation. It is what charts, comparisons and Widgets show. A Value is a Period Figure as one person or Feed sent it; "Period Figure" is the word when the figure is meant, whichever Raw Records it came from. Not a longer period's figure, which the Aggregation makes from Period Figures.
+_Avoid_: Result, period value
 
-**Submission Rule**:
-Part of a metric's description that sets its period and what happens when a second value arrives for the same period: reject, overwrite, add up, or keep both. With **add up** and a Workflow, a period's value is a **running total**, shown **so far**, until it becomes final after its Due Date: only then is it checked, approved, published and locked. **Close the period** finishes the total of an ended period sooner.
-_Avoid_: Dedup rule, overwrite policy
+**In-period Aggregation**:
+How a Metric's live Raw Records become the Period Figure, shown in the Metric form as **How a period's value is made**: Last (the newer value replaces the older), First (a second value is refused), Sum (all values are added up) or Last with every value kept. It replaces the Submission Rule, whose four settings are its special cases (overwrite and keep both become Last, add up becomes Sum, reject becomes First). With Sum and a Workflow, a period's value is a **running total**, shown **so far**, until it becomes final after its Due Date: only then is it checked, approved, published and locked; **Close the period** finishes the total of an ended period sooner. Not the Aggregation between periods (**How periods add up**).
+_Avoid_: Submission Rule, Update mode, combine rule, Dedup rule, overwrite policy
+
+**Submission Rule** (retired):
+Now **In-period Aggregation**. Kept here only so old text finds its way.
+_Avoid_: use In-period Aggregation instead
 
 **Prompt**:
-A scheduled message asking a submitter for a metric's value for the current period, e.g. "How many deals today?" It goes out through the submitter's Connectors: one Delivery for each way they chose (up to three, in order, all at once), but only ways the Metric accepts answers by (its Sources). Otherwise it goes by the first way both allow where the person can be reached (Slack, Teams, Telegram, then email), and never with a form link for a Metric that refuses the Web form. Where a way receives values, answering it records the value, elsewhere it carries the personal form link. The first accepted value on any way closes the Prompt: the other Deliveries are updated where their way allows ("Answered on Telegram: 3"), and a later answer follows the Submission Rule and is never dropped silently. A reminder goes only by the first way. While a Prompt for an earlier period is unanswered and its value still due, the personal form link starts at that period. When no allowed way reaches the person it waits in the Outbox as "Not sent" and the Metric's owner is told once. A person may stop Prompts by a way (**unsubscribed**, by email): nothing is then asked of them that way, the owners of the Metrics concerned are told who is still asked, and only the person switches it on again (in Ziffr, by Undo right after unsubscribing, or by confirming the one email the Metric's owner may have sent to them). Say what stops as "asked for numbers", never only "reminders", which are follow-ups.
+A scheduled message asking a submitter for a metric's value for the current period, e.g. "How many deals today?" It goes out through the submitter's Connectors: one Delivery for each way they chose (up to three, in order, all at once), but only ways the Metric accepts answers by (its Sources). Otherwise it goes by the first way both allow where the person can be reached (Slack, Teams, Telegram, then email), and never with a form link for a Metric that refuses the Web form. Where a way receives values, answering it records the value, elsewhere it carries the personal form link. The first accepted value on any way closes the Prompt: the other Deliveries are updated where their way allows ("Answered on Telegram: 3"), and a later answer follows the In-period Aggregation and is never dropped silently. A reminder goes only by the first way. While a Prompt for an earlier period is unanswered and its value still due, the personal form link starts at that period. When no allowed way reaches the person it waits in the Outbox as "Not sent" and the Metric's owner is told once. A person may stop Prompts by a way (**unsubscribed**, by email): nothing is then asked of them that way, the owners of the Metrics concerned are told who is still asked, and only the person switches it on again (in Ziffr, by Undo right after unsubscribing, or by confirming the one email the Metric's owner may have sent to them). Say what stops as "asked for numbers", never only "reminders", which are follow-ups.
 _Avoid_: Reminder, nudge
 
 **Combined Prompt**:
@@ -214,7 +218,7 @@ A starting point for a new Workflow: its steps, Due Date and reminders, Checklis
 _Avoid_: Preset, blueprint, process template
 
 **Due Date**:
-When a period's value must be in, counted in working days after the period ends, e.g. the 3rd working day. A running total takes values for the period until then and becomes final after it (see Submission Rule).
+When a period's value must be in, counted in working days after the period ends, e.g. the 3rd working day. A running total takes values for the period until then and becomes final after it (see In-period Aggregation).
 _Avoid_: Deadline, cut-off
 
 **Schedule**:
@@ -1105,7 +1109,7 @@ The replies between asker and assignee on an action. Everyone who sees its Metri
 _Avoid_: Conversation, chat, comments
 
 **Correction**:
-A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the Submission Rule adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), and where it keeps all values, accepting keeps it beside the others. Only the metric owner is shown what accepting makes of the total.
+A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the In-period Aggregation adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), and where it keeps all values, accepting keeps it beside the others. Only the metric owner is shown what accepting makes of the total.
 _Avoid_: Fix, edit, amendment
 
 **Undo** (of a value):

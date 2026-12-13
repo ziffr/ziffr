@@ -11,13 +11,13 @@ const MEMBER_STEPS: TourStep[] = [
   { href: "/dashboards", title: "See what others see", body: "Switch “Viewing as” to Anna, then to the Guest, and watch what each can open. Roles decide it." },
   { href: "/analyze", title: "Analyze", body: "Run “What drives Cost?” and look at what it finds. Open a result’s menu → Add to dashboard." },
   { href: "/decks", title: "Open a deck", body: "Open the board update and click through its slides. Its numbers are live." },
-  { href: "/connectors/coming-in/replies", title: "Capture a value", body: "Answer Anna’s Slack Prompt with a number. Send a second one and watch the Submission Rule." },
+  { href: "/connectors/coming-in/replies", title: "Capture a value", body: "Answer Anna’s Slack Prompt with a number. Send a second one and watch how the period's value is made." },
   { href: "/metrics/new", title: "Define a metric", body: "Pick “Customer satisfaction” from the catalog and choose who reports it. The demo won’t save it: that is what a trial is for." },
 ];
 
 /** The steps' words where visitors may change the demo: what the last steps do now works, and is shared until the demo starts fresh. */
 const CHANGES_WORDS: Record<string, string> = {
-  "Capture a value": "Answer Anna’s Slack Prompt with a number: it is recorded, and the dashboard moves. Send a second one and watch the Submission Rule.",
+  "Capture a value": "Answer Anna’s Slack Prompt with a number: it is recorded, and the dashboard moves. Send a second one and watch how the period's value is made.",
   "Define a metric": "Pick “Customer satisfaction” from the catalog and choose who reports it. The Metric is saved, and everyone in the demo sees it until the demo starts fresh.",
   "Submit a value": "Open a metric you submit and record its latest value, or answer the Prompt you get. Everyone in the demo sees it until the demo starts fresh.",
 };

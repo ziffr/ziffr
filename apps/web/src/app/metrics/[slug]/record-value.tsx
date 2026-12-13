@@ -1,5 +1,5 @@
 "use client";
-// Record a value from the Metric's page (GLOSSARY: Submitter, Submission Rule, Lock, Approval, Breakdown; ticket #521):
+// Record a value from the Metric's page (GLOSSARY: Submitter, In-period Aggregation, Lock, Approval, Breakdown; ticket #521):
 // the page's one main action for someone who submits the Metric. The form goes through the same intake as their form
 // link, so the Metric's rule, Locks, Workflow and Retention apply, and what comes back is the intake's own words. The
 // core checks again who may record; this only asks for the number. A slide-over (docs/specs/0036-app-layout.md).

@@ -1,6 +1,6 @@
 // Writing a replaced value (GLOSSARY: Correction, Self-check): the one write of the two paths that change a recorded
 // value without taking it in again, an accepted Correction and a value its submitter corrects in a Self-check. What
-// intake asks (Lock, Submission Rule, the sender's Token) does not apply here. A write counts only when the database
+// intake asks (Lock, In-period Aggregation, the sender's Token) does not apply here. A write counts only when the database
 // confirms that it wrote exactly one value, and only while that value is still as it was read, so a change made in
 // between is never overwritten; otherwise it throws Ziffr's words and the database's stay in the server log.
 // Security: callers decide who may do this; the Workspace, Metric and period they pass bound every read and write.

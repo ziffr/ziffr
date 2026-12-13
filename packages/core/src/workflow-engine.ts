@@ -397,7 +397,7 @@ async function claimTotal(ws: string, metricId: number, period: string): Promise
   };
 }
 
-/** Whether a period's total is still running on a day (GLOSSARY: Submission Rule): the Metric adds up all values and
+/** Whether a period's total is still running on a day (GLOSSARY: In-period Aggregation): the Metric adds up all values and
  * the period's Due Date is not over. A Due Date that is the period's last day (0 working days) still waits for its end. */
 const stillRunning = (m: Metric, wf: Workflow, period: string, day: string) => m.submission_rule === "add" && day <= dueDate(period, m.period, wf.config);
 

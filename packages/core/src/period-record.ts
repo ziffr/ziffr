@@ -53,7 +53,7 @@ export type PeriodRecord = {
   originalValue: number | null;
   /** Where the period is in its Workflow; null for a Metric without one, or before it started. */
   state: PeriodStateName | null;
-  /** With "submitted": the value is a running total that is not final yet (GLOSSARY: Submission Rule). */
+  /** With "submitted": the value is a running total that is not final yet (GLOSSARY: In-period Aggregation). */
   soFar?: boolean;
   /** The Workflow's note on the period, such as why a value waits. */
   note: string | null;

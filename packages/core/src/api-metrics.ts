@@ -1,7 +1,7 @@
 // Metrics created and changed by programs (spec 0003, ticket #211; GLOSSARY: Metric, Access Key, Target Range,
 // Target Series, Projection). A key with metrics:write creates a Metric as its creator, through the web form's
 // createMetric; one with metrics:edit changes a Metric's description (name, description, unit, format, period while it
-// has no values, Submission Rule, Polarity, Target Range, Attainment method), its Sources, its Workflow, its Target
+// has no values, In-period Aggregation, Polarity, Target Range, Attainment method), its Sources, its Workflow, its Target
 // Series and its Projections through the same core functions as the Metric's page, so every field is checked the same
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
@@ -404,7 +404,7 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
 }
 
 /** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, Calculation Note, Other Names, unit, format,
- * Submission Rule, Polarity, Target Range, Attainment method, and the period while it has no values), its Sources and,
+ * In-period Aggregation, Polarity, Target Range, Attainment method, and the period while it has no values), its Sources and,
  * for its owner, its Workflow, as the Metric's page and the Workflow dropdown do. Everything is checked before the
  * first change. Its history names the key. Returns it as programs see it. */
 export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string, patch: ApiMetricPatch): Promise<ApiMetricDetail> {

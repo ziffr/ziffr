@@ -1,5 +1,5 @@
 // Values and Metric names sealed with the Workspace Key, against the real database (spec 0028 step 2, ticket #248;
-// GLOSSARY: Workspace Key, Observation, Submission Rule, Breakdown, Target Series): a value is written sealed for its
+// GLOSSARY: Workspace Key, Observation, In-period Aggregation, Breakdown, Target Series): a value is written sealed for its
 // row and read opened, "add up" under two writers adds both and sums exactly, plain values from before still read and
 // are sealed by the re-encryption job without a history entry, a destroyed key leaves nothing readable, and no sealed
 // column holds a known number or name.
@@ -116,7 +116,7 @@ describe("a value", () => {
     expect(cipher.open({ table: "observations", column: "value", row: row.id as number }, history![0].value_sealed as string)).toBe("100");
   });
 
-  it("is written by the database only as the Metric's Submission Rule says, and only if the period is as the core read it", async () => {
+  it("is written by the database only as the Metric's In-period Aggregation says, and only if the period is as the core read it", async () => {
     const w = await setup({ rule: "overwrite" });
     const call = (over: Record<string, unknown>) => db().rpc("record_value", { p_metric: w.metricId, p_period: PERIOD, p_op: "insert", p_new_id: 1, p_value: 1, p_value_sealed: null, p_submitter: w.owner, p_source: "api", p_access_key: null, p_imported: false, p_expect_id: null, p_expect_count: 0, p_expect_value: null, p_expect_rows: null, p_rows: [], ...over });
     // Adding is not what an "overwrite" Metric does; nothing is written.

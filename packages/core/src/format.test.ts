@@ -244,6 +244,19 @@ describe("SOURCE_LABEL", () => {
   });
 });
 
+describe("RULE_LABEL", () => {
+  it("names each In-period Aggregation by its first word and what it does", async () => {
+    vi.resetModules();
+    const { RULE_LABEL } = await import("./format");
+    expect(RULE_LABEL).toEqual({
+      reject: "First: a second value is refused",
+      overwrite: "Last: the newer value replaces the older",
+      add: "Sum: all values are added up",
+      keep_both: "Last: every value is kept, the newest shows",
+    });
+  });
+});
+
 describe("RULE_PLAIN", () => {
   it("says in plain words what a second value for the same period does", async () => {
     // Imported afresh inside the test so the table counts as covered by it (as the SOURCE_LABEL test above).

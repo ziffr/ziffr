@@ -1,4 +1,4 @@
-// A table of values against the real database (spec 0082, #1731; GLOSSARY: Access Key, Submission Rule): each cell is
+// A table of values against the real database (spec 0082, #1731; GLOSSARY: Access Key, In-period Aggregation): each cell is
 // answered on its own with its place, a Metric the creator does not see answers as one that does not exist, a table that
 // cannot be read records nothing, and a key without the scope is refused.
 import { afterEach, describe, expect, it, vi } from "vitest";

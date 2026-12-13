@@ -1,6 +1,6 @@
 "use server";
 // Fill in for someone (GLOSSARY: Filled-in Value; spec 0046), as a thin call: the core decides who may, from facts it reads
-// itself (the Metric's and the Workflow's owner, the Due Date, Away, the Lock, the Submission Rule), and refuses in words
+// itself (the Metric's and the Workflow's owner, the Due Date, Away, the Lock, the In-period Aggregation), and refuses in words
 // that say what to do instead. The browser sends only the Metric, the period, the person and the text typed.
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";

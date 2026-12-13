@@ -85,7 +85,7 @@ The tour reads first, because a demo is mostly for looking:
 2. **See what others see**: switch **View the demo as** to Anna and to the Guest.
 3. **Analyze**: run a Recipe, look at what it finds and open a result's menu to **Add to dashboard**.
 4. **Open a deck** and click through its slides.
-5. **Capture a value** by answering a Slack Prompt, and send a second one to see the Submission Rule. Where visitors may change the demo, the answer is recorded and the dashboard moves.
+5. **Capture a value** by answering a Slack Prompt, and send a second one to see the In-period Aggregation. Where visitors may change the demo, the answer is recorded and the dashboard moves.
 6. **Define a metric** from the catalog. Where visitors may change the demo, it is saved and everyone in the demo sees it until the demo starts fresh; elsewhere the demo won't save it, which is what a trial is for.
 
 A Guest gets a shorter tour of three steps, since they create nothing: **Look at what is shared**, **Submit a value** and **Answer a question**.
@@ -284,7 +284,7 @@ Under **Your channels** you see **Email**, **Slack**, **Telegram**, **Teams** (s
 
 **Other systems** lists your **Personal Webhooks**, with **Manage**, and offers **Set up a webhook** where the Workspace allows them. A Webhook is not one of the choices above. The ticket system is no longer a choice, because it never sent anything: if you had picked it, the team default applies now.
 
-**Requests for numbers** can go by up to three ways at once, for example Slack, Telegram and email. Under **Choose by type instead**, pick the first way, then **Also by** a second and a third. The order matters: a Prompt goes by every way in your list at the same time, and the first answer on any of them counts. The other messages are updated where the app allows it ("Answered on Telegram: 3" on Slack and Telegram; an email's form link says **Already answered**), and an answer that comes later on another way follows the Metric's Submission Rule and is never dropped without a word. Reminders of a missing value go by your first way only, so you are not pinged three times. A way the Metric does not accept answers by, or that cannot reach you, is left out of that Prompt, and the rest still go. Quiet Hours hold every way: a message that waits is not sent afterwards if you answered meanwhile.
+**Requests for numbers** can go by up to three ways at once, for example Slack, Telegram and email. Under **Choose by type instead**, pick the first way, then **Also by** a second and a third. The order matters: a Prompt goes by every way in your list at the same time, and the first answer on any of them counts. The other messages are updated where the app allows it ("Answered on Telegram: 3" on Slack and Telegram; an email's form link says **Already answered**), and an answer that comes later on another way follows the Metric's In-period Aggregation and is never dropped without a word. Reminders of a missing value go by your first way only, so you are not pinged three times. A way the Metric does not accept answers by, or that cannot reach you, is left out of that Prompt, and the rest still go. Quiet Hours hold every way: a message that waits is not sent afterwards if you answered meanwhile.
 
 If you pick nothing and the team has no default for Prompts, the default is **every way you have connected**: Slack, Teams, Telegram and email, in that order, each only where the Metric takes values by it. Connecting Slack or Telegram adds it by itself; once you pick a list of your own, only that list counts.
 

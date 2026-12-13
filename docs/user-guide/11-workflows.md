@@ -260,7 +260,7 @@ A **Lock**ed period takes no more values. A period is locked in one of three way
 
 **No period locks before it has ended**, in any of the three ways. A period has ended on the day after its last day, in the Workspace's time zone.
 
-- A value sent early, for a period that is still running, is checked, approved and published as any other, except for a [running total](#a-running-total), which waits for its Due Date. It stays open, so the Submission Rule applies to later values as before. This also holds for an Approval or a Self-check given before the end: the value is published and the period is not locked yet.
+- A value sent early, for a period that is still running, is checked, approved and published as any other, except for a [running total](#a-running-total), which waits for its Due Date. It stays open, so the In-period Aggregation applies to later values as before. This also holds for an Approval or a Self-check given before the end: the value is published and the period is not locked yet.
 - With a locking Publish step, the first run of the Workflow after the period has ended locks it: the daily run, the Workflow's own schedule where it has one, or a run you start by hand. What follows a Lock, such as the owner's summary and **Send Snapshot**, happens then.
 - A period that somebody unlocked is not locked again by a run. Neither is one published while the Publish step did not lock. A waiting period also stays published, and no later run locks it, when its Metric changes or leaves its Workflow or is archived, or when a run finds that the Publish step no longer locks.
 - **Lock …** and **Close the period** take the last period that has ended.

@@ -1,5 +1,5 @@
 // Formatting values and dates the way Ziffr shows them everywhere (GLOSSARY: Metric, Metric Description, Number
-// Style, Submission Rule). Periods are named in periods.ts.
+// Style, In-period Aggregation). Periods are named in periods.ts.
 //
 // A value is written from three things only (spec 0022): the Workspace's Number Style for the digits, and the
 // Metric's unit, the side it stands on and its decimals. `format` adds nothing of its own. Every writer takes the
@@ -157,12 +157,12 @@ export function formatDate(d: string | Date) {
   return Number.isNaN(date.getTime()) ? "–" : fmtDate(date, "d MMM yyyy");
 }
 
-/** How each Submission Rule is described. */
+/** How each In-period Aggregation is described. */
 export const RULE_LABEL: Record<SubmissionRule, string> = {
-  reject: "Reject a second value",
-  overwrite: "Overwrite with the newer value",
-  add: "Add up all values",
-  keep_both: "Keep every value",
+  reject: "First: a second value is refused",
+  overwrite: "Last: the newer value replaces the older",
+  add: "Sum: all values are added up",
+  keep_both: "Last: every value is kept, the newest shows",
 };
 
 /** What a second value for the same period does, in words for someone filling in a form (no "overwrite"). */

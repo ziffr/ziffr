@@ -1,4 +1,4 @@
-// Plotted series (GLOSSARY: Metric, Derived Metric, Submission Rule): what a chart draws for each Metric, from the
+// Plotted series (GLOSSARY: Metric, Derived Metric, In-period Aggregation): what a chart draws for each Metric, from the
 // observations the database holds. Pure, so the series and the Derived Metrics' values are checked against the
 // references (derived.test.ts) without a database. workspace-data.ts loads the observations and calls this.
 import { combined, targetOver } from "./display-periods";

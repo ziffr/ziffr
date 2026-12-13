@@ -1,6 +1,6 @@
-// Record a value from the Metric's own page (GLOSSARY: Submitter, Token, Submission Rule, Lock, Approval, Breakdown).
+// Record a value from the Metric's own page (GLOSSARY: Submitter, Token, In-period Aggregation, Lock, Approval, Breakdown).
 // A signed-in person who submits a Metric on the web form types its value for the current or an earlier period. It goes
-// through submitValue with their own Token, exactly as their form link or a paste does, so the Submission Rule, Locks,
+// through submitValue with their own Token, exactly as their form link or a paste does, so the In-period Aggregation, Locks,
 // the Metric's Workflow (checks and Approvals), Retention's refusals and the intake log all apply and the answer is the
 // one in plain words. Who may: only someone who holds a valid Token for the Metric (their own, or a Stand-in's while
 // they stand in) and sees it; an Owner or Admin who does not submit it does not record it here either. Nothing is

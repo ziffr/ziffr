@@ -1,8 +1,8 @@
 // Filling in a value for someone else (GLOSSARY: Filled-in Value, Stand-in, Metric owner, Workflow, Due Date, Away,
-// Submission Rule, Lock; spec 0046): the Metric's owner or the owner of its Workflow enters a value for a Submitter who
+// In-period Aggregation, Lock; spec 0046): the Metric's owner or the owner of its Workflow enters a value for a Submitter who
 // has not sent it, once the period's Due Date has passed or while the Submitter is Away. It is recorded as the
 // Submitter's value, always marked with who entered it, and goes through the same submission as any value (the
-// Submission Rule, Lock, Unusual Value check, Approvals, Tells, Alerts, Personal Webhooks). A Stand-in's answer to a
+// In-period Aggregation, Lock, Unusual Value check, Approvals, Tells, Alerts, Personal Webhooks). A Stand-in's answer to a
 // Prompt sent in someone's place is a Filled-in Value too, but it arrives through that Prompt (submissions.ts), not here.
 // Security (AGENTS.md rule 3 and 4): never for an Access Key, a Guest, oneself or a Feed; who may is decided by
 // mayFillIn (fill-in-rules.ts) from facts read from the database, not from anything the browser says; the Metric must

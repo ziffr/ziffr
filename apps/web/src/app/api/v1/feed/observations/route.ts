@@ -3,7 +3,7 @@
 // counted over all its keys, and a batch that would cross that is refused whole, so a run never half-succeeds silently.
 // One batch runs at a time per Feed; the claim is one locked database step, so parallel requests cannot pass it.
 import { once, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { claimFeedBatch, FEED_BATCH_MAX, feedUpdateMode, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
+import { callOutcome, claimFeedBatch, FEED_BATCH_MAX, feedUpdateMode, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
 import { ApiError, errorBody, feedRoute, jsonBody } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { FeedBatch, FeedBatchAnswer } from "../../schemas";
@@ -34,8 +34,10 @@ export const POST = feedRoute(async (feed, req) => {
       return { ...errorBody("rate_limited", message), keep: false, pause: Boolean(run?.resumed) };
     }
     if (claim.batchId) await run?.attachBatch(claim.batchId);
+    let outcome: ReturnType<typeof callOutcome> = null;
     try {
       const results = await submitFeedObservations(feed, items, undefined, run && { done: run.done as FeedItemResult[], record: run.record, alive: run.alive });
+      outcome = callOutcome(results.slice(already));
       taken = results.slice(already).filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
       // A batch the Workspace's Raw Record allowance refused whole recorded nothing: it is not stored, so the same
       // Idempotency-Key works once the allowance is raised. Anything recorded, or any other kind of result, keeps the key,
@@ -45,7 +47,7 @@ export const POST = feedRoute(async (feed, req) => {
     } finally {
       // Every claimed item counts towards the day, whatever became of it: a locked item still writes a proposed
       // Correction, and a batch that fails part way may have written some. Refunds would let a Feed write more.
-      if (claim.batchId) await finishFeedBatch(feed, claim.batchId, left);
+      if (claim.batchId) await finishFeedBatch(feed, claim.batchId, left, outcome);
     }
   };
   const result = idem === null ? await answer() : await once(feed, idem, { endpoint: "feed_batch", items }, answer, { resumable: true, items: items.length });

@@ -1,5 +1,5 @@
 // Filled-in Values against the real database (spec 0046, ticket #800; GLOSSARY: Filled-in Value, Stand-in, Away, Due
-// Date, Submission Rule, Lock, Prompt, Audit Log, Quiet Hours): who may fill in and when, how it is recorded and marked,
+// Date, In-period Aggregation, Lock, Prompt, Audit Log, Quiet Hours): who may fill in and when, how it is recorded and marked,
 // the Stand-in's answer, replacing it, and what is told and recorded.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";

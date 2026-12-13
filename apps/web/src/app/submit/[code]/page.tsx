@@ -1,4 +1,4 @@
-// The personal form link (GLOSSARY: Token, Stand-in, Submission Rule): a Submitter enters a Metric's value without
+// The personal form link (GLOSSARY: Token, Stand-in, In-period Aggregation): a Submitter enters a Metric's value without
 // signing in. The code in the address is the credential; no words from the address are ever shown (ticket 183). While
 // a request for an earlier period waits, the form starts at that period. On a phone it is the short Record a value flow
 // (spec 0055): the same page, narrowed by CSS.
