@@ -87,12 +87,12 @@ describe("blockPerson and unblockPerson", () => {
     expect(await personBlockedIn(ben, s.w.id)).toBe(true);
   });
 
-  it("covers a Practice-style closed Workspace too: audit line written, and the last Owner there is checked", async () => {
+  it("covers a Trial Workspace too: audit line written, and the last Owner there is checked", async () => {
     const s = await setup();
     const ben = await s.w.person("owner");
     const me = { personId: s.owner, organisationId: s.organisation };
-    // A closed Workspace is still blocked by `person_blocked_in`, so it is in the audit, the notices and the last-Owner check.
-    await db().from("workspaces").update({ closed_because: "test" }).eq("id", s.w.id).throwOnError();
+    // A Trial Workspace is still blocked by `person_blocked_in`, so it is in the audit, the notices and the last-Owner check.
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", s.w.id).throwOnError();
     await blockPerson(me, ben);
     const { data: audit } = await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).eq("kind", "person.organisation_blocked");
     expect(audit).toHaveLength(1);
