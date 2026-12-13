@@ -198,13 +198,6 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
   const limit = opts.workspaceLimit ?? WORKSPACE_LIMIT;
   if (workspaces.length > limit) out.push({ path: "workspaces", message: `The file makes ${workspaces.length} Workspaces; this Installation allows ${limit}.`, limit: `at most ${limit}`, fix: `Cut the list (or the loop's list) to ${limit} or fewer.` });
   const slugs = workspaces.map((w) => (typeof w.slug === "string" ? w.slug : ""));
-  // The numbers of the interview's proposal; a Metric's `proposed` must be one of them.
-  const proposed = new Set<number>();
-  list((doc.proposal as { kpis?: unknown } | undefined)?.kpis, LIMITS.proposed).forEach((p, i) => {
-    if (typeof p.n !== "number") return;
-    if (proposed.has(p.n)) out.push({ path: `proposal.kpis[${i}].n`, message: `Two proposed numbers have the reference number ${p.n}.`, fix: "Give each its own number." });
-    proposed.add(p.n);
-  });
   const slugSet = new Set(slugs.filter(Boolean));
   let totalMetrics = 0;
   // What each Workspace of the file holds and offers, for the offered references of widgets (spec 0100 decision 17).
@@ -232,7 +225,6 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       const id = typeof m.id === "string" ? m.id : undefined;
       if (id && ids.has(id)) add(k, `${at}.id`, { message: `Two Metrics of this Workspace have the id “${s80(id)}”.`, fix: "Give each Metric its own id." });
       if (id) ids.add(id);
-      if (typeof m.proposed === "number" && !proposed.has(m.proposed)) add(k, `${at}.proposed`, { message: `No key number of \`proposal\` has the reference number ${m.proposed}.`, fix: "Add it to `proposal.kpis`, or remove `proposed` (the person added this Metric)." });
       const key = typeof m.key === "string" ? m.key : undefined;
       const pack = typeof m.pack === "string" ? m.pack : undefined;
       if (pack && !key) add(k, `${at}.pack`, { message: "A Metric names a Pack but no `key`.", fix: "Add the Catalog `key` the Pack offers, or remove `pack`." });
@@ -552,6 +544,22 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
   });
 }
 
+/** The interview's proposal against the Metrics: each reference number once, and a Metric's `proposed` must be one of them. */
+function proposalMistakes(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  const numbers = new Set<number>();
+  file.proposal?.kpis.forEach((p, i) => {
+    if (numbers.has(p.n)) out.push({ path: `proposal.kpis[${i}].n`, message: `Two proposed numbers have the reference number ${p.n}.`, fix: "Give each its own number." });
+    numbers.add(p.n);
+  });
+  file.workspaces.forEach((w, k) => {
+    const o = origins[k];
+    const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+    w.metrics?.forEach((m, i) => {
+      if (m.proposed !== undefined && !numbers.has(m.proposed)) out.push({ path: `${at}.metrics[${i}].proposed`, message: `No key number of \`proposal\` has the reference number ${m.proposed}.`, fix: "Add it to `proposal.kpis`, or remove `proposed` (the person added this Metric)." });
+    });
+  });
+}
+
 /** The Metric fields a Metric calculated from offered numbers cannot hold: it takes no values, no people and no Workflow, and the Runner does not build targets, tags or Other Names on it yet. */
 const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow", "allowedMin", "allowedMax"] as const;
 
@@ -821,6 +829,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   }
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) proposalMistakes(parsed.data, expansion.origins, mistakes);
   if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
   if (parsed.success) buildRefusals(parsed.data, expansion.origins, mistakes);
   const warnings: Mistake[] = [];

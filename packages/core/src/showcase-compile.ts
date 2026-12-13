@@ -147,10 +147,11 @@ function metricFile(m: ShowcaseMetric, currency: string, at: string): MetricFile
  * what is good (GLOSSARY: Showcase File, `proposal`). */
 export function metricShape(m: ShowcaseMetric): { name: string; unit: string; polarity: string } {
   const f = metricFile(m, "XXX", "proposal");
+  const made = f.unit ?? "number";
   const unit = m.key
-    ? f.valueFormat === "currency" || f.valueFormat === "percent" ? f.valueFormat : f.unit === "x" ? "multiple" : (UNITS as readonly string[]).includes(f.unit) ? f.unit : "number"
+    ? f.valueFormat === "currency" || f.valueFormat === "percent" ? f.valueFormat : made === "x" ? "multiple" : (UNITS as readonly string[]).includes(made) ? made : "number"
     : m.unit ?? "number";
-  return { name: f.name, unit, polarity: f.polarity };
+  return { name: f.name, unit, polarity: f.polarity ?? "higher" };
 }
 
 /** The dashboard of the file as a record: a Pack's Dashboard Template with the slots this Workspace can fill (a widget

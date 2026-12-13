@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { authenticateShowcaseKey } from "./showcase-keys";
 import {
-  operatorListKeys, operatorListPartners, operatorMakeKey, operatorMakePartner, operatorRevokeKey, operatorSuspendPartner, showcaseOperator,
+  operatorListKeys, operatorListPartners, operatorMakeKey, operatorMakePartner, operatorRevokeKey, operatorSetKpiRecording, operatorSuspendPartner, showcaseOperator,
 } from "./showcase-operator";
 
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
@@ -51,6 +51,10 @@ describe("the operator's Partners and Keys", () => {
     const held = await must(db().from("showcase_partner_people").select("role").eq("partner_id", p.id).eq("person_id", person.id));
     expect(held).toEqual([{ role: "admin" }]);
     expect((await operatorListPartners(op)).some((x) => x.slug === `f${tag}`)).toBe(true);
+    const records = async () => (await db().from("showcase_partners").select("record_kpis").eq("slug", `f${tag}`).single()).data?.record_kpis;
+    expect(await records()).toBe(false);
+    await operatorSetKpiRecording(op, `f${tag}`, true);
+    expect(await records()).toBe(true);
     await expect(operatorMakePartner(op, { slug: `f${tag}`, name: "Again" })).rejects.toThrow(/slug/);
     await expect(operatorMakePartner(op, { slug: `g${tag}`, name: "Bad", adminAddress: "not an address" })).rejects.toThrow(/email/);
   });

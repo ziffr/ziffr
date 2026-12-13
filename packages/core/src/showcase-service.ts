@@ -216,15 +216,8 @@ export async function setPartnerSuspended(partnerId: string, suspended: boolean)
   return data.slug as string;
 }
 
-/** Switches the recording of proposed against built key numbers (GLOSSARY: Showcase KPI Record) on or off for a Partner; off
- * until then, and switched on only once its terms say so. An Installation Admin only. */
-export async function setPartnerKpiRecording(actor: InstallationActor, partnerId: string, on: boolean): Promise<void> {
-  await assertPartnerAdmin(actor, partnerId);
-  const slug = await setKpiRecording(partnerId, on);
-  await recordInstallationEvent(actor.personId, on ? "showcase.partner_recording_on" : "showcase.partner_recording_off", slug);
-}
-
-/** The write of `setPartnerKpiRecording` with NO check of who asks (callers: that function and the operator's command, which audit); answers the slug. */
+/** Switches the recording of proposed against built key numbers (GLOSSARY: Showcase KPI Record) for a Partner, off until then.
+ * NO check of who asks (caller: the operator's command, which checks and audits); answers the slug. */
 export async function setKpiRecording(partnerId: string, on: boolean): Promise<string> {
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
   const { data, error } = await db().from("showcase_partners").update({ record_kpis: on === true }).eq("id", partnerId).select("slug").maybeSingle();

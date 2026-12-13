@@ -108,7 +108,7 @@ export async function operatorRevokeKey(op: ShowcaseOperator, prefix: string): P
   await endKey(null, data.id as string, `${(data.showcase_partners as unknown as { slug: string } | null)?.slug ?? "?"}/${prefix}`);
 }
 
-/** Switches a Partner's recording of proposed against built key numbers on or off, by its slug. */
+/** Switches a Partner's recording of proposed against built key numbers on or off, by its slug. Only once its terms say so. */
 export async function operatorSetKpiRecording(op: ShowcaseOperator, slug: string, on: boolean): Promise<void> {
   await ready(op);
   const p = await partnerBySlug(slug);
