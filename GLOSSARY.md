@@ -679,7 +679,7 @@ A User an Installation Admin has blocked: they cannot sign in, every session of 
 _Avoid_: Banned, suspended, deactivated, disabled user
 
 **Mail Block**:
-An address Ziffr sends no more mail to, because mail to it bounced for good or was reported as spam (only where an Installation receives its mail provider's reports from Amazon SES). It holds for every Workspace and is kept as a one-way fingerprint, never as the address. Sign-in links and codes a person asks for still go. An Owner or Admin reads at most that mail to a person or Contact of their Workspace does not arrive, and only where a mail of that Workspace caused the block, never why or since when; only an Installation Admin lifts it. Temporary bounces make none. Not a Blocked User, and not a person's own unsubscribe.
+An address Ziffr sends no more mail to, because mail to it bounced for good or was reported as spam (only where an Installation receives its mail provider's reports from Amazon SES). It holds for every Workspace and is kept as a one-way fingerprint, never as the address. Sign-in links and codes a person asks for still go. An Owner or Admin reads at most that mail to a person or Contact of their Workspace does not arrive, and only where a mail of that Workspace caused the block, never why or since when; to any other Workspace a send looks ordinary and nothing is handed over. Only an Installation Admin lifts it. Temporary bounces make none. Not a Blocked User, and not a person's own unsubscribe.
 _Avoid_: Suppression, blacklist, blocklist, bounce list
 
 **Closed Workspace**:

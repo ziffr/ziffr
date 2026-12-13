@@ -20,7 +20,7 @@ import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./acto
 import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
-import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING, blockedByOwnMail } from "./mail";
+import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
@@ -146,11 +146,9 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
     return true;
   } catch (e) {
     // Only the kind of failure: the server's own words may hold addresses or settings.
-    let code = (e as { code?: string }).code;
-    // A Mail Block is named only to the Workspace whose mail caused it; to any other it reads as any failure.
-    const own = code === "EBLOCKED" && (await blockedByOwnMail(inv.workspace_id, inv.email));
-    if (code === "EBLOCKED") code = undefined;
-    await db().from("invitations").update({ email_error: own ? MAIL_NOT_ARRIVING : `The mail server refused it (${code ?? "error"}).` }).eq("id", id);
+    const code = (e as { code?: string }).code;
+    // EBLOCKED comes only where this Workspace's own mail caused the block (mail.ts).
+    await db().from("invitations").update({ email_error: code === "EBLOCKED" ? MAIL_NOT_ARRIVING : `The mail server refused it (${code ?? "error"}).` }).eq("id", id);
     return false;
   }
 }

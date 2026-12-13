@@ -164,7 +164,7 @@ With Amazon SES, Ziffr can learn that a mail bounced for good or was reported as
 - **Amazon SNS topic for bounces and reports**: the ARN of the topic your SES reports to. Leave it empty to switch this off. The set-up in AWS is in the [email guide](../guides/email.md#bounces-and-spam-reports-amazon-ses).
 - **Lift a Mail Block**: type the address and choose **Lift**, when you know mail to it works again.
 
-Owners and Admins see "Mail to this address does not arrive" beside that person or Contact on the Team page only where a mail of their own Workspace caused the block, and nothing about why. Other Workspaces only see that their mail could not be delivered.
+Owners and Admins see "Mail to this address does not arrive" beside that person or Contact on the Team page only where a mail of their own Workspace caused the block, and nothing about why. Other Workspaces see their mail as sent, although it is not handed to the mail server.
 
 ## Replies by email
 

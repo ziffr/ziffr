@@ -4,7 +4,7 @@
 // Settings page). Only to a member or Contact of the
 // Delivery's workspace, at the address that workspace keeps, never in the demo, and nothing at all without settings.
 // Addresses are looked up when sending and never stored with the Delivery.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -103,19 +103,15 @@ export const isAddress = (s: unknown): s is string => typeof s === "string" && s
  * control characters become spaces, at most 200 characters. */
 export const headerSafe = (s: string) => String(s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
 
-/** What a person who waits on a blocked address is told (GLOSSARY: Mail Block). It gives no reason: a bounce or a report
- * may come from another Workspace's mail, and nothing about that is theirs to learn. */
+/** What a person who waits on a blocked address is told (GLOSSARY: Mail Block), only in the Workspace whose own mail
+ * caused the block. It gives no reason. */
 export const MAIL_NOT_ARRIVING = "Mail to this address does not arrive, so Ziffr does not send to it.";
-
-/** What is said instead where the block did not come from that Workspace's own mail: as for any other failure. */
-export const MAIL_FAILED = "It could not be delivered.";
 
 /** Refused because of a Mail Block. */
 export class MailBlocked extends Refused {
   readonly code = "EBLOCKED";
   constructor() {
-    // No word of the block: the caller may belong to another Workspace than the one whose mail caused it.
-    super(MAIL_FAILED);
+    super(`${MAIL_NOT_ARRIVING} An Installation Admin can lift this.`);
   }
 }
 
@@ -246,10 +242,20 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
-  if (!mail.evenIfBlocked && (await mailBlocked(mail.to))) throw new MailBlocked();
-  const sent = await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) }));
+  const blocked = !mail.evenIfBlocked && (await mailBlocked(mail.to));
+  if (blocked && workspaceId !== null && (await blockedByOwnMail(workspaceId, mail.to))) throw new MailBlocked();
+  const message = composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) });
+  const sent = blocked ? droppedMail() : await transport(message);
   if (workspaceId !== null) await noteSent(workspaceId, sent.providerId, settings);
   return sent.messageId;
+}
+
+/** What a send to a blocked address gives where the sender must not be told (GLOSSARY: Mail Block): what an ordinary
+ * send gives, with nothing handed over, as Amazon's own suppression list does. Any difference would say something about
+ * another Workspace's mail. The log names no address. */
+function droppedMail(): { messageId: string; providerId?: string } {
+  console.warn("A mail was not handed over: its address is under a Mail Block.");
+  return { messageId: `<${randomUUID()}@ziffr>` };
 }
 
 /** Remembers which Workspace one mail was sent for, by the provider's id alone, so that a later report of a bounce can
@@ -365,7 +371,10 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   if (claimed.workspace_id === DEMO_WORKSPACE_ID || !mailEnabled(settings)) return never("Email is not set up.");
   const to = await addressIn(claimed.workspace_id, claimed.recipient_id);
   if (!to || neverRouted(to)) return never("No usable email address for this person here.");
-  if (await mailBlocked(to)) return never((await blockedByOwnMail(claimed.workspace_id, to)) ? MAIL_NOT_ARRIVING : MAIL_FAILED);
+  // Only the Workspace whose mail caused a block is told. Any other goes through every step as usual, down to
+  // "sent", and only the hand-over is left out.
+  const blocked = await mailBlocked(to);
+  if (blocked && (await blockedByOwnMail(claimed.workspace_id, to))) return never(MAIL_NOT_ARRIVING);
   // From a Practice Workspace (spec 0063) only to its own person, at the very address switched on: `to` is where this
   // message goes, and nothing below changes it.
   if (await heldBack(claimed.workspace_id, "email", { recipientId: claimed.recipient_id, destination: to })) return keepInOutbox(id, PRACTICE_HELD);
@@ -460,7 +469,8 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   }
   try {
     const parts = await brandedParts(claimed.workspace_id, { text: words, stop, action, preferences });
-    const { messageId, providerId } = await (transport === smtpTransport ? smtpTransportWith(settings) : transport)(composed({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe, action }));
+    const message = composed({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe, action });
+    const { messageId, providerId } = blocked ? droppedMail() : await (transport === smtpTransport ? smtpTransportWith(settings) : transport)(message);
     await db().from("deliveries").update({ mail_state: "sent", attempts, sent_at: new Date().toISOString(), provider_id: messageId.slice(0, 300) || null, last_error: null }).eq("id", id);
     await noteSent(claimed.workspace_id, providerId, settings);
     return "sent";

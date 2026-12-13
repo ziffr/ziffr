@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sendAuthEmail } from "./auth-email";
 import { db } from "./db";
-import { MAIL_FAILED, MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, mailBlockMarks, sendDelivery, sendMail, type OutgoingMail } from "./mail";
+import { inviteByEmail } from "./invitations";
+import { MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, mailBlockMarks, sendDelivery, sendMail, type OutgoingMail } from "./mail";
 import { handleSesCall, liftMailBlock, peopleMailDoesNotReach } from "./ses-feedback";
 import { sesTopic, snsSignedText, type SnsMessage } from "./sns-message";
 import { AAL2, installationAdmin, workspace } from "./test/db-fixtures";
@@ -104,31 +105,46 @@ describe("a blocked address", () => {
     const who = address();
     await handleSesCall(complaint(who), topic, { fetcher });
     sent.length = 0;
-    await expect(sendMail(mail(who), null, transport)).rejects.toBeInstanceOf(MailBlocked);
-    await expect(sendMail(mail(who), null, transport)).rejects.toThrow(MAIL_FAILED);
+    // Nobody's Workspace is told: it answers as sent, and nothing is handed over.
+    expect(await sendMail(mail(who), null, transport)).toMatch(/^<.+>$/);
     expect(sent).toEqual([]);
     await sendAuthEmail({ user: { email: who }, email_data: { email_action_type: "magiclink", token_hash: "a".repeat(32), redirect_to: "https://app.example.test/auth/callback" } }, transport);
     expect(sent).toEqual([who]);
   });
 
-  it("ends a queued Delivery at once, naming the block only when this Workspace's mail caused it", async () => {
-    const w = await workspace("Queued");
-    cleanups.push(w.cleanup);
-    const who = address();
-    const person = await w.person("member", { email: who });
-    const queued = async () => (await db().from("deliveries").insert({ connector: "email", recipient_id: person, sender_id: null, kind: "notice", workspace_id: w.id, subject: "s", body: "t", mail_state: "queued" }).select("id").single().throwOnError()).data!.id as number;
-    const outcome = async (id: number) => (await db().from("deliveries").select("mail_state, last_error").eq("id", id).single().throwOnError()).data;
-    // Blocked by a mail that was not this Workspace's: an ordinary failure.
-    await handleSesCall(complaint(who), topic, { fetcher });
+  it("is named to the Workspace whose mail caused it, and to no other: theirs looks sent", async () => {
+    const [mine, theirs] = [await workspace("Own"), await workspace("Foreign")];
+    cleanups.push(mine.cleanup, theirs.cleanup);
+    const [who, fine] = [address(), address()];
+    const sentId = `0100${randomUUID()}-000000`;
+    await sendMail(mail(who), mine.id, async () => ({ messageId: "m", providerId: sentId }));
+    await handleSesCall(complaint(who, sentId), topic, { fetcher });
+    const delivery = async (w: typeof mine, email: string) => {
+      const person = await w.person("member", { email });
+      const { data } = await db().from("deliveries").insert({ connector: "email", recipient_id: person, sender_id: null, kind: "notice", workspace_id: w.id, subject: "s", body: "t", mail_state: "queued" }).select("id").single().throwOnError();
+      const result = await sendDelivery(data!.id as number, transport);
+      const row = (await db().from("deliveries").select("mail_state, last_error, attempts").eq("id", data!.id).single().throwOnError()).data;
+      return { result, ...row };
+    };
+    const invite = async (w: typeof mine) => {
+      const actor = { personId: await w.person("owner"), workspaceId: w.id, role: "owner" as const };
+      const { emailed } = await inviteByEmail(actor, { email: who, role: "member" }, transport);
+      const row = (await db().from("invitations").select("email_error").eq("workspace_id", w.id).eq("email", who).single().throwOnError()).data!;
+      return { emailed, ...row };
+    };
     sent.length = 0;
-    const first = await queued();
-    await sendDelivery(first, transport);
-    expect(await outcome(first)).toEqual({ mail_state: "failed", last_error: MAIL_FAILED });
-    await db().from("mail_block_sources").insert({ address_hash: mailBlockMarks(who).complaint, workspace_id: w.id }).throwOnError();
-    const second = await queued();
-    await sendDelivery(second, transport);
-    expect(await outcome(second)).toEqual({ mail_state: "failed", last_error: MAIL_NOT_ARRIVING });
+    expect(await invite(mine)).toEqual({ emailed: false, email_error: MAIL_NOT_ARRIVING });
+    expect(await invite(theirs)).toEqual({ emailed: true, email_error: null });
     expect(sent).toEqual([]);
+    sent.length = 0;
+    expect(await delivery(mine, who)).toMatchObject({ mail_state: "failed", last_error: MAIL_NOT_ARRIVING });
+    await expect(sendMail(mail(who), mine.id, transport)).rejects.toBeInstanceOf(MailBlocked);
+    expect(sent).toEqual([]);
+    // The same address and one that is fine, from the other Workspace: no difference but what is handed over.
+    expect(await delivery(theirs, who.replace("@", "+x@"))).toEqual(await delivery(theirs, fine));
+    expect(await sendMail(mail(who), theirs.id, transport)).toEqual(expect.any(String));
+    expect(sent).toEqual([fine]);
+    expect(await peopleMailDoesNotReach({ personId: await theirs.person("owner"), workspaceId: theirs.id, role: "owner" })).toEqual([]);
   });
 
   it("is shown only to the Workspace whose mail caused it, and lifted by an Installation Admin only", async () => {
