@@ -275,6 +275,7 @@ const CASES: Record<string, Case> = {
   "fill-in-actions:fillInForSubmitter": { open: (i) => [{ metricId: i.metric, period: "2026-03-01", for: "someone", value: "42" }] },
   "feed-actions:createFeed": { blocked: () => ["Visitor feed"] },
   "feed-actions:renameFeed": { blocked: () => ["feed-x", "Renamed"] },
+  "feed-actions:setFeedWinsOverPeople": { blocked: () => ["feed-x", false] },
   "feed-actions:deleteFeed": { blocked: () => ["feed-x"] },
   "feed-actions:createFeedKey": { blocked: () => ["feed-x", { name: "k", expiresOn: day(30) }] },
   "feed-actions:revokeFeedKey": { blocked: () => [1] },

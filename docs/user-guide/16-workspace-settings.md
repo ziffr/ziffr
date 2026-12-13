@@ -35,7 +35,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Audit log** | Owners and Admins | Below |
 | **Workspace Export** | The Owner | Below |
 
-**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connectors](#connectors). Your own Access Keys are under **Your settings**.
+**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connectors](#connectors). Your own Access Keys are under **Your settings**. Each Feed has a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
 
 On a phone these pages are listed under **More** in the bar at the bottom, and the Ziffr wordmark at the top leads home.
 
