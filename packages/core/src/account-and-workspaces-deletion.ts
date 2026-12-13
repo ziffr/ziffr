@@ -20,29 +20,43 @@ export type DeletionMode = "account_only" | "account_and_workspaces";
 /** One Workspace in the split. */
 export type OwnedWorkspace = { workspaceId: string; name: string };
 
-/** The Workspaces a person owns: those only they own go with the account, those with another Owner are only left. */
-export async function splitOwned(personId: string): Promise<{ sole: OwnedWorkspace[]; coOwned: OwnedWorkspace[] }> {
+/**
+ * The Workspaces a person owns: those only they own go with the account, those with another Owner are only left.
+ * `blockedCoOwned` are the co-owned ones whose every other Owner is blocked (account or Organisation Block): they are
+ * never deleted and cannot be left to a blocked Owner either, so the deletion is refused until someone unblocks them.
+ */
+export async function splitOwned(personId: string): Promise<{ sole: OwnedWorkspace[]; coOwned: OwnedWorkspace[]; blockedCoOwned: OwnedWorkspace[] }> {
   const { data: mine, error } = await db().from("memberships").select("workspace_id, workspaces(name)").eq("user_id", personId).eq("role", "owner");
   if (error) throw new ServerFault(FAILED);
   const ids = (mine ?? []).map((m) => m.workspace_id as string);
   const others = new Set<string>();
+  const unblocked = new Set<string>();
   if (ids.length) {
     const { data, error: e2 } = await db().from("memberships").select("workspace_id, user_id").in("workspace_id", ids).eq("role", "owner").neq("user_id", personId);
     if (e2) throw new ServerFault(FAILED);
-    // A blocked Owner (account or Organisation Block) cannot act as Owner and the database refuses to leave a Workspace to
-    // them alone (the same rule as the keep-an-Owner trigger), so a Workspace whose only other Owners are blocked counts as
-    // sole: it goes with the account, instead of failing on the day after the person was already signed out.
     for (const o of data ?? []) {
+      others.add(o.workspace_id as string);
+      // A failed read refuses (fail closed): never guess that an Owner is not blocked.
       const { data: blocked, error: e3 } = await db().rpc("person_blocked_in", { p_person: o.user_id as string, p_workspace: o.workspace_id as string });
       if (e3) throw new ServerFault(FAILED);
-      if (blocked !== true) others.add(o.workspace_id as string);
+      if (blocked !== true) unblocked.add(o.workspace_id as string);
     }
   }
   const rows = (mine ?? []).map((m) => {
     const w = m.workspaces as unknown as { name: string } | { name: string }[] | null;
     return { workspaceId: m.workspace_id as string, name: (Array.isArray(w) ? w[0]?.name : w?.name) ?? "A Workspace" };
   }).sort((a, b) => a.name.localeCompare(b.name));
-  return { sole: rows.filter((r) => !others.has(r.workspaceId)), coOwned: rows.filter((r) => others.has(r.workspaceId)) };
+  return {
+    sole: rows.filter((r) => !others.has(r.workspaceId)),
+    coOwned: rows.filter((r) => others.has(r.workspaceId)),
+    blockedCoOwned: rows.filter((r) => others.has(r.workspaceId) && !unblocked.has(r.workspaceId)),
+  };
+}
+
+/** The refusal for Workspaces whose only other Owners are blocked, or null when there are none. */
+export function whyBlockedCoOwned(workspaces: OwnedWorkspace[]): string | null {
+  if (!workspaces.length) return null;
+  return `These Workspaces have another Owner who is blocked: unblock them or make someone else Owner first: ${workspaces.map((w) => `"${w.name}"`).join(", ")}.`;
 }
 
 /** What the confirmation page says about one Workspace that would be deleted: counts only. */

@@ -14,7 +14,7 @@ import { erasePerson } from "./erase-person";
 import { removeMember } from "./handover";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { ServerFault } from "./server-fault";
-import { splitOwned, storedPlan, tellOthers, whyWorkspacesStay } from "./account-and-workspaces-deletion";
+import { splitOwned, storedPlan, tellOthers, whyBlockedCoOwned, whyWorkspacesStay } from "./account-and-workspaces-deletion";
 import { whyWorkspaceStays } from "./workspace-deletion-request";
 import { deleteWorkspaceWith } from "./unused-workspaces";
 import { keepAddressForLastEmail, mailDeletionConfirmed, mailDeletionRefused, noticeErased, sendDeletionReminders, sendLastEmails } from "./account-deletion-mail";
@@ -241,11 +241,17 @@ async function stillConfirmed(personId: string, lease: RunLease): Promise<boolea
 /** The lease one run holds: the value it wrote at claim time and the confirmation it claimed. */
 type RunLease = { mine: string; confirmedAt: string };
 
-/** The longest-standing Owner of a Workspace besides the person: who takes over what they leave. Null when there is none. */
+/** The longest-standing unblocked Owner of a Workspace besides the person: who takes over what they leave. Null when there is none. */
 async function takingOver(workspaceId: string, personId: string): Promise<string | null> {
-  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", personId).order("created_at").limit(1);
+  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", personId).order("created_at");
   if (error) throw new ServerFault(FAILED);
-  return (data?.[0]?.user_id as string | undefined) ?? null;
+  // An Owner who is not blocked is preferred: a blocked one cannot act, and the Workspace would be left to them alone.
+  for (const o of data ?? []) {
+    const { data: blocked, error: eb } = await db().rpc("person_blocked_in", { p_person: o.user_id as string, p_workspace: workspaceId });
+    if (eb) throw new ServerFault(FAILED);
+    if (blocked !== true) return o.user_id as string;
+  }
+  return null;
 }
 
 /**
@@ -292,7 +298,10 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // the plan (they became its Owner since) stops the run, as ever.
     const withWorkspaces = !!claimed[0].requested_by_admin && claimed[0].mode === "account_and_workspaces";
     const planned = new Set((claimed[0].plan_workspace_ids as string[] | null) ?? []);
-    const split = withWorkspaces ? await splitOwned(personId) : { sole: [], coOwned: [] };
+    const split = withWorkspaces ? await splitOwned(personId) : { sole: [], coOwned: [], blockedCoOwned: [] };
+    // A block that appeared since the request: a co-owned Workspace is never deleted and cannot be left to a blocked Owner.
+    // Stops before sign-out, nothing deleted; the request ends and the members are told that nothing was deleted.
+    if (whyBlockedCoOwned(split.blockedCoOwned)) return await stop("owns_workspace", true);
     if (plan.owned.length && !(withWorkspaces && split.sole.every((w) => planned.has(w.workspaceId)))) return await stop("owns_workspace", true);
     if (plan.blocked && !(withWorkspaces && plan.owned.length && plan.blocked.startsWith("You own a Workspace"))) return await stop("only_admin", true);
     // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.

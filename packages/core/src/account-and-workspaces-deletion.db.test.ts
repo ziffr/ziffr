@@ -108,20 +108,44 @@ describe("the request", () => {
 });
 
 describe("on the day", () => {
-  it("counts a Workspace whose only other Owner is blocked as sole: it is planned and the run completes", async () => {
+  const block = async (w: { id: string }, person: string) => {
+    const org = await organisationIdOf(w.id);
+    await db().from("organisation_blocks").insert({ organisation_id: org, person_id: person, blocked_by: "admin-test" }).throwOnError();
+    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("organisation_id", org).eq("person_id", person); });
+  };
+
+  it("refuses up front a Workspace whose only other Owner is blocked, and names it", async () => {
     const a = await admin(); const w = await ws("Blocked co-owner"); const y = await w.person("owner");
     const me = await w.person("owner"); const u = await signsIn(me);
-    const org = await organisationIdOf(w.id);
-    await db().from("organisation_blocks").insert({ organisation_id: org, person_id: y, blocked_by: "admin-test" }).throwOnError();
-    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("organisation_id", org).eq("person_id", y); });
+    await block(w, y);
     const split = await splitOwned(me);
-    expect(split.sole.map((x) => x.workspaceId)).toEqual([w.id]);
-    expect(split.coOwned).toEqual([]);
+    expect(split.sole).toEqual([]);
+    expect(split.blockedCoOwned.map((x) => x.workspaceId)).toEqual([w.id]);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH)).rejects.toThrow(/another Owner who is blocked: unblock them or make someone else Owner first: "Blocked co-owner"/);
+    expect(await rowOf(me)).toBeNull();
+  });
+
+  it("ends the run before sign-out, nothing deleted, when a block appeared after the request", async () => {
+    const a = await admin(); const w = await ws("Blocked later"); const y = await w.person("owner");
+    const me = await w.person("owner"); const u = await signsIn(me);
     await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
-    expect((await rowOf(me))?.plan_workspace_ids).toEqual([w.id]);
+    await block(w, y);
+    await makeDue(me);
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect(await exists(w.id)).toBe(true);
+    expect((await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("user_id", me)).data).toHaveLength(1);
+    expect(await rowOf(me)).toMatchObject({ confirmed_at: null, refused: "owns_workspace" });
+  });
+
+  it("hands a Workspace that stays to an unblocked Owner, not to a blocked one who joined earlier", async () => {
+    const a = await admin(); const w = await ws("Two others"); const blockedOne = await w.person("owner"); const fine = await w.person("owner");
+    const me = await w.person("owner"); const u = await signsIn(me);
+    await block(w, blockedOne);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
     await makeDue(me);
     expect(await runAccountDeletion(me)).toBe("erased");
-    expect(await exists(w.id)).toBe(false);
+    expect(await exists(w.id)).toBe(true);
+    expect((await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("user_id", fine).eq("role", "owner")).data).toHaveLength(1);
   });
 
   it("deletes the Workspaces in the plan, leaves a co-owned one, and narrows when a new Owner appeared", async () => {

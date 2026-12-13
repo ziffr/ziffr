@@ -15,7 +15,7 @@ import { personBlocked } from "./user-block";
 import { db } from "./db";
 import { actingAdmin, recordInstallationEvent, recordInstallationEventStrict, serverAdminAddresses, type InstallationActor } from "./installation-admins";
 import { mailOn, type MailTransport } from "./mail";
-import { splitOwned, tellOthers, whyWorkspacesStay, workspaceFacts, type DeletionMode } from "./account-and-workspaces-deletion";
+import { splitOwned, tellOthers, whyBlockedCoOwned, whyWorkspacesStay, workspaceFacts, type DeletionMode } from "./account-and-workspaces-deletion";
 
 /** The longest reason an Installation Admin may record. */
 export const DELETION_REASON_MAX = 300;
@@ -55,11 +55,13 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
     if (options.workspacesChecked !== true) throw new Refused("Tick the box to confirm that these Workspaces are deleted too.");
   }
   const plan = await planFor(personId);
-  const split = mode === "account_and_workspaces" ? await splitOwned(personId) : { sole: [], coOwned: [] };
+  const split = mode === "account_and_workspaces" ? await splitOwned(personId) : { sole: [], coOwned: [], blockedCoOwned: [] };
   // "Delete account and its Workspaces" accepts exactly the refusal for owning Workspaces; every other block stays.
   const onlyOwns = mode === "account_and_workspaces" && plan.owned.length > 0 && !!plan.blocked?.startsWith("You own a Workspace");
   if (plan.owned.length && !onlyOwns) throw new Refused(`This person owns ${plan.owned.map((w) => `"${w.name}"`).join(", ")}. They hand it over to another Owner or delete it first; until then no deletion can be requested.`);
   if (plan.blocked && !onlyOwns) throw new Refused("This person cannot be deleted now.");
+  const blockedCo = whyBlockedCoOwned(split.blockedCoOwned);
+  if (blockedCo) throw new Refused(`${blockedCo} Nothing was requested.`);
   const stays = await whyWorkspacesStay(split.sole);
   if (stays) throw new Refused(`${stays} Nothing was requested and nothing about billing was changed.`);
   if (!(await mailOn())) throw new Refused("Email is not set up here, so the person cannot be told. Nothing was requested.");
