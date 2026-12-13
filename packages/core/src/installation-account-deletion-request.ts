@@ -73,7 +73,7 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   const now = new Date();
   const runAt = new Date(now.getTime() + DELETION_WAIT_DAYS * 86_400_000).toISOString();
   // No code is ever emailed for this request: the row holds the hash of random bytes nobody knows, and a code that has ended.
-  const request = { path: "later", confirmed_at: now.toISOString(), run_at: runAt, run_started_at: null, refused: null, reminder_sent_at: null, requested_by_admin: true, mode, plan_workspace_ids: split.sole.map((w) => w.workspaceId), reason: mode === "account_and_workspaces" ? reason : null };
+  const request = { path: "later", confirmed_at: now.toISOString(), run_at: runAt, run_started_at: null, refused: null, reminder_sent_at: null, requested_by_admin: true, mode, plan_workspace_ids: split.sole.map((w) => w.workspaceId), reason: mode === "account_and_workspaces" ? reason : null, run_done: {} };
   const noCode = { code_hash: createHash("sha256").update(randomBytes(32)).digest("hex"), code_expires_at: new Date(now.getTime() - 1000).toISOString(), tries: 0 };
   const waiting = () => new Refused("This person's account is already waiting to be deleted.");
   const { data: existing, error: read } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();

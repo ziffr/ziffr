@@ -8,6 +8,7 @@ import { runAccountDeletion, keepMyAccount } from "./account-deletion";
 import { closingWorkspacesOf, splitOwned, tellOthers, workspaceFacts } from "./account-and-workspaces-deletion";
 import { mailDeletionRefused } from "./account-deletion-mail";
 import { db } from "./db";
+import { cancelWaitingDeletion } from "./installation-deletions";
 import { accountDeletionFacts, requestUserAccountDeletion } from "./installation-account-deletion-request";
 import { downloadOwnedInWorkspace, OWNED_VALUES_PER_FILE } from "./owned-data-download";
 import { setCloudFeatureOrganisation } from "./feature-access";
@@ -168,6 +169,14 @@ describe("on the day", () => {
     // The run reads what the request kept (the mails are worded from it, see the words test below) and clears it with the request.
     expect((await rowOf(me))?.run_done).toEqual({ signedOut: true, removedFrom: 0, deleted: 1 });
     expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await rowOf(me))?.run_done).toEqual({});
+  });
+
+  it("an Installation Admin's cancel clears what a run kept, and a new admin request starts clean (#2986)", async () => {
+    const a = await admin(); const w = await ws("Cancelled"); const me = await w.person("owner", { id: randomUUID() }); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    await db().from("account_deletions").update({ run_done: { signedOut: true, deleted: 1 } }).eq("person_id", me).throwOnError();
+    await cancelWaitingDeletion(a, "person", me, transport as never);
     expect((await rowOf(me))?.run_done).toEqual({});
   });
 
