@@ -15,7 +15,7 @@ Everything that defines a metric: name, Other Names, description, Calculation No
 _Avoid_: Settings, config, schema
 
 **Calculation Note**:
-How a Metric is calculated, in words; screens call it **How it is calculated**: exactly what counts and what does not, where the figure comes from and which adjustments are made (for annual recurring revenue: one-off fees, discounts, contracts not yet started), while the Metric's description says what the number is and why it matters. It is part of the Metric Description: its owner and Editors change it, each change is a Version that says so, it is sealed with the Workspace Key, and it is shown to nobody who may not see the Metric, never on a View Link, a Snapshot shown outside the Workspace or the form link. A Derived Metric's formula stands beside it and is not it.
+How a Metric is calculated, in words; screens call it **How it is defined** (the word stays Calculation Note in code, the API and MCP; the formula of a Derived Metric is asked as "How is it calculated?"): exactly what counts and what does not, where the figure comes from and which adjustments are made (for annual recurring revenue: one-off fees, discounts, contracts not yet started), while the Metric's description says what the number is and why it matters. It is part of the Metric Description: its owner and Editors change it, each change is a Version that says so, it is sealed with the Workspace Key, and it is shown to nobody who may not see the Metric, never on a View Link, a Snapshot shown outside the Workspace or the form link. A Derived Metric's formula stands beside it and is not it.
 _Avoid_: Methodology, counting rules, business logic
 
 **Other Name**:

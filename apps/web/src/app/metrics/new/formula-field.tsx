@@ -4,6 +4,7 @@
 // and the function buttons stay on screen: beside the Metrics on a wide screen, pinned above them on a phone.
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FormulaChoice } from "@ziffr/core/derived-metrics";
+import { formulaInputs, readFormula } from "@ziffr/core/formula";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,19 @@ import { cn } from "@/lib/utils";
 
 const PICK = "rounded-full max-md:min-h-11 pointer-coarse:min-h-11";
 type Wrap = "change" | "prev" | "target";
+// The buttons for the signs: what stands on the button, what goes into the formula (the characters the core reads).
+const SIGNS = [["+", "+", "Plus"], ["\u2212", "-", "Minus"], ["\u00d7", "*", "Times"], ["\u00f7", "/", "Divided by"], ["(", "(", "Open bracket"], [")", ")", "Close bracket"]] as const;
+
+/** What the live line says about a formula: null while it is empty, else the core's own reader's answer, or a Metric that is not on the list. Runs in the browser; the core reads the formula again on save. */
+export function formulaLine(formula: string, choices: readonly Pick<FormulaChoice, "slug" | "name">[]): { ok: boolean; text: string } | null {
+  if (!formula.trim()) return null;
+  const read = readFormula(formula);
+  if (!read.ok) return { ok: false, text: read.reason };
+  const known = new Set(choices.map((c) => c.slug));
+  const unknown = formulaInputs(formula).find((s) => !known.has(s));
+  if (unknown) return { ok: false, text: `{${unknown}} is not one of the Metrics you can calculate from.` };
+  return { ok: true, text: "The formula can be read." };
+}
 
 /** The field with its picks. `value` is the formula; only the names of the Metrics the core listed are offered. */
 export function FormulaField({ choices, value, onChange, describedBy }: { choices: FormulaChoice[]; value: string; onChange: (formula: string) => void; describedBy: string }) {
@@ -27,17 +41,20 @@ export function FormulaField({ choices, value, onChange, describedBy }: { choice
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [value, large]);
   // Typed in where the cursor stands, the way the person would, so that Undo takes it out again.
-  const pick = (slug: string) => {
+  const insert = (text: string) => {
     const el = box.current;
     if (!el) return;
-    const text = wrap ? `${wrap}({${slug}})` : `{${slug}}`;
     el.focus({ preventScroll: true });
     if (!document.execCommand?.("insertText", false, text)) {
       el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
       onChange(el.value);
     }
+  };
+  const pick = (slug: string) => {
+    insert(wrap ? `${wrap}({${slug}})` : `{${slug}}`);
     setWrap(null);
   };
+  const line = formulaLine(value, choices);
   // A press on a pick leaves the cursor, and a phone's keyboard, where they are.
   const keepCursor = (e: React.MouseEvent) => e.preventDefault();
   return (
@@ -55,6 +72,16 @@ export function FormulaField({ choices, value, onChange, describedBy }: { choice
           className={cn("resize-y font-mono md:text-base", large && "max-h-[35dvh] min-h-28 lg:max-h-[70dvh] lg:min-h-64")}
           aria-describedby={describedBy}
         />
+        {line && (
+          <p data-testid="formula-line" role="status" className={cn("mt-1.5 text-sm", line.ok ? "text-good" : "text-destructive")}>{line.text}</p>
+        )}
+        <div role="group" aria-label="Signs and brackets" className="mt-2 flex flex-wrap gap-1.5">
+          {SIGNS.map(([shown, typed, name]) => (
+            <Button key={typed} type="button" variant="outline" size="sm" aria-label={name} onMouseDown={keepCursor} onClick={() => insert(typed)} className={cn(PICK, "min-w-11 font-mono text-base")}>
+              {shown}
+            </Button>
+          ))}
+        </div>
         <div role="group" aria-label="Functions" className="mt-2 flex flex-wrap gap-1.5">
           {(["change", "prev", "target"] as const).map((fn) => (
             <Button key={fn} type="button" variant="outline" size="sm" aria-pressed={wrap === fn} onMouseDown={keepCursor} onClick={() => setWrap(wrap === fn ? null : fn)} className={cn(PICK, "aria-pressed:border-primary aria-pressed:bg-primary/10")}>

@@ -601,7 +601,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   }
   if (p.description !== undefined) update.description = changedWord(p.description, m.description, "description").slice(0, 2000);
   if (p.calculationNote !== undefined) {
-    // Written only when it changes, so the history says "how it is calculated" exactly when the definition changed.
+    // Written only when it changes, so the history says "how it is defined" exactly when the definition changed.
     const now = calculationNoteFrom(m.calculation_note);
     const sent = calculationNoteFrom(p.calculationNote);
     if (sent !== now) update.calculation_note = calculationNoteFrom(visitorOptionalText(actor, sent ?? "", "description"));
@@ -715,7 +715,7 @@ function changeMessage(before: Record<string, unknown>, update: Record<string, u
   // the update only when they changed.
   const other = Object.entries(update).some(([k, v]) => k !== "calculation_note" && k !== "other_names" && !k.startsWith("allowed_") && String(v ?? "") !== String(before[k] ?? ""));
   if (!other && !("calculation_note" in update) && !("other_names" in update) && ("allowed_min" in update || "allowed_max" in update)) return "Changed its allowed range";
-  if ("calculation_note" in update) return other ? "Changed how it is calculated and its description" : "Changed how it is calculated";
+  if ("calculation_note" in update) return other ? "Changed how it is defined and its description" : "Changed how it is defined";
   return "other_names" in update && !other ? "Changed its other names" : "Changed its description";
 }
 

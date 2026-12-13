@@ -90,3 +90,11 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     expect(inSettings("/themes", settingsGroups("guest"))).toBe(false);
   });
 });
+
+describe("the Organisation Requests row", () => {
+  const rows = (role: Parameters<typeof settingsGroups>[0], on: boolean) => settingsGroups(role, false, on).flatMap((g) => g.links.map((l) => l.href));
+  it("is only for Owners and Admins, and only where the Organisation screens are on", () => {
+    for (const role of ["owner", "admin"] as const) { expect(rows(role, true)).toContain("/settings/organisation-requests"); expect(rows(role, false)).not.toContain("/settings/organisation-requests"); }
+    for (const role of ["member", "guest"] as const) expect(rows(role, true)).not.toContain("/settings/organisation-requests");
+  });
+});
