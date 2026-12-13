@@ -1,6 +1,7 @@
 // Values sent by email without being asked (spec 0077, ticket #1554), against the database, a fake mail transport and,
 // for the confirmation link, the local Mailpit: who may send, that the address alone records and says nothing, forged,
 // forwarded, automatic and repeated mail, a flood, and how an address ends.
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
@@ -194,5 +195,16 @@ describe("a value sent to a person's own address", () => {
     const own = await p.person("owner", { id: p.practiceFor!, email: address("pat") });
     expect(await captureAddressState(p.actor(own))).toEqual({ since: null, available: false, why: "" });
     await expect(createCaptureAddress(p.actor(own))).rejects.toThrow(/not available/);
+  });
+});
+
+describe("a mail from a blocked person", () => {
+  it("is refused and records nothing when their Organisation has blocked them", async () => {
+    const s = await setup();
+    const undo = await blockInOrganisationOf(s.w.id, s.ann);
+    try {
+      expect(await s.send()).toBe("refused");
+      expect(await s.values()).toEqual([]);
+    } finally { await undo(); }
   });
 });
