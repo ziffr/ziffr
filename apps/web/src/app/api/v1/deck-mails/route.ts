@@ -1,4 +1,4 @@
-// /api/v1/deck-mails (ticket #2934, GLOSSARY: Deck Mail). POST: prepares a mail of a deck's PowerPoint file to one address
+// /api/v1/deck-mails (ticket #2934, GLOSSARY: Deck Mail). POST: prepares a mail of a deck's PowerPoint or PDF file to one address
 // for the key's creator (scopes decks:read and decks:send). Nothing is mailed. There is deliberately no route that presses
 // Send for the person or approves an address: that takes their own sign-in in Ziffr.
 import { prepareDeckMail } from "@ziffr/core/deck-mails";

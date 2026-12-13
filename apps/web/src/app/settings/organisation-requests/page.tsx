@@ -7,8 +7,9 @@ import { openOrganisationRequests } from "@ziffr/core/organisation-requests";
 import { ListPage } from "@/components/page-templates";
 import { Card } from "@/components/ui/card";
 import { currentActor } from "@/lib/viewer";
+import { addWithoutAskingState, ADD_WITHOUT_ASKING_WARNING } from "@ziffr/core/organisation-auto-approval";
 import { removalInbox } from "@ziffr/core/organisation-removal";
-import { AnswerButtons, RemovalButtons } from "./buttons";
+import { AnswerButtons, AddWithoutAskingSwitch, RemovalButtons } from "./buttons";
 
 /** Always read fresh: requests arrive and are answered. */
 export const dynamic = "force-dynamic";
@@ -21,10 +22,12 @@ export default async function OrganisationRequestsInbox() {
   const organisation = await organisationOfWorkspaceId(actor.workspaceId);
   if (!(await organisationAdminScreensOn(organisation.id))) notFound();
   const requests = await openOrganisationRequests(actor);
+  const asking = actor.role === "owner" ? await addWithoutAskingState(actor) : null;
   // For a request to remove someone: the numbers and who could take over, read for this Owner only.
   const removals = new Map(await Promise.all(requests.filter((r) => r.kind === "removal" && r.subjectId).map(async (r) => [r.id, await removalInbox(actor, r.subjectId!)] as const)));
   return (
     <ListPage title="Organisation Requests" sub={`The people who look after ${organisation.name} ask you here. Nothing happens until you say yes.`} keepOnPhone>
+      {asking?.available && <AddWithoutAskingSwitch on={asking.on} by={asking.by} warning={ADD_WITHOUT_ASKING_WARNING} />}
       {requests.length === 0 && <p className="text-sm text-muted-foreground">Nothing is waiting.</p>}
       <ul className="flex flex-col gap-3">
         {requests.map((r) => {

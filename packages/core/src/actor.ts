@@ -90,7 +90,7 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * Owner or Admin, as on the Tags page; deleting a Tag stays in the app.
  * "shares:propose" (ticket #538) only *prepares* a share: a Share Proposal waits in the creator's Actions until they confirm it in
  * the app with their own sign-in. It is the one sharing scope an assistant may hold, because it changes nobody's access. 
- * "decks:read" (ticket #2732) lists the decks its person may open, reads their slides and hands over the PowerPoint file, which
+ * "decks:read" (ticket #2732) lists the decks its person may open, reads their slides and hands over its file (PowerPoint or PDF), which
  * holds what that person may see and can be passed on: never ticked by default.
  * "decks:send" (ticket #2934, deck-mails.ts) prepares a Deck Mail, and sends it only to an address its person approved: never
  * ticked by default, and refused to Guests. */

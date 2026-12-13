@@ -67,7 +67,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setDeckFooter` (decks.ts): Deck building
 - `setDeckFontSet` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
-- `deckPdf` (deck-pdf.ts): the next step of ticket #2732 offers it through the API, an assistant and a Deck Mail; until then nothing reaches it
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
 - `readOldDeck` (deck-read.ts): the typed words of a deck made with the old editor, read in the app
 - `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
@@ -599,6 +598,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `approveRemovalRequest` (organisation-removal.ts): an Owner answers a request to remove a person at the screen, with the successor chosen; the removal is the ordinary one (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
+- `addWithoutAskingState` (organisation-auto-approval.ts): the Owners' switch "add people without asking" as the Organisation Requests page shows it, for Owners only (spec 0114)
+- `setAddWithoutAsking` (organisation-auto-approval.ts): an Owner switches that setting for their Workspace at the screen; never by a program (spec 0114)
 - `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 
 ## app-only: what a page reads

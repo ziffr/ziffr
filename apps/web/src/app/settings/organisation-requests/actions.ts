@@ -3,6 +3,7 @@
 // no. Thin calls into the core, which runs the invitations as the signed-in approver and checks the role again.
 import { revalidatePath } from "next/cache";
 import { refuseInDemo } from "@ziffr/core/demo";
+import { setAddWithoutAsking } from "@ziffr/core/organisation-auto-approval";
 import { approveRemovalRequest } from "@ziffr/core/organisation-removal";
 import { approveOrganisationRequest, declineOrganisationRequest } from "@ziffr/core/organisation-requests";
 import { attempt } from "@/lib/action-result";
@@ -25,6 +26,16 @@ export async function declineRequest(id: number) {
     const actor = await currentActor();
     refuseInDemo(actor, "organisation-requests:declineRequest");
     await declineOrganisationRequest(actor, Number(id));
+    revalidatePath("/settings/organisation-requests");
+  });
+}
+
+/** An Owner switches "Organisation Admins may add people here without asking" on or off; the core checks the role again. */
+export async function setAddWithoutAskingSwitch(on: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "organisation-requests:setAddWithoutAskingSwitch");
+    await setAddWithoutAsking(actor, on === true);
     revalidatePath("/settings/organisation-requests");
   });
 }

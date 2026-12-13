@@ -641,15 +641,18 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "get", path: "/decks/{id}/file", scope: "decks:read", query: S.deckFileQuery, ok: { status: 200, name: "DeckFile", schema: S.ApiDeckFile },
-    summary: "Get a deck as PowerPoint",
-    description: "The PowerPoint file the creator could download, base64 inside the answer. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. This call sends nothing: see POST /deck-mails.",
-    errors: [{ status: 422, description: "`format=pdf` (not available yet), a deck made with the old editor, no slide to give, or a file that is too large." }],
+    summary: "Get a deck as a PowerPoint or PDF file",
+    description: "The PowerPoint or PDF file of the deck, base64 inside the answer; `format` names which and has no default. PDF is made only where this Ziffr has the PDF service. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. This call sends nothing: see POST /deck-mails.",
+    errors: [
+      { status: 422, description: "`format=pdf` where PDF is not available or could not be made, a deck made with the old editor, no slide to give, or a file that is too large." },
+      { status: 429, description: "The day's deck files are used up, or another PDF is being made; see `retry-after`." },
+    ],
   },
   {
     method: "post", path: "/deck-mails", scope: "decks:send", body: S.CreateDeckMail, ok: { status: 201, name: "DeckMail", schema: S.ApiDeckMail },
     summary: "Prepare a mail of a deck",
-    description: "Prepares a mail of one deck's PowerPoint file from Ziffr to one address. It mails nothing. The key's creator opens `url` and presses Send with their own sign-in; only there can they approve an address for a spoken yes. Needs decks:read and decks:send. A prepared mail lasts 24 hours; at most 10 wait and 30 are prepared a day.",
-    errors: [{ status: 422, description: "`format: pdf` (not available yet), a bad address, a deck made with the old editor, or too many waiting; the message says which." }],
+    description: "Prepares a mail of one deck's PowerPoint or PDF file from Ziffr to one address. The format is fixed then. It mails nothing. The key's creator opens `url` and presses Send with their own sign-in; only there can they approve an address for a spoken yes. Needs decks:read and decks:send. A prepared mail lasts 24 hours; at most 10 wait and 30 are prepared a day.",
+    errors: [{ status: 422, description: "`format: pdf` where PDF is not available, a bad address, a deck made with the old editor, or too many waiting; the message says which." }],
   },
   {
     method: "post", path: "/deck-mails/{id}/send", scope: "decks:send", ok: { status: 200, name: "DeckMailSent", schema: S.ApiDeckMailSent },
@@ -657,7 +660,7 @@ const ENDPOINTS: Endpoint[] = [
     description: "Sends a mail this same key prepared, only when its creator approved that exact address in Ziffr: ask them first, naming deck, format and address, and send only on their yes. The file holds what they may see at that moment. The mail names them, replies go to them, its words are fixed, and they get a mail saying what went to whom. Sent once. Recorded in the Audit Log. At most 10 a day per person, 50 per Workspace and 5 to one address.",
     errors: [
       { status: 404, description: "A mail another key or person prepared." },
-      { status: 422, description: "An address that is not approved (the message has the page for the person), a mail already sent, declined or expired, an address that asked for no decks, a day's limit, or mail not set up." },
+      { status: 422, description: "An address that is not approved (the message has the page for the person), a mail already sent, declined or expired, an address that asked for no decks, a day's limit, mail not set up, or a PDF that could not be made now (the mail then still waits, up to three failed builds)." },
     ],
   },
   {

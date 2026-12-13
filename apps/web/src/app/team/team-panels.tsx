@@ -123,7 +123,7 @@ export function PersonPanel({ id }: { id: string }) {
               </NativeSelect>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" disabled={pending || !successor} aria-label={`Remove ${person.name}`}
-                  onClick={() => run(async () => { unwrap(await removeMemberWithHandover(person.id, successor)); panel.close(); }, "Removed; their things were handed over")}>Remove</Button>
+                  onClick={() => run(async () => { const r = unwrap(await removeMemberWithHandover(person.id, successor)); panel.close(); if (r?.recheckFailed) toast.warning("The member was removed, but a check of what the new owner sees could not finish: contact an Installation admin"); else toast.success("Removed; their things were handed over"); })}>Remove</Button>
                 <Button size="sm" variant="ghost" aria-label={`Cancel removing ${person.name}`} onClick={() => setLeaving(false)}>Cancel</Button>
               </div>
             </div>

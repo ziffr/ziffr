@@ -74,10 +74,10 @@ async function writableDeck(actor: Actor, id: number) {
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
-async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean) {
+async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean, expectedCount?: number) {
   // Slides that draw a Metric the deck did not draw before are shown to everyone the deck is shared with: asked first (#2949).
   const had = new Set(before.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
-  await assertRevealConfirmed(actor, { type: "deck", id }, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)).filter((m) => !had.has(m)), confirmReveal);
+  await assertRevealConfirmed(actor, { type: "deck", id }, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)).filter((m) => !had.has(m)), confirmReveal, expectedCount);
   await chargeVisitorDeckGrowth(actor, after, before);
   // At most 20 offered Metrics: a Deck saved over it before may still change, but not gain one (spec 0100 decision 6).
   await assertDeckOfferedCap(actor.workspaceId, after, before);
@@ -193,18 +193,18 @@ export async function makeMadeDeckFromSnapshot(actor: Actor, snapshotId: number)
 /** Adds a Widget as a new slide at the end of a made deck (spec 0069). Owner and Editors only; never a deck the demo came
  * with. Everyone the deck is shared with then sees the slide's Metrics, as with any slide; a View Link made before keeps
  * to the slides it had. */
-export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number, opts: { confirmReveal?: boolean } = {}): Promise<void> {
+export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number, opts: { confirmReveal?: boolean; expectedCount?: number } = {}): Promise<void> {
   assertCan(actor, "create");
   const { description } = await writableDeck(actor, id);
   // A random id: that of a slide removed earlier may still be on a View Link's list, which must not show this one.
   const { slide } = await slideFromWidget(actor, widgetId, freshId());
   // The deck's owner and everyone it is shared with see the slide's Metrics: the person who adds it says they know (#2949).
-  await assertRevealConfirmed(actor, { type: "deck", id }, slide.metrics, opts.confirmReveal);
+  await assertRevealConfirmed(actor, { type: "deck", id }, slide.metrics, opts.confirmReveal, opts.expectedCount);
   const next = descriptionWithSlide(description, slide);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "deck", id, slide.metrics);
   // The message gives the slide a Version of its own.
-  await store(actor, id, description, next, "Added a slide", opts.confirmReveal);
+  await store(actor, id, description, next, "Added a slide", opts.confirmReveal, opts.expectedCount);
 }
 
 /** Makes a new deck, owned by the actor, holding one Widget as its slide, named after the Widget: its title, or without

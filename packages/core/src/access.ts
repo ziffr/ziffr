@@ -176,8 +176,8 @@ export type PlannedRows = {
 /** What each of many people sees, with the facts read once: the dashboards they may open (as `visibleDashboards`)
  * and the Metrics (as `visibleMetricIds`). For saying who will not see something; decided by the same rules.
  * `planned` adds rows that are not stored, so the same rules answer for what would be made. */
-export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
-  const [storedTokens, storedShares, { data: storedDashboards }, { data: decks }] = await Promise.all([
+export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows, leaveOut?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
+  const [storedTokens, storedShares, { data: storedDashboards }, { data: allDecks }] = await Promise.all([
     tokenFacts(ws), getShares(ws),
     db().from("dashboards").select("id, owner_id, workspace_id").eq("workspace_id", ws),
     db().from("decks").select("id, owner_id, workspace_id").eq("workspace_id", ws),
@@ -185,9 +185,14 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   const here = <T extends object>(rows: T[] = []) => rows.map((r) => ({ ...r, workspace_id: ws }));
   const tokens = [...storedTokens, ...here(planned?.tokens)];
   const shares = [...storedShares, ...here(planned?.shares?.map((s, i) => ({ ...s, id: -(i + 1) })))];
-  const dashboards = [...(storedDashboards ?? []), ...here(planned?.dashboards)];
+  // `leaveOut`: objects the person is about to own (#2958). They stay in the computation, with their Shares, Groups and Tokens intact,
+  // but without an owner: the person's sight from them then comes only from what was given to them, as the hand-over leaves it (it
+  // deletes only the leaver's Shares, never the successor's). Dropping the objects whole would also drop a Share of them to the person.
+  const unowned = <T extends { id?: unknown; owner_id?: unknown }>(rows: T[], ids?: ReadonlySet<number>) => ids?.size ? rows.map((r) => (ids.has(r.id as number) ? { ...r, owner_id: "" } : r)) : rows;
+  const dashboards = unowned([...(storedDashboards ?? []), ...here(planned?.dashboards)], leaveOut?.dashboards);
   // Every dashboard and deck: an owner sees what their own shows (#2949), not only what is shared.
-  const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number), (decks ?? []).map((d) => d.id as number)];
+  const decks = unowned(allDecks ?? [], leaveOut?.decks);
+  const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number), decks.map((d) => d.id as number)];
   const [{ data: storedWidgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("dashboard_id, metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
     sharedDecks.length ? db().from("decks").select("id, document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),

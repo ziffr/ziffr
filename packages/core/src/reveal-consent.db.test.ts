@@ -1,7 +1,9 @@
 // Dashboard owner sees every Metric on their dashboard; the Editor confirms before revealing one (#2949), against the real database.
 import { afterEach, describe, expect, it } from "vitest";
 import { visibleMetricIds } from "./access";
-import { createDashboard, placeWidget, updateWidget } from "./dashboards";
+import { actorForKey, createAccessKey } from "./access-keys";
+import { addWidgetWithKey, updateWidgetWithKey } from "./api-dashboards";
+import { applyTemplate, createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { listVersions, restoreVersion } from "./version-history";
 import { db } from "./db";
 import { makeDeckFromWidget, addWidgetToMadeDeck } from "./deck-write";
@@ -152,5 +154,39 @@ describe("who is asked about, and who is told (#2949)", () => {
     // The Guest sees only themselves: no other person's name leaves with the count.
     expect(ask.names.length).toBeLessThanOrEqual(1);
     expect(ask.owner).toBeNull();
+  });
+});
+
+describe("a confirmation bound to the count the person saw", () => {
+  it("accepts it while the count is the same, refuses it once more people would see the Metric", async () => {
+    const { w, ben, d } = await board();
+    const m = await w.metric(ben);
+    const ben2 = w.actor(ben, "member");
+    // Two people (Sara, Gus) would see it: a yes for 2 holds, a yes for 1 is stale.
+    await expect(placeWidget(ben2, d, { type: "metric", id: m.id }, undefined, { confirmReveal: true, expectedCount: 1 })).rejects.toBeInstanceOf(RevealNeedsConfirm);
+    await expect(placeWidget(ben2, d, { type: "metric", id: m.id }, undefined, { confirmReveal: true, expectedCount: 2 })).resolves.toBeDefined();
+  });
+});
+
+describe("the Key and template paths", () => {
+  it("applyTemplate asks, and goes through when confirmed", async () => {
+    const { w, ben, d } = await board();
+    const a = await w.metric(ben); const b = await w.metric(ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: a.id }, undefined, { confirmReveal: true });
+    const wid = ((await db().from("widgets").select("id").eq("dashboard_id", d).single()).data as { id: number }).id;
+    const t = await db().from("team_templates").insert({ workspace_id: w.id, owner_id: ben, kind: "widget", name: "T", description: "", view: "number", slots: [{ label: "The number", multiple: false }], body: { metricSlots: [0], settings: {} }, w: 3, h: 4 }).select("id").single();
+    if (t.error) throw new Error(t.error.message);
+    await expect(applyTemplate(w.actor(ben, "member"), wid, t.data!.id as number, [[b.id]])).rejects.toBeInstanceOf(RevealNeedsConfirm);
+    await applyTemplate(w.actor(ben, "member"), wid, t.data!.id as number, [[b.id]], { confirmReveal: true });
+  });
+
+  it("updateWidgetWithKey asks without confirmReveal and goes through with it", async () => {
+    const { w, ben, d } = await board();
+    const a = await w.metric(ben); const b = await w.metric(ben);
+    const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Assistant", scopes: ["dashboards:read", "dashboards:write", "metrics:read"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
+    const key = (await actorForKey(secret)) as import("./actor").KeyActor;
+    const first = await addWidgetWithKey(key, d, { view: "number", metrics: [a.slug], confirmReveal: true });
+    await expect(updateWidgetWithKey(key, d, first.id, { metrics: [b.slug] })).rejects.toBeInstanceOf(RevealNeedsConfirm);
+    await expect(updateWidgetWithKey(key, d, first.id, { metrics: [b.slug], confirmReveal: true })).resolves.toBeDefined();
   });
 });
