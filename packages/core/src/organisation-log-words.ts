@@ -18,7 +18,7 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
     case "Person blocked": return `${who} blocked ${whom}${l.workspaces !== undefined ? ` in ${plural(l.workspaces, "Workspace", "Workspaces")}` : ""}${l.note ? ", with a note" : ""}.`;
     case "Person unblocked": return `${who} unblocked ${whom}${l.workspaces !== undefined ? ` in ${plural(l.workspaces, "Workspace", "Workspaces")}` : ""}.`;
     case "Add request filed": return `${who} asked for ${l.addresses !== undefined ? plural(l.addresses, "person", "people") : "people"} to be added${inWorkspace(l.workspace)}${l.role ? ` as ${l.role}` : ""}.`;
-    case "Add request approved": return `${who} approved a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}${l.invited !== undefined ? `: ${plural(l.invited, "invitation", "invitations")} sent` : ""}${l.failed ? `, ${l.failed} could not be sent` : ""}.`;
+    case "Add request approved": return `${who} approved a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}${l.addresses !== undefined ? ` for ${plural(l.addresses, "person", "people")}` : l.invited !== undefined ? `: ${plural(l.invited, "invitation", "invitations")} sent` : ""}${l.failed ? `, ${l.failed} could not be sent` : ""}.`;
     case "Add request declined": return `${who} declined a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}.`;
     case "Add request withdrawn": return `${who} withdrew a request${inWorkspace(l.workspace)}.`;
     case "Adding without asking on": return `${who} switched on adding people without asking${inWorkspace(l.workspace)}.`;

@@ -41,6 +41,8 @@ create function claim_org_auto_add(p_row bigint, p_workspace uuid, p_org uuid, p
 returns boolean language plpgsql security definer set search_path = public as $$
 declare v_n int; v_admin int; v_ws int;
 begin
+  -- Always in this order (Admin, then Workspace): one Admin's parallel requests to several Workspaces cannot pass the per-Admin limit together.
+  perform pg_advisory_xact_lock(hashtext('org_auto_add_admin:' || p_admin));
   perform pg_advisory_xact_lock(hashtext('org_auto_add:' || p_workspace::text));
   if not exists (select 1 from workspaces w where w.id = p_workspace and w.org_auto_add and w.org_auto_add_by = p_owner and w.organisation_id = p_org)
      or not exists (select 1 from memberships m where m.workspace_id = p_workspace and m.user_id = p_owner and m.role = 'owner')

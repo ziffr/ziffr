@@ -155,7 +155,8 @@ async function approveRow(approver: Actor, id: number, viaSetting = false): Prom
     return { invited, invitedEmails, failed };
   }
   await db().from("organisation_requests").update({ emails: [] }).eq("id", row.request_id);
-  await writeOrganisationLog({ organisationId: request.organisation_id, kind: "Add request approved", actorId: approver.personId, subjectPersonId: request.requested_by, workspaceId: approver.workspaceId, details: { invited, failed: failed.length, role: request.role, ...(viaSetting ? { by_setting: true } : {}) } });
+  await writeOrganisationLog({ organisationId: request.organisation_id, kind: "Add request approved", actorId: approver.personId, subjectPersonId: request.requested_by, workspaceId: approver.workspaceId, // By the switch the log says only how many addresses were asked for: an Admin reading it must not learn that one was already a member or blocked.
+    details: viaSetting ? { addresses: request.emails.length, role: request.role, by_setting: true } : { invited, failed: failed.length, role: request.role } });
   return { invited, invitedEmails, failed };
 }
 

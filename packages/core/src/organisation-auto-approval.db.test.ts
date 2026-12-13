@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
 import { adminSetup } from "./test/organisation-admin-fixtures";
+import { workspace } from "./test/db-fixtures";
 import { addWithoutAskingState, AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR, AUTO_ADD_PEOPLE_PER_WORKSPACE_PER_HOUR, setAddWithoutAsking } from "./organisation-auto-approval";
 import { blockPerson } from "./organisation-block";
 import { organisationLog } from "./organisation-log-screen";
@@ -182,6 +183,44 @@ describe("add people without asking", () => {
     expect(first).toMatch(/: good@example\.org\./);
     expect(first).toContain("One address could not be invited (bad@example.org)");
     expect(first).not.toContain("secret detail");
+  });
+
+  it("the Organisation Log after a partly failed switch add shows no invited or failed counts", async () => {
+    const s = await setup();
+    await setAddWithoutAsking(s.ownerActor, true);
+    const invitations = await import("./invitations");
+    const real = invitations.inviteByEmail;
+    vi.spyOn(invitations, "inviteByEmail").mockImplementation(async (a, i) => { if (i.email === "bad@example.org") throw new Error("already a member"); return real(a, i); });
+    await requestAddPeople(s.who, { emails: ["good@example.org", "bad@example.org"], workspace: s.w.id, role: "member" });
+    const log = JSON.stringify(await organisationLog(s.who));
+    expect(log).not.toMatch(/could not be sent/);
+    const { data: rows } = await db().from("organisation_log").select("kind, details").eq("organisation_id", s.organisation).eq("kind", "Add request approved");
+    expect(rows?.length).toBe(1);
+    expect(rows?.[0].details).toEqual(expect.objectContaining({ addresses: 2 }));
+    expect(rows?.[0].details).not.toHaveProperty("invited");
+    expect(rows?.[0].details).not.toHaveProperty("failed");
+  });
+
+  it("one Admin's parallel requests to two Workspaces cannot pass the per-Admin cap", async () => {
+    const s = await setup();
+    const w2 = await workspace("People two", { organisation: s.organisation });
+    cleanups.push(w2.cleanup);
+    const owner2 = await w2.person("owner");
+    await setAddWithoutAsking(s.ownerActor, true);
+    await setAddWithoutAsking(w2.actor(owner2, "owner"), true);
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) => requestAddPeople(s.who, { emails: [0, 1, 2, 3, 4].map((k) => `p${i}x${k}@example.org`), workspace: i % 2 ? s.w.id : w2.id, role: "member" })));
+    const { data } = await db().from("organisation_request_workspaces").select("auto_people").in("workspace_id", [s.w.id, w2.id]);
+    expect(data?.reduce((n, r) => n + r.auto_people, 0)).toBeLessThanOrEqual(AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR);
+    expect(results.filter((r) => r.state === "approved").length).toBeLessThanOrEqual(AUTO_ADD_PEOPLE_PER_ADMIN_PER_HOUR / 5);
+  });
+
+  it("switching back on clears a stale audit flag", async () => {
+    const s = await setup();
+    await setAddWithoutAsking(s.ownerActor, true);
+    await setAddWithoutAsking(s.ownerActor, false);
+    await db().from("workspaces").update({ org_auto_add_audit_due: true }).eq("id", s.w.id).throwOnError();
+    await setAddWithoutAsking(s.ownerActor, true);
+    expect((await db().from("workspaces").select("org_auto_add_audit_due").eq("id", s.w.id).single()).data?.org_auto_add_audit_due).toBe(false);
   });
 
   it("a switch with no Owner behind it adds nobody: there is no override", async () => {
