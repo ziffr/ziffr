@@ -4,7 +4,7 @@
 // add without asking: nobody else can set it (not an Organisation Admin, not Ziffr Cloud, not an Installation Setting), so an Admin can
 // never force an add. Only the Owners' own consent opens this door, and it is logged in both logs.
 import { Forbidden, Refused, type Actor, type WorkspaceRoleName } from "./actor";
-import { audit, recordAudit } from "./audit-log";
+import { sealedAuditRow, sealedAuditRowIn } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { assertOrganisationAdminScreens, organisationAdminScreensOn } from "./organisation-gate";
@@ -32,13 +32,14 @@ async function settleSwitch(workspaceId: string, organisationId: string, by: str
       if (!done?.length) return true;
       await writeOrganisationLog({ organisationId, kind: "Adding without asking off", actorId: null, subjectPersonId: by, workspaceId, details: { by_system: true } });
     }
-    // The line first, the flag cleared only once it is written: a failure leaves the flag, so the line is never lost (worst case it repeats).
+    // The owed line is written once and the flag cleared in one transaction under a lock (settle_add_without_asking_line): two settlers
+    // cannot both write it, and it can never land after a later "on" line. A failure leaves the flag, so the line is never lost.
     const { data: due, error } = await db().from("workspaces").select("org_auto_add_audit_due").eq("id", workspaceId).maybeSingle();
     if (error) return false;
     if (due?.org_auto_add_audit_due !== true) return true;
-    if (!(await recordAudit(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } }))) return false;
-    const { error: clearError } = await db().from("workspaces").update({ org_auto_add_audit_due: false }).eq("id", workspaceId).eq("org_auto_add_audit_due", true);
-    return !clearError;
+    const event = await sealedAuditRowIn(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } });
+    const { error: settleError } = await db().rpc("settle_add_without_asking_line", { p_workspace: workspaceId, p_event: event });
+    return !settleError;
   } catch { return false; /* the switch is already off; a missing log line never turns it back on */ }
 }
 
@@ -75,26 +76,22 @@ export async function setAddWithoutAsking(actor: Actor, on: boolean): Promise<vo
   if (typeof on !== "boolean") throw new Refused("Pick on or off.");
   const org = await organisationOfWorkspaceId(actor.workspaceId);
   await assertOrganisationAdminScreens(org.id);
-  const { data: ws } = await db().from("workspaces").select("org_auto_add, practice_for, trial_ends_at, closed_because").eq("id", actor.workspaceId).maybeSingle();
+  const { data: ws } = await db().from("workspaces").select("practice_for, trial_ends_at, closed_because").eq("id", actor.workspaceId).maybeSingle();
   if (!ws || ws.practice_for || ws.trial_ends_at || ws.closed_because) throw new Refused("This setting is not available for this Workspace.");
-  // A switch-off the system made earlier still owes its Audit Log line: write it before this change, so it is recorded exactly once.
-  // If that failed, stop: switching on now could log "on" before the earlier "off".
-  if (on && !(await settleSwitch(actor.workspaceId, org.id, null, false))) throw new Error("The setting could not be changed. Try again.");
-  if ((ws.org_auto_add === true) === on) return;
-  // Claim the change, so two Owners clicking at once log one line each way. Switching on never clears the flag of a system "off" that
-  // was set meanwhile (it only matches while no line is owed); if that blocks it, settle the line and try once more.
-  for (let attempt = 0; ; attempt++) {
-    let q = db().from("workspaces").update({ org_auto_add: on, org_auto_add_by: on ? actor.personId : null })
-      .eq("id", actor.workspaceId).eq("org_auto_add", !on);
-    if (on) q = q.eq("org_auto_add_audit_due", false);
-    const { data: done, error } = await q.select("id");
-    if (error) throw new Error("The setting could not be changed.");
-    if (done?.length) break;
-    if (!on || attempt > 0) return;
-    if (!(await settleSwitch(actor.workspaceId, org.id, null, false))) throw new Error("The setting could not be changed. Try again.");
-  }
-  await audit(actor, { kind: on ? "org_add.on" : "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
-  await writeOrganisationLog({ organisationId: org.id, kind: on ? "Adding without asking on" : "Adding without asking off", actorId: actor.personId, workspaceId: actor.workspaceId });
+  // One database function, under a row lock on the Workspace: it re-checks that this person is an Owner and not blocked, writes the
+  // "off" line a system switch-off still owes (once, before anything else), switches, and writes the "on" or "off" line and the
+  // Organisation Log line, all in one transaction. Two Owners at once get exact lines; nobody gets a repeated "off" after "on".
+  let result: string | null = null;
+  try {
+    // The owed line's id is taken first, so it also sorts before the new line.
+    const settle = await sealedAuditRowIn(actor.workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
+    const event = await sealedAuditRow(actor, { kind: on ? "org_add.on" : "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
+    const { data, error } = await db().rpc("switch_add_without_asking", { p_workspace: actor.workspaceId, p_org: org.id, p_person: actor.personId, p_on: on, p_settle_event: settle, p_event: event });
+    if (!error && typeof data === "string") result = data;
+  } catch { /* the setting is unchanged; the person is asked to try again below */ }
+  if (result === "not_owner") throw new Forbidden("Only an Owner of this Workspace changes this setting.");
+  if (result === "unavailable") throw new Refused("This setting is not available for this Workspace.");
+  if (result !== "changed" && result !== "unchanged") throw new Error("The setting could not be changed. Try again.");
 }
 
 /** Tries to approve one waiting add request row at once, by the Owners' switch: on success the row is claimed as approved (nobody else can
