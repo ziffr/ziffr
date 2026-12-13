@@ -631,6 +631,21 @@ const ENDPOINTS: Endpoint[] = [
     description: "One dashboard with its introduction and its widgets (Findings with their words, note widgets with their text) in reading order. Metrics are named by slug; values are read per Metric.",
   },
   {
+    method: "get", path: "/decks", scope: "decks:read", query: S.pageQuery, ok: { status: 200, name: "DeckList", schema: S.DeckList },
+    summary: "List the decks", description: "The decks Ziffr made that the key's creator may open. Read only: no deck is made or changed through the API.",
+  },
+  {
+    method: "get", path: "/decks/{id}", scope: "decks:read", ok: { status: 200, name: "Deck", schema: S.ApiDeck },
+    summary: "Read a deck", description: "The words and current numbers of the slides, cut as the creator's own PowerPoint file is: a slide with a Metric they do not see, or one that may not leave Ziffr, is left out whole.",
+    errors: [{ status: 422, description: "A deck made with the old editor, or one with no slide the creator can be given." }],
+  },
+  {
+    method: "get", path: "/decks/{id}/file", scope: "decks:read", query: S.deckFileQuery, ok: { status: 200, name: "DeckFile", schema: S.ApiDeckFile },
+    summary: "Get a deck as PowerPoint",
+    description: "The PowerPoint file the creator could download, base64 inside the answer. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. Ziffr sends nothing.",
+    errors: [{ status: 422, description: "`format=pdf` (not available yet), a deck made with the old editor, no slide to give, or a file that is too large." }],
+  },
+  {
     method: "patch", path: "/dashboards/{id}", scope: "dashboards:write", body: S.UpdateDashboard, ok: { status: 200, name: "Dashboard", schema: S.ApiDashboard },
     summary: "Change a dashboard's name or introduction", description: "Changes the words above a dashboard: its name, and the introduction shown above it and first in its Read view.",
   },

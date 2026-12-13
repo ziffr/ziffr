@@ -177,6 +177,12 @@ In the **Plain** file, headlines are titles and colours come from the theme, so 
 
 Printing has not been checked in the print window of any browser yet, so look through the preview before you save or print.
 
+## Getting a deck through an assistant or a program
+
+An assistant or a program can fetch a deck for you, for example "give me the quarterly deck with the latest numbers". It needs the permission **Read decks**, which is off unless you tick it when you [connect the assistant](17-your-settings.md#connecting-an-assistant) or create an Access Key. It can then list your decks, read what the slides say with their current numbers, and get one as a PowerPoint file. It cannot make or change a deck, and PDF is not available this way yet.
+
+The file holds what you may see, and it can be passed on to anyone, so tick the permission only for an assistant you would give the file to. Ziffr sends nothing itself: whether your assistant can attach the file to a mail depends on the assistant. Numbers offered by another Workspace are in it only if the Offer is switched on for **Beyond members**, without that Workspace's name. A Theme's logo is left out of this file if it is an SVG. A file is at most 5 MB, you can get 20 a day, and each one is written in the Audit Log with the key. Guests cannot use it.
+
 ## Sharing a deck
 
 Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dashboards.md) explains Shares, View Links and Versions in full. In short:
