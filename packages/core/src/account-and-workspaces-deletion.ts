@@ -10,7 +10,7 @@ import { db } from "./db";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { ServerFault } from "./server-fault";
 import { settingsInEffect } from "./settings-in-effect";
-import { whyWorkspaceStays } from "./workspace-deletion-request";
+import { LAST_PAID_WORKSPACE, whyWorkspaceStays } from "./workspace-deletion-request";
 
 const FAILED = "That did not work. Try again.";
 
@@ -75,6 +75,14 @@ export async function whyWorkspacesStay(workspaces: OwnedWorkspace[]): Promise<s
     const why = await whyWorkspaceStays(w.workspaceId);
     if (why) return `"${w.name}": ${why}`;
   }
+  // Then all of them as ONE set: deleting them one after the other must not end with the last Workspace of a running plan refused.
+  if (workspaces.length > 1) {
+    const { data, error } = await db().rpc("workspaces_hold_paid_plan", { p_workspaces: workspaces.map((w) => w.workspaceId) });
+    if (error) throw new ServerFault(FAILED);
+    const held = new Set((data as string[] | null) ?? []);
+    const names = workspaces.filter((w) => held.has(w.workspaceId)).map((w) => `"${w.name}"`);
+    if (names.length) return `${names.join(", ")}: Together ${names.length > 1 ? "these Workspaces are" : "this Workspace is"} the last Workspace of a running plan. ${LAST_PAID_WORKSPACE.split(". ").slice(1).join(". ")}`;
+  }
   return null;
 }
 
@@ -105,13 +113,15 @@ async function othersOf(personId: string, workspaces: OwnedWorkspace[]): Promise
 /** Tells everyone else in the closing Workspaces, at once: when it goes, that they can download what they own, and (when
  * `cancelled`) that nothing was deleted. A plain email, never the reason, the person or any content. Returns how many could
  * not be told (a failed mail never stops the request). */
-export async function tellOthers(personId: string, workspaces: OwnedWorkspace[], when: { runAt: string } | { cancelled: true }, transport?: MailTransport): Promise<number> {
+export async function tellOthers(personId: string, workspaces: OwnedWorkspace[], when: { runAt: string } | { cancelled: true; deletedSoFar?: boolean }, transport?: MailTransport): Promise<number> {
   if (!(await mailOn().catch(() => false))) return 0;
   const site = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
   let failed = 0;
   for (const { address, names } of (await othersOf(personId, workspaces)).values()) {
     const list = names.map((n) => `"${n}"`).join(", ");
-    const text = "cancelled" in when
+    const text = "cancelled" in when && when.deletedSoFar
+      ? `The Workspace${names.length > 1 ? "s" : ""} ${list} ${names.length > 1 ? "were" : "was"} not deleted and ${names.length > 1 ? "stay" : "stays"}. You do not need to do anything.`
+      : "cancelled" in when
       ? `The Workspace${names.length > 1 ? "s" : ""} ${list} will not be deleted after all. Nothing was deleted and you do not need to do anything.`
       : [
         `The Workspace${names.length > 1 ? "s" : ""} ${list} will be deleted on ${day(when.runAt)}, because the account of ${names.length > 1 ? "their" : "its"} only Owner is being deleted. Until then ${names.length > 1 ? "they take" : "it takes"} no new content.`,

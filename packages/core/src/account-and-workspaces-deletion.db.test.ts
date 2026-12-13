@@ -5,7 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runAccountDeletion, keepMyAccount } from "./account-deletion";
-import { closingWorkspacesOf, splitOwned, workspaceFacts } from "./account-and-workspaces-deletion";
+import { closingWorkspacesOf, splitOwned, tellOthers, workspaceFacts } from "./account-and-workspaces-deletion";
+import { mailDeletionRefused } from "./account-deletion-mail";
 import { db } from "./db";
 import { accountDeletionFacts, requestUserAccountDeletion } from "./installation-account-deletion-request";
 import { downloadOwnedInWorkspace, OWNED_VALUES_PER_FILE } from "./owned-data-download";
@@ -182,15 +183,40 @@ describe("fix round 1", () => {
     expect(await exists(w1.id)).toBe(true); expect(await exists(p.ids[0])).toBe(true);
     expect(await rowOf(me)).toMatchObject({ confirmed_at: null, mode: "account_only" });
   });
-  it("stops after one when the second becomes the last of the plan, and the rest is not deleted", async () => {
+  it("is refused up front when two Workspaces together are all of a running plan, though neither is the last alone", async () => {
     await hosted();
     const a = await admin(); const w1 = await ws("One"); const me = await w1.person("owner"); const u = await signsIn(me);
-    const p = await planOrg(2, () => me);
-    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
-    await p.pay(true); await makeDue(me);
-    expect(await runAccountDeletion(me)).toBe("refused");
-    expect((await Promise.all(p.ids.map(exists))).filter(Boolean)).toHaveLength(1); // the last one of the plan stays
-    expect(await rowOf(me)).toMatchObject({ confirmed_at: null });
+    const p = await planOrg(2, () => me); await p.pay(true);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH)).rejects.toThrow(/last Workspace of a running plan/);
+    expect(await rowOf(me)).toBeNull();
+    expect((await Promise.all(p.ids.map(exists))).every(Boolean)).toBe(true);
+  });
+  it("the database stops the second Workspace when a plan is bought during the run: the first goes, the last of the plan stays", async () => {
+    await hosted();
+    const w1 = await ws("One"); const me = await w1.person("owner");
+    const p = await planOrg(2, () => me); await p.pay(true);
+    expect((await db().rpc("delete_workspace_now_if_sole", { p_workspace: p.ids[0], p_person: me })).data).toBe(true);
+    expect((await db().rpc("delete_workspace_now_if_sole", { p_workspace: p.ids[1], p_person: me })).data).toBe(false);
+    expect(await exists(p.ids[1])).toBe(true);
+  });
+  it("words the mails by what the run did: how many were deleted, and that the Workspace that stays stays", async () => {
+    const w = await ws("Stays"); const me = await w.person("owner"); const u = await signsIn(me);
+    const colleagueAddress = `c-${randomUUID().slice(0, 6)}@example.test`;
+    const colleague = `col-${randomUUID()}`;
+    await db().from("profiles").insert({ id: colleague, role: "member", color: "#336699", name: "Col", email: colleagueAddress }).throwOnError();
+    await db().from("memberships").insert({ workspace_id: w.id, user_id: colleague, role: "member" }).throwOnError();
+    sent.length = 0;
+    await mailDeletionRefused(me, "owns_workspace", transport as never, { signedOut: true, removedFrom: 0, deleted: 1 });
+    expect(sent.find((m) => m.to === u.email)?.text).toMatch(/1 of your Workspaces was deleted before it stopped/);
+    expect(sent.find((m) => m.to === u.email)?.text).not.toMatch(/Nothing was removed/);
+    sent.length = 0;
+    await tellOthers(me, [{ workspaceId: w.id, name: "Stays" }], { cancelled: true, deletedSoFar: true }, transport as never);
+    const theirs = sent.find((m) => m.to === colleagueAddress)?.text ?? "";
+    expect(theirs).toMatch(/"Stays" was not deleted and stays/);
+    expect(theirs).not.toMatch(/Nothing was deleted/);
+    sent.length = 0;
+    await tellOthers(me, [{ workspaceId: w.id, name: "Stays" }], { cancelled: true }, transport as never);
+    expect(sent.find((m) => m.to === colleagueAddress)?.text).toMatch(/Nothing was deleted/);
   });
   it("does not delete a Workspace another Owner joined after the plan; it is only left", async () => {
     const a = await admin(); const w = await ws("Joined"); const me = await w.person("owner"); const u = await signsIn(me);
@@ -200,12 +226,12 @@ describe("fix round 1", () => {
     expect((await db().rpc("delete_workspace_now_if_sole", { p_workspace: w2.id, p_person: me2 })).data).toBe(false);
     expect(await exists(w2.id)).toBe(true); void other;
   });
-  it("keeps the admin's reason with the request and only its length and hash in the audit, and ends a request that runs into trouble by telling the others", async () => {
+  it("keeps the admin's reason with the request and only its length in the audit, and ends a request that runs into trouble by telling the others", async () => {
     const a = await admin(); const w = await ws("Reason"); const me = await w.person("owner"); const u = await signsIn(me);
     await requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "  Left the company  " });
     const { data } = await db().from("installation_audit_events").select("subject").eq("kind", "user.deletion_reason").like("subject", `${me}:%`);
     expect(data).toHaveLength(1);
-    expect(data![0].subject).toMatch(new RegExp(`^${me}:16:[0-9a-f]{12}$`));
+    expect(data![0].subject).toMatch(new RegExp(`^${me}:16$`));
     expect(JSON.stringify(data)).not.toMatch(/Left the company/);
     expect((await rowOf(me))?.reason).toBe("Left the company");
     await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "x".repeat(301) })).rejects.toThrow(/3 to 300/);

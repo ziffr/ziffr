@@ -102,9 +102,9 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
     // The mode and counts only: never a Workspace name, a reason text or content.
     if (mode === "account_and_workspaces") {
       await recordInstallationEventStrict(actor.personId, "user.deletion_requested_with_workspaces", `${personId}:${split.sole.length}:${split.coOwned.length}`);
-      // Only the reason's length and a short hash, never its words: the audit is permanent and outlives the person's erasure.
+      // Only the reason's length, never its words or a hash of them: the audit is permanent and outlives the person's erasure.
       // The words stay on the request itself (account_deletions.reason), which is cleared when it ends.
-      await recordInstallationEventStrict(actor.personId, "user.deletion_reason", `${personId}:${reason.length}:${createHash("sha256").update(reason).digest("hex").slice(0, 12)}`);
+      await recordInstallationEventStrict(actor.personId, "user.deletion_reason", `${personId}:${reason.length}`);
     }
   } catch {
     await takeBack();
