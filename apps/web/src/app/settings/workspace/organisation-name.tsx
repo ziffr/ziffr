@@ -36,6 +36,7 @@ export function OrganisationNameForm({ id, name, lastRename, peopleLink = false 
           <Input id="organisation-name" value={n} onChange={(e) => setN(e.target.value)} maxLength={80} className="h-11 text-base md:h-9 md:text-sm" />
         </Field>
         {peopleLink && <Link href="/organisation/people" className="inline-flex min-h-11 items-center text-sm font-medium underline">See the people in your Organisation</Link>}
+        {peopleLink && <Link href="/organisation/requests" className="inline-flex min-h-11 items-center text-sm font-medium underline">Ask to add people</Link>}
         {lastRename && <p className="text-sm text-muted-foreground">Last renamed by {lastRename.by} on {dayWords(lastRename.at.slice(0, 10))}.</p>}
       </SettingsSection>
     </form>
