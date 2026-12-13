@@ -4,13 +4,10 @@
 import { db } from "./db";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { unseenOnObjects } from "./reveal-consent";
-import { deckWithout, listWithout } from "./metric-delete-rules";
-import { descriptionAfterDeletion } from "./deck-edits";
-import { ensureBaseline } from "./versions";
+import { trimObject } from "./take-off";
 import { recordVersion, type VersionType } from "./versions";
 import { audit } from "./audit-log";
 import { getMetrics } from "./workspace-data";
-import { widgetMetricIds } from "./widget-metrics";
 import { queueWebhookEvent } from "./webhook-events";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 
@@ -79,24 +76,7 @@ async function takeOffUnseen(ws: string, successorId: string, owned: Awaited<Ret
   for (const t of targets) {
     const gone = unseen.get(`${t.type}:${t.id}`);
     if (!gone?.size) continue;
-    await ensureBaseline(t.type, t.id, by);
-    if (t.type === "dashboard") {
-      const { data: widgets, error } = await db().from("widgets").select("id, template, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", t.id);
-      if (error) throw fail();
-      for (const w of (widgets ?? []) as { id: number; template: Parameters<typeof listWithout>[0]["template"]; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }[]) {
-        if (!widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => gone.has(m))) continue;
-        const rest = listWithout({ template: w.template, metric_ids: w.metric_ids ?? [], settings: w.settings ?? {} } as Parameters<typeof listWithout>[0], gone);
-        const res = rest ? await db().from("widgets").update({ metric_ids: rest }).eq("id", w.id).eq("workspace_id", ws) : await db().from("widgets").delete().eq("id", w.id).eq("workspace_id", ws);
-        if (res.error) throw fail();
-      }
-    } else {
-      const { data: d, error } = await db().from("decks").select("document, made").eq("id", t.id).eq("workspace_id", ws).maybeSingle();
-      if (error || !d) throw fail();
-      // A made deck is stored only as it passes the checks of every other write (descriptionAfterDeletion), as in deck-write.ts.
-      const trimmed = deckWithout(d.document, gone, d.made).document;
-      const { error: writeError } = await db().from("decks").update({ document: d.made ? descriptionAfterDeletion(trimmed) : trimmed }).eq("id", t.id).eq("workspace_id", ws);
-      if (writeError) throw fail();
-    }
+    await trimObject(ws, t, gone, by, fail);
     objects.push({ type: t.type, id: t.id, n: gone.size });
     onTaken?.(gone.size);
     // Written right after the trim, so a hand-over that fails later still leaves a labelled Version behind.
