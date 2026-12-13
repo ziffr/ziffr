@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden, Refused } from "./actor";
+import { erasePerson } from "./erase-person";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 import {
   approveOrganisationRequest, declineOrganisationRequest, listOwnOrganisationRequests, MAX_WAITING_PER_ADMIN, openOrganisationRequests,
@@ -139,5 +140,37 @@ describe("requestAddPeople", () => {
     await approveOrganisationRequest(s.ownerActor, await waitingId(s.w.id));
     const kinds = ((await db().from("organisation_log").select("kind").eq("organisation_id", s.organisation)).data ?? []).map((r) => r.kind);
     expect(kinds).toEqual(expect.arrayContaining(["Add request filed", "Add request approved"]));
+  });
+});
+
+describe("erasing a person who is named in a waiting request", () => {
+  /** A person of that address who is in no Workspace (so erasing them runs). */
+  async function personAt(s: Awaited<ReturnType<typeof setup>>, email: string) {
+    const id = await s.w.person("member", { email });
+    await db().from("memberships").delete().eq("user_id", id).throwOnError();
+    return id;
+  }
+  const held = async () => ((await db().from("organisation_requests").select("id, emails, address_count")).data ?? []);
+
+  it("drops the address from a waiting request and lowers the count", async () => {
+    const s = await setup();
+    const gone = await personAt(s, "gone@example.org");
+    await requestAddPeople(s.who, { emails: ["gone@example.org", "stays@example.org"], workspace: s.w.id, role: "member" });
+    expect(await erasePerson({ personId: gone })).not.toBe("member");
+    const mine = (await held()).filter((r) => r.emails.includes("stays@example.org"));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ emails: ["stays@example.org"], address_count: 1 });
+    expect(JSON.stringify(await held())).not.toContain("gone@example.org");
+  });
+
+  it("deletes a waiting request that held only that address", async () => {
+    const s = await setup();
+    const gone = await personAt(s, "solo@example.org");
+    await requestAddPeople(s.who, { emails: ["solo@example.org"], workspace: s.w.id, role: "member" });
+    expect((await openOrganisationRequests(s.ownerActor))).toHaveLength(1);
+    await erasePerson({ personId: gone });
+    expect(await openOrganisationRequests(s.ownerActor)).toHaveLength(0);
+    expect(JSON.stringify(await held())).not.toContain("solo@example.org");
+    expect(await listOwnOrganisationRequests(s.who)).toMatchObject({ waiting: 0 });
   });
 });
