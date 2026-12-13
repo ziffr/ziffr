@@ -104,6 +104,16 @@ describe("accessWays: every way a person has access to a Metric", () => {
     expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", id: d, name: "Big" }]);
   });
 
+  it("finds a dashboard the person asking sees past the first thousand dashboards", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    await db().from("dashboards").insert(Array.from({ length: 1000 }, (_, i) => ({ name: `Filler ${i}`, owner_id: sara, workspace_id: w.id })));
+    const last = await dashboardShowing(w, sara, m.id, "Last board");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: last, user_id: ben, role: "viewer" });
+    const seen = await accessWays(w.actor(sara), "metric", m.id);
+    expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", id: last, name: "Last board" }]);
+  });
+
   it("shows a Guest only their own line, and nobody else's name", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gus = await w.person("guest"); const ben = await w.person("member");
     const m = await w.metric(sara); await w.share(m.id, gus); await w.share(m.id, ben);
