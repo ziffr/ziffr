@@ -1,6 +1,6 @@
 "use client";
 // "More options" of the new-Metric form (GLOSSARY: Metric Description): a native disclosure that keeps Stands,
-// Decimals, the Submission Rule, Aggregation, Sources and Attainment out of the way. Its controls stay in the form
+// Decimals, the In-period Aggregation, Aggregation, Sources and Attainment out of the way. Its controls stay in the form
 // while it is closed, so what is submitted does not depend on whether it was opened. It opens by itself when a copied
 // or catalog Metric differs from the defaults, and the closed summary names every value that differs, live.
 import { useEffect, useRef, useState } from "react";
@@ -53,7 +53,7 @@ export function MoreOptions({ initial, sourceLabels, attainmentLabels, children 
       <summary className="cursor-pointer font-medium marker:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
         More options
         <span className="ml-2 text-sm font-normal text-muted-foreground">
-          {changes.length ? changes.join(" · ") : "Stands, decimals, second value, aggregation, sources, attainment, asking for a note: as usual"}
+          {changes.length ? changes.join(" · ") : "Stands, decimals, how a period's value is made, how periods add up, sources, attainment, asking for a note: as usual"}
         </span>
       </summary>
       <div className="mt-4">{children}</div>

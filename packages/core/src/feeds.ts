@@ -42,6 +42,9 @@ const DAY = 86_400_000;
 const today = () => new Date().toISOString().slice(0, 10);
 const cleanName = (name: unknown) => String(name ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
 
+/** What a Feed's call came to: unchanged (State mode: nothing differed from the set sent before), changed or refused. */
+export type FeedCallOutcome = "unchanged" | "changed" | "refused";
+
 /** A Feed as the workspace's Owners and Admins see it on the Team page, with its keys and how it is doing. */
 export type FeedInfo = {
   id: string;
@@ -53,6 +56,8 @@ export type FeedInfo = {
   wins_over_people: boolean;
   /** The last call with any of its keys. */
   last_call: string | null;
+  /** What the last batch came to, in words (never a value): unchanged, changed or refused; null before the first one. */
+  last_call_outcome: FeedCallOutcome | null;
   /** Values recorded and refused in the last 24 hours. */
   recorded_today: number;
   refused_today: number;
@@ -153,7 +158,7 @@ export async function deleteFeed(actor: Actor, feedId: string): Promise<void> {
 export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, wins_over_people").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -174,6 +179,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
       keys: own.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at })),
       metrics: (tokens ?? []).filter((t) => t.submitter_id === f.person_id).map((t) => ({ id: t.metric_id as number, name: named.get(t.metric_id as number) ?? "" })),
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,
+      last_call_outcome: f.last_call_outcome === "unchanged" || f.last_call_outcome === "changed" || f.last_call_outcome === "refused" ? f.last_call_outcome : null,
       recorded_today: recorded,
       refused_today: outcomes.length - recorded,
     };
@@ -309,7 +315,7 @@ export type FeedItemResult =
   | { metric: string; period: string | null; status: "unchanged"; detail: string }
   | { metric: string; period: string | null; status: "refused"; code: string; detail: string };
 
-/** Words for what the Submission Rule did, without the numbers: a Feed may not read values. */
+/** Words for what the In-period Aggregation did, without the numbers: a Feed may not read values. */
 const DONE: Record<string, string> = {
   recorded: "Recorded.", overwritten: "Replaced the period's value.", added: "Added to the period's value.", kept_both: "Kept beside the period's earlier values.",
 };
@@ -339,13 +345,23 @@ export async function claimFeedBatch(feed: FeedActor, count: number): Promise<Ba
   return { ok: false, reason: "limit", retryAfter: Math.max(1, Math.ceil((at + DAY - Date.now()) / 1000)), limit: perDay };
 }
 
+/** What a batch's results came to: changed if anything was recorded, awaited Approval or went to a Correction, else refused
+ * if any item was refused, else unchanged. No results (a replayed or empty answer) say nothing. */
+export function callOutcome(results: readonly FeedItemResult[]): FeedCallOutcome | null {
+  if (results.length === 0) return null;
+  if (results.some((r) => r.status === "recorded" || r.status === "awaiting_approval" || r.status === "locked")) return "changed";
+  return results.some((r) => r.status === "refused") ? "refused" : "unchanged";
+}
+
 /** Ends a claimed batch with the number of items that count towards the day's limit: the route passes every item
- * it claimed, so nothing a batch wrote (values, proposed Corrections) goes uncounted. */
-export async function finishFeedBatch(feed: FeedActor, batchId: number, taken: number): Promise<void> {
+ * it claimed, so nothing a batch wrote (values, proposed Corrections) goes uncounted. `outcome`, when known, is kept
+ * on the Feed as its last call's answer (words only). */
+export async function finishFeedBatch(feed: FeedActor, batchId: number, taken: number, outcome: FeedCallOutcome | null = null): Promise<void> {
+  if (outcome) await db().from("feeds").update({ last_call_outcome: outcome }).eq("person_id", feed.feedId).eq("workspace_id", feed.workspaceId);
   await db().from("feed_batches").update({ taken: Math.max(0, Math.trunc(taken)), finished_at: new Date().toISOString() }).eq("id", batchId).eq("feed_id", feed.feedId);
 }
 
-/** Records a Feed's batch, item by item, each through the same path as any value (Submission Rule, Locks, Approvals),
+/** Records a Feed's batch, item by item, each through the same path as any value (In-period Aggregation, Locks, Approvals),
  * so one bad item does not stop the rest. A value for a past period that has none yet is an Import and skips the
  * Unusual Value check (spec 0012); the current period and anything that replaces a value are checked as usual. */
 export async function submitFeedObservations(feed: FeedActor, items: FeedItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<FeedItemResult>): Promise<FeedItemResult[]> {

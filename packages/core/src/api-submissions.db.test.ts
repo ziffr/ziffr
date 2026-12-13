@@ -23,7 +23,7 @@ async function keyFor(w: Awaited<ReturnType<typeof ws>>, person: string, scopes:
 }
 
 describe("submitObservation", () => {
-  it("records a value under the key's creator, naming the key, through the Submission Rule", async () => {
+  it("records a value under the key's creator, naming the key, through the In-period Aggregation", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
     const m = await w.metric(sara, { submission_rule: "add" }); await w.token(m.id, ben);
     const { id, key } = await keyFor(w, ben, ["metrics:read", "values:submit"]);

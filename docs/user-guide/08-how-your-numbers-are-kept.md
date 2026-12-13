@@ -8,16 +8,16 @@ What replaces what, what stays, and what you can undo.
 
 | Thing | What it does | What it replaces | Who |
 | --- | --- | --- | --- |
-| **Value** | A Metric's number for one period. | A second value follows the **Submission Rule**: it replaces the first, adds up with it, is kept beside it, or is refused. A number that is replaced, added to or corrected stays as a **Superseded Value**. Where every value is kept, each one stays in the record, but charts and comparisons use only the newest; none is averaged or added in. | Submitters send values, as does whoever stands in or fills in for them. |
+| **Value** | A Metric's number for one period. | A second value follows the Metric's **How a period's value is made** (its **In-period Aggregation**): it replaces the first, adds up with it, is kept beside it, or is refused. A number that is replaced, added to or corrected stays as a **Superseded Value**. Where every value is kept, each one stays in the record, but charts and comparisons use only the newest; none is averaged or added in. | Submitters send values, as does whoever stands in or fills in for them. |
 | **Lock** | Stops one Metric's period from taking values. | Nothing. A late value waits as a proposed **Correction**. | The **Metric Owner** locks and unlocks. A **Workflow** can lock too. |
 | **Snapshot** | Keeps what a dashboard showed for a week, month, quarter, half-year or year that is over. | Nothing. One per dashboard and period. A later correction does not change it; it lists the difference. | Taken by the dashboard's owner or an Editor, who must see all its Metrics. Never by a Guest. |
 | **Version** | The history of how something was set up, such as a Metric's description or a dashboard and its widgets. | Nothing: restoring one adds a new Version. It never changes a stored value. | Whoever may change the thing. For a Metric, only the Metric Owner. |
 
-Two exceptions to the Submission Rule: your own value replaces, under any rule, one that someone else [filled in](10-metrics.md#filling-in-a-value-for-someone) for you, and a form link answering an earlier period only fills a period that is still empty.
+Two exceptions to the In-period Aggregation: your own value replaces, under any rule, one that someone else [filled in](10-metrics.md#filling-in-a-value-for-someone) for you, and a form link answering an earlier period only fills a period that is still empty.
 
 ## One week, step by step
 
-Ana sends the weekly Metric "Orders". Its rule is **Overwrite with the newer value**. Ben is its Metric Owner and owns the dashboard "Weekly numbers". The Metric's Workflow publishes values without locking them. No value here is unusual.
+Ana sends the weekly Metric "Orders". Its **How a period's value is made** is **Last**: the newer value replaces the older. Ben is its Metric Owner and owns the dashboard "Weekly numbers". The Metric's Workflow publishes values without locking them. No value here is unusual.
 
 | When | What happens | What you see |
 | --- | --- | --- |

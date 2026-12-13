@@ -31,7 +31,7 @@ Someone stops everything from the bot with `/stop`, by blocking the bot, or with
 
 An answer counts only as a **reply** to a message from Ziffr (swipe it to the left, or press and hold it and choose Reply), from the Telegram account its recipient connected, within 30 days, at most twenty times per message. Then:
 
-- to a Prompt: the number is recorded with the Source "Telegram", as if typed in the form, with the Metric's Submission Rule, Locks and Approvals. A Metric that does not take values by Telegram answers with the form link instead.
+- to a Prompt: the number is recorded with the Source "Telegram", as if typed in the form, with the Metric's In-period Aggregation, Locks and Approvals. A Metric that does not take values by Telegram answers with the form link instead.
 - to a question or task: the text goes into the Thread; a line "Correction: 1234" proposes a Correction.
 - **Approve** under an approval task approves the value, only for the Approver it went to.
 

@@ -1,4 +1,4 @@
-// The reply reader (spec 0064, "Reading a reply" and "The offer"; GLOSSARY: Prompt, Breakdown, Submission Rule,
+// The reply reader (spec 0064, "Reading a reply" and "The offer"; GLOSSARY: Prompt, Breakdown, In-period Aggregation,
 // Answer Language): what a text reply to a Prompt for one figure or several says, as values, notes, a question back or
 // nothing. Pure and without a database. It records nothing and decides nobody's rights: the caller says which figures
 // the sender was asked for and records through the core. Numbers and periods are read by the one reader (numbers.ts)

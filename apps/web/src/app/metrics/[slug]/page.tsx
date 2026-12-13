@@ -370,7 +370,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
-                  <Row k="A second value">{RULE_LABEL[metric.submission_rule]}</Row>
+                  <Row k="How a period's value is made">{RULE_LABEL[metric.submission_rule]}</Row>
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}

@@ -73,6 +73,7 @@ function FeedRow({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Record
           </form>
         )}
         <span className="text-muted-foreground">{f.last_call ? `last call ${callTime(f.last_call)}` : "no calls yet"}</span>
+        {f.last_call_outcome && <span className="text-muted-foreground">last batch: {f.last_call_outcome}</span>}
         <span className="text-muted-foreground">last 24 hours: {f.recorded_today} recorded{f.refused_today ? <>, <span className="text-destructive">{f.refused_today} refused</span></> : null}</span>
         <Button type="button" variant="ghost" size="icon" className={iconBtn} disabled={pending} aria-label={`Delete ${f.name}`} onClick={async () => { if (await confirm({ title: `Delete the Feed “${f.name}”?`, description: "Its keys stop at once; its values stay.", confirmLabel: "Delete Feed" })) run(() => deleteFeed(f.id), "Feed deleted"); }}><Trash2 aria-hidden /></Button>
       </div>

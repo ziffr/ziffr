@@ -1,5 +1,5 @@
 // Replies to requests against the real database (spec 0064, ticket #1311; GLOSSARY: Prompt, Combined Prompt, Value
-// Note, Submission Rule): each row of the later reply table, each rule of the offer, numbered answers for several
+// Note, In-period Aggregation): each row of the later reply table, each rule of the offer, numbered answers for several
 // figures, and what becomes of waiting messages when a figure stops being asked. No message leaves: with no email set
 // up here, Deliveries stay in the Outbox, and the answers are collected.
 import { randomUUID } from "node:crypto";
@@ -180,7 +180,7 @@ describe("the offer", () => {
   it.each([
     ["add", "To add 3, reply yes.", [48]],
     ["keep_both", "Your value is still 45. To record 3 as well, reply yes.", [45, 3]],
-  ] as const)("follows the Submission Rule %s", async (rule, words, after) => {
+  ] as const)("follows the In-period Aggregation %s", async (rule, words, after) => {
     const s = await sent(rule);
     expect((await s.reply("3 more came in")).said).toContain(words);
     expect((await s.reply("yes")).outcome).toBe("recorded");

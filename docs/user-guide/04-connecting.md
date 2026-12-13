@@ -29,7 +29,7 @@ Each Metric says which **Sources** it accepts. You can turn on several for the s
 | **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. [Connectors → Coming in → Send from a program](app:/connectors/coming-in/send) has the call to copy for each of your Metrics |
 | **An AI assistant** | People who already work with an assistant such as Claude | Asks the assistant to look up or send in a number |
 
-Every value goes through the same checks, whichever way it came: the Submission Rule, Approval of Unusual Values and Locks.
+Every value goes through the same checks, whichever way it came: how the Metric makes a period's value (its **In-period Aggregation**), Approval of Unusual Values and Locks.
 
 ### How Ziffr reads a number you send
 
@@ -69,6 +69,8 @@ A **Feed** is a small program that reads a number from another system and sends 
 Only Owners and Admins create Feeds. Your technical colleague, or whoever looks after your systems, runs the Feed where you like: on a server, in a scheduled job or in an automation tool. Ziffr comes with two ready-made kinds: one for people who write a little code, and one that only needs a database query per Metric, which suits a data warehouse.
 
 **How a Feed updates.** A ready-made automation for a Feed (an n8n workflow) can read the other system on a schedule, which is how every one of them is shipped. Where the other system can tell it when something changes, you may choose instead “When something changes”, or “Both”: it then also reads everything once a day, so a missed message is caught. Switching only turns the starting points on or off; which numbers are read and how they are mapped never changes, and a number that arrives twice is not counted twice. Airtable is the first source that can do this, with two limits you should know. Airtable ends a change webhook after 7 days without a refresh, so the automation asks Airtable to keep it alive every day; if you switch the automation off for more than a week, make the webhook again. And Airtable's free plan has no outgoing webhooks, so on the free plan only “On a schedule” is possible.
+
+**What a call means, and how the period's figure is made.** Every number a Feed sends is kept as a **Raw Record** of its period, and the Metric's **How a period's value is made** decides the period's figure (see [Two different questions](10-metrics.md#two-different-questions)). A new Feed is in **State** mode: a call is the full set for each period it names, and the Feed's newest set replaces its own earlier one, so the nightly resend of the same numbers changes nothing. The Feeds page then says **last call: unchanged** (nothing differed) or **changed** (something was recorded), or **refused**. A Feed that already ran before keeps **Events** mode: every value it sends stays. How periods add up into a quarter or a year is a separate choice on the Metric, **How periods add up**; with Average, a quarter is the plain average of its months, not weighted.
 
 When a Feed is connected for the first time, it can bring in the history of past periods, such as the last two years. These values are an **Import**: they are marked as imported and are not checked as Unusual Values, so a first import does not flood anyone with Approvals.
 

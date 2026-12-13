@@ -10,7 +10,7 @@ One n8n workflow that reads your Stripe subscriptions once a month and sends thr
 
 ## The figures
 
-All three are for the **month that has just ended** (the run on 1 November sends the values for 1 October), so each Metric gets one value a month. A month that already has a value is not sent again, so a rerun, a manual run on another day or a second Feed never overwrites, adds to or doubles it, whatever the Metric's Submission Rule. Make the Metrics **monthly**; a Metric of another period refuses the value.
+All three are for the **month that has just ended** (the run on 1 November sends the values for 1 October), so each Metric gets one value a month. A month that already has a value is not sent again, so a rerun, a manual run on another day or a second Feed never overwrites, adds to or doubles it, whatever the Metric's In-period Aggregation. Make the Metrics **monthly**; a Metric of another period refuses the value.
 
 | Figure | How it is worked out |
 |---|---|

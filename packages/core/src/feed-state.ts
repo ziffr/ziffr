@@ -85,7 +85,7 @@ const ATTEMPTS = 12;
 const BUDGET_MS = 5000;
 const CONFLICT = "ZF409";
 
-/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The Submission Rule does not apply: a State Feed replaces its own set, whatever the rule. */
+/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The In-period Aggregation does not apply: a State Feed replaces its own set, whatever the rule. */
 export function feedSetRecording(feedId: string, set: SetWrite, replacePeople = false): Recording {
   return async (workspaceId, metric, period, _value, row, imported) => {
     const cipher = await workspaceCipher(workspaceId);

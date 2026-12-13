@@ -1,4 +1,4 @@
-// Recording a value under its Metric's Submission Rule (GLOSSARY: Submission Rule, Observation, Breakdown, Workspace Key;
+// Recording a value under its Metric's In-period Aggregation (GLOSSARY: In-period Aggregation, Observation, Breakdown, Workspace Key;
 // spec 0028 step 2, ticket #248; spec 0022). Values are sealed, so the database can no longer add them up or find a
 // Breakdown row to add to: the core reads the period's values, applies the rule itself (adding up exactly, as the
 // database's numeric did, see adding-up.ts), seals what it writes for the row it lives in, and hands it to record_value,
@@ -73,7 +73,7 @@ export async function aggregationOf(metricId: number) {
   return isInPeriodAggregation(data?.in_period_aggregation) ? data.in_period_aggregation : null;
 }
 
-/** Records a value under its Metric's Submission Rule and as a live Raw Record of its period; the figure is made from the
+/** Records a value under its Metric's In-period Aggregation and as a live Raw Record of its period; the figure is made from the
  * period's live Raw Records by the Metric's In-period Aggregation (period-aggregation.ts), in the same transaction. For the demo's preview nothing is written (see submissions.ts). */
 export const recordObservation: Recording = async (workspaceId, metric, period, value, row, imported, rows) => {
   const cipher = await workspaceCipher(workspaceId);

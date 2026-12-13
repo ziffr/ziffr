@@ -2,7 +2,7 @@
 // minute. It connects to the Mailbox (the host checked again every time, the connection made to the checked address,
 // TLS with the certificate checked), takes at most 50 messages that hold a reply token in a run, and hands each to
 // receiveEmail, the very operation the signed forward calls, so every rule is the same: the 1 MB size cap, the hourly limit
-// per sender, the Submission Rule, Locks, Approvals and held replies. Only after the outcome is committed is the message
+// per sender, the In-period Aggregation, Locks, Approvals and held replies. Only after the outcome is committed is the message
 // deleted. A message with no valid token for a reply that exists is not read further and not touched. The run keeps its
 // place (the last UID handled, with the UIDVALIDITY it belongs to) and reads only what is above it, so mail that is left
 // alone can never fill a window; a lease stops two runs overlapping. A held reply stays in the mailbox, flagged, until the

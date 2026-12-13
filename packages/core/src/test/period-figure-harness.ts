@@ -1,6 +1,6 @@
-// Test harness for Period Figures (spec 0110 "How we prove it", ticket H1; GLOSSARY: Period Figure, Submission Rule,
+// Test harness for Period Figures (spec 0110 "How we prove it", ticket H1; GLOSSARY: Period Figure, In-period Aggregation,
 // Undo, Correction, Lock). The plain in-memory model (the oracle), a seeded operation generator and the one small
-// interface (`FigureAdapter`) behind which a path to the database sits. Today's path is the four Submission Rules;
+// interface (`FigureAdapter`) behind which a path to the database sits. Today's path is the four In-period Aggregations;
 // the Raw Records path plugs in behind the same interface later, and the same sequences then run against it.
 import { exactTotal, fractionOf, nearest, over, plus, type Fraction } from "../exact";
 import type { SubmissionRule } from "../types";
@@ -11,7 +11,7 @@ export type Aggregation = "last" | "first" | "sum" | "average" | "min" | "max";
 /** Every aggregation, for tests that run all of them. */
 export const AGGREGATIONS: readonly Aggregation[] = ["last", "first", "sum", "average", "min", "max"];
 
-/** What today's Submission Rules make of the live values: the figure is the first value (reject), the last (replace, keep every value) or their sum (add up). */
+/** What today's In-period Aggregations make of the live values: the figure is the first value (reject), the last (replace, keep every value) or their sum (add up). */
 export const RULE_AGGREGATION: Record<SubmissionRule, Aggregation> = { reject: "first", overwrite: "last", add: "sum", keep_both: "last" };
 
 /** The figure of the values, oldest first; null for none. Exact: the sum is worked out on the digits (spec 0022), the average is the exact sum over the exact count. */

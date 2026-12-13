@@ -1,5 +1,5 @@
 // Extreme Feeds against the real database (spec 0110 "How we prove it", ticket H2; GLOSSARY: Feed, Period Figure,
-// Submission Rule, Lock, Correction, Allowed range). Today's path: a Feed's items, each through the Submission Rules.
+// In-period Aggregation, Lock, Correction, Allowed range). Today's path: a Feed's items, each through the In-period Aggregations.
 // Every figure is compared with the reference model (test/period-figure-harness.ts), never with what the code did.
 // The State and Events modes of a Feed (spec 0110 ticket 7) are in feed-state.db.test.ts.
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -43,7 +43,7 @@ async function storedFigure(w: { id: string }, metricId: number, at = period): P
 }
 const items = (slug: string, values: readonly number[], at: string = period) => values.map((value) => ({ metric: slug, period: at, value }));
 
-describe("extreme Feeds on today's Submission Rules", () => {
+describe("extreme Feeds on today's In-period Aggregations", () => {
   for (const rule of ["add", "overwrite", "reject"] as const) {
     // The largest batch runs under "add" only (500 values through the whole path take seconds); the others run under every rule.
     for (const fx of FEED_FIXTURES.filter((f) => rule === "add" || f.name !== "largest batch")) {

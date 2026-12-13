@@ -33,7 +33,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 ## What it does with a value
 
 - **A past period that already has a value is not sent again.** The first node asks Ziffr which periods are filled, so rerunning the workflow never overwrites or doubles what is there. A past period with no value is an **Import**, recorded without the Unusual Value check. To correct a past value, change it in Ziffr.
-- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a Submission Rule that adds (`add`) or keeps both (`keep_both`) a row that stays in the table is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
+- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a In-period Aggregation that adds (`add`) or keeps both (`keep_both`) a row that stays in the table is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
 - **Running twice records nothing twice.** The same rows send the same key, so a retried run replays Ziffr's first answer.
 - **A refused value fails the run**, so n8n shows it as failed and whoever watches it looks. The other values of the run were recorded all the same.
 

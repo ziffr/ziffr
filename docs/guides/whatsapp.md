@@ -110,7 +110,7 @@ WhatsApp lets a business answer with free text for 24 hours after the person las
 
 ### What an answer does
 
-- A **quoted reply or a button press** names the message it answers. To a Prompt: the number is recorded with the Source `whatsapp` as if typed in the form, with the Metric's Submission Rule, Locks and Approvals. To a question or task: the text goes into the Thread; "Correction: 1234" proposes a Correction. Replies count within 30 days, at most 20 per message.
+- A **quoted reply or a button press** names the message it answers. To a Prompt: the number is recorded with the Source `whatsapp` as if typed in the form, with the Metric's In-period Aggregation, Locks and Approvals. To a question or task: the text goes into the Thread; "Correction: 1234" proposes a Correction. Replies count within 30 days, at most 20 per message.
 - **A plain number without quoting** is taken when exactly one Prompt to that person is open. The reply names the Metric and period it was recorded for. With none or several open, Ziffr asks them to reply to the message they mean.
 - **No Approvals by WhatsApp.** An approval task arrives with a link and is decided in Ziffr. See [Trust and privacy](#trust-and-privacy) for why.
 - A Metric takes values by WhatsApp only if its Sources include **WhatsApp**; new Metrics do. Where it does not, the answer is the form link instead.

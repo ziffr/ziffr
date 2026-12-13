@@ -1,6 +1,6 @@
 // The Period Figure of a period, made from its live Raw Records by the Metric's In-period Aggregation (GLOSSARY: Period
 // Figure, Raw Record, In-period Aggregation; spec 0110, ticket 2). Pure: the core opens the sealed values and hands them
-// in, the database never aggregates. The figures are the ones today's Submission Rules make: Last and First take a value
+// in, the database never aggregates. The figures are the ones today's In-period Aggregations make: Last and First take a value
 // as it is, Sum adds exactly and rounds to 6 decimals after every value (adding-up.ts), so a Metric that was on "add up"
 // keeps its figures to the last digit; Average is the exact sum over the exact count; Min and Max compare.
 import { addUp } from "./adding-up";

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The short Record a value flow (spec 0055, ticket #1134; GLOSSARY: Token, Submission Rule): saving calls the operation
+// The short Record a value flow (spec 0055, ticket #1134; GLOSSARY: Token, In-period Aggregation): saving calls the operation
 // that exists, nothing of its own, and after a recorded value the phone shows what is due next. The server actions are
 // replaced; their rules are tested in the core.
 import { act } from "react";
