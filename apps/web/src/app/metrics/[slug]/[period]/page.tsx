@@ -30,7 +30,7 @@ const STATE: Record<PeriodStateName, string> = { asked: "Asked, waiting for the 
 /** One step in the words of the history list; the value is struck through where a later step replaced it. */
 function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => string }) {
   const words: Record<PeriodStep["kind"], string> = {
-    submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
+    submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", changed: "Changed to", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
     approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked", undone: "Undone",
   };
   return (
