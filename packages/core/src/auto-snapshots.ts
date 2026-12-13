@@ -83,7 +83,7 @@ export async function takeDueSnapshots(workspaceId: string, today: string, effec
     // In the owner's name, with their role in the workspace and what they see.
     const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", d.owner_id).maybeSingle();
     if (!member) { failed++; continue; }
-    // An Organisation Block holds the owner: no Snapshot is taken in their name now; it is taken at a later run once they are back.
+    // An Organisation Block holds the owner: no Snapshot is taken in their name now. Only the latest finished period is looked at, so if the block outlasts that period its Snapshot is never taken; the owner can take it by hand once they are back.
     if (await personBlockedIn(d.owner_id as string, workspaceId)) continue;
     const owner: Actor = { personId: d.owner_id as string, workspaceId, role: member.role as Actor["role"] };
     let id: number;
