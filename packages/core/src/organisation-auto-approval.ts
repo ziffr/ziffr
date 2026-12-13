@@ -81,14 +81,19 @@ export async function setAddWithoutAsking(actor: Actor, on: boolean): Promise<vo
   // One database function, under a row lock on the Workspace: it re-checks that this person is an Owner and not blocked, writes the
   // "off" line a system switch-off still owes (once, before anything else), switches, and writes the "on" or "off" line and the
   // Organisation Log line, all in one transaction. Two Owners at once get exact lines; nobody gets a repeated "off" after "on".
-  let result: string | null = null;
-  try {
-    // The owed line's id is taken first, so it also sorts before the new line.
-    const settle = await sealedAuditRowIn(actor.workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
-    const event = await sealedAuditRow(actor, { kind: on ? "org_add.on" : "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
-    const { data, error } = await db().rpc("switch_add_without_asking", { p_workspace: actor.workspaceId, p_org: org.id, p_person: actor.personId, p_on: on, p_settle_event: settle, p_event: event });
-    if (!error && typeof data === "string") result = data;
-  } catch { /* the setting is unchanged; the person is asked to try again below */ }
+  let result = null as string | null;
+  // 'retry' means a newer org_add line exists (ids are reserved before the lock): try once more with fresh ids, then say so plainly.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    result = null;
+    try {
+      // The owed line's id is taken first, so it also sorts before the new line.
+      const settle = await sealedAuditRowIn(actor.workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
+      const event = await sealedAuditRow(actor, { kind: on ? "org_add.on" : "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
+      const { data, error } = await db().rpc("switch_add_without_asking", { p_workspace: actor.workspaceId, p_org: org.id, p_person: actor.personId, p_on: on, p_settle_event: settle, p_event: event });
+      if (!error && typeof data === "string") result = data;
+    } catch { /* the setting is unchanged; the person is asked to try again below */ }
+    if (result !== "retry") break;
+  }
   if (result === "not_owner") throw new Forbidden("Only an Owner of this Workspace changes this setting.");
   if (result === "unavailable") throw new Refused("This setting is not available for this Workspace.");
   if (result !== "changed" && result !== "unchanged") throw new Error("The setting could not be changed. Try again.");
