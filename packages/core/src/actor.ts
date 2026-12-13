@@ -91,11 +91,13 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * "shares:propose" (ticket #538) only *prepares* a share: a Share Proposal waits in the creator's Actions until they confirm it in
  * the app with their own sign-in. It is the one sharing scope an assistant may hold, because it changes nobody's access. 
  * "decks:read" (ticket #2732) lists the decks its person may open, reads their slides and hands over the PowerPoint file, which
- * holds what that person may see and can be passed on: never ticked by default. */
-export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run";
+ * holds what that person may see and can be passed on: never ticked by default.
+ * "decks:send" (ticket #2934, deck-mails.ts) prepares a Deck Mail, and sends it only to an address its person approved: never
+ * ticked by default, and refused to Guests. */
+export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run";
 
 /** Every scope a key can have. */
-export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "dashboards:write", "alerts:write", "actions:read", "actions:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run"];
+export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run"];
 
 /** The scopes only a program's key may hold: approving is a person's check (ticket #427), and text in a Thread could
  * talk an assistant into it, so no assistant is offered them and none can be granted them. */
@@ -105,13 +107,13 @@ export const KEY_ONLY_SCOPES: Scope[] = ["values:approve", "view-links:write", "
 export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.includes(s));
 
 /** Each scope by the label the key form and the consent screen give it, so a refusal names what to tick. */
-export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now" };
+export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now" };
 
 /** Why a key without this scope is refused, in the same words wherever it is refused (API and core alike). */
 export const scopeRefusal = (scope: Scope) => `This key lacks the scope "${SCOPE_LABEL[scope]}" (${scope}).`;
 
 /** Scopes only a creator whose role may create can give a key. */
-export const CREATING_SCOPES: Scope[] = ["metrics:write", "metrics:edit", "dashboards:write", "view-links:write", "workflows:write", "workflows:people", "shares:propose"];
+export const CREATING_SCOPES: Scope[] = ["metrics:write", "metrics:edit", "dashboards:write", "view-links:write", "workflows:write", "workflows:people", "shares:propose", "decks:send"];
 
 /** Refuses an Access Key without the scope; a signed-in person passes (their role decides elsewhere). */
 export function assertScope(actor: Actor | KeyActor, scope: Scope): void {

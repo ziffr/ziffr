@@ -758,6 +758,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Read dashboards** | It may read the dashboards you may see, and their Snapshots |
 | **Build dashboards** | It may build dashboards as you and take Snapshots of those you own or edit. Not offered to Guests. |
 | **Read decks** | It may list the decks Ziffr made that you may open, read their slides with current numbers and get one as PowerPoint. The file holds what you may see and can be passed on. Never ticked for you, never changes a deck, and not offered to Guests. See [Getting a deck through an assistant or a program](14-decks-and-themes.md#getting-a-deck-through-an-assistant-or-a-program). |
+| **Send decks** | It may prepare a mail of a deck to one address, which you send in Ziffr, and send it itself only to an address you approved there. Needs **Read decks** too. Never ticked for you, and not offered to Guests. See [Sending a deck by mail](14-decks-and-themes.md#sending-a-deck-by-mail). |
 | **Manage alerts** | It may make, change and remove your own Alerts, and needs Read metrics too. Only for you, never for anyone else. |
 | **Propose sharing** | It can propose a share for you to confirm, and needs Read dashboards too; it never shares by itself. A proposal waits in your Actions until you confirm it. |
 | **Read questions and tasks** | The program may list the Questions and Tasks waiting for you and those you asked. |

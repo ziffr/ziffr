@@ -53,21 +53,20 @@ export async function readDeckWithKey(actor: KeyActor, id: number): Promise<{ re
   return { read, today: await workspaceToday(actor.workspaceId) };
 }
 
-/** Refuses when the day's files are used up: asked before a file is made, and again by the note. */
-export async function assertDeckFileRoom(actor: KeyActor): Promise<void> {
+/** Takes one of the day's deck files before it is built, so that requests at the same moment cannot pass the limit and a
+ * file that turns out too large to hand over is counted too. */
+export async function claimDeckFile(actor: KeyActor): Promise<void> {
   assertReadsDecks(actor);
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const { count, error } = await db().from("audit_events").select("id", { count: "exact", head: true })
-    .eq("workspace_id", actor.workspaceId).eq("kind", "export.deck").eq("actor_id", actor.personId).not("access_key_id", "is", null).gte("at", since);
+  const { data, error } = await db().rpc("claim_deck_file", { p_workspace: actor.workspaceId, p_person: actor.personId, p_limit: DECK_FILES_PER_DAY });
   // Fails closed: a day that cannot be counted hands out nothing.
   if (error) throw new Error("The day's deck files could not be counted. Try again in a moment.");
-  if ((count ?? 0) >= DECK_FILES_PER_DAY) throw new DeckFileLimit();
+  if (data !== true) throw new DeckFileLimit();
 }
 
 /** Records that a deck file is handed to this key, naming the key, as an export is. Called before the file is sent: when
  * it cannot be recorded, it is not sent. */
 export async function recordDeckFileWithKey(actor: KeyActor, deck: { id: number; name: string }): Promise<void> {
-  await assertDeckFileRoom(actor);
+  assertReadsDecks(actor);
   const person = creatorOf(actor);
   await auditOrRefuse(person, { kind: "export.deck", object: { type: "deck", id: deck.id, name: deck.name }, details: { format: "pptx" }, accessKeyId: Number(actor.key.id) });
   track(person, "deck_exported", { format: "pptx" });
