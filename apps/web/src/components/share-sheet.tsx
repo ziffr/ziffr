@@ -78,6 +78,24 @@ function wayWords(w: AccessWay): string {
 }
 const LEVEL: Record<PersonAccess["level"], string> = { owner: "Owner", editor: "Editor", viewer: "Viewer", submitter: "Submitter" };
 
+/** One row of "Who has access": a person, their level and every way it comes to them. Kept apart so a later "Invited, not joined yet" row can sit beside it. */
+function AccessRow({ a, name, owner }: { a: PersonAccess; name: string; owner: boolean }) {
+  return (
+    <li className="text-sm">
+      <span className="font-medium">{owner ? `${name} (owner)` : name}</span>
+      <span className="text-muted-foreground"> · {LEVEL[a.level]}</span>
+      <span className="block text-xs text-muted-foreground">{a.ways.map(wayWords).join(" · ")}</span>
+    </li>
+  );
+}
+
+/** The read-only list of "Who has access" (loading and empty states included). */
+function AccessList({ access, ownerId, nameOf }: { access: PersonAccess[] | null; ownerId: string; nameOf: (id: string) => string }) {
+  if (access === null) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (access.length === 0) return <p className="text-sm text-muted-foreground">Nobody else yet.</p>;
+  return <ul className="space-y-2">{access.map((a) => <AccessRow key={a.personId} a={a} name={nameOf(a.personId)} owner={a.personId === ownerId} />)}</ul>;
+}
+
 /** The share panel's content, in sections: who has access and from where, share with a person, share with a Group, good to know. Each change saves at once. */
 function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reveals, canInvite, more, warning }: { objectType: "metric" | "dashboard" | "deck"; objectId: number; ownerId: string; people: Profile[]; shares: Share[]; groups: Group[]; reveals: Record<string, string[]>; canInvite: boolean; more: { label: string; icon: React.ReactNode; onClick: () => void }[]; warning?: string }) {
   const [pending, start] = useTransition();
@@ -121,18 +139,9 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
         <section aria-labelledby="share-who" className="space-y-2">
           <h3 id="share-who" className="text-sm font-semibold">Who has access</h3>
           <p className="text-xs text-muted-foreground">Everyone who sees this, and where their access comes from. A person can have it in several ways.</p>
-          {access === null ? <p className="text-sm text-muted-foreground">Loading…</p> : access.length === 0 ? <p className="text-sm text-muted-foreground">Nobody else yet.</p> : (
-            <ul className="space-y-2">
-              {access.map((a) => (
-                <li key={a.personId} className="text-sm">
-                  <span className="font-medium">{a.personId === ownerId ? `${nameOf(a.personId)} (owner)` : nameOf(a.personId)}</span>
-                  <span className="text-muted-foreground"> · {LEVEL[a.level]}</span>
-                  <span className="block text-xs text-muted-foreground">{a.ways.map(wayWords).join(" · ")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <AccessList access={access} ownerId={ownerId} nameOf={nameOf} />
         </section>
+        {/* Slot (spec for #2942): an "Invite and share" control goes at the end of this section, beside the list of people already in the Workspace. */}
         <section aria-labelledby="share-person" className="space-y-2">
           <h3 id="share-person" className="text-sm font-semibold">Share with a person</h3>
           <p className="text-xs text-muted-foreground">Only people already in this workspace. To add someone new, go to <Link href="/team" className="inline-flex min-h-11 items-center underline underline-offset-2">Members and Groups</Link>{canInvite ? "." : " (ask an Owner or Admin: only they can add people)."}</p>
