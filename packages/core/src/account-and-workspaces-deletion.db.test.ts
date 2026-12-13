@@ -11,7 +11,7 @@ import { db } from "./db";
 import { accountDeletionFacts, requestUserAccountDeletion } from "./installation-account-deletion-request";
 import { downloadOwnedInWorkspace, OWNED_VALUES_PER_FILE } from "./owned-data-download";
 import { setCloudFeatureOrganisation } from "./feature-access";
-import { installationAdmin, workspace } from "./test/db-fixtures";
+import { installationAdmin, organisationIdOf, workspace } from "./test/db-fixtures";
 
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 const saved: Record<string, string | undefined> = {};
@@ -108,6 +108,22 @@ describe("the request", () => {
 });
 
 describe("on the day", () => {
+  it("counts a Workspace whose only other Owner is blocked as sole: it is planned and the run completes", async () => {
+    const a = await admin(); const w = await ws("Blocked co-owner"); const y = await w.person("owner");
+    const me = await w.person("owner"); const u = await signsIn(me);
+    const org = await organisationIdOf(w.id);
+    await db().from("organisation_blocks").insert({ organisation_id: org, person_id: y, blocked_by: "admin-test" }).throwOnError();
+    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("organisation_id", org).eq("person_id", y); });
+    const split = await splitOwned(me);
+    expect(split.sole.map((x) => x.workspaceId)).toEqual([w.id]);
+    expect(split.coOwned).toEqual([]);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    expect((await rowOf(me))?.plan_workspace_ids).toEqual([w.id]);
+    await makeDue(me);
+    expect(await runAccountDeletion(me)).toBe("erased");
+    expect(await exists(w.id)).toBe(false);
+  });
+
   it("deletes the Workspaces in the plan, leaves a co-owned one, and narrows when a new Owner appeared", async () => {
     const a = await admin(); const only = await ws("Only"); const later = await ws("Later co-owned");
     const me = await only.person("owner"); const u = await signsIn(me);

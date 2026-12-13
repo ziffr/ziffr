@@ -44,7 +44,7 @@ begin
   perform 1 from memberships where workspace_id = p_workspace for update;
   perform 1 from memberships where workspace_id = p_workspace and user_id = p_person and role = 'owner';
   if not found then return false; end if;
-  if exists (select 1 from memberships where workspace_id = p_workspace and role = 'owner' and user_id <> p_person) then return false; end if;
+  if exists (select 1 from memberships where workspace_id = p_workspace and role = 'owner' and user_id <> p_person and not person_blocked_in(user_id, p_workspace)) then return false; end if;
   if exists (select 1 from workspace_limits where workspace_id = p_workspace and set_by = 'cloud') then return false; end if;
   if workspace_holds_paid_plan(p_workspace) then return false; end if;
   update workspaces set keyed_at = coalesce(keyed_at, now()) where id = p_workspace;

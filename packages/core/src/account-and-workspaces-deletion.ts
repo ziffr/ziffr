@@ -27,9 +27,16 @@ export async function splitOwned(personId: string): Promise<{ sole: OwnedWorkspa
   const ids = (mine ?? []).map((m) => m.workspace_id as string);
   const others = new Set<string>();
   if (ids.length) {
-    const { data, error: e2 } = await db().from("memberships").select("workspace_id").in("workspace_id", ids).eq("role", "owner").neq("user_id", personId);
+    const { data, error: e2 } = await db().from("memberships").select("workspace_id, user_id").in("workspace_id", ids).eq("role", "owner").neq("user_id", personId);
     if (e2) throw new ServerFault(FAILED);
-    for (const o of data ?? []) others.add(o.workspace_id as string);
+    // A blocked Owner (account or Organisation Block) cannot act as Owner and the database refuses to leave a Workspace to
+    // them alone (the same rule as the keep-an-Owner trigger), so a Workspace whose only other Owners are blocked counts as
+    // sole: it goes with the account, instead of failing on the day after the person was already signed out.
+    for (const o of data ?? []) {
+      const { data: blocked, error: e3 } = await db().rpc("person_blocked_in", { p_person: o.user_id as string, p_workspace: o.workspace_id as string });
+      if (e3) throw new ServerFault(FAILED);
+      if (blocked !== true) others.add(o.workspace_id as string);
+    }
   }
   const rows = (mine ?? []).map((m) => {
     const w = m.workspaces as unknown as { name: string } | { name: string }[] | null;
