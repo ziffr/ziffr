@@ -187,7 +187,7 @@ describe("a Deck Mail", () => {
     for (const broken of failing) {
       const m = await s.prepare(to);
       let built = 0;
-      const counted: DeckMailFile = (read, today) => { built++; return broken(read, today); };
+      const counted: DeckMailFile = (read, today, pdf) => { built++; return broken(read, today, pdf); };
       for (let i = 0; i < 3; i++) await expect(sendDeckMailWithKey(s.key, m.id, counted, mail.transport)).rejects.toThrow();
       await expect(sendDeckMail(s.person, m.id, {}, counted, mail.transport)).rejects.toBeInstanceOf(Refused);
       expect(built).toBe(1);

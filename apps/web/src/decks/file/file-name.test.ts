@@ -5,7 +5,7 @@ import { deckFileName, deckPdfName, downloadedWords } from "./file-name";
 
 describe("the name of a deck's file", () => {
   it("names a PDF made on the server the same way", () => {
-    expect(deckPdfName("Board: Q3/2026")).toBe("Board Q3 2026.pdf");
+    expect(deckPdfName("Board/Q3:2026")).toBe("Board Q3 2026.pdf");
     expect(deckPdfName("  ")).toBe("Deck.pdf");
   });
 

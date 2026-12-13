@@ -3761,18 +3761,18 @@ The words and current numbers of the slides, cut as the creator's own PowerPoint
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
-## Get a deck as PowerPoint
+## Get a deck as a PowerPoint or PDF file
 
 `GET /decks/{id}/file` · scope `decks:read`
 
-The PowerPoint file the creator could download, base64 inside the answer. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. This call sends nothing: see POST /deck-mails.
+The PowerPoint or PDF file of the deck, base64 inside the answer; `format` names which and has no default. PDF is made only where this Ziffr has the PDF service. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. This call sends nothing: see POST /deck-mails.
 
 **Parameters**
 
 | Name | In | Type | Required | What it is |
 | --- | --- | --- | --- | --- |
 | `id` | path | integer | yes | The dashboard's id. |
-| `format` | query | `"powerpoint"`, `"pdf"` | yes | The kind of file. No default: ask the person which. Only powerpoint is made today; pdf is refused. |
+| `format` | query | `"powerpoint"`, `"pdf"` | yes | The kind of file. No default: ask the person which. pdf is made only where this Ziffr has the PDF service; elsewhere it is refused. |
 
 **Answer** (200)
 
@@ -3792,22 +3792,22 @@ The PowerPoint file the creator could download, base64 inside the answer. It hol
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 422: `format=pdf` (not available yet), a deck made with the old editor, no slide to give, or a file that is too large.
-- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 422: `format=pdf` where PDF is not available or could not be made, a deck made with the old editor, no slide to give, or a file that is too large.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. The day's deck files are used up, or another PDF is being made; see `retry-after`.
 - 500: `internal`: something went wrong on the server.
 
 ## Prepare a mail of a deck
 
 `POST /deck-mails` · scope `decks:send`
 
-Prepares a mail of one deck's PowerPoint file from Ziffr to one address. It mails nothing. The key's creator opens `url` and presses Send with their own sign-in; only there can they approve an address for a spoken yes. Needs decks:read and decks:send. A prepared mail lasts 24 hours; at most 10 wait and 30 are prepared a day.
+Prepares a mail of one deck's PowerPoint or PDF file from Ziffr to one address. The format is fixed then. It mails nothing. The key's creator opens `url` and presses Send with their own sign-in; only there can they approve an address for a spoken yes. Needs decks:read and decks:send. A prepared mail lasts 24 hours; at most 10 wait and 30 are prepared a day.
 
 **Body** (JSON)
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `deck` | integer | yes | The id of a deck from GET /decks. |
-| `format` | `"powerpoint"`, `"pdf"` | yes | Ask the person which. "pdf" is answered with "not yet". |
+| `format` | `"powerpoint"`, `"pdf"` | yes | Ask the person which. "pdf" is refused where this Ziffr has no PDF service. |
 | `email` | string, at most 254 characters | yes | The one address it is mailed to. |
 
 **Answer** (201)
@@ -3819,7 +3819,7 @@ Prepares a mail of one deck's PowerPoint file from Ziffr to one address. It mail
 | `deck` | object | yes |  |
 | `deck.id` | integer | yes |  |
 | `deck.name` | string | yes |  |
-| `format` | string | yes |  |
+| `format` | `"powerpoint"`, `"pdf"` | yes |  |
 | `recipient` | string | yes | The address it would go to. |
 | `approved` | boolean | yes | The person approved this address in Ziffr: after their spoken yes, this key may send it. |
 | `expiresAt` | string | yes | Not sent by then, it never is. |
@@ -3830,7 +3830,7 @@ Prepares a mail of one deck's PowerPoint file from Ziffr to one address. It mail
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 422: `format: pdf` (not available yet), a bad address, a deck made with the old editor, or too many waiting; the message says which.
+- 422: `format: pdf` where PDF is not available, a bad address, a deck made with the old editor, or too many waiting; the message says which.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -3859,7 +3859,7 @@ Sends a mail this same key prepared, only when its creator approved that exact a
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. A mail another key or person prepared.
-- 422: An address that is not approved (the message has the page for the person), a mail already sent, declined or expired, an address that asked for no decks, a day's limit, or mail not set up.
+- 422: An address that is not approved (the message has the page for the person), a mail already sent, declined or expired, an address that asked for no decks, a day's limit, mail not set up, or a PDF that could not be made now (the mail then still waits, up to three failed builds).
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
