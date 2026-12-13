@@ -40,7 +40,7 @@ showcase run acme --key-file ~/.ziffr/showcase-key
 2. It sends the folder to the service, which checks it again. The service never trusts your check.
 3. It builds the Showcase and shows a progress line while it waits. A big file builds one Workspace at a time, so it takes minutes, not seconds.
 4. It reads the live Showcase back and compares it with your file, item by item.
-5. It prints the **Access Word**, once, and a **one-time sign-in link** for the first made-up person of each Workspace (at most five links).
+5. It prints the **Access Word**, once, and a **one-time sign-in link** for every made-up person in each Workspace they belong to (at most 20 links; for the rest use `showcase link`).
 
 The result looks like this:
 
@@ -84,7 +84,7 @@ The server's address is `--server <address>` or `ZIFFR_SHOWCASE_SERVER`. The def
 | `showcase reset <name>` | Take it down and build it again from the stored file. |
 | `showcase teardown <name>` | Take it down and delete it with its stored file. |
 | `showcase extend <name> <days>` | Move its end date out by 1 to 60 days. |
-| `showcase link <name> <person>` | A one-time sign-in link for one made-up person. |
+| `showcase link <name> <person> [--workspace <slug>]` | A one-time sign-in link for one made-up person. Name the Workspace when the person is in several. |
 | `showcase login` | A one-time sign-in link for the Partner screen (see below). |
 
 Sending the same file twice changes nothing: the server compares a fingerprint of the file and answers that it is unchanged. A second `apply` while one is running is refused.

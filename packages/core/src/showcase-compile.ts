@@ -1,7 +1,7 @@
 // Compiling a Showcase File (GLOSSARY: Showcase, Showcase File) into the records of a Workspace Export, so the one import
 // builds it (spec 0098: one build path). Pure: no database, no clock (the caller says what today is), nothing random (the
 // numbers come from the seeded generator). The same file on the same day gives the same records.
-import { generate, isCalculatedOverOffered, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
+import { generate, seriesLimits, isCalculatedOverOffered, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
@@ -35,6 +35,8 @@ export type CompiledMetric = { id: string; name: string; unit: string; format: s
  * Runner through the core's placing operation once the Offers exist (spec 0100 ticket 11): its widgets name own ids or offered
  * references (`<workspace>/<metric-id>`), and `placed` holds the place of each, in the same order. */
 export type CompiledDashboard = { name: string; widgets: { view: string; metrics: string[] }[]; placed?: { x: number; y: number; w: number; h: number }[];
+  /** The person of the file who owns it; null is the Workspace's Owner. */
+  owner?: string | null;
   /** True when the import holds one stand-in widget only, which the Runner takes off (no widget of the file is of own Metrics). */
   placeholder?: true };
 /** One deck as built: its name, its owner (the file's person id, or none for the Workspace's Owner) and, for each slide, its widgets with the ids of their Metrics. */
@@ -330,7 +332,7 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
     const n = m.values?.length ?? m.periods ?? 24;
     const newest = periodStart(ctx.now, file1.period as Span, yearStart);
     const isTotal = Boolean(m.totalOf);
-    const numbers = derived || isTotal ? [] : m.values ?? generate({ shape: m.shape ?? "steady-growth", level: m.level, from: m.from, to: m.to, periods: n, seed: `${ws.slug}/${m.id}/${m.seed ?? 0}` });
+    const numbers = derived || isTotal ? [] : m.values ?? generate({ shape: m.shape ?? "steady-growth", level: m.level, from: m.from, to: m.to, ...seriesLimits({ ...m, allowedMin: m.allowedMin ?? file1.allowedMin, allowedMax: m.allowedMax ?? file1.allowedMax }, file1.valueFormat === "percent"), periods: n, seed: `${ws.slug}/${m.id}/${m.seed ?? 0}` });
     const span = file1.period as Span;
     const pos = (k: number) => shiftPeriod(newest, span, -(n - 1 - k));
     const periods = numbers.map((_, k) => pos(k));
@@ -372,7 +374,7 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
       ? placedDashboard(`${at}.dashboards[${i}]`, i, { name: d.name, widgets: d.widgets }, ids)
       : dashboardRecord(i, { ...d, widgets: d.widgets?.map((w) => ({ metric: w.metric!, ...(w.view ? { view: w.view } : {}) })) }, catalog, ids);
     records.push(made.record);
-    dashboards.push(made.shown);
+    dashboards.push({ ...made.shown, owner: d.owner ?? null });
   });
   const decks: CompiledDeck[] = [];
   (ws.decks ?? []).forEach((d, i) => {
