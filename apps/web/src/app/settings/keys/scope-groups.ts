@@ -5,7 +5,7 @@ import { can, CREATING_SCOPES, type Scope, type WorkspaceRoleName } from "@ziffr
 const GROUPS = [
   { title: "Metrics", scopes: ["metrics:read", "values:submit", "metrics:write", "metrics:edit"] },
   { title: "Dashboards", scopes: ["dashboards:read", "dashboards:write", "view-links:write"] },
-  { title: "Decks", scopes: ["decks:read"] },
+  { title: "Decks", scopes: ["decks:read", "decks:send"] },
   { title: "Questions and approvals", scopes: ["actions:read", "actions:write", "values:approve"] },
   { title: "Workflows", scopes: ["workflows:write", "workflows:run", "workflows:people"] },
   { title: "People and sharing", scopes: ["shares:write", "shares:propose", "groups:write", "people:write"] },

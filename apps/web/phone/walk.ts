@@ -55,6 +55,7 @@ export const WALK: Record<string, Walk> = {
   "/schedule": { open: "/schedule", sees: "Schedule" },
   "/actions": { skip: REDIRECT },
   "/actions/[id]": { open: "/schedule?show=asked", follow: /^\/actions\/\d+$/, sees: "Home" },
+  "/actions/deck/[id]": { skip: "The demo's seed has no Deck Mail." },
   "/actions/share/[id]": { skip: "The demo's seed has no Share Proposal." },
   "/login": { open: "/login", sees: "Sign in", signedOut: true },
   // Any other token shows the same page; a real Invitation is only made by a signed-in person.

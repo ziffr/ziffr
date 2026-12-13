@@ -36,6 +36,7 @@ export const ROUTE_TIERS = {
   "/schedule": "phone-first",
   "/actions": "phone-first",
   "/actions/[id]": "phone-first",
+  "/actions/deck/[id]": "phone-first",
   "/actions/share/[id]": "phone-first",
   // Getting in.
   "/login": "phone-first",

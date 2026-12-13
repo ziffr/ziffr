@@ -6,7 +6,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 ## app-only: the browser's building tools
 
-Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`): no route makes or changes one.
+Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
 - `firstAsksFor` (first-asks.ts): the sentence under a new Metric on the Metric page in the app, read from the Outbox; the API has no such page
 - `addSubmitterWithAnswer` (who-submits.ts): adding one person under Who submits on the Metric page, with the sentence of what was sent; a program changes Submitters with set_submitters
@@ -629,6 +629,9 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewShareProposal` (share-proposals.ts): the confirm page shows what the recipient would see, to the person only (ticket #538)
 - `confirmShareProposal` (share-proposals.ts): never through a key, by design: only the person confirms a Share Proposal, signed in (ticket #538)
 - `declineShareProposal` (share-proposals.ts): never through a key, by design: only the person decides a Share Proposal, signed in (ticket #538)
+- `sendDeckMail` (deck-mails.ts): never through a key, by design: the person's own press of Send, signed in (ticket #2934)
+- `declineDeckMail` (deck-mails.ts): never through a key, by design: only the person decides a Deck Mail, signed in (ticket #2934)
+- `removeApprovedAddress` (deck-mails.ts): never through a key, by design: only the person changes their Approved Addresses (ticket #2934)
 - `actionsAskedByMe` (actions-overview.ts): the Schedule's Asked by me view; the API lists a key's Actions through its own endpoint (ticket #784)
 - `waitingForYou` (waiting-for-you.ts): Home's "Waiting for you", the Schedule's open items counted as items; the API and MCP offer the Schedule itself (spec 0080)
 - `keyNumbers` (home-key-numbers.ts): Home's "Key numbers", a few Metrics of the person with value, target and change; the API and MCP list Metrics and read their values (spec 0080)

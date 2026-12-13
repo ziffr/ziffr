@@ -138,6 +138,15 @@ A Metric's **Sources** are the ways its values may arrive (`web_form`, `mail`, `
 | `GET /api/v1/decks/{id}` | `decks:read` | One deck: the headline and words of each slide, with the numbers of now. |
 | `GET /api/v1/decks/{id}/file?format=powerpoint` | `decks:read` | The deck as PowerPoint, base64 in `data`. `format` has no default; `pdf` answers `422` until it exists. At most 5 MB, and 20 files a day for each person (`429`). |
 
+**Mailing a deck** needs `decks:send` ("Send decks") together with `decks:read`; neither is ticked by default, and a Guest has neither. Ziffr sends the mail; the key only prepares it.
+
+| Call | Scope | What it does |
+| --- | --- | --- |
+| `POST /api/v1/deck-mails` | `decks:send` | Prepares a mail of one deck to one address: `{ "deck": 12, "format": "powerpoint", "email": "chair@example.com" }`. Sends nothing. The answer says `approved` and gives the `url` of the Send screen. |
+| `POST /api/v1/deck-mails/{id}/send` | `decks:send` | Sends a mail this key prepared, only if its address is one the person approved. Call it only after they said yes to this deck, format and address. Otherwise `422`; they press Send in Ziffr. |
+
+A prepared mail is sent at most once and only within 24 hours. In 24 hours: 10 mails for a person, 50 for a Workspace, 5 to one address. No route presses the person's Send, approves an address or removes one. A trial Workspace cannot mail decks (`403`).
+
 **View Links** (create, list, revoke) have a scope of their own, "Manage View Links" (`view-links:write`), because a View Link publishes data to people outside the workspace. It is never ticked by default, only a program's Access Key can hold it (an assistant cannot be given it, the MCP Server's `list_view_links` and `revoke_view_link` work only with such a key, there is no tool that makes a link, and the remote server reaches only the list and the revoke), and a Guest cannot give it. A key makes View Links only to dashboards its creator owns, of Metrics they see, ending within 90 days, at most 20 a day. **The answer that makes a link is the only one with its `token` and `url`: keep it, it is not shown again** (lists carry the id, label, end and state only). Revoke with `DELETE /api/v1/view-links/{id}`.
 
 **Share Proposals** let an assistant or program prepare a share without being allowed to make one. `POST /api/v1/share-proposals` (scopes `shares:propose` and `dashboards:read`, never ticked by default; an assistant may be given them) names a dashboard its creator owns and either a View Link (`email`, `ends` within 90 days, an optional `message` of at most 500 characters, `live`, or one shown Snapshot as `snapshot`) or a Share (`person` or `group`, as Viewer). It shares nothing and sends nothing: the answer carries the `url` of a page in Ziffr where the creator sees what the recipient would see, with the address and message in plain words, and confirms or declines. **There is no endpoint to confirm or decline, for any key**: only the creator can, signed in. Confirming runs the same operations as the app and emails the address its link; a proposal ends after 7 days, at most 10 wait at once per person, and link emails go at most 20 a day per person and 3 a day to one address. The Audit Log records proposed, confirmed and declined, naming the key.
@@ -239,6 +248,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `metrics:edit` | Change metrics | keys and assistants | yes |
 | `dashboards:read` | Read dashboards | keys and assistants | no |
 | `decks:read` | Read decks | keys and assistants | no |
+| `decks:send` | Send decks | keys and assistants | no |
 | `dashboards:write` | Build dashboards | keys and assistants | yes |
 | `alerts:write` | Manage alerts | keys and assistants | no |
 | `actions:read` | Read questions and tasks | keys and assistants | no |
