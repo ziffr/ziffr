@@ -389,6 +389,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `tipsQuestionDue` (tips.ts): whether Home shows the person its one question about Tips; only that screen asks
 
 - `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
+- `removeNewAccount` (new-account.ts): deleting the account the current sign-in made, from an invitation page opened with another address; it needs that sign-in session, which a key does not have
 - `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
 - `confirmAccountDeletion` (account-deletion.ts): confirms with the emailed code; the person's own choice, never a key (spec 0071)
 - `keepMyAccount` (account-deletion.ts): Keep my account, the person's own choice; never a key (spec 0071)

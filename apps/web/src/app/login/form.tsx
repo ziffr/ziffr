@@ -1,15 +1,20 @@
 "use client";
 // The sign-in form: an email link always; the providers that are set up as buttons.
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { Turnstile } from "@/components/turnstile";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { sendSignInLink, signInWith } from "@/app/auth-actions";
+import { sendSignInLink, signInWith, takeInvitedAddress } from "@/app/auth-actions";
 import type { Provider } from "@/lib/sign-in";
 
 export function LoginForm({ next, providers, turnstileSiteKey = null, above }: { above?: React.ReactNode; next?: string; providers: { id: Provider; label: string }[]; turnstileSiteKey?: string | null }) {
   const [email, setEmail] = useState("");
+  // Coming back from "Sign in as" on an Invitation: the address the server carried over, once. Nothing otherwise.
+  useEffect(() => {
+    if (!next?.startsWith("/invite/")) return;
+    void takeInvitedAddress(next).then((address) => address && setEmail((typed) => typed || address)).catch(() => {});
+  }, [next]);
   const [check, setCheck] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const onAnswer = useCallback((a: string | null) => setCheck(a), []);

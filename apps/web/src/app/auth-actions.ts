@@ -9,7 +9,8 @@ import { forBrowser } from "@/lib/auth-settings";
 import { authClient, currentSessionClaim, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
 import { atAdminAddress } from "@/lib/installation";
 import { endAdminSession } from "@ziffr/core/admin-session";
-import { acceptInvitation, requestToJoin } from "@ziffr/core/invitations";
+import { acceptInvitation, invitationFor, requestToJoin } from "@ziffr/core/invitations";
+import { removeNewAccount } from "@ziffr/core/new-account";
 import { isMemberOf } from "@ziffr/core/page-data";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { endTrialNow as coreEndTrialNow } from "@ziffr/core/trial-end";
@@ -65,13 +66,63 @@ export async function signInWith(provider: Provider, next?: string, check?: stri
   redirect(forBrowser(data.url));
 }
 
-export async function signOut() {
+/** Ends this browser's sign-in; where it leads afterwards is the caller's. */
+async function endSignIn() {
   // At the Admin Address the Admin session ends in our table too, with a line in the audit (spec 0084 B2b).
   const user = await sessionUser();
   if (user && (await atAdminAddress())) await endAdminSession(await currentSessionClaim(), user.id).catch(() => {});
   await (await authClient()).auth.signOut();
   (await cookies()).delete(WORKSPACE_COOKIE);
+}
+
+export async function signOut() {
+  await endSignIn();
   redirect("/login");
+}
+
+/** Carries the invited address over to the sign-in page, for one reading there. It holds the address itself, so a
+ * cookie somebody forges shows nothing they did not write themselves. */
+const INVITED_COOKIE = "ziffr_invited";
+
+/** "Sign in as the invited address": signs out and comes back to this Invitation. The token is the only thing taken
+ * from the browser, and only in its own shape, so the way back is never somewhere else. The address is carried over only
+ * for someone who is signed in with another one; the link alone never tells it on the sign-in page. */
+export async function signInAsInvited(token: string) {
+  const invite = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? token : null;
+  const who = invite ? await signedIn() : null;
+  const info = invite && who ? await invitationFor(invite, who.verifiedEmail) : null;
+  await endSignIn();
+  if (info?.usable && info.forEmail && info.forEmail !== who?.verifiedEmail) {
+    (await cookies()).set(INVITED_COOKIE, JSON.stringify([invite, info.forEmail]), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 300 });
+  }
+  redirect(invite ? `/login?next=${encodeURIComponent(`/invite/${invite}`)}` : "/login");
+}
+
+/** The address carried over for this Invitation, once: reading it removes it. Empty for a plain visit. */
+export async function takeInvitedAddress(next: string): Promise<string> {
+  const jar = await cookies();
+  const value = jar.get(INVITED_COOKIE)?.value;
+  if (!value) return "";
+  jar.delete(INVITED_COOKIE);
+  try {
+    const [token, address] = JSON.parse(value) as unknown[];
+    return next === `/invite/${String(token)}` && typeof address === "string" ? address.slice(0, 254) : "";
+  } catch {
+    return "";
+  }
+}
+
+/** "No, delete this account": only the account this very sign-in made, and only while it is empty (the core decides).
+ * Whose it is comes from the verified sign-in; the browser sends nothing. */
+export async function deleteNewAccount() {
+  return attempt(async () => {
+    if (demoOnly() || showcaseOnly()) redirect("/login");
+    const who = await signedIn();
+    if (!who) redirect("/login");
+    await removeNewAccount({ personId: who.personId }, await currentSessionClaim());
+    await endSignIn();
+    redirect("/login");
+  });
 }
 
 /** Signs the person out and back to the sign-in page, which returns them to the Second Factor page: setting up the first
