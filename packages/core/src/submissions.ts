@@ -37,6 +37,7 @@ import { personBlocked } from "./user-block";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
 import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED, writeRefusal, type ValuePlace } from "./replace-value";
+import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } from "./raw-allowance";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
 import type { Action, Metric, Profile, SourceId, Token } from "./types";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
@@ -612,6 +613,10 @@ async function refusedByDatabase(error: { code?: string; message?: string } | nu
   if (error?.code === ARCHIVED_CODE) return { outcome: "rejected_archived", detail: ARCHIVED_REFUSAL };
   if (error?.code === CALCULATED_CODE) return { outcome: "rejected_derived", detail: CALCULATED_REFUSAL };
   if (error?.code === CONDENSED_CODE) return { outcome: "rejected_period_condensed", detail: await condensedWords(ws, metricId, period) };
+  if (error?.code === RAW_ALLOWANCE_CODE) {
+    await tellOwnersAllowanceReached(ws);
+    return { outcome: "rejected_raw_allowance", detail: RAW_ALLOWANCE_WORDS };
+  }
   return null;
 }
 

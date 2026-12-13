@@ -10,6 +10,7 @@ import { CONDENSED_CODE, condensedWords } from "./condensed-values";
 import { db } from "./db";
 import { openRows, reserveIds, sealRow } from "./sealed-columns";
 import { written } from "./record-value";
+import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } from "./raw-allowance";
 import { workspaceCipher } from "./workspace-keys";
 
 /** What a person is told when a replaced value could not be written, or not confirmed as written. */
@@ -58,6 +59,11 @@ export async function writeRefusal({ workspaceId, metricId, period }: ValuePlace
   if (error.code === ARCHIVED_CODE) return new Error(ARCHIVED_REFUSAL);
   if (error.code === CALCULATED_CODE) return new Error(CALCULATED_REFUSAL);
   if (error.code === CONDENSED_CODE) return new Error(await condensedWords(workspaceId, metricId, period));
+  // A Correction into an empty period is a growing write: the allowance may refuse it, and the Owners are told once.
+  if (error.code === RAW_ALLOWANCE_CODE) {
+    await tellOwnersAllowanceReached(workspaceId);
+    return new Error(RAW_ALLOWANCE_WORDS);
+  }
   console.error("A replaced value was not written:", error.message ?? error.code);
   return new Error(NOT_SAVED);
 }

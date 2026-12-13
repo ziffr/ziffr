@@ -70,6 +70,8 @@ Only Owners and Admins create Feeds. Your technical colleague, or whoever looks 
 
 When a Feed is connected for the first time, it can bring in the history of past periods, such as the last two years. These values are an **Import**: they are marked as imported and are not checked as Unusual Values, so a first import does not flood anyone with Approvals.
 
+A Workspace may hold only so many stored values at once (its **allowance on Raw Records**, 100,000 unless your plan or your Installation Admin sets another). It is a safeguard against a Feed that sends far more than it should, not a limit on what you may track. When it is reached, the next value is refused with the code `raw_allowance` (HTTP 409, so a program or an n8n template can read it and wait), the Workspace's Owners are told once, and nothing is deleted or changed. Raising the allowance lets values through again.
+
 A Feed is never sent Prompts. If a Feed's value is missing after the Due Date, the Workflow tells the Metric Owner, so a broken Feed gets noticed.
 
 ### An AI assistant

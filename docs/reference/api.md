@@ -156,7 +156,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create Metrics (Guests), or `submitters` without the scope metrics:edit. `workspace_limit`: the workspace holds as many Metrics as its Workspace Limit allows (after 14 days over it, or beyond 10 % more); the answer says how many it holds and its limit, and nothing was created.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
+- 409: `raw_allowance`: the Workspace has reached its allowance of Raw Records, so nothing was recorded or deleted; its Owner has been told, and sending the value again after the allowance is raised works. `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
@@ -1033,7 +1033,7 @@ Takes a table, periods down and Metrics across, of up to 500 filled cells (at mo
 | `results[].detail` | string | yes | What happened, in words. |
 | `results[].period` | string | no | When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names. |
 | `results[].value` | number | no | When taken: as `value` in the answer to a single value. |
-| `results[].code` | `"locked"`, `"period_condensed"`, `"forbidden"`, `"unprocessable"`, `"not_found"`, `"failed"` | no | Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again. |
+| `results[].code` | `"locked"`, `"period_condensed"`, `"raw_allowance"`, `"forbidden"`, `"unprocessable"`, `"not_found"`, `"failed"` | no | Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again. |
 | `results[].unusual` | object | no | As in the answer to a single value. |
 | `results[].unusual.reasons` | array of string | yes |  |
 | `results[].unusual.expected` | string | yes |  |
@@ -1094,7 +1094,7 @@ Takes 1 to 50 values of one or several Metrics in one call, each with an optiona
 | `results[].detail` | string | yes | What happened, in words. |
 | `results[].period` | string | no | When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names. |
 | `results[].value` | number | no | When taken: as `value` in the answer to a single value. |
-| `results[].code` | `"locked"`, `"period_condensed"`, `"forbidden"`, `"unprocessable"`, `"not_found"`, `"failed"` | no | Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again. |
+| `results[].code` | `"locked"`, `"period_condensed"`, `"raw_allowance"`, `"forbidden"`, `"unprocessable"`, `"not_found"`, `"failed"` | no | Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again. |
 | `results[].unusual` | object | no | As in the answer to a single value. |
 | `results[].unusual.reasons` | array of string | yes |  |
 | `results[].unusual.expected` | string | yes |  |

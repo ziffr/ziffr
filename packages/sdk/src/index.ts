@@ -279,7 +279,7 @@ export type SubmitItem = Omit<SubmitValue, "ask_which_period"> & {
   note?: string;
 };
 
-/** What became of one of several values. `code`, on a refused one: `locked`, `period_condensed`, `forbidden`,
+/** What became of one of several values. `code`, on a refused one: `locked`, `period_condensed`, `raw_allowance`, `forbidden`,
  * `unprocessable`, `not_found`, or `failed` when the value may or may not have been recorded, so look before sending it
  * again. A taken one (`recorded`, `awaiting_approval`) carries `period` and `value`. */
 export type SubmittedItem = {
@@ -678,7 +678,7 @@ export type ZiffrOptions = {
 };
 
 /** The stable error codes of the API, and `network` for a failure to reach it (status 0). A newer Ziffr may add codes, so any string may come. `in_progress` (409: the first call with this Idempotency-Key still runs; wait `retryAfter` seconds) and `idempotency_conflict` (409: the same key with another body; use a new key for new numbers) are the two kinds of 409. */
-export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
+export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
 export class ZiffrError extends Error {

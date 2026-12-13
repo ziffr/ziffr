@@ -293,10 +293,11 @@ export async function resumeWorkspaceImport(actor: Actor, job: string, path: str
   const refuse = async (words: string): Promise<never> => {
     // Never delete a file another person's job names (a path is not ours to remove when it is theirs): only a path no one else's job uses.
     const { data: theirs } = await db().from("workspace_imports").select("id").eq("temp_path", String(path).slice(0, 300)).neq("created_by", actor.personId).limit(1);
-    if (!theirs?.length) await removeUpload(path);
+    // And only a file made for this person (their id is in the name): a path that names no one, or someone else, is left where it is.
+    if (!theirs?.length && basename(path).startsWith(`ziffr-import-${actor.personId}.`)) await removeUpload(path);
     throw new Error(words);
   };
-  if (typeof path !== "string" || dirname(path) !== tmpdir() || !/^ziffr-import-[0-9a-f-]{36}$/.test(basename(path))) throw new Error("The file is not in the place an upload is kept.");
+  if (typeof path !== "string" || dirname(path) !== tmpdir() || !UPLOAD_NAME.test(basename(path))) throw new Error("The file is not in the place an upload is kept.");
   if (actor.key !== undefined || actor.viaKey) return refuse("Only a person can continue an import, not an Access Key.");
   await assertNotMadeUp({ personId: actor.personId }, "do that in a Showcase");
   if (!/^[0-9a-f-]{36}$/i.test(String(job))) return refuse(NOT_RESUMABLE);
@@ -351,9 +352,18 @@ export async function latestImport(personId: string): Promise<ImportStatus | nul
   return data ? statusOf(data as JobRow) : null;
 }
 
+/** The name of an upload this module deletes: the person's id and a random id (new uploads), or a random id alone (older ones, which only the job's end or the sweep deletes). */
+const UPLOAD_NAME = /^ziffr-import-(?:[0-9A-Za-z_-]{1,80}\.)?[0-9a-f-]{36}$/;
+
+/** A new place for one person's upload, under the temporary folder: it carries the person's id, so a refused resume deletes only a file made for that person. */
+export function uploadPathFor(personId: string): string {
+  if (!/^[0-9A-Za-z_-]{1,80}$/.test(personId)) throw new Error("The import could not be started.");
+  return join(tmpdir(), `ziffr-import-${personId}.${randomUUID()}`);
+}
+
 /** Removes the upload of a job, only when its path has the form this module gives them, under the temporary folder. */
 async function removeUpload(path: unknown): Promise<void> {
-  if (typeof path !== "string" || dirname(path) !== tmpdir() || !/^ziffr-import-[0-9a-f-]{36}$/.test(basename(path))) return;
+  if (typeof path !== "string" || dirname(path) !== tmpdir() || !UPLOAD_NAME.test(basename(path))) return;
   await rm(path, { force: true });
 }
 
@@ -364,7 +374,7 @@ export async function sweepUploads(): Promise<void> {
   const keep = new Set((live ?? []).map((j) => String(j.temp_path)));
   for (const name of await readdir(tmpdir()).catch(() => [] as string[])) {
     const path = join(tmpdir(), name);
-    if (!/^ziffr-import-[0-9a-f-]{36}$/.test(name) || keep.has(path)) continue;
+    if (!UPLOAD_NAME.test(name) || keep.has(path)) continue;
     if (await stat(path).then((f) => Date.now() - f.mtimeMs > 3_600_000, () => false)) await rm(path, { force: true });
   }
 }
@@ -481,7 +491,11 @@ function progressWriter(id: string, run?: string) {
     },
     /** Removes the checkpoint: from here on the import writes what cannot be written twice, so a stop undoes it. */
     async dropCheckpoint(): Promise<void> {
-      await this.write({ checkpoint: null, file_digest: null });
+      // Only this run's own row (a resume that took over carries another token): a stalled older process must not take the resumed run's checkpoint.
+      pending = pending.then(() => { const q = db().from("workspace_imports").update({ checkpoint: null, file_digest: null, updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE); return (run ? q.eq("run_id", run) : q).select("id"); });
+      const { data, error } = (await pending) as { data: unknown[] | null; error: unknown };
+      if (error) throw new Error("The import could not go on.");
+      if (!data?.length) throw new TakenOver();
     },
     /** Whether this process still owns the job: it is running and carries this run's token. A stopped job that was resumed carries another. */
     async mine(): Promise<boolean> {
@@ -501,7 +515,15 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
   let workspaceId: string | null = null;
   try {
     // The run token of a first start (a resume's was set by its claim): from here only this process may write for the job.
-    if (!resume) await db().from("workspace_imports").update({ run_id: run }).eq("id", id).in("status", ACTIVE);
+    if (!resume) {
+      const { data: set, error: setError } = await db().from("workspace_imports").update({ run_id: run }).eq("id", id).in("status", ACTIVE).select("id");
+      // Without the token every later write is refused: say so plainly now rather than end as "taken over".
+      if (setError || !set?.length) {
+        // No token yet, so the normal ending (which needs one) would leave the job as it is: end it here, only while it carries no token.
+        await db().from("workspace_imports").update({ status: "failed", problem: "The import could not be started. Nothing was kept. Try again.", finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).in("status", ACTIVE).is("run_id", null);
+        throw new TakenOver();
+      }
+    }
     // The whole file's digest, kept so the same file can be recognised when a stopped import is resumed (spec 0111 ticket 7).
     const digest = resume?.digest ?? (await fileDigest(path));
     const checked = await checkPass(path, limits, job);
@@ -1012,6 +1034,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       checkpointKept = false;
       await source.dropCheckpoint?.();
     }
+    // Before every write that cannot be written twice the job must still carry this run's token. Not fenced in the database (these go through many
+    // operations): a process stalled in the instant between this check and the write can still write once; the import then fails its count, or is undone.
+    if (!REPEATABLE.has(record.kind)) await source.stillMine?.();
     // Formulas once every Metric and Total is made: one may name a Metric listed after it.
     if (record.kind !== "metric" && record.kind !== "total") await writeFormulas();
     await apply(record);
