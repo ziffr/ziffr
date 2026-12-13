@@ -545,6 +545,18 @@ _Avoid_: Company, tenant, account, team, customer, group
 A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation.
 _Avoid_: Owner, Org Owner, super admin
 
+**Organisation Block**:
+An Organisation Admin's block of one person for one Organisation (spec 0114): the person cannot use that Organisation's Workspaces, and nothing acts as them there (Access Keys, Personal Webhooks, replies, links), until it is lifted. Their sign-in, their other Organisations and their history are untouched, what they made and own stays in place and shows as blocked, nothing is sent to them from there, and they are not counted in the People Allowance or Guest Allowance. Unblocking brings it all back. Nobody blocks themself or an Organisation Admin, and a Workspace keeps one Owner who is not blocked. Not a Blocked User, which an Installation Admin sets for a whole account.
+_Avoid_: Ban, suspend, deactivate, disable
+
+**Removal Request**:
+An Organisation Admin's request to the Owners of each Workspace where a person has a role to remove them (spec 0114). Each Owner answers with the existing removal and its hand-over, or not now; the Organisation Admin cannot remove anyone directly.
+_Avoid_: Offboarding order
+
+**Organisation Log**:
+The record of what Organisation Admins did (people added, blocked, unblocked, removal requests, Plan and Billing Owner changes): who, what and when, never content. Only Organisation Admins see it. Not the Audit Log, which is a Workspace's.
+_Avoid_: Audit trail
+
 **Offer**:
 The act, by the Metric Owner (or an Owner of the source Workspace, or an Admin for a Metric they own), of letting one other Workspace of the same Organisation use a Metric. It names one Metric and one target, can be withdrawn at any time, and is in the Audit Log of both Workspaces. Not Quick add's "offer" of a Metric to make when a name matches none (`metric-offer.ts`, `fill-in-offer.ts`): that is an offer in the everyday sense and is not a Workspace letting another use its Metric. An Offer's switch for **Beyond members** is off by default: the Offered Metric then reaches only the target's non-Guest members, never View Links, Deck shares, Guests, Access Keys or Personal Webhooks.
 _Avoid_: Publish, link, copy, import, sync
@@ -659,7 +671,7 @@ Someone who signed up at an Installation, as its Installation Admins see them: n
 _Avoid_: Customer, subscriber, login
 
 **Blocked User**:
-A User an Installation Admin has blocked: they cannot sign in, every session of theirs ended, nothing acts as them (replies, form links) and nothing is sent to them, until they are unblocked. What they made or hold is revoked for good, in all their Workspaces: View Links, Access Keys and connected assistants, Feed Keys and the keys of Feeds they made, Webhooks they made (switched off), their Personal Webhooks, Calendar Links and open links in messages. Unblocking does not bring these back. Workspaces, Metrics, Shares and Feeds themselves carry on. Nobody blocks themself or an Installation Admin.
+A User an Installation Admin has blocked: they cannot sign in, every session of theirs ended, nothing acts as them (replies, form links) and nothing is sent to them, until they are unblocked. What they made or hold is revoked for good, in all their Workspaces: View Links, Access Keys and connected assistants, Feed Keys and the keys of Feeds they made, Webhooks they made (switched off), their Personal Webhooks, Calendar Links and open links in messages. Unblocking does not bring these back. Workspaces, Metrics, Shares and Feeds themselves carry on. Nobody blocks themself or an Installation Admin. Not an Organisation Block, which one Organisation's Admin sets for that Organisation only.
 _Avoid_: Banned, suspended, deactivated, disabled user
 
 **Closed Workspace**:
