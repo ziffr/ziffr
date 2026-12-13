@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sendAuthEmail } from "./auth-email";
 import { db } from "./db";
 import { inviteByEmail } from "./invitations";
-import { MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, mailBlockMarks, sendDelivery, sendMail, type OutgoingMail } from "./mail";
+import { MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, sendDelivery, sendMail, type OutgoingMail } from "./mail";
 import { handleSesCall, liftMailBlock, peopleMailDoesNotReach } from "./ses-feedback";
 import { sesTopic, snsSignedText, type SnsMessage } from "./sns-message";
 import { AAL2, installationAdmin, workspace } from "./test/db-fixtures";
