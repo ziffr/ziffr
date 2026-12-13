@@ -37,7 +37,7 @@ services:
     entrypoint: [node, docker/init.mjs]
     command: []
     env_file: [{ path: .env, required: false }]
-    volumes: ["keys:/keys"]
+    volumes: ["keys:/keys", "pdf:/pdf"]
     # Also when given on the command line rather than in .env. Put them in .env to keep them for the next start.
     environment:
       ZIFFR_DOMAIN: ${ZIFFR_DOMAIN:-}
@@ -45,6 +45,8 @@ services:
       ZIFFR_HTTPS_PORT: ${ZIFFR_HTTPS_PORT:-443}
       # What the Organisation is called (docker/organisation-name.mjs); applied only while it is still called "Installation".
       ZIFFR_ORGANISATION_NAME: ${ZIFFR_ORGANISATION_NAME:-}
+      # `pdf` here turns the optional PDF service on (ADR 0022).
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
     restart: "no"
 
   db:
@@ -129,6 +131,7 @@ services:
     networks:
       default: {}
       authhook: { aliases: [host.docker.internal] }
+      pdf: {}
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
@@ -137,6 +140,39 @@ services:
       interval: 10s
       timeout: 3s
       start_period: 20s
+
+  # Makes a deck's PDF (docker/pdf-render.mjs, ADR 0022). Off unless the settings file says COMPOSE_PROFILES=pdf. It has no
+  # database access and knows one secret, the one it shares with the app; its network has no way out and holds only the
+  # app. The image is Microsoft's public Playwright image, for its Node and Chromium: the script comes from init, through
+  # a volume.
+  pdf:
+    profiles: [pdf]
+    image: mcr.microsoft.com/playwright:v1.65.0-noble
+    user: "1005:1005"
+    command: [node, /pdf/pdf-render.mjs]
+    environment:
+      ZIFFR_PDF_SECRET_FILE: /pdf/secret
+      ZIFFR_APP_URL: http://app:3000
+      HOME: /tmp
+    volumes: ["pdf:/pdf:ro"]
+    networks: [pdf]
+    depends_on:
+      init: { condition: service_completed_successfully, restart: true }
+    read_only: true
+    tmpfs: ["/tmp:size=256m"]
+    shm_size: 256mb
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3100/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
 
   # Calls the two jobs: Workflows every hour, deliveries every five minutes (docker/clock.mjs). Knows only the job
   # secret.
@@ -219,6 +255,10 @@ configs:
       	handle /api/auth/send-email {
       		respond 404
       	}
+      	# Opened by the PDF service on its own network, never from outside (ADR 0022).
+      	handle /print-pass/* {
+      		respond 404
+      	}
       	handle {
       		reverse_proxy app:3000
       	}
@@ -252,9 +292,13 @@ networks:
   default: {}
   # Auth and the app only: Auth's sign-in emails go to the app's hook here, never through the proxy or outside.
   authhook: { internal: true }
+  # The app and the PDF service only, with no way out.
+  pdf: { internal: true }
 
 volumes:
   db:
   keys:
+  # The PDF service's script and its one secret, written by init.
+  pdf:
   caddy-data:
   caddy-config:
