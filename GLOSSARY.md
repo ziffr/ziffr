@@ -542,7 +542,7 @@ What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed
 _Avoid_: Company, tenant, account, team, customer, group
 
 **Organisation Admin**:
-A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation.
+A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. An Organisation Admin may appoint another (the person must already hold a role other than Guest in one of its Workspaces) and step down (not the last one). It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation, where the Organisation Admin is Billing Owner by default and may name another person by that person's consent.
 _Avoid_: Owner, Org Owner, super admin
 
 **Organisation Block**:
@@ -550,11 +550,11 @@ An Organisation Admin's block of one person for one Organisation (spec 0114): th
 _Avoid_: Ban, suspend, deactivate, disable
 
 **Organisation Request**:
-What an Organisation Admin files for a Workspace's Owners and Admins to answer (spec 0114): to add people (e-mail addresses, one Workspace, a role) or to remove a person. It changes nothing until one of them approves; the approver's own invitation or removal then runs under every ordinary rule. The Admin sees only waiting, approved or declined and the Workspace names, never content. Not an Approval, which is something else.
+What an Organisation Admin files for a Workspace's Owners and Admins to answer (spec 0114): to add people (e-mail addresses, one Workspace, a role) or to remove a person. It changes nothing until one of them approves; the approver's own invitation or removal then runs under every ordinary rule. The Admin sees only waiting, approved or declined and the Workspace names, never content. An add never runs without an Owner: only the Owners' approval of each request, or their own per-Workspace switch (off by default, Member and Guest only), lets it. A removal the Admin files with "remove now" runs at once, logged and told to the Owners, with what the person owned handed to the Owners. Not an Approval, which is something else.
 _Avoid_: Ticket, order
 
 **Removal Request**:
-The kind of Organisation Request that asks the Owners of each Workspace where a person has a role to remove them (spec 0114). Each Owner answers with the existing removal and its hand-over, or not now; the Organisation Admin cannot remove anyone directly.
+The kind of Organisation Request that asks the Owners of each Workspace where a person has a role to remove them (spec 0114). Each Owner answers with the existing removal and its hand-over, or not now; unless the Admin set "remove now", which runs it at once, logged and told to the Owners.
 _Avoid_: Offboarding order
 
 **Organisation Log**:
