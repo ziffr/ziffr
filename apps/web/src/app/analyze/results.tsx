@@ -2,8 +2,8 @@
 // The results of the Analysis Canvas (GLOSSARY: Analysis Canvas, Method, Takeaway; spec 0041): what a Method worked out, shown directly
 // under the canvas and not in the side panel, so the Metrics and their answer are read together. The newest comes first; the last three
 // are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). Each is a collapsible region
-// titled with its question and the Metrics it is about. Above the Takeaway sits the chart of the result (ticket #1076), drawn from the very
-// numbers of its words; the words are its text alternative. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
+// titled with its question and the Metrics it is about. The answer comes first (ticket #2839); under it sits the chart of the result (ticket
+// #1076), drawn from the very numbers of its words; the words are its text alternative. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
 import { useEffect, useRef, useState, useTransition } from "react";
 import { BookmarkPlus, ChevronDown, FileDown } from "lucide-react";
 import type { EntryView, PickerRun } from "@ziffr/core/analysis-picker";
@@ -87,11 +87,12 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
         </Button>
       </h3>
       <div id={body} hidden={!open} className="space-y-3 px-3 pb-3">
-        {/* The chart of this result, above its Takeaway: empty, and taking no room, where the Method has no picture. */}
-        <div data-result-chart>
-          <ResultCharts chart={item.done.takeaway.chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} />
-        </div>
-        <TakeawayView id={`${body}-words`} takeaway={item.done.takeaway} />
+        {/* The answer first, then its chart (ticket #2839): empty, and taking no room, where the Method has no picture. */}
+        <TakeawayView
+          id={`${body}-words`}
+          takeaway={item.done.takeaway}
+          picture={<div data-result-chart><ResultCharts chart={item.done.takeaway.chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} /></div>}
+        />
         <ResultActions item={item} pending={pending} save={save} />
       </div>
     </section>
