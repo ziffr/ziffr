@@ -10,6 +10,7 @@ import { db } from "./db";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { closingWorkspacesOf } from "./account-and-workspaces-deletion";
 import { assertOwnAccount, DATA_DOWNLOADS_PER_HOUR, DataDownloadLimit, type Myself } from "./personal-data";
+import { visibleMetricIdsStrict } from "./access";
 import { openRows } from "./sealed-columns";
 import { getMetrics, getObservations } from "./workspace-data";
 
@@ -77,7 +78,9 @@ export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId:
   const decks = deckRows ?? [];
   const widgets = dashboards.length ? await db().from("widgets").select("dashboard_id, metric_ids").in("dashboard_id", dashboards.map((d) => d.id)) : { data: [], error: null };
   if (widgets.error) throw new Error(FAILED);
-  const nameOf = new Map(metrics.map((m) => [m.id, m.name]));
+  // A Metric is named only if the person sees it right now: a dashboard they own may show another person's Metric they cannot see.
+  const seen = await visibleMetricIdsStrict(ws, personId, metrics);
+  const nameOf = new Map(metrics.filter((m) => seen.has(m.id) || m.owner_id === personId).map((m) => [m.id, m.name]));
   const file = {
     about: { file: "What you own in a Workspace that is going to be deleted", made: now.toISOString(), workspace: open.name, deletedOn: open.runAt, holds: guest ? "The values you sent yourself." : "The Metrics you own with their definitions and the whole history of their values and notes, and the dashboards and decks you own." },
     metrics: owned.map((m) => ({
@@ -85,7 +88,7 @@ export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId:
       values: values.filter((v) => v.metric_id === m.id).map((o) => ({ period: o.period_start, value: o.value, notes: notesOf(m.id, o.period_start) })),
     })),
     yourValues: own.map((o) => ({ metric: nameOf.get(o.metric_id) ?? "A Metric", period: o.period_start, value: o.value })),
-    dashboards: dashboards.map((d) => ({ name: d.name, metrics: [...new Set((widgets.data ?? []).filter((w) => w.dashboard_id === d.id).flatMap((w) => (w.metric_ids as number[] | null) ?? []))].map((id) => nameOf.get(id)).filter(Boolean) })),
+    dashboards: dashboards.map((d) => ({ name: d.name, metrics: [...new Set((widgets.data ?? []).filter((w) => w.dashboard_id === d.id).flatMap((w) => (w.metric_ids as number[] | null) ?? []))].map((id) => nameOf.get(id) ?? "A Metric") })),
     decks: decks.map((d) => ({ name: d.name })),
   };
   return { filename: "what-you-own.json", contentType: "application/json; charset=utf-8", body: JSON.stringify(file, null, 2) };

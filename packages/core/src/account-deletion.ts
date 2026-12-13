@@ -171,7 +171,7 @@ export async function confirmAccountDeletion(actor: Actor, typed: string, transp
   const real = Buffer.from(row.code_hash as string);
   if (given.length !== real.length || !timingSafeEqual(given, real)) throw new Refused("That code is not right.");
   const runAt = new Date(Date.now() + (plan.path === "later" ? DELETION_WAIT_DAYS * 86_400_000 : 0)).toISOString();
-  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null, reminder_sent_at: null, requested_by_admin: false }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
+  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null, reminder_sent_at: null, requested_by_admin: false, mode: "account_only", plan_workspace_ids: [], reason: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
   if (e2 || !done?.length) throw new ServerFault(FAILED);
   // The email says the day and how to keep the account; if it cannot go, the request stands (every page shows the day).
   await mailDeletionConfirmed(personId, runAt, plan.path, transport);
@@ -196,7 +196,7 @@ export async function keepMyAccount(actor: Actor): Promise<void> {
   // cannot be cancelled by it (the job re-checks too, see `stillConfirmed`).
   const attempt = async () => {
     const lapsed = new Date(Date.now() - RUN_LEASE_MINUTES * 60_000).toISOString();
-    const cleared = { confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, requested_by_admin: false, code_expires_at: new Date(Date.now() - 1000).toISOString() };
+    const cleared = { confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, requested_by_admin: false, mode: "account_only", plan_workspace_ids: [], reason: null, code_expires_at: new Date(Date.now() - 1000).toISOString() };
     // First the one an Installation Admin asked for: the update itself says it was that one, so its audit line is exact.
     const { data: asked, error: e0 } = await db().from("account_deletions").update(cleared)
       .eq("person_id", personId).eq("requested_by_admin", true).not("confirmed_at", "is", null).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
@@ -273,7 +273,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // A refusal ends the confirmation (nothing is erased and the job does not come back); a failure keeps it for the next run.
     // Only with the lease this run holds and for the confirmation it claimed: a lost lease, or a request kept meanwhile,
     // changes nothing and says nothing.
-    const { data: changed, error: es } = await db().from("account_deletions").update(ends ? { refused: why, path: null, confirmed_at: null, run_at: null, run_started_at: null } : { refused: why, run_started_at: null })
+    const { data: changed, error: es } = await db().from("account_deletions").update(ends ? { refused: why, path: null, confirmed_at: null, run_at: null, run_started_at: null, mode: "account_only", plan_workspace_ids: [], reason: null } : { refused: why, run_started_at: null })
       .eq("person_id", personId).eq("confirmed_at", lease.confirmedAt).eq("run_started_at", lease.mine).select("person_id");
     if (es) throw new ServerFault(FAILED);
     if (!changed?.length) return "none";
@@ -287,7 +287,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // "Delete account and its Workspaces" (#2946): the Workspaces only this person owns, and only those in the plan stored
     // with the request, go with the account. One that has another Owner now is only left; a sole-owned one that is not in
     // the plan (they became its Owner since) stops the run, as ever.
-    const withWorkspaces = claimed[0].mode === "account_and_workspaces";
+    const withWorkspaces = !!claimed[0].requested_by_admin && claimed[0].mode === "account_and_workspaces";
     const planned = new Set((claimed[0].plan_workspace_ids as string[] | null) ?? []);
     const split = withWorkspaces ? await splitOwned(personId) : { sole: [], coOwned: [] };
     if (plan.owned.length && !(withWorkspaces && split.sole.every((w) => planned.has(w.workspaceId)))) return await stop("owns_workspace", true);

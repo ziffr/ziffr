@@ -42,7 +42,7 @@ export async function splitOwned(personId: string): Promise<{ sole: OwnedWorkspa
 export type WorkspaceFacts = { workspaceId: string; name: string; metrics: number; dashboards: number; decks: number; people: { owner: number; admin: number; member: number; guest: number }; sharedOutside: { viewLinks: number; feeds: number; webhooks: number } };
 
 async function count(table: string, workspaceId: string, narrow?: (q: any) => any): Promise<number> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const q = db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+  const q = db().from(table).select("workspace_id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
   const { count: n, error } = await (narrow ? narrow(q) : q);
   if (error) throw new ServerFault(FAILED);
   return n ?? 0;

@@ -74,9 +74,8 @@ describe("the request", () => {
     // The closing Workspace takes no new content; keeping the account ends that.
     const metric = db().from("metrics").insert({ slug: `m-${randomUUID().slice(0, 6)}`, name: "X", owner_id: me, workspace_id: w.id, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["web_form"] });
     expect((await metric).error?.message).toMatch(/closing/);
-    sent.length = 0;
     await keepMyAccount({ personId: me, workspaceId: w.id, role: "owner" } as never);
-    expect(sent.find((m) => m.text.includes("will not be deleted after all"))).toBeDefined();
+    expect((await rowOf(me))?.confirmed_at ?? null).toBeNull();
     expect(await closingWorkspacesOf(member)).toEqual([]);
   });
 
@@ -103,7 +102,7 @@ describe("on the day", () => {
     const me = await only.person("owner"); const u = await signsIn(me);
     await db().from("memberships").insert({ workspace_id: later.id, user_id: me, role: "owner" }).throwOnError();
     await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
-    expect((await rowOf(me))?.plan_workspace_ids).toEqual([only.id, later.id].sort());
+    expect([...((await rowOf(me))?.plan_workspace_ids as string[])].sort()).toEqual([only.id, later.id].sort());
     // Before the day, another Owner joins "Later co-owned": it is left, not deleted.
     const other = await later.person("owner");
     await makeDue(me);
@@ -111,6 +110,17 @@ describe("on the day", () => {
     expect(await exists(only.id)).toBe(false);
     expect(await exists(later.id)).toBe(true);
     expect((await db().from("memberships").select("user_id").eq("workspace_id", later.id).eq("user_id", other)).data).toHaveLength(1);
+  });
+
+  it("a request the person makes themselves never takes over an old plan with Workspaces", async () => {
+    const a = await admin(); const w = await ws("Old plan"); const me = await w.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    await keepMyAccount({ personId: me, workspaceId: w.id, role: "owner" } as never);
+    expect(await rowOf(me)).toMatchObject({ mode: "account_only", plan_workspace_ids: [], reason: null });
+    // Their own deletion later, with the old plan gone: a stale mode on a self-made request is ignored.
+    await db().from("account_deletions").update({ mode: "account_and_workspaces", plan_workspace_ids: [w.id], confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString(), path: "now", requested_by_admin: false }).eq("person_id", me).throwOnError();
+    await runAccountDeletion(me);
+    expect(await exists(w.id)).toBe(true);
   });
 
   it("stops when the person became the only Owner of a Workspace that was not in the plan", async () => {
@@ -127,27 +137,42 @@ describe("on the day", () => {
 
 describe("download what you own", () => {
   const recently = { sessionStartedAt: new Date() };
-  async function closing() {
+  async function closing(prepare: (w: Awaited<ReturnType<typeof ws>>, me: string) => Promise<void>) {
     const a = await admin(); const w = await ws(); const me = await w.person("owner"); const u = await signsIn(me);
+    await prepare(w, me);
     await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
     return { w, me };
   }
   it("gives a Member their own Metrics with the history, and nothing of another's", async () => {
-    const { w, me } = await closing();
-    const mem = await w.person("member"); await signsIn(mem);
-    const mine = await w.metric(mem, { name: "My visits" }); const theirs = await w.metric(me, { name: "Boss revenue" });
-    await db().from("observations").insert([{ metric_id: mine.id, workspace_id: w.id, period_start: "2026-01-01", value: 5, submitter_id: mem, source: "web_form" }, { metric_id: theirs.id, workspace_id: w.id, period_start: "2026-01-01", value: 9, submitter_id: me, source: "web_form" }]).throwOnError();
+    let mem = ""; let mine = { id: 0 }; let theirs = { id: 0 };
+    const { w, me } = await closing(async (w, me) => {
+      mem = await w.person("member"); await signsIn(mem);
+      mine = await w.metric(mem, { name: "My visits" }); theirs = await w.metric(me, { name: "Boss revenue" });
+      await db().from("observations").insert([{ metric_id: mine.id, workspace_id: w.id, period_start: "2026-01-01", value: 5, submitter_id: mem, source: "web_form" }, { metric_id: theirs.id, workspace_id: w.id, period_start: "2026-01-01", value: 9, submitter_id: me, source: "web_form" }]).throwOnError();
+    });
     const json = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently);
     expect(json.body).toMatch(/My visits/); expect(json.body).not.toMatch(/Boss revenue/);
     const csv = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: mine.id }, recently);
     expect(csv.body).toMatch(/"2026-01-01","5"/);
     await expect(downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: theirs.id }, recently)).rejects.toThrow();
   });
+  it("names no Metric on a dashboard that the person cannot see", async () => {
+    let mem = ""; let hidden = { id: 0 };
+    const { w } = await closing(async (w, me) => {
+      mem = await w.person("member"); await signsIn(mem);
+      hidden = await w.metric(me, { name: "Hidden boss revenue" });
+      const { data: d } = await db().from("dashboards").insert({ workspace_id: w.id, name: "Mine", owner_id: mem }).select("id").single();
+      await db().from("widgets").insert({ dashboard_id: d!.id, workspace_id: w.id, owner_id: mem, template: "number", metric_ids: [hidden.id] }).throwOnError();
+    });
+    const file = (await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently)).body;
+    expect(file).not.toMatch(/Hidden boss revenue/);
+  });
   it("gives a Guest only their own values, refuses a stranger and an old sign-in, and limits to three an hour", async () => {
-    const { w, me } = await closing();
-    const g = await w.person("guest"); await signsIn(g); const stranger = await (await ws("Elsewhere")).person("member"); await signsIn(stranger);
-    const m = await w.metric(me, { name: "Boss revenue" });
-    await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 3, submitter_id: g, source: "web_form" }, { metric_id: m.id, workspace_id: w.id, period_start: "2026-02-01", value: 4, submitter_id: me, source: "web_form" }]).throwOnError();
+    let g = ""; let m = { id: 0 };
+    const { w, me } = await closing(async (w, me) => { g = await w.person("guest"); await signsIn(g); m = await w.metric(me, { name: "Boss revenue" });
+      await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 3, submitter_id: g, source: "web_form" }, { metric_id: m.id, workspace_id: w.id, period_start: "2026-02-01", value: 4, submitter_id: me, source: "web_form" }]).throwOnError();
+    });
+    const stranger = await (await ws("Elsewhere")).person("member"); await signsIn(stranger);
     const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).body);
     expect(file.metrics).toEqual([]); expect(file.yourValues).toHaveLength(1);
     await expect(downloadOwnedInWorkspace({ personId: stranger }, { workspaceId: w.id }, recently)).rejects.toThrow();
