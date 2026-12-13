@@ -5,10 +5,11 @@ import { visibleMetricIds } from "./access";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { deckCovers, deckMetricsToShare, readDeck } from "./deck-read";
+import { deckCovers, deckMetricsToShare, readDeck, readOldDeck } from "./deck-read";
 import { describedFrom } from "./deck-edits";
 import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "./deck-write";
 import { saveDeck } from "./decks";
+import { deckView } from "./page-data";
 import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
 import { exportMetricRecord } from "./metric-record";
 import { share, shareWithGroup } from "./sharing";
@@ -23,7 +24,7 @@ import { getMetrics } from "./workspace-data";
 vi.mock("./made-decks-on", () => ({ MADE_DECKS_ON: true }));
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { vi.restoreAllMocks(); for (const c of cleanups.splice(0)) await c(); });
 const noEffects = { restoreWorkflow: async () => {} };
 
 /** Sara's deck about two Metrics, with words on the chart of each; Ben sees the first Metric only. */
@@ -253,5 +254,40 @@ describe("the covers on the Decks page", () => {
     const doc = (await stored()) as { slides: { type: string; metrics: number[] }[] };
     await db().from("decks").update({ document: { ...doc, slides: [...doc.slides].reverse() } }).eq("id", deck);
     expect(await deckCovers(w.actor(sara))).toEqual({});
+  });
+});
+
+/** Makes every read of one table fail as the database client reports it, from the `from`th read on. */
+function failReads(table: string, from = 1) {
+  const real = db().from.bind(db());
+  const failed: unknown = new Proxy({}, { get: (_, key) => (key === "then" ? (done: (r: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "down" } }).then(done) : () => failed) });
+  let reads = 0;
+  vi.spyOn(db(), "from").mockImplementation(((t: string) => (t === table && ++reads >= from ? failed : real(t as never))) as never);
+}
+
+describe("a deck that could not be read (#2240)", () => {
+  it("is an error to try again, the same whether or not there is such a deck, and never no such deck", async () => {
+    const { w, sara, ben, deck } = await setup();
+    const open = [w.actor(sara), w.actor(ben, "member")];
+    for (const table of ["decks", "shares", "groups", "group_members", "memberships"]) {
+      failReads(table);
+      for (const actor of open) {
+        for (const id of [deck, 2_000_000_000]) {
+          await expect(readDeck(actor, id)).rejects.toThrow(/could not be read/);
+          await expect(readOldDeck(actor, id)).rejects.toThrow(/could not be read/);
+          await expect(deckView(actor, id)).rejects.toThrow(/could not be read/);
+        }
+      }
+      vi.restoreAllMocks();
+    }
+    // The deck's own row fails after the role was read.
+    failReads("decks", 2);
+    await expect(readDeck(w.actor(sara), deck)).rejects.toThrow("The deck could not be read.");
+  });
+
+  it("leaves no access and no such deck as they were when the database answers", async () => {
+    const { w, ben, deck } = await setup();
+    for (const id of [deck, 2_000_000_000, Number.NaN, 3_000_000_000]) await expect(readDeck(w.actor(ben, "member"), id)).rejects.toThrow(Forbidden);
+    for (const id of [2_000_000_000, Number.NaN, 3_000_000_000, 1.5]) expect(await deckView(w.actor(ben, "member"), id)).toBeNull();
   });
 });
