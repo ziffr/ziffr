@@ -60,7 +60,7 @@
     "reason": "Controls over the black full-screen stage: white on black in every Appearance and Theme."
   },
   {
-    "path": "apps/web/src/app/decks/[id]/print/print-slides.tsx",
+    "path": "apps/web/src/decks/slides/print-css.ts",
     "allow": ["#fff"],
     "reason": "The printed page is white paper in every Appearance: a PDF takes no tokens."
   },

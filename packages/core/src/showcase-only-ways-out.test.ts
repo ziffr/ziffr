@@ -43,6 +43,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/teams-api.ts": lock("ask() refuses before the request (tokens, activities, members, signing keys)"),
   "packages/core/src/whatsapp-api.ts": lock("callGraph refuses before the request"),
   "packages/core/src/outbound-request.ts": lock("outboundRequest rejects before any lookup or connection: Webhooks, Marketplace, Pack drafts from GitHub"),
+  "packages/core/src/deck-pdf.ts": lock("there is no PDF service on a Showcase-only Installation: a deck is not available as a server-made PDF and nothing is asked"),
   "packages/core/src/mailbox-client.ts": lock("the IMAP connector refuses before it connects"),
   "packages/core/src/mail-hosts.ts": lock("the name lookup that every SMTP, IMAP and Webhook check makes refuses, so not even DNS is asked"),
   "packages/core/src/installation-replies.ts": lock("the MX lookup of the replies domain is skipped; no replies come in"),
@@ -107,6 +108,8 @@ const KEPT_BY: Record<string, How> = {
   // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
   "docker/clock.mjs": via("calls only its own app (ZIFFR_APP_URL); the Usage Feed child is not started when ZIFFR_SHOWCASE_ONLY is on, and docker/init.mjs refuses its keys"),
   "docker/showcase-admin.mjs": via("the operator's command: it calls only its own app (ZIFFR_APP_URL, else 127.0.0.1) with the job secret"),
+  "docker/pdf-render.mjs": via("the optional PDF service: its browser loads only its own app, and core asks it for nothing on a Showcase-only Installation (deck-pdf.ts)"),
+  "docker/pdf-render.test.mjs": via("the service's own test, on this machine alone; not part of the running stack"),
   "docker/migrate.mjs": via("calls only the stack's own Supabase (SUPABASE_URL) to apply and seed"),
   "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
   "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
