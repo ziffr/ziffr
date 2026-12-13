@@ -7,6 +7,9 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import * as team from "@ziffr/core/team";
 import * as inv from "@ziffr/core/invitations";
+import * as pending from "@ziffr/core/invitation-shares";
+import type { ObjectType } from "@ziffr/core/access";
+import type { ShareRole } from "@ziffr/core/types";
 import { inviteGate } from "@ziffr/core/invite-gate";
 import * as clock from "@ziffr/core/workspace-clock";
 import { removeMember } from "@ziffr/core/handover";
@@ -73,6 +76,23 @@ export async function inviteMember(input: { email: string; role: WorkspaceRoleNa
     const { token, emailed } = await inv.inviteByEmail(await currentActor(), { email: String(input?.email ?? ""), role: input?.role, contactPersonId: input?.contactPersonId ?? null });
     done();
     return { link: `${SITE_URL}/invite/${token}`, emailed };
+  });
+}
+
+/** Invites someone as a Member or Guest and shares one Metric, dashboard or deck with them in one step (the Share panel): the Share takes effect when they accept. */
+export async function inviteAndShare(input: { email: string; role: "member" | "guest"; type: ObjectType; id: number; access: ShareRole }) {
+  return attempt(async () => {
+    const { token, emailed } = await inv.inviteAndShare(await currentActor(), { email: String(input?.email ?? ""), role: input?.role, type: input?.type, id: Number(input?.id), access: input?.access });
+    done();
+    return { link: `${SITE_URL}/invite/${token}`, emailed };
+  });
+}
+
+/** Takes back a Share that waits for an invitation to be accepted (the invitation stays). */
+export async function withdrawPendingShare(id: number) {
+  return attempt(async () => {
+    await pending.withdrawPendingShare(await currentActor(), Number(id));
+    done();
   });
 }
 

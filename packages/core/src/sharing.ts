@@ -104,6 +104,11 @@ async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: numb
   const guests = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").in("user_id", people);
   if (guests.error) throw new Error("This could not be checked. Nothing was shared.");
   if (!(guests.data ?? []).length) return;
+  await assertGuestMayReceive(ws, type, id, obj, by);
+}
+
+/** The part of the rule above that does not need a person: refuses what a Guest may not receive of this Metric, dashboard or deck. */
+async function assertGuestMayReceive(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown; owner_id?: unknown }, by: string | null = null) {
   let ids: number[] = [id];
   if (type === "deck") ids = deckMetricIds(obj.document as never, obj.made as never);
   else if (type === "dashboard") {
@@ -119,6 +124,28 @@ async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: numb
   if (!foreign.length) return;
   const tiles = await offeredTiles({ personId: String(obj.owner_id), workspaceId: ws, role: "member" }, foreign, "beyond", Number.MAX_SAFE_INTEGER);
   if (!foreign.every((n) => tiles?.[n]?.state === "available")) throw new Refused("This holds numbers that are for the members of this Workspace only, so it cannot be shared with a Guest.");
+}
+
+/** Whether a Guest may still be given this thing (the same rule as a direct Share to a Guest); false for anything that cannot be checked. For the accept of an
+ * invitation that carries a Share (`invitations.ts`): the thing may have changed since it was offered. */
+export async function guestMayReceive(ws: string, type: ObjectType, id: number): Promise<boolean> {
+  try {
+    assertType(type);
+    const obj = await sharedObject(ws, type, id);
+    if (!obj) return false;
+    await assertGuestMayReceive(ws, type, id, obj, String(obj.owner_id));
+    return true;
+  } catch { return false; }
+}
+
+/** The checks of a direct Share for a person who is not in the Workspace yet, run before an invitation carries one (`inviteAndShare`): the actor owns the thing
+ * and may share, the level is Viewer or Editor, and a Guest is only given a view of what a Guest may receive. */
+export async function assertMayShareWithInvitee(actor: Actor, type: ObjectType, id: number, role: ShareRole, asGuest: boolean): Promise<void> {
+  const obj = await ownedForSharing(actor, type, id, role);
+  if (asGuest) {
+    if (role !== "viewer") throw new Forbidden("A Guest can only be given a view.");
+    await assertGuestMayReceive(actor.workspaceId, type, id, obj, actor.personId);
+  }
 }
 
 /** The people in a Group of the Workspace (Everyone: every member). */

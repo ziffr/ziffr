@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Share2 } from "lucide-react";
 import { setGroupShare, setShare } from "@/app/canvas-actions";
-import { accessWays } from "@/app/access-actions";
+import { accessWays, pendingShares } from "@/app/access-actions";
+import { InviteAndShare, PendingRows } from "@/components/invite-and-share";
 import { told } from "@/lib/action-toast";
 import { useSlideOver } from "@/components/slide-over-host";
 import { usePanel } from "@/lib/panel-param";
@@ -16,11 +17,12 @@ import { Item, ItemActions, ItemContent, ItemMedia } from "@/components/ui/item"
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import type { AccessWay, PersonAccess } from "@ziffr/core/access-ways";
+import type { PendingShare } from "@ziffr/core/invitation-shares";
 import type { Group, Profile, Share } from "@ziffr/core/types";
 
 /** GLOSSARY: Share, Slide-over. The Share button opens the share panel beside the page (`?panel=share` is its direct URL, and opening that link opens it).
  * The panel does one thing: who of the people already in the Workspace gets access to this thing, and what they may do with it
- * (inviting someone into the Workspace is on Members and Groups, never here). `more` are related panels offered at the bottom ("Who can see this", "View links"):
+ * (an Owner or Admin can also invite someone new and share this with them in one step; inviting without a Share is on Members and Groups). `more` are related panels offered at the bottom ("Who can see this", "View links"):
  * they open on top of this one, which stays one step back. */
 export function ShareSheet({ objectType, objectId, name, ownerId, people, shares, groups = [], reveals = {}, canInvite = false, primary, more = [], warning }: { objectType: "metric" | "dashboard" | "deck"; objectId: number; name: string; ownerId: string; people: Profile[]; shares: Share[]; groups?: Group[]; reveals?: Record<string, string[]>; /** May invite people (Owners and Admins, decided in the core): the panel offers to invite someone. Others are told whom to ask. */ canInvite?: boolean; /** Said above the list before anything is shared, such as what an open Total tells. */ warning?: string; /** The page's main button. */ primary?: boolean; /** Related panels offered at the bottom ("Who can see this", "View links"). */ more?: { label: string; icon: React.ReactNode; onClick: () => void }[] }) {
   const panel = useSlideOver();
@@ -118,7 +120,10 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
   const [said, setSaid] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const [checkFailed, setCheckFailed] = useState(false);
-  const load = () => accessWays(objectType, objectId).then((a) => { setAccess(a as PersonAccess[]); setCheckFailed(false); }).catch(() => setCheckFailed(true));
+  const [waiting, setWaiting] = useState<PendingShare[]>([]);
+  // Shares waiting for an invitation to be accepted: only for a person who may share this; a failed read shows none rather than a wrong list.
+  const loadWaiting = () => pendingShares(objectType, objectId).then((r) => setWaiting(r as PendingShare[])).catch(() => setWaiting([]));
+  const load = () => { loadWaiting(); return accessWays(objectType, objectId).then((a) => { setAccess(a as PersonAccess[]); setCheckFailed(false); }).catch(() => setCheckFailed(true)); };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when opened
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
   const hint = HINTS[objectType];
@@ -148,11 +153,11 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
           <h3 id="share-who" className="text-sm font-semibold">Who has access</h3>
           <p className="text-xs text-muted-foreground">Everyone who sees this, and where their access comes from. A person can have it in several ways.</p>
           <AccessList access={access} failed={checkFailed} ownerId={ownerId} nameOf={nameOf} />
+          <PendingRows rows={waiting} objectType={objectType} onDone={load} />
         </section>
-        {/* Slot (spec for #2942): an "Invite and share" control goes at the end of this section, beside the list of people already in the Workspace. */}
         <section aria-labelledby="share-person" className="space-y-2">
           <h3 id="share-person" className="text-sm font-semibold">Share with a person</h3>
-          <p className="text-xs text-muted-foreground">Only people already in this workspace. To add someone new, go to <Link href="/team" className="inline-flex min-h-11 items-center underline underline-offset-2">Members and Groups</Link>{canInvite ? "." : " (ask an Owner or Admin: only they can add people)."}</p>
+          <p className="text-xs text-muted-foreground">{canInvite ? "People already in this workspace. To add someone new, use Invite and share below, or go to " : "Only people already in this workspace. To add someone new, go to "}<Link href="/team" className="inline-flex min-h-11 items-center underline underline-offset-2">Members and Groups</Link>{canInvite ? "." : " (ask an Owner or Admin: only they can add people)."}</p>
           <dl className="space-y-0.5 text-xs text-muted-foreground">
             <div><dt className="inline font-medium text-foreground">No access: </dt><dd className="inline">no Share to this person.</dd></div>
             <div><dt className="inline font-medium text-foreground">Viewer: </dt><dd className="inline">{hint.viewer}</dd></div>
@@ -174,6 +179,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
               </Item>
             ))}
           </ul>
+          {canInvite && <InviteAndShare objectType={objectType} objectId={objectId} hints={hint} onDone={load} />}
         </section>
         {groups.length > 0 && (
           <section aria-labelledby="share-group" className="space-y-2">

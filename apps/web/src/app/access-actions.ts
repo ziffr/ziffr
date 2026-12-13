@@ -6,6 +6,7 @@ import { currentActor } from "@/lib/viewer";
 import { asVisitor } from "@/lib/demo-write";
 import * as sharing from "@ziffr/core/sharing";
 import * as ways from "@ziffr/core/access-ways";
+import * as pending from "@ziffr/core/invitation-shares";
 import type { ObjectType } from "@ziffr/core/access";
 
 /** Who can see it and why; the owner also gets open requests. */
@@ -17,6 +18,11 @@ export async function whoCanSee(type: ObjectType, id: number) {
 export async function accessWays(type: ObjectType, id: number, only?: string[]) {
   const ids = Array.isArray(only) ? only.slice(0, 500).map(String) : undefined;
   return ways.accessWays(await currentActor(), type, Number(id), ids);
+}
+
+/** The Shares waiting for an invitation to be accepted, for the Share panel: only for a person who may share the thing (the core decides). */
+export async function pendingShares(type: ObjectType, id: number) {
+  return pending.pendingShares(await currentActor(), type, Number(id));
 }
 
 /** Asks the owner for access; the owner hears about it. */
