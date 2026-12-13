@@ -7,11 +7,14 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Ziffr } from "@ziffr/sdk";
 import { createServer } from "../src/server.js";
 
+// get_deck_file only reads too: the file is written down in the Audit Log as an export.
 // delete_metric only answers what deleting would remove (the person deletes in Ziffr); run_analysis saves nothing.
 const PINNED: string[] = [
   "delete_metric",
   "find",
   "get_dashboard",
+  "get_deck",
+  "get_deck_file",
   "get_metric",
   "get_snapshot",
   "get_starter",
@@ -23,6 +26,7 @@ const PINNED: string[] = [
   "list_alerts",
   "list_analyses",
   "list_dashboards",
+  "list_decks",
   "list_feeds",
   "list_heads_ups",
   "list_metrics",
