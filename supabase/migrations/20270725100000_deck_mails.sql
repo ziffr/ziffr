@@ -144,7 +144,7 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
   ('deck_mail_stops', 'address_hash', 'kept', null),
   ('deck_file_uses', 'person_id', 'erased', 'row');
 
--- erase_person as it was, with the Deck Mail rows that hold the address added, and a stop of invitations kept for Deck
+-- erase_person as it was (with the Organisation Requests of 20270724200000), with the Deck Mail rows that hold the address added, and a stop of invitations kept for Deck
 -- Mails too (they honour it, and its row goes).
 create or replace function erase_person(p_person text, p_address text, p_mailbox text, p_sign_in_key text, p_server_admins text[], p_found jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -203,6 +203,16 @@ begin
     delete from sign_in_requests where address_key = p_sign_in_key;
     -- A Release List's Recipient at this address (spec 0081); the address itself is sealed, the mailbox is not.
     delete from release_list_recipients where address_hash = encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex');
+    -- A waiting Organisation Request (spec 0114) that holds this address: a request that asked for only this address goes (its
+    -- Workspace rows with it); in others the address is dropped and the count lowered. Answered requests hold no addresses.
+    delete from organisation_requests r where r.kind = 'add' and cardinality(r.emails) > 0
+      and not exists (select 1 from unnest(r.emails) e where lower(e) <> address)
+      and exists (select 1 from unnest(r.emails) e where lower(e) = address)
+      and exists (select 1 from organisation_request_workspaces w where w.request_id = r.id and w.state = 'waiting');
+    update organisation_requests r set
+      emails = array(select e from unnest(r.emails) e where lower(e) <> address),
+      address_count = greatest(address_count - (select count(*)::int from unnest(r.emails) e where lower(e) = address), 0)
+      where exists (select 1 from unnest(r.emails) e where lower(e) = address);
   end if;
   perform erase_person_rows(p_person);
   update profiles set name = 'Deleted person', email = null, phone = null, slack_handle = null, role = '', color = '#8a8f98',
