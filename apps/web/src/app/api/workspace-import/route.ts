@@ -6,13 +6,10 @@
 // never after; the file is made readable by this process only and is deleted when the job ends or the upload fails.
 // A browser of another site cannot send this request: it carries a header that makes a cross-site request ask first,
 // and the session cookie is SameSite=Lax. With `x-ziffr-import-mode: check` it only reads the file and answers with the dry-run report. Nothing of the file's content is looked at here.
-import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { beginImport, claimUpload, dropUpload, importLimits, importOffered, previewWorkspaceImport, sweepUploads, touchUpload } from "@ziffr/core/workspace-import";
+import { beginImport, claimUpload, dropUpload, importLimits, importOffered, previewWorkspaceImport, sweepUploads, touchUpload, uploadPathFor } from "@ziffr/core/workspace-import";
 import { forPeople } from "@/lib/action-result";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 
@@ -44,7 +41,7 @@ export async function POST(req: Request) {
     return say(forPeople(e) ?? "The import could not be started.", 400);
   }
   await sweepUploads().catch(() => undefined);
-  const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+  const path = uploadPathFor(person);
   let size = 0;
   let beat = 0;
   const stop = new AbortController();
