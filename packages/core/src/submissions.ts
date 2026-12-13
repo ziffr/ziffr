@@ -1,4 +1,4 @@
-// Submitting values (GLOSSARY: Observation, Submission Rule, Token, Lock, Correction, Contact, Feed, Import). Values arrive
+// Submitting values (GLOSSARY: Observation, In-period Aggregation, Token, Lock, Correction, Contact, Feed, Import). Values arrive
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
@@ -120,7 +120,7 @@ export type SubmissionEffects = {
   afterValue: (metricId: number, period: string, submitterId: string, opts?: { imported?: boolean; withoutDetails?: boolean }) => Promise<string[]>;
 };
 
-/** Takes a value that arrived by Slack, mail or a personal form link (GLOSSARY: Submission Rule, Token, Lock).
+/** Takes a value that arrived by Slack, mail or a personal form link (GLOSSARY: In-period Aggregation, Token, Lock).
  * There is no signed-in Actor: the sender is known by their Token or their identity on the Source, which may be a
  * Contact without a login. Everything is looked up in one workspace only: the Token's, or the one given for Slack
  * and mail. `provenSenderId` is for a Connector that proved who wrote (Slack signs it, spec 0007): the sender is then
@@ -149,7 +149,7 @@ type Captured = {
 
 /** Takes a value its sender sent without being asked (spec 0077; capture.ts), as submitValue does, for the Metric the
  * capture operation settled on. Value and period come read already (`input.value`, `input.period`); everything else
- * applies unchanged: the sender's own Token, the Metric's Sources, its Submission Rule, Locks, Workflow, limits and
+ * applies unchanged: the sender's own Token, the Metric's Sources, its In-period Aggregation, Locks, Workflow, limits and
  * the intake log. `provenSenderId` is as for submitValue. */
 export async function submitCaptured(input: SubmissionInput, metricId: number, effects: SubmissionEffects = submissionEffects, provenSenderId?: string): Promise<{ result: SubmissionResult; standIn: boolean; recorded: Recorded | null }> {
   const captured: Captured = { metricId };
@@ -315,7 +315,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (standFill && "refused" in standFill) return log({ ...base, ok: false, outcome: "rejected_fill_in", detail: standFill.refused });
   filled = standFill?.filled ?? filled;
 
-  // 4. Submission Rule, applied in one call to the database with the breakdown's rows (spec 0022, #111 and #126):
+  // 4. In-period Aggregation, applied in one call to the database with the breakdown's rows (spec 0022, #111 and #126):
   // two values arriving together wait for each other there, so both count under "add", the second is rejected under
   // "reject" and replaces the first under "overwrite", and no Breakdown row is lost or mixed with another value's.
   const submitterId = filled ? filled.forId : senderId;
@@ -328,7 +328,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const historyAllowed = pasted?.import ? await mayRecordHistory(workspaceId, senderId, metric) : false;
   // A Filled-in Value is never an Import, so it never skips the Unusual Value check (spec 0046).
   const mayImport = !filled && importable(wantsImport(input.import, feed, historyAllowed), period, current, metric.period);
-  // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and Submission Rule
+  // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and In-period Aggregation
   // checks, so a value refused for another reason uses up no count. A Feed's and a paste's values keep their own limits
   // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
   const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
@@ -686,7 +686,7 @@ function closedTo(metric: Metric, source: SourceId): { outcome: string; detail: 
   return null;
 }
 
-/** What recording would answer for a value under its Metric's Submission Rule, read without writing (the rules of
+/** What recording would answer for a value under its Metric's In-period Aggregation, read without writing (the rules of
  * record-value.ts). For the demo, which saves nothing. */
 const previewObservation: Recording = async (workspaceId, metric, period, value) => {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false });

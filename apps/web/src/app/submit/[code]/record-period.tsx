@@ -1,5 +1,5 @@
 "use client";
-// The "For" box of the personal form link (GLOSSARY: Period, Prompt, Submission Rule): the period the value will be
+// The "For" box of the personal form link (GLOSSARY: Period, Prompt, In-period Aggregation): the period the value will be
 // recorded for, a list of them when an earlier one was asked for and still waits, and what the picked one already holds.
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ type Props = {
   choice: PeriodChoice;
   choices: PeriodChoice[];
   selectable: boolean;
-  /** The Metric's Submission Rule in words, said beside a value the period already holds. */
+  /** The Metric's In-period Aggregation in words, said beside a value the period already holds. */
   rule: string;
   /** The form the list belongs to, so the picked period is sent with it. */
   form: string;

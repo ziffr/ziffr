@@ -1,7 +1,7 @@
-// Extreme Feed fixtures for spec 0110 "How we prove it" (ticket H2; GLOSSARY: Feed, Period Figure, Submission Rule).
+// Extreme Feed fixtures for spec 0110 "How we prove it" (ticket H2; GLOSSARY: Feed, Period Figure, In-period Aggregation).
 // One shared place for the sets a Feed may send, each with the answer written down before the feature exists: the
 // figure comes from the reference model (period-figure-harness.ts), never from reading what the code stored. Today's
-// path (a Feed's items, each through the Submission Rules) runs the fixtures that exist today; the State and Events
+// path (a Feed's items, each through the In-period Aggregations) runs the fixtures that exist today; the State and Events
 // modes of a Feed (spec 0110 ticket 7) are listed in FEED_MODE_FIXTURES, skipped with a reason until they land.
 import { aggregate, seeded } from "./period-figure-harness";
 import { FEED_BATCH_MAX } from "../feeds";
@@ -34,7 +34,7 @@ function shuffled<T>(list: readonly T[], seed = 2670): T[] {
 /** The set `shuffled` is a shuffle of, in plain order. */
 export const SHUFFLE_ORIGINAL: readonly number[] = [0.5, 1.5, -2, 7.25, 0.1, 0.2, 100, 3, 3, 3];
 
-/** What the Period Figure must be after a Feed sent the values, one after another, under a Submission Rule (oracle). */
+/** What the Period Figure must be after a Feed sent the values, one after another, under an In-period Aggregation (oracle). */
 export function figureAfter(rule: "reject" | "overwrite" | "add", values: readonly number[]): number | null {
   return aggregate(rule === "reject" ? "first" : rule === "overwrite" ? "last" : "sum", values);
 }

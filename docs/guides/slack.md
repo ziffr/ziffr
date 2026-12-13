@@ -28,7 +28,7 @@ Deactivated Slack users and bots are never messaged. The Outbox shows each Slack
 
 Answer **in the thread** of the message you are answering:
 
-- **To a Prompt:** the number is recorded, or a Breakdown with one row per line. The Metric's Submission Rule, Locks and Approvals apply, and the app answers in the thread with what became of it. If the Metric does not take values from Slack, you get your form link instead.
+- **To a Prompt:** the number is recorded, or a Breakdown with one row per line. The Metric's In-period Aggregation, Locks and Approvals apply, and the app answers in the thread with what became of it. If the Metric does not take values from Slack, you get your form link instead.
 - **To a question or task:** the reply lands in the Thread. A line `Correction: 1234` proposes a Correction.
 - **Approve:** the button on an approval task approves the value, as in Ziffr. Writing `approve` in the thread does the same, and `send back: <why>` sends it back.
 

@@ -1,4 +1,4 @@
-// What a Metric is set up to do, in plain words (GLOSSARY: Metric, Submission Rule, Submitter, Workflow, Alert):
+// What a Metric is set up to do, in plain words (GLOSSARY: Metric, In-period Aggregation, Submitter, Workflow, Alert):
 // "What you set up" right after making it, "How this Metric works" afterwards, closed until opened. The lines come
 // from the core's metricSetupFor, which says only what this person may see (who was asked: the owner alone).
 import { cache } from "react";

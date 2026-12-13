@@ -1,4 +1,4 @@
-// Values from programs (spec 0002, ticket #49; GLOSSARY: Access Key, Source, Submission Rule, Lock, Approval). A key
+// Values from programs (spec 0002, ticket #49; GLOSSARY: Access Key, Source, In-period Aggregation, Lock, Approval). A key
 // submits through its creator's own Token and the same submitValue as a form or Slack, so a program meets every rule a
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
@@ -55,7 +55,7 @@ export type ApiSubmissionInput = { value: number; period?: string | null; breakd
 /** What became of a program's value (for a key without metrics:read: the value it sent, and words that hold no
  * earlier value or Metric name): recorded (published, or awaiting Approval as an Unusual Value or under a Workflow
  * that approves every value), or refused because the period is locked (it went to the Metric's owner as a proposed
- * Correction), because the key's creator does not submit to the Metric, or by another rule (the Submission Rule, a
+ * Correction), because the key's creator does not submit to the Metric, or by another rule (the In-period Aggregation, a
  * Derived Metric, a bad period), or not recorded because it must be said which period is meant, or because a period word
  * names another unit than the Metric's Period (`wrong_unit`). `missing_period`, for
  * a value that named no period, is the period that ended last and still has no value; never for a key without
@@ -184,7 +184,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
   const results: ApiItemResult[] = resumedResults(progress, items.length);
   let untouched = results.every((r) => r.status === "which_period" || (r.status === "refused" && r.code === "raw_allowance"));
   const already = results.length;
-  // One after the other: two values for the same period meet the Submission Rule in the order sent.
+  // One after the other: two values for the same period meet the In-period Aggregation in the order sent.
   for (const [at, { metric: named, ...input }] of items.entries()) {
     if (at < already) continue;
     await progress?.alive?.();

@@ -1,4 +1,4 @@
-// What a Metric is set up to do, in plain words (GLOSSARY: Metric, Submission Rule, Submitter, Workflow, Alert, Share,
+// What a Metric is set up to do, in plain words (GLOSSARY: Metric, In-period Aggregation, Submitter, Workflow, Alert, Share,
 // Retention): how often it is counted, what a second value does, who is asked and by which way, who sees it, its
 // target, Alert and Workflow. One summary for the Metric's page ("What you set up", then "How this Metric works") and
 // for an assistant's answer after it made one (create_metric), so both say the same.
@@ -115,7 +115,7 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
   if (calculated) {
     add("asked", "Who is asked", "Nobody is asked for it: it is worked out from other Metrics whenever they have values.");
   } else {
-    // What a second value for the same period does (GLOSSARY: Submission Rule).
+    // What a second value for the same period does (GLOSSARY: In-period Aggregation).
     const second = {
       reject: `Only the first value for a ${unit} counts; a second one is refused.`,
       overwrite: `A newer value for the same ${unit} replaces the older one.`,

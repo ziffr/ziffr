@@ -1,5 +1,5 @@
 // The values of the new-Metric form's "More options" and what counts as left alone (GLOSSARY: Metric Description,
-// Submission Rule, Aggregation, Source, Attainment). The defaults are exactly what the form submitted before the
+// In-period Aggregation, Aggregation, Source, Attainment). The defaults are exactly what the form submitted before the
 // options were folded away, so a person who never opens them creates the same Metric as before.
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING, isAskNote } from "@ziffr/core/ask-note";
 import { suggestedSide } from "@ziffr/core/units";
@@ -41,8 +41,8 @@ export function nonDefaultOptions(v: MoreOptionValues, sourceLabels: Record<stri
   const out: string[] = [];
   if (v.unit_position !== defaultSide(v.unit)) out.push(`Stands ${v.unit_position} the number`);
   if (v.decimals !== MORE_DEFAULTS.decimals) out.push(`${v.decimals} ${v.decimals === 1 ? "decimal" : "decimals"}`);
-  if (v.submission_rule !== MORE_DEFAULTS.submission_rule) out.push(`Second value: ${RULE_LABEL[v.submission_rule as SubmissionRule] ?? v.submission_rule}`);
-  if (v.aggregation !== MORE_DEFAULTS.aggregation) out.push(`Aggregation: ${AGGREGATION_LABEL[v.aggregation] ?? v.aggregation}`);
+  if (v.submission_rule !== MORE_DEFAULTS.submission_rule) out.push(`How a period's value is made: ${RULE_LABEL[v.submission_rule as SubmissionRule] ?? v.submission_rule}`);
+  if (v.aggregation !== MORE_DEFAULTS.aggregation) out.push(`How periods add up: ${AGGREGATION_LABEL[v.aggregation] ?? v.aggregation}`);
   const same = v.sources.length === MORE_DEFAULTS.sources.length && MORE_DEFAULTS.sources.every((s) => v.sources.includes(s));
   // Teams and WhatsApp are named only where the page offers them (specs 0076 and 0075); the form keeps them, unseen.
   const named = v.sources.filter((s) => (s !== "teams" && s !== "whatsapp") || s in sourceLabels);

@@ -1,5 +1,5 @@
 // The real-database side of the Period Figure sequences (spec 0110 "How we prove it", tickets H1 and H4; GLOSSARY: Period Figure,
-// Submission Rule): one Workspace and, per sequence, one Metric driven through the core. Shared by the pull-request test
+// In-period Aggregation): one Workspace and, per sequence, one Metric driven through the core. Shared by the pull-request test
 // (period-figure-sequences.db.test.ts) and the nightly soak (period-figure-soak.soak.ts) so both walk the very same path.
 import { afterAll, vi } from "vitest";
 // Imported first: "../access" and "../deliveries" import the engine in a circle.
@@ -26,7 +26,7 @@ export async function fixture() {
   return { w, owner, ann };
 }
 
-/** Today's path: submit, Undo, Lock and Corrections through the core, one Metric under one Submission Rule. The values are sealed or not as the Installation has it; the core's normal path is the only one used. */
+/** Today's path: submit, Undo, Lock and Corrections through the core, one Metric under one In-period Aggregation. The values are sealed or not as the Installation has it; the core's normal path is the only one used. */
 export async function todaysPath({ w, owner, ann }: Fixture, rule: SubmissionRule): Promise<FigureAdapter> {
   const m = await w.metric(owner, { submission_rule: rule });
   await w.token(m.id, ann);

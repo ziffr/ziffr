@@ -1,4 +1,4 @@
-// Adding values up (spec 0022, spec 0028 step 2; GLOSSARY: Submission Rule): addUp against the reference, for values as
+// Adding values up (spec 0022, spec 0028 step 2; GLOSSARY: In-period Aggregation): addUp against the reference, for values as
 // people send them, with many decimals, big and small, and with halves at the sixth decimal.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";

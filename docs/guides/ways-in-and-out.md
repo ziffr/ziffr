@@ -19,7 +19,7 @@ You see only what you may use. A Guest has **Apps** and **Going out**, for their
 | I want to show numbers to someone outside the team | [View Links](view-links.md), or a [Release List](../user-guide/20-release-lists.md) for named people |
 | I want another tool to hear what happens in Ziffr | [Webhooks](webhooks.md) |
 
-Every value goes through the same checks, whichever way it came: the Submission Rule, Approval of Unusual Values and Locks. How Ziffr reads a number you type is in [How Ziffr reads a number you send](../user-guide/04-connecting.md#how-ziffr-reads-a-number-you-send).
+Every value goes through the same checks, whichever way it came: the In-period Aggregation, Approval of Unusual Values and Locks. How Ziffr reads a number you type is in [How Ziffr reads a number you send](../user-guide/04-connecting.md#how-ziffr-reads-a-number-you-send).
 
 ## Apps
 

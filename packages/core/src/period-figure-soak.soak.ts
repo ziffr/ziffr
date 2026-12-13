@@ -1,4 +1,4 @@
-// The nightly soak of the Period Figure (spec 0110 "How we prove it", ticket H4; GLOSSARY: Period Figure, Submission Rule):
+// The nightly soak of the Period Figure (spec 0110 "How we prove it", ticket H4; GLOSSARY: Period Figure, In-period Aggregation):
 // the model of test/period-figure-harness.ts against the real database through the core, with far more and longer sequences
 // than a pull request may take. The seed comes from the date (a new one each night) and is printed, so any night can be
 // replayed; the run stops when the sequences are done or the time is used, whichever is first. The first sequence that

@@ -1,4 +1,4 @@
-// Adding values up exactly (GLOSSARY: Submission Rule, Observation, Breakdown; spec 0028 step 2, spec 0022). The
+// Adding values up exactly (GLOSSARY: In-period Aggregation, Observation, Breakdown; spec 0028 step 2, spec 0022). The
 // "add up" rule used to be one statement in the database, `round(value + new, 6)`; with values sealed the database can no
 // longer read them, so the core adds, with the same result: the sum of the two numbers as their shortest texts say
 // them (0.1 + 0.2 is 0.3), rounded to 6 decimals with halves away from zero, as the database's numeric does. Pure.

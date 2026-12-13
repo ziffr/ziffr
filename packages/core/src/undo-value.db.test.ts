@@ -1,4 +1,4 @@
-// Undo against the real database (ticket #1521; GLOSSARY: Undo, Submission Rule, Approval, Lock): what each Submission
+// Undo against the real database (ticket #1521; GLOSSARY: Undo, In-period Aggregation, Approval, Lock): what each Submission
 // Rule restores, and what is refused.
 import { afterEach, describe, expect, it, vi } from "vitest";
 // Imported first: "./access" and "./deliveries" import the engine in a circle, and an engine loaded from inside the
@@ -56,7 +56,7 @@ async function setup(rule: SubmissionRule = "overwrite") {
   return { w, owner, ann, ann_, m, send, undo, values, latest };
 }
 
-describe("Undo under each Submission Rule", () => {
+describe("Undo under each In-period Aggregation", () => {
   it("empties a period again after its only value, and the value can be sent anew", async () => {
     const t = await setup("reject");
     await t.send(10);

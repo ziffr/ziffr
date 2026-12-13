@@ -1,5 +1,5 @@
 // The conversion of every stored value to a Raw Record (spec 0110, ticket 1; GLOSSARY: Raw Record, Period Figure,
-// In-period Aggregation, Submission Rule): the table, the Metric column and `convert_to_raw_records`, against the
+// In-period Aggregation, In-period Aggregation): the table, the Metric column and `convert_to_raw_records`, against the
 // real database. The figures a reader sees (observations, latest_observations, observation_history) must be
 // byte-identical before and after the conversion, a value keeps the sealed text it had, a Workspace sees only its own.
 import { afterAll, describe, expect, it } from "vitest";
@@ -68,7 +68,7 @@ describe("conversion to Raw Records", () => {
     const keep = raw.filter((r) => r.metric_id === metrics.keep_both.id && r.period_start === day(1)).map((r) => r.id);
     expect(keep).toEqual([...keep].sort((a, b) => a - b));
 
-    // The rules became In-period Aggregations (a trigger on Metrics keeps them in step since ticket 2, so nothing is left to map); the Submission Rule stays.
+    // The rules became In-period Aggregations (a trigger on Metrics keeps them in step since ticket 2, so nothing is left to map); the In-period Aggregation stays.
     expect(Number((await db().rpc("map_submission_rules", { p_workspace: w.id })).data)).toBe(0);
     for (const [rule, aggregation] of RULES) {
       const m = (await db().from("metrics").select("submission_rule, in_period_aggregation").eq("id", metrics[rule].id).single()).data;

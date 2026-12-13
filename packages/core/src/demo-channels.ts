@@ -47,7 +47,7 @@ export async function simulateMessage(actor: Actor, input: Omit<SubmissionInput,
 }
 
 /** Records a value sent as someone on Slack or by mail, as the real Connector would after proving who wrote: through intake, with
- * its Submission Rule, Locks and Workflow. The person is recognised by the handle or address, as in the preview. */
+ * its In-period Aggregation, Locks and Workflow. The person is recognised by the handle or address, as in the preview. */
 export async function recordSimulatedMessage(actor: Actor, input: Omit<SubmissionInput, "workspaceId">): Promise<SubmissionResult> {
   demoOnly(actor);
   refuseInDemo(actor, "actions:recordSimulatedMessage");
@@ -139,14 +139,14 @@ async function promptContext(deliveryId: number) {
   return { source: p.source as "slack" | "mail", sender: p.source === "slack" ? person.slack_handle : person.email, promptId: p.id };
 }
 
-/** What the submitter's answer to a Prompt where it reached them would do, through intake and its Submission Rule. */
+/** What the submitter's answer to a Prompt where it reached them would do, through intake and its In-period Aggregation. */
 export async function simulatePromptAnswer(actor: Actor, deliveryId: number, text: string): Promise<SubmissionResult> {
   demoOnly(actor);
   const { source, sender, promptId } = await promptContext(deliveryId);
   return previewValue({ source, sender, text: String(text ?? "").slice(0, 2000), promptId, workspaceId: DEMO_WORKSPACE_ID });
 }
 
-/** Records the submitter's answer to a Prompt as the real Connector does: through intake with its Submission Rule, Locks and
+/** Records the submitter's answer to a Prompt as the real Connector does: through intake with its In-period Aggregation, Locks and
  * Workflow, which closes the Prompt and its other ways (prompt-ways.ts). */
 export async function recordSimulatedPromptAnswer(actor: Actor, deliveryId: number, text: string): Promise<SubmissionResult> {
   demoOnly(actor);

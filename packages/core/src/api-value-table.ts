@@ -1,6 +1,6 @@
-// A table of values from programs (spec 0082, #1731; GLOSSARY: Access Key, Source, Submission Rule, Lock, Approval):
+// A table of values from programs (spec 0082, #1731; GLOSSARY: Access Key, Source, In-period Aggregation, Lock, Approval):
 // periods down, Metrics across, well beyond the 50 values of `submitObservations`. Every filled cell goes through that
-// same operation, so it meets what one value meets: who submits for the Metric, its Sources, Submission Rule, Locks,
+// same operation, so it meets what one value meets: who submits for the Metric, its Sources, In-period Aggregation, Locks,
 // condensed periods and Approvals. Nothing is shortcut: the table only saves the program the 50-value chunks.
 // Outside data: shapes, sizes and periods are checked whole and first, so a table that is refused wrote nothing; after
 // that one cell is refused on its own and never stops or changes the others.

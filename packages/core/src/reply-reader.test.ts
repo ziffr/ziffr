@@ -201,7 +201,7 @@ describe("the offer", () => {
     ["reject", false, 'note "3 deals slipped"'],
     ["overwrite", true, 'note "3 deals slipped" offer correction 3'],
     ["reject", true, 'note "3 deals slipped" offer correction 3'],
-  ] as const)("follows the Submission Rule %s, locked %s", (rule, locked, reading) => {
+  ] as const)("follows the In-period Aggregation %s, locked %s", (rule, locked, reading) => {
     expect(short(read("3 deals slipped", [filled(45, { rule, locked })]))).toBe(reading);
   });
 
