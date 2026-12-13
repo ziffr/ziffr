@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { organisationOfWorkspaceId } from "@ziffr/core/organisations";
+import { blockPerson, unblockPerson } from "@ziffr/core/organisation-block";
 import { appointOrganisationAdmin, stepDownOrganisationAdmin } from "@ziffr/core/organisation-people";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
@@ -26,6 +27,28 @@ export async function stepDownAsOrganisationAdmin() {
     refuseInDemo(actor, "organisation-people:stepDownAsOrganisationAdmin");
     const organisation = await organisationOfWorkspaceId(actor.workspaceId);
     await stepDownOrganisationAdmin({ personId: actor.personId, organisationId: organisation.id });
+    revalidatePath("/organisation/people");
+  });
+}
+
+/** Pauses the person's access to every Workspace of the Organisation, with an optional note the Owners read. */
+export async function blockOrganisationPerson(personId: string, note: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "organisation-people:blockOrganisationPerson");
+    const organisation = await organisationOfWorkspaceId(actor.workspaceId);
+    await blockPerson({ personId: actor.personId, organisationId: organisation.id }, String(personId), String(note ?? ""));
+    revalidatePath("/organisation/people");
+  });
+}
+
+/** Lifts the block; refused with no room in the Allowance. */
+export async function unblockOrganisationPerson(personId: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "organisation-people:unblockOrganisationPerson");
+    const organisation = await organisationOfWorkspaceId(actor.workspaceId);
+    await unblockPerson({ personId: actor.personId, organisationId: organisation.id }, String(personId));
     revalidatePath("/organisation/people");
   });
 }
