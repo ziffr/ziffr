@@ -144,6 +144,21 @@ describe("removing a member never shows their Metrics to the successor, and neve
 });
 
 describe("the check after the hand-over (#2958)", () => {
+  it("keeps a Metric on a dashboard the new owner already sees through a Share of that dashboard, before and after the hand-over", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const d = await createDashboard(w.actor(ben, "member"), "Ben board");
+    const x = await w.metric(sara);
+    await w.share(x.id, ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: x.id });
+    // Ann sees X only because Ben shared the dashboard with her; owning it later adds nothing and takes nothing away.
+    await share(w.actor(ben, "member"), "dashboard", d, ann, "viewer");
+    const done = await removeMember(w.actor(sara), ben, ann);
+    expect(done.metricsLeftOff).toBe(0);
+    const { data: left } = await db().from("widgets").select("metric_ids").eq("dashboard_id", d);
+    expect((left ?? []).flatMap((r) => r.metric_ids as number[])).toContain(x.id);
+  });
+
   it("finds a Metric the new owner cannot see on a dashboard they now own, because their sight leaves the dashboard out", async () => {
     const w = await ws();
     const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");

@@ -185,10 +185,13 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   const here = <T extends object>(rows: T[] = []) => rows.map((r) => ({ ...r, workspace_id: ws }));
   const tokens = [...storedTokens, ...here(planned?.tokens)];
   const shares = [...storedShares, ...here(planned?.shares?.map((s, i) => ({ ...s, id: -(i + 1) })))];
-  // `leaveOut`: objects whose own sight is not counted (a successor's sight without the objects they are about to own, #2958).
-  const dashboards = [...(storedDashboards ?? []), ...here(planned?.dashboards)].filter((d) => !leaveOut?.dashboards?.has(d.id as number));
+  // `leaveOut`: objects the person is about to own (#2958). They stay in the computation, with their Shares, Groups and Tokens intact,
+  // but without an owner: the person's sight from them then comes only from what was given to them, as the hand-over leaves it (it
+  // deletes only the leaver's Shares, never the successor's). Dropping the objects whole would also drop a Share of them to the person.
+  const unowned = <T extends { id?: unknown; owner_id?: unknown }>(rows: T[], ids?: ReadonlySet<number>) => ids?.size ? rows.map((r) => (ids.has(r.id as number) ? { ...r, owner_id: "" } : r)) : rows;
+  const dashboards = unowned([...(storedDashboards ?? []), ...here(planned?.dashboards)], leaveOut?.dashboards);
   // Every dashboard and deck: an owner sees what their own shows (#2949), not only what is shared.
-  const decks = (allDecks ?? []).filter((d) => !leaveOut?.decks?.has(d.id as number));
+  const decks = unowned(allDecks ?? [], leaveOut?.decks);
   const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number), decks.map((d) => d.id as number)];
   const [{ data: storedWidgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("dashboard_id, metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
