@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { currentActor } from "@/lib/viewer";
-import { BlockButton, MakeAdminButton, StepDownButton, UnblockButton } from "./buttons";
+import { BlockButton, MakeAdminButton, RemoveButton, StepDownButton, UnblockButton } from "./buttons";
 
 /** Always read fresh: who works here changes while people are added and removed. */
 export const dynamic = "force-dynamic";
@@ -64,6 +64,7 @@ export default async function OrganisationPeoplePage({ searchParams }: { searchP
                 : !p.isOrganisationAdmin && (
                   <div className="flex flex-col gap-2">
                     {!p.blocked && p.workspaces.some((w) => w.role !== "guest") && <MakeAdminButton personId={p.personId} name={p.name} />}
+                    <RemoveButton personId={p.personId} name={p.name} workspaces={p.workspaces.map((w) => ({ id: w.workspaceId, name: w.workspaceName }))} />
                     {p.blocked ? <UnblockButton personId={p.personId} name={p.name} /> : <BlockButton personId={p.personId} name={p.name} />}
                   </div>
                 )}

@@ -147,25 +147,38 @@ export async function approveOrganisationRequest(actor: Actor, id: number): Prom
   const org = await organisationOfWorkspaceId(actor.workspaceId);
   await assertOrganisationAdminScreens(org.id);
   // The Admin who asked must still be one: a request of someone who stepped down is not run.
-  const { data: row } = await db().from("organisation_request_workspaces").select("state, organisation_requests!inner(organisation_id, requested_by)").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
-  const request = (row as unknown as { organisation_requests: { organisation_id: string; requested_by: string } } | null)?.organisation_requests;
+  const { data: row } = await db().from("organisation_request_workspaces").select("state, organisation_requests!inner(organisation_id, requested_by, kind)").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const request = (row as unknown as { organisation_requests: { organisation_id: string; requested_by: string; kind: string } } | null)?.organisation_requests;
+  if (request?.kind === "removal") throw new Refused("That is a request to remove someone: an Owner answers it with Remove or Not now.");
   if (!row || row.state !== "waiting" || !request || request.organisation_id !== org.id) throw new Refused("That request was already answered, or is not for this Workspace.");
   const { data: stillAdmin } = await db().from("organisation_admins").select("person_id").eq("organisation_id", org.id).eq("person_id", request.requested_by).maybeSingle();
   if (!stillAdmin) throw new Refused("The person who asked is no longer an Organisation Admin, so this request cannot be approved. You can decline it.");
   return approveRow(actor, id);
 }
 
+/** The person a removal request is about. */
+async function subjectOf(requestId: number): Promise<string | null> {
+  const { data } = await db().from("organisation_requests").select("subject_person_id").eq("id", requestId).maybeSingle();
+  return (data?.subject_person_id as string | null) ?? null;
+}
+
 /** An Owner or Admin of the Workspace says no: nothing is sent, and the addresses are dropped. */
 export async function declineOrganisationRequest(actor: Actor, id: number): Promise<void> {
   assertApprover(actor);
   if (!Number.isInteger(id)) throw new Refused("Pick a request.");
+  // A request to remove someone is the Owners' alone ("Not now"); an Admin of the Workspace answers add requests only.
+  const { data: peek } = await db().from("organisation_request_workspaces").select("organisation_requests!inner(kind)").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const removal = (peek as unknown as { organisation_requests: { kind: string } } | null)?.organisation_requests.kind === "removal";
+  if (removal && actor.role !== "owner") throw new Forbidden("Only an Owner of this Workspace answers a request to remove someone.");
   const { data } = await db().from("organisation_request_workspaces")
     .update({ state: "declined", decided_by: actor.personId, decided_at: new Date().toISOString() })
     .eq("id", id).eq("workspace_id", actor.workspaceId).eq("state", "waiting").select("request_id, organisation_requests!inner(organisation_id, requested_by)");
   const row = data?.[0] as unknown as { request_id: number; organisation_requests: { organisation_id: string; requested_by: string } } | undefined;
   if (!row) throw new Refused("That request was already answered, or is not for this Workspace.");
   await db().from("organisation_requests").update({ emails: [] }).eq("id", row.request_id);
-  await writeOrganisationLog({ organisationId: row.organisation_requests.organisation_id, kind: "Add request declined", actorId: actor.personId, subjectPersonId: row.organisation_requests.requested_by, workspaceId: actor.workspaceId });
+  await writeOrganisationLog(removal
+    ? { organisationId: row.organisation_requests.organisation_id, kind: "Removal request answered", actorId: actor.personId, subjectPersonId: await subjectOf(row.request_id), workspaceId: actor.workspaceId, details: { removed: false } }
+    : { organisationId: row.organisation_requests.organisation_id, kind: "Add request declined", actorId: actor.personId, subjectPersonId: row.organisation_requests.requested_by, workspaceId: actor.workspaceId });
 }
 
 /** The requester takes a waiting request back. */
@@ -173,17 +186,17 @@ export async function withdrawOrganisationRequest(actor: { personId: string; org
   const admin = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
   if (!Number.isInteger(id)) throw new Refused("Pick a request.");
-  const { data: mine } = await db().from("organisation_request_workspaces").select("id, request_id, workspace_id, organisation_requests!inner(organisation_id, requested_by)").eq("id", id).eq("state", "waiting").maybeSingle();
-  const request = (mine as unknown as { organisation_requests: { organisation_id: string; requested_by: string } } | null)?.organisation_requests;
+  const { data: mine } = await db().from("organisation_request_workspaces").select("id, request_id, workspace_id, organisation_requests!inner(organisation_id, requested_by, kind, subject_person_id)").eq("id", id).eq("state", "waiting").maybeSingle();
+  const request = (mine as unknown as { organisation_requests: { organisation_id: string; requested_by: string; kind: string; subject_person_id: string | null } } | null)?.organisation_requests;
   if (!mine || !request || request.organisation_id !== admin.organisationId || request.requested_by !== admin.personId) throw new Refused("That request is not waiting, or is not yours.");
   const { data: done } = await db().from("organisation_request_workspaces").update({ state: "withdrawn", decided_at: new Date().toISOString() }).eq("id", id).eq("state", "waiting").select("id");
   if (!done?.length) throw new Refused("That request was answered just now.");
   await db().from("organisation_requests").update({ emails: [] }).eq("id", mine.request_id);
-  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Add request withdrawn", actorId: admin.personId, workspaceId: mine.workspace_id as string });
+  await writeOrganisationLog({ organisationId: admin.organisationId, kind: request.kind === "removal" ? "Removal request withdrawn" : "Add request withdrawn", actorId: admin.personId, subjectPersonId: request.subject_person_id, workspaceId: mine.workspace_id as string });
 }
 
 /** One of the Admin's own requests: Workspace name, role, how many addresses and where it stands. Never an address. */
-export type OwnRequest = { id: number; kind: string; workspaceName: string; role: string | null; addresses: number; state: string; filedAt: string };
+export type OwnRequest = { id: number; kind: string; workspaceName: string; role: string | null; addresses: number; state: string; filedAt: string; subjectName: string | null; removeNow: boolean };
 /** What an Organisation Admin sees of their requests: counts and Workspace names only. */
 export type OwnRequests = { waiting: number; approved: number; declined: number; requests: OwnRequest[] };
 
@@ -192,19 +205,25 @@ export async function listOwnOrganisationRequests(actor: { personId: string; org
   const admin = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
   const { data, error } = await db().from("organisation_request_workspaces")
-    .select("id, state, created_at, workspaces!inner(name), organisation_requests!inner(kind, role, address_count, organisation_id, requested_by)")
+    .select("id, state, created_at, workspaces!inner(name), organisation_requests!inner(kind, role, address_count, organisation_id, requested_by, subject_person_id, remove_now)")
     .eq("organisation_requests.organisation_id", admin.organisationId).eq("organisation_requests.requested_by", admin.personId).order("id", { ascending: false }).limit(100);
   if (error) throw new Error("The requests could not be read.");
   const requests = (data ?? []).map((r) => {
-    const x = r as unknown as { id: number; state: string; created_at: string; workspaces: { name: string }; organisation_requests: { kind: string; role: string | null; address_count: number } };
-    return { id: x.id, kind: x.organisation_requests.kind, workspaceName: x.workspaces.name, role: x.organisation_requests.role, addresses: x.organisation_requests.address_count, state: x.state, filedAt: x.created_at };
+    const x = r as unknown as { id: number; state: string; created_at: string; workspaces: { name: string }; organisation_requests: { kind: string; role: string | null; address_count: number; subject_person_id: string | null; remove_now: boolean } };
+    return { id: x.id, kind: x.organisation_requests.kind, workspaceName: x.workspaces.name, role: x.organisation_requests.role, addresses: x.organisation_requests.address_count, state: x.state, filedAt: x.created_at, subjectName: x.organisation_requests.subject_person_id, removeNow: x.organisation_requests.remove_now };
   });
+  const subjects = [...new Set(requests.map((r) => r.subjectName).filter((x): x is string => !!x))];
+  if (subjects.length) {
+    const { data: people } = await db().from("profiles").select("id, name, erased_at").in("id", subjects);
+    const named = new Map((people ?? []).map((p) => [p.id as string, p.erased_at ? "a former person" : ((p.name as string) || "Someone")]));
+    for (const r of requests) if (r.subjectName) r.subjectName = named.get(r.subjectName) ?? "a former person";
+  }
   const n = (s: string) => requests.filter((r) => r.state === s).length;
   return { waiting: n("waiting"), approved: n("approved"), declined: n("declined"), requests };
 }
 
 /** A waiting request as its Workspace's Owners and Admins see it in the inbox. */
-export type InboxRequest = { id: number; kind: string; role: string | null; emails: string[]; requestedBy: string; filedAt: string };
+export type InboxRequest = { id: number; kind: string; role: string | null; emails: string[]; requestedBy: string; filedAt: string; subjectId: string | null };
 
 /** The inbox of one Workspace: what waits for its Owners and Admins. Empty where the Organisation screens are off. */
 export async function openOrganisationRequests(actor: Actor): Promise<InboxRequest[]> {
@@ -212,13 +231,14 @@ export async function openOrganisationRequests(actor: Actor): Promise<InboxReque
   const org = await organisationOfWorkspaceId(actor.workspaceId);
   if (!(await organisationAdminScreensOn(org.id))) return [];
   const { data, error } = await db().from("organisation_request_workspaces")
-    .select("id, created_at, organisation_requests!inner(kind, role, emails, requested_by, organisation_id)").eq("workspace_id", actor.workspaceId).eq("state", "waiting").order("id").limit(100);
+    .select("id, created_at, organisation_requests!inner(kind, role, emails, requested_by, organisation_id, subject_person_id)").eq("workspace_id", actor.workspaceId).eq("state", "waiting").order("id").limit(100);
   if (error) throw new Error("The requests could not be read.");
-  const rows = (data ?? []).map((r) => r as unknown as { id: number; created_at: string; organisation_requests: { kind: string; role: string | null; emails: string[]; requested_by: string; organisation_id: string } })
-    .filter((r) => r.organisation_requests.organisation_id === org.id);
+  const rows = (data ?? []).map((r) => r as unknown as { id: number; created_at: string; organisation_requests: { kind: string; role: string | null; emails: string[]; requested_by: string; organisation_id: string; subject_person_id: string | null } })
+    // A request to remove someone is for the Owners; an Admin of the Workspace cannot answer it, so does not see it.
+    .filter((r) => r.organisation_requests.organisation_id === org.id && (r.organisation_requests.kind !== "removal" || actor.role === "owner"));
   const names = new Map<string, string>();
   for (const r of rows) if (!names.has(r.organisation_requests.requested_by)) names.set(r.organisation_requests.requested_by, await name(r.organisation_requests.requested_by));
-  return rows.map((r) => ({ id: r.id, kind: r.organisation_requests.kind, role: r.organisation_requests.role, emails: r.organisation_requests.emails, requestedBy: names.get(r.organisation_requests.requested_by) ?? "Someone", filedAt: r.created_at }));
+  return rows.map((r) => ({ id: r.id, kind: r.organisation_requests.kind, role: r.organisation_requests.role, emails: r.organisation_requests.emails, requestedBy: names.get(r.organisation_requests.requested_by) ?? "Someone", filedAt: r.created_at, subjectId: r.organisation_requests.subject_person_id }));
 }
 
 /** The daily job: an Owner or Admin who has not answered after 14 days is reminded once. Claims the rows first, so two runs never
