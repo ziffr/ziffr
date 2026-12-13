@@ -24,6 +24,8 @@ const IN_WORKSPACE = core([
   "reply-routing", "access-keys", "calendar-links", "spreadsheet-links", "mail-capture", "telegram-inbound",
   "personal-webhook-state", "capture-chat", "approval-takers", "teams-people", "personal-data", "chat-current-workspace", "assistant-connections",
   "send-snapshot", "lock-summary", "auto-snapshots", "heads-up-delivery",
+  // The Owner who switched on adding without asking: the request waits and the switch reads off when that Owner is blocked or the check errors.
+  "organisation-auto-approval",
 ]);
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
