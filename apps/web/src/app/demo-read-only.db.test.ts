@@ -349,6 +349,7 @@ const CASES: Record<string, Case> = {
   "key-actions:createKey": { blocked: () => [{ name: "Visitor key", scopes: ["metrics:read"], expiresOn: day(30) }] },
   "key-actions:revokeKey": { nothing: "the demo has no Access Keys", blocked: () => [1] },
   "oauth/authorize/actions:answerConsent": { outside: "connects an assistant to one's own Workspace; refused during a demo visit" },
+  "metric-about-actions:metricAboutAction": { reads: () => [1] },
   "observation-actions:observationDetailsAction": { reads: () => ["revenue", "2026-03-01"] },
   "paste-actions:previewPaste": { reads: () => [{ text: "Revenue\t42" }] },
   "paste-actions:pasteReasonsFor": { reads: () => ["rev"] },

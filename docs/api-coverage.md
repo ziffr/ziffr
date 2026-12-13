@@ -621,6 +621,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `teamView` (page-data.ts): what a page reads
 - `actionThread` (page-data.ts): what a page reads
 - `periodRecord` (period-record.ts): the period page
+- `metricAbout` (metric-about.ts): the words behind the ⓘ beside a Metric being picked in the app; a program reads the same from the Metric itself and its Submitters
+- `submittersSeen` (metric-setup.ts): a part of the app's Metric screens, for a caller that has already checked the person sees the Metric
 - `observationDetails` (observation-details.ts): the popup on a chart's point in the app; a program reads the same through the API's period status and values
 - `calendarEntries` (schedule.ts): the schedule page
 - `formLinkExtras` (form-link-extras.ts): what the form link's page adds for its own signed-in person; a program reads the same through its Schedule and the Metric's values
