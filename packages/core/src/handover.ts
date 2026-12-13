@@ -70,9 +70,10 @@ async function dropFromWorkflowSteps(ws: string, personId: string): Promise<void
 /** Takes the Metrics the successor could not see off the leaver's dashboards and decks, before the hand-over (#2949), so the removal
  * reveals nothing and never waits on anyone. The leaver's own Metrics go to the successor and count as seen. A widget keeps its other
  * Metrics when its list allows, else goes whole; a deck loses what `deckWithout` takes. Any failed write stops the removal before it began. */
-async function takeOffUnseen(ws: string, successorId: string, owned: Awaited<ReturnType<typeof ownedBy>>, by: string, toName: string): Promise<{ total: number; objects: { type: "dashboard" | "deck"; id: number; n: number }[] }> {
+async function takeOffUnseen(ws: string, successorId: string, owned: Awaited<ReturnType<typeof ownedBy>>, by: string, toName: string, afterHandover = false): Promise<{ total: number; objects: { type: "dashboard" | "deck"; id: number; n: number }[] }> {
   const targets = [...owned.dashboard.map((id) => ({ type: "dashboard" as const, id })), ...owned.deck.map((id) => ({ type: "deck" as const, id }))];
-  const unseen = await unseenOnObjects(ws, successorId, targets, new Set(owned.metric));
+  // After the hand-over the successor owns the targets and would see all on them: their sight then leaves the targets out.
+  const unseen = await unseenOnObjects(ws, successorId, targets, new Set(owned.metric), afterHandover);
   const objects: { type: "dashboard" | "deck"; id: number; n: number }[] = [];
   const fail = () => new Error("The handover did not work; nothing was changed.");
   for (const t of targets) {
@@ -105,7 +106,7 @@ async function takeOffUnseen(ws: string, successorId: string, owned: Awaited<Ret
 
 /** Removes a member and hands everything they own to a successor, in one step. Owners and Admins may; only Owners
  * remove Owners; the successor must be another member who can own things; the last Owner stays. */
-export async function removeMember(actor: Actor, personId: string, successorId: string): Promise<{ metricsLeftOff: number }> {
+export async function removeMember(actor: Actor, personId: string, successorId: string): Promise<{ metricsLeftOff: number; recheckFailed: boolean }> {
   assertCan(actor, "manage-members");
   if (personId === actor.personId) throw new Forbidden("Ask another Owner or Admin to remove you.");
   const ws = actor.workspaceId;
@@ -140,11 +141,21 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   for (const a of waiting ?? []) await queueWebhookEvent(ws, "action.updated", { type: "system" }, { actionId: a.id as number, metricId: a.metric_id as number | null, period: a.period_start as string });
   // A Metric put on one of those dashboards or decks between the first check and the hand-over would reach the successor now:
   // checked again on the same objects, and what remains is taken off. The member is already removed, so a failure is logged, not thrown.
-  try {
-    const more = await takeOffUnseen(ws, successorId, owned, actor.personId, to);
-    leftOff.total += more.total;
-    leftOff.objects.push(...more.objects);
-  } catch (e) { console.error("Handover: a Metric the successor cannot see may remain on a dashboard or deck:", e instanceof Error ? e.message : e); }
+  // Retried, since the member is gone and a failed check is the only way left to say so; when it still fails, the Audit Log gets a count.
+  let recheckFailed = false;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const more = await takeOffUnseen(ws, successorId, owned, actor.personId, to, true);
+      leftOff.total += more.total;
+      leftOff.objects.push(...more.objects);
+      recheckFailed = false;
+      break;
+    } catch (e) {
+      recheckFailed = true;
+      console.error(`Handover: the check after the hand-over failed (try ${attempt} of 3):`, e instanceof Error ? e.message : e);
+    }
+  }
+  if (recheckFailed) await audit(actor, { kind: "member.metrics_left_off", object: { type: "person", id: personId, name: from }, details: { successor_id: successorId, successor_name: to, metrics_left_off: 0, check_after_failed: `${owned.dashboard.length + owned.deck.length} objects` } });
   if (open?.length) {
     const names = new Map((await getMetrics(ws)).map((m) => [m.id, m.name]));
     for (const { id } of open) await audit(actor, { kind: "metric.total_closed", object: { type: "metric", id: id as number, name: names.get(id as number) ?? "" }, details: { reason: "handed over" } });
@@ -164,5 +175,5 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   await audit(actor, { kind: "member.removed", object: { type: "person", id: personId, name: from }, details: {
     role: leaving.role as string, successor_id: successorId, successor_name: to, handed_over: Object.values(owned).reduce((n, ids) => n + ids.length, 0), metrics_left_off: leftOff.total,
   } });
-  return { metricsLeftOff: leftOff.total };
+  return { metricsLeftOff: leftOff.total, recheckFailed };
 }

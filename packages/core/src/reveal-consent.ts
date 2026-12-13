@@ -71,9 +71,9 @@ export async function revealAsk(actor: Pick<Actor, "workspaceId" | "personId" | 
 }
 
 /** The Metrics of this Workspace that are on these dashboards or decks and `person` cannot see (`alsoSees`: Metrics they are about to get, so
- * they count as seen), by `type:id`. An owner sees every Metric on their dashboard or deck, so handing it to `person` would show them these
+ * they count as seen; `excludeTargets`: their sight leaves the targets themselves out, for a check after they own them), by `type:id`. An owner sees every Metric on their dashboard or deck, so handing it to `person` would show them these
  * (#2949). Ids stay inside the core: callers say counts, never names. */
-export async function unseenOnObjects(ws: string, person: string, objects: readonly RevealTarget[], alsoSees: ReadonlySet<number> = new Set()): Promise<Map<string, Set<number>>> {
+export async function unseenOnObjects(ws: string, person: string, objects: readonly RevealTarget[], alsoSees: ReadonlySet<number> = new Set(), excludeTargets = false): Promise<Map<string, Set<number>>> {
   const out = new Map<string, Set<number>>();
   if (!objects.length) return out;
   const dashIds = objects.filter((o) => o.type === "dashboard").map((o) => o.id);
@@ -90,7 +90,9 @@ export async function unseenOnObjects(ws: string, person: string, objects: reado
   for (const w of (widgets.data ?? []) as { dashboard_id: number; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }[]) add(`dashboard:${w.dashboard_id}`, widgetMetricIds(w.metric_ids, w.settings));
   for (const d of (decks.data ?? []) as { id: number; document: unknown; made: unknown }[]) add(`deck:${d.id}`, deckMetricIds(d.document, d.made));
   const own = new Set(metrics.map((m) => m.id));
-  const sees = (await visibilityOfMany(ws, metrics))(person).metrics;
+  // `excludeTargets`: after a hand-over the person owns the targets and would see everything on them; their sight then comes from the rest.
+  const leaveOut = excludeTargets ? { dashboards: new Set(dashIds), decks: new Set(deckIds) } : undefined;
+  const sees = (await visibilityOfMany(ws, metrics, undefined, leaveOut))(person).metrics;
   for (const o of objects) {
     const n = new Set([...(on.get(`${o.type}:${o.id}`) ?? [])].filter((id) => own.has(id) && !sees.has(id) && !alsoSees.has(id)));
     if (n.size) out.set(`${o.type}:${o.id}`, n);
