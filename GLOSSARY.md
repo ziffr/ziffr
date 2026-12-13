@@ -1054,6 +1054,7 @@ _Avoid_: Trial digest, admin report
 
 **Share**:
 Giving another user or a Group access to a metric or a dashboard. Sharing a dashboard also gives view access to every metric on it.
+Sharing never comes from a Workspace Role; Everyone in the workspace is a Group like any other.
 _Avoid_: Invite, publish
 
 **View Link**:
