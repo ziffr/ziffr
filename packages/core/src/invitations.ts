@@ -2,6 +2,7 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { LAST_OWNER_MESSAGE } from "./last-owner-message";
 import { GuestAllowanceReached } from "./guest-allowance";
 import { assertRoomToInvite, assertPeopleRoomInWorkspace, PeopleAllowanceReached, withPeopleRoom } from "./people-allowance";
 
@@ -410,7 +411,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   if (current.role === "owner" && actor.role !== "owner") throw new Forbidden("Only Owners change an Owner's role.");
   if (current.role === "owner" && role !== "owner") {
     const { count } = await db().from("memberships").select("user_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("role", "owner");
-    if ((count ?? 0) <= 1) throw new Error("A workspace keeps at least one Owner. Make someone else Owner first.");
+    if ((count ?? 0) <= 1) throw new Error(LAST_OWNER_MESSAGE);
   }
   // A Guest owns nothing: a Metric must not stay with someone who can no longer own it, so it is handed over first.
   if (role === "guest" && current.role !== "guest") {
@@ -432,7 +433,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   const roleEvent = { kind: "member.role_changed" as const, object: { type: "person" as const, id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } };
   const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
   // The database refuses to leave a workspace without an Owner, also when two changes race.
-  const refused = (message: string) => new Error(/at least one Owner/.test(message) ? "A workspace keeps at least one Owner. Make someone else Owner first." : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
+  const refused = (message: string) => new Error(/at least one Owner/.test(message) ? LAST_OWNER_MESSAGE : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
   // Leaving Guest: no key from before comes back to life. Ended before the change, so none works in between.
   if (promoted) await revokeKeysForGuestChange(actor, personId);
   if (involvesGuest) {

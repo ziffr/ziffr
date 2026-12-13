@@ -36,10 +36,11 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/trial-summary.ts": "a mail to a Trial's person about the trial, which has no Organisation of its own",
   "packages/core/src/email-opt-out.ts": "an opt-out must always work for the address, whatever the Organisation says",
   "packages/core/src/tips.ts": "a tip goes to the account, not to a Workspace",
+  "packages/core/src/organisations.ts": "the operator path of organisationActor: an Installation Admin with a blocked account is refused; no Workspace is in hand",
   "packages/core/src/showcase-keys.ts": "Showcase keys belong to the Showcase, not to an Organisation",
 };
 
-/** Modules that build an Actor (written `: Actor = {`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
+/** Modules that build an Actor (written `: Actor = {`, `(): Actor => ({`, `{ ... } as unknown as Actor`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
  * builds one is either in IN_WORKSPACE (it asks `personBlockedIn`) or here. */
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/demo-snapshots.ts": "the demo's own people; the demo is never in an Organisation",
@@ -51,6 +52,13 @@ const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/slack-command.ts": "no Workspace is acted in (workspaceId empty); the Workspace list comes from chatWorkspacesOf, which asks the block",
   "packages/core/src/internal/approval-note.ts": "words the note of a message that is already being sent; the Outbox hold on a blocked recipient comes before it",
   "packages/core/src/webhook-inbound.ts": "a Personal Webhook answering as its person: personalWebhookMayHear (personal-webhook-state) asks the block before anything is read or answered",
+  "packages/core/src/actor.ts": "creatorOf copies the fields of an Actor that is already checked (a key's): it names no new person",
+  "packages/core/src/demo-role-packs.ts": "the demo's own people; the demo is never in an Organisation",
+  "packages/core/src/organisation-import.ts": "the importer is the Owner of Workspaces they have just made themself in this import",
+  "packages/core/src/organisation-removal.ts": "a synthetic Owner for one removeMember call, made by an Organisation Admin, who is never blocked (blockPerson refuses an Admin)",
+  "packages/core/src/offered-beyond.ts": "serves an Offer's numbers to outsiders (View Links, Deck shares) by the Offer's own rules; whether a blocked maker's links keep serving is an open point (issue 2944 follow-up)",
+  "packages/core/src/test/db-fixtures.ts": "test fixture, never part of the running app",
+  "packages/core/src/test/offered-fixtures.ts": "test fixture, never part of the running app",
   "packages/core/src/usage-digest.ts": "builds a notice for the owner, sent through deliverNotice, which holds a blocked recipient's message in the Outbox",
 };
 
@@ -62,7 +70,7 @@ describe("Organisation Block callers", () => {
     expect(hits(/\bpersonBlocked\(/)).toEqual(Object.keys(ACCOUNT_ONLY).sort());
   });
   it("every core file that builds an Actor for a person in a Workspace asks personBlockedIn or is justified", () => {
-    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && /(?::\s*Actor\s*=\s*\{|\}\s*as\s+Actor\b(?!\[)|\}\s*satisfies\s+Actor\b|<Actor>\s*\{)/.test(s)).map(([f]) => f).sort();
+    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && /(?::\s*Actor\s*=\s*\{|\)\s*:\s*Actor\s*=>\s*\(?\s*\{|\}\s*as\s+unknown\s+as\s+Actor\b|\}\s*as\s+Actor\b(?!\[)|\}\s*satisfies\s+Actor\b|<Actor>\s*\{)/.test(s)).map(([f]) => f).sort();
     const unlisted = building.filter((f) => !IN_WORKSPACE.includes(f) && !(f in ACTS_WITHOUT_ASKING));
     expect(unlisted).toEqual([]);
     // A justification is dropped once the file asks the block itself, and every one names a file that still builds an Actor.
