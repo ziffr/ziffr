@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createHash, randomUUID } from "node:crypto";
@@ -184,11 +185,16 @@ function wordsOf(e: unknown): string | null {
  * may not make a Workspace, or with an import under way already, and otherwise a job row in the state "uploading". It
  * counts against the person only, so a slow upload blocks nobody else; the Installation's limit is held when the
  * import begins. Words for the person. The upload route calls this first, then `beginImport` or `dropUpload`. */
-export async function claimUpload(personId: string): Promise<string> {
+export async function claimUpload(personId: string, operator?: InstallationActor): Promise<string> {
+  // The operator branch checks the fresh Installation Admin itself, so no caller can reach it without that check.
+  if (operator) await assertFreshInstallationAdmin(operator);
+  const forOperator = !!operator;
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();
-  if (!importOffered()) throw new Error("A new Workspace on hosted Ziffr is a trial: import a Workspace Export on an Installation of your own.");
-  await assertMayOwnDefault(personId);
+  // Only operator-import.ts passes `forOperator`, after it has checked who asks and that the person's Organisation has a paid Plan (spec 0111 ticket 8).
+  if (!forOperator && !importOffered()) throw new Error("A new Workspace on hosted Ziffr is a trial: import a Workspace Export on an Installation of your own.");
+  // The operator import counts the Plan itself (operator-plan.ts), on the customer's paid Organisation.
+  if (!forOperator) await assertMayOwnDefault(personId);
   await endStaleImports();
   // On a hosted Installation a person at their allowance is refused before the file is sent; createPlace checks again.
   if (await installationIsHosted()) {
@@ -228,16 +234,18 @@ export type ImportOptions = {
   hold?: boolean;
   /** Tests only (never from a browser): how often the checkpoint is saved, in milliseconds. */
   checkpointEveryMs?: number;
+  /** For the operator import only (never from a browser): the Metrics one Workspace may hold on the customer's paid Plan (null: no limit), in place of the Installation's default Workspace Limit. */
+  metricLimit?: number | null;
 };
 
 /** The dry run (spec 0111 ticket 4): reads the file at `path` for a claimed place, checks everything the import checks
  * and writes nothing, then answers with the report to show. The job row is removed and the file deleted however it ends. */
-export async function previewWorkspaceImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<ImportReport> {
+export async function previewWorkspaceImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits; metricLimit?: number | null } = {}): Promise<ImportReport> {
   await assertNotMadeUp({ personId }, "do that in a Showcase");
   const { data: began } = await db().rpc("begin_workspace_import", { p_job: job, p_person: personId, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
   try {
     if (began !== "ok") throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
-    return (await checkPass(path, options.limits ?? importLimits(), progressWriter(job))).report;
+    return (await checkPass(path, options.limits ?? importLimits(), progressWriter(job), options.metricLimit)).report;
   } catch (e) {
     const words = wordsOf(e);
     if (!words && !(e instanceof Error && e.message)) console.error("A dry run stopped on something unexpected:", (e as Error)?.name);
@@ -259,7 +267,7 @@ export async function beginImport(personId: string, job: string, path: string, o
     await dropUpload(personId, job, path);
     throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
   }
-  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs }) };
+  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit }) };
 }
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
@@ -507,7 +515,7 @@ function progressWriter(id: string, run?: string) {
 }
 
 /** The whole job: check, create, write, finish, or undo and say why. Never throws: the job row says how it ended. */
-async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
+async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number; metricLimit?: number | null } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
   const run = resume?.run ?? randomUUID();
   const job = progressWriter(id, run);
   // A heartbeat, so a long step that writes no record is not taken for a dead job.
@@ -526,7 +534,7 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
     }
     // The whole file's digest, kept so the same file can be recognised when a stopped import is resumed (spec 0111 ticket 7).
     const digest = resume?.digest ?? (await fileDigest(path));
-    const checked = await checkPass(path, limits, job);
+    const checked = await checkPass(path, limits, job, into.metricLimit);
     // A file of version 4 brings in more than numbers: the person has seen this very report and said yes before anything is written.
     if (checked.report.mustConfirm && confirmation !== checked.report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");
     await job.write({ status: "importing", step: resume ? "Continuing where it stopped" : "Creating the Workspace", records_done: 0, records_total: checked.records, workspace_name: checked.header.workspace.name, file_digest: digest });
@@ -595,7 +603,7 @@ const records = (path: string, limits: WorkspaceExportReaderLimits) => readVerif
 /** The first pass: every line is checked by the reader (stopping at the first problem), then what only this
  * Installation knows: the time zone by its database too, and the counts against its limits. Returns the header, the
  * number of lines and the labels of the Metrics the file makes Totals: their `total` records come after them. */
-async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job: ReturnType<typeof progressWriter>): Promise<{ header: HeaderRecord; records: number; totals: Set<string>; report: ImportReport }> {
+async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job: ReturnType<typeof progressWriter>, metricLimit?: number | null): Promise<{ header: HeaderRecord; records: number; totals: Set<string>; report: ImportReport }> {
   let header: HeaderRecord | null = null;
   let lines = 0;
   const counts = { persons: 0, metrics: 0, themes: 0 };
@@ -618,7 +626,7 @@ async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job:
     const { data } = await db().rpc("timezone_known", { p_name: zone });
     if (!knownTimeZone(zone) || data !== true) throw new ImportProblem(`The time zone “${zone}” is not one this Installation knows.`, 1);
   }
-  const limit = defaultLimitFrom(await settingsInEffect()).metrics;
+  const limit = metricLimit !== undefined ? metricLimit : defaultLimitFrom(await settingsInEffect()).metrics;
   if (limit !== null && counts.metrics > limit) throw new ImportProblem(`The file holds ${counts.metrics.toLocaleString("en")} Metrics, and this Installation's Workspace Limit is ${limit.toLocaleString("en")}. Raise the limit or export fewer Metrics.`);
   if (counts.themes > MAX_WORKSPACE_THEMES - 1) throw new ImportProblem(`The file holds ${counts.themes} Themes; a Workspace keeps at most ${MAX_WORKSPACE_THEMES - 1} besides its starting Theme.`);
   const most = await sendingLimit("contactsPerWorkspace");

@@ -73,6 +73,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/view-links.ts": [5, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/webhook-send.ts": [3, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/workspace-export.ts": [1, "A date in a file name."],
+  "packages/core/src/operator-import.ts": [1, "The calendar date the import is named in the customer's mail: the operator's day, not a Workspace's."],
   "packages/core/src/organisation-export.ts": [1, "The moment the sign-in is judged at, and a date in a file name."],
   "packages/core/src/workspace-view-links.ts": [1, "Which View Links still work: an expiry, counted in UTC as in view-links.ts."],
 };
