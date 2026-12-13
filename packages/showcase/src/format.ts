@@ -102,7 +102,7 @@ export const DashboardSchema = z.strictObject({
   name: name.describe("The Dashboard's name; Shares refer to it."),
   template: oneOf(DASHBOARD_TEMPLATES).optional().describe("A Dashboard Template name. Either this or `widgets`."),
   widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional().describe("The widgets of a declared Dashboard, each showing one Metric."),
-  owner: slug.optional().describe("The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so)."),
+  owner: slug.optional().describe("The id of the person who owns it. Without one, the Workspace's Owner does. An owner who is a member or guest must see the Metrics on it."),
 });
 
 /** A Deck: from a Pack's Deck Template, or declared widgets. */

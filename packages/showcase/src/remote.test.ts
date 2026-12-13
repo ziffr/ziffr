@@ -198,6 +198,15 @@ describe("the other commands", () => {
     expect((await go("extend", "demo", "99")).code).toBe(2);
   });
 
+  it("names the Workspace of a sign-in link when asked, and takes --workspace for link only", async () => {
+    linkAnswer = `${base}/showcase/enter?t=abc`;
+    expect((await go("link", "demo", "anna", "--workspace", "tiny")).code).toBe(0);
+    const sent = seen.find((s) => s.url.endsWith("/links"))!;
+    expect(JSON.parse(String(sent.body))).toEqual({ person: "anna", workspace: "tiny" });
+    expect((await go("verify", "demo", "--workspace", "tiny")).code).toBe(2);
+    expect((await go("link", "demo", "anna", "--workspace", "Not A Slug")).code).toBe(2);
+  });
+
   it("says plainly when the server has no sign-in links yet", async () => {
     const r = await go("link", "demo", "anna");
     expect(r).toEqual({ out: ["This server cannot make sign-in links yet."], code: 1 });

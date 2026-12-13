@@ -66,7 +66,7 @@ const USAGE_REMOTE = [
   "  showcase reset <name>                 take it down and build it again from the stored file",
   "  showcase teardown <name>              take it down and delete it with its stored file",
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
-  "  showcase link <name> <person>         a one-time sign-in link for one made-up person",
+  "  showcase link <name> <person>         a one-time sign-in link for one made-up person; --workspace <slug> when the person is in several",
   "  showcase login                        a one-time link that opens the Partner screen in your browser (works once, for ten minutes)",
   "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
   "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
@@ -339,6 +339,9 @@ export function safeLink(raw: string, base: string): string | undefined {
   } catch { return undefined; }
 }
 
+/** How many sign-in links `run` asks for at most: what the server keeps waiting for one Showcase. */
+const MAX_RUN_LINKS = 20;
+
 /** A one-time sign-in link for one made-up person, or undefined when the server sends none that is safe to print. */
 async function makeLink(ctx: Ctx, path: string, person: string, workspace?: string): Promise<string | undefined> {
   const a = await call(ctx, "POST", `${path}/links`, { bytes: JSON.stringify({ person, ...(workspace ? { workspace } : {}) }), type: "application/json" });
@@ -480,6 +483,7 @@ async function wrapperCommand(rest: string[], given: Given, deps: RemoteDeps): P
     const links: { text: string; url: string }[] = [];
     let word: string | undefined;
     let note: string | undefined;
+    let more = "";
     let ends = "";
     try {
       const there = await must(ctx, "GET", path);
@@ -494,12 +498,20 @@ async function wrapperCommand(rest: string[], given: Given, deps: RemoteDeps): P
         if (!WORD.test(w)) throw new Failed("The server did not send a usable Access Word. Make one in the Partner screen.");
         word = w;
       }
-      // The first made-up person of each Workspace, at most five links; each works once, for a few minutes.
-      const firsts = [...new Map(people.map((p) => [p.workspace, p])).values()].slice(0, 5);
-      for (const p of firsts) {
-        const url = await makeLink(ctx, path, p.person, p.workspace);
+      // One link per person per Workspace; each works once, for a few minutes. The server keeps at most 20 waiting per Showcase.
+      let made = 0;
+      for (const p of people.slice(0, MAX_RUN_LINKS)) {
+        let url: string | undefined;
+        try { url = await makeLink(ctx, path, p.person, p.workspace); } catch (e) {
+          // With some links made the run still ends well (and prints the word); the rest can be asked for one by one.
+          if (!(e instanceof Failed) || !links.length) throw e;
+          more = `No more links were made: ${e.message}`;
+          break;
+        }
+        made++;
         if (url) links.push({ text: `  ${plain(p.name)} (${plain(p.role)}, ${plain(p.workspace)}): ${url}`, url });
       }
+      if (made < people.length) more = [more, `${people.length - made} more: showcase link ${name} <person> --workspace <slug>`].filter(Boolean).join(" ");
     } catch (e) {
       if (!(e instanceof Failed)) throw e;
       // A word made before the failure is lost on purpose: say so rather than print it late.
@@ -510,6 +522,7 @@ async function wrapperCommand(rest: string[], given: Given, deps: RemoteDeps): P
     if (word) out.push(`Access Word for ${plain(who.name)}, shown only now. Write it down; it cannot be shown again:`, `  ${word}`);
     if (note) out.push(note);
     if (links.length) out.push("One-time sign-in links (each works once, for a few minutes):", ...links.map((l) => l.text));
+    if (more) out.push(more);
     return { out, code: 0 };
   } catch (e) {
     return clientFailure(e);
@@ -729,6 +742,7 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
     const server = takeFlag(rest, "--server");
     const sourceFlags = takeSourceFlags(rest);
     const ask = takeAsk(rest);
+    const workspace = takeFlag(rest, "--workspace");
     // A CI job with no key of its own uses the job's identity token (decision 26): the key lasts 15 minutes and is never stored.
     const noKey = !keyFile && !deps.env.ZIFFR_SHOWCASE_KEY && !deps.env.ZIFFR_SHOWCASE_KEY_FILE;
     const oidc = args.includes("--oidc") || (rest[0] === "apply-from-git" && noKey && !!deps.env.ACTIONS_ID_TOKEN_REQUEST_URL);
@@ -744,6 +758,8 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
       if (!made.ok) return { out: [made.message], code: 2 };
       ask.source = made.source;
     }
+    if (workspace !== undefined && rest[0] !== "link") return { out: ["--workspace belongs to showcase link."], code: 2 };
+    if (workspace !== undefined && !/^[a-z][a-z0-9-]{0,39}$/.test(workspace)) return { out: ["A Workspace is named by its slug, as in the Showcase File."], code: 2 };
     if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
@@ -800,7 +816,7 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
       }
       case "link": {
         if (!/^[a-z][a-z0-9-]{0,39}$/.test(extra!)) return { out: ["A made-up person is named in lower-case letters, digits and hyphens, as in the Showcase File."], code: 2 };
-        const link = await makeLink(ctx, path, extra!);
+        const link = await makeLink(ctx, path, extra!, workspace);
         if (!link) throw new Failed("The server did not send a link.");
         return { out: json ? [JSON.stringify({ link })] : ["One-time sign-in link (it works once, for a few minutes):", link], code: 0 };
       }

@@ -7,6 +7,7 @@
 // SECURITY: who may is checked on every call (assertInstallationAdmin). Deleting is the one database step
 // delete_showcase_workspace / delete_showcase_organisation, each keyed on the Showcase's id: a Workspace or an Organisation
 // without that mark cannot be reached by it, whatever its name, and the demo and Practice Workspaces never carry one.
+import { handOverContent } from "./content-handover";
 import { offeredKey } from "./offered-overlay";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
@@ -47,7 +48,7 @@ import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again (the doctor prints it). */
-export const RUNNER_VERSION = 7;
+export const RUNNER_VERSION = 8;
 
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged";
@@ -277,6 +278,16 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
       if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” it shows. Let ${d.owner} own or be shown it.`);
     }
   }
+  // The same for a dashboard: its owner must see the own Metrics on it (an offered one is shown by its Offer).
+  for (const d of c.dashboards) {
+    const to = d.owner ? profileOf.get(d.owner) : undefined;
+    if (to === undefined) continue;
+    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    for (const m of d.widgets.flatMap((w) => w.metrics).filter((x) => !x.includes("/"))) {
+      const mid = written.metrics.get(m);
+      if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” on it. Let ${d.owner} own or be shown it.`);
+    }
+  }
   const ownerLabelOf = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
   const roleOfLabel = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
   // Notes on values go through the note store, which seals them like any note; the values are in by now.
@@ -291,6 +302,16 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   }
   at.step = "making Workflows, Stand-ins, Alerts and history";
   await makeWorking(owner, c, written, profileOf, roleOfLabel, ownerLabelOf);
+  // Dashboards go to their owners by the core's own hand-over, after the Shares (which only an owner makes) are in. The Runner stays
+  // on as Editor, so a later run can still place offered widgets on it. Only a made-up person of the file is ever named.
+  at.step = "handing the dashboards to their owners";
+  for (const [i, d] of c.dashboards.entries()) {
+    const to = d.owner ? profileOf.get(d.owner) : undefined;
+    const id = written.dashboards.get(`dashboard-${i}`);
+    if (to === undefined || id === undefined) continue;
+    const handed = await handOverContent(owner, { items: [{ kind: "dashboard", id }], toPersonId: to }, { notify: false });
+    if (handed.done !== 1) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” could not be handed to its owner.`);
+  }
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
   at.step = "making the Theme";
   const themeId = await addStandardTheme(owner, "ziffr-light");
@@ -550,7 +571,6 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
         }
       }
     }
-    for (const d of w.dashboards ?? []) if (d.owner) report.todo.push(`${c.slug}: the dashboard “${d.name}” belongs to the Workspace's Owner; the owner “${d.owner}” is not built yet (the core has no hand-over for a dashboard).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }
   // Metrics calculated from offered numbers next: they read Offers that allow it, so every Offer and its switch exist by now.

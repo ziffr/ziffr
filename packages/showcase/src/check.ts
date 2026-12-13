@@ -653,18 +653,22 @@ function offeredProblems(name: string, view: string, env: { here: string; slugSe
   return out;
 }
 
-/** A deck's owner must already see every Metric the deck shows, or handing the deck over would show them a number they could not
- * see. An Owner or Admin sees everything; a Member sees what they own, are asked for, or were shared (to them or a Group of theirs).
- * A deck built from a Deck Template is judged at build time, when its Metrics are known. */
-function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+/** A deck's or a dashboard's owner must already see every Metric it shows, or handing it over would show them a number they
+ * could not see. An Owner or Admin sees everything; a Member sees what they own, are asked for, or were shared (to them or a
+ * Group of theirs). One built from a Deck or Dashboard Template is judged at build time, when its Metrics are known. */
+function ownersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
   file.workspaces.forEach((w, k) => {
     const role = new Map((w.people ?? []).map((p) => [p.id, p.role]));
     const shares = resolveShares(w);
     const groups = new Map((w.groups ?? []).map((g) => [g.name, new Set(g.members)]));
-    (w.decks ?? []).forEach((d, i) => {
-      if (d.owner === undefined || role.get(d.owner) === "owner" || role.get(d.owner) === "admin") return;
-      if (d.template !== undefined && d.widgets === undefined) return;
-      const shown = d.widgets ? d.widgets.flatMap((x) => widgetMetricNames(x).filter((n) => !isOfferedRef(n))) : w.metrics.slice(0, 8).map((m) => m.id);
+    const owned = [
+      ...(w.decks ?? []).map((d, i) => ({ d, what: "deck" as const, list: "decks", i })),
+      ...(w.dashboards ?? []).map((d, i) => ({ d, what: "dashboard" as const, list: "dashboards", i })),
+    ];
+    for (const { d, what, list, i } of owned) {
+      if (d.owner === undefined || role.get(d.owner) === "owner" || role.get(d.owner) === "admin") continue;
+      if (d.template !== undefined && d.widgets === undefined) continue;
+      const shown = d.widgets ? d.widgets.flatMap((x) => widgetMetricNames(x).filter((n) => !isOfferedRef(n))) : w.metrics.slice(0, what === "deck" ? 8 : 6).map((m) => m.id);
       for (const id of new Set(shown)) {
         const m = w.metrics.find((x) => x.id === id);
         if (!m) continue;
@@ -673,10 +677,10 @@ function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], ou
         if (sees) continue;
         const o = origins[k];
         const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
-        out.push({ path: `${at}.decks[${i}].owner`, message: `${s80(d.owner)} owns the deck “${s80(d.name)}” but does not see the Metric “${s80(id)}” it shows.`, fix: `Give the Metric to ${s80(d.owner)}, make them a submitter, share it with them, or name another owner for the deck.` });
+        out.push({ path: `${at}.${list}[${i}].owner`, message: `${s80(d.owner)} owns the ${what} “${s80(d.name)}” but does not see the Metric “${s80(id)}” it shows.`, fix: `Give the Metric to ${s80(d.owner)}, make them a submitter, share it with them, or name another owner for the ${what}.` });
         break;
       }
-    });
+    }
   });
 }
 
@@ -830,7 +834,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
   if (parsed.success) proposalMistakes(parsed.data, expansion.origins, mistakes);
-  if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) ownersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
   if (parsed.success) buildRefusals(parsed.data, expansion.origins, mistakes);
   const warnings: Mistake[] = [];
   if (parsed.success) { briefCoverage(parsed.data, mistakes, warnings); if (parsed.data.brief) arrivalWarnings(parsed.data, expansion.origins, warnings); }
