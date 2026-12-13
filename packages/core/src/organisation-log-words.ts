@@ -1,0 +1,26 @@
+// The Organisation Log in plain words (GLOSSARY: Organisation Log; spec 0114). Pure: one function words each kind in everyday English,
+// so the screen and any later export say the same thing. It reads only the small facts a log line holds (counts, a role, a flag).
+import type { OrganisationLogKind } from "./organisation-log";
+
+/** What a shown line holds that the words need: names already resolved, details already cut to counts, a role and flags. */
+export type OrganisationLogWords = { kind: OrganisationLogKind; actor: string | null; subject: string | null; workspace: string | null; workspaces?: number; addresses?: number; invited?: number; failed?: number; role?: string; note?: boolean };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const inWorkspace = (w: string | null) => (w ? ` in ${w}` : "");
+
+/** One sentence for one line of the Organisation Log, e.g. "Anna Weber blocked Ben Ortiz in 2 Workspaces." */
+export function wordOrganisationLogLine(l: OrganisationLogWords): string {
+  const who = l.actor ?? "Someone";
+  const whom = l.subject ?? "someone";
+  switch (l.kind) {
+    case "Admin added": return `${who} made ${whom} an Organisation Admin.`;
+    case "Admin left": return `${whom} stepped down as an Organisation Admin.`;
+    case "Person blocked": return `${who} blocked ${whom}${l.workspaces !== undefined ? ` in ${plural(l.workspaces, "Workspace", "Workspaces")}` : ""}${l.note ? ", with a note" : ""}.`;
+    case "Person unblocked": return `${who} unblocked ${whom}${l.workspaces !== undefined ? ` in ${plural(l.workspaces, "Workspace", "Workspaces")}` : ""}.`;
+    case "Add request filed": return `${who} asked for ${l.addresses !== undefined ? plural(l.addresses, "person", "people") : "people"} to be added${inWorkspace(l.workspace)}${l.role ? ` as ${l.role}` : ""}.`;
+    case "Add request approved": return `${who} approved a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}${l.invited !== undefined ? `: ${plural(l.invited, "invitation", "invitations")} sent` : ""}${l.failed ? `, ${l.failed} could not be sent` : ""}.`;
+    case "Add request declined": return `${who} declined a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}.`;
+    case "Add request withdrawn": return `${who} withdrew a request${inWorkspace(l.workspace)}.`;
+    default: return `${who}: ${l.kind}.`;
+  }
+}
