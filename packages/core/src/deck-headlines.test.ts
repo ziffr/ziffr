@@ -89,8 +89,10 @@ describe("a period that is not over", () => {
   check([
     one("is said so far beside its target, and the change is of the last full periods", revenue({ target_min: 100 }), months(9, 80, 90, 10), ["Revenue is at 10 € so far in November 2026; the target is 100 €", "Revenue rose 12.5 % to 90 € in October 2026"]),
     one("beside a range", range(), months(11, 10), ["Stock is at 10 € so far in November 2026; the target range is 100 € to 200 €"]),
-    one("is never compared with a full period", revenue(), months(10, 90, 10), ["Revenue, November 2026"]),
-    one("counts as running on its last day", revenue(), months(10, 90, 10), ["Revenue, November 2026"], undefined, { today: "2026-11-30" }),
+    one("is never compared with a full period", revenue(), months(10, 90, 10), ["Revenue is at 10 € so far in November 2026"]),
+    // #2238: the headline names the week of the figures under it, not the last full one.
+    one("without a target leads with the running week, the change after it", revenue({ period: "week" }), [{ period: "2026-11-23", value: 10_260 }, { period: "2026-11-30", value: 11_380 }, { period: "2026-12-07", value: 11_900 }], ["Revenue is at 11,900 € so far in the week of Mon 7 Dec 2026", "Revenue rose 10.9 % to 11,380 € in the week of Mon 30 Nov 2026"], undefined, { today: "2026-12-09" }),
+    one("counts as running on its last day", revenue(), months(10, 90, 10), ["Revenue is at 10 € so far in November 2026"], undefined, { today: "2026-11-30" }),
     one("is over the day after", revenue(), months(10, 90, 45), ["Revenue fell 50.0 % to 45 € in November 2026"], undefined, { today: "2026-12-01" }),
   ]);
 });
@@ -137,7 +139,7 @@ describe("how many are on target", () => {
   check([
     ["periods that differ", { show: "metrics", metrics: [a, q] }, data([[a, months(10, 120)], [q, [{ period: "2026-07-01", value: 1 }]]]), ["1 of 2 targets met in their latest periods; not met: Hires", "Revenue was 20 € above target in October 2026, at 120 €"]],
     ["a period that is not over is left aside", { show: "metrics", metrics: [a, q] }, data([[a, months(10, 120, 1)], [q, [{ period: "2026-07-01", value: 3 }]]]), ["Both targets met in their latest full periods", "Revenue is at 1 € so far in November 2026; the target is 100 €"]],
-    ["one shared full period is named", { show: "metrics", metrics: [a, b] }, data([[a, months(10, 120, 1)], [b, months(10, 130)]]), ["Both targets met in October 2026", "Revenue is at 1 € so far in November 2026; the target is 100 €"]],
+    ["one shared full period is named", { show: "metrics", metrics: [a, b] }, data([[a, months(10, 120, 1)], [b, months(10, 130)]]), ["Revenue is at 1 € so far in November 2026; the target is 100 €", "Both targets met in October 2026"]],
   ]);
 });
 
