@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { columnsModel, elementScale, figureModel, fillSlideWords, gapModel, metricTableModel, quarterWeeks, scaleOf, writeSlideValue, type SlideContext } from "./slide-figures";
+import { numbersIn } from "./numbers";
+import { parseSeriesLine } from "./series-lines";
 import type { CanvasData, Metric } from "./types";
 
 const metric = (id: number, name: string, extra: Partial<Metric> = {}): Metric => ({
@@ -169,5 +171,29 @@ describe("figures", () => {
     expect(t.rows.map((r) => r.name)).toEqual(["Commit"]);
     expect(t.rows[0]).toMatchObject({ latest: "3.01 M€", previous: "2.89 M€", change: "+0.12 M€", changeSignal: "good", status: null });
     expect(t.head.latest).toBe("This week");
+  });
+});
+
+describe("a slide's billions (#2269)", () => {
+  it("takes the next scale where the smaller one would read 1,000", () => {
+    expect([999_499, 999_500, 999_994_999, 999_995_000, -1_134_400_000_000].map((v) => scaleOf(v).suffix)).toEqual(["k", "M", "M", "bn", "bn"]);
+  });
+
+  it("writes billions with the unit and the sign", () => {
+    expect(writeSlideValue(commit, 1_134_400_000_000, scaleOf(1_134_400_000_000), data)).toBe("1,134.40 bn€");
+    expect(writeSlideValue({ ...commit, unit: "$", unit_position: "before" }, -2_500_000_000, scaleOf(2_500_000_000), data)).toBe("−$2.50bn");
+    expect(writeSlideValue({ ...commit, unit: "members" }, 1_200_000_000, scaleOf(1_200_000_000), data)).toBe("1.20bn members");
+  });
+
+  it("never reads 0 for a small value beside billions", () => {
+    expect(writeSlideValue(commit, 3_000_000, scaleOf(2_000_000_000), data)).toBe("3.00 M€");
+    expect(writeSlideValue(commit, 3_000_000, scaleOf(2_000_000_000), data, { bare: true })).toBe("0.003");
+  });
+});
+
+describe("billions pasted back (#2269)", () => {
+  it("reads a pasted line and a sentence that write bn", () => {
+    expect(parseSeriesLine("2026-12 1.134,4 bn", "month", 1, "1.234,5")?.value).toBe(1_134_400_000_000);
+    expect(numbersIn("Revenue was 1.5bn, up 2 bno", "1,234.5").map((n) => n.value)).toEqual([1_500_000_000, 2]);
   });
 });
