@@ -45,7 +45,8 @@ import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { teamsOffered } from "@ziffr/core/teams-api";
-import { AVERAGE_OF_AVERAGES, FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
+import { AggregationSelect } from "./aggregation-field";
+import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 
 const RULE_HINT: Record<SubmissionRule, string> = {
@@ -213,13 +214,17 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
                   {(Object.keys(RULE_LABEL) as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}. {RULE_HINT[r]}</option>)}
                 </NativeSelect>
               </F>
-              <F label={PERIODS_ADD_UP_LABEL} hint={`${PERIODS_ADD_UP_HELP} ${AVERAGE_OF_AVERAGES}`} className="sm:col-span-2">
-                <NativeSelect name="aggregation" defaultValue={d.aggregation} className="w-full">
-                  <option value="sum">Sum: counts and amounts, such as revenue or deals</option>
-                  <option value="average">Average: levels, such as a score or a delivery time</option>
-                  <option value="last">Last value: stocks, such as a balance or headcount</option>
-                  <option value="none">Does not combine: rates and ratios</option>
-                </NativeSelect>
+              <F label={PERIODS_ADD_UP_LABEL} className="sm:col-span-2">
+                <AggregationSelect
+                  defaultValue={d.aggregation}
+                  help={PERIODS_ADD_UP_HELP}
+                  options={[
+                    { value: "sum", label: "Sum: counts and amounts, such as revenue or deals" },
+                    { value: "average", label: "Average: levels, such as a score or a delivery time" },
+                    { value: "last", label: "Last value: stocks, such as a balance or headcount" },
+                    { value: "none", label: "Does not combine: rates and ratios" },
+                  ]}
+                />
               </F>
               <F label="Sources" className="sm:col-span-2">
                 <div className="flex flex-wrap gap-4">

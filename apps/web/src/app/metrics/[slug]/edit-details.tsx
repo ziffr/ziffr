@@ -3,7 +3,8 @@
 // owner, in a dialog on the Description tab, opened there or by Edit in the page header (`?panel=edit`). The core checks the owner and every field, refuses a new period once the
 // Metric has values, and keeps each change as a Version. The target range is read in the Workspace's Number Style by
 // the core's one reader, and a number it cannot read is refused rather than dropped.
-import { AVERAGE_OF_AVERAGES, FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
+import { AggregationSelect } from "../new/aggregation-field";
+import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { useTransition } from "react";
@@ -104,10 +105,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           </div>
           <div>
             <Label htmlFor="ed-agg">{PERIODS_ADD_UP_LABEL}</Label>
-            <NativeSelect id="ed-agg" name="aggregation" defaultValue={metric.aggregation} className="w-full">
-              <option value="sum">Sum</option><option value="average">Average</option><option value="last">Last value</option><option value="none">Does not combine</option>
-            </NativeSelect>
-            <p className="mt-1 text-xs text-muted-foreground">{PERIODS_ADD_UP_HELP} {AVERAGE_OF_AVERAGES}</p>
+            <AggregationSelect id="ed-agg" defaultValue={metric.aggregation} help={PERIODS_ADD_UP_HELP} options={[{ value: "sum", label: "Sum" }, { value: "average", label: "Average" }, { value: "last", label: "Last value" }, { value: "none", label: "Does not combine" }]} />
           </div>
           <div><Label htmlFor="ed-tmin">Target from</Label><Input id="ed-tmin" name="target_min" inputMode="decimal" defaultValue={shown(metric.target_min)} placeholder="no lower target" /></div>
           <div><Label htmlFor="ed-tmax">Target up to</Label><Input id="ed-tmax" name="target_max" inputMode="decimal" defaultValue={shown(metric.target_max)} placeholder="no upper target" /></div>
