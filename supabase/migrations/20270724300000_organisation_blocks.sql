@@ -1,0 +1,65 @@
+-- The Organisation Block (spec 0114): an Organisation Admin pauses one person for one Organisation. Not the account-wide block
+-- (`person_blocked`, spec 0066): the account, the sign-in, the other Organisations and everything the person made stay as they were,
+-- and lifting the block brings it all back. Nothing here is content: a person id, who blocked, when, a short optional note.
+create table organisation_blocks (
+  organisation_id uuid not null references organisations(id) on delete cascade,
+  -- A person id as opaque text, no foreign key (as the Organisation Log): erasing a person keeps the id and takes no name along.
+  person_id text not null,
+  blocked_by text not null,
+  note text check (note is null or char_length(note) <= 300),
+  created_at timestamptz not null default now(),
+  -- When the person last asked the Admins to look again: at most one such message a day.
+  last_asked_at timestamptz,
+  primary key (organisation_id, person_id)
+);
+create index on organisation_blocks (person_id);
+alter table organisation_blocks enable row level security;
+revoke all on table organisation_blocks from public, anon, authenticated;
+
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('organisation_blocks', 'person_id', 'kept', null),
+  ('organisation_blocks', 'blocked_by', 'kept', null);
+
+-- No demo rows, and no workspace_id: closed to the demo like the Organisation Log, so the classification is complete.
+insert into demo_closed_tables (table_name, reason) values
+  ('organisation_blocks', 'An Organisation Block belongs to the Organisation, never to the demo.')
+on conflict (table_name) do nothing;
+
+-- Whether the person has an Organisation Block for the Organisation.
+create function organisation_blocked(p_org uuid, p_person text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from organisation_blocks b where b.organisation_id = p_org and b.person_id = p_person)
+$$;
+
+-- The one Workspace-scoped answer: the account is blocked, or the person has an Organisation Block for the Organisation that owns
+-- the Workspace (a Workspace's Organisation never changes, spec 0086). Another Organisation's Workspaces are untouched.
+create function person_blocked_in(p_person text, p_workspace uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select person_blocked(p_person) or exists (
+    select 1 from organisation_blocks b join workspaces w on w.organisation_id = b.organisation_id
+    where b.person_id = p_person and w.id = p_workspace)
+$$;
+
+-- Only the Organisation Block, for the page that says access is paused: the Organisations that have paused this person.
+create function organisation_blocks_of(p_person text) returns table (organisation_id uuid, organisation_name text)
+language sql stable security definer set search_path = public as $$
+  select o.id, o.name from organisation_blocks b join organisations o on o.id = b.organisation_id where b.person_id = p_person
+$$;
+revoke execute on function organisation_blocked(uuid, text), person_blocked_in(text, uuid), organisation_blocks_of(text) from public, anon, authenticated;
+grant execute on function organisation_blocked(uuid, text), person_blocked_in(text, uuid), organisation_blocks_of(text) to service_role;
+
+-- A blocked person is not counted in the People Allowance or the Guest Allowance (the functions of 20270502100000 and
+-- 20270528090000, with one more condition). Unblocking is an addition: the core checks the room.
+create or replace function organisation_people_count(p_org uuid) returns int
+language sql volatile security definer set search_path = public as $$
+  select count(distinct m.user_id)::int from memberships m join workspaces w on w.id = m.workspace_id
+  where w.organisation_id = p_org and m.role in ('owner', 'admin', 'member') and people_workspace_org(w.id) is not null
+    and not organisation_blocked(p_org, m.user_id)
+$$;
+create or replace function organisation_guest_count(p_org uuid) returns int
+language sql volatile security definer set search_path = public as $$
+  select count(distinct m.user_id)::int from memberships m join workspaces w on w.id = m.workspace_id
+  where w.organisation_id = p_org and m.role = 'guest' and people_workspace_org(w.id) is not null
+    and not organisation_person_counted(p_org, m.user_id)
+    and not organisation_blocked(p_org, m.user_id)
+$$;

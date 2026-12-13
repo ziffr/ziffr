@@ -12,7 +12,7 @@ import { isSentFrom } from "./reply-cleaning";
 import { offerAnsweredAs } from "./reply-offers";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { postReply } from "./threads";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 
 /** How long a reply address works, in days. */
 export const REPLY_DAYS = 30;
@@ -51,7 +51,7 @@ export const asksForValues = (d: Pick<RepliedDelivery, "kind" | "prompt_id" | "c
 export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyChannel, submission: SubmissionEffects = submissionEffects, offers: OfferChoice = "keep"): Promise<RouteOutcome> {
   const text = withoutFormLinks(reply);
   // A Blocked User's reply changes nothing and is not answered (spec 0066).
-  if (await personBlocked(d.recipient_id)) return "refused";
+  if (await personBlockedIn(d.recipient_id, d.workspace_id)) return "refused";
   // An Alert is never answerable (spec 0032): nothing said back to it is a value, a reply or a Correction.
   if (d.kind === "alert" || d.kind === "heads_up") {
     await via.answer("Not recorded", d.kind === "alert" ? "Alerts cannot be answered; open the Metric in Ziffr." : "Heads-ups cannot be answered; open Ziffr.");
