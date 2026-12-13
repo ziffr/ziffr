@@ -4,8 +4,8 @@ import { db } from "./db";
 
 describe("the demo and the Organisation Log", () => {
   it("lists organisation_log as closed, and no table is left unclassified", async () => {
-    const { data } = await db().from("demo_closed_tables").select("table_name").in("table_name", ["organisation_log"]);
-    expect((data ?? []).map((r) => r.table_name)).toEqual(["organisation_log"]);
+    const { data } = await db().from("demo_closed_tables").select("table_name").in("table_name", ["organisation_log", "organisation_requests", "organisation_request_workspaces"]);
+    expect((data ?? []).map((r) => r.table_name).sort()).toEqual(["organisation_log", "organisation_request_workspaces", "organisation_requests"]);
     expect((await db().rpc("demo_unclassified_tables")).data).toEqual([]);
   });
 });

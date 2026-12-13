@@ -409,6 +409,20 @@ A stopped import can be continued by giving a file again. Only the Owner of the 
 | Upload deletion | A refused resume deletes only a file made for that person (their id is in the name) and that no one else's job names. Older names without an id are left to the end of the job or the sweep. |
 | **Not covered** | The check before a write that cannot be repeated is not in the same database step as the write: a process stalled in that instant can still write once. The value count and the sweep catch the values, not a second Metric or Contact. |
 
+### Organisation Requests: add people (spec 0114, ticket 2)
+
+An Organisation Admin may not read a Workspace, so they ask for people to be added and the Workspace's Owners and Admins answer. The harm to prevent: an Admin who gets someone into a Workspace without its Owners, learns what the Owners decided about people, or floods them.
+
+| Threat | Answer |
+| --- | --- |
+| **Flooding the approvers** (denial of service) | At most 20 addresses per request, 20 waiting requests per Admin and 50 per Workspace; an address that already waits for that Workspace is not asked twice. Approving runs `inviteByEmail` as the approver, so the ordinary mail limits apply as well. |
+| **The Admin learns who the Owners decided on** (information disclosure) | The Admin sees waiting, approved and declined counts and Workspace names only: no address, no approver, no reason. Addresses are dropped from the request when it is answered or withdrawn. The same answer comes back for an address with an account, one without and one that waits already. |
+| **A request that carries more than it should** | It holds only addresses, one Workspace and a role (Guest, Member or Admin; Owner is refused). It carries no Metric, name or note. The inbox is read through the core, only by an Owner or Admin of that Workspace, and only for requests of that Workspace. |
+| **The Admin invites an attacker** (elevation) | Nobody is invited without an Owner or Admin of the Workspace saying yes, and the invitation is theirs: roles, address checks, Allowances and the one-time accept all apply. A request of a person who is no longer an Organisation Admin cannot be approved. |
+| **The Admin adds themselves** (spoofing) | Their own address is refused. They may hold a role in a Workspace only the ordinary way, by an invitation from its Owner; where they are already Owner or Admin there, the request is approved at once by them, which changes nothing they could not do. |
+| **A double answer** | An answer claims the row with one update that requires it to still wait, so two approvers or a withdraw at the same moment answer once. |
+| **Not covered** | The Workspace's Owners see the Admin's name and the addresses, which is the point. A removal request (ticket 4) reuses the tables and is not answered here yet. |
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.

@@ -1,4 +1,4 @@
-// A Metric's Calculation Note (spec 0060; GLOSSARY: Calculation Note, Metric Description): "How it is calculated", the
+// A Metric's Calculation Note (spec 0060; GLOSSARY: Calculation Note, Metric Description): "How it is defined", the
 // text beside the description that says exactly what counts and what does not, where the figure comes from and which
 // adjustments are made. Beside it a Derived Metric's formula, written in words. Pure, so the browser's forms and the
 // core use one label and one limit.
@@ -11,7 +11,7 @@ import type { Metric } from "./types";
 export const CALCULATION_NOTE_MAX = 2000;
 
 /** What screens call a Calculation Note. */
-export const CALCULATION_NOTE_LABEL = "How it is calculated";
+export const CALCULATION_NOTE_LABEL = "How it is defined";
 
 /** What the forms suggest writing there. */
 export const CALCULATION_NOTE_HINT = "What counts and what does not, where the figure comes from, and any adjustments.";

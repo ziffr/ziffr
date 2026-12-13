@@ -79,7 +79,7 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 | **Mosaic** | Columns as wide as their share, cut into their parts. |
 | **Driver tree** | A Derived Metric and what its formula reads. |
 | **Questions** | Up to three questions with the answers you type. |
-| **Definitions** | Each Metric and how it is calculated. |
+| **Definitions** | Each Metric and how it is defined. |
 | **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
 
 **In the charts**, a Metric with a target shows it: a thin line across the columns, stepping up or down where it changes (a dashed line beside a line chart), named at the end with the newest figure. The newest period is in the deck's colour, earlier ones in a soft shade of it. A slide with one chart says the newest change over it, on the same period a year before where the chart shows that period, else on the period before; a change of nothing is not noted. Without a target, a dashed average appears only where the values go up and down around a level. Bridges, driver trees and tables name the target too; a mosaic shows shares, so it has none.
