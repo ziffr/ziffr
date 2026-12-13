@@ -94,7 +94,7 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   const ask = askNames.length ? ` If you think this is a mistake, ask ${askNames.join(" or ")}, who look after ${org} on Ziffr.` : "";
   await tell(they.email, `${org} has paused your access to its Workspaces`,
     `${org} has paused your access to its Workspaces on Ziffr. Your Ziffr account is fine and your other places are as they were. What you made at ${org} stays where it is.${ask}`);
-  const when = new Date().toISOString().slice(0, 10);
+  const when = new Date().toUTCString().slice(5, 16);
   for (const [ownerId, spaces] of await ownersToTell(places, personId)) {
     const owner = await personFacts(ownerId);
     const lines: string[] = [];
@@ -135,7 +135,7 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   await tell(they.email, `Your access to ${org} is back`, `Your access to ${org}'s Workspaces is back.`);
   for (const [ownerId] of await ownersToTell(places, personId)) {
     const owner = await personFacts(ownerId);
-    await tell(owner.email, `${they.name} was unblocked in ${org}`, `${by.name} lifted the block on ${they.name} for ${org}'s Workspaces on ${new Date().toISOString().slice(0, 10)}. Their access is back.`);
+    await tell(owner.email, `${they.name} was unblocked in ${org}`, `${by.name} lifted the block on ${they.name} for ${org}'s Workspaces on ${new Date().toUTCString().slice(5, 16)}. Their access is back.`);
   }
 }
 
