@@ -6,6 +6,7 @@ import { Forbidden } from "./actor";
 import { db } from "./db";
 import { acceptInvitation, inviteAndShare, revokeInvitation } from "./invitations";
 import { dropExpiredPendingShares, pendingShares, recheckGuestShares, withdrawPendingShare } from "./invitation-shares";
+import { auditLog } from "./audit-log";
 import { workspace } from "./test/db-fixtures";
 
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -94,6 +95,17 @@ describe("invite and share", () => {
     const { data: inv } = await db().from("invitations").select("id, revoked_at").eq("email", to).single();
     expect(inv!.revoked_at).toBeNull();
   });
+  it("records an accepted share in the Audit Log with its name sealed, as every name in the log is", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const nia = await newcomer(w); const m = await w.metric(sara, { name: "Sealed sales" });
+    const to = address("nia");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "member", type: "metric", id: m.id, access: "viewer" });
+    await acceptInvitation({ personId: nia, verifiedEmail: to }, token);
+    const { data: raw } = await db().from("audit_events").select("*").eq("workspace_id", w.id).eq("kind", "share.granted");
+    expect(raw).toHaveLength(1);
+    expect(JSON.stringify(raw)).not.toContain("Sealed sales");
+    const [line] = (await auditLog(w.actor(sara))).events.filter((e) => e.kind === "share.granted");
+    expect(line.objectName).toBe("Sealed sales");
+  });
   it("names the shared thing in the mail to the invited address only", async () => {
     const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara, { name: "Weekly sales" });
     const to = address("nia");
@@ -102,7 +114,7 @@ describe("invite and share", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toContain("shared “Weekly sales” with you");
     expect(sent[0].subject).not.toContain("Weekly sales");
-    const { data: log } = await db().from("audit_log").select("*").eq("workspace_id", w.id);
+    const { data: log } = await db().from("audit_events").select("*").eq("workspace_id", w.id);
     expect(JSON.stringify(log)).not.toContain("Weekly sales");
   });
   it("re-checks a Guest's shares after the accept and takes back one that may no longer be received", async () => {

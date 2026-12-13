@@ -43,7 +43,7 @@ export async function withdrawPendingShare(actor: Actor, id: number): Promise<vo
   if (error) throw new Error("The share could not be taken back.");
 }
 
-/** The current names of what an invitation carries, for the mail to the invited address ONLY (never the Audit Log or a notice to anyone else): read now, so a
+/** The current names of what an invitation carries, for the mail to the invited address ONLY (never a notice to anyone else; the Audit Log has the name too, but sealed): read now, so a
  * renamed thing shows its new name and a deleted one is left out. Names are as people chose them: the caller escapes them for the mail. */
 export async function pendingShareNames(invitationId: number, workspaceId: string): Promise<string[]> {
   const { data } = await db().from("invitation_shares").select("object_type, object_id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).is("applied_at", null).order("id");
@@ -58,7 +58,7 @@ export async function pendingShareNames(invitationId: number, workspaceId: strin
   return names;
 }
 
-/** The shares an accepted invitation made, to be recorded: type, id and current name (for the Audit Log, as a direct Share is). */
+/** The shares an accepted invitation made, to be recorded: type, id and current name (for the Audit Log, which seals the name like every other name in it, as for a direct Share). */
 export async function appliedShares(invitationId: number, workspaceId: string): Promise<{ type: ObjectType; id: number; name: string; role: ShareRole }[]> {
   const { data } = await db().from("invitation_shares").select("object_type, object_id, role").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).not("applied_at", "is", null).order("id");
   const out: { type: ObjectType; id: number; name: string; role: ShareRole }[] = [];
