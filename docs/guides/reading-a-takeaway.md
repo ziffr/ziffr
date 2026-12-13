@@ -2,9 +2,9 @@
 
 When Ziffr looks at your numbers (which Metrics move together, what a Metric is heading for), it does not show you a table. It tells you in a sentence, in your own Metrics' words and units. That sentence is a **Takeaway**. This page says how to read one, in plain words. You need no statistics.
 
-## The three lines
+## The lines of a Takeaway
 
-Ziffr is careful on purpose: it would rather say "can't tell" than raise a false alarm, and it uses one setting for everybody. That has a price, which Ziffr says openly (see **How Ziffr judges your numbers** in the [Analyze chapter](../user-guide/13-analyze.md#how-ziffr-judges-your-numbers)): on a short history it can miss a small or recent change, so "Nothing stands out" never means "nothing happened". Every Takeaway that claims something is read in three lines, in this order:
+Ziffr is careful on purpose: it would rather say "can't tell" than raise a false alarm, and it uses one setting for everybody. That has a price, which Ziffr says openly (see **How Ziffr judges your numbers** in the [Analyze chapter](../user-guide/13-analyze.md#how-ziffr-judges-your-numbers)): on a short history it can miss a small or recent change, so "Nothing stands out" never means "nothing happened". Every Takeaway that claims something is read in this order:
 
 1. **What it found, and how sure.** One of three fixed phrases, with three dots and words beside them.
    - "Yes, something changed" (or "Yes, they move together" for a link between Metrics, "Yes, one stands out" for a spread): the check cleared its bar. It does not say why.
@@ -13,14 +13,13 @@ Ziffr is careful on purpose: it would rather say "can't tell" than raise a false
 
    **Quite sure** (three dots), **Fairly sure** (two) and **Not very sure** (one) say how far to believe the thing is there. They are the same words and one colour everywhere, never a percentage, and never about why it happened. A result with a caution is never quite sure, and "Too early to tell" is always not very sure.
 2. **The sentence**, in your own Metrics' words and units, with what it is based on: how many months (or weeks, or days) it looked at, and whether it compared the numbers themselves or how much they changed from one period to the next. Where a caution applies, a plain line stands under the sentence.
-3. **What would help**: what the check can see with your own months ("With your 36 months, Ziffr sees a step of about 40 tickets or more most of the time"), and, where Ziffr can work it out, "Check again after 6 more months." Where it cannot, "More months will help." There is never an invented number.
 
-Under them, _How sure are we?_ opens a longer explanation with your own numbers and a coin example, then the **footer** and **Show the numbers**:
+Under them, the button _How sure are we?_ opens a short explanation, then come the **footer** and **Show the numbers**:
 
 - **A footer**: for a link between Metrics, "This shows what has gone together, not what caused what."; for a forecast, "This carries the past forward; it is not a promise."; for a change point, "This shows when the numbers changed, not what made them change."; for a before-and-after look, "This compares what happened with where the earlier trend pointed; it does not show what made the difference."; for a value that is unusual for the time of year, "This compares the value with the earlier ones at this time of year; it does not show what made it differ." A Takeaway about one Metric's own values read as they are (what is usual, a share of a whole) or a sum worked out exactly has none.
 - **Show the numbers**, a fold-out for people who want to check: the method, the exact figures and the periods used.
 
-A forecast and a what-if make no yes or no claim: they show how sure and what would help, and no phrase. A **refusal** (below) shows none of the three, only the reason.
+A forecast and a what-if make no yes or no claim: they show how sure, and no phrase. A forecast on too few months for the yearly pattern also says how many it needs and when to look again. A **refusal** (below) shows no state and no sureness, only the reason.
 
 ## The four strength words
 
