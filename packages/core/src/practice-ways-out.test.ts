@@ -62,6 +62,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/whatsapp-api.ts": "the call itself; connectWhatsApp asks assertMayLeave first, sendWhatsAppDelivery asks heldBack with the very recipient, and the template calls need a connection no Practice Workspace can make",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
+  "packages/core/src/deck-pdf.ts": "the optional PDF service on the Installation's own internal network: a file a person asks for of a Deck they may see, which a Practice Workspace may; nothing is sent to anyone",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
   "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there, and the status of a Pack's hand-over is asked only by pack-draft-publish, which refuses a Practice Workspace (marketplace_publish)",
   "packages/core/src/pack-draft-github.ts": "reads a public file a person asks for, which a Practice Workspace may; sends nothing of the Workspace",

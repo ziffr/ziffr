@@ -46,11 +46,17 @@ export function findBrowser(env = process.env) {
   if (env.ZIFFR_PDF_BROWSER) return env.ZIFFR_PDF_BROWSER;
   const root = env.PLAYWRIGHT_BROWSERS_PATH || "/ms-playwright";
   if (!existsSync(root)) return null;
-  const found = [];
-  for (const dir of readdirSync(root).filter((d) => /^chromium-\d+$/.test(d)).sort()) {
-    for (const bin of ["chrome-linux64/chrome", "chrome-linux/chrome"]) if (existsSync(join(root, dir, bin))) found.push(join(root, dir, bin));
+  // The small headless build where the image has it, else the whole browser; each is named by the processor it is for.
+  for (const [prefix, bins] of [
+    ["chromium_headless_shell-", ["chrome-headless-shell-linux64/chrome-headless-shell", "chrome-headless-shell-linux-arm64/chrome-headless-shell"]],
+    ["chromium-", ["chrome-linux64/chrome", "chrome-linux-arm64/chrome", "chrome-linux/chrome"]],
+  ]) {
+    for (const dir of readdirSync(root).filter((d) => d.startsWith(prefix)).sort().reverse()) {
+      const bin = bins.map((b) => join(root, dir, b)).find((b) => existsSync(b));
+      if (bin) return bin;
+    }
   }
-  return found.at(-1) ?? null;
+  return null;
 }
 
 /** The browser's DevTools protocol over its two pipes: messages are JSON, ended by a zero byte. */

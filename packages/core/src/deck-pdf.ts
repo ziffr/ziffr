@@ -12,6 +12,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
 import { personBlockedIn } from "./user-block";
 import { workspaceToday } from "./workspace-clock";
+import { refuseWayOutInShowcaseOnly, showcaseOnly } from "./showcase-switch";
 
 /** What is answered where no PDF service is set up. */
 export const DECK_PDF_NOT_AVAILABLE = "PDF is not available on this Ziffr.";
@@ -28,6 +29,8 @@ const hashOf = (pass: string) => createHash("sha256").update(pass).digest("hex")
 function service(): { url: string; secret: string } | null {
   const url = process.env.ZIFFR_PDF_RENDER_URL?.trim().replace(/\/+$/, "");
   const secret = process.env.ZIFFR_PDF_SECRET?.trim();
+  // A Showcase-only Installation calls nothing, so it has no PDF service either.
+  if (showcaseOnly()) return null;
   return url && secret && secret.length >= 32 ? { url, secret } : null;
 }
 
@@ -68,6 +71,7 @@ export async function deckPdf(actor: Actor | KeyActor, id: number): Promise<Deck
 async function render({ url, secret }: { url: string; secret: string }, deckId: number, pass: string): Promise<Uint8Array> {
   const failed = () => new Refused("The PDF could not be made. Try again in a moment.");
   let res: Response;
+  refuseWayOutInShowcaseOnly();
   try {
     res = await fetch(`${url}/render`, {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(WAIT_MS),
