@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
-import { MAX_PROFILE_MATCHES, organisationLog } from "./organisation-log-screen";
+import { organisationLog } from "./organisation-log-screen";
 import { ORGANISATION_LOG_KINDS, writeOrganisationLog } from "./organisation-log";
 import { wordOrganisationLogLine } from "./organisation-log-words";
 import { blockPerson } from "./organisation-block";
@@ -79,18 +79,22 @@ describe("organisationLog", () => {
     expect((await organisationLog(me, { person: "zzz-nobody" })).total).toBe(0);
   });
 
-  it("says so when a search matches more people than are looked at, and not for a narrow one", async () => {
+  it("never counts or shows a person outside the Organisation, and never calls the search too broad because of them", async () => {
     const s = await setup();
-    const tag = `broad${Date.now()}`;
-    const ids = Array.from({ length: MAX_PROFILE_MATCHES + 1 }, (_, i) => `t2944-${tag}-${i}`);
-    await db().from("profiles").insert(ids.map((id) => ({ id, name: `${tag} person ${id}`, role: "", color: "#000", email: null }))).throwOnError();
-    cleanups.push(async () => { await db().from("profiles").delete().in("id", ids); });
-    await writeOrganisationLog({ organisationId: s.organisation, kind: "Person blocked", actorId: s.owner, subjectPersonId: ids[0]! });
+    const tag = `same${Date.now()}`;
+    const inside = `t2944-${tag}-in`;
+    const outside = Array.from({ length: 201 }, (_, i) => `t2944-${tag}-out-${i}`);
+    await db().from("profiles").insert([inside, ...outside].map((id) => ({ id, name: `${tag} Pat`, role: "", color: "#000", email: null }))).throwOnError();
+    cleanups.push(async () => { await db().from("profiles").delete().in("id", [inside, ...outside]); });
+    await writeOrganisationLog({ organisationId: s.organisation, kind: "Person blocked", actorId: s.owner, subjectPersonId: inside });
     const me = { personId: s.owner, organisationId: s.organisation };
-    expect((await organisationLog(me, { person: tag })).tooBroad).toBe(true);
-    const narrow = await organisationLog(me, { person: ids[0]! });
-    expect(narrow.tooBroad).toBe(false);
-    expect(narrow.total).toBe(1);
+    const found = await organisationLog(me, { person: tag });
+    expect(found.total).toBe(1);
+    expect(found.entries[0]!.subject).toBe(`${tag} Pat`);
+    expect(found.tooBroad).toBe(false);
+    // A name nobody here has answers the same whether or not others on the Installation have it.
+    const nobody = await organisationLog(me, { person: `${tag}-zzz` });
+    expect({ total: nobody.total, tooBroad: nobody.tooBroad }).toEqual({ total: 0, tooBroad: false });
   });
 
   it("refuses a person who is blocked in the Organisation", async () => {

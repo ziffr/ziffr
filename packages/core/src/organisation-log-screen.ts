@@ -13,15 +13,16 @@ import { DEMO_WORKSPACE_ID } from "./team";
 export type OrganisationLogEntry = { id: number; kind: OrganisationLogKind; at: string; text: string; actor: string | null; subject: string | null; subjectEmail: string | null };
 /** One page of the log. */
 export type OrganisationLogPage = { entries: OrganisationLogEntry[]; total: number; page: number; pageSize: number; kinds: readonly OrganisationLogKind[];
-  /** True when the person search matched more profiles than are looked at: lines of someone in this Organisation may be missing, so the screen asks to narrow the search. */
+  /** True when the log names more lines than the search reads, so older lines may be missing; depends on this Organisation's log only, never on other people on the Installation. */
   tooBroad: boolean };
 
 const PAGE_SIZE = 25;
 const MAX_PAGE = 1000;
 const MAX_SEARCH = 100;
 const MAX_MATCHES = 2000;
-/** How many profiles one search field looks at; a term that matches this many is too broad to be complete. */
-export const MAX_PROFILE_MATCHES = 200;
+/** How many log lines per column are read to learn which people the log names; more than this and the search asks to be narrowed. */
+export const MAX_LOG_PEOPLE_ROWS = 5000;
+const PROFILE_CHUNK = 200;
 const FORMER = "a former person";
 const ROLES = new Set(["owner", "admin", "member", "guest"]);
 
@@ -61,13 +62,27 @@ export async function organisationLog(actor: { personId: string; organisationId:
   } else {
     // People first (parameterised ilike, never a built filter string), then the log lines that name any of them.
     const pattern = likePattern(term);
-    const [byName, byEmail] = await Promise.all([
-      db().from("profiles").select("id").is("erased_at", null).ilike("name", pattern).limit(MAX_PROFILE_MATCHES),
-      db().from("profiles").select("id").is("erased_at", null).ilike("email", pattern).limit(MAX_PROFILE_MATCHES),
-    ]);
-    if (byName.error || byEmail.error) throw new Error("The Organisation Log could not be read.");
-    tooBroad = (byName.data ?? []).length >= MAX_PROFILE_MATCHES || (byEmail.data ?? []).length >= MAX_PROFILE_MATCHES;
-    const ids = [...new Set([...(byName.data ?? []), ...(byEmail.data ?? [])].map((p) => String(p.id)))];
+    // Only people who appear in THIS Organisation's log are looked at, so the search can neither show nor count anyone elsewhere on the
+    // Installation: a term that matches nobody here answers the same as one that matches nobody anywhere.
+    const inLog = new Set<string>();
+    for (const column of ["actor_id", "subject_person_id"] as const) {
+      const { data, error } = await db().from("organisation_log").select(column).eq("organisation_id", admin.organisationId).not(column, "is", null).order("id", { ascending: false }).limit(MAX_LOG_PEOPLE_ROWS);
+      if (error) throw new Error("The Organisation Log could not be read.");
+      for (const r of (data ?? []) as unknown as Record<string, string>[]) inLog.add(String(r[column]));
+      if ((data ?? []).length >= MAX_LOG_PEOPLE_ROWS) tooBroad = true; // older lines may name people not looked at: depends on this Organisation's log only
+    }
+    const matched = new Set<string>();
+    const candidates = [...inLog];
+    for (let i = 0; i < candidates.length; i += PROFILE_CHUNK) {
+      const chunk = candidates.slice(i, i + PROFILE_CHUNK);
+      const [byName, byEmail] = await Promise.all([
+        db().from("profiles").select("id").in("id", chunk).is("erased_at", null).ilike("name", pattern),
+        db().from("profiles").select("id").in("id", chunk).is("erased_at", null).ilike("email", pattern),
+      ]);
+      if (byName.error || byEmail.error) throw new Error("The Organisation Log could not be read.");
+      for (const p of [...(byName.data ?? []), ...(byEmail.data ?? [])]) matched.add(String(p.id));
+    }
+    const ids = [...matched];
     const found = new Set<number>();
     if (ids.length) {
       for (const column of ["actor_id", "subject_person_id"] as const) {

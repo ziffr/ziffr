@@ -45,7 +45,7 @@ export default async function OrganisationLogPage({ searchParams }: { searchPara
           <Button type="submit" variant="outline" className="h-11 md:h-9">Show</Button>
         </form>
       }>
-      {log.tooBroad && <p className="text-sm text-muted-foreground" role="status">That matches a lot of people, so some lines may be missing. Type more of the name or the address.</p>}
+      {log.tooBroad && <p className="text-sm text-muted-foreground" role="status">The log is long, so older lines may be missing from this search. Type more of the name or the address.</p>}
       {log.entries.length === 0 && <p className="text-sm text-muted-foreground">{search || kind ? "Nothing matches that." : "Nothing has happened yet."}</p>}
       <ul className="flex flex-col gap-3">
         {log.entries.map((e) => (
