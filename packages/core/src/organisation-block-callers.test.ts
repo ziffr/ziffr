@@ -36,10 +36,11 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/trial-summary.ts": "a mail to a Trial's person about the trial, which has no Organisation of its own",
   "packages/core/src/email-opt-out.ts": "an opt-out must always work for the address, whatever the Organisation says",
   "packages/core/src/tips.ts": "a tip goes to the account, not to a Workspace",
+  "packages/core/src/organisations.ts": "the operator path of organisationActor: an Installation Admin with a blocked account is refused; no Workspace is in hand",
   "packages/core/src/showcase-keys.ts": "Showcase keys belong to the Showcase, not to an Organisation",
 };
 
-/** Modules that build an Actor (written `: Actor = {`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
+/** Modules that build an Actor (written `: Actor = {`, `(): Actor => ({`, `{ ... } as unknown as Actor`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
  * builds one is either in IN_WORKSPACE (it asks `personBlockedIn`) or here. */
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/actor.ts": "creatorOf turns an Access Key's creator into their Actor; access-keys asks the block when the key is used",

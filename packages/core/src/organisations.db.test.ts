@@ -82,6 +82,20 @@ describe("a self-hosted Installation has one implicit Organisation (spec 0086 de
     await expect(organisationActor({ personId: op }, hostedStyle.id)).rejects.toBeInstanceOf(Forbidden);
   });
 
+  it("an Installation Admin whose account is blocked is refused on the operator path (a check, not only the sign-in ban)", async () => {
+    const op = await somebody();
+    await db().from("installation_admins").insert({ person_id: op }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", op); });
+    const org = await implicitId();
+    expect((await organisationActor({ personId: op }, org)).organisationId).toBe(org);
+    const { data: made, error } = await db().auth.admin.createUser({ email: `op-${randomUUID().slice(0, 8)}@blocked.test`, password: randomUUID(), email_confirm: true });
+    if (error || !made.user) throw new Error("test account not made");
+    cleanups.push(async () => { await db().from("profiles").update({ auth_user_id: null }).eq("id", op); await db().auth.admin.deleteUser(made.user!.id); });
+    await db().from("profiles").update({ auth_user_id: made.user.id }).eq("id", op).throwOnError();
+    await db().auth.admin.updateUserById(made.user.id, { ban_duration: "876000h" });
+    await expect(organisationActor({ personId: op }, org)).rejects.toBeInstanceOf(Forbidden);
+  });
+
   it("ZIFFR_HOSTED cannot be set on the Installation Settings page or by any core operation", async () => {
     expect(INSTALLATION_SETTINGS.some((d) => d.name === "ZIFFR_HOSTED")).toBe(false);
     const op = await somebody();

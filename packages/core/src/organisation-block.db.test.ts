@@ -13,7 +13,9 @@ import { personBlockedIn } from "./user-block";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 import { workspace } from "./test/db-fixtures";
 import { setRole } from "./invitations";
+import type { Actor } from "./actor";
 import { chatWorkspacesOf } from "./chat-current-workspace";
+import { sealSecret, slackBotContext } from "./secrets";
 import { sendingHeldBack } from "./user-block";
 import { tell } from "./organisation-people";
 
@@ -62,7 +64,7 @@ describe("blockPerson and unblockPerson", () => {
     await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
     const acting = { personId: s.owner, workspaceId: s.w.id, role: "owner" as const };
     // The other Owner is blocked, so the one who is not blocked stays an Owner (the database says so, also under a race).
-    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner who is not blocked, and the other Owner is blocked/);
+    await expect(setRole(acting, s.owner, "admin")).rejects.toThrow(/at least one Owner who is not blocked.*they do not count: ask an Organisation Admin/);
     await expect(db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError()).rejects.toBeTruthy();
     // With the block lifted, the change is fine.
     await unblockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
@@ -186,6 +188,21 @@ describe("blockPerson and unblockPerson", () => {
     await unblockPerson(me, ben);
     expect(await actorForKey(key.secret)).not.toBeNull();
     expect(await personalWebhookMayRun(s.w.id, ben)).toBe(true);
+  });
+
+  it("leaves a Workspace out of the chat Workspace list while the person is blocked, and brings it back on unblock", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    const teamId = `T${Math.random().toString(36).slice(2, 9).toUpperCase()}`;
+    await db().from("slack_installations").insert({ workspace_id: s.w.id, team_id: teamId, team_name: "Acme", app_id: "A0TEST1", bot_user_id: "UBOT123", bot_token: sealSecret("xoxb-test-token-0123456789", slackBotContext(s.w.id)), scopes: "chat:write" }).throwOnError();
+    const place = { app: "slack" as const, teamKey: teamId };
+    const me = { personId: s.owner, organisationId: s.organisation };
+    expect((await chatWorkspacesOf({ personId: ben } as Actor, place)).map((w) => w.id)).toEqual([s.w.id]);
+    await blockPerson(me, ben);
+    expect(await chatWorkspacesOf({ personId: ben } as Actor, place)).toEqual([]);
+    await unblockPerson(me, ben);
+    expect((await chatWorkspacesOf({ personId: ben } as Actor, place)).map((w) => w.id)).toEqual([s.w.id]);
+    await db().from("slack_installations").delete().eq("team_id", teamId);
   });
 });
 

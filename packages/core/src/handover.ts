@@ -5,9 +5,11 @@ import { db } from "./db";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { unseenOnObjects } from "./reveal-consent";
 import { trimObject } from "./take-off";
-import { lastOwnerWords } from "./invitations";
+import { descriptionAfterDeletion } from "./deck-edits";
+import { ensureBaseline } from "./versions";
 import { recordVersion, type VersionType } from "./versions";
 import { audit } from "./audit-log";
+import { LAST_OWNER_MESSAGE } from "./last-owner-message";
 import { getMetrics } from "./workspace-data";
 import { queueWebhookEvent } from "./webhook-events";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
@@ -114,7 +116,7 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   const { error } = await db().rpc("hand_over", { ws, leaving: personId, successor: successorId, actor_role: actor.role, actor_id: actor.personId });
   if (error) {
     if (/only Owners remove an Owner/.test(error.message)) throw new Forbidden("Only Owners remove an Owner.");
-    throw new Error(/at least one Owner/.test(error.message) ? await lastOwnerWords(actor, personId) : "The handover did not work; nothing was changed.");
+    throw new Error(/at least one Owner/.test(error.message) ? LAST_OWNER_MESSAGE : "The handover did not work; nothing was changed.");
   }
   // A Checklist Task handed on from them is no longer theirs to read.
   await db().from("actions").update({ previous_assignee_id: null }).eq("workspace_id", ws).eq("previous_assignee_id", personId);

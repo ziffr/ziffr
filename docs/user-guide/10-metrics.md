@@ -927,6 +927,7 @@ Values you sent together, such as 13 at once from a program or an assistant, are
 **Undo** is shown only where it works. It is not offered when:
 
 - someone else's value, or a newer one of yours, has arrived for that period;
+- the value changed nothing, such as 0 added, or the number already there sent again;
 - the period is locked, someone else has approved the value, or a **Correction** was made for the period;
 - the value has a **Breakdown**, was imported, or was entered for someone else;
 - you no longer submit values for the Metric, or the Metric is archived.
