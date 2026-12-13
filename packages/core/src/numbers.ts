@@ -15,12 +15,12 @@ export { findPeriodWords, type PeriodWords } from "./numbers/period-words";
 /** The largest value, in size, a number read from text may have; anything larger is a typing slip, not a value. */
 export const LARGEST_VALUE = 1e15;
 
-/** One number written in either convention ("1.234,5", "1,234.5", "1 234,5", "1'234.5", "−5", "+5", "2,5k", "1.2M"),
+/** One number written in either convention ("1.234,5", "1,234.5", "1 234,5", "1'234.5", "−5", "+5", "2,5k", "1.2M", "1,5 bn"),
  * as a number; null for anything else, and for a number that is not finite or larger than 10^15 in size. With both
  * marks, or a group that is not three digits, a number reads only one way. Only one mark followed by exactly three
  * digits ("1.500", "1,500") is ambiguous, and the Number Style settles it: its decimal mark is a decimal mark. */
 export function readNumber(text: string, style: NumberStyle): number | null {
-  const m = /^([+\-−])?(\d(?:[\d.,'’ \u00a0\u202f\u2009]*\d)?)(?:\s?([kKM]))?$/u.exec(String(text).trim());
+  const m = /^([+\-−])?(\d(?:[\d.,'’ \u00a0\u202f\u2009]*\d)?)(?:\s?([kKM]|bn))?$/u.exec(String(text).trim());
   if (!m) return null;
   // Digit runs and the marks between them. Every kind of space (plain, no-break, narrow no-break, thin) is one mark,
   // and so is either apostrophe: they only ever group digits. Two marks in a row leave an empty run, which neither a
@@ -51,8 +51,8 @@ export function readNumber(text: string, style: NumberStyle): number | null {
   if (intRuns.length > 1 && (intRuns[0].length > 3 || intRuns.slice(1).some((r) => r.length !== 3))) return null;
   const int = intRuns.join("");
   const frac = decimal === null ? "" : runs[decimal + 1];
-  // k and M move the decimal point, so 2,5k is exactly 2500 and not 2.5 × 1000 in floating point.
-  const shift = m[3] === "M" ? 6 : m[3] ? 3 : 0;
+  // k, M and bn move the decimal point, so 2,5k is exactly 2500 and not 2.5 × 1000 in floating point.
+  const shift = m[3] === "bn" ? 9 : m[3] === "M" ? 6 : m[3] ? 3 : 0;
   const point = int.length + shift;
   const digits = (int + frac).padEnd(point, "0");
   const whole = digits.slice(0, point);
@@ -72,9 +72,9 @@ export function readNumber(text: string, style: NumberStyle): number | null {
 export type NumberInText = { from: number; to: number; text: string; value: number | null };
 
 // A number in a sentence: digits, marks between digits (a space only before a group of three), an optional sign and
-// k or M. A sign after a digit is not one ("3-4" is 3 and 4). Digits that are part of a word ("2nd", "3x", "v2", "COVID-19", "1e3") are not numbers.
+// k, M or bn. A sign after a digit is not one ("3-4" is 3 and 4). Digits that are part of a word ("2nd", "3x", "v2", "COVID-19", "1e3") are not numbers.
 const NUMBER_IN_TEXT = new RegExp(
-  String.raw`(?<![\p{L}\p{N}]|[\p{N}][.,'’]|\p{L}[-‐])([+\-−])?(\d+(?:(?:[.,'’]|[ \u00a0\u202f\u2009](?=\d{3}(?!\d)))\d+)*)(?:\s?([kKM]))?(?![.,'’]?[\p{L}\p{N}])`,
+  String.raw`(?<![\p{L}\p{N}]|[\p{N}][.,'’]|\p{L}[-‐])([+\-−])?(\d+(?:(?:[.,'’]|[ \u00a0\u202f\u2009](?=\d{3}(?!\d)))\d+)*)(?:\s?([kKM]|bn))?(?![.,'’]?[\p{L}\p{N}])`,
   "gu",
 );
 

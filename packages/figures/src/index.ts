@@ -18,7 +18,7 @@ export type WriteOptions = {
   unit?: string;
   /** Which side the unit stands on: "before" without a space ("$1,200"), anything else after with one ("1.200 €"). */
   side?: string;
-  /** A short mark after the digits, such as "k" or "M"; left out for a value that is zero. */
+  /** A short mark after the digits, such as "k", "M" or "bn"; left out for a value that is zero. */
   suffix?: string;
   /** Write the sign of a change: "+" for more, the minus for less and "±" for none ("+12.0 %"). */
   change?: boolean;

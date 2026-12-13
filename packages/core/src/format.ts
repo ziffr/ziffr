@@ -37,8 +37,8 @@ export function formatValue(m: ValueUnit, v: number | null | undefined, style: N
   return writeNumber(v, m.decimals, style, { unit: m.unit, side: m.unit_position });
 }
 
-/** A value shortened for tight spaces such as chart labels: from 10,000 on as k or M, with one decimal below 100
- * ("12.3k", "126k €", "$1.2M"), never "1000k"; below 10,000 as `formatValue` writes it. */
+/** A value shortened for tight spaces such as chart labels: from 10,000 on as k, M or bn (billions), with one decimal
+ * below 100 ("12.3k", "126k €", "$1.2M", "1.1bn €"), never "1000k" or "1000M"; below 10,000 as `formatValue` writes it. */
 export function compactValue(m: ValueUnit, v: number, style: NumberStyle): string {
   if (!Number.isFinite(v)) return "–";
   const abs = Math.abs(v);
@@ -51,6 +51,10 @@ export function compactValue(m: ValueUnit, v: number, style: NumberStyle): strin
   if (n >= 1000) {
     n = short(abs / 1_000_000);
     suffix = "M";
+  }
+  if (n >= 1000) {
+    n = short(abs / 1_000_000_000);
+    suffix = "bn";
   }
   return writeNumber(v < 0 ? -n : n, Number.isInteger(n) ? 0 : 1, style, { unit: m.unit, side: m.unit_position, suffix });
 }
@@ -120,7 +124,7 @@ export function tickUnit<T extends Pick<ValueUnit, "unit">>(m: T): T {
   return longUnit(m) ? { ...m, unit: "" } : m;
 }
 
-/** The labels of an axis's ticks in one notation: all shortened (k or M, as `compactValue`) when the largest reaches
+/** The labels of an axis's ticks in one notation: all shortened (k, M or bn, as `compactValue`) when the largest reaches
  * 10,000, otherwise all written in full, with as many decimals as the step needs and never more than the Metric's. */
 export function axisLabels(m: ValueUnit, ticks: number[], step: number, style: NumberStyle): string[] {
   const top = Math.max(0, ...ticks.map(Math.abs));
@@ -130,7 +134,7 @@ export function axisLabels(m: ValueUnit, ticks: number[], step: number, style: N
     const decimals = Math.min(m.decimals, placesFor(step));
     return ticks.map((t) => formatValue({ ...m, decimals }, t, style));
   }
-  const [div, suffix] = top >= 1_000_000 ? [1_000_000, "M"] : [1000, "k"];
+  const [div, suffix] = top >= 1_000_000_000 ? [1_000_000_000, "bn"] : top >= 1_000_000 ? [1_000_000, "M"] : [1000, "k"];
   const decimals = placesFor(step / div);
   return ticks.map((t) => writeNumber(t / div, decimals, style, { unit: m.unit, side: m.unit_position, suffix }));
 }

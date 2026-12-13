@@ -40,6 +40,8 @@ const READING: Row[] = [
   { text: "2,5k", values: all(2500) },
   { text: "1.1k", values: all(1100) },
   { text: "1.2M", values: all(1200000), rows: false },
+  { text: "1.2bn", values: all(1200000000), rows: false },
+  { text: "-3 bn", values: all(-3000000000), rows: false },
   { text: "−5", values: all(-5) },
   { text: "-5", values: all(-5) },
   { text: "+5", values: all(5) },
