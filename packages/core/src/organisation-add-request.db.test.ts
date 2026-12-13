@@ -80,7 +80,7 @@ describe("requestAddPeople", () => {
     await expect(approveOrganisationRequest(s.w.actor(plain, "member"), 1)).rejects.toBeInstanceOf(Forbidden);
   });
 
-  it("gives the same answer for known and unknown addresses, and does not ask twice for one that waits", async () => {
+  it("gives the same answer for known and unknown addresses, and does not tell whether one already waits", async () => {
     const s = await setup();
     const known = await s.w.person("member", { email: "known@example.org" });
     expect(known).toBeTruthy();
@@ -89,7 +89,24 @@ describe("requestAddPeople", () => {
     const c = await requestAddPeople(s.who, { emails: ["unknown@example.org"], workspace: s.w.id, role: "guest" });
     expect(a).toEqual(b);
     expect(b).toEqual(c);
-    expect((await listOwnOrganisationRequests(s.who)).waiting).toBe(2);
+    // Always filed, counted as submitted: no answer or count shows that an address already waits.
+    const own = await listOwnOrganisationRequests(s.who);
+    expect(own.waiting).toBe(3);
+    expect(own.requests.every((r) => r.addresses === 1)).toBe(true);
+  });
+
+  it("refuses another spelling of the Admin's own mailbox", async () => {
+    const s = await setup();
+    await expect(requestAddPeople(s.who, { emails: ["boss+alias@example.org"], workspace: s.w.id, role: "member" })).rejects.toBeInstanceOf(Refused);
+    await expect(requestAddPeople(s.who, { emails: ["BOSS@example.org"], workspace: s.w.id, role: "member" })).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("logs only the number of addresses when an Owner approves by hand", async () => {
+    const s = await setup();
+    await requestAddPeople(s.who, { emails: ["good@example.org", "other@example.org"], workspace: s.w.id, role: "member" });
+    await approveOrganisationRequest(s.ownerActor, await waitingId(s.w.id));
+    const { data } = await db().from("organisation_log").select("details").eq("organisation_id", s.organisation).eq("kind", "Add request approved");
+    expect(data?.[0]?.details).toEqual({ addresses: 2, role: "member" });
   });
 
   it("limits the requests waiting per Admin", async () => {
