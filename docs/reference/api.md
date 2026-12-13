@@ -3765,7 +3765,7 @@ The words and current numbers of the slides, cut as the creator's own PowerPoint
 
 `GET /decks/{id}/file` · scope `decks:read`
 
-The PowerPoint file the creator could download, base64 inside the answer. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. Ziffr sends nothing.
+The PowerPoint file the creator could download, base64 inside the answer. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. This call sends nothing: see POST /deck-mails.
 
 **Parameters**
 
@@ -3793,6 +3793,73 @@ The PowerPoint file the creator could download, base64 inside the answer. It hol
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: `format=pdf` (not available yet), a deck made with the old editor, no slide to give, or a file that is too large.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Prepare a mail of a deck
+
+`POST /deck-mails` · scope `decks:send`
+
+Prepares a mail of one deck's PowerPoint file from Ziffr to one address. It mails nothing. The key's creator opens `url` and presses Send with their own sign-in; only there can they approve an address for a spoken yes. Needs decks:read and decks:send. A prepared mail lasts 24 hours; at most 10 wait and 30 are prepared a day.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `deck` | integer | yes | The id of a deck from GET /decks. |
+| `format` | `"powerpoint"`, `"pdf"` | yes | Ask the person which. "pdf" is answered with "not yet". |
+| `email` | string, at most 254 characters | yes | The one address it is mailed to. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `url` | string | yes | Where the person presses Send, signed in to Ziffr. |
+| `deck` | object | yes |  |
+| `deck.id` | integer | yes |  |
+| `deck.name` | string | yes |  |
+| `format` | string | yes |  |
+| `recipient` | string | yes | The address it would go to. |
+| `approved` | boolean | yes | The person approved this address in Ziffr: after their spoken yes, this key may send it. |
+| `expiresAt` | string | yes | Not sent by then, it never is. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: `format: pdf` (not available yet), a bad address, a deck made with the old editor, or too many waiting; the message says which.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Send a prepared deck mail to an approved address
+
+`POST /deck-mails/{id}/send` · scope `decks:send`
+
+Sends a mail this same key prepared, only when its creator approved that exact address in Ziffr: ask them first, naming deck, format and address, and send only on their yes. The file holds what they may see at that moment. The mail names them, replies go to them, its words are fixed, and they get a mail saying what went to whom. Sent once. Recorded in the Audit Log. At most 10 a day per person, 50 per Workspace and 5 to one address.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `sent` | boolean | yes |  |
+| `recipient` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. A mail another key or person prepared.
+- 422: An address that is not approved (the message has the page for the person), a mail already sent, declined or expired, an address that asked for no decks, a day's limit, or mail not set up.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

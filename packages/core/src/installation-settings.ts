@@ -128,6 +128,8 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
   ZIFFR_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_TIPS_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_DECK_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET: (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(v) ? null : "A configuration set name is up to 64 letters, digits, hyphens and underscores."),
   ZIFFR_SES_SNS_TOPIC_ARN: (v) => (sesTopic(v) ? null : "A topic ARN looks like arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback."),
   ZIFFR_INBOUND_DOMAIN: (v) => (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) ? null : "The domain for replies looks like in.ziffr.example.com."),
   ZIFFR_INBOUND_SECRET: (v) => (/^\S{32,200}$/.test(v) ? null : "The signing secret has 32 to 200 characters, without spaces."),

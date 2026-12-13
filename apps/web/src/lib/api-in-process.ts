@@ -20,6 +20,8 @@ import * as dashboard from "@/app/api/v1/dashboards/[id]/route";
 import * as decks from "@/app/api/v1/decks/route";
 import * as deck from "@/app/api/v1/decks/[id]/route";
 import * as deckFile from "@/app/api/v1/decks/[id]/file/route";
+import * as deckMails from "@/app/api/v1/deck-mails/route";
+import * as deckMailSend from "@/app/api/v1/deck-mails/[id]/send/route";
 import * as findings from "@/app/api/v1/dashboards/[id]/findings/route";
 import * as finding from "@/app/api/v1/dashboards/[id]/findings/[findingId]/route";
 import * as dashboardSnapshots from "@/app/api/v1/dashboards/[id]/snapshots/route";
@@ -92,6 +94,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["decks", decks],
   ["decks/[id]", deck],
   ["decks/[id]/file", deckFile],
+  ["deck-mails", deckMails],
+  ["deck-mails/[id]/send", deckMailSend],
   ["feeds", feeds],
   ["feeds/[id]", feed1],
   ["groups", groups],

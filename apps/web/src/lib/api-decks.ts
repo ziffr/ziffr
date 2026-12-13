@@ -2,7 +2,8 @@
 // PowerPoint file is, its slides' words, and the refusals in words. Visibility: the core's readDeckWithKey decides what
 // is in it; this draws that answer and reads nothing else, so the words and the file hold the same slides and numbers.
 import { Refused, type KeyActor } from "@ziffr/core/actor";
-import { DECK_FILE_MAX_BYTES, DeckFileLimit, assertDeckFileRoom, readDeckWithKey, recordDeckFileWithKey } from "@ziffr/core/api-decks";
+import { DECK_FILE_MAX_BYTES, DeckFileLimit, claimDeckFile, readDeckWithKey, recordDeckFileWithKey } from "@ziffr/core/api-decks";
+import type { ReadDeck } from "@ziffr/core/deck-read";
 import type { DeckDrawing, SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import { flatten, type TextBody } from "@ziffr/core/deck-drawing/objects";
 import { deckFileName } from "@/decks/file/file-name";
@@ -30,8 +31,7 @@ export function slideWords(slide: SlideDrawing): string[] {
   });
 }
 
-async function drawn(actor: KeyActor, id: number): Promise<{ name: string; today: string; leftOut: number; drawing: DeckDrawing }> {
-  const { read, today } = await readDeckWithKey(actor, id);
+function drawn({ read, today }: { read: ReadDeck; today: string }): { name: string; today: string; leftOut: number; drawing: DeckDrawing } {
   const drawing = drawMadeDeckFile(read, today, { fonts: FONT_SET.powerpoint, address: SITE_URL });
   if (!drawing?.slides.length) throw new Refused("This deck has no slide you can be given.");
   return { name: read.deck.name, today, leftOut: read.leftOut, drawing };
@@ -39,7 +39,7 @@ async function drawn(actor: KeyActor, id: number): Promise<{ name: string; today
 
 /** One deck as GET /decks/{id} answers it: the words of the slides its file would hold, as they are written today. */
 export async function deckWords(actor: KeyActor, req: Request, id: number) {
-  const { name, today, leftOut, drawing } = await drawn(actor, id);
+  const { name, today, leftOut, drawing } = drawn(await readDeckWithKey(actor, id));
   return {
     id, name, asOf: today, url: new URL(`/decks/${id}`, req.url).toString(), slidesLeftOut: leftOut,
     slides: drawing.slides.map((s, i) => ({ number: i + 1, headline: s.headline, words: slideWords(s) })),
@@ -49,12 +49,21 @@ export async function deckWords(actor: KeyActor, req: Request, id: number) {
 /** One deck as a PowerPoint file, inside the answer: written by the code the member's own download uses, and recorded in
  * the Audit Log before it is sent. No picture is turned into another kind here, so an SVG logo is left out. */
 export async function deckPowerPoint(actor: KeyActor, id: number) {
-  await assertDeckFileRoom(actor);
-  const { name, leftOut, drawing } = await drawn(actor, id);
+  // A deck they may not open costs nothing; from here on the building counts, whether or not its file can be handed over.
+  const read = await readDeckWithKey(actor, id);
+  await claimDeckFile(actor);
+  const { name, leftOut, drawing } = drawn(read);
   const bytes = await writeDeckFile(drawing, { kind: "powerpoint", title: name, address: SITE_URL });
   if (bytes.byteLength > DECK_FILE_MAX_BYTES) throw new Refused("This deck's file is too large to hand over here. Download it in Ziffr.");
   await recordDeckFileWithKey(actor, { id, name });
   return { id, name, fileName: deckFileName(name, "powerpoint"), mimeType: PPTX, size: bytes.byteLength, slidesLeftOut: leftOut, data: Buffer.from(bytes).toString("base64") };
+}
+
+/** The file a Deck Mail carries (deck-mails.ts), from what its sender may see now: written by the same code. */
+export async function deckMailFile(read: ReadDeck, today: string): Promise<{ filename: string; content: Buffer }> {
+  const { name, drawing } = drawn({ read, today });
+  const bytes = await writeDeckFile(drawing, { kind: "powerpoint", title: name, address: SITE_URL });
+  return { filename: deckFileName(name, "powerpoint"), content: Buffer.from(bytes) };
 }
 
 /** Turns what a deck call is refused with into an answer: used-up files are 429, a reason about the deck is 422, and

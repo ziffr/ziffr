@@ -53,8 +53,12 @@ export const OPT_OUT_KINDS = ["prompt", "reminder"];
  * and its logo as a picture to attach (shown as cid:ziffr-logo). `replyTo` is the Delivery's own reply address, when replies come back.
  * `action` is the address Ziffr itself added to the words: the HTML's button, never taken from the words (mail-links.ts). */
 export type OutgoingMail = { to: string; subject: string; text: string; html?: string; logo?: { content: Buffer; contentType: string }; fromName?: string; replyTo?: string; unsubscribe?: string; action?: MailAction;
-  /** A sender of its own instead of ZIFFR_MAIL_FROM, from the Installation's settings only (Tips, spec 0091). */
+  /** A sender of its own instead of ZIFFR_MAIL_FROM, from the Installation's settings only (Tips, spec 0091; Deck Mails). */
   from?: string;
+  /** The Amazon SES configuration set to send it under, from the Installation's settings only (Deck Mails). */
+  sesConfigurationSet?: string;
+  /** Files that go with it: a Deck Mail's PowerPoint file (deck-mails.ts) and nothing else. */
+  files?: { filename: string; content: Buffer; contentType: string }[];
   /** Set only for a code or link the person has just asked for to get in or to prove who they are (a sign-in email, the
    * code to delete an account): it goes even to an address under a Mail Block, so nobody is locked out silently. */
   evenIfBlocked?: true };
@@ -201,7 +205,7 @@ export function smtpMessage(mail: OutgoingMail, settings: Settings): SendMailOpt
   const sender = mail.from ?? String(settings.ZIFFR_MAIL_FROM);
   const name = sender.match(/^\s*([^<]+?)\s*</)?.[1];
   const address = fromAddress(settings, sender);
-  const attachments = pictures(mail);
+  const attachments = [...pictures(mail), ...(mail.files ?? []).map((f) => ({ ...f, contentDisposition: "attachment" as const }))];
   return {
     // "<Workspace> via Ziffr": the Workspace's name is a label, Ziffr's own sender name stays in it.
     from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address } : name ? { name: headerSafe(name), address } : address,
@@ -211,6 +215,7 @@ export function smtpMessage(mail: OutgoingMail, settings: Settings): SendMailOpt
     // Automated mail: no out-of-office replies to it (RFC 3834). One-click unsubscribe where it applies (RFC 8058).
     headers: {
       "Auto-Submitted": "auto-generated",
+      ...(mail.sesConfigurationSet ? { "X-SES-CONFIGURATION-SET": mail.sesConfigurationSet } : {}),
       ...(mail.unsubscribe ? { "List-Unsubscribe": `<${mail.unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
     },
   };
@@ -244,7 +249,7 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
   const blocked = !mail.evenIfBlocked && (await mailBlocked(mail.to));
   if (blocked && workspaceId !== null && (await blockedByOwnMail(workspaceId, mail.to))) throw new MailBlocked();
-  const message = composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) });
+  const message = composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.sesConfigurationSet ? { sesConfigurationSet: mail.sesConfigurationSet } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}), ...(mail.files ? { files: mail.files } : {}), ...(mail.evenIfBlocked ? { evenIfBlocked: true } : {}) });
   const sent = blocked ? droppedMail() : await transport(message);
   if (workspaceId !== null) await noteSent(workspaceId, sent.providerId, settings);
   return sent.messageId;

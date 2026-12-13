@@ -13,6 +13,7 @@ import { parseQuarter, quarterName, scheduleTimeline, shiftQuarter, TIMELINE_GRO
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
 import { listShareProposals } from "@ziffr/core/share-proposals";
+import { listDeckMails } from "@ziffr/core/deck-mails";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { ShareProposalButtons } from "@/components/share-proposal-buttons";
@@ -51,13 +52,14 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const metricId = num(one("metric"));
   const quarter = parseQuarter(one("q"));
   const earlier = one("earlier") === "1";
-  const [tl, people, link, demo, proposals, quickAddOn] = await Promise.all([
+  const [tl, people, link, demo, proposals, quickAddOn, deckMails] = await Promise.all([
     scheduleTimeline(actor, { quarter, earlier, show, workflowId, metricId }),
     getProfileMap(),
     myCalendarLink(actor),
     isDemo(),
     listShareProposals(actor),
     workspaceQuickAdd(actor),
+    listDeckMails(actor),
   ]);
   const quickAdd = !demo && quickAddOn;
   const current = tl.quarter === tl.today.slice(0, 4) + "-Q" + (Math.floor((Number(tl.today.slice(5, 7)) - 1) / 3) + 1);
@@ -69,7 +71,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const next = shiftQuarter(tl.quarter, 1);
   const todayQuarter = shiftQuarter(tl.quarter, 0) === tl.quarter && current ? tl.quarter : "";
   const showNeeds = !show.length || show.includes("needs");
-  const nothingAtAll = !tl.pinned.length && !tl.rows.length && !(showNeeds && proposals.length);
+  const nothingAtAll = !tl.pinned.length && !tl.rows.length && !(showNeeds && (proposals.length || deckMails.length));
   const filterBase = { q: sp.q ?? "", earlier: sp.earlier ?? "" };
   const workflows = tl.workflows.map((w) => ({ id: String(w.id), label: w.name }));
   const metrics = tl.metrics.map((m) => ({ id: String(m.id), label: m.name }));
@@ -130,6 +132,19 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                     <Link href={`/actions/share/${p.id}?back=${encodeURIComponent(address)}`} className="text-sm font-medium underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{p.kind === "view_link" ? "See what they will see, and confirm" : "Review and confirm"}</Link>
                     <ShareProposalButtons id={p.id} showConfirm={false} />
                   </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {showNeeds && deckMails.length > 0 && (
+          <section aria-label="Decks to send">
+            <h2 className="mb-2 text-sm font-semibold">Decks waiting for your Send <span className="font-normal text-muted-foreground">{deckMails.length}</span></h2>
+            <ul className="overflow-hidden stock rounded-[var(--radius-card)]">
+              {deckMails.map((m) => (
+                <li key={m.id} className="border-b border-border px-4 py-1 last:border-0">
+                  <Link href={`/actions/deck/${m.id}?back=${encodeURIComponent(address)}`} className="flex min-h-11 items-center break-words text-sm font-medium underline">Send “{m.deck.name}” to {m.recipient}?</Link>
                 </li>
               ))}
             </ul>
