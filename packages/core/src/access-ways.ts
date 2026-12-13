@@ -67,12 +67,15 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
     for (const t of tokens) if (t.metric_id === id && tokenValid(t, tokens)) add(t.submitter_id, { kind: "submitter", standIn: !!t.stands_in_for });
     // Dashboards and decks that show it and that the ACTOR sees: whoever owns them or has them shared sees the Metric through them (#2949).
     // Widgets and decks of every dashboard are read (paged, strictly) so a way through one the actor cannot see is still found; only the actor's own are named.
+    // Cost: the filter by Metric is made here, not in SQL, because a Metric can be named in a widget's settings or a deck's document, not only in `metric_ids`;
+    // a SQL pre-filter that missed one would drop a way (a person shown as having less access than they have). Rows are small and read in pages of 1,000.
     const [mineDash, mineDecks, widgetRows, deckRows, ownerDash, ownerDecks] = await Promise.all([
       visibleDashboards(ws, actor.personId, undefined, true), visibleDecks(ws, actor.personId, undefined, true),
       allRows<{ dashboard_id: number | null; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), STRICT)),
       allRows<{ id: number; document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to), STRICT)),
-      mustRead(db().from("dashboards").select("id, owner_id").eq("workspace_id", ws), STRICT).then((r) => r.data ?? []),
-      mustRead(db().from("decks").select("id, owner_id").eq("workspace_id", ws), STRICT).then((r) => r.data ?? []),
+      // Paged too: the plain read stops at 1,000 rows, and an owner past that would be left out.
+      allRows<{ id: number; owner_id: string }>((from, to) => mustRead(db().from("dashboards").select("id, owner_id").eq("workspace_id", ws).order("id").range(from, to), STRICT)),
+      allRows<{ id: number; owner_id: string }>((from, to) => mustRead(db().from("decks").select("id, owner_id").eq("workspace_id", ws).order("id").range(from, to), STRICT)),
     ]);
     const showing = {
       dashboard: new Set(widgetRows.filter((w) => widgetMetricIds(w.metric_ids, w.settings).includes(id)).map((w) => w.dashboard_id as number)),
