@@ -97,11 +97,14 @@ export type ExpandedShares = readonly (Share & { workspace_id: string })[];
 /** Dashboards of the current workspace the viewer owns or that were shared with them. `shares` saves reading them
  * again when the caller already has them. */
 export async function visibleDashboards(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DashboardAccess[]> {
-  const [{ data: dashboards, error }, all] = await Promise.all([db().from("dashboards").select("*").eq("workspace_id", ws).order("id"), shares ?? getShares(ws, strict)]);
-  if (strict && error) throw new Error(STRICT_WORDS);
-  const roles = objectRoles(ws, viewer, "dashboard", dashboards ?? [], all);
+  // Read page by page: above 1,000 dashboards a dropped row would hide one the viewer sees. `strict`: a failed page throws.
+  const [dashboards, all] = await Promise.all([
+    allRows<Dashboard & { workspace_id: string }>((from, to) => { const q = db().from("dashboards").select("*").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    shares ?? getShares(ws, strict),
+  ]);
+  const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
-  return (await openRows("dashboards", ws, (dashboards ?? []).filter((d) => roles.has(d.id)))).map((d) => ({ ...d, role: roles.get(d.id)! }));
+  return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...d, role: roles.get(d.id)! }));
 }
 
 /** A deck with the viewer's role on it. */
@@ -110,10 +113,13 @@ export type DeckAccess = { id: number; name: string; owner_id: string; updated_a
 /** Decks of the current workspace the viewer owns or that were shared with them (directly or through a Group).
  * `shares` saves reading them again when the caller already has them. */
 export async function visibleDecks(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DeckAccess[]> {
-  const [{ data: decks, error }, all] = await Promise.all([db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("updated_at", { ascending: false }), shares ?? getShares(ws, strict)]);
-  if (strict && error) throw new Error(STRICT_WORDS);
-  const roles = objectRoles(ws, viewer, "deck", decks ?? [], all);
-  return (decks ?? []).filter((d) => roles.has(d.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
+  // Read page by page (newest first, the id breaks ties so no page repeats or skips a deck); `strict`: a failed page throws.
+  const [decks, all] = await Promise.all([
+    allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("updated_at", { ascending: false }).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    shares ?? getShares(ws, strict),
+  ]);
+  const roles = objectRoles(ws, viewer, "deck", decks, all);
+  return decks.filter((d) => roles.has(d.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
 }
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */

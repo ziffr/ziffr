@@ -1,5 +1,5 @@
 // The ways a person has access, against the real database (ticket #2933, Share panels). The matrix is the one in the user guide
-// ("Who sees a Metric: all the ways"): Member or Guest × a direct Share × Everyone × Submitter × a shared dashboard.
+// ("Who sees a Metric: all the ways"): Member or Guest × a direct Share × Everyone × Submitter × a shared dashboard × a pending share of an invitation (which gives nothing).
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -7,6 +7,7 @@ import { accessWays } from "./access-ways";
 import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { share } from "./sharing";
+import { inviteAndShare } from "./invitations";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -26,8 +27,8 @@ async function dashboardShowing(w: W, owner: string, metricId: number, name = "B
 describe("accessWays: every way a person has access to a Metric", () => {
   it("matches who sees the Metric, across Member/Guest × direct × Everyone × Submitter × shared dashboard", async () => {
     const w = await ws(); const sara = await w.person("owner"); const everyone = await everyoneOf(w);
-    for (const role of ["member", "guest"] as const) for (let mask = 0; mask < 16; mask++) {
-      const [direct, viaEveryone, submits, onBoard] = [1, 2, 4, 8].map((b) => (mask & b) !== 0);
+    for (const role of ["member", "guest"] as const) for (let mask = 0; mask < 32; mask++) {
+      const [direct, viaEveryone, submits, onBoard, invited] = [1, 2, 4, 8, 16].map((b) => (mask & b) !== 0);
       const p = await w.person(role); const m = await w.metric(sara);
       if (direct) await w.share(m.id, p);
       if (viaEveryone) await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, group_id: everyone, role: "viewer" });
@@ -36,6 +37,8 @@ describe("accessWays: every way a person has access to a Metric", () => {
         const d = await dashboardShowing(w, sara, m.id);
         await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: d, user_id: p, role: "viewer" });
       }
+      // A pending share of an invitation is no access until the invitation is accepted: it adds no way and shows no Metric to anyone.
+      if (invited) await inviteAndShare(w.actor(sara), { email: `invited-${role}-${mask}@example.test`, role, type: "metric", id: m.id, access: "viewer" }, undefined, false);
       const mine = (await accessWays(w.actor(sara), "metric", m.id)).find((a) => a.personId === p);
       const kinds = (mine?.ways ?? []).map((x) => x.kind).sort();
       const expected = [direct && "direct", viaEveryone && role !== "guest" && "group", submits && "submitter", onBoard && "on"].filter(Boolean).sort();
@@ -102,6 +105,16 @@ describe("accessWays: every way a person has access to a Metric", () => {
     await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: d, user_id: ben, role: "viewer" });
     const seen = await accessWays(w.actor(sara), "metric", m.id);
     expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", id: d, name: "Big" }]);
+  });
+
+  it("finds a dashboard the person asking sees past the first thousand dashboards", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    await db().from("dashboards").insert(Array.from({ length: 1000 }, (_, i) => ({ name: `Filler ${i}`, owner_id: sara, workspace_id: w.id })));
+    const last = await dashboardShowing(w, sara, m.id, "Last board");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: last, user_id: ben, role: "viewer" });
+    const seen = await accessWays(w.actor(sara), "metric", m.id);
+    expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", id: last, name: "Last board" }]);
   });
 
   it("shows a Guest only their own line, and nobody else's name", async () => {
