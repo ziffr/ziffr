@@ -122,4 +122,52 @@ describe("taking a Metric off dashboards and decks its owner cannot see", () => 
     expect(JSON.stringify((await db().from("decks").select("document").eq("id", deck).single()).data!.document)).not.toContain(`[${m.id}]`);
     expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
   });
+
+  it("takes off two boards that kept each other alive (viewers of each other's boards), in one run", async () => {
+    const { w, ben, sara, m, d } = await setup();
+    const carl = await w.person("member");
+    await share(w.actor(ben, "member"), "metric", m.id, carl, "viewer");
+    const d2 = await createDashboard(w.actor(carl, "member"), "Carl's board");
+    await placeWidget(w.actor(carl, "member"), d2, { type: "metric", id: m.id });
+    await share(w.actor(sara, "member"), "dashboard", d, carl, "viewer");
+    await share(w.actor(carl, "member"), "dashboard", d2, sara, "viewer");
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    await share(w.actor(ben, "member"), "metric", m.id, carl, null);
+    expect(await countHiddenPlacements(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 2, decks: 1 });
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 2, decks: 1 });
+    expect(await widgets(d)).toBe(0);
+    expect(await widgets(d2)).toBe(0);
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+  });
+
+  it("takes off a chain of boards in one run: the second run finds nothing", async () => {
+    const { w, ben, sara, m, d } = await setup();
+    const carl = await w.person("member");
+    await share(w.actor(ben, "member"), "metric", m.id, carl, "viewer");
+    const d2 = await createDashboard(w.actor(carl, "member"), "Carl's board");
+    await placeWidget(w.actor(carl, "member"), d2, { type: "metric", id: m.id });
+    await share(w.actor(carl, "member"), "dashboard", d2, sara, "viewer");
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    await share(w.actor(ben, "member"), "metric", m.id, carl, null);
+    expect(await countHiddenPlacements(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 2, decks: 1 });
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 2, decks: 1 });
+    expect(await widgets(d)).toBe(0);
+    expect(await widgets(d2)).toBe(0);
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+  });
+
+  it("keeps a board whose owner still holds a Share on the Metric, and the board of a person who sees the Metric through it", async () => {
+    const { w, ben, sara, m, d } = await setup();
+    const carl = await w.person("member");
+    await share(w.actor(ben, "member"), "metric", m.id, carl, "viewer");
+    const d2 = await createDashboard(w.actor(carl, "member"), "Carl's board");
+    await placeWidget(w.actor(carl, "member"), d2, { type: "metric", id: m.id });
+    await share(w.actor(carl, "member"), "dashboard", d2, sara, "viewer");
+    await share(w.actor(ben, "member"), "metric", m.id, sara, null);
+    // Carl keeps his Share, so his board stays; Sara sees the Metric through it, so her dashboard and deck stay too.
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+    expect(await widgets(d)).toBe(1);
+    expect(await widgets(d2)).toBe(1);
+    expect(await takeMetricOffHidden(w.actor(ben, "member"), m.id)).toEqual({ dashboards: 0, decks: 0 });
+  });
 });

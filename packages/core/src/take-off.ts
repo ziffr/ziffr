@@ -41,8 +41,8 @@ const STRICT = "Ziffr could not check where the Metric is shown. Try again.";
 
 /** The dashboards and decks of the Workspace that show this Metric live and whose own owner cannot see it any other way: no Share,
  * Group, Token or Stand-in of theirs, and no other dashboard or deck of theirs. Whether the Metric's owner can see the object is
- * irrelevant. Per object: its owner's sight is worked out leaving the object itself out (`unseenOnObjects`, `excludeTargets`), so an
- * object cannot justify itself, and a person who still holds a Share keeps their dashboard. Ids stay inside the core. */
+ * irrelevant. Judged to a fixpoint with every candidate board blanked (`unseenOnObjects`, `blankBoards`), so no board justifies itself
+ * or another candidate, and a person who still holds a Share keeps their dashboard. Ids stay inside the core. */
 async function hiddenPlacements(actor: Actor, metricId: number): Promise<{ dashboards: number[]; decks: number[] }> {
   const ws = actor.workspaceId;
   const [widgetRows, deckRows] = await Promise.all([
@@ -62,11 +62,24 @@ async function hiddenPlacements(actor: Actor, metricId: number): Promise<{ dashb
   };
   await ownersOf("dashboards", "dashboard", dashIds);
   await ownersOf("decks", "deck", deckIds);
-  const hidden = { dashboards: [] as number[], decks: [] as number[] };
-  for (const [owner, objects] of owners) {
-    const unseen = await unseenOnObjects(ws, owner, objects, new Set(), true);
-    for (const o of objects) if (unseen.get(`${o.type}:${o.id}`)?.has(metricId)) (o.type === "deck" ? hidden.decks : hidden.dashboards).push(o.id);
+  // To a fixpoint: judged as if every candidate board had already lost the Metric (`blankBoards`), so boards cannot keep each other
+  // alive (two people viewing each other's boards, or a chain). A candidate whose owner still sees it by a route that does not
+  // depend on a candidate (own Metric, a Share on it, a board that is not a candidate) stays and is no longer a candidate; because
+  // it now counts as showing the Metric for its viewers, the rest is judged again. Each round only shrinks the set: bounded.
+  const cand = new Set<string>([...dashIds.map((id) => `dashboard:${id}`), ...deckIds.map((id) => `deck:${id}`)]);
+  for (let round = 0; round <= dashIds.length + deckIds.length + 1; round++) {
+    const blank = { dashboards: new Set(dashIds.filter((id) => cand.has(`dashboard:${id}`))), decks: new Set(deckIds.filter((id) => cand.has(`deck:${id}`))) };
+    const kept: string[] = [];
+    for (const [owner, objects] of owners) {
+      const mine = objects.filter((o) => cand.has(`${o.type}:${o.id}`));
+      if (!mine.length) continue;
+      const unseen = await unseenOnObjects(ws, owner, mine, new Set(), false, blank);
+      for (const o of mine) if (!unseen.get(`${o.type}:${o.id}`)?.has(metricId)) kept.push(`${o.type}:${o.id}`);
+    }
+    if (!kept.length) break;
+    for (const k of kept) cand.delete(k);
   }
+  const hidden = { dashboards: dashIds.filter((id) => cand.has(`dashboard:${id}`)), decks: deckIds.filter((id) => cand.has(`deck:${id}`)) };
   return hidden;
 }
 
