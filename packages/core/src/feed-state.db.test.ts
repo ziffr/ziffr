@@ -5,7 +5,7 @@ import "./workflow-engine";
 import type { FeedActor } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { db } from "./db";
-import { addFeedToMetric, createFeed, createFeedKey, feedUpdateMode, setFeedUpdateMode, submitFeedObservations, type FeedItem } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, feedUpdateMode, feedWinsOverPeople, listFeeds, setFeedUpdateMode, setFeedWinsOverPeople, submitFeedObservations, type FeedItem } from "./feeds";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { opened, workspace } from "./test/db-fixtures";
@@ -207,7 +207,8 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
   const notices = async (workspaceId: string) => ((await db().from("deliveries").select("id").eq("workspace_id", workspaceId).eq("kind", "notice")).data ?? []).length;
 
   it("Correction, then the same resend: the figure stays the corrected one; a changed set is refused, once told", async () => {
-    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
+    await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);
     await submitFeedObservations(feed, set(m.slug, [5]), quiet());
     const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
     const place = { workspaceId: w.id, metricId: m.id, period };
@@ -225,6 +226,61 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
     const owners = (await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("role", "owner")).data!.length;
     expect(owners).toBeGreaterThan(0);
     expect(await notices(w.id)).toBe(owners);
+  });
+
+  describe("Feed wins over other channels", () => {
+    it("is on by default, shown in the list, and only an Owner or Admin changes it", async () => {
+      const { w, owner, feedId } = await feedOn("state");
+      expect(await feedWinsOverPeople(w.id, feedId)).toBe(true);
+      expect((await listFeeds(w.actor(owner))).find((f) => f.id === feedId)?.wins_over_people).toBe(true);
+      await setFeedWinsOverPeople(w.actor(owner), feedId, false);
+      expect((await listFeeds(w.actor(owner))).find((f) => f.id === feedId)?.wins_over_people).toBe(false);
+      await expect(setFeedWinsOverPeople(w.actor(owner), feedId, "no" as never)).rejects.toThrow();
+      await expect(setFeedWinsOverPeople(w.actor(await w.person("member"), "member"), feedId, true)).rejects.toThrow();
+    });
+
+    it("on: a changed set after a Correction replaces it, the figure follows the Feed, an identical resend is a no-op, the Owners are told", async () => {
+      const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+      await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+      const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+      const place = { workspaceId: w.id, metricId: m.id, period };
+      await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+      expect(await figure(w, m.id)).toBe(9);
+      const before = await notices(w.id);
+      const r = (await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0];
+      expect(r.status).toBe("recorded");
+      expect(await figure(w, m.id)).toBe(6);
+      expect((await raw(m.id)).filter((x) => x.feed_id === null).length).toBe(0);
+      expect(await notices(w.id)).toBeGreaterThan(before);
+      const again = await notices(w.id);
+      expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("unchanged");
+      expect(await figure(w, m.id)).toBe(6);
+      expect(await notices(w.id)).toBe(again);
+    });
+
+    it("off: refused as before, nothing written", async () => {
+      const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
+      await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);
+      await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+      const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+      const place = { workspaceId: w.id, metricId: m.id, period };
+      await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+      const r = (await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0];
+      expect((r as { code?: string }).code).toBe("period_edited_by_person");
+      expect(await figure(w, m.id)).toBe(9);
+      expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
+    });
+
+    it("on: a locked period still answers locked", async () => {
+      const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+      await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+      const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+      const place = { workspaceId: w.id, metricId: m.id, period };
+      await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+      await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
+      expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("locked");
+      expect(await figure(w, m.id)).toBe(9);
+    });
   });
 
   it("an empty send does not forget the person's value: resending the old set stays unchanged", async () => {
@@ -246,7 +302,8 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
   });
 
   it("a person's value on the mismatch path supersedes the rows; the same resend is still unchanged", async () => {
-    const { w, m, feed, person } = await withPerson();
+    const { w, m, feed, person, owner } = await withPerson();
+    await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);
     await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
     // The stored figure no longer matches what the live rows make (as after an edit outside), so the next value supersedes them all.
     const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).limit(1);
@@ -324,7 +381,8 @@ describe("a Feed's mark follows its rows (spec 0110, the Feed's own undone set a
   });
 
   it("a second edit after the rows come back sends a new notice", async () => {
-    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
+    await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);
     await submitFeedObservations(feed, set(m.slug, [5]), quiet());
     await correct(w, m.id, 9);
     const before = await notices(w.id);
@@ -346,7 +404,8 @@ describe("a Feed's mark follows its rows (spec 0110, the Feed's own undone set a
   });
 
   it("Correction, Lock with its clean-up, unlock, then a resend: unchanged and the corrected figure stays", async () => {
-    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
+    await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);
     await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
     await correct(w, m.id, 9);
     await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });

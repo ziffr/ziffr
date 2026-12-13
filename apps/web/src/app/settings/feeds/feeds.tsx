@@ -10,8 +10,9 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
-import { createFeed, createFeedKey, deleteFeed, renameFeed, revokeFeedKey } from "@/app/feed-actions";
+import { createFeed, createFeedKey, deleteFeed, renameFeed, revokeFeedKey, setFeedWinsOverPeople } from "@/app/feed-actions";
 import type { FeedInfo } from "@ziffr/core/feeds";
 import type { AccessLogEntry } from "@ziffr/core/access-log";
 import { callTime, RecentCalls } from "@/components/recent-calls";
@@ -76,6 +77,10 @@ function FeedRow({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Record
         <Button type="button" variant="ghost" size="icon" className={iconBtn} disabled={pending} aria-label={`Delete ${f.name}`} onClick={async () => { if (await confirm({ title: `Delete the Feed “${f.name}”?`, description: "Its keys stop at once; its values stay.", confirmLabel: "Delete Feed" })) run(() => deleteFeed(f.id), "Feed deleted"); }}><Trash2 aria-hidden /></Button>
       </div>
       <p className="text-muted-foreground">{f.metrics.length ? <>Submits to {f.metrics.map((m) => m.name).join(", ")}.</> : "Submits to no Metric yet: choose it under a Metric’s Settings."}</p>
+      <label className="flex min-h-11 items-start gap-3 py-1" htmlFor={`feed-wins-${f.id}`}>
+        <NativeCheckbox id={`feed-wins-${f.id}`} className="mt-0.5 size-5" checked={f.wins_over_people} disabled={pending} onChange={(e) => run(() => setFeedWinsOverPeople(f.id, e.target.checked), e.target.checked ? "This Feed now wins" : "A value entered by hand now stays")} />
+        <span><span className="font-medium">Feed wins over other channels</span><br /><span className="text-muted-foreground">When on, a changed set from this Feed replaces a value a person entered by hand. When off, a value entered by hand stays and the Feed’s changed set is refused.</span></span>
+      </label>
       {f.keys.length > 0 && (
         <ul className="divide-y divide-border rounded-[var(--radius-control)] border border-border">
           {f.keys.map((k) => (

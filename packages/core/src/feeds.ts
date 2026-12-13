@@ -18,7 +18,7 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, feedSetRecording, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersPeriodEdited, type FeedUpdateMode } from "./feed-state";
+import { FEED_STATE_MAX, feedSetRecording, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { figureOfWithSummary } from "./period-aggregation";
@@ -49,6 +49,8 @@ export type FeedInfo = {
   created_at: string;
   keys: { id: number; name: string; prefix: string; expires_on: string; revoked: boolean; last_used_at: string | null }[];
   metrics: { id: number; name: string }[];
+  /** "Feed wins over other channels": on, a changed set from this Feed replaces a value a person entered by hand; off, that value stays and the changed set is refused. */
+  wins_over_people: boolean;
   /** The last call with any of its keys. */
   last_call: string | null;
   /** Values recorded and refused in the last 24 hours. */
@@ -108,6 +110,21 @@ export async function setFeedUpdateMode(actor: Actor, feedId: string, mode: Feed
   await audit(actor, { kind: "feed.update_mode_changed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { mode } });
 }
 
+/** Whether a Feed wins over other channels (on by default): a changed set replaces a value a person entered by hand. A Feed that cannot be read wins, as the default says. */
+export async function feedWinsOverPeople(workspaceId: string, feedId: string): Promise<boolean> {
+  const { data } = await db().from("feeds").select("wins_over_people").eq("workspace_id", workspaceId).eq("person_id", feedId).is("deleted_at", null).maybeSingle();
+  return data?.wins_over_people !== false;
+}
+
+/** Sets "Feed wins over other channels" (Owners and Admins); it counts from the Feed's next call and changes nothing already recorded. */
+export async function setFeedWinsOverPeople(actor: Actor, feedId: string, on: boolean): Promise<void> {
+  assertManagesFeeds(actor);
+  if (typeof on !== "boolean") throw new Error("Feed wins over other channels is on or off.");
+  const feed = await liveFeed(actor.workspaceId, feedId);
+  await db().from("feeds").update({ wins_over_people: on }).eq("person_id", feed.person_id).eq("workspace_id", actor.workspaceId);
+  await audit(actor, { kind: "feed.wins_over_people_changed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { on } });
+}
+
 /** Renames a Feed (Owners and Admins); its values show the new name. */
 export async function renameFeed(actor: Actor, feedId: string, name: string): Promise<void> {
   assertManagesFeeds(actor);
@@ -136,7 +153,7 @@ export async function deleteFeed(actor: Actor, feedId: string): Promise<void> {
 export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, wins_over_people").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -153,7 +170,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
     const outcomes = (intake ?? []).filter((r) => r.sender_id === f.person_id).map((r) => String(r.outcome));
     const recorded = outcomes.filter((o) => !o.startsWith("rejected_") && o !== "proposed_locked").length;
     return {
-      id: f.person_id, name: f.name, created_at: f.created_at,
+      id: f.person_id, name: f.name, created_at: f.created_at, wins_over_people: f.wins_over_people !== false,
       keys: own.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at })),
       metrics: (tokens ?? []).filter((t) => t.submitter_id === f.person_id).map((t) => ({ id: t.metric_id as number, name: named.get(t.metric_id as number) ?? "" })),
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,
@@ -422,7 +439,9 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   // The Feed's set was sent before but none of its rows is live: a person's value or a Correction stands in its place, so a changed set would be
   // counted beside it. It is refused, nothing is written or proposed, and the Owners are told once.
-  if (!g.empty && last !== null && live === null) {
+  // With "Feed wins over other channels" on (the default) the changed set instead replaces the person's figure, in the same write as it replaces the Feed's set.
+  const replacing = !g.empty && last !== null && live === null && (await feedWinsOverPeople(feed.workspaceId, feed.feedId));
+  if (!g.empty && last !== null && live === null && !replacing) {
     await tellOwnersPeriodEdited(feed.workspaceId, metric.name, metric.id, period, feed.feedId);
     return refuse("period_edited_by_person", PERIOD_EDITED_WORDS);
   }
@@ -440,9 +459,10 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   const r = await submitFeedSet({
     source: "api", sender: token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
     text: JSON.stringify({ set: g.values.length, period }).slice(0, 200), value: { value, breakdown: [] }, period: g.named ?? undefined,
-  }, feedSetRecording(feed.feedId, summary ? { fingerprint: fingerprints[0], summary } : null), effects);
+  }, feedSetRecording(feed.feedId, summary ? { fingerprint: fingerprints[0], summary } : null, replacing), effects);
   if (r.outcome === "proposed_locked") return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
+  if (replacing) await tellOwnersFeedReplaced(feed.workspaceId, metric.name, period);
   const { data: state } = await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
   const waiting = state?.state === "approval";
   return { metric: g.slug, period, status: waiting ? "awaiting_approval" : "recorded", imported: Boolean(r.imported), detail: `${g.empty ? "The Feed's set was removed." : "The set replaced this Feed's earlier set."}${waiting ? " It waits for Approval." : ""}` };

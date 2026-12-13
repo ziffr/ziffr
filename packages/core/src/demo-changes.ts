@@ -228,6 +228,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feed-actions:removeFeedFromMetric",
     "feed-actions:renameFeed",
     "feed-actions:revokeFeedKey",
+    "feed-actions:setFeedWinsOverPeople",
     "feed-template-actions:downloadFeedTemplate",
     "feedback-actions:myFeedback",
     "feedback-actions:myFeedbackThread",
