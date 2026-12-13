@@ -831,3 +831,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `resumeWorkspaceImport` (workspace-import.ts): continues a stopped Workspace import from its last saved batch with the same file; only the person who started it, as an Owner and never with a key, and no route or page starts it yet
 - `consolidationPreview` (consolidate-period.ts): the preview of folding a period's readings by hand, on the period page; folding readings is a decision for a person looking at the preview, so a program does not do it (spec 0110)
 - `consolidatePeriod` (consolidate-period.ts): confirms that preview; same reason, and the nightly roll-up and the Lock already fold readings without anyone asking
+- `countHiddenPlacements` (take-off.ts): the count behind the Share panel's "Take it off dashboards and decks I can't see"; a person's call at the Metric's page (#2958)
+- `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)
