@@ -39,7 +39,7 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/showcase-keys.ts": "Showcase keys belong to the Showcase, not to an Organisation",
 };
 
-/** Modules that build an Actor for a person in a Workspace without asking the block, each with why that is right. A module that
+/** Modules that build an Actor (written `: Actor = {`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
  * builds one is either in IN_WORKSPACE (it asks `personBlockedIn`) or here. */
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/demo-snapshots.ts": "the demo's own people; the demo is never in an Organisation",
@@ -50,6 +50,7 @@ const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/person-move.ts": "the signed-in person moves their own delivery settings between their own places; it reads and sets nothing of the Workspace's content",
   "packages/core/src/slack-command.ts": "no Workspace is acted in (workspaceId empty); the Workspace list comes from chatWorkspacesOf, which asks the block",
   "packages/core/src/internal/approval-note.ts": "words the note of a message that is already being sent; the Outbox hold on a blocked recipient comes before it",
+  "packages/core/src/webhook-inbound.ts": "a Personal Webhook answering as its person: personalWebhookMayHear (personal-webhook-state) asks the block before anything is read or answered",
   "packages/core/src/usage-digest.ts": "builds a notice for the owner, sent through deliverNotice, which holds a blocked recipient's message in the Outbox",
 };
 
@@ -61,7 +62,7 @@ describe("Organisation Block callers", () => {
     expect(hits(/\bpersonBlocked\(/)).toEqual(Object.keys(ACCOUNT_ONLY).sort());
   });
   it("every core file that builds an Actor for a person in a Workspace asks personBlockedIn or is justified", () => {
-    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && /: Actor = \{/.test(s)).map(([f]) => f).sort();
+    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && /(?::\s*Actor\s*=\s*\{|\}\s*as\s+Actor\b(?!\[)|\}\s*satisfies\s+Actor\b|<Actor>\s*\{)/.test(s)).map(([f]) => f).sort();
     const unlisted = building.filter((f) => !IN_WORKSPACE.includes(f) && !(f in ACTS_WITHOUT_ASKING));
     expect(unlisted).toEqual([]);
     // A justification is dropped once the file asks the block itself, and every one names a file that still builds an Actor.

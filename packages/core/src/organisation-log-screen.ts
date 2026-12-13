@@ -12,12 +12,16 @@ import { DEMO_WORKSPACE_ID } from "./team";
 /** One line as the screen shows it. */
 export type OrganisationLogEntry = { id: number; kind: OrganisationLogKind; at: string; text: string; actor: string | null; subject: string | null; subjectEmail: string | null };
 /** One page of the log. */
-export type OrganisationLogPage = { entries: OrganisationLogEntry[]; total: number; page: number; pageSize: number; kinds: readonly OrganisationLogKind[] };
+export type OrganisationLogPage = { entries: OrganisationLogEntry[]; total: number; page: number; pageSize: number; kinds: readonly OrganisationLogKind[];
+  /** True when the person search matched more profiles than are looked at: lines of someone in this Organisation may be missing, so the screen asks to narrow the search. */
+  tooBroad: boolean };
 
 const PAGE_SIZE = 25;
 const MAX_PAGE = 1000;
 const MAX_SEARCH = 100;
 const MAX_MATCHES = 2000;
+/** How many profiles one search field looks at; a term that matches this many is too broad to be complete. */
+export const MAX_PROFILE_MATCHES = 200;
 const FORMER = "a former person";
 const ROLES = new Set(["owner", "admin", "member", "guest"]);
 
@@ -43,6 +47,7 @@ export async function organisationLog(actor: { personId: string; organisationId:
   const from = (page - 1) * PAGE_SIZE;
   let rows: Row[] = [];
   let total = 0;
+  let tooBroad = false;
 
   if (nobody) {
     total = 0;
@@ -57,10 +62,11 @@ export async function organisationLog(actor: { personId: string; organisationId:
     // People first (parameterised ilike, never a built filter string), then the log lines that name any of them.
     const pattern = likePattern(term);
     const [byName, byEmail] = await Promise.all([
-      db().from("profiles").select("id").is("erased_at", null).ilike("name", pattern).limit(200),
-      db().from("profiles").select("id").is("erased_at", null).ilike("email", pattern).limit(200),
+      db().from("profiles").select("id").is("erased_at", null).ilike("name", pattern).limit(MAX_PROFILE_MATCHES),
+      db().from("profiles").select("id").is("erased_at", null).ilike("email", pattern).limit(MAX_PROFILE_MATCHES),
     ]);
     if (byName.error || byEmail.error) throw new Error("The Organisation Log could not be read.");
+    tooBroad = (byName.data ?? []).length >= MAX_PROFILE_MATCHES || (byEmail.data ?? []).length >= MAX_PROFILE_MATCHES;
     const ids = [...new Set([...(byName.data ?? []), ...(byEmail.data ?? [])].map((p) => String(p.id)))];
     const found = new Set<number>();
     if (ids.length) {
@@ -111,5 +117,5 @@ export async function organisationLog(actor: { personId: string; organisationId:
     };
     return { id: Number(r.id), kind: r.kind, at: r.created_at, text: wordOrganisationLogLine(words), actor: a.name, subject: s.name, subjectEmail: s.email };
   });
-  return { entries, total, page, pageSize: PAGE_SIZE, kinds: ORGANISATION_LOG_KINDS };
+  return { entries, total, page, pageSize: PAGE_SIZE, kinds: ORGANISATION_LOG_KINDS, tooBroad };
 }

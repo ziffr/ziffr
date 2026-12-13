@@ -3,9 +3,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
-import { organisationLog } from "./organisation-log-screen";
+import { MAX_PROFILE_MATCHES, organisationLog } from "./organisation-log-screen";
 import { ORGANISATION_LOG_KINDS, writeOrganisationLog } from "./organisation-log";
 import { wordOrganisationLogLine } from "./organisation-log-words";
+import { blockPerson } from "./organisation-block";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -76,6 +77,27 @@ describe("organisationLog", () => {
     expect((await organisationLog(me, { person: "ben.ortiz" })).entries.map((e) => e.kind)).toEqual(["Person blocked"]);
     for (const wild of ["%", "_", "*", "\\", "b_n"]) expect((await organisationLog(me, { person: wild })).total).toBe(0);
     expect((await organisationLog(me, { person: "zzz-nobody" })).total).toBe(0);
+  });
+
+  it("says so when a search matches more people than are looked at, and not for a narrow one", async () => {
+    const s = await setup();
+    const tag = `broad${Date.now()}`;
+    const ids = Array.from({ length: MAX_PROFILE_MATCHES + 1 }, (_, i) => `t2944-${tag}-${i}`);
+    await db().from("profiles").insert(ids.map((id) => ({ id, name: `${tag} person ${id}`, role: "", color: "#000", email: null }))).throwOnError();
+    cleanups.push(async () => { await db().from("profiles").delete().in("id", ids); });
+    await writeOrganisationLog({ organisationId: s.organisation, kind: "Person blocked", actorId: s.owner, subjectPersonId: ids[0]! });
+    const me = { personId: s.owner, organisationId: s.organisation };
+    expect((await organisationLog(me, { person: tag })).tooBroad).toBe(true);
+    const narrow = await organisationLog(me, { person: ids[0]! });
+    expect(narrow.tooBroad).toBe(false);
+    expect(narrow.total).toBe(1);
+  });
+
+  it("refuses a person who is blocked in the Organisation", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
+    await expect(organisationLog({ personId: ben, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
   });
 
   it("calls an erased person 'a former person' and hides their address", async () => {
