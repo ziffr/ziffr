@@ -72,15 +72,19 @@ export async function cancelWaitingDeletion(actor: InstallationActor, kind: unkn
   let cancelled: boolean;
   let workspaceName = "";
   let closing: Awaited<ReturnType<typeof storedPlan>> = [];
+  let deletedSoFar = false;
   if (kind === "person") {
     // The Workspaces closing with the account, read before the request goes, so their people can be told it was cancelled.
     closing = await storedPlan(id).catch(() => []);
+    // What a started run already did (a lapsed lease can be cancelled): tells the members truthfully if a Workspace is gone.
+    const before = (await db().from("account_deletions").select("run_done").eq("person_id", id).maybeSingle()).data?.run_done as { deleted?: number } | null | undefined;
+    deletedSoFar = Number(before?.deleted ?? 0) > 0;
     // The person's row stays (it holds the day's count of codes); only the confirmation and the code end.
-    const { data, error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, requested_by_admin: false, mode: "account_only", plan_workspace_ids: [], reason: null, code_expires_at: new Date(Date.now() - 1000).toISOString() })
+    const { data, error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, requested_by_admin: false, mode: "account_only", plan_workspace_ids: [], reason: null, run_done: {}, code_expires_at: new Date(Date.now() - 1000).toISOString() })
       .eq("person_id", id).not("confirmed_at", "is", null).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
     if (error) throw new ServerFault(FAILED);
     cancelled = !!data?.length;
-    if (cancelled && closing.length) await tellOthers(id, closing, { cancelled: true });
+    if (cancelled && closing.length) await tellOthers(id, closing, { cancelled: true, deletedSoFar });
   } else {
     // The name is read before the request goes, for the Owners' email; the Workspace itself stays.
     workspaceName = String((await db().from("workspaces").select("name").eq("id", id).maybeSingle()).data?.name ?? "your Workspace");
