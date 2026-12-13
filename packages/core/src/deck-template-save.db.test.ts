@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
-import { Forbidden, Refused } from "./actor";
+import { Forbidden } from "./actor";
 import { db } from "./db";
 import { listDeckTemplates } from "./deck-templates";
 import { makeDeckFromTemplate } from "./deck-write";
@@ -65,11 +65,11 @@ describe("saving a made deck as a Deck Template", () => {
     expect(JSON.stringify(body)).not.toContain("Larsson");
   });
 
-  it("is the owner's alone, and refused when a slide shows a Metric the owner does not see", async () => {
-    const { actor, other, ben, deck, deckOf, w } = await setUp();
+  it("is the owner's alone, and the owner may save a deck of Metrics they see only through it", async () => {
+    const { actor, other, ben, deck, deckOf } = await setUp();
     await expect(saveDeckTemplate(other, input(deck))).rejects.toThrow(Forbidden);
-    await expect(saveDeckTemplate(other, input(await deckOf(ben)))).rejects.toThrow(Refused);
-    expect((await db().from("team_templates").select("id").eq("workspace_id", w.id).throwOnError()).data).toEqual([]);
+    // A deck's owner sees every Metric on it (#2949), so Ben may save his own deck.
+    expect(await saveDeckTemplate(other, input(await deckOf(ben)))).toBeGreaterThan(0);
     expect(await saveDeckTemplate(actor, input(deck))).toBeGreaterThan(0);
   });
 

@@ -131,6 +131,7 @@ export const AUDIT_KINDS = {
   "away.set": "set the Away dates of",
   "away.cleared": "cleared the Away dates of",
   "person.organisation_blocked": "paused, for the whole Organisation, the access of",
+  "member.removed_now": "removed at once, for the Organisation, and handed to an Owner the things of",
   "person.organisation_unblocked": "brought back, for the whole Organisation, the access of",
   "value.filled_in": "filled in a value for someone, of",
   "approval.given": "approved a value of",

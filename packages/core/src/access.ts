@@ -139,8 +139,9 @@ async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[
   // Shares are read, and Groups expanded, once for the Metrics, dashboards and decks alike.
   const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict)]);
   const [dashboards, decks] = await Promise.all([visibleDashboards(ws, viewer, shares, strict), visibleDecks(ws, viewer, shares, strict)]);
-  const sharedDash = dashboards.filter((d) => d.role !== "owner").map((d) => d.id);
-  const sharedDecks = decks.filter((d) => d.role !== "owner").map((d) => d.id);
+  // Owned and shared alike: an owner sees every Metric on their own dashboard or deck (#2949).
+  const sharedDash = dashboards.map((d) => d.id);
+  const sharedDecks = decks.map((d) => d.id);
   const [{ data: widgets, error: widgetsError }, { data: docs, error: docsError }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [], error: null }),
     sharedDecks.length ? db().from("decks").select("document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [], error: null }),
@@ -150,8 +151,8 @@ async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[
     metrics: metrics.map((m) => ({ ...m, workspace_id: (m as Metric & { workspace_id?: string }).workspace_id ?? "" })),
     tokens,
     shares,
-    sharedDashboardWidgets: widgets ?? [],
-    sharedDeckDocuments: docs ?? [],
+    dashboardWidgets: widgets ?? [],
+    deckDocuments: docs ?? [],
   });
   // A Guest never sees a calculated Metric over offered numbers that lack Beyond members (spec 0104 ticket 5). Only narrows; fails closed.
   if (!metrics.some((m) => m.uses_offered_inputs)) return seen;
@@ -185,8 +186,8 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   const tokens = [...storedTokens, ...here(planned?.tokens)];
   const shares = [...storedShares, ...here(planned?.shares?.map((s, i) => ({ ...s, id: -(i + 1) })))];
   const dashboards = [...(storedDashboards ?? []), ...here(planned?.dashboards)];
-  const shared = (type: "dashboard" | "deck") => [...new Set(shares.filter((s) => s.object_type === type).map((s) => s.object_id))];
-  const [sharedDash, sharedDecks] = [shared("dashboard"), shared("deck")];
+  // Every dashboard and deck: an owner sees what their own shows (#2949), not only what is shared.
+  const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number), (decks ?? []).map((d) => d.id as number)];
   const [{ data: storedWidgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("dashboard_id, metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
     sharedDecks.length ? db().from("decks").select("id, document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
@@ -196,10 +197,10 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   return (person) => {
     const dash = objectRoles(ws, person, "dashboard", dashboards ?? [], shares);
     const deck = objectRoles(ws, person, "deck", decks ?? [], shares);
-    const sharedWith = (roles: ReadonlyMap<number, string>, id: number) => (roles.get(id) ?? "owner") !== "owner";
+    const sees = (roles: ReadonlyMap<number, string>, id: number) => roles.has(id);
     return {
       dashboards: new Set(dash.keys()),
-      metrics: visibleMetricIdsFrom(ws, person, { ...facts, sharedDashboardWidgets: widgets.filter((w) => sharedWith(dash, w.dashboard_id)), sharedDeckDocuments: (docs ?? []).filter((d) => sharedWith(deck, d.id)) }),
+      metrics: visibleMetricIdsFrom(ws, person, { ...facts, dashboardWidgets: widgets.filter((w) => sees(dash, w.dashboard_id)), deckDocuments: (docs ?? []).filter((d) => sees(deck, d.id)) }),
     };
   };
 }

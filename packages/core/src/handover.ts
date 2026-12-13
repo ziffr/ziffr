@@ -3,9 +3,13 @@
 // Shares, Group memberships and Access Keys end at once; the handover shows in each object's version history.
 import { db } from "./db";
 import { assertCan, Forbidden, type Actor } from "./actor";
+import { unseenOnObjects } from "./reveal-consent";
+import { deckWithout, listWithout } from "./metric-delete-rules";
+import { ensureBaseline } from "./versions";
 import { recordVersion, type VersionType } from "./versions";
 import { audit } from "./audit-log";
 import { getMetrics } from "./workspace-data";
+import { widgetMetricIds } from "./widget-metrics";
 import { queueWebhookEvent } from "./webhook-events";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 
@@ -62,9 +66,41 @@ async function dropFromWorkflowSteps(ws: string, personId: string): Promise<void
   }
 }
 
+/** Takes the Metrics the successor could not see off the leaver's dashboards and decks, before the hand-over (#2949), so the removal
+ * reveals nothing and never waits on anyone. The leaver's own Metrics go to the successor and count as seen. A widget keeps its other
+ * Metrics when its list allows, else goes whole; a deck loses what `deckWithout` takes. Any failed write stops the removal before it began. */
+async function takeOffUnseen(ws: string, successorId: string, owned: Awaited<ReturnType<typeof ownedBy>>, by: string): Promise<{ total: number; objects: { type: "dashboard" | "deck"; id: number; n: number }[] }> {
+  const targets = [...owned.dashboard.map((id) => ({ type: "dashboard" as const, id })), ...owned.deck.map((id) => ({ type: "deck" as const, id }))];
+  const unseen = await unseenOnObjects(ws, successorId, targets, new Set(owned.metric));
+  const objects: { type: "dashboard" | "deck"; id: number; n: number }[] = [];
+  const fail = () => new Error("The handover did not work; nothing was changed.");
+  for (const t of targets) {
+    const gone = unseen.get(`${t.type}:${t.id}`);
+    if (!gone?.size) continue;
+    await ensureBaseline(t.type, t.id, by);
+    if (t.type === "dashboard") {
+      const { data: widgets, error } = await db().from("widgets").select("id, template, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", t.id);
+      if (error) throw fail();
+      for (const w of (widgets ?? []) as { id: number; template: Parameters<typeof listWithout>[0]["template"]; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }[]) {
+        if (!widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => gone.has(m))) continue;
+        const rest = listWithout({ template: w.template, metric_ids: w.metric_ids ?? [], settings: w.settings ?? {} } as Parameters<typeof listWithout>[0], gone);
+        const res = rest ? await db().from("widgets").update({ metric_ids: rest }).eq("id", w.id).eq("workspace_id", ws) : await db().from("widgets").delete().eq("id", w.id).eq("workspace_id", ws);
+        if (res.error) throw fail();
+      }
+    } else {
+      const { data: d, error } = await db().from("decks").select("document, made").eq("id", t.id).eq("workspace_id", ws).maybeSingle();
+      if (error || !d) throw fail();
+      const { error: writeError } = await db().from("decks").update({ document: deckWithout(d.document, gone, d.made).document }).eq("id", t.id).eq("workspace_id", ws);
+      if (writeError) throw fail();
+    }
+    objects.push({ type: t.type, id: t.id, n: gone.size });
+  }
+  return { total: objects.reduce((n, o) => n + o.n, 0), objects };
+}
+
 /** Removes a member and hands everything they own to a successor, in one step. Owners and Admins may; only Owners
  * remove Owners; the successor must be another member who can own things; the last Owner stays. */
-export async function removeMember(actor: Actor, personId: string, successorId: string) {
+export async function removeMember(actor: Actor, personId: string, successorId: string): Promise<{ metricsLeftOff: number }> {
   assertCan(actor, "manage-members");
   if (personId === actor.personId) throw new Forbidden("Ask another Owner or Admin to remove you.");
   const ws = actor.workspaceId;
@@ -74,6 +110,10 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   const { data: successor } = await db().from("memberships").select("role, profiles(name)").eq("workspace_id", ws).eq("user_id", successorId).maybeSingle();
   if (!successor || successor.role === "guest" || successorId === personId) throw new Error("Pick another member, not a Guest, to take over.");
   const owned = await ownedBy(actor, personId);
+  // The successor will own their dashboards and decks and so see every Metric on them (#2949): a removal never reveals, and never refuses
+  // for it (offboarding and account deletion must always work). Metrics the successor cannot see, after the hand-over moves the
+  // leaver's own to them, are taken off those dashboards and decks first; counts only, no names.
+  const leftOff = await takeOffUnseen(ws, successorId, owned, actor.personId);
   // The Actions waiting on them: noted before the handover moves them to the successor, who is then named in `action.updated`.
   const { data: waiting } = await db().from("actions").select("id, metric_id, period_start").eq("workspace_id", ws).eq("assignee_id", personId).in("status", ["open", "answered"]);
   // Their open Totals, which the hand-over closes.
@@ -102,12 +142,14 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
     const names = new Map((await getMetrics(ws)).map((m) => [m.id, m.name]));
     for (const id of owned.metric) await audit(actor, { kind: "metric.handed_over", object: { type: "metric", id, name: names.get(id) ?? "" }, details: { from_id: personId, from_name: from, to_id: successorId, to_name: to } });
   }
+  for (const { type, id, n } of leftOff.objects) await recordVersion(type, id, actor.personId, { message: `${n} ${n === 1 ? "Metric" : "Metrics"} left off: ${to} cannot see ${n === 1 ? "it" : "them"}`, always: true });
   for (const [type, ids] of Object.entries(owned) as [VersionType, number[]][]) {
     for (const id of ids) await recordVersion(type, id, actor.personId, { message: `Handed over from ${from} to ${to}`, always: true, handover: { from: personId, to: successorId } });
   }
   // Their Personal Webhooks ended with their place here (the database removed them); the Audit Log says so.
   await recordPersonalWebhookEnds({ workspaceId: ws, personId, by: actor.personId });
   await audit(actor, { kind: "member.removed", object: { type: "person", id: personId, name: from }, details: {
-    role: leaving.role as string, successor_id: successorId, successor_name: to, handed_over: Object.values(owned).reduce((n, ids) => n + ids.length, 0),
+    role: leaving.role as string, successor_id: successorId, successor_name: to, handed_over: Object.values(owned).reduce((n, ids) => n + ids.length, 0), metrics_left_off: leftOff.total,
   } });
+  return { metricsLeftOff: leftOff.total };
 }

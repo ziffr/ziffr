@@ -30,7 +30,7 @@ describe("dashboards and widgets", () => {
     await expect(placeWidget(w.actor(sara), d, { type: "metric", id: secret.id })).rejects.toEqual(forbidden);
     await expect(placeWidget(w.actor(ben, "member"), d, { type: "metric", id: secret.id })).rejects.toEqual(forbidden);
     await share(w.actor(sara), "dashboard", d, ben, "editor");
-    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: secret.id });
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: secret.id }, undefined, { confirmReveal: true });
     expect((await widgetsOf(d)).length).toBe(2);
   });
   it("refuses Sample Data's negative Metric ids, also next to a real one (spec 0011)", async () => {

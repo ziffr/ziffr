@@ -595,6 +595,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `tagImpact` (tags.ts): Owners and Admins on the page only, spec 0038
 - `deleteTag` (tags.ts): Owners and Admins on the Tags page only, spec 0038; a program renames and merges Tags with `renameTagWithKey` and `mergeTagsWithKey` (spec 0082, #1734) but never deletes one
 - `approveOrganisationRequest` (organisation-requests.ts): an Owner or Admin of a Workspace answers an Organisation Request at the screen; the invitations it makes are the ordinary ones (spec 0114)
+- `approveRemovalRequest` (organisation-removal.ts): an Owner answers a request to remove a person at the screen, with the successor chosen; the removal is the ordinary one (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
 - `addWithoutAskingState` (organisation-auto-approval.ts): the Owners' switch "add people without asking" as the Organisation Requests page shows it, for Owners only (spec 0114)

@@ -663,10 +663,11 @@ export type WidgetSettings = {
 /** A period a widget can show a Metric by (GLOSSARY: Display Period). */
 export type DisplayPeriod = "week" | "month" | "quarter" | "half" | "year";
 
-/** What adding a widget sends: a view with Metrics, or a team Widget Template with Metric slugs per Slot. */
+/** What adding a widget sends: a view with Metrics, or a team Widget Template with Metric slugs per Slot. `confirmReveal: true` says the
+ * people the dashboard is shown to, its owner too, may see these Metrics; without it the request is refused when some would newly see one. */
 export type NewWidget =
-  | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings }
-  | { template: number; fills: string[][]; title?: string };
+  | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings; confirmReveal?: boolean }
+  | { template: number; fills: string[][]; title?: string; confirmReveal?: boolean };
 
 /** A template to build with: a built-in view, a team Widget Template or a Dashboard Template, with its Slots. */
 export type Template = { id: string | number; kind: "view" | "widget" | "dashboard"; name: string; description: string; slots: { label: string; multiple: boolean; suggested: string[] }[] };
@@ -1079,7 +1080,7 @@ export class Ziffr {
     /** Adds a widget in the first free place. */
     addWidget: async (dashboardId: number, widget: NewWidget): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/widgets`, undefined, widget)).body,
     /** Changes a widget's view, Metrics, title or settings. */
-    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings }): Promise<Widget> =>
+    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; confirmReveal?: boolean }): Promise<Widget> =>
       (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/widgets/${widgetId}`, undefined, patch)).body,
     /** Removes a widget or a Finding. */
     removeWidget: async (dashboardId: number, widgetId: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/dashboards/${dashboardId}/widgets/${widgetId}`)).body,

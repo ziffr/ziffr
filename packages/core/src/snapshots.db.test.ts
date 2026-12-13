@@ -76,13 +76,15 @@ describe("taking a Snapshot", () => {
     await expect(takeSnapshot(owner, dash, october, today)).rejects.toThrow(/500 Snapshots at most/);
   });
 
-  it("needs the taker to see every Metric on the dashboard", async () => {
+  // The owner sees every Metric on their own dashboard (#2949), so one an Editor places there is no reason to refuse the owner;
+  // the taker must still see every Metric on it, and an Editor placed it only after confirming that others would see it.
+  it("is taken by the owner too once an Editor placed a Metric of their own on the dashboard", async () => {
     const { w, owner, ben, dash } = await setup();
-    // Ben's own Metric, placed by Ben, that Sara does not see.
     const payroll = await w.metric(ben.personId, { name: "Payroll" });
-    await placeWidget(ben, dash, { type: "metric", id: payroll.id });
-    await expect(takeSnapshot(owner, dash, october)).rejects.toEqual(forbidden);
-    await expect(takeSnapshot(ben, dash, october)).resolves.toBeGreaterThan(0);
+    await expect(placeWidget(ben, dash, { type: "metric", id: payroll.id })).rejects.toThrow(/would also see/);
+    await placeWidget(ben, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
+    await expect(takeSnapshot(owner, dash, october)).resolves.toBeGreaterThan(0);
+    await expect(takeSnapshot(ben, dash, { kind: "month", start: "2026-09-01" })).resolves.toBeGreaterThan(0);
   });
 
   it("says which periods have values or are taken, only to who may take the Snapshot", async () => {
@@ -97,11 +99,11 @@ describe("taking a Snapshot", () => {
     await expect(snapshotChoices(ann, dash, today)).rejects.toEqual(forbidden);
     await expect(snapshotChoices(gus, dash, today)).rejects.toEqual(forbidden);
     await expect(snapshotChoices((await setup()).owner, dash, today)).rejects.toEqual(forbidden);
-    // Ben's own Metric, which Sara does not see.
+    // Ben's own Metric, which Sara sees on her own dashboard (#2949) and so may ask about.
     const payroll = await w.metric(ben.personId, { name: "Payroll" });
-    await placeWidget(ben, dash, { type: "metric", id: payroll.id });
-    await expect(snapshotChoices(owner, dash, today)).rejects.toEqual(forbidden);
-    // Ben's draft keeps Payroll: once it is off the dashboard, Sara may ask again but is told nothing of that draft.
+    await placeWidget(ben, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
+    await expect(snapshotChoices(owner, dash, today)).resolves.toBeDefined();
+    // Ben's draft keeps Payroll: once it is off the dashboard, Sara no longer sees it, may ask again but is told nothing of that draft.
     const draft = await takeSnapshot(ben, dash, { kind: "month", start: "2026-09-01" }, today);
     const widget = (await dashboardWidgets(ben, dash)).find((x) => x.metric_ids?.includes(payroll.id))!;
     await removeWidget(ben, widget.id);
@@ -117,8 +119,8 @@ describe("taking a Snapshot", () => {
     for (const p of ["2026-09-21", "2026-09-28", "2026-10-26", "2026-11-02"]) await w.value(visits.id, p, 1);
     const daily = await w.metric(owner.personId, { name: "Orders", period: "day" });
     for (const p of ["2026-09-30", "2026-10-01", "2026-10-31", "2026-11-01"]) await w.value(daily.id, p, 1);
-    await placeWidget(owner, dash, { type: "metric", id: visits.id });
-    await placeWidget(owner, dash, { type: "metric", id: daily.id });
+    await placeWidget(owner, dash, { type: "metric", id: visits.id }, undefined, { confirmReveal: true });
+    await placeWidget(owner, dash, { type: "metric", id: daily.id }, undefined, { confirmReveal: true });
     const periods = async (id: number, slug: string) => (await openSnapshot(owner, id)).data.series[slug].map((p) => p.period);
     const oct = await takeSnapshot(owner, dash, october);
     expect(await periods(oct, rev.slug)).toEqual(["2026-08-01", "2026-09-01", "2026-10-01"]);
@@ -247,9 +249,11 @@ describe("corrections since a Snapshot (#177)", () => {
     // Ben's own Metric on the dashboard, which Sara cannot see: only Ben may take this Snapshot.
     const payroll = await w.metric(ben.personId, { name: "Payroll" });
     await w.value(payroll.id, "2026-10-01", 50);
-    await placeWidget(ben, dash, { type: "metric", id: payroll.id });
+    const payrollWidget = await placeWidget(ben, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
     const id = await takeSnapshot(ben, dash, october);
     await showSnapshot(ben, id);
+    // Once Payroll is off the dashboard Sara, who saw it there (#2949), does not see it any more.
+    await removeWidget(ben, payrollWidget);
     await db().from("observations").update({ value: 55 }).eq("metric_id", payroll.id).eq("period_start", "2026-10-01");
     await db().from("observations").update({ value: 101 }).eq("metric_id", rev.id).eq("period_start", "2026-10-01");
     // Sara does not get Payroll at all (#193), so she learns only of the correction to the Metric she sees.
@@ -265,7 +269,7 @@ describe("half-year and annual Snapshots (spec 0020)", () => {
     await w.value(rev.id, "2027-01-01", 120);
     const daily = await w.metric(owner.personId, { name: "Orders", period: "day" });
     for (const p of ["2026-12-31", "2027-01-01"]) await w.value(daily.id, p, 5);
-    await placeWidget(owner, dash, { type: "metric", id: daily.id });
+    await placeWidget(owner, dash, { type: "metric", id: daily.id }, undefined, { confirmReveal: true });
     const periods = async (id: number, slug: string) => (await openSnapshot(owner, id)).data.series[slug].map((p) => p.period);
     await expect(takeSnapshot(owner, dash, { kind: "year", start: "2026-01-01" }, { today: "2026-12-31" })).rejects.toThrow(/2026 is not over yet/);
     const year = await takeSnapshot(owner, dash, { kind: "year", start: "2026-01-01" }, { today: "2027-01-15" });
@@ -352,11 +356,14 @@ describe("who sees a Snapshot", () => {
 
   it("lets only owners and Editors who see every Metric it kept read, write or show a draft (second security review)", async () => {
     const { w, owner, ben, ann, dash } = await setup();
-    // Ben's own Metric on Sara's dashboard, which Sara does not see: Ben takes the Snapshot, so it keeps Payroll.
+    // Ben's own Metric on Sara's dashboard, then off it again: Sara does not see it live; Ben takes the Snapshot while it is on, so it keeps Payroll.
     const payroll = await w.metric(ben.personId, { name: "Payroll" });
     await w.value(payroll.id, "2026-10-01", 50);
-    await placeWidget(ben, dash, { type: "metric", id: payroll.id });
+    const payrollWidget = await placeWidget(ben, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
     const id = await takeSnapshot(ben, dash, october);
+    // Taken, Payroll leaves the dashboard: Sara saw it there (#2949) and sees it no more, while Ann gets a Share of it.
+    await removeWidget(ben, payrollWidget);
+    await share(ben, "metric", payroll.id, ann.personId, "viewer");
     await expect(openSnapshot(owner, id)).rejects.toEqual(forbidden);
     await expect(editSnapshotWords(owner, id, { intro: "x" })).rejects.toEqual(forbidden);
     await expect(showSnapshot(owner, id)).rejects.toEqual(forbidden);
@@ -368,7 +375,7 @@ describe("who sees a Snapshot", () => {
     await editSnapshotWords(ben, id, { intro: "Payroll held." });
     await showSnapshot(ben, id);
     // Shown, each reader gets Payroll exactly when they see it live: Sara does not (no widget, values or name); Ann
-    // does, through the dashboard's Share, as on the live dashboard; Ben owns it.
+    // does, through the Share of it; Ben owns it.
     const sees = async (a: typeof owner) => (await visibleMetricIds(w.id, a.personId, await getMetrics(w.id))).has(payroll.id);
     expect([await sees(owner), await sees(ann), await sees(ben)]).toEqual([false, true, true]);
     expect((await listSnapshots(owner, dash)).map((s) => s.id)).toContain(id);
@@ -381,8 +388,10 @@ describe("who sees a Snapshot", () => {
     const { w, owner, ben, dash } = await setup();
     const payroll = await w.metric(ben.personId, { name: "Payroll" });
     await w.value(payroll.id, "2026-10-01", 50);
-    await placeWidget(ben, dash, { type: "metric", id: payroll.id });
+    const payrollWidget = await placeWidget(ben, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
     const id = await takeSnapshot(ben, dash, october);
+    // Off the dashboard again, Payroll is no longer Sara's to see (#2949).
+    await removeWidget(ben, payrollWidget);
     const hidden = (await openSnapshot(ben, id)).widgets.find((x) => x.metric_ids.includes(payroll.id))!;
     await editSnapshotWords(ben, id, { intro: "Ben's draft.", widgets: { [hidden.id]: { title: "Payroll held" } } });
     // A draft Sara may not open stays out of her Activity too, although she owns the dashboard.

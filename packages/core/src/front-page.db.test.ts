@@ -47,7 +47,7 @@ describe("a dashboard's Front page", () => {
     for (const m of [sales, visits, late]) await placeWidget(as.sara, dashboard, { type: "metric", id: m.id });
     await share(as.sara, "dashboard", dashboard, mia, "viewer");
     await share(as.sara, "dashboard", dashboard, ben, "viewer");
-    await placeWidget(as.sara, dashboard, { type: "metric", id: hidden.id });
+    await placeWidget(as.sara, dashboard, { type: "metric", id: hidden.id }, undefined, { confirmReveal: true });
     expect((await db().from("shares").delete().eq("workspace_id", w.id).eq("object_type", "metric").eq("object_id", hidden.id)).error).toBeNull();
 
     await expect(frontPage(as.nobody, dashboard)).rejects.toBeInstanceOf(Forbidden);

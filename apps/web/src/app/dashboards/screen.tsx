@@ -20,7 +20,8 @@ import { LargerScreenNote } from "@/components/larger-screen-note";
 import { widgetMetrics } from "@/views/widget-body";
 import { largeHref } from "@/lib/open-large";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
-import { placeWidget, saveDashboardText, saveLayout, type DropSource } from "@/app/canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
+import { saveDashboardText, saveLayout, type DropSource } from "@/app/canvas-actions";
 import { getDrag } from "@/lib/drag";
 import { noteRows } from "@ziffr/core/note-widget";
 import { noteTextOf } from "@/views/note-view";
@@ -193,7 +194,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   const mayChange = editable && !onlyReads;
   const slotFill = useSlotFill(data, current);
   // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
-  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidget(id, s, at), "Widget added", { position: "bottom-left" }) });
+  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidgetAsking(id, s, at), "Widget added", { position: "bottom-left" }) });
   // Beside the Add widget panel widgets can be moved too, to make room for the new one.
   const changing = mayChange && (editing || add.beside);
   const toLayout = (ws: Widget[]): Layout => ws.map((w) => ({ i: String(w.id), x: w.x, y: w.y, w: w.w, h: w.h, minW: 2, minH: 3 }));

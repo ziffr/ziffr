@@ -43,14 +43,14 @@ async function setup() {
 }
 
 describe("decks for a key", () => {
-  it("lists and reads the creator's decks, leaving out the slide with a Metric they do not see", async () => {
+  it("lists and reads the creator's decks, with every slide of a deck they own", async () => {
     const { key, deck } = await setup();
     expect((await listDecksWithKey(key)).items).toEqual([expect.objectContaining({ id: deck, name: "Quarter", path: `/decks/${deck}` })]);
     const { read } = await readDeckWithKey(key, deck);
-    expect(read.leftOut).toBe(1);
+    // The owner of a deck sees every Metric on it (#2949): nothing is left out of the creator's own deck.
+    expect(read.leftOut).toBe(0);
     expect(JSON.stringify(read)).toContain("Orders");
-    expect(JSON.stringify(read)).not.toContain("Payroll secret");
-    expect(JSON.stringify(read)).not.toContain("91919");
+    expect(JSON.stringify(read)).toContain("Payroll secret");
   });
 
   it("gives nothing without the scope, to a Guest, or for a deck the creator has no role on", async () => {

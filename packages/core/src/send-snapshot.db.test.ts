@@ -253,22 +253,18 @@ describe("which Snapshot is sent", () => {
     expect(await snapshotsOf(dash)).toHaveLength(1);
   });
 
-  it("takes nothing and tells the owner when they no longer see every Metric on the dashboard", async () => {
-    const { w, sara, ann, dash, flow, lockAll } = await setup({ people: (p) => [p.ann] });
-    // The dashboard gains a Metric of Ben's that was shared with Sara, and is not any more: she no longer sees every Metric on it.
+  // An owner sees every Metric on their own dashboard (#2949): a Metric whose Share was taken away while it stays there still lets the Snapshot be taken.
+  it("still takes the Snapshot when the Share of a Metric on the owner's dashboard was taken away, and says nothing of it", async () => {
+    const { w, sara, ann, dash, lockAll } = await setup({ people: (p) => [p.ann] });
     const ben = await w.person("member");
-    const hidden = await w.metric(ben, { name: "Ben's private Metric" });
-    await w.share(hidden.id, sara);
-    await placeWidget(w.actor(sara), dash, { type: "metric", id: hidden.id });
-    await w.unshare(hidden.id, sara);
+    const lent = await w.metric(ben, { name: "Ben's private Metric" });
+    await w.share(lent.id, sara);
+    await placeWidget(w.actor(sara), dash, { type: "metric", id: lent.id }, undefined, { confirmReveal: true });
+    await w.unshare(lent.id, sara);
     await lockAll();
-    expect(await messages(w, ann)).toHaveLength(0);
-    expect(await snapshotsOf(dash)).toHaveLength(0);
-    expect(await runsOf(flow, "send_snapshot")).toHaveLength(0);
-    const [note] = await notices(w, sara);
-    expect(note.body).toContain("no longer");
-    // The notice names no dashboard and no Metric: the owner may no longer see them.
-    expect(note.body).not.toMatch(/Board KPIs|private Metric/);
+    expect(await snapshotsOf(dash)).toHaveLength(1);
+    expect(await messages(w, ann)).toHaveLength(1);
+    expect((await notices(w, sara)).filter((n) => n.body.includes("no longer"))).toHaveLength(0);
   });
 });
 

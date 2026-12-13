@@ -2,6 +2,7 @@
 import { Forbidden, Refused, type Actor } from "./actor";
 import { assertCanEditDashboard } from "./dashboards";
 import { db } from "./db";
+import { assertRevealConfirmed } from "./reveal-consent";
 import { openRows, sealedPatch } from "./sealed-columns";
 import { tagSourceId, withoutTagSource } from "./tag-source";
 import { resolveTagWidgets, tagWidgetsOf } from "./tag-widgets";
@@ -15,7 +16,7 @@ export async function tagWidgetCount(workspaceId: string, dashboardId: number): 
 
 /** "Fix the list": every Tag widget of the dashboard becomes a fixed list of the Metrics the actor sees now, and says so in the
  * dashboard's Versions. For the dashboard's owner and Editors; the Tag is no longer followed. Answers how many widgets it fixed. */
-export async function fixTagLists(actor: Actor, dashboardId: number): Promise<number> {
+export async function fixTagLists(actor: Actor, dashboardId: number, opts: { confirmReveal?: boolean } = {}): Promise<number> {
   if (!Number.isSafeInteger(dashboardId)) throw new Forbidden();
   await assertCanEditDashboard(actor, dashboardId);
   const tagged = await tagWidgetsOf(actor.workspaceId, dashboardId);
@@ -23,6 +24,8 @@ export async function fixTagLists(actor: Actor, dashboardId: number): Promise<nu
   const resolved = await resolveTagWidgets(actor, tagged, true);
   // A widget with nothing to show has no list to fix: it needs another Tag or its removal first.
   if (resolved.some((w) => !w.metric_ids.length)) throw new Refused("A widget on this dashboard shows no Metric you can see for its Tag. Pick another Tag for it, or remove it, then fix the lists.");
+  // The fixed list shows the Metrics the actor sees to everyone the dashboard is shown to, its owner included: the same consent as the picker (#2949).
+  await assertRevealConfirmed(actor, { type: "dashboard", id: dashboardId }, resolved.flatMap((w) => w.metric_ids), opts.confirmReveal);
   await ensureBaseline("dashboard", dashboardId, actor.personId);
   for (const w of resolved) {
     const { error } = await db().from("widgets").update(await sealedPatch("widgets", actor.workspaceId, w.id, { metric_ids: w.metric_ids, settings: withoutTagSource(w.settings) })).eq("id", w.id).eq("workspace_id", actor.workspaceId);
