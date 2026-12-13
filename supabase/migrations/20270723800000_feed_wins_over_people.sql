@@ -1,5 +1,6 @@
 -- Feed wins over other channels (spec 0110): a switch on the Feed, on by default (also for Feeds that exist). On: a State Feed's changed set for a period
--- a person edited replaces the person's value or Correction (its live Raw Records are superseded by the same write as the Feed's set, so Undo brings them back);
+-- a person edited replaces the person's value or Correction (those live Raw Records are superseded by the same write as the Feed's set, so Undo brings them back;
+-- values other programs sent, by API key, MCP, Connector or another Feed, stay);
 -- off: the changed set is refused as before (period_edited_by_person). Add-only: a column with a default, and record_feed_set with one branch more.
 alter table feeds add column wins_over_people boolean not null default true;
 
@@ -25,9 +26,13 @@ begin
     where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id = p_set->>'feed_id';
   -- Feed wins over other channels (spec 0110): where a person's value or Correction stands in the Feed's place and the Feed's switch is on, core asks
   -- (replace_people) for the people's live rows to be superseded by this same write, so Undo of the write brings them back with the Feed's earlier set.
+  -- Only rows written by a person go: those without a Feed whose source is a way a human enters a value (the web form, which is also the self-check and
+  -- a filled-in value; a Correction, written with the source 'correction'; a reply by mail, Slack, Telegram, Teams or WhatsApp). What a program sent (source 'api':
+  -- an Access Key, MCP, a Connector or an Events-mode Feed) stays, as do other Feeds' sets.
   if coalesce((p_set->>'replace_people')::boolean, false) then
     update raw_records set state = 'superseded', left_at_write = v_write
-      where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null;
+      where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null
+        and source in ('web_form', 'mail', 'slack', 'telegram', 'teams', 'whatsapp', 'correction');
   end if;
   insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, summary_part, write_id, feed_id, set_fingerprint)
     overriding system value

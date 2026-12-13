@@ -258,6 +258,30 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
       expect(await notices(w.id)).toBe(again);
     });
 
+    it("on: only what people entered by hand is replaced; a value from an API key stays, and the notice names the Feed", async () => {
+      const { w, m, feed, feedId } = await feedOn("state", { in_period_aggregation: "sum" });
+      const ann = await w.person("member");
+      await w.token(m.id, ann); await w.share(m.id, ann);
+      await db().from("feeds").update({ name: "Stock sheet" }).eq("person_id", feedId).eq("workspace_id", w.id);
+      await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+      const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+      const place = { workspaceId: w.id, metricId: m.id, period };
+      await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+      expect(await figure(w, m.id)).toBe(9);
+      // A program adds 2 beside the Correction (source api, no Feed).
+      const added = await submitObservation(w.actor(ann, "member"), m.slug, { value: 2, period }, quiet());
+      expect(added.ok, JSON.stringify(added)).toBe(true);
+      expect(await figure(w, m.id)).toBe(11);
+      const before = await notices(w.id);
+      expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("recorded");
+      const live = await raw(m.id);
+      expect(live.filter((x) => x.feed_id === null && x.summary_part === null).length).toBe(1);
+      expect(await figure(w, m.id)).toBe(8);
+      expect(await notices(w.id)).toBeGreaterThan(before);
+      const subjects = await opened("deliveries", w.id, (await db().from("deliveries").select("*").eq("workspace_id", w.id).eq("kind", "notice")).data);
+      expect(subjects.some((n) => JSON.stringify(n).includes("Stock sheet"))).toBe(true);
+    });
+
     it("off: refused as before, nothing written", async () => {
       const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
       await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);

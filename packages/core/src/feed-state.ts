@@ -67,11 +67,13 @@ export async function tellOwnersPeriodEdited(workspaceId: string, metricName: st
 }
 
 /** What the Owners are told once a Feed's changed set replaced a person's figure for a period (the switch "Feed wins over other channels" is on). Holds no number and no value. */
-export async function tellOwnersFeedReplaced(workspaceId: string, metricName: string, period: string): Promise<void> {
+export async function tellOwnersFeedReplaced(workspaceId: string, feedId: string, metricName: string, period: string): Promise<void> {
   try {
+    const { data: feed } = await db().from("feeds").select("name").eq("workspace_id", workspaceId).eq("person_id", feedId).maybeSingle();
+    const feedName = typeof feed?.name === "string" && feed.name ? feed.name : "A Feed";
     const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
-    const subject = `A Feed replaced a figure entered by hand: ${metricName}`;
-    const text = `A person changed the figure of ${metricName} for the period starting ${period}, and a Feed then sent a different set of values for it. The Feed wins over other channels, so its new set now stands in place of the person's figure. Undo the Feed's write to bring the person's figure back, or turn off "Feed wins over other channels" on the Feed.`;
+    const subject = `${feedName} replaced a figure entered by hand: ${metricName}`;
+    const text = `A person changed the figure of ${metricName} for the period starting ${period}, and the Feed "${feedName}" then sent a different set of values for it. The Feed wins over other channels, so its new set now stands in place of what people entered by hand. Values from other programs were not touched. Undo the Feed's write to bring the hand-entered figure back, or turn off "Feed wins over other channels" on the Feed.`;
     for (const o of owners ?? []) await deliverNotice(workspaceId, { recipientId: o.user_id as string, senderId: null, subject, text, link: null });
   } catch (e) {
     console.error("The Feed notice could not be sent:", e instanceof Error ? e.message : e);
@@ -85,8 +87,15 @@ const ATTEMPTS = 12;
 const BUDGET_MS = 5000;
 const CONFLICT = "ZF409";
 
-/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The In-period Aggregation does not apply: a State Feed replaces its own set, whatever the rule. */
-export function feedSetRecording(feedId: string, set: SetWrite, replacePeople = false): Recording {
+/** What a Feed's set asks of its recording: `wins` (the switch is on), `afterPerson` (it sent a set before), and, filled in by the recording, `replaced` (people's rows were taken). */
+export type ReplaceWish = { wins: boolean; afterPerson: boolean; replaced?: boolean };
+
+/** The sources a person enters a value by: the web form (also the self-check and a filled-in value), a Correction (source "correction"), a reply by mail, Slack, Telegram,
+ * Teams and WhatsApp. A value a program sent (source "api": an Access Key, MCP, a Connector, an Events-mode Feed) is not a person's and stays when a Feed wins. Keep in step with record_feed_set. */
+export const PEOPLE_SOURCES: readonly string[] = ["web_form", "correction", "mail", "slack", "telegram", "teams", "whatsapp"];
+
+/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The In-period Aggregation does not apply: a State Feed replaces its own set, whatever the rule. `wish` says the Feed wins over other channels and its earlier set was sent; whether the period then has no live rows of the Feed is read again at every try, and `wish.replaced` tells afterwards whether people's rows were taken. */
+export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWish = { wins: false, afterPerson: false }): Recording {
   return async (workspaceId, metric, period, _value, row, imported) => {
     const cipher = await workspaceCipher(workspaceId);
     const [[newId], aggregation] = await Promise.all([reserveIds("observations", 1), aggregationOf(metric.id)]);
@@ -98,15 +107,17 @@ export function feedSetRecording(feedId: string, set: SetWrite, replacePeople = 
       const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
-      const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
-      const loose = rawRows.filter((r) => r.feed === null);
+      const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
+      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, person: r.feed_id === null && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+      // Re-decided at every try: the Feed's own rows may have come back, or gone, since the last one.
+      const replacePeople = wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
+      const loose = rawRows.filter((r) => r.feed === null && !(replacePeople && r.person));
       const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId));
       const older = summaryOf(loose.filter((r) => r.part !== null));
       // A value that does not open, or a summary that is not whole, is not trusted: the period is left as it is.
       if (older === undefined || others === undefined || !rawRows.every((r) => typeof r.value === "number")) return { data: null, error: { message: "The period's values did not open." } };
-      // Feed wins over other channels: the people's live rows are superseded by this write (record_feed_set, replace_people), so they make no block.
-      const blocks = replacePeople ? orderBlocks(null, [], others) : orderBlocks(older, loose.filter((r) => r.part === null).map((r) => ({ id: r.id, value: r.value as number })), others);
+      // Feed wins over other channels: the people's live rows are superseded by this write (record_feed_set, replace_people), so they make no block; other programs' rows stay.
+      const blocks = orderBlocks(older, loose.filter((r) => r.part === null).map((r) => ({ id: r.id, value: r.value as number })), others);
       const after = figureOfBlocks(aggregation, set ? [...blocks, set.summary] : blocks);
       // Nothing is left in the period without the set: there is no figure to keep, and Undo takes the set back.
       if (after === null) return { data: null, error: { message: "The period would hold no value." } };
@@ -124,6 +135,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, replacePeople = 
         p_expect_rows: null, p_rows: [], p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
         p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}) },
       });
+      wish.replaced = replacePeople && rawRows.some((r) => r.person);
       if (error?.code === CONFLICT) { await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1))); continue; }
       if (error) return { data: null, error: { message: error.message, code: error.code } };
       return { data: { observation_id: Number(id), outcome: latest ? "overwritten" : "recorded", before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}) }, error: null };
