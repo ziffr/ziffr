@@ -68,10 +68,11 @@ export async function revealAsk(actor: Pick<Actor, "workspaceId" | "personId" | 
   };
 }
 
-/** How many Metrics of this Workspace that are on these dashboards or decks `person` cannot see today. An owner sees every Metric on their
- * dashboard or deck, so handing it to `person` would show them these: the hand-over refuses first (#2949). Counts only, never names. */
-export async function unseenOnObjects(ws: string, person: string, objects: readonly RevealTarget[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+/** The Metrics of this Workspace that are on these dashboards or decks and `person` cannot see (`alsoSees`: Metrics they are about to get, so
+ * they count as seen), by `type:id`. An owner sees every Metric on their dashboard or deck, so handing it to `person` would show them these
+ * (#2949). Ids stay inside the core: callers say counts, never names. */
+export async function unseenOnObjects(ws: string, person: string, objects: readonly RevealTarget[], alsoSees: ReadonlySet<number> = new Set()): Promise<Map<string, Set<number>>> {
+  const out = new Map<string, Set<number>>();
   if (!objects.length) return out;
   const dashIds = objects.filter((o) => o.type === "dashboard").map((o) => o.id);
   const deckIds = objects.filter((o) => o.type === "deck").map((o) => o.id);
@@ -89,8 +90,8 @@ export async function unseenOnObjects(ws: string, person: string, objects: reado
   const own = new Set(metrics.map((m) => m.id));
   const sees = (await visibilityOfMany(ws, metrics))(person).metrics;
   for (const o of objects) {
-    const n = [...(on.get(`${o.type}:${o.id}`) ?? [])].filter((id) => own.has(id) && !sees.has(id)).length;
-    if (n) out.set(`${o.type}:${o.id}`, n);
+    const n = new Set([...(on.get(`${o.type}:${o.id}`) ?? [])].filter((id) => own.has(id) && !sees.has(id) && !alsoSees.has(id)));
+    if (n.size) out.set(`${o.type}:${o.id}`, n);
   }
   return out;
 }

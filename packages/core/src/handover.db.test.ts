@@ -1,7 +1,7 @@
 // Handover when someone leaves, through the core, against the real database (ticket #17).
 import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
-import { Forbidden, Refused } from "./actor";
+import { Forbidden } from "./actor";
 import { db } from "./db";
 import { removeMember } from "./handover";
 import { createDashboard, placeWidget } from "./dashboards";
@@ -99,22 +99,41 @@ describe("after the review of #17", () => {
   });
 });
 
-describe("removing a member never shows their Metrics to the successor (#2949)", () => {
-  it("refuses, changing nothing, while a dashboard of theirs shows a Metric the successor cannot see; works once it is shared", async () => {
+describe("removing a member never shows their Metrics to the successor, and never waits for it (#2949)", () => {
+  it("keeps Ben's own Metric on his dashboard, takes off a Metric only shared with him, records a Version and reveals nothing", async () => {
     const w = await ws();
     const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
     const d = await createDashboard(w.actor(ben, "member"), "Ben board");
-    const m = await w.metric(ben);
-    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: m.id });
-    const err = await removeMember(w.actor(sara), ben, ann).catch((e) => e);
-    expect(err).toBeInstanceOf(Refused);
-    expect(err.message).toMatch(/cannot see\. Share those first/);
-    expect(err.message).not.toContain(m.slug);
-    const { data: still } = await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("user_id", ben);
-    expect(still).toHaveLength(1);
-    await w.share(m.id, ann);
-    await removeMember(w.actor(sara), ben, ann);
-    const { data: owner } = await db().from("dashboards").select("owner_id").eq("id", d).single();
-    expect(owner!.owner_id).toBe(ann);
+    const mine = await w.metric(ben); const theirs = await w.metric(sara);
+    await w.share(theirs.id, ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: mine.id });
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: theirs.id });
+    const done = await removeMember(w.actor(sara), ben, ann);
+    expect(done.metricsLeftOff).toBe(1);
+    expect(await ownerOf("dashboards", d)).toBe(ann);
+    const { data: left } = await db().from("widgets").select("metric_ids").eq("dashboard_id", d);
+    const shown = (left ?? []).flatMap((x) => x.metric_ids as number[]);
+    expect(shown).toContain(mine.id);
+    expect(shown).not.toContain(theirs.id);
+    const { data: versions } = await db().from("versions").select("message").eq("object_type", "dashboard").eq("object_id", d);
+    const notes = (versions ?? []).map((v) => String(v.message ?? ""));
+    expect(notes.some((n) => /^1 Metric left off: \S+ cannot see it$/.test(n) || /^1 Metric left off: [^:]+ cannot see it$/.test(n))).toBe(true);
+    expect(notes.join(" ")).not.toContain(theirs.slug);
+    // Ann never gained sight of it.
+    const { getMetrics } = await import("./workspace-data");
+    const { visibilityOfMany } = await import("./access");
+    const sight = await visibilityOfMany(w.id, await getMetrics(w.id));
+    expect(sight(ann).metrics.has(theirs.id)).toBe(false);
+  });
+
+  it("removes without leaving anything off when the successor sees it all", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const d = await createDashboard(w.actor(ben, "member"), "Ben board");
+    const mine = await w.metric(ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: mine.id });
+    expect((await removeMember(w.actor(sara), ben, ann)).metricsLeftOff).toBe(0);
+    const { data: left } = await db().from("widgets").select("metric_ids").eq("dashboard_id", d);
+    expect((left ?? []).flatMap((x) => x.metric_ids as number[])).toEqual([mine.id]);
   });
 });

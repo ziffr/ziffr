@@ -7,6 +7,7 @@ import { fixListsForLink } from "@/app/view-link-actions";
 import type { ActionError } from "@/lib/action-error";
 
 const NOT_ADDED: ActionError = { error: "Nothing was added." };
+const NOT_FIXED: ActionError = { error: "The list was not changed." };
 
 /** `placeWidget`, asking first when someone would newly see the Metric. */
 export async function placeWidgetAsking(dashboardId: number, source: DropSource, pos?: { x: number; y: number }): Promise<void | ActionError> {
@@ -29,7 +30,7 @@ export async function addToDeckAsking(widgetId: number, deckId: number | null): 
 export async function fixListsAsking(dashboardId: number): Promise<number | ActionError> {
   const first = await fixListsForLink(dashboardId);
   if (typeof first === "number" || !("reveal" in first)) return first as number | ActionError;
-  if (!(await askReveal(first.reveal))) return NOT_ADDED;
+  if (!(await askReveal(first.reveal))) return NOT_FIXED;
   const again = await fixListsForLink(dashboardId, true);
-  return typeof again === "number" || !("reveal" in again) ? (again as number | ActionError) : NOT_ADDED;
+  return typeof again === "number" || !("reveal" in again) ? (again as number | ActionError) : NOT_FIXED;
 }
