@@ -42,7 +42,7 @@ const EN = {
   "sees-step": "With your {n} {periodsOf|n}, Ziffr sees a step of about {size} or more most of the time.",
   "sees-gap": "With your {before} {periodsOf|before} before {since} and {after} since, Ziffr sees a gap of about {size} or more most of the time.",
   "sees-nothing-step": "Nothing that big is there. A smaller one could be.",
-  "sees-link-close": "With your {n} {periodsOf|n}, Ziffr sees a link only when the two move almost in step.",
+  "sees-link-close": "With your {n} {periodsOf|n}, Ziffr reliably spots a link only when the two move almost in step.",
   "sees-link-clear": "With your {n} {periodsOf|n}, Ziffr sees a close link most of the time, and can miss a looser one.",
   "sees-link-loose": "With your {n} {periodsOf|n}, Ziffr sees even a fairly loose link most of the time.",
   "sees-nothing-link": "No link that close is there. A looser one could be.",

@@ -56,7 +56,7 @@ describe("what the check can see, and what would help", () => {
         },
         {
           "help": "A link this loose will not show, even with more months.",
-          "sees": "With your 9 months, Ziffr sees a link only when the two move almost in step.",
+          "sees": "With your 9 months, Ziffr reliably spots a link only when the two move almost in step.",
         },
       ]
     `);
