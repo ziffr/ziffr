@@ -20,10 +20,14 @@ import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./acto
 import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
-import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
+import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
+import { appliedShares, applicableShareIds, pendingShareNames } from "./invitation-shares";
+import { assertMayShareWithInvitee } from "./sharing";
+import type { ObjectType } from "./access";
+import type { ShareRole } from "./types";
 import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
 import { trialInvitedWords } from "./trial-words";
 import { signInvitationStopToken } from "./invitation-stop";
@@ -123,12 +127,16 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   // but only once the mail has gone out and the new hash is stored (below), so a failed send leaves the earlier link valid.
   const secret = known ?? token();
   const join = linkTo(`/invite/${secret}`);
+  // What the sender shared with this address, by its current name only: this mail goes to the invited address alone (never the Audit Log or a notice to anyone else).
+  const sharedNames = (await pendingShareNames(id, inv.workspace_id).catch(() => [])).map(named);
+  const sharedLine = sharedNames.length ? `${inviter} shared ${sharedNames.slice(0, 3).map((n) => `“${n}”`).join(", ")}${sharedNames.length > 3 ? ` and ${sharedNames.length - 3} more` : ""} with you.` : null;
   const stop = stopUrl ? { label: "Do not invite me again (from any workspace on this Ziffr)", link: "Do not invite me again from any workspace on this Ziffr", url: stopUrl } : undefined;
   try {
     const words = [
         "Hi,", "",
         trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString())} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
           : `You are invited to join the workspace “${workspace}” on Ziffr as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}, by “${inviter}”.`, "",
+        ...(sharedLine ? [sharedLine, ""] : []),
         `Join here: ${join}`, "",
         `The invitation works until ${until}, and only for this address (${inv.email}).`,
         "The names above were chosen by the people in that workspace. If you did not expect this, you can ignore it.",
@@ -146,15 +154,15 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
     return true;
   } catch (e) {
     // Only the kind of failure: the server's own words may hold addresses or settings.
-    await db().from("invitations").update({ email_error: `The mail server refused it (${(e as { code?: string }).code ?? "error"}).` }).eq("id", id);
+    const code = (e as { code?: string }).code;
+    // EBLOCKED comes only where this Workspace's own mail caused the block (mail.ts).
+    await db().from("invitations").update({ email_error: code === "EBLOCKED" ? MAIL_NOT_ARRIVING : `The mail server refused it (${code ?? "error"}).` }).eq("id", id);
     return false;
   }
 }
 
-/** Invites someone by email with a role, for 14 days, and emails them the link once mail is set up. Inviting a
- * Contact makes them a member who keeps their history. Returns the token for the link the invitee follows, and whether the email really went out (false when mail is not set up, the daily limit held it back, or the mail server refused it).
- * `send` false makes the invitation and emails nothing, for a caller that hands over the link; no browser sets it. */
-export async function inviteByEmail(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }, transport?: MailTransport, send = true): Promise<{ token: string; emailed: boolean }> {
+/** What inviting someone by email checks, for `inviteByEmail` and `inviteAndShare` alike: the role the actor may give, the address, the People Allowance and a Contact of this Workspace. Returns the address, made lower case. */
+async function assertMayInvite(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }): Promise<string> {
   notDemo(actor);
   await assertNotMadeUp(actor, "invite anyone");
   await assertMayLeave(actor.workspaceId, "invitation");
@@ -170,6 +178,14 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
     const { data } = await db().from("contacts").select("person_id").eq("workspace_id", actor.workspaceId).eq("person_id", input.contactPersonId).maybeSingle();
     if (!data) throw new Forbidden();
   }
+  return email;
+}
+
+/** Invites someone by email with a role, for 14 days, and emails them the link once mail is set up. Inviting a
+ * Contact makes them a member who keeps their history. Returns the token for the link the invitee follows, and whether the email really went out (false when mail is not set up, the daily limit held it back, or the mail server refused it).
+ * `send` false makes the invitation and emails nothing, for a caller that hands over the link; no browser sets it. */
+export async function inviteByEmail(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }, transport?: MailTransport, send = true): Promise<{ token: string; emailed: boolean }> {
+  const email = await assertMayInvite(actor, input);
   const t = token();
   const { data: made, error } = await db().from("invitations").insert({
     workspace_id: actor.workspaceId, token_hash: hashToken(t), email, role: input.role, contact_person_id: input.contactPersonId ?? null,
@@ -184,6 +200,32 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made.id, name }, details: { role: input.role, by: "email", contact: Boolean(input.contactPersonId) } });
   track(actor, "invitation_sent", { role: input.role, by: "email" });
   const emailed = send && (await mailOn()) ? await emailInvitation(made.id, actor.personId, transport, t) : false;
+  return { token: t, emailed };
+}
+
+/** Invites someone by email as a Member or Guest AND shares one Metric, dashboard or deck with them, in one step: the invitation and its pending share are made in one
+ * database transaction, and the Share exists only once the invitation is accepted (the accept makes it in the same transaction as the membership). It checks what
+ * `inviteByEmail` checks (the role, the address, the Allowances) and what a direct Share checks (the actor owns the thing and may share it; Viewer, or Editor for a Member;
+ * a Guest only a view of what a Guest may receive). Returns the link token and whether the email really went out, as `inviteByEmail` does. */
+export async function inviteAndShare(actor: Actor, input: { email: string; role: "member" | "guest"; type: ObjectType; id: number; access: ShareRole }, transport?: MailTransport, send = true): Promise<{ token: string; emailed: boolean }> {
+  if (input.role !== "member" && input.role !== "guest") throw new Forbidden();
+  const email = await assertMayInvite(actor, { email: input.email, role: input.role });
+  const id = Number(input.id);
+  if (!Number.isInteger(id)) throw new Forbidden();
+  await assertMayShareWithInvitee(actor, input.type, id, input.access, input.role === "guest");
+  const t = token();
+  const { data: made, error } = await db().rpc("invite_and_share", {
+    p_workspace: actor.workspaceId, p_token_hash: hashToken(t), p_email: email, p_role: input.role, p_created_by: actor.personId,
+    p_expires: new Date(Date.now() + 14 * DAY).toISOString(), p_address_key: mailboxKey(email), p_type: input.type, p_object: id, p_share_role: input.access,
+  });
+  if (error?.code === "ZF436") throw new Error(trialInvitationMessage(error));
+  if (error?.code === "ZF435" || error?.code === "ZF439") throw new Error(trialLimitMessage(error.code)!);
+  if (error?.code === "ZF4S1") throw new Forbidden();
+  if (error || typeof made !== "number") throw new Error("The invitation could not be made.");
+  // The Audit Log names the invitation and how many things it carries, never the things: the name goes to the invited address alone.
+  await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made, name: email }, details: { role: input.role, by: "email", contact: false, shares: 1 } });
+  track(actor, "invitation_sent", { role: input.role, by: "email" });
+  const emailed = send && (await mailOn()) ? await emailInvitation(made, actor.personId, transport, t) : false;
   return { token: t, emailed };
 }
 
@@ -320,11 +362,19 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     const { data: ex } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     existing = ex;
     // A person who is not a member yet takes a place under the People or Guest Allowance (the database refuses too, in the same step).
-    const accept = () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId });
+    // What a pending share may still do (a Guest only what a Guest may still receive) is decided here; the database applies it in the same step as the membership.
+    const apply = await applicableShareIds(inv.id, inv.workspace_id as string, (existing ? (existing.role as string) : (inv.role as string)) === "guest");
+    const accept = () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId, p_apply: apply });
     const { data: result, error } = await (existing ? accept() : acceptRoom(inv.workspace_id as string, who.personId, inv.role as string, accept));
     if (error) throw new Error("Joining did not work. Try again.");
     if (result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
     if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
+    // The Shares it made, recorded as the sharer's own (as a direct Share is). A failed record never undoes the joining.
+    try {
+      for (const sh of await appliedShares(inv.id, inv.workspace_id as string)) {
+        await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: null, by: "invitation" } });
+      }
+    } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
   } else {
     const { data: ex } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     existing = ex;

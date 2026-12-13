@@ -139,7 +139,7 @@ export async function requestAccountDeletion(actor: Actor, transport?: MailTrans
     if (!claimed?.length) throw new Refused(JUST_SENT);
   }
   try {
-    await sendMail({ to: address, subject: "Your code to delete your Ziffr account", text: `Your code is ${code}. It works for ${DELETION_CODE_MINUTES} minutes.\n\nType it where you asked to delete your account. If this was not you, ignore this email: nothing is deleted without the code.` }, null, transport);
+    await sendMail({ to: address, subject: "Your code to delete your Ziffr account", text: `Your code is ${code}. It works for ${DELETION_CODE_MINUTES} minutes.\n\nType it where you asked to delete your account. If this was not you, ignore this email: nothing is deleted without the code.`, evenIfBlocked: true }, null, transport);
   } catch {
     // The row stays, so the day's count does; the code that was never delivered ends.
     await db().from("account_deletions").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", personId).is("confirmed_at", null);

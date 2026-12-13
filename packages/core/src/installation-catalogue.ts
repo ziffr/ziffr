@@ -52,6 +52,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "An address only for decks mailed to people outside, best on a subdomain of its own. Your mail server must be allowed to send as it. Empty: hosted Ziffr mails no deck; a self-hosted one uses the usual sender." },
   { name: "ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET", section: "mail", label: "Amazon SES configuration set for mailed decks", secret: false, placeholder: "ziffr-deck-mail",
     help: "Only with Amazon SES: the configuration set mailed decks are sent under. Empty: none." },
+  { name: "ZIFFR_SES_SNS_TOPIC_ARN", section: "mail", label: "Amazon SNS topic for bounces and reports", secret: false, placeholder: "arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback",
+    help: "Only with Amazon SES: the topic SES tells about mail that bounced or was reported as spam. Ziffr then stops mailing those addresses. Empty: Ziffr learns nothing about them." },
   { name: "ZIFFR_INBOUND_DOMAIN", section: "replies", label: "Domain for replies", secret: false, placeholder: "in.ziffr.example.com",
     help: "The domain replies go to; its MX record points at your inbound mail provider." },
   { name: "ZIFFR_INBOUND_SECRET", section: "replies", label: "Signing secret", secret: true,

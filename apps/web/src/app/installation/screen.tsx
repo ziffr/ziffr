@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
-import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, confirmMailServerName, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
+import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, confirmMailServerName, liftMailBlock, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
 import type { MxView, ReplyTestStatus } from "@ziffr/core/installation-replies";
 import type { TelegramTestStatus } from "@ziffr/core/installation-telegram-test";
 import type { InstallationAdminRow } from "@ziffr/core/installation-admins";
@@ -145,6 +145,7 @@ function Section({ section, canSeal, slack, siteUrl, limits, usage, feedback }: 
       {usage ? null : section.ready
         ? <SectionForm section={section} canSeal={canSeal} />
         : <p className="max-w-[62ch] text-sm">This page cannot set it up yet. Until it can, it is set in the server&apos;s environment, as the self-hosting guide says.</p>}
+      {section.id === "mail" && <LiftMailBlock />}
       {slack && <SlackChecked slack={slack} section={section} />}
       {limits && <WorkspaceLimits rows={limits} pinned={section.settings.some((x) => x.source === "cloud")} />}
       {section.settings.some((x) => x.name === "ZIFFR_FEEDBACK_MODE") && <p className="text-sm"><a href={panelPath("feedback")} className="underline underline-offset-2">Feedback waiting for review</a></p>}
@@ -349,6 +350,23 @@ function SectionForm({ section, canSeal }: { section: SectionView; canSeal: bool
         {section.id === "telegram" && section.working && <TelegramTest disabled={pending || Object.keys(changes).length > 0} />}
       </form>
     </div>
+  );
+}
+
+/** Lets Ziffr mail an address again (GLOSSARY: Mail Block). Ziffr keeps only a hash of a blocked address, so there is
+ * no list to show: the Admin types the address somebody is waiting on. */
+function LiftMailBlock() {
+  const [address, setAddress] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <form className="max-w-xl space-y-1" onSubmit={(e) => { e.preventDefault(); start(async () => { if (await report(liftMailBlock(address), "Done.")) setAddress(""); }); }}>
+      <label htmlFor="lift-mail-block" className="block text-sm font-medium">Lift a Mail Block</label>
+      <p className="text-xs text-muted-foreground">Ziffr stops mailing an address that bounced for good or reported a mail as spam. Once the address works again, or its holder wants mail again, enter it here. With Amazon SES, take it off the SES suppression list too.</p>
+      <div className="flex gap-2">
+        <Input id="lift-mail-block" type="email" required maxLength={320} autoComplete="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} disabled={pending} className="min-w-0 flex-1" />
+        <Button type="submit" variant="outline" disabled={pending || !address.trim()}>Lift</Button>
+      </div>
+    </form>
   );
 }
 

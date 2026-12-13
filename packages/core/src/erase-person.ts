@@ -91,7 +91,11 @@ export type Erased = "deleted" | "kept";
  * finished only when the sign-in service no longer knows the person. Refused while they are a member of a Workspace, and
  * for the only Installation Admin of an Installation other people use.
  */
-export async function erasePerson(actor: InstallationActor, opts?: { stillMine?: () => Promise<void> }): Promise<Erased> {
+export async function erasePerson(actor: InstallationActor, opts?: {
+  stillMine?: () => Promise<void>;
+  /** Erase only if this session made the account and nothing is tied to it, asked again while erasing. */
+  onlyNewIn?: string;
+}): Promise<Erased> {
   const id = String(actor?.personId ?? "");
   if (!id || id.length > PERSON_ID_MAX) throw new Forbidden();
   // The Personal Webhooks that ended with their place somewhere reach the Audit Log before the notes of it go.
@@ -104,7 +108,8 @@ export async function erasePerson(actor: InstallationActor, opts?: { stillMine?:
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
   const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
   await opts?.stillMine?.(); // the lease once more, right before the erasing call (the scan above may have been long)
-  const { data, error } = await db().rpc("erase_person", {
+  const { data, error } = await db().rpc(opts?.onlyNewIn ? "erase_new_account" : "erase_person", {
+    ...(opts?.onlyNewIn ? { p_session: opts.onlyNewIn } : {}),
     p_person: id,
     p_address: address,
     p_mailbox: mailbox,
@@ -115,6 +120,7 @@ export async function erasePerson(actor: InstallationActor, opts?: { stillMine?:
   if (error) throw new ServerFault(FAILED);
   const { outcome, auth_user_id: signIn } = data as { outcome: string; auth_user_id?: string | null };
   if (outcome === "none") return "deleted";
+  if (outcome === "not_new") throw new Refused("This account is no longer new and empty, so Ziffr keeps it.");
   if (outcome === "member") throw new Refused("You are still a member of a Workspace. Leave or delete each Workspace first.");
   if (outcome === "only_admin") throw new Refused("You are the only Installation Admin and other people use this Installation. Add another Installation Admin first.");
   if (outcome === "not_a_person") throw new Forbidden("Only a person who signs in can be erased.");

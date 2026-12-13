@@ -42,6 +42,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `writeFormula` (pack-setup.ts): sets the formula of a Derived Metric made from a Pack entry or a Workspace Export; a program writes a formula through the API's
 - `addThemeFromFile` (workspace-themes.ts): Themes, which are built at the screen
 - `setHeldRole` (invitations.ts): the Members page, for the people of an imported Workspace Export before they are invited
+- `inviteAndShare` (invitations.ts): the Share panel's "Invite and share"; a program invites through the API's invitations and shares in a second call
+- `pendingShares` (invitation-shares.ts): the Share panel's "Invited, not joined yet" rows
+- `withdrawPendingShare` (invitation-shares.ts): the Share panel's "Take back" for one of those rows
 - `inviteEveryone` (invitations.ts): the Members page's button for the people of an imported Workspace Export; a program invites through the API's invitations
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
 - `applyTemplate` (dashboards.ts): the dashboard canvas
@@ -390,6 +393,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `tipsQuestionDue` (tips.ts): whether Home shows the person its one question about Tips; only that screen asks
 
 - `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
+- `removeNewAccount` (new-account.ts): deleting the account the current sign-in made, from an invitation page opened with another address; it needs that sign-in session, which a key does not have
 - `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
 - `confirmAccountDeletion` (account-deletion.ts): confirms with the emailed code; the person's own choice, never a key (spec 0071)
 - `keepMyAccount` (account-deletion.ts): Keep my account, the person's own choice; never a key (spec 0071)
@@ -593,6 +597,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `approveOrganisationRequest` (organisation-requests.ts): an Owner or Admin of a Workspace answers an Organisation Request at the screen; the invitations it makes are the ordinary ones (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
+- `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 
 ## app-only: what a page reads
 
@@ -709,6 +714,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `versionAccess` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listVersions` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `trialUsage` (trial-usage.ts): the trial bar and Try it show an Owner or Admin what the trial has used; the API has no such page
+- `peopleMailDoesNotReach` (ses-feedback.ts): the note on the Team page, for Owners and Admins signed in, that mail to a person does not arrive
 
 ## keys-only: needs a person's check
 

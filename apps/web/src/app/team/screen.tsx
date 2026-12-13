@@ -11,8 +11,11 @@ import { setAway } from "@/app/workflow-actions";
 import type { Profile } from "@ziffr/core/types";
 import { useConfirm } from "@/components/confirm-dialog";
 
+/** What is said beside a person under a Mail Block: nothing about why, which may concern another Workspace. */
+export const NO_MAIL = "Mail to this address does not arrive. An Installation Admin can lift this.";
+
 /** People without a login who submit values by Slack, email or their form link (GLOSSARY: Contact). */
-export function Contacts({ contacts, canEdit }: { contacts: Profile[]; canEdit: boolean }) {
+export function Contacts({ contacts, noMail, canEdit }: { contacts: Profile[]; noMail: string[]; canEdit: boolean }) {
   const [pending, start] = useTransition();
   const empty = { name: "", email: "", slackHandle: "", phone: "" };
   const [form, setForm] = useState(empty);
@@ -37,6 +40,7 @@ export function Contacts({ contacts, canEdit }: { contacts: Profile[]; canEdit: 
             <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
               <span className="font-medium">{c.name}</span>
               <span className="text-muted-foreground">{[c.email, c.slack_handle, c.phone].filter(Boolean).join(", ")}</span>
+              {noMail.includes(c.id) && <span className="basis-full text-xs text-destructive">{NO_MAIL}</span>}
               {canEdit && (
                 <Button type="button" variant="ghost" size="icon" disabled={pending} onClick={async () => { if (await confirm({ title: `Remove ${c.name}?`, description: "Their values stay. Their form link stops working and they can no longer submit values.", confirmLabel: "Remove contact" })) run(() => removeContact(c.id), "Contact removed"); }} className="ml-auto text-muted-foreground" aria-label={`Remove ${c.name}`} title="Remove contact">
                   <Trash2 aria-hidden />

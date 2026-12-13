@@ -12,6 +12,7 @@ import { signedIn } from "@/lib/auth";
 import { openInvitations, openJoinRequests } from "@ziffr/core/invitations";
 import { peopleWithActionLinksOff } from "@ziffr/core/action-links";
 import { mailOn } from "@ziffr/core/mail";
+import { peopleMailDoesNotReach } from "@ziffr/core/ses-feedback";
 import { trialEndsAt } from "@ziffr/core/trials";
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
 
@@ -37,11 +38,13 @@ export default async function TeamPage() {
   // Away dates of this workspace's people only (teamView); nobody else's reach the browser.
   // Owners only: the core refuses anyone else, and for them the list stays empty.
   const linksOff = actor.role === "owner" ? await peopleWithActionLinksOff(actor) : [];
+  // Whose mail does not arrive (GLOSSARY: Mail Block): for Owners and Admins only; the core answers nobody else.
+  const noMail = canEdit ? await peopleMailDoesNotReach(actor) : [];
   const members = people.filter((p) => !p.contact).map((p) => ({ ...p, workspaceRole: (team.roles.find((r) => r.user_id === p.id)?.role ?? "member") as WorkspaceRoleName }));
   return (
     <>
       <PageHeader title="Members and Groups" sub="The people in this workspace and their groups. To share a Metric, dashboard or deck with someone new, add them here first, then use Share on it." />
-      <TeamTabs data={{ viewer, canEdit, isOwner: actor.role === "owner", canTransfer, people: members, contacts, groups: groups.filter((g) => !g.everyone), away: team.away ?? [], linksOff, functions, invitations, joinRequests, mailOn: await mailOn(), joinDomain: team.joinDomain, myDomain: who?.verifiedEmail?.split("@")[1] ?? null, trial: Boolean(await trialEndsAt(actor.workspaceId)) }} />
+      <TeamTabs data={{ viewer, canEdit, isOwner: actor.role === "owner", canTransfer, people: members, contacts, noMail, groups: groups.filter((g) => !g.everyone), away: team.away ?? [], linksOff, functions, invitations, joinRequests, mailOn: await mailOn(), joinDomain: team.joinDomain, myDomain: who?.verifiedEmail?.split("@")[1] ?? null, trial: Boolean(await trialEndsAt(actor.workspaceId)) }} />
     </>
   );
 }
