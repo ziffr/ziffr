@@ -41,6 +41,7 @@ const READS: readonly string[] = [
   "deck-actions:deckShareLeftOut",
   "deck-file-actions:readDeckForFile",
   "metric-actions-actions:metricActions",
+  "metric-about-actions:metricAboutAction",
   "observation-actions:observationDetailsAction",
   "pack-actions:exportAsPack",
   "pack-actions:themeLogoPreview",

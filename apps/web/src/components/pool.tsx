@@ -12,6 +12,8 @@ import { sampleDesignWidget } from "@ziffr/core/design-files";
 import { TemplateMenu } from "./template-menu";
 import { setDrag } from "@/lib/drag";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
+import { metricAboutAction } from "@/app/metric-about-actions";
+import type { MetricAbout } from "@ziffr/core/metric-about";
 import { told } from "@/lib/action-toast";
 import { designTemplate, type TemplateDef, templateOf } from "@/views/templates";
 import type { CanvasData, Metric, Widget, WidgetTemplate } from "@ziffr/core/types";
@@ -35,7 +37,7 @@ type Shown = { key: string; draw: () => React.ReactNode; name: string; blurb?: s
 /** Where a Preview opens: beside the Pool where there is room, else over the page just below (or above) its row. */
 type Spot = { top: number; left: number };
 const PREVIEW_WIDTH = 288;
-const PREVIEW_HEIGHT = 340;
+const PREVIEW_HEIGHT = 420;
 
 /** The Pool inside a side panel (the Analysis Canvas): the panel has the title, the Metrics already `added` are marked, a
  * row's ⓘ opens its Preview under it, and rows are dragged where a canvas stands beside them (`drag`), else tapped. */
@@ -364,10 +366,20 @@ function Item({ children, onAdd, info, panel, ...rest }: ItemProps) {
   );
 }
 
-/** A metric's Preview in the Pool and the Add widget panel (GLOSSARY: Preview): what it counts and how it stands, drawn
- * from the viewer's own data, which the page already holds for every Metric the viewer sees. */
+/** A metric's Preview in the Pool and the Add widget panel (GLOSSARY: Preview): what it is (its description, unit, owner
+ * and where its values come from), then how it stands, drawn from the viewer's own data. Owner and source are asked
+ * of the core for this one Metric; the rest the page already holds. */
 export function MetricPreview({ metric: m, data }: { metric: Metric; data: CanvasData }) {
   const ready = useSeriesReady([m.id], data);
+  // Kept with the id it answers for, so another Metric's words are never shown under this name.
+  const [about, setAbout] = useState<{ id: number; words: MetricAbout | null } | null>(null);
+  useEffect(() => {
+    let gone = false;
+    // A failed call leaves those two lines out; the rest of the Preview stands.
+    Promise.resolve(metricAboutAction(m.id)).then((words) => { if (!gone) setAbout({ id: m.id, words }); }).catch(() => {});
+    return () => { gone = true; };
+  }, [m.id]);
+  const words = about?.id === m.id ? about.words : null;
   const points = data.series[m.slug] ?? [];
   const last = points[points.length - 1];
   // The trend is coloured by the target in effect for the latest value's period (Target Series, else Target Range),
@@ -376,15 +388,16 @@ export function MetricPreview({ metric: m, data }: { metric: Metric; data: Canva
   const against = aim ? { target_min: aim.min, target_max: aim.max } : m;
   return (
     <div className="space-y-2">
-      <div>
+      <div className="[overflow-wrap:anywhere]">
         <p className="text-sm font-medium">{m.name}</p>
-        <p className="text-xs text-muted-foreground">{PERIOD_LABEL[m.period]}{m.unit ? `, in ${m.unit}` : ""}</p>
+        {m.description && <p className="line-clamp-4 text-xs">{m.description}</p>}
+        <p className="text-xs text-muted-foreground">{PERIOD_LABEL[m.period]}{m.unit ? `, in ${m.unit}` : ""}{words?.owner ? `. Owner: ${words.owner}` : ""}</p>
       </div>
-      {m.description && <p className="line-clamp-4 text-xs">{m.description}</p>}
+      {words && <p className="line-clamp-6 text-xs [overflow-wrap:anywhere]">{words.from}</p>}
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="fig truncate text-lg font-semibold">{last ? formatValue(m, last.value, data.numberStyle) : "–"}</div>
-          <div className="text-xs text-muted-foreground">{last ? periodLabel(last.period, m.period, data.yearStart, true) : ready ? noValuesWords(m) : "Loading…"}</div>
+          <div className="text-xs text-muted-foreground">{last ? `Latest: ${periodLabel(last.period, m.period, data.yearStart, true)}` : ready ? noValuesWords(m) : "Loading…"}</div>
         </div>
         {points.length > 1 && <div className="w-28 shrink-0"><Sparkline points={points.slice(-24)} height={36} tone={health(against, last?.value)} /></div>}
       </div>
