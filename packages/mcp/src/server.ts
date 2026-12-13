@@ -1233,8 +1233,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
   });
 
   registerStarterTool(server); // calls nothing, so before every tool gets a `workspace`
-  if (options.workspaces) { registerWorkspaceTools(server, options.workspaces); perWorkspace(server, options.workspaces); }
-  registerDeckTools(server, ziffr);
+  if (options.workspaces) { registerWorkspaceTools(server, options.workspaces); perWorkspace(server, options.workspaces); } registerDeckTools(server, ziffr);
 
   server.registerTool("list_metrics", {
     title: "List Metrics",
