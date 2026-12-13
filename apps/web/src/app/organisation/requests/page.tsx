@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 const ROLE: Record<string, string> = { guest: "Guest", member: "Member", admin: "Admin" };
 const STATE: Record<string, string> = { waiting: "Waiting for the Owners", approved: "Approved", declined: "Declined", withdrawn: "Withdrawn" };
+const REMOVAL_STATE: Record<string, string> = { waiting: "Waiting for the Owners", approved: "Removed", declined: "Not now", withdrawn: "Withdrawn" };
 
 export default async function OrganisationRequestsPage() {
   const actor = await currentActor();
@@ -37,8 +38,8 @@ export default async function OrganisationRequestsPage() {
         {own.requests.map((r) => (
           <li key={r.id}>
             <Card className="gap-2 p-4 text-sm">
-              <p className="break-words font-medium">{r.addresses} {r.addresses === 1 ? "person" : "people"} to {r.workspaceName}{r.role ? ` as ${ROLE[r.role] ?? r.role}` : ""}</p>
-              <p className="text-muted-foreground">{STATE[r.state] ?? r.state}</p>
+              <p className="break-words font-medium">{r.kind === "removal" ? `Remove ${r.subjectName ?? "someone"} from ${r.workspaceName}` : `${r.addresses} ${r.addresses === 1 ? "person" : "people"} to ${r.workspaceName}${r.role ? ` as ${ROLE[r.role] ?? r.role}` : ""}`}</p>
+              <p className="text-muted-foreground">{(r.kind === "removal" ? REMOVAL_STATE : STATE)[r.state] ?? r.state}{r.kind === "removal" && r.removeNow ? " (removed now)" : ""}</p>
               {r.state === "waiting" && <WithdrawButton id={r.id} />}
             </Card>
           </li>
