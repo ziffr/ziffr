@@ -140,7 +140,7 @@ describe("a Showcase past its expiry", () => {
     expect(result.expired).toBeGreaterThanOrEqual(1);
     await drainAll();
     expect(await row("gone")).toBeNull();
-    for (const [table, column] of [["showcase_bundles", "showcase_uuid"], ["showcase_jobs", "showcase_uuid"], ["showcase_versions", "showcase_uuid"], ["showcase_version_bundles", "showcase_uuid"]] as const) expect((await db().from(table).select(column).eq(column, g.id as string)).data).toEqual([]);
+    for (const [table, column] of [["showcase_bundles", "showcase_uuid"], ["showcase_jobs", "showcase_uuid"], ["showcase_versions", "showcase_uuid"], ["showcase_version_bundles", "showcase_uuid"], ["showcase_kpi_records", "showcase_uuid"]] as const) expect((await db().from(table).select(column).eq(column, g.id as string)).data).toEqual([]);
     for (const table of ["showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "workspaces", "organisations"]) expect((await db().from(table).select("showcase_id").eq("showcase_id", gid)).data, table).toEqual([]);
     expect(await row("stays")).not.toBeNull();
     expect(await workspacesOf("stays")).toBe(1);
@@ -149,7 +149,7 @@ describe("a Showcase past its expiry", () => {
 
   it("every table that holds a Showcase's or a Partner's rows is known to the expiry (a new one must be decided here)", async () => {
     const { data } = await db().rpc("showcase_tables_with_owner_columns");
-    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_partner_links", "showcase_partner_sessions", "showcase_bundles", "showcase_versions", "showcase_version_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "showcase_trusts", "showcase_oidc_tokens", "workspaces", "organisations"]);
+    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_partner_links", "showcase_partner_sessions", "showcase_bundles", "showcase_versions", "showcase_version_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "showcase_trusts", "showcase_oidc_tokens", "showcase_kpi_records", "workspaces", "organisations"]);
     const found = ((data ?? []) as { table_name: string }[]).map((r) => r.table_name);
     expect(found.filter((t) => !known.has(t))).toEqual([]);
   });

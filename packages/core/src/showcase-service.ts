@@ -216,6 +216,24 @@ export async function setPartnerSuspended(partnerId: string, suspended: boolean)
   return data.slug as string;
 }
 
+/** Deletes what was recorded for a Partner: switching recording off means gone, not only no more. */
+async function forgetKpiRecords(partnerId: string): Promise<void> {
+  const { data, error } = await db().from("showcases").select("id").eq("partner_id", partnerId);
+  const ids = (data ?? []).map((s) => s.id as string);
+  const gone = error || !ids.length ? { error } : await db().from("showcase_kpi_records").delete().in("showcase_uuid", ids);
+  if (gone.error) throw new Refused("Recording is off, but the recorded rows could not be deleted. Switch it off again.");
+}
+
+/** Switches the recording of proposed against built key numbers (GLOSSARY: Showcase KPI Record) for a Partner, off until then.
+ * NO check of who asks (caller: the operator's command, which checks and audits); answers the slug. */
+export async function setKpiRecording(partnerId: string, on: boolean): Promise<string> {
+  if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+  const { data, error } = await db().from("showcase_partners").update({ record_kpis: on === true }).eq("id", partnerId).select("slug").maybeSingle();
+  if (error || !data) throw new Refused("No such Partner.");
+  if (on !== true) await forgetKpiRecords(partnerId);
+  return data.slug as string;
+}
+
 /** Deletes a Partner and its people (an Installation Admin only), but only once its Showcases are torn down and their records
  * deleted: the database refuses while a Showcase record, a Workspace, an Organisation or a visit still carries the Partner's slug,
  * so a later Partner cannot inherit them. The slug stays reserved. The staff Partner and the implicit Partner are never deleted. */

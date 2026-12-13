@@ -1,6 +1,7 @@
 // The operator's command for Showcase Partners and Showcase Keys (spec 0101 ticket 13, first part), run on the server:
 //   docker compose exec app node docker/showcase-admin.mjs partner create <slug> <name...> --admin <address> [--max <n>]
 //   docker compose exec app node docker/showcase-admin.mjs partner list | suspend <slug> | restore <slug>
+//   docker compose exec app node docker/showcase-admin.mjs partner record <slug> on|off    (keep proposed against built key numbers; off until on)
 //   docker compose exec app node docker/showcase-admin.mjs key make --partner <slug> --person <address> --name <name> [--scopes read,build,words] [--days <n>] [--showcase <name>]
 //   docker compose exec app node docker/showcase-admin.mjs key list <slug> | revoke <prefix>
 // It calls the app's own job route with the job secret the app already holds (as docker/clock.mjs does) and holds no key of its own.
@@ -45,6 +46,11 @@ export function toRequest(argv) {
   }
   if (group === "partner" && action === "list") { known([]); return { command: "partner.list" }; }
   if (group === "partner" && (action === "suspend" || action === "restore") && rest.length === 1) { known([]); return { command: `partner.${action}`, slug: rest[0] }; }
+  if (group === "partner" && action === "record") {
+    if (rest.length !== 2 || (rest[1] !== "on" && rest[1] !== "off")) throw new Error("Use: partner record <slug> on|off");
+    known([]);
+    return { command: "partner.record", slug: rest[0], on: rest[1] === "on" };
+  }
   if (group === "key" && action === "make" && rest.length === 0) {
     known(["partner", "person", "name", "scopes", "days", "showcase"]);
     if (!flags.person || !flags.name) throw new Error("Use: key make --partner <slug> --person <address> --name <name>");
@@ -59,7 +65,7 @@ export function toRequest(argv) {
     known([]);
     return { command: "key.revoke", prefix: m[1] };
   }
-  throw new Error("Use: partner create|list|suspend|restore, or key make|list|revoke. See the comment at the top of docker/showcase-admin.mjs.");
+  throw new Error("Use: partner create|list|suspend|restore|record, or key make|list|revoke. See the comment at the top of docker/showcase-admin.mjs.");
 }
 
 /** Words for what the route answered, with a new key's secret on a line of its own. */

@@ -18,6 +18,8 @@ test("keys are made, listed and revoked; scope words are the short ones", () => 
   assert.deepEqual(toRequest(["key", "revoke", "zsk_0123456789ab"]), { command: "key.revoke", prefix: "0123456789ab" });
   assert.deepEqual(toRequest(["key", "revoke", "0123456789ab"]).prefix, "0123456789ab");
   assert.throws(() => toRequest(["key", "revoke", "zsk_0123456789ab_secret"]), /prefix/);
+  assert.deepEqual(toRequest(["partner", "record", "ziffr", "on"]), { command: "partner.record", slug: "ziffr", on: true });
+  assert.throws(() => toRequest(["partner", "record", "ziffr", "yes"]), /on\|off/);
   assert.deepEqual(toRequest(["key", "list", "acme"]), { command: "key.list", partner: "acme" });
 });
 

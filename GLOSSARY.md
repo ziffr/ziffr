@@ -850,6 +850,10 @@ _Avoid_: Admin key, API token, demo key
 One stored, applied state of a Showcase: the bundle (while it is kept), where it came from (repository, commit, branch, who), its digest, when and how it was applied, and what `verify` and `explain` said. Not a Version of a dashboard or widget (those are saved states of things people build in a Workspace; the glossary keeps both, and the Showcase Version says "Showcase" every time).
 _Avoid_: Release (that is Ziffr's own tag on `main`, ADR 0014), revision, snapshot (that is a dashboard's fixed week), deployment, backup
 
+**Showcase KPI Record**:
+What a Showcase's interview proposed as key numbers beside what was built: for each, the industry, what the Showcase is for, name, unit, direction and whether it was kept, changed, removed or added by the person. Kept only for a Showcase Partner that records (off until switched on), with no company or person names; a rebuild replaces it and it goes with its Showcase. Nothing shows it yet.
+_Avoid_: Tracking data, telemetry, analytics, interview log
+
 **Showcase Trust**:
 The Showcase Partner's statement that one repository, from named branches and one named workflow, may update one Showcase, and by which proof (a short-lived token from the CI system, or a Showcase Key). It is set by a Showcase Admin, not by a Showcase Builder. Not a Share, not a Connector.
 _Avoid_: Link, integration, deploy key, webhook

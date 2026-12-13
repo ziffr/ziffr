@@ -3,11 +3,7 @@
 // `check` all come from them, so a reference cannot drift from what is accepted. A file is declarative: no code, and
 // no formula except a Derived Metric's. Only the Organisation's name, the Workspaces and their Metrics are required.
 import { z } from "zod";
-import {
-  AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS,
-  ALERT_DELIVERIES, ALERT_KINDS, ANSWER_SOURCES, APPROVAL_OUTCOMES, ASKING_DAYS, WORKFLOW_TEMPLATES,
-  LIMITS, NUMBER_STYLES, OPEN_REASONS, REQUIREMENT_LEVELS, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
-} from "./vocabulary.js";
+import { AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS, ALERT_DELIVERIES, ALERT_KINDS, ANSWER_SOURCES, APPROVAL_OUTCOMES, ASKING_DAYS, WORKFLOW_TEMPLATES, LIMITS, NUMBER_STYLES, OPEN_REASONS, REQUIREMENT_LEVELS, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS, USE_TYPES } from "./vocabulary.js";
 
 const oneOf = <T extends string>(list: readonly T[]) => z.enum(list as unknown as [T, ...T[]]);
 const slug = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and hyphens, starting with a letter, at most 40 characters");
@@ -72,6 +68,7 @@ export const MetricSchema = z.strictObject({
   allowedMax: number.optional().describe("The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it."),
   totalOf: z.array(slug).min(1).max(LIMITS.totalParts).optional().describe("Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own."),
   submitters: z.array(slug).max(LIMITS.submitters).optional().describe("People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started."),
+  proposed: z.number().int().min(1).max(999).optional().describe("The number `n` of the key number in the file's `proposal` that this Metric was built from. Keep it when the person renames or changes the Metric; leave it out for one they added."),
   workflow: slug.optional().describe("The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started."),
 });
 
@@ -341,11 +338,25 @@ export const BriefSchema = z.strictObject({
   coverage: z.array(CoverageSchema).max(LIMITS.coverage).optional().describe("The coverage map: every requirement has a line with results or a named gap; an open question has one naming its assumption."),
 });
 
+/** What the interview proposed (GLOSSARY: Showcase File), kept beside what was built so the two can be compared. No names of
+ * companies or people; the handover document never prints it. */
+export const ProposalSchema = z.strictObject({
+  industry: oneOf(INDUSTRY_KEYS).describe("The industry the proposal was made for."),
+  useType: oneOf(USE_TYPES).describe("What the Showcase is for."),
+  kpis: z.array(z.strictObject({
+    n: z.number().int().min(1).max(999).describe("The reference number; never reused. A Metric built from it names it in `proposed`."),
+    name: name.describe("The name as proposed, without company or people names."),
+    unit: oneOf(UNITS).describe("The unit as proposed."),
+    polarity: oneOf(POLARITIES).describe("Whether higher, lower or a target is good."),
+  })).min(1).max(LIMITS.proposed).describe("The key numbers you proposed, including those the person dropped or changed."),
+});
+
 /** The whole file: `showcase.json`. */
 export const ShowcaseFileSchema = z.strictObject({
   format: z.literal(SHOWCASE_FORMAT).describe("Always ziffr.showcase/1."),
   meta: MetaSchema.optional().describe("Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it."),
   brief: BriefSchema.optional().describe("The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered."),
+  proposal: ProposalSchema.optional().describe("The key numbers the interview proposed, each with a number. The handover document never prints it."),
   mode: z.literal("showcase").optional().describe("Only showcase (made-up people and numbers) exists for now."),
   organisation: z.strictObject({ name: name.describe("The made-up Organisation's name.") }).describe("The one Organisation whose Workspaces the file makes."),
   themes: z.array(ThemeSchema).max(LIMITS.themes).optional().describe("Looks that Workspaces may use."),

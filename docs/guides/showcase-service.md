@@ -237,6 +237,7 @@ Give the printed `zsk_…` key to the person. It is shown once and kept nowhere,
 | --- | --- |
 | `partner create <slug> <name…> --admin <address> [--max <n>]` | Make a Partner. The slug is 1 to 12 lower-case letters and digits, starting with a letter. `--max` is how many Showcases it may hold at once (default 10). |
 | `partner list` | Every Partner with its state and how many Showcases it uses of how many it may have. |
+| `partner record <slug> on\|off` | Keep proposed against built key numbers for this Partner's builds. Off until you switch it on; do so only when your terms with the Partner say so. |
 | `partner suspend <slug>` | Stop the Partner: its keys and Access Words stop working until you restore it. |
 | `partner restore <slug>` | Undo a suspension. |
 | `key make --partner <slug> --person <address> --name <name> [--scopes read,build,words] [--days <n>] [--showcase <name>]` | Make a key for one person of the Partner. By default it has all three scopes and lasts 90 days (1 to 365). `--showcase` limits it to one Showcase. |

@@ -74,6 +74,8 @@ export const FONT_SETS = ["plex", "franklin", "inter", "editorial", "office", "c
 export const CONNECTOR_KINDS = ["email", "slack", "teams", "spreadsheet-link", "crm-feed"] as const;
 /** How often a Connector's Prompts or a Feed's values arrive. */
 export const SCHEDULES = ["daily", "weekly", "monthly", "quarterly"] as const;
+/** What a Showcase is for, as its interview found (the file's `proposal`). */
+export const USE_TYPES = ["company-dashboard", "team-monitoring", "project", "personal", "portfolio", "other"] as const;
 /** The industries a Workspace may name. */
 export const INDUSTRY_KEYS: readonly string[] = INDUSTRIES;
 /** The country codes (ISO 3166-1 alpha-2) a Workspace may name. */
@@ -95,6 +97,8 @@ export const LIMITS = {
   fileBytes: 1_000_000,
   logoBytes: 150_000,
   name: 80,
+  /** Most key numbers an interview's proposal lists. */
+  proposed: 200,
   text: 280,
   formula: 400,
   workspaces: WORKSPACE_LIMIT,

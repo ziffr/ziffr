@@ -229,6 +229,107 @@
       ],
       "additionalProperties": false
     },
+    "proposal": {
+      "description": "The key numbers the interview proposed, each with a number. The handover document never prints it.",
+      "type": "object",
+      "properties": {
+        "industry": {
+          "type": "string",
+          "enum": [
+            "saas",
+            "ecommerce",
+            "retail",
+            "wholesale",
+            "manufacturing",
+            "construction",
+            "real_estate",
+            "professional_services",
+            "agency",
+            "financial_services",
+            "healthcare",
+            "education",
+            "hospitality",
+            "logistics",
+            "energy",
+            "media",
+            "agriculture",
+            "other"
+          ],
+          "description": "The industry the proposal was made for."
+        },
+        "useType": {
+          "type": "string",
+          "enum": [
+            "company-dashboard",
+            "team-monitoring",
+            "project",
+            "personal",
+            "portfolio",
+            "other"
+          ],
+          "description": "What the Showcase is for."
+        },
+        "kpis": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999,
+                "description": "The reference number; never reused. A Metric built from it names it in `proposed`."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The name as proposed, without company or people names."
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "number",
+                  "currency",
+                  "percent",
+                  "days",
+                  "months",
+                  "hours",
+                  "multiple",
+                  "people"
+                ],
+                "description": "The unit as proposed."
+              },
+              "polarity": {
+                "type": "string",
+                "enum": [
+                  "higher",
+                  "lower",
+                  "target"
+                ],
+                "description": "Whether higher, lower or a target is good."
+              }
+            },
+            "required": [
+              "n",
+              "name",
+              "unit",
+              "polarity"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The key numbers you proposed, including those the person dropped or changed."
+        }
+      },
+      "required": [
+        "industry",
+        "useType",
+        "kpis"
+      ],
+      "additionalProperties": false
+    },
     "mode": {
       "description": "Only showcase (made-up people and numbers) exists for now.",
       "type": "string",
@@ -1407,6 +1508,12 @@
                         "type": "string",
                         "pattern": "^[a-z][a-z0-9-]{0,39}$"
                       }
+                    },
+                    "proposed": {
+                      "description": "The number `n` of the key number in the file's `proposal` that this Metric was built from. Keep it when the person renames or changes the Metric; leave it out for one they added.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999
                     },
                     "workflow": {
                       "description": "The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started.",

@@ -25,6 +25,7 @@ import { recomputeCalculatedMetric } from "./calculated-values";
 import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { recordShowcaseKpis } from "./showcase-kpi-records";
 import { isShowcaseRunnerActor } from "./showcase-runner-actor";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { verifyLive } from "./showcase-verify";
@@ -581,6 +582,8 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   // The end of every run: what was built is read back and must equal the file; a difference fails the run.
   report.verified = await verifyLive(showcase, file, ctx);
   if (!report.verified.ok) throw new ShowcaseRefused(["The built Showcase does not equal its file:", ...verifyLines(report.verified)].join("\n"));
+  // Proposed against built, for a Partner that records it. Never a reason to fail a build; the message names no file content.
+  await recordShowcaseKpis(actor, showcase, file).catch(() => console.error("Showcase: the proposed key numbers were not recorded."));
   return report;
 }
 

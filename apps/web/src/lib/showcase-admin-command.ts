@@ -11,6 +11,7 @@ export type Checked =
   | { command: "partner.create"; input: PartnerInput }
   | { command: "partner.list" }
   | { command: "partner.suspend" | "partner.restore"; slug: string }
+  | { command: "partner.record"; slug: string; on: boolean }
   | { command: "key.make"; input: KeyInput }
   | { command: "key.list"; partner: string }
   | { command: "key.revoke"; prefix: string };
@@ -32,6 +33,9 @@ export function checked(b: Record<string, unknown>): Checked {
     case "partner.suspend":
     case "partner.restore":
       return { command: b.command, slug: need(b.slug, 12) };
+    case "partner.record":
+      if (typeof b.on !== "boolean") throw bad();
+      return { command: "partner.record", slug: need(b.slug, 12), on: b.on };
     case "key.make": {
       if (b.scopes !== undefined && (!Array.isArray(b.scopes) || b.scopes.length > 3 || !b.scopes.every((s) => typeof s === "string" && s.length <= 20))) throw bad();
       return { command: "key.make", input: { partner: opt(b.partner, 12), personAddress: need(b.person, 254), name: need(b.name, 80), scopes: b.scopes as string[] | undefined, expiresInDays: num(b.days), showcase: opt(b.showcase, 40) } };

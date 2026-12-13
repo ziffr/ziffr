@@ -544,6 +544,22 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
   });
 }
 
+/** The interview's proposal against the Metrics: each reference number once, and a Metric's `proposed` must be one of them. */
+function proposalMistakes(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  const numbers = new Set<number>();
+  file.proposal?.kpis.forEach((p, i) => {
+    if (numbers.has(p.n)) out.push({ path: `proposal.kpis[${i}].n`, message: `Two proposed numbers have the reference number ${p.n}.`, fix: "Give each its own number." });
+    numbers.add(p.n);
+  });
+  file.workspaces.forEach((w, k) => {
+    const o = origins[k];
+    const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+    w.metrics?.forEach((m, i) => {
+      if (m.proposed !== undefined && !numbers.has(m.proposed)) out.push({ path: `${at}.metrics[${i}].proposed`, message: `No key number of \`proposal\` has the reference number ${m.proposed}.`, fix: "Add it to `proposal.kpis`, or remove `proposed` (the person added this Metric)." });
+    });
+  });
+}
+
 /** The Metric fields a Metric calculated from offered numbers cannot hold: it takes no values, no people and no Workflow, and the Runner does not build targets, tags or Other Names on it yet. */
 const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow", "allowedMin", "allowedMax"] as const;
 
@@ -817,6 +833,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   }
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) proposalMistakes(parsed.data, expansion.origins, mistakes);
   if (parsed.success) ownersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
   if (parsed.success) buildRefusals(parsed.data, expansion.origins, mistakes);
   const warnings: Mistake[] = [];
