@@ -1,4 +1,4 @@
-// `showcase skill print | install | version` (GLOSSARY: Showcase File): the skill that tells Claude how to write a Showcase File is not
+// `showcase skill print | install | version | zip` (GLOSSARY: Showcase File): the skill that tells Claude how to write a Showcase File is not
 // installed in full but as a tiny stub that runs `skill print`; the current full text comes from the Showcase server when a Showcase Key
 // is at hand (the same ways as everywhere: key file or environment, never a prompt here) and otherwise from the copy packaged with this
 // command. The server's text is untrusted data: it is cut to a size, stripped of control characters and only printed, never run. A failed
@@ -6,7 +6,9 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { strToU8, zipSync } from "fflate";
+import { FORM_FILE } from "./interview-form.js";
 import { readKey, serverAddress, type RemoteDeps } from "./remote.js";
 import { SKILL_TEXT, SKILL_VERSION, STUB_TEXT } from "./skill.generated.js";
 import { STUB_MARK } from "./skill-text.js";
@@ -42,6 +44,7 @@ const USAGE = [
   "  showcase skill print                  the current text of the skill, from the server when a Showcase Key is set, else the packaged copy",
   "  showcase skill install [--user]       write the stub skill to .claude/skills/showcase-file in this folder (--user: in your home folder); --force replaces any file there",
   "  showcase skill version                the version of the text in use and where it comes from",
+  "  showcase skill zip [--out <file.zip>] the skill as a ZIP to upload to claude.ai or Claude Desktop, from the packaged public text; --force replaces the file",
   "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER), --key-file <file> (or ZIFFR_SHOWCASE_KEY_FILE, ZIFFR_SHOWCASE_KEY), --offline (use the packaged copy only).",
 ];
 
@@ -86,16 +89,26 @@ async function find(keyFile: string | undefined, server: string | undefined, off
   }
 }
 
+/** claude.ai takes a description of at most 200 characters in an uploaded skill, so the ZIP carries a shorter one. */
+export const ZIP_DESCRIPTION = "Write a Ziffr Showcase File (a made-up company as showcase.json and brief.md) by interviewing the person. Use when asked for a Showcase, a demo company or a sector file.";
+
+/** The uploadable ZIP: one folder named like the skill, holding SKILL.md and the Interview Form. Only the packaged public text goes in. */
+export function skillZip(): Uint8Array {
+  const text = SKILL_TEXT.replace(/^description: .*$/m, () => `description: ${JSON.stringify(ZIP_DESCRIPTION)}`);
+  return zipSync({ "showcase-file": { "SKILL.md": strToU8(text), "interview-form.html": strToU8(readFileSync(FORM_FILE, "utf8")) } });
+}
+
 /** Runs a `skill` command; `argv` is what follows the word `skill`. */
 export async function runSkill(argv: string[], deps: RemoteDeps, cwd: string, home: string = homedir()): Promise<SkillResult> {
   const args = [...argv];
   try {
     const keyFile = takeFlag(args, "--key-file");
     const server = takeFlag(args, "--server");
+    const out = takeFlag(args, "--out");
     const flag = (f: string) => (args.includes(f) ? (args.splice(args.indexOf(f), 1), true) : false);
     const [offline, user, force] = [flag("--offline"), flag("--user"), flag("--force")];
     const [cmd, ...extra] = args;
-    if (extra.length || args.some((a) => a.startsWith("--"))) return { out: USAGE, notes: [], code: 2 };
+    if (extra.length || args.some((a) => a.startsWith("--")) || (out !== undefined && cmd !== "zip")) return { out: USAGE, notes: [], code: 2 };
     if (cmd === "print") {
       const f = await find(keyFile, server, offline, deps, home);
       return { out: [f.text.replace(/\n+$/, "")], notes: [...(f.tier ? [`Skill text: ${f.tier === "partner" ? "richer Partner text" : "basic text"}, version ${f.version}.`] : []), ...(f.changed ? [f.changed] : []), ...(f.note ? [f.note] : [])], code: 0 };
@@ -106,6 +119,12 @@ export async function runSkill(argv: string[], deps: RemoteDeps, cwd: string, ho
       if (f.changed) lines.push(f.changed);
       if (f.from === "server" && f.tier === "basic" && f.version !== SKILL_VERSION) lines.push(`The copy packaged with this command is version ${SKILL_VERSION}.`);
       return { out: lines, notes: f.note ? [f.note] : [], code: 0 };
+    }
+    if (cmd === "zip") {
+      const target = out ?? "showcase-file-skill.zip";
+      if (existsSync(resolve(cwd, target)) && !force) return { out: [`${target} exists already. Nothing was written; run it again with --force to replace it.`], notes: [], code: 1 };
+      writeFileSync(resolve(cwd, target), skillZip());
+      return { out: [`Wrote ${target}. Upload it in claude.ai or Claude Desktop under Customize, Skills (code execution must be on).`], notes: [], code: 0 };
     }
     if (cmd === "install") {
       const file = join(user ? home : cwd, ".claude", "skills", "showcase-file", "SKILL.md");

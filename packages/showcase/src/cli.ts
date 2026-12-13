@@ -5,6 +5,7 @@
 import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+import { runInterviewForm } from "./interview-form.js";
 import { REMOTE_COMMANDS, runRemote, type RemoteDeps } from "./remote.js";
 import { run } from "./run.js";
 import { runSkill } from "./skill-cmd.js";
@@ -45,6 +46,11 @@ if (args[0] === "skill") {
   for (const line of r.notes) console.error(line);
   for (const line of r.out) (r.code === 0 ? console.log : console.error)(line);
   process.exit(r.code);
+}
+if (args[0] === "interview-form") {
+  const { out, code } = runInterviewForm(args.slice(1), process.cwd());
+  for (const line of out) (code === 0 ? console.log : console.error)(line);
+  process.exit(code);
 }
 // `diff <folder> <folder>` needs no server; `diff <name> <a> <b>` compares Versions.
 const offlineDiff = args[0] === "diff" && args.length === 3 && !args.some((a) => a.startsWith("--"));
