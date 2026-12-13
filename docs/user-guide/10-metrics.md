@@ -818,7 +818,7 @@ A person sees a Metric when **any one** of these holds:
 1. They **own** it.
 2. They **submit** it (they are its Submitter).
 3. A **Share** names them, or names a Group they are in. That includes the built-in Group **Everyone in the workspace**: every Member, now and later, never a Guest.
-4. It is on a **dashboard or deck** shared with them. They see it through that dashboard or deck.
+4. It is on a **dashboard or deck** shared with them, or on one they **own**. They see it through that dashboard or deck. An Editor who adds a Metric to a dashboard is first asked when someone would newly see it, the dashboard's owner included: "3 people will also see this Metric. Add it?"
 
 Being a Member of the Workspace, or an Owner or Admin of it, gives **no Metric by itself**: a Workspace Role grants no Metric. **Everyone in the workspace** is a Group like any other, so it only counts where a Share names it. When two Shares give different roles, the stronger one wins (**Editor** over **Viewer**). Removing one way leaves the others open.
 
@@ -847,7 +847,7 @@ A **View Link** is not one of these ways: it exists only for a dashboard or deck
 **Doors that stay open when you remove a Share:**
 
 - The person **submits** the Metric.
-- The Metric is on a **dashboard or deck shared** with them.
+- The Metric is on a **dashboard or deck shared** with them, or on one they **own** (the owner of a dashboard or deck sees every Metric on it, whoever added it).
 - The person **owns** it.
 
 ## Versions

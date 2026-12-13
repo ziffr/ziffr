@@ -7,6 +7,8 @@ A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a w
 
 Ziffr had a slide editor, in which people drew decks themselves, and no longer has it. A deck made with it is kept: see [Decks made with the old editor](#decks-made-with-the-old-editor).
 
+The owner of a deck sees every Metric on its slides. When someone adds a slide with a Metric that the owner or a person the deck is shared with cannot see yet, Ziffr first asks "N people will also see this Metric. Add it?"; **Add** adds the slide, **Cancel** adds nothing.
+
 Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **Themes** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **Themes** page opens from the **Themes** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change themes.
 
 ## The Decks page

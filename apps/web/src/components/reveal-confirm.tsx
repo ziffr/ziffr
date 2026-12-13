@@ -20,11 +20,11 @@ export function revealWords(a: RevealAsk): string {
   const what = a.metrics === 1 ? "this Metric" : "these Metrics";
   const named = [...a.names];
   const others = a.count - named.length - (a.owner ? 1 : 0);
-  const list = [...named, ...(others > 0 ? [`${others} more`] : [])].join(", ");
+  const list = [...named, ...(others > 0 && (named.length > 0 || a.owner) ? [`${others} more`] : [])].join(", ");
   const owner = a.owner ? `including ${a.owner}, the owner` : "";
   const guest = a.guests > 0 ? (a.guests === 1 ? "One of them is a Guest." : `${a.guests} of them are Guests.`) : "";
   const who = [list, owner].filter(Boolean).join(", ");
-  return `${a.count} ${a.count === 1 ? "person" : "people"} will also see ${what}${who ? `: ${who}` : ""}. ${guest} Add it?`.replace("  ", " ");
+  return `${a.count} ${a.count === 1 ? "person" : "people"} will also see ${what}${who ? `: ${who}` : ""}. ${guest} Add it?`.replace("  ", " ").replace(". . ", ". ");
 }
 
 /** Mounted once: shows the question asked by `askReveal`. */
