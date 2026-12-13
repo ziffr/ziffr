@@ -1,7 +1,7 @@
 // Extreme Feeds against the real database (spec 0110 "How we prove it", ticket H2; GLOSSARY: Feed, Period Figure,
 // Submission Rule, Lock, Correction, Allowed range). Today's path: a Feed's items, each through the Submission Rules.
 // Every figure is compared with the reference model (test/period-figure-harness.ts), never with what the code did.
-// The State and Events modes of a Feed (spec 0110 ticket 7) do not exist yet: their cases are skipped with a reason.
+// The State and Events modes of a Feed (spec 0110 ticket 7) are in feed-state.db.test.ts.
 import { afterAll, describe, expect, it, vi } from "vitest";
 import "./workflow-engine";
 import type { FeedActor } from "./actor";
@@ -12,7 +12,7 @@ import { addFeedToMetric, createFeed, createFeedKey, FEED_BATCH_MAX, submitFeedO
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { opened, valuesOf, workspace } from "./test/db-fixtures";
-import { FEED_FIXTURES, FEED_MODE_FIXTURES, figureAfter, NOT_NUMBERS, SHUFFLE_ORIGINAL } from "./test/feed-fixtures";
+import { FEED_FIXTURES, figureAfter, NOT_NUMBERS, SHUFFLE_ORIGINAL } from "./test/feed-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterAll(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -168,9 +168,5 @@ describe("extreme Feeds on today's Submission Rules", () => {
     expect(runs).toBe(1);
     expect(calls.filter((c) => "status" in c && !("replayed" in c && c.replayed)).length).toBe(1);
     expect(await storedFigure(w, m.id)).toBe(6);
-  });
-
-  describe.skip("State and Events modes (spec 0110 ticket 7: not built yet, each case runs in both modes when it lands)", () => {
-    for (const c of FEED_MODE_FIXTURES) it(`${c.about}: ${c.name}`, () => { throw new Error("not built yet"); });
   });
 });

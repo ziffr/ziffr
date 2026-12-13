@@ -12,7 +12,7 @@ import { numberPlace, openRow, reserveIds } from "./sealed-columns";
 import { isSealed, normaliseForIndex, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { isInPeriodAggregation, planFigure } from "./period-aggregation";
-import { foldInto, foldKeepsFigure, partsOf, summaryOf, SUMMARY_PARTS, type Summary } from "./raw-fold";
+import { foldInto, foldKeepsFigure, orderBlocks, partsOf, planFigureBlocks, setBlocksOf, summaryOf, SUMMARY_PARTS, type Summary } from "./raw-fold";
 import { rawSettings } from "./raw-settings";
 import type { Metric } from "./types";
 
@@ -98,20 +98,27 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     if (latest && rule === "reject" && !replacesFilledIn) return { data: { observation_id: latest.id, outcome: "rejected_duplicate", before, after: before!, earlier }, error: null };
     const op = !latest || (rule === "keep_both" && !replacesFilledIn) ? "insert" : replacesFilledIn || rule === "overwrite" ? "overwrite" : "add";
     // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
-    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-    const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
+    const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+    // A Feed's State set is a run of values kept as its summary (feed-state.ts), not the period's fold: it is read apart and joins the values in time order.
+    const loose = rawRows.filter((r) => r.feed === null);
+    const sets = setBlocksOf(rawRows);
     // What an earlier fold left of the period's older values (a summary that is not whole, or a value that does not open, is not trusted: the stored figure then stands in, as for any live Raw Records that do not make it).
-    const summary = summaryOf(rawRows.filter((r) => r.part !== null));
-    const valueRows = rawRows.filter((r) => r.part === null);
-    const opens = summary !== undefined && rawRows.every((r) => typeof r.value === "number");
-    const plan = planFigure(aggregation, { stored: before, live: opens ? valueRows.map((r) => r.value as number) : null, summary: opens ? summary : null, value, replacesFilledIn });
+    const summary = summaryOf(loose.filter((r) => r.part !== null));
+    const valueRows = loose.filter((r) => r.part === null);
+    const opens = summary !== undefined && sets !== undefined && rawRows.every((r) => typeof r.value === "number");
+    const withSets = sets !== undefined && sets.length > 0;
+    const plan = withSets
+      ? planFigureBlocks(aggregation, { stored: before, blocks: opens ? orderBlocks(summary ?? null, valueRows.map((r) => ({ id: r.id, value: r.value as number })), sets) : null, value, replacesFilledIn })
+      : planFigure(aggregation, { stored: before, live: opens ? valueRows.map((r) => r.value as number) : null, summary: opens ? summary : null, value, replacesFilledIn });
     const after = plan.after;
     const [baselineId, rawId] = await reserveIds("raw_records", 2);
     const rawNumber = written(cipher, "raw_records", rawId, value);
     const baseNumber = plan.baseline === null ? null : written(cipher, "raw_records", baselineId, plan.baseline);
     // The write that crosses K folds the oldest values, with the old summary, into the new summary: same transaction, so no reader sees the period half folded.
     // A period with fewer than two values never folds (K is at least 2), so the settings are read only for a longer one.
-    const keep = plan.supersede || valueRows.length < 2 ? Infinity : (await rawSettings(workspaceId, metric.id)).keepNewest;
+    // A period that holds a Feed's set is not folded: the fold's summary stands before every value, and the set may be older than some of them.
+    const keep = plan.supersede || valueRows.length < 2 || withSets ? Infinity : (await rawSettings(workspaceId, metric.id)).keepNewest;
     const over = valueRows.length + 1 - keep;
     // A fold that would not keep an Average exact (values of very different size) waits, but never past 2K live values: past that it is made anyway,
     // and the Average of that period is then approximate. The summary cannot be made to match the stored figure without giving up its exact total, so the
@@ -119,7 +126,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     // stored figure and the new value, the old Raw Records superseded). Only an Average can do this; the other figures stay exact. A Feed's write is never refused.
     const hardCap = valueRows.length + 1 > 2 * keep;
     const fold = over > 0 && opens && (hardCap || foldKeepsFigure(aggregation, summary ?? null, valueRows.slice(0, over).map((r) => r.value as number), [...valueRows.slice(over).map((r) => r.value as number), value]))
-      ? await sealedFold(cipher, [...valueRows.slice(0, over).map((r) => Number(r.id)), ...rawRows.filter((r) => r.part !== null).map((r) => Number(r.id))], summary ?? null, valueRows.slice(0, over).map((r) => r.value as number))
+      ? await sealedFold(cipher, [...valueRows.slice(0, over).map((r) => Number(r.id)), ...loose.filter((r) => r.part !== null).map((r) => Number(r.id))], summary ?? null, valueRows.slice(0, over).map((r) => r.value as number))
       : null;
     const raw = {
       id: rawId, value: rawNumber.value, value_sealed: rawNumber.value_sealed, expect_live: rawRows.length, expect_max: rawRows.length ? Number(rawRows[rawRows.length - 1].id) : 0, supersede: plan.supersede,

@@ -1,0 +1,120 @@
+// A Feed's State set (GLOSSARY: Feed, Raw Record, Period Figure, In-period Aggregation; spec 0110, ticket 7). A Feed in State mode sends
+// the whole set of values it stands for in a period; the newest set replaces that Feed's earlier set and nothing else: another
+// Feed's set and every person's value stay. The set is kept as one summary of eight live Raw Records marked with the Feed, and a
+// keyed fingerprint of its sorted values, so an identical set is told from a changed one without keeping or comparing the values
+// themselves (they are sealed, and a fingerprint of them is a keyed one: no plain hash of values is ever stored).
+import { createHmac } from "node:crypto";
+import { db } from "./db";
+import { deliverNotice } from "./deliveries";
+import { openRow, reserveIds } from "./sealed-columns";
+import { workspaceCipher } from "./workspace-keys";
+import { secretsKey } from "./secrets";
+import { aggregationOf, written, type Recording } from "./record-value";
+import { checkAgainstRange, rangeForWrite } from "./range-hold";
+import { figureOfBlocks, orderBlocks, partsOf, setBlocksOf, summaryOf, type Summary } from "./raw-fold";
+
+/** The most values one State call may hold (all sets of the call together): a set is one write, so it may be larger than an Events batch. */
+export const FEED_STATE_MAX = 20_000;
+
+/** A Feed's way of updating: State (its newest set replaces its earlier set) or Events (every value stays). New Feeds are State; Feeds that existed stay Events. */
+export type FeedUpdateMode = "state" | "events";
+
+const PURPOSE = "raw_records.set_fingerprint";
+
+/** The text a set's fingerprint is made of: its values sorted, so the order sent does not matter, and their count. */
+const canonical = (values: readonly number[]) => `${[...values].sort((a, b) => a - b).map((v) => String(v === 0 ? 0 : v)).join("\n")}\n#${values.length}`;
+
+/** The fingerprints a set has under the Workspace's keys, the current one first: a keyed hash, so holding a Workspace's id and a guess at its values is not enough to ask whether it holds them. Where the Workspace seals nothing the key is the Installation's secret. */
+export async function setFingerprints(workspaceId: string, values: readonly number[]): Promise<string[]> {
+  const text = canonical(values);
+  const cipher = await workspaceCipher(workspaceId);
+  const sealed = cipher.blindIndexes(PURPOSE, text);
+  if (sealed.length) return sealed;
+  const base = secretsKey() ?? Buffer.from(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", "utf8");
+  // Closed, not open: with no secret at all the key would be guessable, so no fingerprint is made.
+  if (base.length === 0) throw new Error("No secret to key set fingerprints with.");
+  const key = createHmac("sha256", base).update("ziffr-feed-set").digest();
+  return [`f1.${createHmac("sha256", key).update(`${workspaceId}\0${text}`).digest("base64url")}`];
+}
+
+/** The fingerprint of the Feed's live set in a period, null when it has none. Read only to compare, never sent anywhere. */
+export async function liveSetFingerprint(workspaceId: string, metricId: number, period: string, feedId: string): Promise<string | null> {
+  const { data } = await db().from("raw_records").select("set_fingerprint").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("feed_id", feedId).eq("state", "live").eq("summary_part", "first").limit(1);
+  return ((data ?? [])[0]?.set_fingerprint as string | null | undefined) ?? null;
+}
+
+/** The fingerprint of the last set the Feed sent for the period, live or not (a Correction or a person's value may have taken its rows away), null when its last word was an empty period or it sent none. A resend of it is answered unchanged. */
+export async function lastSetFingerprint(metricId: number, period: string, feedId: string): Promise<string | null> {
+  const { data } = await db().from("feed_set_marks").select("fingerprint").eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  return (data?.fingerprint as string | undefined) ?? null;
+}
+
+/** What a Feed is told when a person changed the period and its changed set was not used. Holds no number and no value. */
+export const PERIOD_EDITED_WORDS = "A person changed this period's figure; the Feed's new set was not used and nothing was written. The same set sent again is answered unchanged.";
+
+/** Tells the Workspace's Owners once for each (Feed, period) that a person's value stands and the Feed's changed set was not used: the claim is one atomic update, so a Feed that retries sends one notice, never a second. Never fails the call that caused it. */
+export async function tellOwnersPeriodEdited(workspaceId: string, metricName: string, metricId: number, period: string, feedId: string): Promise<void> {
+  try {
+    const { data: claimed } = await db().from("feed_set_marks").update({ edit_noticed: true }).eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period).eq("edit_noticed", false).select("feed_id");
+    if (!claimed?.length) return;
+    const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
+    const subject = `A Feed's new values were not used: ${metricName}`;
+    const text = `A person changed the figure of ${metricName} for the period starting ${period}, and a Feed then sent a different set of values for it. The person's figure stays and the Feed's new set was not used, so nothing was counted twice. If the Feed's set should count, undo the person's change; the next period starts fresh.`;
+    for (const o of owners ?? []) await deliverNotice(workspaceId, { recipientId: o.user_id as string, senderId: null, subject, text, link: null });
+  } catch (e) {
+    console.error("The Feed notice could not be sent:", e instanceof Error ? e.message : e);
+  }
+}
+
+/** A set to write: its summary and fingerprint, or null to remove the Feed's set (the Feed said the period is empty). */
+export type SetWrite = { fingerprint: string; summary: Summary } | null;
+
+const ATTEMPTS = 12;
+const BUDGET_MS = 5000;
+const CONFLICT = "ZF409";
+
+/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The Submission Rule does not apply: a State Feed replaces its own set, whatever the rule. */
+export function feedSetRecording(feedId: string, set: SetWrite): Recording {
+  return async (workspaceId, metric, period, _value, row, imported) => {
+    const cipher = await workspaceCipher(workspaceId);
+    const [[newId], aggregation] = await Promise.all([reserveIds("observations", 1), aggregationOf(metric.id)]);
+    if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
+    const range = await rangeForWrite(workspaceId, metric.id);
+    const started = Date.now();
+    for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
+      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
+      const earlier = count ?? (latest ? 1 : 0);
+      const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
+      const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
+      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+      const loose = rawRows.filter((r) => r.feed === null);
+      const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId));
+      const older = summaryOf(loose.filter((r) => r.part !== null));
+      // A value that does not open, or a summary that is not whole, is not trusted: the period is left as it is.
+      if (older === undefined || others === undefined || !rawRows.every((r) => typeof r.value === "number")) return { data: null, error: { message: "The period's values did not open." } };
+      const blocks = orderBlocks(older, loose.filter((r) => r.part === null).map((r) => ({ id: r.id, value: r.value as number })), others);
+      const after = figureOfBlocks(aggregation, set ? [...blocks, set.summary] : blocks);
+      // Nothing is left in the period without the set: there is no figure to keep, and Undo takes the set back.
+      if (after === null) return { data: null, error: { message: "The period would hold no value." } };
+      const op = latest ? "overwrite" : "insert";
+      const ids = await reserveIds("raw_records", 8);
+      const parts = set ? partsOf(set.summary).map((p, i) => ({ id: ids[i], part: p.part, ...written(cipher, "raw_records", ids[i], p.value) })) : [];
+      // A value the same as the stored one keeps the stored text, so a sealed rewrite is not counted as a change (see recordObservation).
+      const same = latest !== null && before === after && typeof latest.value_sealed === "string";
+      const obs = same ? { value: null, value_sealed: latest!.value_sealed as string } : written(cipher, "observations", latest ? latest.id : newId, after);
+      const check = await checkAgainstRange(workspaceId, { metricId: metric.id, period }, range, after, row.submitter_id);
+      const asStored = (r: { value?: unknown; value_sealed?: unknown }) => (typeof r.value_sealed === "string" ? r.value_sealed : String(r.value));
+      const { data: id, error } = await db().rpc("record_feed_set", {
+        p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
+        p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,
+        p_expect_rows: null, p_rows: [], p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
+        p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts },
+      });
+      if (error?.code === CONFLICT) { await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1))); continue; }
+      if (error) return { data: null, error: { message: error.message, code: error.code } };
+      return { data: { observation_id: Number(id), outcome: latest ? "overwritten" : "recorded", before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}) }, error: null };
+    }
+    return { data: null, error: { message: "The period kept changing; try again." } };
+  };
+}

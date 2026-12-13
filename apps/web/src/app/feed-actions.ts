@@ -8,7 +8,7 @@ import * as feeds from "@ziffr/core/feeds";
 /** Creates a Feed (Owners and Admins). */
 export async function createFeed(name: string) {
   return attempt(async () => {
-    await feeds.createFeed(await currentActor(), String(name ?? ""));
+    await feeds.createFeed(await currentActor(), String(name ?? ""), "state");
     revalidatePath("/connectors/coming-in/feeds");
   });
 }

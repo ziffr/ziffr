@@ -129,6 +129,15 @@ export function submitValue(input: SubmissionInput, effects: SubmissionEffects =
   return takeValue(input, effects, provenSenderId, false, recordObservation);
 }
 
+/** The recordings of Feed State sets: a set that meets a Lock is never proposed as a Correction (it is no value of a person's), see takeValue. */
+const stateRecordings = new WeakSet<Recording>();
+
+/** Takes a Feed's State set as one value of its period (spec 0110, ticket 7; feed-state.ts): everything submitValue checks (the Feed's Token, the Metric's Sources, Locks, Workflow, limits, the intake log) applies; only the recording is the Feed's own. */
+export function submitFeedSet(input: SubmissionInput, record: Recording, effects: SubmissionEffects = submissionEffects): Promise<SubmissionResult> {
+  stateRecordings.add(record);
+  return takeValue(input, effects, undefined, false, record);
+}
+
 /** What the capture operation settles before it records, and what the intake tells it back. Built by the core only,
  * never from what a browser sends: it is an argument of its own so that no submission can carry it. */
 type Captured = {
@@ -297,7 +306,8 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (condensedDay) return log({ ...base, ok: false, outcome: "rejected_period_condensed", detail: condensedRefusal(condensedDay) });
 
   // A locked period takes no more values: a late one becomes a proposal for the metric owner (GLOSSARY: Lock).
-  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
+  // A State set that meets a Lock (one that landed after the Feed's own check) is only answered: no proposal, no notification, nothing written.
+  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ stateSet: stateRecordings.has(record), ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
 
   // A Stand-in's answer to a Prompt sent in someone's place is the submitter's value, entered by the Stand-in; asked after
   // the Lock, so a late one is still proposed as a Correction, as any late value is.
@@ -560,7 +570,8 @@ async function notesOfRecorded(ws: string, input: SubmissionInput, v: { result: 
 
 /** A value for a locked period (GLOSSARY: Lock, Correction): it changes nothing; it becomes a proposal for the Metric's owner,
  * or, in a preview, says that it would. Returns the intake's outcome and words. */
-async function proposeLate(i: { ws: string; metric: Metric; period: string; value: number; /** The Breakdown rows sent with the value, checked already. */ rows?: BreakdownInput[]; senderName: string | undefined; senderId: string | null; note?: NoteArriving; /** Whether a note may be asked for (mayAskNote). */ mayAsk: boolean; preview: boolean; fv: (v: number) => string; when: string; notify: SubmissionEffects["notifyCorrection"] }): Promise<{ ok: false; outcome: string; detail: string; valueNote?: NoteSaved; numberOnly?: NumberOnly }> {
+async function proposeLate(i: { /** A Feed's State set: it is answered, never proposed. */ stateSet?: boolean; ws: string; metric: Metric; period: string; value: number; /** The Breakdown rows sent with the value, checked already. */ rows?: BreakdownInput[]; senderName: string | undefined; senderId: string | null; note?: NoteArriving; /** Whether a note may be asked for (mayAskNote). */ mayAsk: boolean; preview: boolean; fv: (v: number) => string; when: string; notify: SubmissionEffects["notifyCorrection"] }): Promise<{ ok: false; outcome: string; detail: string; valueNote?: NoteSaved; numberOnly?: NumberOnly }> {
+  if (i.stateSet) return { ok: false, outcome: "proposed_locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   let valueNote: NoteSaved | undefined;
   let numberOnly: NumberOnly | undefined;
   const { ws, metric, period, value, senderId, fv, when } = i;

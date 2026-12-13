@@ -56,6 +56,7 @@ export const AUDIT_KINDS = {
   "assistant.scopes_changed": "changed what the assistant may do, for",
   "feed.created": "created the Feed",
   "feed.renamed": "renamed the Feed",
+  "feed.update_mode_changed": "changed how the Feed updates",
   "feed.deleted": "deleted the Feed",
   "feed.key_created": "created a Feed Key for",
   "feed.key_revoked": "revoked a Feed Key of",

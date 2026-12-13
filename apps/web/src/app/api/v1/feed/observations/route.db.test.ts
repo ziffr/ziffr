@@ -82,11 +82,11 @@ describe("POST /api/v1/feed/observations", () => {
     const { m, secret } = await setup();
     for (const bad of ["not json", { items: [] }, { items: [{ metric: m.slug, value: "1" }] }, { items: [{ metric: m.slug, value: 1, extra: 1 }] }, { items: [{ metric: m.slug, value: 1, period: "May" }] }])
       expect((await call(secret, bad)).status).toBe(400);
-    expect((await call(secret, { items: Array.from({ length: 501 }, () => ({ metric: m.slug, value: 1 })) })).status).toBe(400);
-    const huge = { items: [{ metric: m.slug, value: 1, breakdown: Array.from({ length: 500 }, (_, i) => ({ label: `${"x".repeat(190)}${i}`, value: i })) }], pad: "x".repeat(1_100_000) };
+    expect((await call(secret, { items: Array.from({ length: 501 }, () => ({ metric: m.slug, value: 1 })) })).status).toBe(400); // an events Feed: the route refuses above 500
+    const huge = { items: [{ metric: m.slug, value: 1, breakdown: Array.from({ length: 500 }, (_, i) => ({ label: `${"x".repeat(190)}${i}`, value: i })) }], pad: "x".repeat(4_200_000) };
     const res = await call(secret, huge);
     expect(res.status).toBe(400);
-    expect((await res.json()).error.message).toMatch(/larger than 1 MB/);
+    expect((await res.json()).error.message).toMatch(/larger than 4 MB/);
   });
   it("answers 429 with Retry-After when the batch would cross the Feed's day, and records nothing", async () => {
     const { m, feedId, secret } = await setup();
@@ -128,7 +128,7 @@ describe("GET /api/v1/feed", () => {
     const res = await GET(get(secret), {} as never);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toEqual({ name: "CRM", year_start_month: 1, metrics: { items: [expect.objectContaining({ slug: m.slug, name: "Pipeline", period: "month", filled: ["2026-01-01"] })], next: null } });
+    expect(body).toEqual({ name: "CRM", update_mode: "events", year_start_month: 1, metrics: { items: [expect.objectContaining({ slug: m.slug, name: "Pipeline", period: "month", filled: ["2026-01-01"] })], next: null } });
     expect(JSON.stringify(body)).not.toContain("1234.5");
   });
   it("sends one value per quarter for a quarterly Metric, of the workspace's fiscal year", async () => {

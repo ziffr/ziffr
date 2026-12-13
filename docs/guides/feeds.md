@@ -152,7 +152,7 @@ You sent a batch and never saw the answer. Did Ziffr take it?
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.
 - One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`. If a batch dies half way, send it again with the same `Idempotency-Key`: after 60 seconds without progress Ziffr releases the dead batch, keeps the results of the items it took, records only the rest, and answers with all items in order. At most the one value in hand when the call died can be taken twice. A batch sent with a new key records the first items again.
-- A batch holds at most 500 values, and its body at most 1 MB.
+- A batch holds at most 500 values (a Feed that updates as state: up to 20,000), and its body at most 4 MB.
 - A Feed Key gets 403 on every endpoint other than `/feed`, and a person's Access Key gets 403 on `/feed`.
 
 ## When something goes wrong
@@ -173,7 +173,7 @@ There are two kinds of answer, and a program should look at both.
 | **400**, `items.N.breakdown…` | A row without a label or with a value that is not a number, or more than 500 rows. | Fix the row. |
 | **400**, a field Ziffr does not know | Only `metric`, `period`, `value` and `breakdown` are taken, and only `items` in the body. | Remove the extra field. |
 | **400**, `Idempotency-Key` | Not 1 to 200 visible ASCII characters. | Use a plain string such as `crm-2026-10-01`. |
-| **400**, "larger than 1 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
+| **400**, "larger than 4 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
 | **409** `idempotency_conflict` | The same `Idempotency-Key` with another body. | Use a new key for new values. |
 | **409** `in_progress` | The first call with this `Idempotency-Key` still runs. The answer has `Retry-After: 5` and `items_done`. | Wait that long and send the same batch again (a call quiet for 60 seconds is carried on by sending it again), or ask `GET /api/v1/idempotency/{key}`. |
 | **429** `rate_limited` | The Feed's 10,000 values a day, its 60 calls a minute, or another batch is still running. `Retry-After` says when. | Wait that many seconds; send fewer values. |
