@@ -10,6 +10,16 @@ import { TakeawayView } from "./takeaway-view";
 const takeaway = { kind: "answer", method: "Pearson", sentence: "Support tickets and Return rate tend to move together over 17 months (moderate).", refusal: null, strength: "moderate", strengthText: "moderate", range: null, basis: "compared month by month", assumptions: ["It assumes the link is a straight line."], cautions: ["This result is pulled by 1 month far from the rest."], notes: ["Rank correlation was used instead."], track: "The range would have held 10 of 12 times.", footer: "This shows what moved together; it does not show why.", figures: [], numbers: [], state: null, sureness: null } as Takeaway;
 
 describe("TakeawayView", () => {
+  it("with a picture, reads the answer and its caution first, then the picture, then the rest, and a refusal in the same place", () => {
+    const html = renderToStaticMarkup(<TakeawayView id="w" takeaway={{ ...takeaway, state: "found", sureness: 2 }} picture={<figure />} />);
+    const at = ["Yes, they move together", takeaway.sentence!, "pulled by 1 month", "<figure", "Rank correlation was used", "How sure are we?", "Show the numbers"].map((t) => html.indexOf(t));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((x, y) => x - y));
+    expect(html.indexOf('id="w"')).toBeLessThan(at[0]);
+    const refused = renderToStaticMarkup(<TakeawayView takeaway={{ ...takeaway, kind: "refusal", sentence: null, refusal: "Too few values." }} picture={<figure />} />);
+    expect(refused.indexOf("Too few values.")).toBeLessThan(refused.indexOf("<figure"));
+  });
+
   it("draws the sentence, the notes, the basis, the cautions, the assumptions, the track record and the footer, in that order", () => {
     const html = renderToStaticMarkup(<TakeawayView takeaway={takeaway} />);
     const at = [takeaway.sentence, "Rank correlation was used", "Compared month by month", "pulled by 1 month", "straight line", "would have held", "does not show why", "Show the numbers"].map((t) => html.indexOf(t!));
