@@ -37,6 +37,9 @@ describe("the showcase-file skill", () => {
     expect(text).toContain("showcase_check");
     expect(text).toContain("a person runs the folder");
   });
+  it("proposes per topic with four actions, and still works without the question tool", () => {
+    for (const words of ['"Looks right", "Change", "Remove one" and "Add one"', "AskUserQuestion", "Without the tool"]) expect(text).toContain(words);
+  });
   it("keeps the generated module and the plugin's stub in step", () => {
     expect(readFileSync(GENERATED_MODULE, "utf8")).toBe(generatedModuleSource(text));
     expect(readFileSync(PLUGIN_STUB_FILE, "utf8")).toBe(stubText());

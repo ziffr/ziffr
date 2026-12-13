@@ -195,7 +195,7 @@ describe("the simulated channels, recording", () => {
     const maxId = (await db().from("deliveries").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).order("id", { ascending: false }).limit(1).single()).data!.id as number;
     try {
       if (ids.actionDelivery) await asVisit(() => recordSimulatedReply(sara, ids.actionDelivery, "Done, see the sheet")).catch(() => undefined);
-      // A Prompt's answer goes through intake, which may refuse it in words (a Lock, the Submission Rule): that is not a send either.
+      // A Prompt's answer goes through intake, which may refuse it in words (a Lock, the In-period Aggregation): that is not a send either.
       if (ids.promptDelivery) await asVisit(() => recordSimulatedPromptAnswer(sara, ids.promptDelivery, "42")).catch(() => undefined);
     } finally {
       const external = fetched.mock.calls.filter(([url]) => !String(url instanceof Request ? url.url : url).startsWith(process.env.SUPABASE_URL ?? "http://127.0.0.1"));

@@ -43,7 +43,7 @@ describe("the reference model", () => {
   });
 });
 
-describe("the model of a period under each Submission Rule", () => {
+describe("the model of a period under each In-period Aggregation", () => {
   const run = (rule: ConstructorParameters<typeof PeriodModel>[0], ...steps: Parameters<PeriodModel["apply"]>[0][]) => {
     const m = new PeriodModel(rule);
     const out = steps.map((s) => m.apply(s));

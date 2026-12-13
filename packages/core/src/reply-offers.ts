@@ -1,4 +1,4 @@
-// The offer after a reply's note (spec 0064, "The offer"; GLOSSARY: Value Note, Submission Rule): the words that held
+// The offer after a reply's note (spec 0064, "The offer"; GLOSSARY: Value Note, In-period Aggregation): the words that held
 // one other number were saved as the note, and "yes", as the person's next reply in the same place, records that number.
 // Kept here: which note it came from, a keyed mark of the number and the state of the period's values, never the words
 // or the number. It checks no rights: prompt-reply.ts calls it for a reply from the person the message went to, and the
@@ -24,7 +24,7 @@ const COLUMNS = "delivery_id, prompt_id, metric_id, note_id, value_mark, number_
 const plainMark = (deliveryId: number, value: number) => createHash("sha256").update(`${PURPOSE}:${deliveryId}:${value}`).digest("hex");
 
 /** The state of a period's values that an offer holds for: any value added, replaced or corrected, a changed
- * Submission Rule and a Lock set or lifted give another stamp, and so close the offer: "yes" does what was asked or
+ * In-period Aggregation and a Lock set or lifted give another stamp, and so close the offer: "yes" does what was asked or
  * nothing. */
 export async function valueStamp(ws: string, metricId: number, period: string, rule: SubmissionRule): Promise<string> {
   const locked = await isLocked(metricId, period);

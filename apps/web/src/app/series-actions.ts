@@ -104,7 +104,7 @@ export async function askMeNow(metricId: number): Promise<AskNowResult | { error
  * the value is saved. */
 export type RecordedValue = { ok: boolean; detail: string; noteKept?: boolean; ask?: string; /** The value may be taken back (GLOSSARY: Undo). */ undo?: UndoOffer };
 
-/** A Submitter records a value for a Metric from its page, through the same intake as their form link (Submission Rule,
+/** A Submitter records a value for a Metric from its page, through the same intake as their form link (In-period Aggregation,
  * Locks, Approvals, Retention); the core checks they submit it and reads the text, so only strings are taken here. */
 export async function recordValue(metricId: number, input: { value: string; breakdown?: string; period?: string; note?: string }): Promise<RecordedValue | { error: string }> {
   // A visitor's texts (the total, the Breakdown's labels) go through the text rules first (spec 0051).

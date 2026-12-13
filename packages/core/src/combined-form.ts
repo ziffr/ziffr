@@ -53,7 +53,7 @@ export type CombinedOpenRow = {
   periodLabel: string;
   /** The value the period already holds, said only for the running period, as a form link does. */
   has: string | null;
-  /** The Metric's Submission Rule in words. */
+  /** The Metric's In-period Aggregation in words. */
   rule: string;
   placeholder: string;
   /** Whose value a Stand-in records here, in words, or null. */
@@ -237,7 +237,7 @@ export async function submitCombinedForm(code: unknown, entries: unknown, effect
   if (!room.ok) return { rows: {}, refused: room.detail };
   const figures = await figuresOf(m);
   const rows: Record<number, CombinedRowResult> = {};
-  // One after the other: two rows of one Metric and period would otherwise race each other's Submission Rule.
+  // One after the other: two rows of one Metric and period would otherwise race each other's In-period Aggregation.
   for (const entry of filled) rows[entry.position] = await submitRow(figures.find((f) => f.position === entry.position), entry, effects);
   return { rows };
 }

@@ -8,7 +8,7 @@ In the app it is **Connectors → Coming in → Your form links**, and the link 
 
 - Every Submitter of a Metric has a personal link for that Metric. It opens a small form for that one Metric.
 - It records the current period, or an earlier one Ziffr asked for. It cannot send values for a Metric the person does not submit, and it shows nothing else of your Workspace.
-- The value goes through the same checks as any other way: the Submission Rule, Locks and Approval of Unusual Values.
+- The value goes through the same checks as any other way: the In-period Aggregation, Locks and Approval of Unusual Values.
 - Ziffr reads the number the same way as in a reply: `1,5` and `1.5` both work. The rules are in [How Ziffr reads a number you send](../user-guide/04-connecting.md#how-ziffr-reads-a-number-you-send).
 
 ## Set it up

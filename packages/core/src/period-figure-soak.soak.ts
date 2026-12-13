@@ -1,4 +1,4 @@
-// The nightly soak of the Period Figure (spec 0110 "How we prove it", ticket H4; GLOSSARY: Period Figure, Submission Rule):
+// The nightly soak of the Period Figure (spec 0110 "How we prove it", ticket H4; GLOSSARY: Period Figure, In-period Aggregation):
 // the model of test/period-figure-harness.ts against the real database through the core, with far more and longer sequences
 // than a pull request may take. The seed comes from the date (a new one each night) and is printed, so any night can be
 // replayed; the run stops when the sequences are done or the time is used, whichever is first. The first sequence that
@@ -26,6 +26,10 @@ const runs = Number(process.env.SOAK_RUNS) || 3000;
 const minutes = Number(process.env.SOAK_MINUTES) || 12;
 const [minSteps, maxSteps] = (process.env.SOAK_STEPS ?? "20-60").split("-").map(Number);
 const steps = { min: minSteps || 20, max: Math.max(minSteps || 20, maxSteps || 60) };
+
+// One made-up Submitter sends every sequence's values, far more in a night than a person's daily limit (value-admission.ts): raise it for this run.
+process.env.ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY ??= "1000000";
+process.env.ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY ??= "1000000";
 
 /** Runs the steps on a fresh Metric and says where the stored figure first differs from the model, or null when it never does. */
 async function firstDifference(fx: Fixture, rule: SubmissionRule, ops: readonly Op[]): Promise<string | null> {

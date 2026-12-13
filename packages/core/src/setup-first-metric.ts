@@ -305,7 +305,7 @@ export async function pickFirstMetric(actor: Actor, metricId: unknown): Promise<
 }
 
 /** Sends a value for the guide's Metric from the step, through the web form's own intake (the viewer's own Token, the
- * Submission Rule, Locks and Retention all apply). The Metric is the guide's, never one a browser names; the answer is
+ * In-period Aggregation, Locks and Retention all apply). The Metric is the guide's, never one a browser names; the answer is
  * the intake's own words. */
 export async function sendFirstMetricValue(actor: Actor, text: string): Promise<{ ok: boolean; detail: string }> {
   assertStep(actor);

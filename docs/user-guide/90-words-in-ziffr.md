@@ -6,6 +6,6 @@ Every word Ziffr uses, and what it means. The app, this guide and the people who
 
 Some entries end with "Elsewhere you may see": words other tools use for something similar. Ziffr does not use them, because they usually mean something slightly different. If you are used to a "KPI", look up Metric.
 
-Throughout the guide, a term in bold leads to its entry here.
+Throughout the guide, a term in bold leads to its entry here. An entry marked retired, such as Submission Rule, only points to the word that replaced it.
 
 <!-- glossary -->

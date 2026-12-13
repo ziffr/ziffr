@@ -1,5 +1,5 @@
 // Seeded operation sequences against the real database through the core (spec 0110 "How we prove it", ticket H1;
-// GLOSSARY: Period Figure, Submission Rule, Undo, Correction, Lock). Today's path: the four Submission Rules, with
+// GLOSSARY: Period Figure, In-period Aggregation, Undo, Correction, Lock). Today's path: the four In-period Aggregations, with
 // values sent, undone, locked out and decided as Corrections. After every step the stored figure must equal the
 // model's (test/period-figure-harness.ts). The Raw Records path comes later behind the same `FigureAdapter`.
 // The nightly soak (period-figure-soak.soak.ts) runs the same path with many more and longer sequences.
@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { fixture, todaysPath } from "./test/period-figure-path";
 import { generateOps, PeriodModel, sequenceRun } from "./test/period-figure-harness";
 
-describe("Period Figure sequences on today's Submission Rules", () => {
+describe("Period Figure sequences on today's In-period Aggregations", () => {
   const { runs, seed } = sequenceRun();
   // The seed of this run, so that a pull request or a log can name it.
   console.info(`period-figure sequences: PERIOD_FIGURE_SEED=${seed} PERIOD_FIGURE_RUNS=${runs}`);

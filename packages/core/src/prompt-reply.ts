@@ -1,5 +1,5 @@
 // What a text reply to a Prompt does (spec 0064, "Reading a reply" and "The offer"; GLOSSARY: Prompt, Combined Prompt,
-// Value Note, Submission Rule, Held Reply), whichever Connector it came through. It collects the figures the message
+// Value Note, In-period Aggregation, Held Reply), whichever Connector it came through. It collects the figures the message
 // asked for as they stand now, lets the one reader read the reply (reply-reader.ts), records each value through the
 // intake, saves notes, makes and takes the offer, and words the answer. The same reading, writing nothing, says what a
 // Held Reply would do before it is confirmed. Security: the Connector has proved that the reply is from the person the
@@ -371,7 +371,7 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
   const without: WithoutNote[] = [];
   const noteFields: NoteField[] = [];
   const say = (f: Figure, text: string) => lines.push({ position: f.position, text: r.combined ? `${f.position}. ${text}` : text });
-  // One after the other: two figures of one Metric and period would otherwise race each other's Submission Rule.
+  // One after the other: two figures of one Metric and period would otherwise race each other's In-period Aggregation.
   for (const v of reading.values) {
     const f = r.figures[v.figure];
     // Typed beside the reply, on the page that confirms a Held Reply: the note of a value that carries none.
