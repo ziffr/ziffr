@@ -117,11 +117,13 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
   };
 }
 
+/** A person's name and email for a notice (the name falls back to "Someone"). */
 export async function personFacts(id: string): Promise<{ name: string; email: string | null }> {
   const { data } = await db().from("profiles").select("name, email").eq("id", id).maybeSingle();
   return { name: (data?.name as string | null) || "Someone", email: (data?.email as string | null) ?? null };
 }
 
+/** The Organisation's name, for a notice. */
 export async function organisationName(id: string): Promise<string> {
   const { data } = await db().from("organisations").select("name").eq("id", id).maybeSingle();
   return (data?.name as string | null) || "your Organisation";

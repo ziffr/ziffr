@@ -1,6 +1,7 @@
 // Block and unblock a person for an Organisation against the real database (GLOSSARY: Organisation Block; spec 0114, ticket #2917).
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { setCloudFeatureOrganisation } from "./feature-access";
 import { Forbidden } from "./actor";
 import { askAdminsToLookAgain, blockPerson, unblockPerson } from "./organisation-block";
 import { listOrganisationPeople } from "./organisation-people";
@@ -72,5 +73,17 @@ describe("blockPerson and unblockPerson", () => {
     await askAdminsToLookAgain({ personId: ben }, s.organisation);
     await expect(askAdminsToLookAgain({ personId: ben }, s.organisation)).rejects.toThrow(/already today/);
     await expect(askAdminsToLookAgain({ personId: other }, s.organisation)).rejects.toThrow(/not paused/);
+  });
+
+  it("refuses to unblock when the People Allowance has no room, and leaves the block as it was", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    await s.w.person("member");
+    const me = { personId: s.owner, organisationId: s.organisation };
+    await blockPerson(me, ben);
+    const overrides = [{ key: "organisation_admin", value: true, reason: "Test", endsAt: null }, { key: "people", value: 2, reason: "Test", endsAt: null }];
+    await setCloudFeatureOrganisation({ cloud: true } as never, s.organisation, { size: null, overrides: overrides as never });
+    await expect(unblockPerson(me, ben)).rejects.toThrow(/no room/);
+    expect(await personBlockedIn(ben, s.w.id)).toBe(true);
   });
 });
