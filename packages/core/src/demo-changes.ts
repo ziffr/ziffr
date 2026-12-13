@@ -29,6 +29,7 @@ const READS: readonly string[] = [
   "approval-hand-over-actions:approvalTakers",
   "settings/release-lists/actions:previewAddMetric",
   "access-actions:whoCanSee",
+  "access-actions:accessWays",
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
   "canvas-actions:getHistory",

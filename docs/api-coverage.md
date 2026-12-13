@@ -383,6 +383,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `telegramOptBackIn` (telegram-people.ts): linking oneself to Telegram
 - `unlinkTelegram` (telegram-people.ts): linking oneself to Telegram
 - `requestAccess` (sharing.ts): asking an owner for access is a person's own request; through a key it would show which things exist
+- `accessWays` (access-ways.ts): the Share panel asks which ways each person has access to a thing, as the sharer may know them; it is a read for the person in the app, and a key would only repeat what `whoCanSee` shows
 - `setUsageDigest` (usage-digest.ts): one's own usage digest
 - `tipChoice` (tips.ts): a person's own yes or no to Tips, for the app's card and message settings (spec 0091)
 - `setTipChoice` (tips.ts): consent to be sent Tips is given by the person on a screen, never by a program
