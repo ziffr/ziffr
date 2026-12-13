@@ -23,7 +23,7 @@ import { standingInWords } from "./stand-in-words";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { tokenValid } from "./tokens";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import type { Metric, SourceId, Token } from "./types";
 import { workspaceLook } from "./workspace-look";
 import { numberStyleOf } from "./workspace-settings";
@@ -90,7 +90,7 @@ async function messageOf(code: unknown): Promise<Message | null> {
   const [{ data: member }, { data: contact }, blocked] = await Promise.all([
     db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", person).maybeSingle(),
     db().from("contacts").select("person_id").eq("workspace_id", ws).eq("person_id", person).maybeSingle(),
-    personBlocked(person),
+    personBlockedIn(person, ws),
   ]);
   return (member || contact) && !blocked ? { ws, deliveryId: link.delivery_id as number, recipientId: person } : null;
 }

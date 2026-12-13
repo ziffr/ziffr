@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, type Actor, type KeyActor, type Scope } from "./actor";
-import { assertDeckFileRoom, DECK_FILES_PER_DAY, DeckFileLimit, listDecksWithKey, readDeckWithKey, recordDeckFileWithKey } from "./api-decks";
+import { claimDeckFile, DECK_FILES_PER_DAY, DeckFileLimit, listDecksWithKey, readDeckWithKey, recordDeckFileWithKey } from "./api-decks";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
 import { must, offeredSetup, SECRET_NAME } from "./test/offered-fixtures";
@@ -93,9 +93,10 @@ describe("decks for a key", () => {
     await recordDeckFileWithKey(key, { id: deck, name: "Quarter" });
     const events = await must(db().from("audit_events").select("kind, actor_id, access_key_id").eq("workspace_id", w.id).eq("kind", "export.deck"));
     expect(events).toEqual([{ kind: "export.deck", actor_id: ben, access_key_id: Number(key.key.id) }]);
-    for (let i = 1; i < DECK_FILES_PER_DAY; i++) await recordDeckFileWithKey(key, { id: deck, name: "Quarter" });
-    await expect(assertDeckFileRoom(key)).rejects.toBeInstanceOf(DeckFileLimit);
+    // Asked at the same moment, exactly the day's number gets through.
+    const tries = await Promise.allSettled(Array.from({ length: DECK_FILES_PER_DAY + 5 }, () => claimDeckFile(key)));
+    expect(tries.filter((t) => t.status === "fulfilled")).toHaveLength(DECK_FILES_PER_DAY);
     // Another key of the same person shares the day.
-    await expect(recordDeckFileWithKey(await keyOf(w.actor(ben, "member")), { id: deck, name: "Quarter" })).rejects.toBeInstanceOf(DeckFileLimit);
+    await expect(claimDeckFile(await keyOf(w.actor(ben, "member")))).rejects.toBeInstanceOf(DeckFileLimit);
   });
 });

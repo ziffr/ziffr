@@ -6,6 +6,7 @@ import { isDemo } from "@/lib/auth";
 import { currentActor, myWorkspaces, viewerId } from "@/lib/viewer";
 import { mcpUrl, remoteMcpEnabled } from "@/lib/remote-mcp";
 import { PageHeader } from "@/components/page-header";
+import { ApprovedAddresses } from "@/components/approved-addresses";
 import { Connections } from "./connections";
 import { McpPanel } from "./mcp-panel";
 import { SITE_URL } from "@/lib/sign-in";
@@ -28,6 +29,7 @@ export default async function AssistantsPage() {
       <PageHeader title="Connected assistants" />
       <Connections cards={cards} workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true }))} address={remoteMcpEnabled() ? mcpUrl() : null} guestOnly={!open.length} />
       {open.length > 0 && <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />}
+      <ApprovedAddresses />
     </>
   );
 }

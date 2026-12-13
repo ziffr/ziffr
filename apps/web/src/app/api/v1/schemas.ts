@@ -955,6 +955,24 @@ export const UpdateAlert = z.object({
 export const RemovedAlert = z.object({ removed: z.number().int() });
 
 /** POST /share-proposals takes this: a View Link to an address, or a Share to a person or a Group. Exactly one way. */
+export const CreateDeckMail = z.object({
+  deck: z.number().int().positive().describe("The id of a deck from GET /decks."),
+  format: z.enum(["powerpoint", "pdf"]).describe("Ask the person which. \"pdf\" is answered with \"not yet\"."),
+  email: z.string().min(3).max(254).describe("The one address it is mailed to."),
+});
+
+export const ApiDeckMail = z.object({
+  id: z.number().int(),
+  url: z.string().describe("Where the person presses Send, signed in to Ziffr."),
+  deck: z.object({ id: z.number().int(), name: z.string() }),
+  format: z.literal("powerpoint"),
+  recipient: z.string().describe("The address it would go to."),
+  approved: z.boolean().describe("The person approved this address in Ziffr: after their spoken yes, this key may send it."),
+  expiresAt: z.string().describe("Not sent by then, it never is."),
+});
+
+export const ApiDeckMailSent = z.object({ sent: z.literal(true), recipient: z.string() });
+
 export const CreateShareProposal = z.object({
   dashboard: z.number().int().positive().describe("The id of a dashboard the key's creator owns, from GET /dashboards."),
   snapshot: z.number().int().positive().nullable().optional().describe("A View Link to one of the dashboard's Snapshots that is shown to everyone with access, instead of the dashboard."),

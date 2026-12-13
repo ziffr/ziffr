@@ -57,7 +57,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <h2 id="audit" className="mb-2 font-medium">Audit lines about them</h2>
           <AuditLines lines={u.audit} />
         </section>
-        <PersonDanger user={{ userId: u.userId, name: u.name, email: u.email, status: u.status, installationAdmin: u.installationAdmin, you: u.you }} />
+        <PersonDanger user={{ userId: u.userId, name: u.name, email: u.email, status: u.status, installationAdmin: u.installationAdmin, you: u.you, roles: u.roles }} />
       </div>
     </PanelShell>
   );

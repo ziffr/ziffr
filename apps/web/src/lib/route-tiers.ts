@@ -36,6 +36,7 @@ export const ROUTE_TIERS = {
   "/schedule": "phone-first",
   "/actions": "phone-first",
   "/actions/[id]": "phone-first",
+  "/actions/deck/[id]": "phone-first",
   "/actions/share/[id]": "phone-first",
   // Getting in.
   "/login": "phone-first",
@@ -46,6 +47,7 @@ export const ROUTE_TIERS = {
   "/invite/[token]": "phone-first",
   "/welcome": "phone-first",
   "/closed": "phone-first",
+  "/paused": "phone-first",
   "/my-data": "phone-ok",
   "/first-steps": "phone-first",
   "/setup": "phone-first",
@@ -73,6 +75,7 @@ export const ROUTE_TIERS = {
   "/settings/size/make-room": "phone-ok",
   "/settings/tags": "phone-ok",
   "/settings/usage": "phone-ok",
+  "/organisation/log": "phone-ok",
   "/organisation/people": "phone-ok",
   "/organisation/requests": "phone-ok",
   "/organisation/plan/activating": "phone-ok",

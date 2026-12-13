@@ -181,7 +181,19 @@ Printing has not been checked in the print window of any browser yet, so look th
 
 An assistant or a program can fetch a deck for you, for example "give me the quarterly deck with the latest numbers". It needs the permission **Read decks**, which is off unless you tick it when you [connect the assistant](17-your-settings.md#connecting-an-assistant) or create an Access Key. It can then list your decks, read what the slides say with their current numbers, and get one as a PowerPoint file. It cannot make or change a deck, and PDF is not available this way yet.
 
-The file holds what you may see, and it can be passed on to anyone, so tick the permission only for an assistant you would give the file to. Ziffr sends nothing itself: whether your assistant can attach the file to a mail depends on the assistant. Numbers offered by another Workspace are in it only if the Offer is switched on for **Beyond members**, without that Workspace's name. A Theme's logo is left out of this file if it is an SVG. A file is at most 5 MB, you can get 20 a day, and each one is written in the Audit Log with the key. Guests cannot use it.
+The file holds what you may see, and it can be passed on to anyone, so tick the permission only for an assistant you would give the file to. Fetching the file sends nothing. To have Ziffr mail it, see [Sending a deck by mail](#sending-a-deck-by-mail). Numbers offered by another Workspace are in it only if the Offer is switched on for **Beyond members**, without that Workspace's name. A Theme's logo is left out of this file if it is an SVG. A file is at most 5 MB, you can get 20 a day, and each one is written in the Audit Log with the key. Guests cannot use it.
+
+## Sending a deck by mail
+
+You can ask an assistant for something like "send the quarterly deck to chair@example.com", also by voice. It needs the permissions **Read decks** and **Send decks**, both off unless you tick them. Ziffr sends the mail; the assistant only prepares it, and asks which format first. PowerPoint works now; PDF is not available yet.
+
+**A new address.** The assistant gives you a link, and the mail also waits on **Schedule** under **Decks waiting for your Send**. The screen **Send this deck?** shows the address, the deck and the file. Nothing is sent until you press **Send** there. **Decline** throws the mail away.
+
+**A spoken yes.** If you tick **Next time, a spoken yes is enough for this address** before you press Send, the assistant may send later decks to exactly that address after it has read back deck, format and address and you have said yes. It cannot add or change an approved address. You see and remove your approved addresses under **Connected assistants**, per Workspace.
+
+**What goes out.** The mail comes from Ziffr's address with your name, and replies go to you. The words are fixed: nothing the assistant writes is in the subject or text. The file holds what you may see at the moment of sending, at most 10 MB. After every send Ziffr mails you what went to whom, and the Audit Log keeps it. The recipient can stop these mails with the link in them; Ziffr then sends no more decks to that address.
+
+**Limits.** A prepared mail can be tried once, within 24 hours: if the file cannot be made or handed over, prepare it again, and the try counts towards the limits. In 24 hours you can send 10, your Workspace 50, and 5 go to one address. Ziffr does not learn of bounced mail, so check the address before you send. An address is written in plain letters, digits and signs, with no accented or hidden characters. Guests cannot send decks, and in a trial or the demo nothing is mailed.
 
 ## Sharing a deck
 
