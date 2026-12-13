@@ -184,7 +184,7 @@ describe("Undo after a Lock that condensed the period (#2815)", () => {
 
 describe("the lock order", () => {
   it("takes the period's lock before reading which recordings exist (#2790)", () => {
-    const later = readFileSync(new URL("../../../supabase/migrations/20270729400000_period_lock_before_recordings.sql", import.meta.url), "utf8");
+    const later = readFileSync(new URL("../../../supabase/migrations/20270729500000_period_lock_before_recordings.sql", import.meta.url), "utf8");
     for (const name of ["public.record_value_checked", "public.record_feed_set"]) {
       const from = later.indexOf(`function ${name}(`);
       const text = later.slice(from, later.indexOf("end $$;", from));
