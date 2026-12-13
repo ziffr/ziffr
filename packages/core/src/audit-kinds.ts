@@ -5,6 +5,7 @@
 export const AUDIT_KINDS = {
   "member.role_changed": "changed the Workspace Role of",
   "member.removed": "removed and handed over the things of",
+  "metric.taken_off_hidden": "took their Metric off dashboards and decks they cannot see:",
   "member.metrics_left_off": "took Metrics off the dashboards and decks of, before handing them over,",
   "member.blocked_ends": "ended, because the Installation blocked their account, the View Links, keys and Webhooks of",
   "member.ownership_transferred": "transferred ownership to",
