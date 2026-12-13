@@ -4,20 +4,23 @@
 // on them or on a Group they are in, a dashboard or deck shared with them); a Workspace Role grants nothing by itself.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
-import { getGroups, getRawShares, peopleFor, visibleDashboards, visibleDecks, type ObjectType } from "./access";
+import { getGroups, getRawShares, peopleFor, tokenFacts, visibleDashboards, visibleDecks, type ObjectType } from "./access";
+import { allRows, mustRead } from "./workspace-data";
 import { canSee } from "./sharing";
 import { tokenValid } from "./tokens";
 import { widgetMetricIds } from "./widget-metrics";
 import { deckMetricIds, expandGroupShares } from "./visibility";
 import type { ShareRole } from "./types";
 
-/** One way a person has access. `on` names only dashboards and decks the person asking sees themselves. */
+/** One way a person has access. `on` names only dashboards and decks the person asking sees themselves; for one they cannot see
+ * it says only that there is such a way (`hidden`), with no id and no name, so a person is never shown as having lost access. */
 export type AccessWay =
   | { kind: "owner" }
   | { kind: "submitter"; standIn: boolean }
   | { kind: "direct"; role: ShareRole }
   | { kind: "group"; role: ShareRole; groupId: number; name: string; everyone: boolean }
-  | { kind: "on"; type: "dashboard" | "deck"; id: number; name: string };
+  | { kind: "on"; type: "dashboard" | "deck"; id: number; name: string }
+  | { kind: "on"; type: "dashboard" | "deck"; hidden: true };
 
 /** What a person has in the end: the strongest of their ways ("submitter" when that is the only one). */
 export type AccessLevel = "owner" | "editor" | "viewer" | "submitter";
@@ -25,11 +28,13 @@ export type AccessLevel = "owner" | "editor" | "viewer" | "submitter";
 /** One person's ways of access to the thing, strongest level first named. */
 export type PersonAccess = { personId: string; level: AccessLevel; ways: AccessWay[] };
 
+const STRICT = "What a person sees could not be read.";
 const rank: Record<AccessLevel, number> = { owner: 3, editor: 2, viewer: 1, submitter: 0 };
 
 /** The people who have access to a Metric, dashboard or deck, each with every way they have it, for the person who shares it.
  * Only what the actor may know: people as `peopleFor` shows them (a Guest sees only themselves), Groups of the Workspace, and
- * dashboards and decks the ACTOR sees (another one is left out, never named or counted). `only` limits the answer to those people
+ * dashboards and decks the ACTOR sees (another one is only said to exist, `hidden`, never named or numbered). Any failed read throws:
+ * a half-read answer would say a person has no access when they have. `only` limits the answer to those people
  * (the Share panel asks for one person after a change). Someone with no way at all is not in the list. */
 export async function accessWays(actor: Actor, type: ObjectType, id: number, only?: readonly string[]): Promise<PersonAccess[]> {
   if (type !== "metric" && type !== "dashboard" && type !== "deck") throw new Forbidden();
@@ -41,9 +46,9 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
   // One read of each fact for everybody, never one per person.
   const [people, groups, raw, tokens] = await Promise.all([
     peopleFor(actor),
-    getGroups(ws),
-    getRawShares(ws),
-    type === "metric" ? db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).then((r) => r.data ?? []) : Promise.resolve([]),
+    getGroups(ws, true),
+    getRawShares(ws, true),
+    type === "metric" ? tokenFacts(ws, true) : Promise.resolve([]),
   ]);
   const wanted = new Set(only ?? people.map((p) => p.id));
   const out = new Map<string, AccessWay[]>(people.filter((p) => wanted.has(p.id)).map((p) => [p.id, []]));
@@ -61,14 +66,15 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
   if (type === "metric") {
     for (const t of tokens) if (t.metric_id === id && tokenValid(t, tokens)) add(t.submitter_id, { kind: "submitter", standIn: !!t.stands_in_for });
     // Dashboards and decks that show it and that the ACTOR sees: whoever they are shared with (not their owner) sees the Metric through them.
-    const [mineDash, mineDecks, { data: widgetRows }, { data: deckRows }] = await Promise.all([
-      visibleDashboards(ws, actor.personId), visibleDecks(ws, actor.personId),
-      db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null),
-      db().from("decks").select("id, document, made").eq("workspace_id", ws),
+    // Widgets and decks of every dashboard are read (paged, strictly) so a way through one the actor cannot see is still found; only the actor's own are named.
+    const [mineDash, mineDecks, widgetRows, deckRows] = await Promise.all([
+      visibleDashboards(ws, actor.personId, undefined, true), visibleDecks(ws, actor.personId, undefined, true),
+      allRows<{ dashboard_id: number | null; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), STRICT)),
+      allRows<{ id: number; document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to), STRICT)),
     ]);
     const showing = {
-      dashboard: new Set((widgetRows ?? []).filter((w) => widgetMetricIds(w.metric_ids, w.settings).includes(id)).map((w) => w.dashboard_id as number)),
-      deck: new Set((deckRows ?? []).filter((d) => deckMetricIds(d.document, d.made).includes(id)).map((d) => d.id as number)),
+      dashboard: new Set(widgetRows.filter((w) => widgetMetricIds(w.metric_ids, w.settings).includes(id)).map((w) => w.dashboard_id as number)),
+      deck: new Set(deckRows.filter((d) => deckMetricIds(d.document, d.made).includes(id)).map((d) => d.id as number)),
     };
     const names = new Map<string, { type: "dashboard" | "deck"; id: number; name: string }>();
     for (const d of mineDash) if (showing.dashboard.has(d.id)) names.set(`dashboard:${d.id}`, { type: "dashboard", id: d.id, name: d.name });
@@ -76,7 +82,7 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
     // The same expansion the rules use; a person who owns the dashboard has it by that, not by a Share.
     for (const s of expandGroupShares(ws, raw, groups)) {
       const named = names.get(`${s.object_type}:${s.object_id}`);
-      if (named && s.user_id) add(s.user_id, { kind: "on", ...named });
+      if (s.user_id && (s.object_type === "dashboard" || s.object_type === "deck") && showing[s.object_type].has(s.object_id)) add(s.user_id, named ? { kind: "on", ...named } : { kind: "on", type: s.object_type, hidden: true });
     }
   }
   const result: PersonAccess[] = [];

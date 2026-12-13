@@ -10,14 +10,16 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => {} }),
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
+const waysDefault = async () => [
+  { personId: "p1", level: "owner", ways: [{ kind: "owner" }] },
+  { personId: "p2", level: "viewer", ways: [{ kind: "direct", role: "viewer" }, { kind: "group", role: "viewer", groupId: 1, name: "Everyone in the workspace", everyone: true }] },
+];
+const waysMock = vi.hoisted(() => ({ impl: null as null | (() => Promise<unknown>) }));
 vi.mock("@/app/access-actions", () => ({
   whoCanSee: async () => ({ owner: "p1", requests: [], people: [{ person: "p2", how: ["Shared as Viewer"] }] }),
   decideAccess: async () => ({}),
   requestAccess: async () => "",
-  accessWays: async () => [
-    { personId: "p1", level: "owner", ways: [{ kind: "owner" }] },
-    { personId: "p2", level: "viewer", ways: [{ kind: "direct", role: "viewer" }, { kind: "group", role: "viewer", groupId: 1, name: "Everyone in the workspace", everyone: true }] },
-  ],
+  accessWays: () => (waysMock.impl ?? waysDefault)(),
 }));
 vi.mock("@/app/view-link-actions", () => ({
   listViewLinks: async () => [{ id: 1, label: "Advisory board", revoked: false, expires_at: "2999-01-01", frozen: false, showNames: false, snapshotLabel: null }],
@@ -71,7 +73,7 @@ const mount = () => act(async () => { root.render(<SlideOverProvider><Page /></S
 beforeEach(async () => {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; window.history.replaceState(null, "", "/"); });
+afterEach(async () => { waysMock.impl = null; await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; window.history.replaceState(null, "", "/"); });
 
 describe("Share in the side panel", () => {
   it("opens from the Share button with its content and puts ?panel=share in the address", async () => {
@@ -145,5 +147,21 @@ describe("Share in the side panel", () => {
     expect(panel()!.textContent).toContain("Advisory board");
     expect(panel()!.textContent).toContain("Make link and copy it");
     expect(panel()!.dataset.short).toBe("true");
+  });
+
+  it("says it could not check, and nothing about anyone's access, when the read fails", async () => {
+    waysMock.impl = async () => { throw new Error("down"); };
+    await mount();
+    await act(async () => button("Share").click()); await tick();
+    expect(panel()!.textContent).toContain("Could not check who still sees it.");
+    expect(panel()!.textContent).not.toContain("Nobody else yet");
+    expect(panel()!.textContent).not.toContain("no longer sees this");
+  });
+
+  it("names a way through a dashboard or deck the sharer cannot see, without a name", async () => {
+    waysMock.impl = async () => [{ personId: "p2", level: "viewer", ways: [{ kind: "on", type: "dashboard", hidden: true }, { kind: "on", type: "deck", hidden: true }] }];
+    await mount();
+    await act(async () => button("Share").click()); await tick();
+    expect(panel()!.textContent).toContain("on a dashboard you cannot see · in a deck you cannot see");
   });
 });

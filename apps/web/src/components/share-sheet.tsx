@@ -66,6 +66,8 @@ const HINTS: Record<"metric" | "dashboard" | "deck", { viewer: string; editor: s
   deck: { viewer: "Can present it.", editor: "Can also change its slides." },
 };
 
+const COULD_NOT_CHECK = "Could not check who still sees it.";
+
 /** One way of access in plain words, for the small text under a name (the same four ways as the user guide: owner, Submitter, a Share, a dashboard or deck). */
 function wayWords(w: AccessWay): string {
   switch (w.kind) {
@@ -73,7 +75,9 @@ function wayWords(w: AccessWay): string {
     case "submitter": return w.standIn ? "stands in to submit it" : "submits it";
     case "direct": return "shared directly";
     case "group": return w.everyone ? "through Everyone in the workspace" : `through Group ${w.name}`;
-    case "on": return w.type === "deck" ? `in deck ${w.name}` : `on dashboard ${w.name}`;
+    case "on":
+      if ("hidden" in w) return w.type === "deck" ? "in a deck you cannot see" : "on a dashboard you cannot see";
+      return w.type === "deck" ? `in deck ${w.name}` : `on dashboard ${w.name}`;
   }
 }
 const LEVEL: Record<PersonAccess["level"], string> = { owner: "Owner", editor: "Editor", viewer: "Viewer", submitter: "Submitter" };
@@ -90,7 +94,9 @@ function AccessRow({ a, name, owner }: { a: PersonAccess; name: string; owner: b
 }
 
 /** The read-only list of "Who has access" (loading and empty states included). */
-function AccessList({ access, ownerId, nameOf }: { access: PersonAccess[] | null; ownerId: string; nameOf: (id: string) => string }) {
+function AccessList({ access, failed, ownerId, nameOf }: { access: PersonAccess[] | null; failed: boolean; ownerId: string; nameOf: (id: string) => string }) {
+  // A failed read says nothing about anyone: never "Nobody else yet" from an error.
+  if (failed) return <p role="status" className="text-sm text-muted-foreground">{COULD_NOT_CHECK}</p>;
   if (access === null) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (access.length === 0) return <p className="text-sm text-muted-foreground">Nobody else yet.</p>;
   return <ul className="space-y-2">{access.map((a) => <AccessRow key={a.personId} a={a} name={nameOf(a.personId)} owner={a.personId === ownerId} />)}</ul>;
@@ -111,7 +117,8 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
   const [access, setAccess] = useState<PersonAccess[] | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [find, setFind] = useState("");
-  const load = () => accessWays(objectType, objectId).then((a) => setAccess(a as PersonAccess[])).catch(() => setAccess([]));
+  const [checkFailed, setCheckFailed] = useState(false);
+  const load = () => accessWays(objectType, objectId).then((a) => { setAccess(a as PersonAccess[]); setCheckFailed(false); }).catch(() => setCheckFailed(true));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when opened
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
   const hint = HINTS[objectType];
@@ -119,9 +126,10 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
   /** After a Share is taken away: says what is left for that person, from the core, so the owner is not told they lost it when they did not. */
   const afterChange = async (id: string, name: string, removed: boolean) => {
     const a = (await accessWays(objectType, objectId).catch(() => null)) as PersonAccess[] | null;
+    setCheckFailed(!a);
     if (a) setAccess(a);
     const left = removed && a ? a.find((x) => x.personId === id)?.ways ?? [] : [];
-    setSaid(removed ? (left.length ? `${name} still sees this: ${left.map(wayWords).join(", ")}.` : `${name} no longer sees this.`) : null);
+    setSaid(removed ? (!a ? COULD_NOT_CHECK : left.length ? `${name} still sees this: ${left.map(wayWords).join(", ")}.` : `${name} no longer sees this.`) : null);
   };
   const shown = find.trim() ? others.filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase())) : others;
   const select = (label: string, value: string, onChange: (v: string) => void) => (
@@ -139,7 +147,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
         <section aria-labelledby="share-who" className="space-y-2">
           <h3 id="share-who" className="text-sm font-semibold">Who has access</h3>
           <p className="text-xs text-muted-foreground">Everyone who sees this, and where their access comes from. A person can have it in several ways.</p>
-          <AccessList access={access} ownerId={ownerId} nameOf={nameOf} />
+          <AccessList access={access} failed={checkFailed} ownerId={ownerId} nameOf={nameOf} />
         </section>
         {/* Slot (spec for #2942): an "Invite and share" control goes at the end of this section, beside the list of people already in the Workspace. */}
         <section aria-labelledby="share-person" className="space-y-2">

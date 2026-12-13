@@ -77,7 +77,7 @@ describe("accessWays: every way a person has access to a Metric", () => {
     expect(all.map((a) => [a.personId, a.level])).toEqual([[sara, "owner"], [ben, "editor"]]);
   });
 
-  it("returns nothing about a dashboard or deck the person asking cannot see", async () => {
+  it("says only that a way exists through a dashboard or deck the person asking cannot see, never its name or id", async () => {
     const w = await ws(); const sara = await w.person("owner"); const zed = await w.person("member"); const ben = await w.person("member");
     const m = await w.metric(sara);
     await w.share(m.id, zed); // zed is not the owner: share it so zed sees the Metric, then sara asks
@@ -85,9 +85,23 @@ describe("accessWays: every way a person has access to a Metric", () => {
     await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: secret, user_id: ben, role: "viewer" });
     const seen = await accessWays(w.actor(sara), "metric", m.id);
     expect(JSON.stringify(seen)).not.toContain("Zed private plan");
-    expect(seen.find((a) => a.personId === ben)).toBeUndefined();
+    expect(JSON.stringify(seen)).not.toContain(`"id":${secret}`);
+    // Ben has access through it: said as a hidden way with no id and no name, so the panel never shows Ben as without access.
+    expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", hidden: true }]);
     // Zed sees their own dashboard, so for Zed asking, it is named.
     expect(JSON.stringify(await accessWays(w.actor(zed, "member"), "metric", m.id))).toContain("Zed private plan");
+  });
+
+  it("finds a way through a widget past the first thousand rows", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    const d = ((await db().from("dashboards").insert({ name: "Big", owner_id: sara, workspace_id: w.id }).select("id").single()).data as { id: number }).id;
+    const filler = Array.from({ length: 1000 }, () => ({ owner_id: sara, dashboard_id: d, template: "number", metric_ids: [], settings: {}, x: 0, y: 0, w: 4, h: 3, workspace_id: w.id }));
+    await db().from("widgets").insert(filler);
+    await db().from("widgets").insert({ owner_id: sara, dashboard_id: d, template: "number", metric_ids: [m.id], settings: {}, x: 0, y: 0, w: 4, h: 3, workspace_id: w.id });
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "dashboard", object_id: d, user_id: ben, role: "viewer" });
+    const seen = await accessWays(w.actor(sara), "metric", m.id);
+    expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", id: d, name: "Big" }]);
   });
 
   it("shows a Guest only their own line, and nobody else's name", async () => {
