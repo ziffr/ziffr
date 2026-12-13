@@ -193,7 +193,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             </div>
           </Group>
 
-          <Group title="Description" summary={d.description ? d.description.slice(0, 60) : "None yet: what it is, how it is worked out, other names"} open={Boolean(d.description || d.calculation_note)}>
+          <Group title="Description" summary={d.description ? d.description.slice(0, 60) : "None yet: what it is, how it is defined, other names"} open={Boolean(d.description || d.calculation_note)}>
             <div className="grid gap-4">
               <F label="Description"><Textarea name="description" defaultValue={d.description} rows={2} placeholder="What is it, and why does it matter?" /></F>
               <CalculationNoteField id="new-calc" defaultValue={d.calculation_note} />
