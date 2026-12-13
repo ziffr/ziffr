@@ -23,7 +23,7 @@ const IN_WORKSPACE = core([
   "approval-digest", "teams-replies", "held-replies", "note-question", "slack-inbound", "teams-connection", "page-data",
   "reply-routing", "access-keys", "calendar-links", "spreadsheet-links", "mail-capture", "telegram-inbound",
   "personal-webhook-state", "capture-chat", "approval-takers", "teams-people", "personal-data", "chat-current-workspace", "assistant-connections",
-  "send-snapshot", "lock-summary", "auto-snapshots", "heads-up-delivery",
+  "send-snapshot", "lock-summary", "auto-snapshots", "heads-up-delivery", "deck-pdf",
   // The Owner who switched on adding without asking: the request waits and the switch reads off when that Owner is blocked or the check errors.
   "organisation-auto-approval",
 ]);

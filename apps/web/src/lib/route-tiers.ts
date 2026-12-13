@@ -108,6 +108,7 @@ export const ROUTE_TIERS = {
   "/decks": "phone-ok",
   "/decks/[id]/present": "phone-ok",
   "/decks/[id]/print": "phone-ok",
+  "/print-pass/[id]": "phone-ok",
   "/decks/[id]/slides": "phone-ok",
   "/guide": "phone-ok",
   "/guide/[chapter]": "phone-ok",
