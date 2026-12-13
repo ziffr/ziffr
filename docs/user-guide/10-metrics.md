@@ -160,7 +160,7 @@ New metric works on a phone: one column, large fields and buttons, the same step
 
 Under the **Name** field a quiet row says **Start from:**.
 
-- **Examples** opens the **Metric Catalog** beside the page (on a phone, rising from the bottom): a library of ready-made descriptions with search and categories, see [Finding a Metric in the catalog](#finding-a-metric-in-the-catalog). Choosing one fills the form in and closes the panel. The Metric is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, the catalog holds those of the Starter Kits your Workspace installed, under each entry's category or the Starter Kit's name (see [Starter Kits](19-starter-kits.md)). A Starter Kit's entry may say how it is calculated, which fills in **How it is calculated** in the form. It may also carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
+- **Examples** opens the **Metric Catalog** beside the page (on a phone, rising from the bottom): a library of ready-made descriptions with search and categories, in two tabs: **Business** and **Personal** (sleep, steps, mood, money at home and the like, for following your own life; the Target Range stays yours to set). Search works inside the tab you are on. See [Finding a Metric in the catalog](#finding-a-metric-in-the-catalog). Choosing one fills the form in and closes the panel. The Metric is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, the catalog holds those of the Starter Kits your Workspace installed, under each entry's category or the Starter Kit's name (see [Starter Kits](19-starter-kits.md)). A Starter Kit's entry may say how it is calculated, which fills in **How it is calculated** in the form. It may also carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
 - **A Starter Kit…** (Owners and Admins; nobody else sees it): tick Metrics of an added [Starter Kit](19-starter-kits.md) and press **Make Metrics**. Only those, and what a calculated one needs, are made. One you already have says **Already made**, and you are asked before a second one is made. Other names that a Starter Kit gives a Metric are taken unless another Metric in this Workspace already uses them; the ones left out are listed under the result, as "Some other names were left out…". An empty Metrics list has **Start from a Starter Kit**, which opens Starter Kits.
 
 **Suggestions as you type.** Once you have typed two letters of the name, up to five suggestions appear under it, in up to three groups: **You already have** (Metrics you can see whose name fits: choosing one opens it, so you do not make it twice; making another stays possible, just keep typing and press **Create metric**), **From the catalog** (choosing one fills the form in, as **Examples** does), and, for Owners and Admins, **In a Starter Kit you have added** (choosing one opens that Starter Kit's page with the Metric ticked; nothing is made until you press **Make Metrics**). Short forms work: "cust sat" and "csat" find Customer satisfaction, and "mrr", "nps", "churn" find theirs; case and accents do not matter. Use the arrow keys and **Enter** to choose, **Escape** to close the list. A suggestion is only used when you choose it; **Enter** with none chosen saves the form as before. Nothing is sent to Ziffr while you type.
@@ -810,6 +810,45 @@ The Feed's [README](../../packages/feed-sql/README.md) has every setting of the 
 | **Editor** | Everything a Viewer can, and change its description, its Sources, its Target Series and Projections, and [who submits it](#who-submits): which Feeds, and people who see the Metric already. A Guest is never an Editor of a Metric. |
 
 Deleting the Metric, sharing it, choosing its Workflow and Stand-ins, locking periods, accepting **Corrections** and restoring Versions stay with the Metric Owner. Sharing a dashboard also lets everyone on that Share see the Metrics on it (see [The Dashboard screens](12-dashboards.md)).
+
+### Who sees a Metric: all the ways
+
+A person sees a Metric when **any one** of these holds:
+
+1. They **own** it.
+2. They **submit** it (they are its Submitter).
+3. A **Share** names them, or names a Group they are in. That includes the built-in Group **Everyone in the workspace**: every Member, now and later, never a Guest.
+4. It is on a **dashboard or deck** shared with them. They see it through that dashboard or deck.
+
+Being a Member of the Workspace, or an Owner or Admin of it, gives **no Metric by itself**: a Workspace Role grants no Metric. **Everyone in the workspace** is a Group like any other, so it only counts where a Share names it. When two Shares give different roles, the stronger one wins (**Editor** over **Viewer**). Removing one way leaves the others open.
+
+A **View Link** is not one of these ways: it exists only for a dashboard or deck, never for one Metric.
+
+**A Member** (the Metric is not theirs, they do not submit it, and it is on no shared dashboard or deck):
+
+| Share with the person | Share with Everyone in the workspace | Do they see it? |
+| --- | --- | --- |
+| none | No access | No (being a Member grants nothing) |
+| Viewer | No access | Yes (directly) |
+| none | Viewer | Yes (through Everyone) |
+| Viewer | Viewer | Yes (the stronger role wins) |
+| removed | Viewer stays | Yes (still through Everyone) |
+| Viewer stays | removed | Yes (still directly) |
+| removed | removed | No |
+
+**A Guest** (a Guest is not in Everyone in the workspace):
+
+| Share with the person, or a Group they are in | Share with Everyone in the workspace | Do they see it? |
+| --- | --- | --- |
+| none | Viewer | No (Everyone leaves Guests out) |
+| Viewer | any | Yes |
+| removed | any | No |
+
+**Doors that stay open when you remove a Share:**
+
+- The person **submits** the Metric.
+- The Metric is on a **dashboard or deck shared** with them.
+- The person **owns** it.
 
 ## Versions
 
