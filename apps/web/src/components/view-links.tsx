@@ -11,7 +11,8 @@ import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { createViewLink, deletedInLink, emptyInLink, fixListsForLink, listViewLinks, offeredInLink, revokeViewLink, setViewLinkNames, shownSnapshots, tagListsToFix } from "@/app/view-link-actions";
+import { fixListsAsking } from "@/lib/place-consenting";
+import { createViewLink, deletedInLink, emptyInLink, listViewLinks, offeredInLink, revokeViewLink, setViewLinkNames, shownSnapshots, tagListsToFix } from "@/app/view-link-actions";
 import { formatDate } from "@ziffr/core/format";
 import { offeredInLinkWords } from "@ziffr/core/offered-export-words";
 
@@ -130,7 +131,7 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
               {type === "dashboard" && shows === "live" && toFix > 0 && (
                 <Alert role="status" className="justify-items-start gap-2 bg-muted/40 text-xs">
                   <p>{toFix === 1 ? "A widget on this dashboard shows" : `${toFix} widgets on this dashboard show`} all Metrics with a Tag. A link shows a list you chose, so the list is fixed first: each such widget keeps the Metrics you see now and no longer follows the Tag. These Metrics will be shown to everyone this dashboard is shared with.</p>
-                  <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => start(async () => { if (told(await fixListsForLink(id), "Not fixed")) return; setToFix(0); toast.success("The list is fixed"); })}>Fix the list</Button>
+                  <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => start(async () => { if (told(await fixListsAsking(id), "Not fixed")) return; setToFix(0); toast.success("The list is fixed"); })}>Fix the list</Button>
                 </Alert>
               )}
               <Button type="submit" disabled={pending || (type === "dashboard" && shows === "live" && toFix > 0)}>Make link and copy it</Button>

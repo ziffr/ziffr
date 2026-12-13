@@ -694,6 +694,7 @@ export const UpdateWidget = z.object({
   metrics: slugList.optional(),
   title: z.string().max(200).nullable().optional().describe("null shows the Metric's name."),
   settings: KeySettings.optional(),
+  confirmReveal: z.boolean().optional().describe("Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics you add. Without it a change that adds Metrics is refused, naming how many people would newly see them, when there are any."),
 }).strict();
 
 /** PATCH /dashboards/{id} takes this. */

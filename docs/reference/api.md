@@ -3951,6 +3951,7 @@ Changes a widget's view, Metrics, title or settings. A Free Layout is changed on
 | `settings.showForecast` | boolean | no | Draw a forecast (line). |
 | `settings.rows` | integer, 1 to 50 | no | Rows shown (history table). |
 | `settings.display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` or null | no | Show by: a period longer than the Metric's own, its values combined by its Aggregation (number, line, bars, table, forecast); null for the Metric's own period. Ignored when not longer, or for a Metric whose Aggregation is none. |
+| `confirmReveal` | boolean | no | Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics you add. Without it a change that adds Metrics is refused, naming how many people would newly see them, when there are any. |
 
 **Answer** (200)
 

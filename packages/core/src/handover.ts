@@ -2,7 +2,8 @@
 // member and picks who takes over what they own. Nothing others built on is deleted; their Tokens, stand-in roles,
 // Shares, Group memberships and Access Keys end at once; the handover shows in each object's version history.
 import { db } from "./db";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor } from "./actor";
+import { unseenOnObjects } from "./reveal-consent";
 import { recordVersion, type VersionType } from "./versions";
 import { audit } from "./audit-log";
 import { getMetrics } from "./workspace-data";
@@ -74,6 +75,13 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   const { data: successor } = await db().from("memberships").select("role, profiles(name)").eq("workspace_id", ws).eq("user_id", successorId).maybeSingle();
   if (!successor || successor.role === "guest" || successorId === personId) throw new Error("Pick another member, not a Guest, to take over.");
   const owned = await ownedBy(actor, personId);
+  // The successor will own their dashboards and decks and so see every Metric on them (#2949): never reveal by a removal. The database
+  // moves everything in one step, so the removal itself waits until those Metrics are shared; counts only, no names.
+  const unseen = await unseenOnObjects(ws, successorId, [...owned.dashboard.map((id) => ({ type: "dashboard" as const, id })), ...owned.deck.map((id) => ({ type: "deck" as const, id }))]);
+  if (unseen.size) {
+    const to = (successor.profiles as unknown as { name: string } | null)?.name ?? "the successor";
+    throw new Refused(`${unseen.size} ${unseen.size === 1 ? "dashboard or deck" : "dashboards and decks"} of theirs show${unseen.size === 1 ? "s" : ""} Metrics ${to} cannot see. Share those first, or pick another successor. Nothing was changed.`);
+  }
   // The Actions waiting on them: noted before the handover moves them to the successor, who is then named in `action.updated`.
   const { data: waiting } = await db().from("actions").select("id, metric_id, period_start").eq("workspace_id", ws).eq("assignee_id", personId).in("status", ["open", "answered"]);
   // Their open Totals, which the hand-over closes.

@@ -14,6 +14,7 @@
 import { db } from "./db";
 import { packWord, track } from "./analytics";
 import { Forbidden, Refused, type Actor } from "./actor";
+import { RevealNeedsConfirm } from "./reveal-consent";
 import { audit } from "./audit-log";
 import { feedChoices, addFeedToMetric } from "./feeds";
 import { addSubmitters, createMetric, deleteMetric, metricEffects, MetricKept, SUBMITTERS_PER_CHANGE, type MetricEffects } from "./metrics";
@@ -138,6 +139,8 @@ export type Progress = {
   dashboards: Map<number, { id: number; name: string }>;
   shares: number;
   widgets: number;
+  /** Widgets left as they are because the new Metrics would show to people who cannot see them (#2949); said on the page. */
+  widgetsKept: number;
   totals: number;
   messages: number;
   tagsLeftOut: PackSetupResult["tagsLeftOut"];
@@ -241,8 +244,15 @@ async function makeDashboards(actor: Actor, b: Blueprint, theme: number | null, 
   for (const w of b.additions.widgets) {
     // Read again as it is now, and changed as by hand: only someone who may edit it gets this far.
     const now = await editableWidget(actor, w.id);
-    await updateWidget(actor, w.id, { metricIds: [...now.metric_ids, ...w.add.map((plan) => done.metrics.get(plan)!.id)] });
-    done.widgets++;
+    try {
+      await updateWidget(actor, w.id, { metricIds: [...now.metric_ids, ...w.add.map((plan) => done.metrics.get(plan)!.id)] });
+      done.widgets++;
+    } catch (e) {
+      // A shared dashboard would show the new Metrics to people who cannot see them yet, and a Set up cannot ask: it keeps the widget
+      // as it is, goes on, and says so; the person adds the Metrics by hand, which asks (#2949).
+      if (!(e instanceof RevealNeedsConfirm)) throw e;
+      done.widgetsKept++;
+    }
   }
   for (const t of b.additions.totals) {
     // `open` is what the tick said: a Total opened since is refused by the same check as by hand.
@@ -328,7 +338,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   let record: SetupRecord | null = resumed?.record ?? null;
   // Made in order: Workflows, then Metric by Metric (inputs first) with their Submitters and Stand-ins, then
   // dashboards, Shares and the Send Snapshot step. All of it was checked; only what changed meanwhile can still refuse.
-  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
+  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
   try {
     b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null);
@@ -371,7 +381,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const known = await db().from("pack_installs").select("pack_id, signed, source").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
   track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed, known?.source), steps_done: metrics.length });
   const stoppedNote = await unsubscribedNote(actor, b);
-  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: b.additions.byHand, targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
+  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: [...b.additions.byHand, ...(done.widgetsKept ? [`${done.widgetsKept} widget${done.widgetsKept === 1 ? " was" : "s were"} left as ${done.widgetsKept === 1 ? "it is" : "they are"}: adding the new Metrics would show them to people who cannot see them yet. Add them by hand; that asks you first.`] : [])], targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
 }
 
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a

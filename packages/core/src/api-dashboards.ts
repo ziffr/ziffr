@@ -259,7 +259,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
       ...(settings ? { settings } : {}),
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(metricIds ? { metricIds } : {}),
-    });
+    }, { confirmReveal: input.confirmReveal === true });
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === Number(widgetId))!;
 }

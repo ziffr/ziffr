@@ -3,6 +3,7 @@
 import { askReveal } from "@/components/reveal-confirm";
 import { addToDeck } from "@/app/convert-actions";
 import { placeWidget, type DropSource } from "@/app/canvas-actions";
+import { fixListsForLink } from "@/app/view-link-actions";
 import type { ActionError } from "@/lib/action-error";
 
 const NOT_ADDED: ActionError = { error: "Nothing was added." };
@@ -22,4 +23,13 @@ export async function addToDeckAsking(widgetId: number, deckId: number | null): 
   if (!first || !("reveal" in first) || !first.reveal) return first as ActionError | undefined;
   if (!(await askReveal(first.reveal))) return NOT_ADDED;
   return (await addToDeck(widgetId, deckId, true)) as ActionError | undefined;
+}
+
+/** `fixListsForLink`, asking first when someone would newly see the Metrics of the fixed list. */
+export async function fixListsAsking(dashboardId: number): Promise<number | ActionError> {
+  const first = await fixListsForLink(dashboardId);
+  if (typeof first === "number" || !("reveal" in first)) return first as number | ActionError;
+  if (!(await askReveal(first.reveal))) return NOT_ADDED;
+  const again = await fixListsForLink(dashboardId, true);
+  return typeof again === "number" || !("reveal" in again) ? (again as number | ActionError) : NOT_ADDED;
 }

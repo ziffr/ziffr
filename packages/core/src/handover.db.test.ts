@@ -1,10 +1,10 @@
 // Handover when someone leaves, through the core, against the real database (ticket #17).
 import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
-import { Forbidden } from "./actor";
+import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { removeMember } from "./handover";
-import { createDashboard } from "./dashboards";
+import { createDashboard, placeWidget } from "./dashboards";
 import { createDeck } from "./decks";
 import { share } from "./sharing";
 import { createGroup, setGroupMember } from "./team";
@@ -96,5 +96,25 @@ describe("after the review of #17", () => {
     await db().from("memberships").update({ role: "owner" }).eq("workspace_id", w.id).eq("user_id", ben);
     const { error } = await db().rpc("hand_over", { ws: w.id, leaving: ben, successor: sara, actor_role: "admin" });
     expect(error?.message).toMatch(/only Owners remove an Owner/);
+  });
+});
+
+describe("removing a member never shows their Metrics to the successor (#2949)", () => {
+  it("refuses, changing nothing, while a dashboard of theirs shows a Metric the successor cannot see; works once it is shared", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const d = await createDashboard(w.actor(ben, "member"), "Ben board");
+    const m = await w.metric(ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: m.id });
+    const err = await removeMember(w.actor(sara), ben, ann).catch((e) => e);
+    expect(err).toBeInstanceOf(Refused);
+    expect(err.message).toMatch(/cannot see\. Share those first/);
+    expect(err.message).not.toContain(m.slug);
+    const { data: still } = await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("user_id", ben);
+    expect(still).toHaveLength(1);
+    await w.share(m.id, ann);
+    await removeMember(w.actor(sara), ben, ann);
+    const { data: owner } = await db().from("dashboards").select("owner_id").eq("id", d).single();
+    expect(owner!.owner_id).toBe(ann);
   });
 });

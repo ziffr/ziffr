@@ -6,7 +6,9 @@ import { listVersions, restoreVersion } from "./version-history";
 import { db } from "./db";
 import { makeDeckFromWidget, addWidgetToMadeDeck } from "./deck-write";
 import { RevealNeedsConfirm, revealAsk } from "./reveal-consent";
-import { share } from "./sharing";
+import { share, shareWithGroup } from "./sharing";
+import { createGroup, setGroupMember } from "./team";
+import { createDeck, saveDeck } from "./decks";
 import { getMetrics } from "./workspace-data";
 import { workspace } from "./test/db-fixtures";
 
@@ -113,5 +115,42 @@ describe("every other way of drawing a Metric asks as well", () => {
     const wid2 = ((await db().from("widgets").select("id").eq("dashboard_id", d).order("id", { ascending: false }).limit(1).single()).data as { id: number }).id;
     await expect(addWidgetToMadeDeck(w.actor(sara, "member"), deck, wid2)).rejects.toBeInstanceOf(RevealNeedsConfirm);
     await addWidgetToMadeDeck(w.actor(sara, "member"), deck, wid2, { confirmReveal: true });
+  });
+});
+
+describe("who is asked about, and who is told (#2949)", () => {
+  it("saving a shared deck that draws a new Metric asks, and succeeds when confirmed", async () => {
+    const w = await ws(); const sara = await w.person("member"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    const deck = await createDeck(w.actor(sara, "member"), "Board");
+    await share(w.actor(sara, "member"), "deck", deck, ben, "viewer");
+    const doc = { store: { "shape:1": { type: "ziffr-widget", props: { metricIds: [m.id], settings: "{}" } } } };
+    await expect(saveDeck(w.actor(sara, "member"), deck, doc)).rejects.toBeInstanceOf(RevealNeedsConfirm);
+    await saveDeck(w.actor(sara, "member"), deck, doc, { confirmReveal: true });
+    expect(await sees(w, ben, m.id)).toBe(true);
+  });
+
+  it("a Group the dashboard is shared with counts as its members", async () => {
+    const { w, sara, ben, d } = await board();
+    const kim = await w.person("member"); const lou = await w.person("member");
+    const g = await createGroup(w.actor(sara, "admin"), "Ops");
+    await setGroupMember(w.actor(sara, "admin"), g, kim, true);
+    await setGroupMember(w.actor(sara, "admin"), g, lou, true);
+    await shareWithGroup(w.actor(sara, "member"), "dashboard", d, g, "viewer");
+    const m = await w.metric(ben);
+    const err = await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: m.id }).catch((e) => e);
+    expect(err).toBeInstanceOf(RevealNeedsConfirm);
+    expect(err.people).toEqual(expect.arrayContaining([kim, lou, sara]));
+  });
+
+  it("a Guest who asks is told a count and no names", async () => {
+    const { w, ben, gus, d } = await board();
+    const m = await w.metric(ben);
+    const err = await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: m.id }).catch((e) => e);
+    const ask = await revealAsk(w.actor(gus, "guest"), err);
+    expect(ask.count).toBe(2);
+    // The Guest sees only themselves: no other person's name leaves with the count.
+    expect(ask.names.length).toBeLessThanOrEqual(1);
+    expect(ask.owner).toBeNull();
   });
 });

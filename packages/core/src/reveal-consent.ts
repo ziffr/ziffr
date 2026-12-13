@@ -8,6 +8,8 @@ import { peopleIn } from "./submissions";
 import { db } from "./db";
 import { expandGroupShares } from "./visibility";
 import { getMetrics } from "./workspace-data";
+import { widgetMetricIds } from "./widget-metrics";
+import { deckMetricIds } from "./visibility";
 
 /** What may carry a consent: a Dashboard or a Deck. */
 export type RevealTarget = { type: "dashboard" | "deck"; id: number };
@@ -65,3 +67,33 @@ export async function revealAsk(actor: Pick<Actor, "workspaceId" | "personId" | 
     metrics: e.metricCount,
   };
 }
+
+/** How many Metrics of this Workspace that are on these dashboards or decks `person` cannot see today. An owner sees every Metric on their
+ * dashboard or deck, so handing it to `person` would show them these: the hand-over refuses first (#2949). Counts only, never names. */
+export async function unseenOnObjects(ws: string, person: string, objects: readonly RevealTarget[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!objects.length) return out;
+  const dashIds = objects.filter((o) => o.type === "dashboard").map((o) => o.id);
+  const deckIds = objects.filter((o) => o.type === "deck").map((o) => o.id);
+  const [widgets, decks, metrics] = await Promise.all([
+    dashIds.length ? db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).in("dashboard_id", dashIds) : Promise.resolve({ data: [], error: null }),
+    deckIds.length ? db().from("decks").select("id, document, made").eq("workspace_id", ws).in("id", deckIds) : Promise.resolve({ data: [], error: null }),
+    getMetrics(ws),
+  ]);
+  // A failed read must refuse, never read as "nothing on it".
+  if (widgets.error || decks.error) throw new Refused("Ziffr could not check which Metrics it shows. Try again.");
+  const on = new Map<string, Set<number>>();
+  const add = (key: string, ids: readonly number[]) => { const set = on.get(key) ?? new Set<number>(); for (const i of ids) set.add(i); on.set(key, set); };
+  for (const w of (widgets.data ?? []) as { dashboard_id: number; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }[]) add(`dashboard:${w.dashboard_id}`, widgetMetricIds(w.metric_ids, w.settings));
+  for (const d of (decks.data ?? []) as { id: number; document: unknown; made: unknown }[]) add(`deck:${d.id}`, deckMetricIds(d.document, d.made));
+  const own = new Set(metrics.map((m) => m.id));
+  const sees = (await visibilityOfMany(ws, metrics))(person).metrics;
+  for (const o of objects) {
+    const n = [...(on.get(`${o.type}:${o.id}`) ?? [])].filter((id) => own.has(id) && !sees.has(id)).length;
+    if (n) out.set(`${o.type}:${o.id}`, n);
+  }
+  return out;
+}
+
+/** What a hand-over says when the new owner would see Metrics they cannot see yet; no Metric is named. */
+export const handoverReveals = (toName: string) => `It shows Metrics ${toName} cannot see. Share those first.`;
