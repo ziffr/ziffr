@@ -9,12 +9,19 @@ import { dropExpiredPendingShares, pendingShares, recheckGuestShares, withdrawPe
 import { auditLog } from "./audit-log";
 import { workspace } from "./test/db-fixtures";
 
+// Stands in for the rule changing between the check before the accept and the re-check after it: each call takes the next answer, then the real rule.
+const guestAnswers = vi.hoisted(() => [] as boolean[]);
+vi.mock("./sharing", async (load) => {
+  const real = await load<typeof import("./sharing")>();
+  return { ...real, guestMayReceive: async (...a: Parameters<typeof real.guestMayReceive>) => guestAnswers.shift() ?? real.guestMayReceive(...a) };
+});
+
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 const saved: Record<string, string | undefined> = {};
 beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
 afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { guestAnswers.length = 0; vi.restoreAllMocks(); for (const c of cleanups.splice(0)) await c(); });
 async function ws(name?: string) { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
 const address = (who: string) => `${who}-${randomUUID().slice(0, 8)}@example.test`;
 const forbidden = expect.any(Forbidden);
@@ -117,21 +124,6 @@ describe("invite and share", () => {
     const { data: log } = await db().from("audit_events").select("*").eq("workspace_id", w.id);
     expect(JSON.stringify(log)).not.toContain("Weekly sales");
   });
-  it("re-checks a Guest's shares after the accept and takes back one that may no longer be received", async () => {
-    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
-    const to = address("gil");
-    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
-    await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
-    expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
-    expect(await recheckGuestShares((await db().from("invitations").select("id").eq("email", to).single()).data!.id, w.id, gil)).toBe(0);
-    expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
-    // The thing is no longer one a Guest may receive (here it is gone): the Share goes, and nothing names it.
-    const { data: inv } = await db().from("invitations").select("id").eq("email", to).single();
-    await db().from("invitation_shares").update({ object_id: 2147483000 }).eq("invitation_id", inv!.id);
-    await db().from("shares").update({ object_id: 2147483000 }).eq("workspace_id", w.id).eq("user_id", gil);
-    expect(await recheckGuestShares(inv!.id as number, w.id, gil)).toBe(1);
-    expect((await db().from("shares").select("id").eq("workspace_id", w.id).eq("user_id", gil)).data).toEqual([]);
-  });
   it("drops the pending shares of an invitation that has run out", async () => {
     const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
     const to = address("old");
@@ -144,19 +136,63 @@ describe("invite and share", () => {
     await dropExpiredPendingShares(w.id);
     expect(await count()).toBe(0);
   });
-  it("fails closed when the applied shares cannot be read for the re-check", async () => {
+  it("takes back a Guest's new Share that may no longer be received once it is made", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
     const to = address("gil");
     const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    guestAnswers.push(true, false);
     await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
-    const { data: inv } = await db().from("invitations").select("id").eq("email", to).single();
-    const real = db().from.bind(db());
-    const spy = vi.spyOn(db(), "from").mockImplementation(((t: string) => (t === "invitation_shares" ? { select: () => ({ eq: () => ({ eq: () => ({ not: async () => ({ data: null, error: { message: "boom" } }) }) }) }) } : real(t as never))) as never);
-    try {
-      await expect(recheckGuestShares(inv!.id as number, w.id, gil, true)).rejects.toThrow();
-      expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
-      expect(await recheckGuestShares(inv!.id as number, w.id, gil, false)).toBe(-1);
-    } finally { spy.mockRestore(); }
+    expect(await roleOf(w.id, gil)).toBe("guest");
     expect(await shareOf(w.id, m.id, gil)).toBeNull();
+  });
+  it("leaves a Share the Guest already had, which the accept did not make", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await w.person("guest"); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    await w.share(m.id, gil);
+    guestAnswers.push(true, false);
+    await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
+    expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
+  });
+  // Another invitation accepted between the core's read of the membership and the joining step.
+  const joinsMeanwhile = (wsId: string, person: string, role: "member" | "guest") => {
+    const real = db().rpc.bind(db());
+    vi.spyOn(db(), "rpc").mockImplementation(((name: string, args: object) => name !== "accept_email_invitation" ? real(name as never, args as never)
+      : db().from("memberships").insert({ workspace_id: wsId, user_id: person, role }).then(() => real(name as never, args as never))) as never);
+  };
+  it("re-checks as a Guest a person who became one while a Member invitation was being accepted", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const nia = await newcomer(w); const m = await w.metric(sara);
+    const to = address("nia");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "member", type: "metric", id: m.id, access: "editor" });
+    joinsMeanwhile(w.id, nia, "guest");
+    guestAnswers.push(false);
+    await acceptInvitation({ personId: nia, verifiedEmail: to }, token);
+    expect(await roleOf(w.id, nia)).toBe("guest");
+    expect(await shareOf(w.id, m.id, nia)).toBeNull();
+  });
+  it("does not hold a person to the Guest rule who became a Member while a Guest invitation was being accepted", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const nia = await newcomer(w); const m = await w.metric(sara);
+    const to = address("nia");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    joinsMeanwhile(w.id, nia, "member");
+    guestAnswers.push(true, false);
+    await acceptInvitation({ personId: nia, verifiedEmail: to }, token);
+    expect(await shareOf(w.id, m.id, nia)).toBe("viewer");
+  });
+  it("still checks the other Shares when one cannot be removed, and says so", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await w.person("guest"); const one = await w.metric(sara); const two = await w.metric(sara);
+    await w.share(one.id, gil); await w.share(two.id, gil);
+    const real = db().from.bind(db());
+    let broken = 1;
+    vi.spyOn(db(), "from").mockImplementation(((t: string) => {
+      if (t !== "shares" || broken-- <= 0) return real(t as never);
+      const q = { eq: () => q, then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => Promise.resolve({ error: { message: "boom" } }).then(ok, no) };
+      return { delete: () => q };
+    }) as never);
+    guestAnswers.push(false, false);
+    await expect(recheckGuestShares(w.id, gil, [{ type: "metric", id: one.id }, { type: "metric", id: two.id }])).rejects.toThrow("A share could not be taken back.");
+    vi.restoreAllMocks();
+    expect(await shareOf(w.id, one.id, gil)).toBe("viewer");
+    expect(await shareOf(w.id, two.id, gil)).toBeNull();
   });
 });

@@ -24,7 +24,7 @@ import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey,
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
-import { appliedShares, applicableShareIds, dropExpiredPendingShares, pendingShareNames, recheckGuestShares } from "./invitation-shares";
+import { appliedShares, applicableShareIds, dropExpiredPendingShares, pendingShareNames, recheckGuestShares, type Accepted } from "./invitation-shares";
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
 import type { ShareRole } from "./types";
@@ -365,13 +365,16 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     // What a pending share may still do (a Guest only what a Guest may still receive) is decided here; the database applies it in the same step as the membership.
     const apply = await applicableShareIds(inv.id, inv.workspace_id as string, (existing ? (existing.role as string) : (inv.role as string)) === "guest");
     const accept = () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId, p_apply: apply });
-    const { data: result, error } = await (existing ? accept() : acceptRoom(inv.workspace_id as string, who.personId, inv.role as string, accept));
+    const { data, error } = await (existing ? accept() : acceptRoom(inv.workspace_id as string, who.personId, inv.role as string, accept));
     if (error) throw new Error("Joining did not work. Try again.");
-    if (result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
-    if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
-    // A Guest's shares are checked once more now the database has made them (fail closed: a failed check or removal is an error, never a share left standing).
-    if ((existing ? (existing.role as string) : (inv.role as string)) === "guest") {
-      try { await recheckGuestShares(inv.id, inv.workspace_id as string, who.personId, Boolean(existing)); }
+    const done = data as Accepted;
+    if (done.result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
+    if (done.result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
+    // From here on, what the database found inside the joining step, not what was read before it: another invitation may have been accepted in between.
+    existing = done.joined ? null : { role: done.role };
+    // A Guest's new Shares are checked once more now the database has made them (fail closed: a failed check or removal is an error, never a share left standing).
+    if (done.role === "guest") {
+      try { await recheckGuestShares(inv.workspace_id as string, who.personId, done.made); }
       catch (e) { console.error("A Guest's shares of an invitation could not be re-checked:", e instanceof Error ? e.message : e); throw new Error("Joining worked, but what was shared with you could not be checked. Ask whoever invited you to share it again."); }
     }
     // Housekeeping, never in the way of the joining.
