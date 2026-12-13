@@ -174,6 +174,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:makePracticeWorkspace",
   "installation-actions:makeUsageKey",
   "installation-actions:removeInstallationAdmin",
+  "installation-actions:requestAccountDeletion",
   "installation-actions:replyTestStatus",
   "installation-actions:revokeUsageKey",
   "installation-actions:saveInstallationSettings",

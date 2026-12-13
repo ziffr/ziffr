@@ -20,7 +20,7 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/settings/starter-kits/new", "Create a Starter Kit", "A Starter Kit is picked from many dashboards, decks and Metrics, which needs room."),
   screen(`/settings/starter-kits/drafts/${UUID}(/(about|questions|preview|publish(/send)?))?`, "a Starter Kit Draft", "A Starter Kit is put together from many things, which needs room."),
   screen("/settings/library/playground", "the Playground", "A View Design is written beside its drawing, which needs room."),
-  screen("/installation(/((users|workspaces)(/[^/?#]+)?|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|deletions|security/(administrators|second-factor|keys|practice)))?", "the Installation settings", "They are long, with addresses and keys to copy in."),
+  screen("/installation(/((users|workspaces)(/[^/?#]+(/delete)?)?|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|deletions|security/(administrators|second-factor|keys|practice)))?", "the Installation settings", "They are long, with addresses and keys to copy in."),
   screen("/paste-values", "Paste values", "Pasting values copies cells from a spreadsheet, which is done on a computer."),
   screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),
   screen(`/welcome/import(/${UUID})?`, "the import of a Workspace Export", "The file you downloaded from another Ziffr is usually on a computer."),

@@ -67,10 +67,11 @@ export async function openObservations(ws: string, rows: Record<string, unknown>
 /** Every value of a workspace, optionally of some Metrics only, oldest period first: all of them when the Submission
  * Rule keeps both. Charts need only the latest of each period (getLatestObservations). This reads EVERY value, those
  * waiting for approval too: for records and checks only, never for a number a person is shown (held-readers.test.ts). */
-export async function getObservations(ws: string, metricIds?: number[]): Promise<Observation[]> {
+export async function getObservations(ws: string, metricIds?: number[], submitterId?: string): Promise<Observation[]> {
   const rows = await allRows<Record<string, unknown>>((from, to) => {
     let q = db().from("observations").select("*").eq("workspace_id", ws);
     if (metricIds) q = q.in("metric_id", metricIds);
+    if (submitterId) q = q.eq("submitter_id", submitterId);
     return q.order("period_start").order("created_at").order("id").range(from, to);
   });
   return openObservations(ws, rows);

@@ -241,6 +241,8 @@ Sign in on the other Ziffr, choose the file and press **Check the file**. Ziffr 
 
 ### Delete your account
 
+If an Installation Admin has asked to delete the account of the only Owner of a Workspace you are in, and that Workspace goes with it, you get an email and a notice at the top of the app. **Download what you own** (also under `/my-data/owned`) gives you your Metrics with their whole history and notes, and the dashboards and decks you own, as one file or one CSV per Metric; as a Guest you get only your own values. You must have signed in within the last 10 minutes, and it is limited to 3 times an hour.
+
 At the bottom of your profile, **Delete your account** removes your sign-in and your details. "Account" here is you, never a Workspace. The card first lists each Workspace you are in and what happens: you leave it, and one where nobody else is an Owner, Admin or Member goes with you (a Workspace you are only a Guest in is never deleted; you just leave it). Once the deletion has started running, **Keep my account** no longer works and says so.
 
 - **If you own a Workspace**, you cannot delete your account yet: the card names it and asks you to make another Member an Owner (Transfer ownership, in the Workspace's members list) or delete the Workspace first. Ziffr never picks a new Owner for you.

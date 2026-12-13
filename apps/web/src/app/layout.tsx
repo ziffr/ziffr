@@ -41,6 +41,7 @@ import { AccountDeletionBar } from "@/components/account-deletion-bar";
 import { WorkspaceDeletionBar } from "@/components/workspace-deletion-bar";
 import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
 import { myAccountDeletion } from "@ziffr/core/account-deletion";
+import { ClosingWorkspacesNotice } from "@/components/closing-workspaces-bar";
 import { organisationNamesOfWorkspaces } from "@ziffr/core/new-workspace-placement";
 import { orderForSwitcher } from "@ziffr/core/switcher-organisation-labels";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
@@ -244,6 +245,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
       {overLimit && <OverLimitBar words={overLimit} />}
       {workspaceGoing && <WorkspaceDeletionBar canCancel={actor.role === "owner"} day={new Date(workspaceGoing.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
+      <ClosingWorkspacesNotice personId={actor.personId} keyed={!!actor.key} demo={!!demo} workspaceId={workspaceId} />
       {deletion && <AccountDeletionBar now={deletion.path === "now"} day={new Date(deletion.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       {/* After signing in, once, on a phone (spec 0055): the demo is no sign-in, and an ended trial has nothing to come back
           to. It waits while the Setup line or the First Steps line asks for something. */}

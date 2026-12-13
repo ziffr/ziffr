@@ -8,6 +8,7 @@ import type { WaitingDeletion } from "@ziffr/core/installation-deletions";
 import { cancelWaitingDeletion } from "@/app/installation-actions";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ofWhat } from "./of-what";
 import { PanelBadge } from "../panel-list";
 
 const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(iso));
@@ -34,7 +35,7 @@ function Row({ row: r }: { row: WaitingDeletion }) {
   });
   return (
     <TableRow>
-      <TableCell>{r.kind === "person" ? "Account" : "Workspace"}</TableCell>
+      <TableCell>{ofWhat(r)}</TableCell>
       <TableCell className="max-w-56 truncate font-medium" title={r.label}>{r.label}</TableCell>
       <TableCell className="whitespace-nowrap">{day(r.runAt)}</TableCell>
       <TableCell>{r.askedBy}</TableCell>
