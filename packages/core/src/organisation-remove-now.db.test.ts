@@ -2,8 +2,9 @@
 // once through removeMember, both logs get a line, nothing is orphaned, the Admin gains nothing, and the limits hold.
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { workspace } from "./test/db-fixtures";
 import { adminSetup } from "./test/organisation-admin-fixtures";
-import { MAX_REMOVE_NOW_PER_HOUR, requestRemoval } from "./organisation-removal";
+import { MAX_REMOVE_NOW_PER_HOUR, MAX_REMOVE_NOW_PER_WORKSPACE_PER_HOUR, requestRemoval } from "./organisation-removal";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
@@ -46,6 +47,7 @@ describe("remove now", () => {
 
   it("removes an Owner when another Owner is there, and refuses the sole Owner", async () => {
     const s = await setup();
+    await db().from("organisation_admins").delete().eq("organisation_id", s.organisation).eq("person_id", s.owner);
     await requestRemoval(s.who, { personId: s.second, workspaces: "all", removeNow: true });
     expect(await s.roleOf(s.second)).toBeNull();
     await expect(requestRemoval(s.who, { personId: s.owner, workspaces: "all", removeNow: true })).rejects.toThrow(/only Owner/);
@@ -64,9 +66,44 @@ describe("remove now", () => {
 
   it("stops a runaway: more than the hourly limit is refused", async () => {
     const s = await setup();
-    const rows = Array.from({ length: MAX_REMOVE_NOW_PER_HOUR }, () => ({ organisation_id: s.organisation, kind: "Removed now", actor_id: s.admin }));
-    await db().from("organisation_log").insert(rows).throwOnError();
-    await expect(requestRemoval(s.who, { personId: s.anna, workspaces: "all", removeNow: true })).rejects.toThrow();
+    const rows = Array.from({ length: MAX_REMOVE_NOW_PER_HOUR }, () => ({ organisation_id: s.organisation, admin_id: s.admin, workspace_id: s.w.id }));
+    await db().from("organisation_removal_claims").insert(rows).throwOnError();
+    await expect(requestRemoval(s.who, { personId: s.anna, workspaces: "all", removeNow: true })).rejects.toThrow(/last hour/);
+    expect(await s.roleOf(s.anna)).toBe("member");
+  });
+
+  it("stops many Workspaces' worth of parallel calls from one Admin at the hourly limit", async () => {
+    const s = await setup();
+    const sets = await Promise.all(Array.from({ length: MAX_REMOVE_NOW_PER_HOUR + 6 }, async () => {
+      const w = await workspace("Many", { organisation: s.organisation });
+      const owners = [await w.person("owner"), await w.person("owner")];
+      const leaver = await w.person("member");
+      cleanups.push(w.cleanup);
+      return { w, owners, leaver };
+    }));
+    const results = await Promise.allSettled(sets.map((x) => requestRemoval(s.who, { personId: x.leaver, workspaces: [x.w.id], removeNow: true })));
+    const done = results.filter((r) => r.status === "fulfilled").length;
+    expect(done).toBeLessThanOrEqual(MAX_REMOVE_NOW_PER_HOUR);
+    const { count } = await db().from("organisation_removal_claims").select("id", { count: "exact", head: true }).eq("admin_id", s.admin);
+    expect(count).toBeLessThanOrEqual(MAX_REMOVE_NOW_PER_HOUR);
+  });
+
+  it("stops one Workspace at its own hourly limit, whichever Admin asks", async () => {
+    const s = await setup();
+    const second = await s.w.person("member", { email: `boss2-${Math.random().toString(36).slice(2)}@example.org` });
+    await db().from("organisation_admins").insert({ organisation_id: s.organisation, person_id: second }).throwOnError();
+    const rows = Array.from({ length: MAX_REMOVE_NOW_PER_WORKSPACE_PER_HOUR }, (_, i) => ({ organisation_id: s.organisation, admin_id: i % 2 ? s.admin : second, workspace_id: s.w.id }));
+    await db().from("organisation_removal_claims").insert(rows).throwOnError();
+    await expect(requestRemoval({ personId: second, organisationId: s.organisation }, { personId: s.anna, workspaces: "all", removeNow: true })).rejects.toThrow(/last hour/);
+    expect(await s.roleOf(s.anna)).toBe("member");
+  });
+
+  it("never hands over to the acting Admin, even when the Admin is an Owner there", async () => {
+    const s = await setup();
+    await db().from("memberships").update({ role: "owner" }).eq("workspace_id", s.w.id).eq("user_id", s.admin);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.second);
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", s.w.id).eq("user_id", s.owner);
+    await expect(requestRemoval(s.who, { personId: s.anna, workspaces: "all", removeNow: true })).rejects.toThrow(/only Owner/);
     expect(await s.roleOf(s.anna)).toBe("member");
   });
 });

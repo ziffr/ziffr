@@ -22,7 +22,7 @@ export default async function OrganisationRequestsInbox() {
   if (!(await organisationAdminScreensOn(organisation.id))) notFound();
   const requests = await openOrganisationRequests(actor);
   // For a request to remove someone: the numbers and who could take over, read for this Owner only.
-  const removals = new Map(await Promise.all(requests.filter((r) => r.kind === "removal" && r.subjectId).map(async (r) => [r.id, await removalInbox(actor, organisation.id, r.subjectId!)] as const)));
+  const removals = new Map(await Promise.all(requests.filter((r) => r.kind === "removal" && r.subjectId).map(async (r) => [r.id, await removalInbox(actor, r.subjectId!)] as const)));
   return (
     <ListPage title="Organisation Requests" sub={`The people who look after ${organisation.name} ask you here. Nothing happens until you say yes.`} keepOnPhone>
       {requests.length === 0 && <p className="text-sm text-muted-foreground">Nothing is waiting.</p>}

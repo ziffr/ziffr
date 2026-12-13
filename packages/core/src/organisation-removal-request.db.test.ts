@@ -5,6 +5,7 @@ import { db } from "./db";
 import { Forbidden, Refused } from "./actor";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 import { approveRemovalRequest, removalInbox, requestRemoval } from "./organisation-removal";
+import { organisationLog } from "./organisation-log-screen";
 import { declineOrganisationRequest, listOwnOrganisationRequests, openOrganisationRequests, withdrawOrganisationRequest } from "./organisation-requests";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -35,7 +36,7 @@ describe("requestRemoval (waiting)", () => {
     const inbox = await openOrganisationRequests(s.ownerActor);
     expect(inbox).toHaveLength(1);
     expect(inbox[0]).toMatchObject({ kind: "removal", subjectId: s.anna, emails: [] });
-    const detail = await removalInbox(s.ownerActor, s.organisation, s.anna);
+    const detail = await removalInbox(s.ownerActor, s.anna);
     expect(detail.counts).toMatchObject({ metrics: 1, openTasks: 1 });
     expect(detail.defaultSuccessorId).toBe(s.owner);
     expect(detail.successors.map((x) => x.id)).not.toContain(s.anna);
@@ -71,6 +72,7 @@ describe("requestRemoval (waiting)", () => {
   it("refuses a sole Owner, a second open request, yourself, and a Workspace the person is not in", async () => {
     const s = await setup();
     await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.second);
+    await db().from("organisation_admins").delete().eq("organisation_id", s.organisation).eq("person_id", s.owner);
     await expect(requestRemoval(s.who, { personId: s.owner, workspaces: [s.w.id], removeNow: false })).rejects.toThrow(/only Owner/);
     await requestRemoval(s.who, { personId: s.anna, workspaces: [s.w.id], removeNow: false });
     await expect(requestRemoval(s.who, { personId: s.anna, workspaces: [s.w.id], removeNow: false })).rejects.toBeInstanceOf(Refused);
@@ -112,5 +114,44 @@ describe("requestRemoval (waiting)", () => {
     await expect(approveRemovalRequest(s.ownerActor, id, s.second)).rejects.toThrow(/no longer an Organisation Admin/);
     expect(await s.roleOf(s.anna)).toBe("member");
     await declineOrganisationRequest(s.ownerActor, id);
+  });
+
+  it("never removes another Organisation Admin, by request or at once", async () => {
+    const s = await setup();
+    const other = await s.w.person("member");
+    await db().from("organisation_admins").insert({ organisation_id: s.organisation, person_id: other }).throwOnError();
+    await expect(requestRemoval(s.who, { personId: other, workspaces: "all", removeNow: false })).rejects.toThrow(/Organisation Admins are not removed this way/);
+    await expect(requestRemoval(s.who, { personId: other, workspaces: "all", removeNow: true })).rejects.toThrow(/Organisation Admins are not removed this way/);
+    expect(await s.roleOf(other)).toBe("member");
+  });
+
+  it("holds one waiting request per person and Workspace even when filed in parallel", async () => {
+    const s = await setup();
+    const results = await Promise.allSettled(Array.from({ length: 6 }, () => requestRemoval(s.who, { personId: s.anna, workspaces: [s.w.id], removeNow: false })));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const { count } = await db().from("organisation_request_workspaces").select("id", { count: "exact", head: true }).eq("workspace_id", s.w.id).eq("state", "waiting");
+    expect(count).toBe(1);
+  });
+
+  it("shows the numbers only to an Owner, only for a request waiting in this Workspace", async () => {
+    const s = await setup();
+    await expect(removalInbox(s.ownerActor, s.anna)).rejects.toBeInstanceOf(Refused);
+    await requestRemoval(s.who, { personId: s.anna, workspaces: [s.w.id], removeNow: false });
+    await expect(removalInbox(s.w.actor(await s.w.person("admin"), "admin"), s.anna)).rejects.toBeInstanceOf(Forbidden);
+    await expect(removalInbox(s.ownerActor, s.second)).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("shows the Admin no handed-over or open-task counts in the Organisation Log", async () => {
+    const s = await setup();
+    await requestRemoval(s.who, { personId: s.anna, workspaces: [s.w.id], removeNow: false });
+    await approveRemovalRequest(s.ownerActor, await waitingId(s.w.id), s.second);
+    const other = await s.w.person("member");
+    await requestRemoval(s.who, { personId: other, workspaces: [s.w.id], removeNow: true });
+    const { data: stored } = await db().from("organisation_log").select("details").eq("organisation_id", s.organisation);
+    expect(JSON.stringify(stored)).not.toMatch(/handedOver|openTasks|handed_over|open_tasks/);
+    const log = await organisationLog(s.who);
+    const lines = log.entries.filter((e) => /remov/i.test(e.text)).map((e) => e.text);
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    for (const t of lines) expect(t).not.toMatch(/handed over|open Task|thing/);
   });
 });
