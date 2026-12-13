@@ -12,6 +12,7 @@ import { inviteByEmail } from "./invitations";
 import { isAddress } from "./mail";
 import { organisationActor, organisationOfWorkspaceId } from "./organisations";
 import { assertOrganisationAdminScreens, organisationAdminScreensOn } from "./organisation-gate";
+import { autoApprover } from "./organisation-auto-approval";
 import { writeOrganisationLog } from "./organisation-log";
 import { DEMO_WORKSPACE_ID } from "./team";
 
@@ -52,6 +53,14 @@ async function approversOf(workspaceId: string): Promise<string[]> {
 async function tellApprovers(workspaceId: string, subject: string, text: string): Promise<void> {
   for (const id of await approversOf(workspaceId)) {
     try { await deliverNotice(workspaceId, { recipientId: id, senderId: null, subject, text, link: "/settings/organisation-requests" }); } catch { /* notices not set up or refused */ }
+  }
+}
+
+/** Tells the Owners only, best effort. */
+async function tellOwners(workspaceId: string, subject: string, text: string): Promise<void> {
+  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
+  for (const m of data ?? []) {
+    try { await deliverNotice(workspaceId, { recipientId: m.user_id as string, senderId: null, subject, text, link: "/settings/organisation-requests" }); } catch { /* notices not set up or refused */ }
   }
 }
 
@@ -99,6 +108,17 @@ export async function requestAddPeople(actor: { personId: string; organisationId
     return { state: done.invited > 0 ? "approved" : "waiting", invited: done.invited, failed: done.failed };
   }
   const who = await name(admin.personId);
+  // The Owners' own advance switch (spec 0114, Auto-approval): a Member or Guest is added at once, as the Owner who switched it on. The
+  // Admin hears only "approved" or "waiting", never why an address could not be invited.
+  const auto = await autoApprover(ws.id, admin.organisationId, role, admin.personId);
+  if (auto) {
+    const done = await approveRow(auto, row.id as number, true);
+    if (done.invited > 0) {
+      await tellOwners(ws.id, `${who} added people to ${ws.name} without asking`,
+        `${who} added ${done.invited === 1 ? "one person" : `${done.invited} people`} to ${ws.name} as ${ROLE_WORD[role]}, because you switched on adding people without asking: ${fresh.join(", ")}. You can switch it off in Organisation Requests.`);
+      return { state: "approved" };
+    }
+  }
   const { data: org } = await db().from("organisations").select("name").eq("id", admin.organisationId).maybeSingle();
   await tellApprovers(ws.id, `${who} asks to add people to ${ws.name}`,
     `${who}, who looks after ${org?.name ?? "your Organisation"} on Ziffr, asks to add ${fresh.length === 1 ? "one person" : `${fresh.length} people`} to ${ws.name} as ${ROLE_WORD[role]}. Nothing happens until you say yes. You see the addresses and can say yes or no.`);
@@ -107,7 +127,7 @@ export async function requestAddPeople(actor: { personId: string; organisationId
 
 /** Runs the invitations of one waiting row as the approver, after claiming it. When nobody could be invited the row waits again and
  * the reasons come back; the approver sees them, as they would on any invitation. */
-async function approveRow(approver: Actor, id: number): Promise<{ invited: number; failed: { email: string; reason: string }[] }> {
+async function approveRow(approver: Actor, id: number, viaSetting = false): Promise<{ invited: number; failed: { email: string; reason: string }[] }> {
   const { data: claimed } = await db().from("organisation_request_workspaces")
     .update({ state: "approved", decided_by: approver.personId, decided_at: new Date().toISOString() })
     .eq("id", id).eq("workspace_id", approver.workspaceId).eq("state", "waiting").select("id, request_id, organisation_requests!inner(organisation_id, kind, requested_by, role, emails)");
@@ -130,7 +150,7 @@ async function approveRow(approver: Actor, id: number): Promise<{ invited: numbe
     return { invited, failed };
   }
   await db().from("organisation_requests").update({ emails: [] }).eq("id", row.request_id);
-  await writeOrganisationLog({ organisationId: request.organisation_id, kind: "Add request approved", actorId: approver.personId, subjectPersonId: request.requested_by, workspaceId: approver.workspaceId, details: { invited, failed: failed.length, role: request.role } });
+  await writeOrganisationLog({ organisationId: request.organisation_id, kind: "Add request approved", actorId: approver.personId, subjectPersonId: request.requested_by, workspaceId: approver.workspaceId, details: { invited, failed: failed.length, role: request.role, ...(viaSetting ? { by_setting: true } : {}) } });
   return { invited, failed };
 }
 

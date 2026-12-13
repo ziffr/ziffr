@@ -19,6 +19,8 @@ export const AUDIT_KINDS = {
   "join_request.declined": "declined the request to join of",
   "domain_joining.on": "switched Domain Joining on",
   "domain_joining.off": "switched Domain Joining off",
+  "org_add.on": "switched on adding people without asking for the Organisation's Admins",
+  "org_add.off": "switched off adding people without asking for the Organisation's Admins",
   "contact.added": "added the Contact",
   "contact.removed": "removed the Contact",
   "share.granted": "shared",
@@ -258,7 +260,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 
 /** The groups of kinds the page filters by, each with its label. */
 export const AUDIT_CATEGORIES = {
-  member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
+  member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", org_add: "Organisation adding", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", dashboard: "Dashboards", content: "Content", metric: "Metrics", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
   peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;

@@ -597,6 +597,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `approveOrganisationRequest` (organisation-requests.ts): an Owner or Admin of a Workspace answers an Organisation Request at the screen; the invitations it makes are the ordinary ones (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
+- `addWithoutAskingState` (organisation-auto-approval.ts): the Owners' switch "add people without asking" as the Organisation Requests page shows it, for Owners only (spec 0114)
+- `setAddWithoutAsking` (organisation-auto-approval.ts): an Owner switches that setting for their Workspace at the screen; never by a program (spec 0114)
 - `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 
 ## app-only: what a page reads

@@ -7,7 +7,8 @@ import { openOrganisationRequests } from "@ziffr/core/organisation-requests";
 import { ListPage } from "@/components/page-templates";
 import { Card } from "@/components/ui/card";
 import { currentActor } from "@/lib/viewer";
-import { AnswerButtons } from "./buttons";
+import { addWithoutAskingState, ADD_WITHOUT_ASKING_WARNING } from "@ziffr/core/organisation-auto-approval";
+import { AnswerButtons, AddWithoutAskingSwitch } from "./buttons";
 
 /** Always read fresh: requests arrive and are answered. */
 export const dynamic = "force-dynamic";
@@ -20,8 +21,10 @@ export default async function OrganisationRequestsInbox() {
   const organisation = await organisationOfWorkspaceId(actor.workspaceId);
   if (!(await organisationAdminScreensOn(organisation.id))) notFound();
   const requests = await openOrganisationRequests(actor);
+  const asking = actor.role === "owner" ? await addWithoutAskingState(actor) : null;
   return (
     <ListPage title="Organisation Requests" sub={`The people who look after ${organisation.name} ask you here. Nothing happens until you say yes.`} keepOnPhone>
+      {asking?.available && <AddWithoutAskingSwitch on={asking.on} warning={ADD_WITHOUT_ASKING_WARNING} />}
       {requests.length === 0 && <p className="text-sm text-muted-foreground">Nothing is waiting.</p>}
       <ul className="flex flex-col gap-3">
         {requests.map((r) => (

@@ -405,6 +405,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "organisation/requests/actions:withdrawRequest",
     "settings/organisation-requests/actions:approveRequest",
     "settings/organisation-requests/actions:declineRequest",
+    "settings/organisation-requests/actions:setAddWithoutAskingSwitch",
     "offer-actions:makeOffer",
     "offer-actions:withdrawOffer",
     "offer-actions:setOfferBeyond",
