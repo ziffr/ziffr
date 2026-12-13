@@ -37,7 +37,11 @@ export const POST = feedRoute(async (feed, req) => {
     try {
       const results = await submitFeedObservations(feed, items, undefined, run && { done: run.done as FeedItemResult[], record: run.record, alive: run.alive });
       taken = results.slice(already).filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
-      return { status: 200, body: FeedBatchAnswer.parse({ results }) };
+      // A batch the Workspace's Raw Record allowance refused whole recorded nothing: it is not stored, so the same
+      // Idempotency-Key works once the allowance is raised. Anything recorded, or any other kind of result, keeps the key,
+      // so a mixed batch is never recorded twice.
+      const untouched = results.length > 0 && results.every((r) => r.status === "refused" && r.code === "raw_allowance");
+      return { status: 200, body: FeedBatchAnswer.parse({ results }), ...(untouched ? { keep: false } : {}) };
     } finally {
       // Every claimed item counts towards the day, whatever became of it: a locked item still writes a proposed
       // Correction, and a batch that fails part way may have written some. Refunds would let a Feed write more.

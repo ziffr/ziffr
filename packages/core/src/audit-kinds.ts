@@ -149,6 +149,7 @@ export const AUDIT_KINDS = {
   "workspace.personal_webhooks_allowed": "allowed people to add their own Webhooks",
   "workspace.personal_webhooks_refused": "stopped people from having their own Webhooks, pausing the existing ones",
   "workspace.limit_changed": "changed the Workspace Limit",
+  "workspace.raw_allowance_changed": "changed the allowance on Raw Records",
   "workspace.closed_cancelled": "closed the Workspace because its plan was cancelled",
   "workspace.reopened": "opened the Workspace again after its plan was cancelled",
   "workspace.trial_extended": "gave the trial more days in",

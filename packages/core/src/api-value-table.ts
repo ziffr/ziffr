@@ -69,7 +69,7 @@ export async function submitValueTable(actor: Actor | KeyActor, table: ValueTabl
   // Cells an earlier call of the same Idempotency-Key took (in this same order) keep their stored results.
   const results: TableCellResult[] = resumedResults(progress, cells.length);
   const already = results.length;
-  let untouched = results.every((r) => r.status === "which_period");
+  let untouched = results.every((r) => r.status === "which_period" || (r.status === "refused" && r.code === "raw_allowance"));
   const add = async (r: TableCellResult) => { results.push(r); await progress?.record(r); };
   // A Metric that answers not_found or forbidden for one cell answers the same for all its cells, without another lookup:
   // a hidden Metric and a missing one then cost the same one lookup per column, whatever the table holds (no timing oracle).

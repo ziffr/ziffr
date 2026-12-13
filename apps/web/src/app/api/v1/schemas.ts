@@ -310,7 +310,7 @@ const ObservationItemResult = z.object({
   detail: z.string().describe("What happened, in words."),
   period: z.string().optional().describe("When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names."),
   value: z.number().optional().describe("When taken: as `value` in the answer to a single value."),
-  code: z.enum(["locked", "period_condensed", "forbidden", "unprocessable", "not_found", "failed"]).optional().describe("Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again."),
+  code: z.enum(["locked", "period_condensed", "raw_allowance", "forbidden", "unprocessable", "not_found", "failed"]).optional().describe("Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again."),
   unusual: z.object({ reasons: z.array(z.string()), expected: z.string() }).optional().describe("As in the answer to a single value."),
   missing_period: z.string().optional().describe("As in the answer to a single value."),
   note: z.object({ saved: z.boolean(), cut: z.boolean().optional(), reason: z.string().optional() }).optional().describe("Only for an item with a note: whether it was saved, and why not. A key that may not read metrics is told a reason only about its own words."),
