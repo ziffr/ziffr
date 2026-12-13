@@ -8,15 +8,20 @@ alter table raw_records add column feed_id text, add column set_fingerprint text
 create index raw_records_feed_set on raw_records (metric_id, period_start, feed_id) where feed_id is not null and state = 'live';
 
 -- The fingerprint of the last set a Feed sent for a period (core compares a resend with it; never sent anywhere). Core only: no policy.
+-- There is no workspace_id on purpose: the table holds no values (a keyed fingerprint only), is written only by record_feed_set and deleted with its
+-- Feed or Metric, so the lists that go by workspace_id (the demo guard and its registry, Showcase tables) skip it. edit_noticed marks that the
+-- Owners were told once that a person changed the period and the Feed's changed set was therefore not used.
 create table feed_set_marks (
   feed_id text not null references feeds(person_id) on delete cascade,
   metric_id int not null references metrics(id) on delete cascade,
   period_start date not null,
   fingerprint text not null,
   updated_at timestamptz not null default now(),
+  edit_noticed boolean not null default false,
   primary key (feed_id, metric_id, period_start)
 );
 alter table feed_set_marks enable row level security;
+revoke all on table feed_set_marks from public, anon, authenticated;
 
 -- Records a Feed's State set with the period's new figure, in one transaction: the Recording as record_value_checked makes it,
 -- the Feed's earlier set superseded, the new set's parts live. p_set: { feed_id, fingerprint, expect_live, expect_max, id (first part id),
@@ -53,7 +58,7 @@ begin
     delete from feed_set_marks where feed_id = p_set->>'feed_id' and metric_id = p_metric and period_start = p_period;
   else
     insert into feed_set_marks (feed_id, metric_id, period_start, fingerprint) values (p_set->>'feed_id', p_metric, p_period, p_set->>'fingerprint')
-      on conflict (feed_id, metric_id, period_start) do update set fingerprint = excluded.fingerprint, updated_at = now();
+      on conflict (feed_id, metric_id, period_start) do update set fingerprint = excluded.fingerprint, updated_at = now(), edit_noticed = false;
   end if;
   update value_recordings set raw_write_id = v_write where id = (select max(x.id) from value_recordings x where x.metric_id = p_metric and x.period_start = p_period) and id > v_rec;
   return v_id;

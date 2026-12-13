@@ -18,7 +18,7 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, feedSetRecording, forgetLastSet, lastSetFingerprint, liveSetFingerprint, setFingerprints, type FeedUpdateMode } from "./feed-state";
+import { FEED_STATE_MAX, feedSetRecording, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersPeriodEdited, type FeedUpdateMode } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { figureOfWithSummary } from "./period-aggregation";
@@ -413,14 +413,19 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   // last one even when its rows are gone (a Correction or a person's value took them away, or the Lock cleaned up): sent again it would count twice, so it
   // stays answered until the Feed's data really changes (spec 0110, "A resend after a Correction").
   const last = await lastSetFingerprint(metric.id, period, feed.feedId);
-  if (g.empty) {
-    if (await liveSetFingerprint(feed.workspaceId, metric.id, period, feed.feedId) === null) {
-      if (last !== null) await forgetLastSet(metric.id, period, feed.feedId);
-      return { metric: g.slug, period, status: "unchanged", detail: "The period had no set from this Feed." };
-    }
-  } else if (last !== null && fingerprints.includes(last)) return { metric: g.slug, period, status: "unchanged", detail: "The set is the one this Feed sent before." };
+  const live = await liveSetFingerprint(feed.workspaceId, metric.id, period, feed.feedId);
+  // An empty answer with no live set to remove does not forget the mark: where a person's value stands in the set's place, the Feed's resend of its
+  // old set after an empty answer would otherwise count beside that value (spec 0110, "A person's value stands").
+  if (g.empty) { if (live === null) return { metric: g.slug, period, status: "unchanged", detail: "The period had no set from this Feed." }; }
+  else if (last !== null && fingerprints.includes(last)) return { metric: g.slug, period, status: "unchanged", detail: "The set is the one this Feed sent before." };
   // A locked period has no raw records left to put a set among, so a set has no figure to propose: it is answered locked and nothing is proposed, sent or written (a Feed's value for a locked period is a proposal only in Events mode; spec 0110 note).
   if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
+  // The Feed's set was sent before but none of its rows is live: a person's value or a Correction stands in its place, so a changed set would be
+  // counted beside it. It is refused, nothing is written or proposed, and the Owners are told once.
+  if (!g.empty && last !== null && live === null) {
+    await tellOwnersPeriodEdited(feed.workspaceId, metric.name, metric.id, period, feed.feedId);
+    return refuse("period_edited_by_person", PERIOD_EDITED_WORDS);
+  }
   if (g.empty) {
     // Taking the only set away would leave the period with no figure: refused, the set stays (spec 0110 note).
     const live = () => db().from("raw_records").select("id", { count: "exact", head: true }).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live");

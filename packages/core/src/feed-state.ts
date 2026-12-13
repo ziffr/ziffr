@@ -5,6 +5,7 @@
 // themselves (they are sealed, and a fingerprint of them is a keyed one: no plain hash of values is ever stored).
 import { createHmac } from "node:crypto";
 import { db } from "./db";
+import { deliverNotice } from "./deliveries";
 import { openRow, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { secretsKey } from "./secrets";
@@ -48,9 +49,21 @@ export async function lastSetFingerprint(metricId: number, period: string, feedI
   return (data?.fingerprint as string | undefined) ?? null;
 }
 
-/** Forgets the last set of a Feed for a period (the Feed said the period is empty and there is no live set to remove). */
-export async function forgetLastSet(metricId: number, period: string, feedId: string): Promise<void> {
-  await db().from("feed_set_marks").delete().eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period);
+/** What a Feed is told when a person changed the period and its changed set was not used. Holds no number and no value. */
+export const PERIOD_EDITED_WORDS = "A person changed this period's figure; the Feed's new set was not used and nothing was written. The same set sent again is answered unchanged.";
+
+/** Tells the Workspace's Owners once for each (Feed, period) that a person's value stands and the Feed's changed set was not used: the claim is one atomic update, so a Feed that retries sends one notice, never a second. Never fails the call that caused it. */
+export async function tellOwnersPeriodEdited(workspaceId: string, metricName: string, metricId: number, period: string, feedId: string): Promise<void> {
+  try {
+    const { data: claimed } = await db().from("feed_set_marks").update({ edit_noticed: true }).eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period).eq("edit_noticed", false).select("feed_id");
+    if (!claimed?.length) return;
+    const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
+    const subject = `A Feed's new values were not used: ${metricName}`;
+    const text = `A person changed the figure of ${metricName} for the period starting ${period}, and a Feed then sent a different set of values for it. The person's figure stays and the Feed's new set was not used, so nothing was counted twice. If the Feed's set should count, undo the person's change; the next period starts fresh.`;
+    for (const o of owners ?? []) await deliverNotice(workspaceId, { recipientId: o.user_id as string, senderId: null, subject, text, link: null });
+  } catch (e) {
+    console.error("The Feed notice could not be sent:", e instanceof Error ? e.message : e);
+  }
 }
 
 /** A set to write: its summary and fingerprint, or null to remove the Feed's set (the Feed said the period is empty). */

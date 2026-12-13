@@ -203,7 +203,10 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
     expect(pre.ok).toBe(false);
   });
 
-  it("Correction, then the same resend: the figure stays the corrected one; a changed set is added to it", async () => {
+  /** The notices the Feed's refused sets sent to the Workspace's people. */
+  const notices = async (workspaceId: string) => ((await db().from("deliveries").select("id").eq("workspace_id", workspaceId).eq("kind", "notice")).data ?? []).length;
+
+  it("Correction, then the same resend: the figure stays the corrected one; a changed set is refused, once told", async () => {
     const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
     await submitFeedObservations(feed, set(m.slug, [5]), quiet());
     const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
@@ -212,8 +215,34 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
     expect(await figure(w, m.id)).toBe(9);
     expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
     expect(await figure(w, m.id)).toBe(9);
+    for (let i = 0; i < 2; i++) {
+      const r = (await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0];
+      expect(r.status).toBe("refused");
+      expect((r as { code?: string }).code).toBe("period_edited_by_person");
+      expect(r.detail).not.toMatch(/\d/);
+    }
+    expect(await figure(w, m.id)).toBe(9);
+    const owners = (await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("role", "owner")).data!.length;
+    expect(owners).toBeGreaterThan(0);
+    expect(await notices(w.id)).toBe(owners);
+  });
+
+  it("an empty send does not forget the person's value: resending the old set stays unchanged", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
+    const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+    const place = { workspaceId: w.id, metricId: m.id, period };
+    await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+    expect((await submitFeedObservations(feed, empty(m.slug), quiet()))[0].status).toBe("unchanged");
+    expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet()))[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(9);
+  });
+
+  it("a normal open period with no person's edit: a changed set replaces as before", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
+    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
     expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("recorded");
-    expect(await figure(w, m.id)).toBe(15);
+    expect(await figure(w, m.id)).toBe(6);
   });
 
   it("a person's value on the mismatch path supersedes the rows; the same resend is still unchanged", async () => {
@@ -227,6 +256,9 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
     expect((await person(4)).ok).toBe(true);
     const figureNow = await figure(w, m.id);
     expect((await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet()))[0].status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(figureNow);
+    const changed = (await submitFeedObservations(feed, set(m.slug, [7]), quiet()))[0];
+    expect((changed as { code?: string }).code).toBe("period_edited_by_person");
     expect(await figure(w, m.id)).toBe(figureNow);
   });
 
