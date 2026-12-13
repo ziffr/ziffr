@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { setCloudFeatureOrganisation } from "./feature-access";
 import { Forbidden } from "./actor";
+import { createAccessKey, actorForKey } from "./access-keys";
+import { personalWebhookMayRun } from "./personal-webhook-state";
+import { addOrganisationAdmin } from "./organisations";
+import { appointOrganisationAdmin } from "./organisation-people";
 import { askAdminsToLookAgain, blockPerson, unblockPerson } from "./organisation-block";
 import { listOrganisationPeople } from "./organisation-people";
 import { personBlockedIn } from "./user-block";
@@ -109,5 +113,57 @@ describe("blockPerson and unblockPerson", () => {
     const { data } = await db().rpc("lift_organisation_block", { p_org: s.organisation, p_person: ben, p_people_limit: null, p_guest_limit: null });
     expect(data).toBe(true);
     expect(await personBlockedIn(ben, s.w.id)).toBe(false);
+  });
+
+  it("two Admins blocking the last two Owners of a Workspace at once: one is refused", async () => {
+    const s = await setup();
+    const o1 = await s.w.person("owner");
+    const o2 = await s.w.person("owner");
+    const me = { personId: s.owner, organisationId: s.organisation };
+    // The setup Owner is an Organisation Admin and cannot be blocked, so they stay the one Owner who is not blocked: take that role away.
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
+    const second = await s.w.person("member");
+    await db().from("organisation_admins").insert({ organisation_id: s.organisation, person_id: second }).throwOnError();
+    const other = { personId: second, organisationId: s.organisation };
+    const results = await Promise.allSettled([blockPerson(me, o1), blockPerson(other, o2)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+    const blocked = [await personBlockedIn(o1, s.w.id), await personBlockedIn(o2, s.w.id)];
+    expect(blocked.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("a block racing an appointment never leaves a blocked Organisation Admin", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    const me = { personId: s.owner, organisationId: s.organisation };
+    await Promise.allSettled([blockPerson(me, ben), appointOrganisationAdmin(me, ben)]);
+    const { data: isAdmin } = await db().from("organisation_admins").select("person_id").eq("organisation_id", s.organisation).eq("person_id", ben);
+    const blocked = await personBlockedIn(ben, s.w.id);
+    expect(Boolean(isAdmin?.length) && blocked).toBe(false);
+  });
+
+  it("refuses to appoint a blocked person and to lift a block on oneself", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    const me = { personId: s.owner, organisationId: s.organisation };
+    await blockPerson(me, ben);
+    await expect(addOrganisationAdmin({ ...me } as never, ben)).rejects.toThrow(/blocked/);
+    await expect(unblockPerson(me, s.owner)).rejects.toThrow(/yourself/);
+  });
+
+  it("stops Access Keys and Personal Webhooks while blocked and brings them back on unblock", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    await db().from("workspaces").update({ personal_webhooks_allowed: true }).eq("id", s.w.id).throwOnError();
+    const key = await createAccessKey({ personId: ben, workspaceId: s.w.id, role: "member" }, { name: "t", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) });
+    const me = { personId: s.owner, organisationId: s.organisation };
+    expect(await actorForKey(key.secret)).not.toBeNull();
+    expect(await personalWebhookMayRun(s.w.id, ben)).toBe(true);
+    await blockPerson(me, ben);
+    expect(await actorForKey(key.secret)).toBeNull();
+    expect(await personalWebhookMayRun(s.w.id, ben)).toBe(false);
+    await unblockPerson(me, ben);
+    expect(await actorForKey(key.secret)).not.toBeNull();
+    expect(await personalWebhookMayRun(s.w.id, ben)).toBe(true);
   });
 });

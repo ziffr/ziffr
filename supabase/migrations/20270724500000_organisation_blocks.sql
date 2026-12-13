@@ -91,3 +91,45 @@ begin
 end $$;
 revoke execute on function lift_organisation_block(uuid, text, int, int) from public, anon, authenticated;
 grant execute on function lift_organisation_block(uuid, text, int, int) to service_role;
+
+-- Blocks a person in one step, under the same per-Organisation lock as the lift and the appointment of an Admin below, so two
+-- Admins blocking two Owners of one Workspace at once cannot leave it with no Owner who is not blocked, and a block cannot slip
+-- past an appointment. It re-counts under the lock: the Workspaces are those of the Organisation except the demo (the set
+-- person_blocked_in enforces the block on). Answers 'blocked', 'already', 'admin' (the person is an Organisation Admin),
+-- 'none' (the person holds no role there) or 'last:<Workspace name>' (that Workspace would have no Owner who is not blocked).
+create function block_organisation_person(p_org uuid, p_person text, p_by text, p_note text) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  ws record; others int;
+begin
+  perform pg_advisory_xact_lock(hashtext('organisation_block:' || p_org::text));
+  if exists (select 1 from organisation_admins a where a.organisation_id = p_org and a.person_id = p_person) then return 'admin'; end if;
+  if exists (select 1 from organisation_blocks b where b.organisation_id = p_org and b.person_id = p_person) then return 'already'; end if;
+  if not exists (select 1 from memberships m join workspaces w on w.id = m.workspace_id
+                 where w.organisation_id = p_org and w.id <> 'd3e00000-0000-4000-8000-000000000001' and m.user_id = p_person) then return 'none'; end if;
+  for ws in
+    select w.id, w.name from memberships m join workspaces w on w.id = m.workspace_id
+    where w.organisation_id = p_org and w.id <> 'd3e00000-0000-4000-8000-000000000001' and m.user_id = p_person and m.role = 'owner'
+  loop
+    select count(*) into others from memberships o
+    where o.workspace_id = ws.id and o.role = 'owner' and o.user_id <> p_person and not person_blocked_in(o.user_id, ws.id);
+    if others = 0 then return 'last:' || ws.name; end if;
+  end loop;
+  insert into organisation_blocks (organisation_id, person_id, blocked_by, note) values (p_org, p_person, p_by, p_note);
+  return 'blocked';
+end $$;
+revoke execute on function block_organisation_person(uuid, text, text, text) from public, anon, authenticated;
+grant execute on function block_organisation_person(uuid, text, text, text) to service_role;
+
+-- Makes a person an Organisation Admin under the same lock, and refuses one who is blocked. True when they are an Admin after
+-- the call, false when refused because of the block.
+create function add_organisation_admin_unblocked(p_org uuid, p_person text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('organisation_block:' || p_org::text));
+  if exists (select 1 from organisation_blocks b where b.organisation_id = p_org and b.person_id = p_person) then return false; end if;
+  insert into organisation_admins (organisation_id, person_id) values (p_org, p_person) on conflict do nothing;
+  return true;
+end $$;
+revoke execute on function add_organisation_admin_unblocked(uuid, text) from public, anon, authenticated;
+grant execute on function add_organisation_admin_unblocked(uuid, text) to service_role;

@@ -18,6 +18,7 @@ import { getShares, visibleDashboards } from "./access";
 import { recordAudit } from "./audit-log";
 import { workflowPeriod } from "./checklist-rules";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { deliverChecklist, deliverNotice } from "./deliveries";
 import { yearStartOf } from "./fiscal-year";
 import { effectiveLimit } from "./limits";
@@ -111,6 +112,8 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
 
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", wf.owner_id).maybeSingle();
   if (!member) return false;
+  // While an Organisation Block holds the owner, the Workflow does not act as them: nothing is sent or claimed, and it goes at its next run once they are back.
+  if (await personBlockedIn(wf.owner_id, ws)) return false;
   // The owner vouches for what the Snapshot shows, as whoever takes one does: they must still edit the dashboard and see every Metric on it.
   const owner: Actor = { personId: wf.owner_id, workspaceId: ws, role: member.role as Actor["role"] };
   if (!(await mayTakeSnapshot(owner, step.dashboardId))) {

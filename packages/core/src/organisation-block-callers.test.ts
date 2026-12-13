@@ -22,7 +22,8 @@ const IN_WORKSPACE = core([
   "user-block", "organisation-block", "invitations", "action-links", "combined-form", "submissions", "email-resume", "workflows",
   "approval-digest", "teams-replies", "held-replies", "note-question", "slack-inbound", "teams-connection", "page-data",
   "reply-routing", "access-keys", "calendar-links", "spreadsheet-links", "mail-capture", "telegram-inbound",
-  "personal-webhook-state", "capture-chat", "approval-takers", "teams-people",
+  "personal-webhook-state", "capture-chat", "approval-takers", "teams-people", "personal-data", "chat-current-workspace", "assistant-connections",
+  "send-snapshot", "lock-summary", "auto-snapshots", "heads-up-delivery",
 ]);
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
@@ -36,11 +37,32 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/showcase-keys.ts": "Showcase keys belong to the Showcase, not to an Organisation",
 };
 
+/** Modules that build an Actor for a person in a Workspace without asking the block, each with why that is right. A module that
+ * builds one is either in IN_WORKSPACE (it asks `personBlockedIn`) or here. */
+const ACTS_WITHOUT_ASKING: Record<string, string> = {
+  "packages/core/src/demo-snapshots.ts": "the demo's own people; the demo is never in an Organisation",
+  "packages/core/src/first-steps.ts": "makes a brand-new Workspace for the signed-in person; the paused page keeps a blocked person out of the app (open point: creating one inside the paused Organisation)",
+  "packages/core/src/practice-copy.ts": "fills a Workspace the person has just made themself",
+  "packages/core/src/showcase-runner.ts": "fills a Showcase Workspace the runner has just made, which has no Organisation block",
+  "packages/core/src/workspace-import.ts": "writes into a Workspace the person has just made themself",
+  "packages/core/src/person-move.ts": "the signed-in person moves their own delivery settings between their own places; it reads and sets nothing of the Workspace's content",
+  "packages/core/src/slack-command.ts": "no Workspace is acted in (workspaceId empty); the Workspace list comes from chatWorkspacesOf, which asks the block",
+  "packages/core/src/internal/approval-note.ts": "words the note of a message that is already being sent; the Outbox hold on a blocked recipient comes before it",
+  "packages/core/src/usage-digest.ts": "builds a notice for the owner, sent through deliverNotice, which holds a blocked recipient's message in the Outbox",
+};
+
 describe("Organisation Block callers", () => {
   it("every file asking personBlockedIn is listed", () => {
     expect(hits(/\bpersonBlockedIn\(/)).toEqual(IN_WORKSPACE);
   });
   it("every file asking the account-wide personBlocked is listed with why", () => {
     expect(hits(/\bpersonBlocked\(/)).toEqual(Object.keys(ACCOUNT_ONLY).sort());
+  });
+  it("every core file that builds an Actor for a person in a Workspace asks personBlockedIn or is justified", () => {
+    const building = files.filter(([f, s]) => f.startsWith("packages/core/src/") && /: Actor = \{/.test(s)).map(([f]) => f).sort();
+    const unlisted = building.filter((f) => !IN_WORKSPACE.includes(f) && !(f in ACTS_WITHOUT_ASKING));
+    expect(unlisted).toEqual([]);
+    // A justification is dropped once the file asks the block itself, and every one names a file that still builds an Actor.
+    expect(Object.keys(ACTS_WITHOUT_ASKING).filter((f) => !building.includes(f) || IN_WORKSPACE.includes(f))).toEqual([]);
   });
 });

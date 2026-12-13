@@ -7,7 +7,7 @@ import { createAccessKey } from "./access-keys";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { DATA_DOWNLOADS_PER_HOUR, DataDownloadLimit, DataSignInTooOld, downloadMyData } from "./personal-data";
-import { workspace } from "./test/db-fixtures";
+import { organisationIdOf, workspace } from "./test/db-fixtures";
 
 const made: (() => Promise<unknown>)[] = [];
 beforeAll(() => { process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 61).toString("base64"); });
@@ -89,6 +89,26 @@ describe("downloadMyData", () => {
     // It is recorded, without anything of the file.
     const { data: events } = await db().from("installation_audit_events").select("kind, subject").eq("actor_id", me);
     expect(events).toEqual([{ kind: "person.data_downloaded", subject: me }]);
+  });
+
+  it("an Organisation Block ends their sight: own records stay, no current names, also none shared after the block", async () => {
+    const w = await workspace("Paused Space Lagoon");
+    made.push(w.cleanup);
+    const boss = await w.person("owner");
+    const me = await w.person("member");
+    await account(me);
+    const mine = await w.metric(me, { name: "My own Metric Quokka" });
+    await w.value(mine.id, "2026-01-01", 41, me);
+    const org = await organisationIdOf(w.id);
+    await db().from("organisation_blocks").insert({ organisation_id: org, person_id: me, blocked_by: boss }).throwOnError();
+    const later = await w.metric(boss, { name: "Shared later Zebra" });
+    await w.share(later.id, me);
+    const blocked = (await get(me)).json;
+    for (const never of ["Quokka", "Zebra", "Paused Space Lagoon"]) expect(blocked).not.toContain(never);
+    expect(blocked).toContain("You submitted a value.");
+    await db().from("organisation_blocks").delete().eq("organisation_id", org).eq("person_id", me).throwOnError();
+    const back = (await get(me)).json;
+    for (const again of ["Quokka", "Paused Space Lagoon"]) expect(back).toContain(again);
   });
 
   it("works without a Workspace, a few times an hour", async () => {

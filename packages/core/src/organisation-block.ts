@@ -35,15 +35,6 @@ async function placesOf(organisationId: string, personId: string): Promise<Place
   return (ms ?? []).map((m) => ({ workspaceId: m.workspace_id as string, workspaceName: names.get(m.workspace_id as string) ?? "", role: m.role as string }));
 }
 
-/** The Owners of a Workspace other than `except`, who are not blocked (the account-wide block counts too). */
-async function unblockedOwners(workspaceId: string, except: string): Promise<string[]> {
-  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", except);
-  if (error) throw new Error("The Owners could not be read.");
-  const out: string[] = [];
-  for (const o of data ?? []) if (!(await personBlockedIn(o.user_id as string, workspaceId))) out.push(o.user_id as string);
-  return out;
-}
-
 function cleanNote(note: unknown): string | null {
   if (note === undefined || note === null) return null;
   if (typeof note !== "string") throw new Refused("The note must be text.");
@@ -52,12 +43,16 @@ function cleanNote(note: unknown): string | null {
   return t || null;
 }
 
-/** The Owners of the places, each with the places of theirs the person is in (never the person themself). */
+/** The Owners and Admins of the places, each with the places of theirs they own or administer (never the person themself, and
+ * nobody who is blocked there). Each sees only their own Workspaces. */
 async function ownersToTell(places: Place[], excludePerson: string): Promise<Map<string, Place[]>> {
   const byOwner = new Map<string, Place[]>();
   for (const p of places) {
-    const { data } = await db().from("memberships").select("user_id").eq("workspace_id", p.workspaceId).eq("role", "owner").neq("user_id", excludePerson);
-    for (const o of data ?? []) byOwner.set(o.user_id as string, [...(byOwner.get(o.user_id as string) ?? []), p]);
+    const { data } = await db().from("memberships").select("user_id").eq("workspace_id", p.workspaceId).in("role", ["owner", "admin"]).neq("user_id", excludePerson);
+    for (const o of data ?? []) {
+      if (await personBlockedIn(o.user_id as string, p.workspaceId)) continue;
+      byOwner.set(o.user_id as string, [...(byOwner.get(o.user_id as string) ?? []), p]);
+    }
   }
   return byOwner;
 }
@@ -80,15 +75,15 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   if (admins.some((a) => a.personId === personId)) throw new Refused("An Organisation Admin cannot be blocked. Take the role away first.");
   const places = await placesOf(admin.organisationId, personId);
   if (!places.length) throw new Refused("This person does not work in the Organisation.");
-  if (await organisationBlockedPerson(admin.organisationId, personId)) return; // already blocked: nothing changed, nothing to write or tell
-  for (const p of places.filter((x) => x.role === "owner")) {
-    if (!(await unblockedOwners(p.workspaceId, personId)).length) throw new Refused(`${p.workspaceName} would be left without an Owner who is not blocked. Make another Owner there first.`);
-  }
-  const { error } = await db().from("organisation_blocks").insert({ organisation_id: admin.organisationId, person_id: personId, blocked_by: admin.personId, note: reason });
-  if (error) {
-    if ((error as { code?: string }).code === "23505") return; // blocked at the same moment by another Admin
-    throw new Error("The block could not be saved.");
-  }
+  // One database step under the Organisation's lock: it re-checks "not an Organisation Admin", "already blocked" and the last
+  // Owner of each Workspace, then inserts, so two Admins blocking at once or a block racing an appointment cannot both pass.
+  const { data: result, error } = await db().rpc("block_organisation_person", { p_org: admin.organisationId, p_person: personId, p_by: admin.personId, p_note: reason });
+  if (error || typeof result !== "string") throw new Error("The block could not be saved.");
+  if (result === "already") return; // blocked at the same moment by another Admin: nothing changed, nothing to write or tell
+  if (result === "admin") throw new Refused("An Organisation Admin cannot be blocked. Take the role away first.");
+  if (result === "none") throw new Refused("This person does not work in the Organisation.");
+  if (result.startsWith("last:")) throw new Refused(`${result.slice(5)} would be left without an Owner who is not blocked. Make another Owner there first.`);
+  if (result !== "blocked") throw new Error("The block could not be saved.");
   const [by, they, org] = await Promise.all([personFacts(admin.personId), personFacts(personId), organisationName(admin.organisationId)]);
   for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_blocked", object: { type: "person", id: personId, name: they.name } });
   await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person blocked", actorId: admin.personId, subjectPersonId: personId, details: { workspaces: places.length, note: reason !== null } });
@@ -112,6 +107,8 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   const admin = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
   if (typeof personId !== "string" || !personId || personId.length > 64) throw new Refused("Pick a person.");
+  // An Admin cannot be blocked, but the rule is kept here too: nobody lifts a block on themself.
+  if (personId === admin.personId) throw new Refused("You cannot lift a block on yourself. Another Organisation Admin does that.");
   const { data: row, error } = await db().from("organisation_blocks").select("*").eq("organisation_id", admin.organisationId).eq("person_id", personId).maybeSingle();
   if (error) throw new Error("The block could not be read.");
   if (!row) return; // not blocked: nothing to do
