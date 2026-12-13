@@ -45,7 +45,7 @@ const ACCOUNT_ONLY: Record<string, string> = {
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/actor.ts": "creatorOf turns an Access Key's creator into their Actor; access-keys asks the block when the key is used",
   "packages/core/src/demo-role-packs.ts": "the demo's own people; the demo is never in an Organisation",
-  "packages/core/src/offered-beyond.ts": "nobody is acting: it reads an Offer for a View Link, Snapshot link or Deck share as its maker; whether the link lives is decided by the link",
+  "packages/core/src/offered-beyond.ts": "nobody is acting: it reads an Offer for a View Link, Snapshot link or Deck share as its maker; whether the link lives is decided by the link; kept by spec 0114 line 110 (a blocked maker's View Links stay by design; Owners can revoke)",
   "packages/core/src/organisation-import.ts": "makes Offers between Workspaces the import has just made for the importer",
   "packages/core/src/organisation-removal.ts": "a stand-in Owner for the Organisation Admin's removal call, whose own right is checked first",
   "packages/core/src/demo-snapshots.ts": "the demo's own people; the demo is never in an Organisation",

@@ -92,6 +92,8 @@ export async function organisationLog(actor: { personId: string; organisationId:
         const { data, error } = await q.order("id", { ascending: false }).limit(MAX_MATCHES);
         if (error) throw new Error("The Organisation Log could not be read.");
         for (const r of data ?? []) found.add(Number(r.id));
+        // The cap applies to each query: at it, the lines are no longer the newest overall, so say "type more" rather than show a partial list as whole.
+        if ((data ?? []).length >= MAX_MATCHES) tooBroad = true;
       }
     }
     const sorted = [...found].sort((a, b) => b - a);
