@@ -20,6 +20,7 @@ vi.mock("@/app/access-actions", () => ({
   decideAccess: async () => ({}),
   requestAccess: async () => "",
   accessWays: () => (waysMock.impl ?? waysDefault)(),
+  pendingShares: async () => [{ id: 7, email: "new@guest.test", role: "viewer", invitedAs: "guest", expiresAt: "2999-01-01T00:00:00Z" }],
 }));
 vi.mock("@/app/view-link-actions", () => ({
   listViewLinks: async () => [{ id: 1, label: "Advisory board", revoked: false, expires_at: "2999-01-01", frozen: false, showNames: false, snapshotLabel: null }],
@@ -34,7 +35,7 @@ vi.mock("@/app/view-link-actions", () => ({
   deletedInLink: async () => [],
 }));
 vi.mock("@/app/canvas-actions", () => ({ setShare: async () => ({}), setGroupShare: async () => ({}) }));
-vi.mock("@/app/team-actions", () => ({ inviteMember: async () => ({}), inviteGateNow: async () => ({ state: "ended" }) }));
+vi.mock("@/app/team-actions", () => ({ inviteMember: async () => ({}), inviteAndShare: async () => ({ link: "x", emailed: true }), withdrawPendingShare: async () => ({}), inviteGateNow: async () => ({ state: "ended" }) }));
 vi.mock("@/app/series-actions", () => ({ askMeNow: async () => ({}), recordValue: async () => ({}) }));
 vi.mock("@/app/value-note-actions", () => ({ saveFormNote: async () => ({ saved: true, detail: "Your note was saved." }) }));
 vi.mock("@/app/deck-actions", () => ({ deckShareLeftOut: async () => ({ who: { p2: [{ from: "Sales, Q3 2026", count: 3 }] }, unnamed: 1 }) }));
@@ -104,24 +105,29 @@ describe("Share in the side panel", () => {
     expect(new URL(window.location.href).searchParams.has("panel")).toBe(false);
   });
 
-  it("has sections that say where access comes from, and no invitation in the panel", async () => {
+  it("has sections that say where access comes from, and Invite and share for a person who may invite", async () => {
     await act(async () => { root.render(<SlideOverProvider><ShareSheet objectType="deck" objectId={2} name="Review" ownerId="p1" people={people} shares={[]} canInvite /></SlideOverProvider>); });
     await act(async () => button("Share").click()); await tick();
     const text = panel()!.textContent!;
     const order = ["Who has access", "Share with a person", "Good to know"].map((h) => text.indexOf(h));
     expect(order.every((i) => i >= 0) && [...order].sort((x, y) => x - y).join() === order.join()).toBe(true);
     expect(text).toContain("shared directly · through Everyone in the workspace");
-    expect(text).toContain("Only people already in this workspace. To add someone new, go to Members and Groups");
     expect(panel()!.querySelector('a[href="/team"]')).not.toBeNull();
-    // Inviting into the Workspace is on Members and Groups only: no address field, no Member or Guest choice, no Invite button.
-    expect(panel()!.querySelector('input[type="email"]')).toBeNull();
-    expect(text).not.toMatch(/Invite someone|Guest \(sees only/);
+    // The one-step invite: address, Member or Guest with its line, the level for this thing.
+    expect(panel()!.querySelector('form[aria-label="Invite and share"] input[type="email"]')).not.toBeNull();
+    expect(text).toContain("Makes and shares Metrics, dashboards and decks");
+    expect(button("Invite and share")).toBeTruthy();
+    // A pending share is listed under Who has access, with a way to take it back.
+    expect(text).toContain("Invited, not joined yet");
+    expect(text).toContain("new@guest.test");
+    expect(panel()!.querySelector('button[aria-label="Take back the share for new@guest.test"]')).not.toBeNull();
   });
 
   it("tells a person who may not add people to ask an Owner or Admin", async () => {
     await act(async () => { root.render(<SlideOverProvider><ShareSheet objectType="metric" objectId={2} name="Sales" ownerId="p1" people={people} shares={[]} /></SlideOverProvider>); });
     await act(async () => button("Share").click()); await tick();
     expect(panel()!.textContent).toContain("ask an Owner or Admin");
+    expect(panel()!.querySelector('input[type="email"]')).toBeNull();
     expect(panel()!.textContent).toContain("A single Metric has no View Link");
   });
 

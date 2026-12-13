@@ -42,6 +42,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `writeFormula` (pack-setup.ts): sets the formula of a Derived Metric made from a Pack entry or a Workspace Export; a program writes a formula through the API's
 - `addThemeFromFile` (workspace-themes.ts): Themes, which are built at the screen
 - `setHeldRole` (invitations.ts): the Members page, for the people of an imported Workspace Export before they are invited
+- `inviteAndShare` (invitations.ts): the Share panel's "Invite and share"; a program invites through the API's invitations and shares in a second call
+- `pendingShares` (invitation-shares.ts): the Share panel's "Invited, not joined yet" rows
+- `withdrawPendingShare` (invitation-shares.ts): the Share panel's "Take back" for one of those rows
 - `inviteEveryone` (invitations.ts): the Members page's button for the people of an imported Workspace Export; a program invites through the API's invitations
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
 - `applyTemplate` (dashboards.ts): the dashboard canvas
