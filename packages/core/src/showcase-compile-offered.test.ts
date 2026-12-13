@@ -27,6 +27,7 @@ describe("the Runner and an offered reference", () => {
     const c = compile([{ metric: "alder/arr", view: "line" }, { metrics: ["alder/arr", "alder/hc", "own"], view: "line" }, { metric: "own" }]);
     expect(c.dashboards[0]).toEqual({
       name: "P",
+      owner: null,
       widgets: [{ view: "line", metrics: ["alder/arr"] }, { view: "line", metrics: ["alder/arr", "alder/hc", "own"] }, { view: "number", metrics: ["own"] }],
       placed: [{ x: 0, y: 0, w: 6, h: 5 }, { x: 0, y: 5, w: 12, h: 6 }, { x: 0, y: 11, w: 6, h: 5 }],
     });
