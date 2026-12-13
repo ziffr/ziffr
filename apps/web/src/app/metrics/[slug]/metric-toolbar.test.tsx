@@ -10,6 +10,7 @@ const seen = vi.hoisted(() => ({ phone: false, menu: [] as { label: string }[], 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: seen.push, refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(seen.search) }));
 vi.mock("@/lib/use-media", () => ({ useMedia: () => seen.phone }));
 vi.mock("@/components/object-toolbar", () => ({ ObjectToolbar: ({ lead, children, menu }: { lead?: React.ReactNode; children?: React.ReactNode; menu: MenuEntry[] }) => { seen.menu = menu; return <div>{lead}{children}</div>; } }));
+vi.mock("@/lib/place-consenting", () => ({ placeWidgetAsking: vi.fn(), addToDeckAsking: vi.fn(), fixListsAsking: vi.fn() }));
 vi.mock("@/app/canvas-actions", () => ({}));
 vi.mock("@/app/series-actions", () => ({ updateMetricDetails: vi.fn(), sameNamedMetrics: vi.fn(async () => []) }));
 vi.mock("@/components/alerts", () => ({ AlertMe: () => null }));

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { createDashboard, placeWidget, saveDashboardText } from "./dashboards";
+import { createDashboard, placeWidget, removeWidget, saveDashboardText } from "./dashboards";
 import { share } from "./sharing";
 import { deleteSnapshot, editSnapshotWords, openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
 import { readKeptNumbers, snapshotSlides } from "./deck-snapshots";
@@ -91,14 +91,17 @@ describe("a View Link to a Snapshot", () => {
     const cost = await w.metric(ben.personId, { name: "Cost" });
     await w.value(cost.id, "2026-10-01", 40);
     await share(ben, "metric", cost.id, owner.personId, "viewer");
-    await placeWidget(ben, dash, { type: "metric", id: cost.id });
+    const costWidget = await placeWidget(ben, dash, { type: "metric", id: cost.id }, undefined, { confirmReveal: true });
     const id = await takeSnapshot(owner, dash, { kind: "month", start: "2026-09-01" });
     await showSnapshot(owner, id);
     const token = await createViewLink(owner, "dashboard", dash, { label: "", expires: inDays(30), frozen: false, snapshotId: id });
     expect((await openViewLink(token))!.widgets).toHaveLength(2);
     expect((await snapshotSlides(owner, id)).parts).toHaveLength(3);
-    // Ben stops sharing Cost with Sara: it goes from her link and from a deck she makes, as from the live dashboard.
+    // Ben stops sharing Cost with Sara: while it stays on her dashboard she still sees it (#2949), so nothing goes.
     await share(ben, "metric", cost.id, owner.personId, null);
+    expect((await openViewLink(token))!.widgets).toHaveLength(2);
+    // Once it is off her dashboard she no longer sees it: it goes from her link and from a deck she makes, as from the live dashboard.
+    await removeWidget(ben, costWidget);
     const view = (await openViewLink(token))!;
     expect([view.widgets!.length, view.data.metrics.some((m) => m.id === cost.id), view.data.series[cost.slug]]).toEqual([1, false, undefined]);
     expect(await snapshotSlides(owner, id)).toMatchObject({ parts: expect.any(Array), leftOut: 1 });

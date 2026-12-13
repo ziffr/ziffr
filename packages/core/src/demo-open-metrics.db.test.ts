@@ -239,7 +239,7 @@ describe("Shares, access requests and Groups among the made-up people", () => {
       await expect(setGroupMember(me, group, guest, true)).resolves.toBeUndefined();
       await setGroupMember(me, group, guest, false);
       // The hidden Metric cannot be added to a dashboard the Group already has: Ben, a member, does not see it either.
-      await expect(dashboards.placeWidget(me, plain, { type: "metric", id: hidden.id })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
+      await expect(dashboards.placeWidget(me, plain, { type: "metric", id: hidden.id }, undefined, { confirmReveal: true })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
       expect(await count("shares", { object_id: dash })).toBe(0);
     });
     // A refusal at a cap changes nothing: a changed role keeps the Share (checked in place, not deleted first).
@@ -272,8 +272,8 @@ describe("Shares, access requests and Groups among the made-up people", () => {
       await saveNamedVersion(me, "dashboard", dash, "Before");
       const before = (await db().from("versions").select("id").eq("object_type", "dashboard").eq("object_id", dash).eq("name", "Before").single()).data!.id as number;
       await share(me, "dashboard", dash, guest, "viewer");
-      await expect(dashboards.placeWidget(me, dash, { type: "metric", id: hidden.id })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
-      await expect(dashboards.updateWidget(me, widget, { metricIds: [hidden.id] })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
+      await expect(dashboards.placeWidget(me, dash, { type: "metric", id: hidden.id }, undefined, { confirmReveal: true })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
+      await expect(dashboards.updateWidget(me, widget, { metricIds: [hidden.id] }, { confirmReveal: true })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
       expect(before).toBeGreaterThan(0);
       // A Version that held a hidden Metric does not come back onto a dashboard that is shared since: made while it was not.
       const other = await dashboards.createDashboard(me, "Shared later");
@@ -282,7 +282,7 @@ describe("Shares, access requests and Groups among the made-up people", () => {
       await dashboards.removeWidget(me, hiddenWidget);
       await share(me, "dashboard", other, guest, "viewer");
       const withHidden = (await db().from("versions").select("id").eq("object_type", "dashboard").eq("object_id", other).eq("name", "With hidden").single()).data!.id as number;
-      await expect(restoreVersion(me, withHidden)).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
+      await expect(restoreVersion(me, withHidden, undefined, { confirmReveal: true })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
       // A calculated Metric shared with the Guest keeps to inputs the Guest sees.
       const calc = await createDerivedMetric(me, { name: "Seen times one", formula: `{${seen.slug}} * 1` });
       await share(me, "metric", calc.id, guest, "viewer");
@@ -301,7 +301,7 @@ describe("Shares, access requests and Groups among the made-up people", () => {
       const outer = await createDerivedMetric(me, { name: "Outer calc", formula: `{${hiddenCalc.slug}} * 1` }).catch(() => null);
       const sharedDash = await dashboards.createDashboard(me, "Shared deep");
       await share(me, "dashboard", sharedDash, guest, "viewer");
-      await expect(dashboards.placeWidget(me, sharedDash, { type: "metric", id: (outer ?? hiddenCalc).id })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
+      await expect(dashboards.placeWidget(me, sharedDash, { type: "metric", id: (outer ?? hiddenCalc).id }, undefined, { confirmReveal: true })).rejects.toThrow(DEMO_METRIC_WORDS.hidden);
     });
   });
 

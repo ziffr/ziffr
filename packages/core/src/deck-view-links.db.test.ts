@@ -53,7 +53,6 @@ async function setup() {
 
 const slidesOf = (view: Awaited<ReturnType<typeof openViewLink>>) => (view!.document as DeckDescription).slides;
 const idsOf = (view: Awaited<ReturnType<typeof openViewLink>>) => slidesOf(view).map((s) => s.id);
-const LENT = ["Lent churn", "Lent headline", "Lent question", "Lent answer"];
 
 describe("a live View Link of a made deck", () => {
   it("shows the deck's slides and their Metrics only, and keeps which were agreed", async () => {
@@ -117,29 +116,24 @@ describe("a live View Link of a made deck", () => {
     expect(JSON.stringify(second)).not.toMatch(/Lent headline|Visits held/);
   });
 
-  it("drops every slide of a Metric its maker no longer sees, with its words and numbers", async () => {
+  // The maker owns the deck, and an owner sees every Metric on it (#2949): losing the Share of a Metric on it changes nothing for the link.
+  it("keeps every slide of a Metric on the deck whose Share its maker has lost, as the owner still sees it", async () => {
     const t = await setup();
     const token = await t.link();
     await t.w.unshare(t.lent.id, t.sara);
     const view = (await openViewLink(token))!;
     expect(idsOf(view)).toContain(t.ownSlide);
-    expect(idsOf(view)).not.toContain(t.lentSlide);
-    // A slide that lists both goes whole, so only cover, About and the own Metric's slides are left.
-    expect(slidesOf(view).every((s) => !s.metrics.includes(t.lent.id))).toBe(true);
-    expect(view.data.metrics.map((m) => m.id)).toEqual([t.own.id]);
-    expect(Object.keys(view.data.series)).toEqual([t.own.slug]);
-    for (const words of LENT) expect(JSON.stringify(view)).not.toContain(words);
+    expect(idsOf(view)).toContain(t.lentSlide);
+    expect(view.data.metrics.map((m) => m.id).sort()).toEqual([t.own.id, t.lent.id].sort());
   });
 
-  it("is not made with what its maker does not see", async () => {
+  it("is made with what its maker sees on the deck, a lost Share included", async () => {
     const t = await setup();
     await t.w.unshare(t.lent.id, t.sara);
     const token = await t.link();
-    await t.w.share(t.lent.id, t.sara);
     const view = await openViewLink(token);
-    expect(idsOf(view)).not.toContain(t.lentSlide);
-    for (const words of LENT) expect(JSON.stringify(view)).not.toContain(words);
-    expect((await t.row(token)).metric_ids).toEqual([t.own.id]);
+    expect(idsOf(view)).toContain(t.lentSlide);
+    expect((await t.row(token)).metric_ids.slice().sort()).toEqual([t.own.id, t.lent.id].sort());
   });
 });
 
