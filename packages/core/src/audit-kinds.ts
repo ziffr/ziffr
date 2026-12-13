@@ -235,6 +235,7 @@ export const AUDIT_KINDS = {
   "showcase.word_made": "made an Access Word for a Showcase, opening as",
   "showcase.word_revoked": "revoked an Access Word for a Showcase, opening as",
   "showcase.skill_read": "fetched the Showcase skill text with a Showcase Key, as",
+  "showcase.kpis_read": "asked for KPI suggestions with a Showcase Key, as",
   "showcase.word_opened": "opened a Showcase with an Access Word, as",
   "announcement.created": "made the Announcement",
   "announcement.changed": "changed the Announcement",
