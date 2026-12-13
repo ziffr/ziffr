@@ -4,7 +4,7 @@
 // core checks the formula, the period and every field again, and its refusal is shown under the form in its own words.
 import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { createDerivedMetric } from "@/app/actions";
 import type { ActionError } from "@/lib/action-error";
 import type { FormulaChoice } from "@ziffr/core/derived-metrics";
@@ -19,30 +19,12 @@ import { Label } from "@/components/ui/label";
 import { CalculationNoteField } from "../calculation-note-field";
 import { OtherNamesField } from "../other-names-field";
 import { Textarea } from "@/components/ui/textarea";
-
-
-type Wrap = "change" | "prev" | "target";
-
-// The functions a formula may put around a Metric, as buttons that stay pressed until a Metric is picked.
-function Wraps({ fns, chosen, onChoose }: { fns: Wrap[]; chosen: Wrap | null; onChoose: (fn: Wrap | null) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {fns.map((fn) => (
-        <Button key={fn} type="button" variant="outline" size="sm" aria-pressed={chosen === fn} onClick={() => onChoose(chosen === fn ? null : fn)} className="rounded-full max-md:min-h-11 aria-pressed:border-primary aria-pressed:bg-primary/10">
-          {fn}( )
-        </Button>
-      ))}
-    </div>
-  );
-}
+import { FormulaField } from "./formula-field";
 
 /** The form: a name, the formula written with the Metrics' names picked from a list, and what is optional. */
 export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
   const [result, action, pending] = useActionState<ActionError | null, FormData>(createDerivedMetric, null);
   const [formula, setFormula] = useState("");
-  const box = useRef<HTMLInputElement>(null);
-  // A function chosen: the next Metric picked goes inside it, as change({slug}).
-  const [wrap, setWrap] = useState<Wrap | null>(null);
   const [period, setPeriod] = useState("");
   // The Metrics the formula names (formulaKeys is the starter kit check's reader too) and, with the one shared period
   // rule, what the chosen period would mean for them: the same words the core refuses with.
@@ -51,16 +33,8 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
   const own = period || inputsPeriod || "";
   const problem = own && used.length ? derivedPeriodProblem(own, used, /\b(?:prev|change)\s*\(/.test(formula)) : null;
   const longerPeriod = !!inputsPeriod && !!period && period !== inputsPeriod && !problem;
-  // Inserted where the cursor stands, so a formula is built by clicking and typing the signs between.
-  const insert = (text: string) => {
-    const el = box.current;
-    const at = el?.selectionStart ?? formula.length;
-    const end = el?.selectionEnd ?? at;
-    setFormula(formula.slice(0, at) + text + formula.slice(end));
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + text.length, at + text.length); });
-  };
   return (
-    <form action={action} className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+    <form action={action} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:has-[[data-enlarged]]:grid-cols-1">
       <div className="space-y-6">
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-4 font-medium">What is it?</h2>
@@ -78,46 +52,13 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
 
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-1 font-medium">How is it calculated?</h2>
-          <p className="mb-4 text-xs text-muted-foreground">A formula over Metrics you own or edit. Pick a Metric to add it, and type <code>+ - * /</code>, brackets and numbers between them.</p>
+          <p id="derived-help" className="mb-4 text-xs text-muted-foreground">A formula over Metrics you own or edit. Pick a Metric to add it, and type <code>+ - * /</code>, brackets and numbers between them.</p>
           {choices.length === 0 ? (
             <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
               You see no Metric to calculate from yet. <Link href="/metrics/new?scratch=1" className="underline">Make one first</Link>.
             </p>
           ) : (
-            <>
-              <Label htmlFor="derived-formula" className="mb-1.5 block">Formula</Label>
-              <Input
-                id="derived-formula" name="formula" required maxLength={500} ref={box} value={formula} onChange={(e) => setFormula(e.target.value)}
-                placeholder="e.g. ({revenue} - {cost}) / {revenue} * 100" className="font-mono" autoComplete="off" spellCheck={false}
-                aria-describedby={result ? "derived-error" : "derived-help"}
-              />
-              <div id="derived-help" className="mt-3 space-y-3">
-                <div>
-                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">Metrics</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {choices.map((c) => (
-                      <Button key={c.slug} type="button" variant="outline" size="sm" onClick={() => { insert(wrap ? `${wrap}({${c.slug}})` : `{${c.slug}}`); setWrap(null); }} className="rounded-full max-md:min-h-11">
-                        {c.name} <span className="text-muted-foreground">· {PERIOD_LABEL[c.period].toLowerCase()}</span>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">Compared with the period before</div>
-                  <Wraps fns={["change", "prev"]} chosen={wrap} onChoose={setWrap} />
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Press one, then pick a Metric above to put it inside. <code>change({"{odometer}"})</code> is this period&rsquo;s value minus the previous period&rsquo;s, <code>prev({"{odometer}"})</code> the previous period&rsquo;s value. Put a Metric between the brackets, for example <code>change({"{odometer}"}) / 7</code> for the kilometres a day from a weekly reading. A Metric like this is shown by its own period only.
-                  </p>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">A Metric&rsquo;s target</div>
-                  <Wraps fns={["target"]} chosen={wrap} onChoose={setWrap} />
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    <code>target({"{commit}"})</code> is the target of that Metric for the period: its Target Series value, else its Target Range when it has one bound. For example <code>target({"{commit}"}) - {"{commit}"}</code> for what is still missing.
-                  </p>
-                </div>
-              </div>
-            </>
+            <FormulaField choices={choices} value={formula} onChange={setFormula} describedBy={result ? "derived-error" : "derived-help"} />
           )}
           <CalculationNoteField id="derived-calc" label="In words (optional)" className="mt-4" />
           <OtherNamesField id="derived-other-names" className="mt-4" />
