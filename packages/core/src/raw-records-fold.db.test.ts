@@ -74,7 +74,15 @@ describe("folding the Raw Records of a period", () => {
     const s = await setup();
     const m = await metricOf(s, "sum", { raw_keep_newest: 4 });
     const sent = Array.from({ length: 20 }, (_, i) => i + 1);
-    const results = await Promise.all(sent.map((v) => submit(s, m.slug, v)));
+    // Twenty writers read the period at the same moment and one gets in per round, so on a busy machine a writer can spend its
+    // dozen reads (record-value.ts) and be told "try again in a moment". That answer is by design, and a real sender tries again:
+    // so does each writer here, a few times. What must hold is the final state: no value lost, none counted twice.
+    const sendAgain = async (v: number) => {
+      for (let tries = 1; ; tries++) {
+        try { return await submit(s, m.slug, v); } catch (e) { if (tries >= 3 || !/Try again in a moment/.test(String(e))) throw e; }
+      }
+    };
+    const results = await Promise.all(sent.map(sendAgain));
     expect(results.every((r) => r.ok)).toBe(true);
     expect(await figure(s, m.id)).toEqual([210]);
     const rows = await rawRows(s, m.id);
