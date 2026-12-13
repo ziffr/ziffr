@@ -6,7 +6,8 @@ import { db } from "./db";
 import { Forbidden } from "./actor";
 import { listOrganisationPeople } from "./organisation-people";
 import { adminSetup } from "./test/organisation-admin-fixtures";
-import { workspace } from "./test/db-fixtures";
+import { implicitOrganisationId, workspace } from "./test/db-fixtures";
+import { organisationAdminScreensOn } from "./organisation-gate";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
@@ -60,7 +61,7 @@ describe("listOrganisationPeople", () => {
     const shared = await s.w.person("member");
     const elsewhere = await workspace("Elsewhere");
     cleanups.push(elsewhere.cleanup);
-    await elsewhere.person("member", { id: shared });
+    await db().from("memberships").insert({ workspace_id: elsewhere.id, user_id: shared, role: "member" }).throwOnError();
     const list = await listOrganisationPeople({ personId: s.owner, organisationId: s.organisation });
     expect(list.people.find((p) => p.personId === shared)!.workspaces.map((w) => w.workspaceName)).toEqual(["People"]);
   });
@@ -75,9 +76,10 @@ describe("listOrganisationPeople", () => {
     await expect(listOrganisationPeople({ personId: stranger, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
     await db().from("installation_settings").delete().eq("name", "ZIFFR_ORGANISATION_ADMIN");
     await expect(listOrganisationPeople({ personId: s.owner, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
-    const noFeature = await setup({ feature: false });
+    const noFeature = await setup({ feature: false, hosted: false });
     await expect(listOrganisationPeople({ personId: noFeature.owner, organisationId: noFeature.organisation })).rejects.toBeInstanceOf(Forbidden);
-    await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED");
-    await expect(listOrganisationPeople({ personId: s.owner, organisationId: s.organisation })).rejects.toBeInstanceOf(Forbidden);
+    // A self-hosted Installation cannot hold an Organisation of its own (the database keeps ZIFFR_HOSTED on then), so the screens
+    // are off there for the one Organisation it has: the implicit one.
+    expect(await organisationAdminScreensOn(await implicitOrganisationId())).toBe(false);
   });
 });

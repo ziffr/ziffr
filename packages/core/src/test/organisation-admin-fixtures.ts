@@ -14,8 +14,9 @@ export async function screensOn(organisation: string, which: { setting?: boolean
 }
 
 /** A hosted Organisation of one Workspace with an Owner who is also its Organisation Admin. */
-export async function adminSetup(on: { setting?: boolean; feature?: boolean } = {}) {
-  const undo: (() => Promise<void>)[] = [await hostedInstallation()];
+/** `hosted: false` leaves the hosted switch to a first setup of the same test (it cannot be switched off while Organisations exist). */
+export async function adminSetup(on: { setting?: boolean; feature?: boolean; hosted?: boolean } = {}) {
+  const undo: (() => Promise<void>)[] = on.hosted === false ? [] : [await hostedInstallation()];
   const w = await workspace("People");
   const owner = await w.person("owner");
   const organisation = await organisationIdOf(w.id);

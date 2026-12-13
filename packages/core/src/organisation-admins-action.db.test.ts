@@ -4,7 +4,7 @@ import { db } from "./db";
 import { Forbidden, Refused } from "./actor";
 import { appointOrganisationAdmin, stepDownOrganisationAdmin } from "./organisation-people";
 import { adminSetup } from "./test/organisation-admin-fixtures";
-import { workspace } from "./test/db-fixtures";
+import { organisationIdOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
@@ -34,7 +34,7 @@ describe("appointing and stepping down", () => {
     const member = await s.w.person("member");
     for (const p of [guest, stranger]) await expect(appointOrganisationAdmin({ personId: s.owner, organisationId: s.organisation }, p)).rejects.toBeInstanceOf(Refused);
     await expect(appointOrganisationAdmin({ personId: member, organisationId: s.organisation }, member)).rejects.toBeInstanceOf(Forbidden);
-    await db().from("organisation_admins").upsert({ organisation_id: s.organisation, person_id: stranger }).throwOnError();
+    await db().from("organisation_admins").upsert({ organisation_id: await organisationIdOf(nobody.id), person_id: stranger }).throwOnError();
     await expect(appointOrganisationAdmin({ personId: stranger, organisationId: s.organisation }, member)).rejects.toBeInstanceOf(Forbidden);
     expect(await lines(s.organisation)).toEqual([]);
   });
