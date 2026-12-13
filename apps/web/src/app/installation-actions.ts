@@ -19,6 +19,7 @@ import * as users from "@ziffr/core/installation-users";
 import { signOutEverywhere as endAllOwnSessions } from "@ziffr/core/admin-session";
 import * as workspaces from "@ziffr/core/installation-workspaces";
 import * as accountDeletion from "@ziffr/core/installation-account-deletion";
+import * as accountRequest from "@ziffr/core/installation-account-deletion-request";
 import * as deletions from "@ziffr/core/installation-deletions";
 import * as closing from "@ziffr/core/installation-workspace-closing";
 import { atAdminAddress, installationActor, signedInActor } from "@/lib/installation";
@@ -291,6 +292,15 @@ export async function closeWorkspace(workspaceId: string, contact: string): Prom
 /** Deletes a User's account after their typed address matches; refused while they belong to a Workspace. */
 export async function deleteUserAccount(userId: string, typedAddress: string): Promise<Result> {
   return run(async (a) => { await accountDeletion.deleteUserAccount(a, String(userId ?? ""), String(typedAddress ?? "")); return "The account is deleted."; });
+}
+
+/** Asks to delete a User's account after seven days (spec 0071), with or without the Workspaces only they own (issue #2946).
+ * The core checks the Installation Admin, the second factor, the typed address, the reason and the plan. */
+export async function requestAccountDeletion(userId: string, typedAddress: string, mode: string, reason: string, workspacesChecked: boolean): Promise<Result> {
+  return run(async (a) => {
+    const r = await accountRequest.requestUserAccountDeletion(a, String(userId ?? ""), String(typedAddress ?? ""), undefined, { mode: String(mode ?? ""), reason: String(reason ?? ""), workspacesChecked: workspacesChecked === true });
+    return r.workspaces ? `The account and ${r.workspaces} Workspace${r.workspaces === 1 ? "" : "s"} will be deleted in seven days. Everyone in them was told.` : "The account will be deleted in seven days. The person was told.";
+  });
 }
 
 /** Cancels one waiting deletion request (of a person's account or of a Workspace); the core checks the Installation Admin. */

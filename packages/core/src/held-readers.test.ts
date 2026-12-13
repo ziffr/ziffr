@@ -30,6 +30,7 @@ const WITH_HELD: Record<string, string> = {
 };
 /** Files that read every value (the record, never a number shown). */
 const ALL_VALUES: Record<string, string> = {
+  "packages/core/src/owned-data-download.ts": "the file of what a person owns in a Workspace that is going away: their own Metrics with the whole history, or the values a Guest sent themselves",
   "packages/core/src/workspace-data.ts": "defines the readers",
   "packages/core/src/showcase-verify.ts": "checks a Showcase against the record",
 };

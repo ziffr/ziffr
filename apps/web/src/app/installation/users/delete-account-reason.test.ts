@@ -12,7 +12,7 @@ describe("deleteAccountReason", () => {
   it("turns it off with the one-line reason for any Role", () => {
     for (const role of ["owner", "admin", "member", "guest"] as const) {
       expect(deleteAccountReason({ ...none, [role]: 1 })).toBe(
-        'This person is in a Workspace. Remove them from it first or use "Delete account and its Workspaces" (coming).',
+        'This person is in a Workspace. Remove them from it first or use "Delete account and its Workspaces".',
       );
     }
   });

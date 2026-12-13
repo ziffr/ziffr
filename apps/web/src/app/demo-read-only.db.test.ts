@@ -303,6 +303,7 @@ const CASES: Record<string, Case> = {
   "second-factor-actions:startSecondFactor": { outside: "the Installation, not the demo Workspace" },
   "second-factor-actions:giveSecondFactorCode": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:addInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:requestAccountDeletion": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:removeInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:saveInstallationSettings": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:checkTelegram": { outside: "the Installation, not the demo Workspace" },

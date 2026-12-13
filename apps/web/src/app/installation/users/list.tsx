@@ -60,6 +60,7 @@ function UserRow({ user: u }: { user: InstallationUser }) {
               const reason = deleteAccountReason(u.roles);
               return (<>
                 <DropdownMenuItem variant="destructive" disabled={!!reason} onClick={() => router.push(`${href}#delete-account`)}>Delete account</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onClick={() => router.push(`${href}/delete`)}>Delete account and its Workspaces</DropdownMenuItem>
                 {reason && <p className="px-2 pb-1.5 text-xs text-muted-foreground">{reason}</p>}
               </>);
             })()}
