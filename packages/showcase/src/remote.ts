@@ -762,6 +762,19 @@ async function kpisCommand(ctx: Ctx, asked: URLSearchParams, json: boolean): Pro
   };
 }
 
+/** rollback, pin, unpin, hold and unhold: one change to which Version is live, followed when it queues a job. */
+async function pinCommand(ctx: Ctx, path: string, { change, name, version }: { change: string; name: string; version: string | undefined }, json: boolean): Promise<RunResult> {
+  if (version !== undefined && !/^[1-9]\d{0,8}$/.test(version)) return { out: ["The Version is its number, as showcase versions lists it."], code: 2 };
+  const done = await must(ctx, "POST", `${path}/${change}`, version === undefined ? undefined : { bytes: JSON.stringify({ version: Number(version) }), type: "application/json" });
+  if (change === "rollback") return await follow(ctx, done.job as Record<string, unknown>, json);
+  if (json) return { out: [JSON.stringify(done)], code: 0 };
+  const pins = (Array.isArray(done.pinned) ? done.pinned : []).map(Number).filter(Number.isInteger);
+  const line = `${name} is ${done.held === true ? "held" : "not held"}${pins.length ? `; pinned: Version ${pins.join(", ")}` : ""}.`;
+  if (!done.job) return { out: [line], code: 0 };
+  ctx.deps.progress(line);
+  return await follow(ctx, done.job as Record<string, unknown>, json);
+}
+
 async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResult> {
   const args = [...argv];
   try {
@@ -820,17 +833,7 @@ async function runRemoteInner(argv: string[], deps: RemoteDeps): Promise<RunResu
       case "versions": return await versionsCommand(ctx, path, json);
       case "diff": return await diffCommand(ctx, path, extra!, more[0]!, json);
       case "push": return await push(ctx, name!, extra!, json);
-      case "rollback": case "pin": case "unpin": case "hold": case "unhold": {
-        if (extra !== undefined && !/^[1-9]\d{0,8}$/.test(extra)) return { out: ["The Version is its number, as showcase versions lists it."], code: 2 };
-        const done = await must(ctx, "POST", `${path}/${command}`, extra === undefined ? undefined : { bytes: JSON.stringify({ version: Number(extra) }), type: "application/json" });
-        if (command === "rollback") return await follow(ctx, done.job as Record<string, unknown>, json);
-        if (json) return { out: [JSON.stringify(done)], code: 0 };
-        const pins = (Array.isArray(done.pinned) ? done.pinned : []).map(Number).filter(Number.isInteger);
-        const line = `${name} is ${done.held === true ? "held" : "not held"}${pins.length ? `; pinned: Version ${pins.join(", ")}` : ""}.`;
-        if (!done.job) return { out: [line], code: 0 };
-        deps.progress(line);
-        return await follow(ctx, done.job as Record<string, unknown>, json);
-      }
+      case "rollback": case "pin": case "unpin": case "hold": case "unhold": return await pinCommand(ctx, path, { change: command, name: name!, version: extra }, json);
       case "extend": {
         const days = Number(extra);
         if (!Number.isInteger(days) || days < 1 || days > 60) return { out: ["The days are a whole number from 1 to 60."], code: 2 };
