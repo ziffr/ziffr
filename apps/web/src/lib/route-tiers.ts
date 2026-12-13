@@ -72,6 +72,7 @@ export const ROUTE_TIERS = {
   "/settings/size/make-room": "phone-ok",
   "/settings/tags": "phone-ok",
   "/settings/usage": "phone-ok",
+  "/organisation/people": "phone-ok",
   "/organisation/plan/activating": "phone-ok",
   "/settings/workspace": "phone-ok",
   "/settings/your-webhooks": "phone-ok",
