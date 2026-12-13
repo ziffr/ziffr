@@ -19,7 +19,7 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { canSee } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import type { Period } from "./types";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import type { ChangeSource } from "./webhook-events";
 import { workspaceToday } from "./workspace-clock";
 import { approve, getState, sendBack } from "./workflow-engine";
@@ -94,7 +94,7 @@ export async function sendApprovalDigests(ws: string, { queue = false }: { queue
   const log: string[] = [];
   for (const approver of new Set((open ?? []).map((a) => String(a.assignee_id)))) {
     try {
-      if ((await personBlocked(approver)) || (await isAway(ws, approver))) continue;
+      if ((await personBlockedIn(approver, ws)) || (await isAway(ws, approver))) continue;
       const via = await connectorFor(ws, approver, "reply", null);
       if (!WAYS.includes(via)) continue;
       const since = new Date(Date.now() - HOURS_BETWEEN * 3_600_000).toISOString();

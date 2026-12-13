@@ -21,7 +21,7 @@ import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
 import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
-import { sendingHeldBack } from "./user-block";
+import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
 import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
@@ -311,6 +311,8 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   // In a trial only an invitation by email works, while it runs: a link cannot be counted or limited by address.
   if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
   if (!inv.email) await assertNotTrial(inv.workspace_id as string, "Joining by a link");
+  // An Organisation Block (spec 0114) takes no new way in: accepting waits until it is lifted.
+  if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
   if (inv.email && inv.email !== who.verifiedEmail?.toLowerCase()) throw new Error(`This invitation is for ${inv.email}. Sign in with that address.`);
   let existing: { role: string } | null = null;
   if (inv.email) {

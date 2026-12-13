@@ -14,7 +14,7 @@ import { mailRepliesReturn } from "./prompt-reach";
 import { allowedWays } from "./prompt-route";
 import { openNames } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import type { SourceId } from "./types";
 
 /** How long until a person may be asked again, in days. */
@@ -62,7 +62,7 @@ export async function askToResumeEmail(actor: Actor, metricId: number, personId:
 async function stopFor(secret: string) {
   if (!SECRET.test(String(secret))) return null;
   const { data: stop } = await db().from("email_opt_outs").select("workspace_id, person_id, address_hash").eq("resume_hash", hashed(secret)).gt("resume_until", new Date().toISOString()).maybeSingle();
-  if (!stop || (await personBlocked(stop.person_id as string))) return null;
+  if (!stop || (await personBlockedIn(stop.person_id as string, stop.workspace_id as string))) return null;
   const address = await addressIn(stop.workspace_id as string, stop.person_id as string);
   return address && mailboxMark(address) === stop.address_hash ? stop : null;
 }

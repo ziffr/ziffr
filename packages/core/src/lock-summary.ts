@@ -6,6 +6,7 @@
 import { NEEDS_COMPUTER } from "./computer-note";
 import { openWorkflowRow } from "./workflow-rows";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { deliverNotice } from "./deliveries";
 import { periodTimeline } from "./period-timeline";
 import type { Actor } from "./actor";
@@ -30,6 +31,8 @@ async function summarise(ws: string, workflowId: number, period: string): Promis
   if (!wf || !(wf.config as WorkflowConfig | null)?.lockSummary) return false;
   const { data: owner } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", wf.owner_id).maybeSingle();
   if (!owner) return false;
+  // A blocked owner is sent nothing and nothing is built as them; the Lock is not undone.
+  if (await personBlockedIn(wf.owner_id as string, ws)) return false;
   // Cheap first: only when every value the Workflow asks for has a Lock for the period is the timeline made at all.
   const { data: asked } = await db().from("metrics").select("id").eq("workspace_id", ws).eq("workflow_id", workflowId).is("formula", null).is("archived_at", null);
   const ids = (asked ?? []).map((m) => m.id as number);

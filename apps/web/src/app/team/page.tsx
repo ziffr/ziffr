@@ -43,7 +43,7 @@ export default async function TeamPage() {
   const members = people.filter((p) => !p.contact).map((p) => ({ ...p, workspaceRole: (team.roles.find((r) => r.user_id === p.id)?.role ?? "member") as WorkspaceRoleName }));
   return (
     <>
-      <PageHeader title="Members and Groups" sub="The people in this workspace and their groups." />
+      <PageHeader title="Members and Groups" sub="The people in this workspace and their groups. To share a Metric, dashboard or deck with someone new, add them here first, then use Share on it." />
       <TeamTabs data={{ viewer, canEdit, isOwner: actor.role === "owner", canTransfer, people: members, contacts, noMail, groups: groups.filter((g) => !g.everyone), away: team.away ?? [], linksOff, functions, invitations, joinRequests, mailOn: await mailOn(), joinDomain: team.joinDomain, myDomain: who?.verifiedEmail?.split("@")[1] ?? null, trial: Boolean(await trialEndsAt(actor.workspaceId)) }} />
     </>
   );

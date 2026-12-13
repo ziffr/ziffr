@@ -9,7 +9,7 @@ import { hash, insertKey } from "./internal/key-store";
 import { can, FEED_SCOPE, Forbidden, KEY_ONLY_SCOPES, SCOPES, type Actor, type FeedActor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { assertSeesMetrics } from "./sharing";
 import { audit } from "./audit-log";
 import { isShowcaseWorkspace, PracticeRefused, SHOWCASE_REFUSED } from "./practice";
@@ -169,7 +169,7 @@ export async function actorOfKey(k: { id: number; workspace_id: string; created_
   // A Guest has no keys: one made before they became a Guest does nothing.
   if (!membership || membership.role === "guest") return null;
   // Blocking a User also revokes their keys for good (user-block-ends.ts); this stops a key the moment they are blocked, before that has run.
-  if (await personBlocked(k.created_by)) return null;
+  if (await personBlockedIn(k.created_by, k.workspace_id)) return null;
   // A look that only asks whether the key works (the Workspace list of an assistant) is not a use.
   if (opts.touch !== false) await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id);
   return { personId: k.created_by, workspaceId: k.workspace_id, role: membership.role as WorkspaceRoleName, key: { id: String(k.id), scopes: k.scopes } };
