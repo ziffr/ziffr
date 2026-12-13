@@ -1,5 +1,5 @@
 <!-- part: Understanding Ziffr -->
-<!-- covers: packages/core/src/visibility.ts, packages/core/src/sharing.ts, packages/core/src/dashboards.ts; terms: Share, Viewer, Editor, Group, Member, Guest, Metric Owner, Derived Metric, Correction -->
+<!-- covers: packages/core/src/visibility.ts, packages/core/src/sharing.ts, packages/core/src/dashboards.ts; terms: Share, Viewer, Editor, Group, Metric Owner, Derived Metric, Correction -->
 # Working together
 
 Several people can work in one Workspace. Each person brings their own Metrics, and each person owns what they create. Nobody sees anything of anyone else's until it is shared.
