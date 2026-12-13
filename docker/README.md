@@ -119,7 +119,7 @@ To switch it on, add `COMPOSE_PROFILES=pdf` to your settings file and run `docke
 - It runs `mcr.microsoft.com/playwright`, Microsoft's public image with a browser in it: about 1 GB to download, and up to 1 GB of memory while it makes a file.
 - It has no access to the database and publishes no port. It sits on a network of its own with the app and no way out, and knows one secret that Ziffr makes and shares with it.
 - It makes one PDF at a time, of at most 100 pages and 10 MB, and gives up after 45 seconds.
-- The browser inside runs without Chromium's own sandbox, because the container has no rights to set one up. The container itself has no extra rights, a read-only file system and no way out, and only ever opens pages Ziffr draws itself.
+- The browser inside runs without Chromium's own sandbox, because the container has no rights to set one up. The container itself has no extra rights, a read-only file system and no way out, and only ever opens pages Ziffr draws itself. Still, one exploit of that browser would take over the whole service. Give it a network with no way out, as the bundled compose file does (`internal: true`), also where you run it another way.
 - It can use only the fonts Ziffr serves itself. A deck in a Google font is set in a similar one, so a line may break differently than on screen.
 
 To switch it off, remove the line, run `docker compose up -d --remove-orphans` and, if you like, delete the `pdf` volume.

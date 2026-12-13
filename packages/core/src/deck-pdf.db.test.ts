@@ -132,6 +132,29 @@ describe("a deck's PDF", () => {
     expect(await passes(s.w.id)).toEqual([]);
   });
 
+  it("makes one at a time for a person and a Workspace, and a few a minute", async () => {
+    const s = await setup();
+    let release!: () => void, begun!: () => void;
+    const started = new Promise<void>((r) => (begun = r));
+    const held = new Promise<void>((r) => (release = r));
+    answer = async () => { begun(); await held; return [200, "%PDF-1.7 made"]; };
+    const first = deckPdf(s.person, s.deck);
+    await started;
+    await expect(deckPdf(s.person, s.deck)).rejects.toThrow("Slow down");
+    const colleague = (await s.w.person("member"));
+    await must(db().from("shares").insert({ workspace_id: s.w.id, object_type: "deck", object_id: s.deck, user_id: colleague, role: "viewer" }));
+    await expect(deckPdf(s.w.actor(colleague, "member"), s.deck)).rejects.toThrow("Slow down");
+    release();
+    await first;
+    answer = async () => [200, "%PDF-1.7 made"];
+    // Refused calls counted for nothing: two more for this person, then the minute is full. The colleague still may.
+    await deckPdf(s.person, s.deck);
+    await deckPdf(s.person, s.deck);
+    await expect(deckPdf(s.person, s.deck)).rejects.toThrow("Slow down");
+    await expect(deckPdf(s.w.actor(colleague, "member"), s.deck)).resolves.toMatchObject({ name: "Quarter" });
+    expect(asked).toHaveLength(4);
+  });
+
   it("opens nothing for a made-up pass", async () => {
     expect(await takeDeckPrintPass(randomUUID(), 1)).toBeNull();
     expect(await takeDeckPrintPass("a".repeat(43), 1)).toBeNull();

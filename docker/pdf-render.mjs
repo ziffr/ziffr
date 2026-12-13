@@ -94,21 +94,29 @@ function protocol(child, onEvent) {
   });
 }
 
+/** How Chromium is started. Besides the request interception, two rules keep it on the app's origin also for what
+ * interception never sees (workers, addresses written as numbers): no other name resolves, and everything but the app's
+ * host and port goes to a proxy that is not there. `<-loopback>` drops Chromium's own exception for this machine. */
+export function browserArgs(app, profile, sandbox = false) {
+  const port = app.port || (app.protocol === "https:" ? "443" : "80");
+  return [
+    "--headless", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+    "--disable-background-networking", "--disable-component-update", "--disable-default-apps", "--disable-extensions",
+    "--disable-sync", "--disable-gpu", "--disable-dev-shm-usage", "--mute-audio", "--hide-scrollbars",
+    `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE ${app.hostname}`,
+    "--proxy-server=127.0.0.1:9", `--proxy-bypass-list=<-loopback>;${app.hostname}:${port}`,
+    // A container without extra rights cannot start Chromium's own sandbox (ADR 0022).
+    ...(sandbox ? [] : ["--no-sandbox"]),
+    "about:blank",
+  ];
+}
+
 /** Opens the print page of one deck with its pass in a browser of its own and returns the PDF and its page count. */
 export async function renderPdf({ deckId, pass }, { appUrl, browser, limits = LIMITS, sandbox = false }) {
   const app = new URL(appUrl);
   const page = `${app.origin}/print-pass/${deckId}`;
   const profile = await mkdtemp(join(tmpdir(), "ziffr-pdf-"));
-  const child = spawn(browser, [
-    "--headless", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-    "--disable-background-networking", "--disable-component-update", "--disable-default-apps", "--disable-extensions",
-    "--disable-sync", "--disable-gpu", "--disable-dev-shm-usage", "--mute-audio", "--hide-scrollbars",
-    // No name resolves but the app's, whatever a page holds, also for what request interception never sees.
-    `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE ${app.hostname}`,
-    // A container without extra rights cannot start Chromium's own sandbox (ADR 0022).
-    ...(sandbox ? [] : ["--no-sandbox"]),
-    "about:blank",
-  ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], detached: true, env: { PATH: process.env.PATH, HOME: profile } });
+  const child = spawn(browser, browserArgs(app, profile, sandbox), { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], detached: true, env: { PATH: process.env.PATH, HOME: profile } });
   const stop = () => {
     try {
       process.kill(-child.pid, "SIGKILL");

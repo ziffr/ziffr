@@ -7,6 +7,7 @@ import { track } from "./analytics";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type WorkspaceRoleName } from "./actor";
 import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
+import { admitPaced, type Pace } from "./form-pace";
 import { readDeck, type ReadDeck } from "./deck-read";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
@@ -20,6 +21,13 @@ export const DECK_PDF_NOT_AVAILABLE = "PDF is not available on this Ziffr.";
 export const DECK_PDF_MAX_BYTES = 10 * 1024 * 1024;
 /** How long the app waits for the service, a little longer than the service's own limit. */
 const WAIT_MS = 60_000;
+
+/** How many PDF files one person and one Workspace may begin in a minute; each has one under way at a time. */
+export const DECK_PDFS_PER_MINUTE = { person: 3, workspace: 6 };
+/** Seconds to wait while one is still being made. */
+const BUSY_RETRY_SECONDS = 30;
+// In memory, per server process, as the web form's pace is: it protects the one PDF service from a script.
+const paces = new Map<string, Pace>();
 
 /** The shape of a pass: 256 random bits as base64url. */
 const PASS = /^[A-Za-z0-9_-]{43}$/;
@@ -50,21 +58,35 @@ export async function deckPdf(actor: Actor | KeyActor, id: number): Promise<Deck
   const person: Actor = actor.key ? creatorOf(actor) : actor;
   const read = await readDeck(person, id, { forFile: true });
 
-  const pass = randomBytes(32).toString("base64url");
-  await db().from("deck_print_passes").delete().lt("expires_at", new Date(Date.now() - 60_000).toISOString());
-  const { error } = await db().from("deck_print_passes").insert({ token_hash: hashOf(pass), workspace_id: person.workspaceId, person_id: person.personId, deck_id: id, via_key: Boolean(person.viaKey) });
-  if (error) throw new Error("The PDF could not be prepared. Try again in a moment.");
+  const pace = admitPaced(paces, [
+    { key: `person:${person.personId}`, atOnce: 1, perMinute: DECK_PDFS_PER_MINUTE.person, busyRetry: BUSY_RETRY_SECONDS },
+    { key: `workspace:${person.workspaceId}`, atOnce: 1, perMinute: DECK_PDFS_PER_MINUTE.workspace, busyRetry: BUSY_RETRY_SECONDS },
+  ], Date.now());
+  if (!pace.ok) throw new Refused(pace.message);
   let bytes: Uint8Array;
   try {
-    bytes = await render(configured, id, pass);
+    bytes = await passAndRender(configured, person, id);
   } finally {
-    // A pass the service did not use ends with the request that made it.
-    await db().from("deck_print_passes").delete().eq("token_hash", hashOf(pass));
+    pace.done();
   }
 
   await auditOrRefuse(person, { kind: "export.deck", object: { type: "deck", id, name: read.deck.name }, details: { format: "pdf" }, ...(actor.key ? { accessKeyId: Number(actor.key.id) } : {}) });
   track(person, "deck_exported", { format: "pdf" });
   return { bytes, name: read.deck.name, leftOut: read.leftOut };
+}
+
+/** Writes a pass for this person and deck, asks the service for the file and takes the pass away again. */
+async function passAndRender(configured: { url: string; secret: string }, person: Actor, id: number): Promise<Uint8Array> {
+  const pass = randomBytes(32).toString("base64url");
+  await db().from("deck_print_passes").delete().lt("expires_at", new Date(Date.now() - 60_000).toISOString());
+  const { error } = await db().from("deck_print_passes").insert({ token_hash: hashOf(pass), workspace_id: person.workspaceId, person_id: person.personId, deck_id: id, via_key: Boolean(person.viaKey) });
+  if (error) throw new Error("The PDF could not be prepared. Try again in a moment.");
+  try {
+    return await render(configured, id, pass);
+  } finally {
+    // A pass the service did not use ends with the request that made it.
+    await db().from("deck_print_passes").delete().eq("token_hash", hashOf(pass));
+  }
 }
 
 /** Asks the service for the file. Only the deck id and the pass are sent: never an address for it to open. */

@@ -58,11 +58,16 @@ test("a browser gets the pass with the page alone and reaches nothing but the ap
   const outside = [];
   const other = createServer((req, res) => { outside.push(req.url); res.end(); });
   const elsewhere = await listen(other);
+  // Also a bare connection, as a preconnect makes one, would be a way out.
+  let connections = 0;
+  other.on("connection", () => connections++);
   const seen = [];
   const app = createServer((req, res) => {
     seen.push([req.url, req.headers["x-ziffr-print-pass"] ?? null]);
     if (req.url === "/print-pass/4") return res.writeHead(404).end("no");
-    res.writeHead(200, { "content-type": "text/html" }).end(req.url === "/style.css" ? "" : `<html><head><link rel="stylesheet" href="/style.css"><link rel="preconnect" href="${elsewhere}"><link rel="stylesheet" href="${elsewhere}/a.css"><style>@page{size:13.3333in 7.5in;margin:0}[data-print-page]{height:7in;break-after:page}[data-print-page]:last-child{break-after:auto}</style></head><body><div data-deck-print><div data-print-page><img src="${elsewhere}/a.png">One</div><div data-print-page>Two</div></div><script>fetch("${elsewhere}/fetch").catch(() => {})</script></body></html>`);
+    // Holds the load back, so that the worker has time to try.
+    if (req.url === "/slow.png") return void setTimeout(() => res.writeHead(404).end(), 700);
+    res.writeHead(200, { "content-type": "text/html" }).end(req.url === "/style.css" ? "" : `<html><head><link rel="stylesheet" href="/style.css"><link rel="preconnect" href="${elsewhere}"><link rel="stylesheet" href="${elsewhere}/a.css"><style>@page{size:13.3333in 7.5in;margin:0}[data-print-page]{height:7in;break-after:page}[data-print-page]:last-child{break-after:auto}</style></head><body><div data-deck-print><div data-print-page><img src="${elsewhere}/a.png">One</div><div data-print-page>Two</div></div><script>fetch("${elsewhere}/fetch").catch(() => {});new Worker(URL.createObjectURL(new Blob(['fetch("${elsewhere}/worker").catch(() => {})'])));new SharedWorker(URL.createObjectURL(new Blob(['fetch("${elsewhere}/shared").catch(() => {})'])));new WebSocket("${elsewhere.replace("http", "ws")}/socket")</script><img src="/slow.png"></body></html>`);
   });
   const url = await listen(app);
   t.after(() => { app.close(); other.close(); });
@@ -71,6 +76,7 @@ test("a browser gets the pass with the page alone and reaches nothing but the ap
   assert.equal(made.pdf.subarray(0, 5).toString(), "%PDF-");
   assert.deepEqual(seen.filter(([, pass]) => pass), [["/print-pass/3", PASS]]);
   assert.deepEqual(outside, []);
+  assert.equal(connections, 0);
   await assert.rejects(renderPdf({ deckId: 4, pass: PASS }, { appUrl: url, browser }), /page_refused/);
   await assert.rejects(renderPdf({ deckId: 3, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, maxPages: 1 } }), /too_many_pages/);
   await assert.rejects(renderPdf({ deckId: 3, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, timeoutMs: 1 } }), /timed_out/);
