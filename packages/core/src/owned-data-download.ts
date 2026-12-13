@@ -5,7 +5,7 @@
 // It reuses the checks of the Personal Data Download (a sign-in from the last 10 minutes, an audit line recorded before
 // counting, three an hour). Only for a Workspace that is closing, and only to someone who belongs to it.
 // Security: whose data is decided by the session alone; nothing of another person's Metrics is read; the file is not stored.
-import { Forbidden } from "./actor";
+import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { closingWorkspacesOf } from "./account-and-workspaces-deletion";
@@ -17,11 +17,16 @@ import { getMetrics, getObservations } from "./workspace-data";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AUDIT_KIND = "person.owned_downloaded";
 const FAILED = "Ziffr could not make your file. Try again.";
+/** The most values one file holds, so a download never needs more than a bounded amount of memory. */
+export const OWNED_VALUES_PER_FILE = 200_000;
+const TOO_MANY = `There are more than ${OWNED_VALUES_PER_FILE.toLocaleString("en-GB")} values to put in one file. Download one Metric at a time as a CSV file; each holds up to ${OWNED_VALUES_PER_FILE.toLocaleString("en-GB")} values.`;
 
 /** A cell of a CSV: quoted, and a leading = + - @ made harmless so a spreadsheet never runs it as a formula. */
-const cell = (v: unknown): string => {
+const cell = (v: unknown, number = false): string => {
   let t = v === null || v === undefined ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  // A plain number such as -5 stays what it is; only text is made harmless.
+  const plain = number && (typeof v === "number" ? Number.isFinite(v) : /^-?\d+(\.\d+)?$/.test(t));
+  if (!plain && /^[=+\-@\t\r]/.test(t)) t = `'${t}`;
   return `"${t.replace(/"/g, '""')}"`;
 };
 
@@ -52,9 +57,18 @@ export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId:
   const metrics = await getMetrics(ws);
   const owned = guest ? [] : metrics.filter((m) => m.owner_id === personId);
   const ownedIds = owned.map((m) => m.id);
-  const values = ownedIds.length ? await getObservations(ws, ownedIds) : [];
-  // A Guest (or Contact) takes only the values they sent themselves, on any Metric.
-  const own = guest ? (await getObservations(ws)).filter((o) => o.submitter_id === personId) : [];
+  const wanted = input.metricId !== undefined && input.metricId !== null && input.metricId !== "" ? [Number(input.metricId)].filter((id) => ownedIds.includes(id)) : ownedIds;
+  // Counted before anything is read: a file of more values than the cap is refused with a sentence, never cut silently.
+  const counted = async (narrow: (q: any) => any): Promise<number> => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const { count: n, error: e } = await narrow(db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws));
+    if (e || n === null) throw new Error(FAILED);
+    return n as number;
+  };
+  if (wanted.length && (await counted((q) => q.in("metric_id", wanted))) > OWNED_VALUES_PER_FILE) throw new Refused(TOO_MANY);
+  if (guest && (await counted((q) => q.eq("submitter_id", personId))) > OWNED_VALUES_PER_FILE) throw new Refused(TOO_MANY);
+  const values = wanted.length ? await getObservations(ws, wanted) : [];
+  // A Guest (or Contact) takes only the values they sent themselves, on any Metric; chosen in the query, not in memory.
+  const own = guest ? await getObservations(ws, undefined, personId) : [];
   type NoteRow = { metric_id: number; period_start: string; kind: string; words: string | null };
   const noteRows: { data: NoteRow[] | null; error: unknown } = ownedIds.length ? await db().from("value_notes").select("metric_id, period_start, kind, words").in("metric_id", ownedIds) : { data: [], error: null };
   if (noteRows.error) throw new Error(FAILED);
@@ -65,8 +79,8 @@ export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId:
     const id = Number(input.metricId);
     const m = owned.find((x) => x.id === id);
     if (!Number.isInteger(id) || !m) throw new Forbidden("There is nothing to download here.");
-    const lines = [["Period", "Value", "Notes"].map(cell).join(",")];
-    for (const o of values.filter((v) => v.metric_id === id)) lines.push([o.period_start, o.value, notesOf(id, o.period_start).join(" | ")].map(cell).join(","));
+    const lines = [["Period", "Value", "Notes"].map((h) => cell(h)).join(",")];
+    for (const o of values.filter((v) => v.metric_id === id)) lines.push([cell(o.period_start), cell(o.value, true), cell(notesOf(id, o.period_start).join(" | "))].join(","));
     return { filename: `${m.slug || `metric-${id}`}.csv`, contentType: "text/csv; charset=utf-8", body: lines.join("\r\n") + "\r\n" };
   }
 

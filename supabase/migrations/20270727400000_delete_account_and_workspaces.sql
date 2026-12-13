@@ -32,3 +32,28 @@ create trigger metrics_closing before insert on metrics for each row execute fun
 create trigger observations_closing before insert on observations for each row execute function refuse_new_content_while_closing();
 create trigger dashboards_closing before insert on dashboards for each row execute function refuse_new_content_while_closing();
 create trigger decks_closing before insert on decks for each row execute function refuse_new_content_while_closing();
+
+-- delete_workspace_now as in 20270529090100, for the run of "Delete account and its Workspaces": it also refuses, under the
+-- Workspace's row lock, when another Owner has joined since the plan was made (the Workspace is then only left, not deleted).
+create function delete_workspace_now_if_sole(p_workspace uuid, p_person text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from workspaces where id = p_workspace and id <> 'd3e00000-0000-4000-8000-000000000001'::uuid and practice_for is null and closed_by_admin_at is null for update;
+  if not found then return false; end if;
+  perform 1 from memberships where workspace_id = p_workspace and user_id = p_person and role = 'owner' for update;
+  if not found then return false; end if;
+  if exists (select 1 from memberships where workspace_id = p_workspace and role = 'owner' and user_id <> p_person) then return false; end if;
+  if exists (select 1 from workspace_limits where workspace_id = p_workspace and set_by = 'cloud') then return false; end if;
+  if workspace_holds_paid_plan(p_workspace) then return false; end if;
+  update workspaces set keyed_at = coalesce(keyed_at, now()) where id = p_workspace;
+  delete from workspace_keys where workspace_id = p_workspace;
+  if not exists (select 1 from installation_audit_events where kind = 'workspace.key_destroyed' and subject = p_workspace::text) then
+    insert into installation_audit_events (actor_id, actor_name, kind, subject) values (null, 'Ziffr', 'workspace.key_destroyed', p_workspace::text);
+  end if;
+  delete from workspaces where id = p_workspace;
+  insert into installation_audit_events (actor_id, actor_name, kind, subject)
+    values (left(p_person, 64), coalesce((select left(nullif(btrim(name), ''), 120) from profiles where id = p_person), 'Someone'), 'workspace.deleted_now', p_workspace::text);
+  return true;
+end $$;
+revoke execute on function delete_workspace_now_if_sole(uuid, text) from public, anon, authenticated;
+grant execute on function delete_workspace_now_if_sole(uuid, text) to service_role;

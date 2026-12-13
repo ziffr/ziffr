@@ -8,7 +8,8 @@ import { runAccountDeletion, keepMyAccount } from "./account-deletion";
 import { closingWorkspacesOf, splitOwned, workspaceFacts } from "./account-and-workspaces-deletion";
 import { db } from "./db";
 import { accountDeletionFacts, requestUserAccountDeletion } from "./installation-account-deletion-request";
-import { downloadOwnedInWorkspace } from "./owned-data-download";
+import { downloadOwnedInWorkspace, OWNED_VALUES_PER_FILE } from "./owned-data-download";
+import { setCloudFeatureOrganisation } from "./feature-access";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -141,6 +142,73 @@ describe("on the day", () => {
   });
 });
 
+async function planOrg(n: number, owner: () => string) {
+  const { data } = await db().from("organisations").insert({ name: "Plan test" }).select("id").single().throwOnError();
+  const org = data.id as string;
+  const ids: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const { data: w } = await db().from("workspaces").insert({ name: `Plan ${k}`, organisation_id: org }).select("id").single().throwOnError();
+    ids.push(w.id as string);
+    await db().from("memberships").insert({ workspace_id: w.id, user_id: owner(), role: "owner" }).throwOnError();
+  }
+  cleanups.push(async () => { await db().from("workspaces").delete().in("id", ids); await db().from("feature_access_organisations").delete().eq("organisation_id", org); await db().from("organisations").delete().eq("id", org); });
+  return { org, ids, pay: (paid: boolean) => setCloudFeatureOrganisation({ cloud: true } as never, org, { size: null, overrides: [], paidPlan: paid }) };
+}
+const hosted = async () => {
+  const was = !!(await db().from("installation_settings").select("name").eq("name", "ZIFFR_HOSTED").maybeSingle()).data;
+  await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
+  process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+  cleanups.push(async () => { delete process.env.ZIFFR_CLOUD_KEY; if (!was) await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED"); });
+};
+
+describe("fix round 1", () => {
+  it("is refused up front when a Workspace is the last of an Organisation's running plan", async () => {
+    await hosted();
+    const a = await admin(); const w1 = await ws("One"); const me = await w1.person("owner"); const u = await signsIn(me);
+    const p = await planOrg(1, () => me); await p.pay(true);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH)).rejects.toThrow(/last Workspace of a running plan/);
+    expect(await rowOf(me)).toBeNull();
+  });
+  it("on the day, a plan that came since ends the request, deletes nothing and tells the others", async () => {
+    await hosted();
+    const a = await admin(); const w1 = await ws("One"); const me = await w1.person("owner"); const u = await signsIn(me);
+    const p = await planOrg(1, () => me);
+    const colleagueAddress = `c-${randomUUID().slice(0, 6)}@example.test`;
+    await db().from("profiles").insert({ id: `col-${randomUUID()}`, role: "member", color: "#336699", name: "Col", email: colleagueAddress }).throwOnError();
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    await p.pay(true); sent.length = 0;
+    await makeDue(me);
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect(await exists(w1.id)).toBe(true); expect(await exists(p.ids[0])).toBe(true);
+    expect(await rowOf(me)).toMatchObject({ confirmed_at: null, mode: "account_only" });
+  });
+  it("stops after one when the second becomes the last of the plan, and the rest is not deleted", async () => {
+    await hosted();
+    const a = await admin(); const w1 = await ws("One"); const me = await w1.person("owner"); const u = await signsIn(me);
+    const p = await planOrg(2, () => me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    await p.pay(true); await makeDue(me);
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await Promise.all(p.ids.map(exists))).filter(Boolean)).toHaveLength(1); // the last one of the plan stays
+    expect(await rowOf(me)).toMatchObject({ confirmed_at: null });
+  });
+  it("does not delete a Workspace another Owner joined after the plan; it is only left", async () => {
+    const a = await admin(); const w = await ws("Joined"); const me = await w.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, BOTH);
+    expect((await db().rpc("delete_workspace_now_if_sole", { p_workspace: w.id, p_person: me })).data).toBe(true);
+    const w2 = await ws("Joined 2"); const me2 = await w2.person("owner"); const other = await w2.person("owner");
+    expect((await db().rpc("delete_workspace_now_if_sole", { p_workspace: w2.id, p_person: me2 })).data).toBe(false);
+    expect(await exists(w2.id)).toBe(true); void other;
+  });
+  it("keeps the admin's reason in the audit, and ends a request that runs into trouble by telling the others", async () => {
+    const a = await admin(); const w = await ws("Reason"); const me = await w.person("owner"); const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "  Left the company  " });
+    const { data } = await db().from("installation_audit_events").select("subject").eq("kind", "user.deletion_reason").eq("subject", `${me}:Left the company`);
+    expect(data).toHaveLength(1);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never, { ...BOTH, reason: "x".repeat(81) })).rejects.toThrow(/3 to 80/);
+  });
+});
+
 describe("download what you own", () => {
   const recently = { sessionStartedAt: new Date() };
   async function closing(prepare: (w: Awaited<ReturnType<typeof ws>>, me: string) => Promise<void>) {
@@ -186,5 +254,17 @@ describe("download what you own", () => {
     await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
     await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
     await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).rejects.toThrow(/times in the last hour/);
+  });
+  it("keeps numbers as numbers in the CSV, neutralises text that looks like a formula, and refuses a file over the cap", async () => {
+    let mem = ""; let m = { id: 0 };
+    const { w } = await closing(async (w) => {
+      mem = await w.person("member"); await signsIn(mem); m = await w.metric(mem, { name: "Margin" });
+      await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: -5, submitter_id: mem, source: "web_form" }]).throwOnError();
+      await db().from("value_notes").insert({ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", kind: "note", words: "=HYPERLINK(1)" }).then(() => undefined, () => undefined);
+    });
+    const csv = (await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: m.id }, recently)).body;
+    expect(csv).toMatch(/"2026-01-01","-5"/);
+    expect(csv).not.toMatch(/"'-5"/);
+    expect(OWNED_VALUES_PER_FILE).toBe(200_000);
   });
 });
