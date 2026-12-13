@@ -3,7 +3,7 @@
 import type { OrganisationLogKind } from "./organisation-log";
 
 /** What a shown line holds that the words need: names already resolved, details already cut to counts, a role and flags. */
-export type OrganisationLogWords = { kind: OrganisationLogKind; actor: string | null; subject: string | null; workspace: string | null; workspaces?: number; addresses?: number; invited?: number; failed?: number; role?: string; note?: boolean };
+export type OrganisationLogWords = { kind: OrganisationLogKind; actor: string | null; subject: string | null; workspace: string | null; workspaces?: number; addresses?: number; invited?: number; failed?: number; role?: string; note?: boolean; removed?: boolean };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const inWorkspace = (w: string | null) => (w ? ` in ${w}` : "");
@@ -21,6 +21,10 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
     case "Add request approved": return `${who} approved a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}${l.invited !== undefined ? `: ${plural(l.invited, "invitation", "invitations")} sent` : ""}${l.failed ? `, ${l.failed} could not be sent` : ""}.`;
     case "Add request declined": return `${who} declined a request${l.subject ? ` from ${whom}` : ""}${inWorkspace(l.workspace)}.`;
     case "Add request withdrawn": return `${who} withdrew a request${inWorkspace(l.workspace)}.`;
+    case "Removal request filed": return `${who} asked the Owners to remove ${whom}${l.workspaces !== undefined ? ` from ${plural(l.workspaces, "Workspace", "Workspaces")}` : ""}.`;
+    case "Removal request withdrawn": return `${who} withdrew a request to remove ${whom}${inWorkspace(l.workspace)}.`;
+    case "Removal request answered": return l.removed === false ? `${who} said not now to removing ${whom}${inWorkspace(l.workspace)}.` : `${who} removed ${whom}${inWorkspace(l.workspace)} after the request.`;
+    case "Removed now": return `${who} removed ${whom}${inWorkspace(l.workspace)} at once.`;
     default: return `${who}: ${l.kind}.`;
   }
 }

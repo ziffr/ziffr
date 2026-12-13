@@ -107,6 +107,7 @@ export async function organisationLog(actor: { personId: string; organisationId:
       kind: r.kind, actor: a.name, subject: s.name, workspace: r.workspace_id ? (names.get(r.workspace_id) ?? null) : null,
       workspaces: count(d.workspaces), addresses: count(d.addresses), invited: count(d.invited), failed: count(d.failed),
       role: typeof d.role === "string" && ROLES.has(d.role) ? d.role : undefined, note: d.note === true ? true : undefined,
+      removed: typeof d.removed === "boolean" ? d.removed : undefined,
     };
     return { id: Number(r.id), kind: r.kind, at: r.created_at, text: wordOrganisationLogLine(words), actor: a.name, subject: s.name, subjectEmail: s.email };
   });

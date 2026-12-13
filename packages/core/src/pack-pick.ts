@@ -96,7 +96,7 @@ export async function pickPackMetrics(actor: Actor, installId: number, keys: str
   const confirmed = new Set(again);
   const unasked = b.metrics.filter((m) => had.has(Number(m.entry.id)) && !confirmed.has(m.entry.pack_key));
   if (unasked.length) throw new Error(`Already made: ${unasked.map((m) => m.name).join(", ")}. Confirm that you want a second one, then make them.`);
-  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: 0, tagsLeftOut: [], otherNamesLeftOut: [] };
+  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   try {
     await makeMetrics(actor, b, b.metrics, { made: async () => {} }, done);
   } catch (e) {

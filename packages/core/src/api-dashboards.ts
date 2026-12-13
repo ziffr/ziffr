@@ -216,7 +216,7 @@ export async function createDashboardFromTemplateWithKey(actor: KeyActor, input:
 }
 
 /** What a key adds to a dashboard: a built-in view with Metrics, or a team Widget Template with its Slots filled. */
-export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: string[]; fills?: string[][]; title?: string | null; settings?: KeySettings };
+export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: string[]; fills?: string[][]; title?: string | null; settings?: KeySettings; confirmReveal?: boolean };
 
 /** Adds a widget to a dashboard the creator may change, in the first free place (scope dashboards:write). Answers
  * the widget as programs see it. */
@@ -230,13 +230,13 @@ export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, inp
       if (!t || t.kind !== "widget") throw new Unusable("No such Widget Template; see GET /templates?kind=widget.");
       const fills = (input.fills ?? []).map((f) => idsFor(bySlug, f));
       if (t.slots.length !== fills.length || t.slots.some((s, i) => !fills[i].length || (!s.multiple && fills[i].length !== 1))) throw new Unusable(`Fill each of the template's ${t.slots.length} Slots in order.`);
-      return placeWidget(creator, d.id, { type: "template", id: t.id, fills });
+      return placeWidget(creator, d.id, { type: "template", id: t.id, fills }, undefined, { confirmReveal: input.confirmReveal === true });
     }
     const view = input.view ?? "number";
     if (!KEY_VIEWS.includes(view)) throw new Unusable(`A key may place these views: ${KEY_VIEWS.join(", ")}.`);
     const metricIds = idsFor(bySlug, input.metrics);
     if (!metricIds.length) throw new Unusable("Name at least one Metric.");
-    return placeWidget(creator, d.id, { type: "spec", template: view, metricIds, settings: { ...TEMPLATES[view].settings, ...keySettings(input.settings) }, ...(input.title ? { title: input.title } : {}) });
+    return placeWidget(creator, d.id, { type: "spec", template: view, metricIds, settings: { ...TEMPLATES[view].settings, ...keySettings(input.settings) }, ...(input.title ? { title: input.title } : {}) }, undefined, { confirmReveal: input.confirmReveal === true });
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === widgetId)!;
 }
@@ -259,7 +259,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
       ...(settings ? { settings } : {}),
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(metricIds ? { metricIds } : {}),
-    });
+    }, { confirmReveal: input.confirmReveal === true });
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === Number(widgetId))!;
 }

@@ -155,11 +155,11 @@ describe("the write-side gates", () => {
     await placeWidget(s.member, priv, { type: "spec", template: "number", metricIds: [s.made.id] });
     const dash = await createDashboard(s.member, "Shared");
     await must(db().from("shares").insert({ workspace_id: s.targetId, object_type: "dashboard", object_id: dash, user_id: s.guest.personId, role: "viewer" }));
-    const err = await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] }).catch((e) => e);
+    const err = await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] }, undefined, { confirmReveal: true }).catch((e) => e);
     expect(err).toBeInstanceOf(Refused);
     expect((err as Error).message).not.toMatch(/Zebra|Alder/);
     await must(db().from("offers").update({ beyond_members: true }).eq("id", s.offerRow.id));
-    await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] });
+    await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] }, undefined, { confirmReveal: true });
   });
 
   it("(b) refuses it in a Deck a Guest holds", async () => {

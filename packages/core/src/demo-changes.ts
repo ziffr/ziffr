@@ -401,6 +401,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "organisation/people/actions:blockOrganisationPerson",
     "organisation/people/actions:unblockOrganisationPerson",
     "paused/actions:askToLookAgain",
+    "organisation/people/actions:fileRemovalRequest",
+    "settings/organisation-requests/actions:approveRemoval",
     "organisation/requests/actions:fileAddRequest",
     "organisation/requests/actions:withdrawRequest",
     "settings/organisation-requests/actions:approveRequest",

@@ -15,7 +15,7 @@ const margin = inA(metric({ id: 3, slug: "margin", name: "Margin", owner_id: "an
 const foreign = inB(metric({ id: 9, slug: "secret", name: "Secret", owner_id: "zoe" }));
 
 const facts = (over: Partial<MetricFacts> = {}): MetricFacts => ({
-  metrics: [revenue, cost, margin, foreign], tokens: [], shares: [], sharedDashboardWidgets: [], sharedDeckDocuments: [], ...over,
+  metrics: [revenue, cost, margin, foreign], tokens: [], shares: [], dashboardWidgets: [], deckDocuments: [], ...over,
 });
 
 describe("workspace isolation", () => {
@@ -23,7 +23,7 @@ describe("workspace isolation", () => {
     const f = facts({
       shares: [inB({ id: 1, object_type: "metric", object_id: 9, user_id: "anna", role: "viewer" }), inA({ id: 2, object_type: "metric", object_id: 9, user_id: "anna", role: "viewer" })],
       tokens: [inB({ metric_id: 9, submitter_id: "anna" })],
-      sharedDashboardWidgets: [inA({ metric_ids: [9], settings: {} })],
+      dashboardWidgets: [inA({ metric_ids: [9], settings: {} })],
     });
     expect(visibleMetricIdsFrom(A, "anna", f).has(9)).toBe(false);
   });
@@ -50,7 +50,7 @@ describe("visibility inside a workspace", () => {
   });
   it("shows what a shared dashboard or deck draws", () => {
     const deck = { store: { "shape:x": { type: "ziffr-widget", props: { metricIds: [2], settings: "{}" } } } };
-    const seen = visibleMetricIdsFrom(A, "anna", facts({ sharedDashboardWidgets: [inA({ metric_ids: [1], settings: {} })], sharedDeckDocuments: [inA({ document: deck, made: false })] }));
+    const seen = visibleMetricIdsFrom(A, "anna", facts({ dashboardWidgets: [inA({ metric_ids: [1], settings: {} })], deckDocuments: [inA({ document: deck, made: false })] }));
     expect([...seen].sort()).toEqual([1, 2, 3]); // and Margin, which Anna owns and whose inputs she now sees
   });
   it("shows a derived metric to its owner, but not to others who see its inputs", () => {

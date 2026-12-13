@@ -8,7 +8,8 @@ import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, Bell, Copy, History, LayoutDashboard, PencilLine, Send, Sigma, Trash2 } from "lucide-react";
-import { createDashboardNamed, placeWidget } from "@/app/canvas-actions";
+import { createDashboardNamed } from "@/app/canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
 import { told } from "@/lib/action-toast";
 import { AlertMe, type WebhookChoice } from "@/components/alerts";
 import { DeleteMetrics } from "@/components/delete-metrics";
@@ -86,7 +87,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
     ...(p.canDelete ? [{ label: "Delete…", icon: <Trash2 aria-hidden />, onSelect: show("delete"), danger: true }] : []),
   ];
   async function addTo(d: { id: number; name: string }) {
-    if (told(await placeWidget(d.id, { type: "metric", id: p.metric.id }), "Not added")) return;
+    if (told(await placeWidgetAsking(d.id, { type: "metric", id: p.metric.id }), "Not added")) return;
     toast.success(`Added to ${d.name}`);
   }
   /** Makes a dashboard named for the Metric, puts the Metric on it and opens it (its name and widgets can be changed there). */
@@ -95,7 +96,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
     if (told(made, "No dashboard was made")) return;
     const id = made as number;
     // If only the adding failed the dashboard exists: open it, so it is not lost.
-    if (told(await placeWidget(id, { type: "metric", id: p.metric.id }), "The dashboard was made, but the Metric was not added")) { router.push(`/dashboards/${id}`); return; }
+    if (told(await placeWidgetAsking(id, { type: "metric", id: p.metric.id }), "The dashboard was made, but the Metric was not added")) { router.push(`/dashboards/${id}`); return; }
     toast.success(`Made the dashboard “${p.metric.name}”`);
     router.push(`/dashboards/${id}`);
   }

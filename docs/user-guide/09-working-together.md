@@ -19,17 +19,17 @@ Three people, A, B and C, work in one Workspace.
 | 1 | They all join. Nothing is shared. | M1, M2 | M3, M4 | M5, M6 |
 | 2 | A makes the dashboard D with M1 and M2. | M1, M2 | M3, M4 | M5, M6 |
 | 3 | A shares D with B and C as **Editor**. | M1, M2 | M3, M4, and M1, M2 on D | M5, M6, and M1, M2 on D |
-| 4 | B adds M4 to D. | M1, M2 | M3, M4, and M1, M2 on D | M5, M6, and M1, M2, M4 on D |
-| 5 | C adds M5 to D. | M1, M2 | M3, M4, and M1, M2, M5 on D | M5, M6, and M1, M2, M4 on D |
-| 6 | B takes M4 off D again. | M1, M2 | M3, M4, and M1, M2, M5 on D | M5, M6, and M1, M2 on D |
+| 4 | B adds M4 to D. Ziffr first asks B: "2 people will also see this Metric", and B says yes. | M1, M2, and M4 on D | M3, M4, and M1, M2 on D | M5, M6, and M1, M2, M4 on D |
+| 5 | C adds M5 to D, after the same question. | M1, M2, and M4, M5 on D | M3, M4, and M1, M2, M5 on D | M5, M6, and M1, M2, M4 on D |
+| 6 | B takes M4 off D again. | M1, M2, and M5 on D | M3, M4, and M1, M2, M5 on D | M5, M6, and M1, M2 on D |
 
 Points to notice:
 
-- **Step 2 changes nothing for B and C.** A dashboard nobody has been given is seen by its owner only.
+- **Step 2 changes nothing for B and C.** A dashboard nobody has been given is seen by its owner only, and A already sees M1 and M2.
 - **Step 3 gives B and C the Metrics on D**, not A's other Metrics, and not each other's. They see M1 and M2 because they are on D.
 - **A Metric you add stays yours.** In step 4, B still owns M4. C sees it only through D. The Metric Owner decides who else sees it, and B can change its Share any time.
 - **Step 6 takes the view away again.** C no longer sees M4, unless another way remains open: a Share of M4 that names C, or another dashboard or deck shared with C that shows it.
-- **A dashboard does not give its owner the Metrics others add to it.** A's own Metric list does not grow by M4 or M5. Ziffr counts dashboards that were shared *with* you.
+- **A dashboard gives its owner every Metric on it, also those others add.** A sees M4 and M5 through her own D, for as long as they are on it. That is why B is asked before adding M4: A and C would newly see it. Only a yes adds it; the question names the people B may see and says how many more there are.
 
 An Editor may add only a Metric they see themselves, and arranging the widgets is all they change: sharing the dashboard stays with A.
 

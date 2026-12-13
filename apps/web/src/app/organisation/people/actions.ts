@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { organisationOfWorkspaceId } from "@ziffr/core/organisations";
 import { blockPerson, unblockPerson } from "@ziffr/core/organisation-block";
+import { requestRemoval } from "@ziffr/core/organisation-removal";
 import { appointOrganisationAdmin, stepDownOrganisationAdmin } from "@ziffr/core/organisation-people";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
@@ -50,5 +51,19 @@ export async function unblockOrganisationPerson(personId: string) {
     const organisation = await organisationOfWorkspaceId(actor.workspaceId);
     await unblockPerson({ personId: actor.personId, organisationId: organisation.id }, String(personId));
     revalidatePath("/organisation/people");
+  });
+}
+
+/** Asks the Owners to remove a person from some Workspaces, or removes them at once ("remove now"); the Owners are told either way. */
+export async function fileRemovalRequest(personId: string, workspaceIds: string[], removeNow: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "organisation-people:fileRemovalRequest");
+    const organisation = await organisationOfWorkspaceId(actor.workspaceId);
+    const ids = Array.isArray(workspaceIds) ? workspaceIds.slice(0, 100).map(String) : [];
+    const done = await requestRemoval({ personId: actor.personId, organisationId: organisation.id }, { personId: String(personId), workspaces: ids, removeNow: removeNow === true });
+    revalidatePath("/organisation/people");
+    revalidatePath("/organisation/requests");
+    return done;
   });
 }

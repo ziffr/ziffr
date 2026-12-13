@@ -6,12 +6,20 @@ import { redirect } from "next/navigation";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
 import { clearDeckAnswers, makeDeckAgain, makeDeckFromDashboard, saveMadeDeck } from "@ziffr/core/deck-write";
+import { Refused } from "@ziffr/core/actor";
+import { RevealNeedsConfirm } from "@ziffr/core/reveal-consent";
 import { renameDeck, setDeckFooter, setDeckTheme } from "@ziffr/core/decks";
 
 /** Saves the form's change: design, emphasis, show or hide, own headlines and answers. */
 export async function saveMadeSlides(id: number, change: unknown) {
   return attempt(async () => {
-    await saveMadeDeck(await currentActor(), Number(id), change as never);
+    try {
+      await saveMadeDeck(await currentActor(), Number(id), change as never);
+    } catch (e) {
+      // This form changes looks and words, never the Metrics a slide draws, so this should not happen; if it does, say so plainly (#2949).
+      if (e instanceof RevealNeedsConfirm) throw new Refused("This change would show Metrics to people who cannot see them yet. Nothing was saved.");
+      throw e;
+    }
     revalidatePath(`/decks/${Number(id)}/slides`);
     return { ok: true as const };
   });

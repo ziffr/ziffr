@@ -487,6 +487,8 @@ At the bottom of the panel, **Who can see this** and, for the owner, **View link
 
 **Who can see this** (in the **⋯** menu, for everyone who can open the dashboard) opens a panel on the right that lists every person in the Workspace and why they have access: "owner", "shared as Viewer", "Editor through Management", or "No access". A Guest sees only what is shared with them, so people outside it show as "Someone", there and wherever the dashboard names people.
 
+The owner of a dashboard sees every Metric on it, also one an Editor added. So when an Editor adds a Metric that someone would newly see (the owner, or anyone the dashboard is shared with, a Guest too), Ziffr first asks: "3 people will also see this Metric: Ben, Sara, including Ana. Add it?" The names are only those the Editor may see; **Add** adds it and **Cancel** adds nothing. Nothing is asked when nobody would newly see it. The same question appears when a widget is changed to draw another Metric, and a Version or a template that would show a Metric to someone new is not applied until it is added by hand.
+
 When someone asked for access, the owner sees them first, under **Asking for access**, with **Grant as Viewer** and **Decline**.
 
 ## View Links
