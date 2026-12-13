@@ -48,6 +48,7 @@ import { Suspense } from "react";
 import { PhoneBlockGuard } from "@/components/phone-block-guard";
 import { isPhone, phoneBlockOn } from "@/lib/phone-block";
 import { Toaster } from "@/components/ui/sonner";
+import { RevealHost } from "@/components/reveal-confirm";
 import { FlashMessage } from "@/components/flash-message";
 import { Button } from "@/components/ui/button";
 import { DemoRefusalLinks } from "@/components/demo-refusal";
@@ -272,6 +273,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {/* Not over a flow of questions: First Steps and "Use this pack". */}
         {feedback && !atFirstSteps && !asks.get("x-ziffr-use-pack") && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
+        <RevealHost />
         <FlashMessage />
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
@@ -341,6 +343,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         </SlideOverProvider>
         <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />
+        <RevealHost />
         <FlashMessage />
         <ServiceWorker />
       </body>

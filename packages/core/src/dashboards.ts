@@ -3,6 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
+import { assertRevealConfirmed } from "./reveal-consent";
 import { track } from "./analytics";
 import { db } from "./db";
 import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-columns";
@@ -283,9 +284,12 @@ export async function saveDashboardText(actor: Actor, dashboardId: number, text:
 
 /** Drops something onto a dashboard: always an independent copy (GLOSSARY: Widget). Without a position it lands in
  * the first free place in reading order. Returns the new widget's id. */
-export async function placeWidget(actor: Actor, dashboardId: number, source: DropSource, pos?: { x: number; y: number }): Promise<number> {
+export async function placeWidget(actor: Actor, dashboardId: number, source: DropSource, pos?: { x: number; y: number }, opts: { confirmReveal?: boolean } = {}): Promise<number> {
+  // Who may put a Metric here is unchanged: the owner and Editors of the dashboard, for Metrics they see themselves (specFrom).
   await assertCanEditDashboard(actor, dashboardId);
   const spec = await specFrom(actor, source);
+  // Whoever the dashboard is shown to (its owner too) sees the Metric from now on: the person who adds it must say they know (#2949).
+  await assertRevealConfirmed(actor, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings), opts.confirmReveal);
   await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), dashboardId);
   await assertVisitorRoom(actor, dashboardId, spec.settings);
   // A dashboard that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
@@ -319,8 +323,15 @@ export async function saveLayout(actor: Actor, dashboardId: number, items: { i: 
   await recordVersion("dashboard", dashboardId, actor.personId);
 }
 
+/** Consent when an edit draws a Metric the widget did not show before (#2949); split out of updateWidget to keep it readable. */
+async function assertNewMetricsConfirmed(actor: Actor, cur: { dashboard_id: number | null; metric_ids: number[] | null; settings: WidgetSettings }, metricIdsNow: number[] | undefined, newSettings: WidgetSettings | undefined, confirmReveal: boolean | undefined) {
+  if (!(metricIdsNow || newSettings) || cur.dashboard_id === null) return;
+  const had = new Set(widgetMetricIds(cur.metric_ids ?? [], cur.settings));
+  await assertRevealConfirmed(actor, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings).filter((m) => !had.has(m)), confirmReveal);
+}
+
 /** Changes a widget's template, settings, title or Metrics (including Free Layouts and composed stories). */
-export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }) {
+export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }, opts: { confirmReveal?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
   if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
@@ -348,6 +359,8 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
   if (metricIdsNow || newSettings) await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
+  // A Metric newly drawn here is shown to whoever sees the dashboard: the same consent as when a widget is added (#2949).
+  await assertNewMetricsConfirmed(actor, cur, metricIdsNow, newSettings, opts.confirmReveal);
   if (metricIdsNow || newSettings || patch.template) await assertOfferedFit(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), cur.dashboard_id, cur.id);
   if (metricIdsNow || newSettings) await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if ((metricIdsNow || newSettings) && cur.dashboard_id !== null) await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
@@ -400,13 +413,18 @@ async function writeWidget(actor: Actor, cur: Widget, update: Record<string, unk
 }
 
 /** Turns a widget into a team template, filled with these Metrics. */
-export async function applyTemplate(actor: Actor, id: number, templateId: number, fills: number[][]) {
+export async function applyTemplate(actor: Actor, id: number, templateId: number, fills: number[][], opts: { confirmReveal?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
   if (cur.template === "canvas") refuseFreeLayout();
   if (cur.template === "note") throw new Refused("A note widget stays a note widget. Add another widget instead.");
   const w = await fromTeamTemplate(actor, templateId, fills);
   await assertVisitorRoom(actor, cur.dashboard_id, w.settings, id);
   await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(w.metric_ids ?? [], w.settings));
+  if (cur.dashboard_id !== null) {
+    // The template draws Metrics from its fills: whoever newly sees one must be asked first (#2949).
+    const had = new Set(widgetMetricIds(cur.metric_ids ?? [], cur.settings));
+    await assertRevealConfirmed(actor, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(w.metric_ids ?? [], w.settings).filter((m) => !had.has(m)), opts.confirmReveal);
+  }
   await ensureBaseline("widget", id, actor.personId);
   if (cur.dashboard_id) await ensureBaseline("dashboard", cur.dashboard_id, actor.personId);
   const { error } = await db().from("widgets").update(await sealedPatch("widgets", actor.workspaceId, id, { template: w.template, metric_ids: w.metric_ids, settings: w.settings, w: w.w, h: w.h, ...(w.title ? { title: w.title } : {}) })).eq("id", id).eq("workspace_id", actor.workspaceId);

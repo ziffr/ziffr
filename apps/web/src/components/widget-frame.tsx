@@ -32,7 +32,8 @@ import { openQuickLook, QuickLookButton } from "@/components/metric-quick-look";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
 import { resolverFrom } from "@ziffr/core/compare";
-import { applyTemplate, assignInPlace, getHistory, placeWidget, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
+import { applyTemplate, assignInPlace, getHistory, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
 import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
@@ -294,7 +295,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         saved={!!widget.id}
         canSaveTemplate={!isLayout && !isNote}
         hasDesign={!!ownDesign}
-        onAddToDashboard={(d) => start(async () => { if (told(await placeWidget(d.id, source), "Not added")) return; toast.success(`Added to ${d.name}`); })}
+        onAddToDashboard={(d) => start(async () => { if (told(await placeWidgetAsking(d.id, source), "Not added")) return; toast.success(`Added to ${d.name}`); })}
         onAddToDeck={() => setTimeout(() => setDeckOpen(true), 0)}
         onSaveWidget={() => {
           const name = window.prompt("Save to your widgets as:", isNote ? called : title ?? "My widget");

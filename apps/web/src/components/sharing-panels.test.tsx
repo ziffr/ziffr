@@ -34,6 +34,7 @@ vi.mock("@/app/view-link-actions", () => ({
   offeredInLink: async () => 0,
   deletedInLink: async () => [],
 }));
+vi.mock("@/lib/place-consenting", () => ({ placeWidgetAsking: vi.fn(), addToDeckAsking: vi.fn(), fixListsAsking: vi.fn() }));
 vi.mock("@/app/canvas-actions", () => ({ setShare: async () => ({}), setGroupShare: async () => ({}) }));
 vi.mock("@/app/team-actions", () => ({ inviteMember: async () => ({}), inviteAndShare: async () => ({ link: "x", emailed: true }), withdrawPendingShare: async () => ({}), inviteGateNow: async () => ({ state: "ended" }) }));
 vi.mock("@/app/series-actions", () => ({ askMeNow: async () => ({}), recordValue: async () => ({}) }));

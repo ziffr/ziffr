@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { removeMember } from "./handover";
-import { createDashboard } from "./dashboards";
+import { createDashboard, placeWidget } from "./dashboards";
 import { createDeck } from "./decks";
 import { share } from "./sharing";
 import { createGroup, setGroupMember } from "./team";
@@ -96,5 +96,44 @@ describe("after the review of #17", () => {
     await db().from("memberships").update({ role: "owner" }).eq("workspace_id", w.id).eq("user_id", ben);
     const { error } = await db().rpc("hand_over", { ws: w.id, leaving: ben, successor: sara, actor_role: "admin" });
     expect(error?.message).toMatch(/only Owners remove an Owner/);
+  });
+});
+
+describe("removing a member never shows their Metrics to the successor, and never waits for it (#2949)", () => {
+  it("keeps Ben's own Metric on his dashboard, takes off a Metric only shared with him, records a Version and reveals nothing", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const d = await createDashboard(w.actor(ben, "member"), "Ben board");
+    const mine = await w.metric(ben); const theirs = await w.metric(sara);
+    await w.share(theirs.id, ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: mine.id });
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: theirs.id });
+    const done = await removeMember(w.actor(sara), ben, ann);
+    expect(done.metricsLeftOff).toBe(1);
+    expect(await ownerOf("dashboards", d)).toBe(ann);
+    const { data: left } = await db().from("widgets").select("metric_ids").eq("dashboard_id", d);
+    const shown = (left ?? []).flatMap((x) => x.metric_ids as number[]);
+    expect(shown).toContain(mine.id);
+    expect(shown).not.toContain(theirs.id);
+    const { data: versions } = await db().from("versions").select("message").eq("object_type", "dashboard").eq("object_id", d);
+    const notes = (versions ?? []).map((v) => String(v.message ?? ""));
+    expect(notes.some((n) => /^1 Metric left off: \S+ cannot see it$/.test(n) || /^1 Metric left off: [^:]+ cannot see it$/.test(n))).toBe(true);
+    expect(notes.join(" ")).not.toContain(theirs.slug);
+    // Ann never gained sight of it.
+    const { getMetrics } = await import("./workspace-data");
+    const { visibilityOfMany } = await import("./access");
+    const sight = await visibilityOfMany(w.id, await getMetrics(w.id));
+    expect(sight(ann).metrics.has(theirs.id)).toBe(false);
+  });
+
+  it("removes without leaving anything off when the successor sees it all", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const d = await createDashboard(w.actor(ben, "member"), "Ben board");
+    const mine = await w.metric(ben);
+    await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: mine.id });
+    expect((await removeMember(w.actor(sara), ben, ann)).metricsLeftOff).toBe(0);
+    const { data: left } = await db().from("widgets").select("metric_ids").eq("dashboard_id", d);
+    expect((left ?? []).flatMap((x) => x.metric_ids as number[])).toEqual([mine.id]);
   });
 });

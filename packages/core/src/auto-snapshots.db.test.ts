@@ -130,7 +130,7 @@ describe("automatic Snapshots", () => {
     const daily = [];
     for (const name of ["Orders", "Visits", "Returns"]) {
       const m = await w.metric(owner.personId, { name, period: "day" });
-      await placeWidget(owner, dash, { type: "metric", id: m.id });
+      await placeWidget(owner, dash, { type: "metric", id: m.id }, undefined, { confirmReveal: true });
       daily.push(m);
     }
     const y = await createDashboard(owner, "Daily year");
@@ -159,15 +159,15 @@ describe("automatic Snapshots", () => {
   });
 
   it("count it as failed, and go on with the others, when the owner may not take it", async () => {
-    const { w, owner, ben, dash } = await setup();
-    // Ben places his own Metric, which Sara does not see: her automatic Snapshot cannot vouch for it.
-    const payroll = await w.metric(ben.personId, { name: "Payroll" });
-    await placeWidget(ben, dash, { type: "metric", id: payroll.id });
+    const { w, owner, dash } = await setup();
+    // Pia owns a dashboard set to Snapshots, then becomes a Guest: a Guest may not take one, so hers is counted failed (an owner always sees every Metric on their own, #2949).
+    const pia = await w.person("member");
+    const other = await createDashboard(w.actor(pia, "member"), "Pia's");
+    await setAutoSnapshots(w.actor(pia, "member"), other, { every: "month", waitDays: 0 });
     await setAutoSnapshots(owner, dash, { every: "month", waitDays: 0 });
-    const other = await createDashboard(owner, "Other");
-    await setAutoSnapshots(owner, other, { every: "month", waitDays: 0 });
+    await db().from("memberships").update({ role: "guest" }).eq("workspace_id", w.id).eq("user_id", pia);
     const { effects } = fakeNotices();
     expect(await takeDueSnapshots(w.id, "2026-11-01", effects)).toEqual({ taken: 1, failed: 1 });
-    expect(await listSnapshots(owner, dash)).toEqual([]);
+    expect(await listSnapshots(w.actor(pia, "guest"), other)).toEqual([]);
   });
 });

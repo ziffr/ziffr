@@ -9,6 +9,7 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 
 const deckChoices = vi.fn(async () => [{ id: 3, name: "Board deck" }]);
 vi.mock("@/app/convert-actions", () => ({ addToDeck: vi.fn(), addSnapshotToDeck: vi.fn(), deckChoices: () => deckChoices() }));
+vi.mock("@/lib/place-consenting", () => ({ placeWidgetAsking: vi.fn(), addToDeckAsking: vi.fn(), fixListsAsking: vi.fn() }));
 vi.mock("@/app/template-actions", () => ({ saveTemplate: vi.fn() }));
 vi.mock("@/app/deck-workflow-template-actions", () => ({ saveAsDeckTemplate: vi.fn() }));
 vi.mock("@/app/dashboard-template-actions", () => ({

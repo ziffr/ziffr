@@ -12,6 +12,7 @@ import { visibleMetricIds } from "./access";
 import { dashboardWidgets } from "./page-data";
 import { share } from "./sharing";
 import { fixTagLists } from "./tag-lists";
+import { RevealNeedsConfirm } from "./reveal-consent";
 import { visibleTags } from "./tag-sight";
 import { deleteTag, mergeTags, setMetricTags } from "./tags";
 import { saveDashboardTemplate } from "./templates";
@@ -71,7 +72,7 @@ describe("a widget of all Metrics tagged X", () => {
     expect([...seen]).toEqual([t.b.id]);
     expect((await drawn(t, "mia")).metric_ids).toEqual([t.b.id]);
     // A fixed widget on the same dashboard still opens its Metric, as it always did.
-    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: t.c.id });
+    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: t.c.id }, undefined, { confirmReveal: true });
     expect([...(await visibleMetricIds(t.id, t.mia, await getMetrics(t.id)))].sort((x, y) => x - y)).toEqual([t.b.id, t.c.id].sort((x, y) => x - y));
   });
 
@@ -96,7 +97,7 @@ describe("a widget of all Metrics tagged X", () => {
     expect(data?.metric_ids).toEqual([]);
     expect(data?.settings.tagView).toBeUndefined();
     await expect(updateWidget(t.as.sara, t.widget, { settings: {} })).rejects.toBeInstanceOf(Refused);
-    await updateWidget(t.as.sara, t.widget, { settings: {}, metricIds: [t.a.id, t.b.id] });
+    await updateWidget(t.as.sara, t.widget, { settings: {}, metricIds: [t.a.id, t.b.id] }, { confirmReveal: true });
     // The list is now fixed, so the dashboard's Share opens what it names, as it does for any fixed widget.
     expect((await drawn(t, "mia")).metric_ids).toEqual([t.a.id, t.b.id]);
   });
@@ -123,7 +124,10 @@ describe("a View Link, a deck and a template", () => {
     const input = { label: "Board", expires: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), frozen: false };
     await expect(createViewLink(t.as.sara, "dashboard", t.dashboard, input)).rejects.toBeInstanceOf(Refused);
     await expect(fixTagLists(t.as.mia, t.dashboard)).rejects.toBeInstanceOf(Forbidden);
-    expect(await fixTagLists(t.as.sara, t.dashboard)).toBe(1);
+    // The fixed list shows Alpha and Charlie to Mia, who cannot see them: the owner confirms first (#2949), and nothing changed meanwhile.
+    await expect(fixTagLists(t.as.sara, t.dashboard)).rejects.toBeInstanceOf(RevealNeedsConfirm);
+    expect((await drawn(t, "mia")).settings.tagView).toBeDefined();
+    expect(await fixTagLists(t.as.sara, t.dashboard, { confirmReveal: true })).toBe(1);
     const fixed = await drawn(t, "mia");
     expect(fixed.settings.tagSource).toBeUndefined();
     expect(fixed.metric_ids).toEqual([t.a.id, t.b.id, t.c.id]);

@@ -1,6 +1,7 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
+import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
 import { db } from "./db";
@@ -161,7 +162,7 @@ const HIDDEN = "This version shows metrics that are not shared with you, so it c
 /** Writes an old state back and records it as a new version: history only ever grows. A restore places widgets
  * like a drop does (only known templates, only Metrics the restorer sees, including those named in settings), so an
  * old version cannot bring back a Metric that was taken off a shared dashboard. */
-export async function restoreVersion(actor: Actor, versionId: number, effects: RestoreEffects = restoreEffectsFor(actor)) {
+export async function restoreVersion(actor: Actor, versionId: number, effects: RestoreEffects = restoreEffectsFor(actor), opts: { confirmReveal?: boolean } = {}) {
   const v = await restorable(actor, versionId);
   await refuseSeededRestore(actor, v.object_type, v.object_id);
   const s = { ...(await openVersionSnapshot(actor.workspaceId, v.object_type, v.object_id, v.version, v.snapshot)) };
@@ -173,6 +174,17 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     if (widgets.some((w) => !w.template || !isDashboardView(w.template))) throw new Forbidden();
     const seen = await visible();
     if (widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)).some((m) => !seen.has(m))) throw new Error(HIDDEN);
+    // A restore cannot ask: it brings back Metrics only when the caller says everyone who sees the dashboard may see them (#2949).
+    const back = widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings));
+    if (v.object_type === "widget") {
+      const { data: cw } = await db().from("widgets").select("dashboard_id, metric_ids, settings").eq("id", id).eq("workspace_id", ws).maybeSingle();
+      const had = new Set(widgetMetricIds((cw?.metric_ids as number[] | undefined) ?? [], cw?.settings as WidgetSettings));
+      if (cw?.dashboard_id) await assertRevealConfirmed(actor, { type: "dashboard", id: cw.dashboard_id as number }, back.filter((m) => !had.has(m)), opts.confirmReveal);
+    } else {
+      const { data: cws } = await db().from("widgets").select("metric_ids, settings").eq("dashboard_id", id).eq("workspace_id", ws);
+      const had = new Set((cws ?? []).flatMap((w) => widgetMetricIds((w.metric_ids as number[] | null) ?? [], w.settings as WidgetSettings)));
+      await assertRevealConfirmed(actor, { type: "dashboard", id }, back.filter((m) => !had.has(m)), opts.confirmReveal);
+    }
   }
   if (v.object_type === "template" && !(isView(String(s.view)) || s.view === "slide")) throw new Forbidden();
   // Whether Ziffr made the deck, from its row as it is now: a restore never writes that mark, whatever a Version holds.
@@ -186,6 +198,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     if (problem) throw new Refused(problem);
     const seen = await visible();
     if (deckMetricIdsAdded(cur?.document, s.document, deckMade).some((m) => !seen.has(m))) throw new Error(HIDDEN);
+    await assertRevealConfirmed(actor, { type: "deck", id }, deckMetricIdsAdded(cur?.document, s.document, deckMade), opts.confirmReveal);
     // A made deck, or a form no reader knows, is held to more (spec 0069).
     // Its Snapshot Parts too: a restore puts their headlines back, so the restorer is one who is sent each of them.
     const parts = new Set<string>();

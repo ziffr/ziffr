@@ -151,12 +151,12 @@ describe("sharing", () => {
     const { data: theirs } = await db().from("groups").select("id").eq("workspace_id", other.id).eq("everyone", true).single();
     await expect(shareWithGroup(w.actor(sara), "metric", m.id, theirs!.id, "viewer")).rejects.toEqual(forbidden);
   });
-  it("refuses sharing a deck that shows Metrics its owner does not see", async () => {
+  it("shares a deck with the Metrics on it, which its owner sees through it (#2949)", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
     const secret = await w.metric(ben);
     const doc = { store: { "shape:1": { type: "ziffr-widget", props: { metricIds: [secret.id], settings: "{}" } } } };
     const { data: deck } = await db().from("decks").insert({ name: "Board", owner_id: sara, workspace_id: w.id, document: doc }).select("id").single();
-    await expect(share(w.actor(sara), "deck", deck!.id, ben, "viewer")).rejects.toEqual(forbidden);
+    await expect(share(w.actor(sara), "deck", deck!.id, ben, "viewer")).resolves.toBeUndefined();
   });
 });
 

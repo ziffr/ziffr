@@ -8,13 +8,14 @@
 // foreign or hidden; the per-person hand-over reads nothing about the items and answers only counts. No answer, Version
 // or Audit Log line carries the name of an item, so a private item is never named.
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { ServerFault } from "./server-fault";
 import { refuseInDemo } from "./demo";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
 import { deliverNotice } from "./deliveries";
 import { visibleDashboards, visibleDecks } from "./access";
+import { handoverReveals, unseenOnObjects } from "./reveal-consent";
 
 /** The most ticked items one call takes. */
 export const CONTENT_HANDOVER_MAX = 50;
@@ -52,6 +53,8 @@ async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: strin
   // As `removeMember`: only an Owner takes an Owner's things. Checked again here, right before the write, so a Member promoted
   // to Owner since the first check is not moved by an Admin. A failed lookup throws and the item is not moved.
   if (actor.role !== "owner" && from !== actor.personId && (await ownersAmong(ws, [from])).has(from)) return false;
+  // The owner sees every Metric on it (#2949): never move it to someone who cannot see them all; Metrics are shared first.
+  if ((await unseenOnObjects(ws, to, [{ type: kind, id }])).size) throw new Refused(handoverReveals(toName));
   const { data: moved, error } = await db().from(TABLE[kind]).update({ owner_id: to }).eq("id", id).eq("workspace_id", ws).eq("owner_id", from).select("id");
   if (error || !moved?.length) return false;
   // From here the owner column has moved: a failure is reported as moved, with an incomplete record, never as not handed over.
@@ -134,8 +137,8 @@ export async function handOverContent(
       try {
         const moved = await moveOne(actor, w.kind, w.id, from, to, names.get(from)!, toName, keepEditor);
         results.push({ ...w, ok: moved !== false, message: moved === "moved" ? "Handed over." : moved === "incomplete" ? "Handed over, but its record is incomplete." : "It changed hands meanwhile; look again." });
-      } catch {
-        results.push({ ...w, ok: false, message: "Could not be handed over. Try again." });
+      } catch (e) {
+        results.push({ ...w, ok: false, message: e instanceof Refused ? e.message : "Could not be handed over. Try again." });
       }
     }
     const done = results.filter((r) => r.ok).length;
