@@ -174,7 +174,7 @@ describe("the results under the canvas", () => {
     await act(async () => { host.querySelector("form")!.requestSubmit(); });
   };
 
-  it("puts the answer outside the panel, titled with the question and the Metrics, with a place for a chart above the Takeaway", async () => {
+  it("puts the answer outside the panel, titled with the question and the Metrics, with the answer above the place for the chart", async () => {
     await mount([fact(1, "Revenue"), fact(2, "Visits")]);
     await runOne("Do Revenue and Visits rise", "Revenue and Visits rose together.");
     expect(host.querySelector("aside")!.textContent).not.toContain("rose together");
@@ -184,8 +184,8 @@ describe("the results under the canvas", () => {
     expect(result.textContent).toContain("About Revenue, Visits");
     const chart = result.querySelector("[data-result-chart]")!;
     const take = [...result.querySelectorAll("*")].find((n) => n.textContent === "Revenue and Visits rose together." && n.children.length === 0)!;
-    // The chart's place comes before the Takeaway in the page's order.
-    expect(chart.compareDocumentPosition(take) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The answer is read before the chart.
+    expect(chart.compareDocumentPosition(take) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it("keeps the last three results, newest first, each of which can be folded away", async () => {

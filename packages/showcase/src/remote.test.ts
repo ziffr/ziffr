@@ -46,6 +46,7 @@ beforeEach(async () => {
     if (u === "/api/showcase/v1/status") return json(res, 200, { formats, runnerVersion: 3, partner: { name: "Acme Consulting", slug: "acme" }, quota: { used: 1, max: 10 } });
     if (u === "/api/showcase/v1/showcases" && req.method === "POST") { made = true; return json(res, 201, { showcase: { name: "demo" } }); }
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "GET") return made ? json(res, 200, { showcase: {} }) : json(res, 404, { error: { code: "not_found", message: "No such Showcase." } });
+    if (u.startsWith("/api/showcase/v1/kpis?")) return json(res, 200, { kpis: u.includes("industry=energy") ? [] : [{ name: ESC, function: "sales", unit: "count", goodDirection: "up", calculated: false, formula: "", source: "seed", agreed: 0, accepted: 0, changed: 0 }, { name: "Fake number", function: "finance", unit: "EUR", goodDirection: "", calculated: true, formula: "a - b", source: "interviews", agreed: 3, accepted: 0, changed: 0 }] });
     if (u === "/api/showcase/v1/login" && req.method === "POST") return loginAnswer ? loginAnswer(res) : json(res, 201, { url: `${base}/showcase/partner/enter#t=fakekeytoken`, expiresAt: "2027-01-01T10:10:00Z" });
     if (u === "/api/showcase/v1/showcases/demo/links" && linkAnswer !== undefined) return json(res, 200, { link: linkAnswer });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT" && evilMistake) return json(res, 422, { ok: false, errors: [{ message: ESC, fix: ESC }], mistakes: [{ path: ESC, message: ESC, fix: ESC, line: ESC, allowed: [ESC], limit: ESC, didYouMean: ESC, extra: ESC }] });
@@ -286,5 +287,19 @@ describe("the key", () => {
     expect(() => serverAddress("https://user:pw@showcase.example.com")).toThrow();
     expect(serverAddress("https://showcase.example.com/")).toBe("https://showcase.example.com");
     expect(serverAddress("http://localhost:3000")).toBe("http://localhost:3000");
+  });
+});
+
+describe("kpis", () => {
+  it("asks with the three words, shows each suggestion with its source and cuts the server's text", async () => {
+    const r = await go("kpis", "--industry", "retail", "--use-type", "project", "--function", "sales");
+    expect(r.code, r.out.join("\n")).toBe(0);
+    expect(seen.at(-1)!.url).toBe("/api/showcase/v1/kpis?industry=retail&useType=project&function=sales");
+    expect(r.out[0]).toContain("starter suggestion");
+    expect(r.out[0]).not.toContain("\u001b");
+    expect(r.out[1]).toBe("Fake number (finance; EUR; calculated: a - b) [from interviews: agreed 3 or more, accepted as proposed fewer than 3, changed fewer than 3]");
+  });
+  it("says so when there is nothing", async () => {
+    expect((await go("kpis", "--industry", "energy", "--use-type", "project")).out).toEqual(["No suggestions for this industry and kind of use."]);
   });
 });

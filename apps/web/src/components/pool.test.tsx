@@ -8,6 +8,8 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { formatValue } from "@ziffr/core/format";
 
 vi.mock("@/app/canvas-actions", () => ({ deleteSavedWidget: vi.fn() }));
+const { about } = vi.hoisted(() => ({ about: vi.fn(async () => ({ owner: "Ann", from: "Calculated from other Metrics: Orders + Refunds." })) }));
+vi.mock("@/app/metric-about-actions", () => ({ metricAboutAction: about }));
 // Server action modules the template menu imports, never called here.
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/viewer", () => ({}));
@@ -43,6 +45,10 @@ describe("a Metric's Preview in the Pool", () => {
     const points = data.series[m.slug];
     expect(c.textContent).toContain(formatValue(m, points[points.length - 1].value, data.numberStyle));
     expect(c.textContent).toMatch(/Monthly/);
+    expect(about).toHaveBeenCalledWith(m.id);
+    expect(c.textContent).toContain("Owner: Ann");
+    expect(c.textContent).toContain("Calculated from other Metrics: Orders + Refunds.");
+    expect(c.textContent).toContain("Latest:");
   });
 
   it("closes with its ⓘ again, with Escape, and with a tap elsewhere", async () => {
