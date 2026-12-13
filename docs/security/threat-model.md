@@ -408,7 +408,8 @@ A stopped import can be continued by giving a file again. Only the Owner of the 
 | A different file given on resume | The file must have the very digest of the file the import started with, and it is checked again from its first line as if new. |
 | A stalled old process waking after a resume | Every run carries a token in the job row. The old process's checkpoint, progress and end writes filter on its token, and values are written in one database step that checks the token (`import_write_values`). Before each write that cannot be repeated (Metrics, people, notes, Contacts and the like) it checks the token again and throws when the job carries another. The Workspace's values are counted at the end and must equal what the run wrote. |
 | Upload deletion | A refused resume deletes only a file made for that person (their id is in the name) and that no one else's job names. Older names without an id are left to the end of the job or the sweep. |
-| **Not covered** | The check before a write that cannot be repeated is not in the same database step as the write: a process stalled in that instant can still write once. The value count and the sweep catch the values, not a second Metric or Contact. |
+| Resuming past the limit of running imports | A resume claims its job under the same database lock that counts the running imports at a first start (`resume_workspace_import`), so resumes and starts made at once cannot pass `MAX_RUNNING_IMPORTS`. |
+| **Not covered** | The check before a write that cannot be repeated is not in the same database step as the write. A process stalled in that instant can still write that one record after the job was ended. No resume can run beside it: the checkpoint is removed before the first such write, and a job without one is undone, not continued. |
 
 ### Organisation Requests: add people (spec 0114, ticket 2)
 
