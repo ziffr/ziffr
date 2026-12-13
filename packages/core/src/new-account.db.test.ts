@@ -97,6 +97,12 @@ describe("a new and empty account", () => {
     await keeps(tried);
   });
 
+  it("is not empty while somebody else may mail a deck to its address", async () => {
+    const w = await ws(); const owner = await w.person("owner"); const mailed = await justSignedIn();
+    await db().from("deck_mail_approvals").insert({ workspace_id: w.id, person_id: owner, address: mailed.email, address_key: mailboxKey(mailed.email) }).throwOnError();
+    await keeps(mailed);
+  });
+
   it("is not empty while an Organisation Request names its address", async () => {
     const w = await ws(); const owner = await w.person("owner"); const asked = await justSignedIn();
     const { data } = await db().from("workspaces").select("organisation_id").eq("id", w.id).single().throwOnError();

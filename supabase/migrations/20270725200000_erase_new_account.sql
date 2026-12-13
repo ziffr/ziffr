@@ -48,6 +48,8 @@ begin
     or exists (select 1 from share_proposals s where lower(s.recipient_email) = address or s.recipient_key = p_mailbox)
     or exists (select 1 from release_list_recipients l where lower(l.email) = address
                or l.address_hash = encode(sha256(convert_to(address, 'UTF8')), 'hex'))
+    or exists (select 1 from deck_mails d where lower(d.recipient_email) = address or d.recipient_key = p_mailbox)
+    or exists (select 1 from deck_mail_approvals a where a.address = lower(p_address) or a.address_key = p_mailbox)
     or exists (select 1 from trial_spent t where t.address_hash = encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex'))
   );
 end $$;
