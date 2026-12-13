@@ -401,6 +401,15 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   return inv.workspace_id as string;
 }
 
+/** Why the database kept this Owner. Where there is another Owner, they are blocked, and "make someone else Owner" alone would mislead. */
+export async function lastOwnerWords(workspaceId: string, leavingId: string): Promise<string> {
+  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", leavingId);
+  for (const o of data ?? []) {
+    if (await personBlockedIn(o.user_id as string, workspaceId).catch(() => false)) return "A workspace keeps at least one Owner who is not blocked, and the other Owner is blocked. Make someone else Owner first.";
+  }
+  return "A workspace keeps at least one Owner. Make someone else Owner first.";
+}
+
 /** Changes a member's role. Owners and Admins may; only Owners make or remove Owners; the last Owner stays. */
 export async function setRole(actor: Actor, personId: string, role: WorkspaceRoleName) {
   notDemo(actor);
@@ -432,7 +441,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   const roleEvent = { kind: "member.role_changed" as const, object: { type: "person" as const, id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } };
   const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
   // The database refuses to leave a workspace without an Owner, also when two changes race.
-  const refused = (message: string) => new Error(/at least one Owner/.test(message) ? "A workspace keeps at least one Owner. Make someone else Owner first." : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
+  const refused = async (message: string) => new Error(/at least one Owner/.test(message) ? await lastOwnerWords(actor.workspaceId, personId) : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
   // Leaving Guest: no key from before comes back to life. Ended before the change, so none works in between.
   if (promoted) await revokeKeysForGuestChange(actor, personId);
   if (involvesGuest) {
@@ -444,12 +453,12 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     }
     // Written only over the role that was checked above, with its event or not at all: a change made meanwhile (a transfer of ownership) stands.
     const { data: done, error } = await withPeopleRoom(actor.workspaceId, personId, role, () => db().rpc("set_member_role", { p_workspace: actor.workspaceId, p_person: personId, p_from: current.role, p_to: role, p_event: row }));
-    if (error) throw refused(error.message);
+    if (error) throw await refused(error.message);
     if (done !== true) throw new Error("The role changed meanwhile; try again.");
   } else {
     // Written only over the role that was checked above: a change made meanwhile (a transfer of ownership) stands.
     const { data: changed, error } = await db().from("memberships").update({ role }).eq("workspace_id", actor.workspaceId).eq("user_id", personId).eq("role", current.role).select("user_id");
-    if (error) throw refused(error.message);
+    if (error) throw await refused(error.message);
     if (!changed?.length) throw new Error("The role changed meanwhile; try again.");
   }
   // A Guest has no Access Keys either: theirs are revoked, the same way as by hand.

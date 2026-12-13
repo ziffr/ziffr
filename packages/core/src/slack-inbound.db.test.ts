@@ -2,6 +2,7 @@
 // in the thread of a sent Delivery records a value, answers in the Thread, proposes a Correction; buttons approve and
 // stop; a link code links. Another Slack user, another Slack workspace or app, an unknown thread, an old Delivery and
 // a repeated event change nothing.
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -73,6 +74,17 @@ describe("Slack's signature", () => {
 });
 
 describe("answers by Slack", () => {
+  it("refuses a reply from a person their Organisation has blocked", async () => {
+    const { w, sara, bot, ann, annSlack, m } = await setup();
+    await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });
+    const d = await sent(w.id, ann);
+    const undo = await blockInOrganisationOf(w.id, ann);
+    try {
+      expect(await receiveSlackEvent(message(bot, annSlack, d.slack_channel, d.slack_ts, "17"))).toEqual({ outcome: "refused" });
+      expect(await valuesOf(m.id)).toEqual([]);
+    } finally { await undo(); }
+  });
+
   it("records the value from a reply in a Prompt's thread, once per event, and says so in the thread", async () => {
     const { w, sara, bot, ann, annSlack, m } = await setup();
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });
