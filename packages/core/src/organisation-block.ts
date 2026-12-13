@@ -21,10 +21,12 @@ const ASK_AGAIN_MS = 86_400_000;
 
 type Place = { workspaceId: string; workspaceName: string; role: string };
 
-/** The Organisation's counted Workspaces the person is in (demo, Practice, Trial and closed ones left out, as the people list does). */
+/** Every Workspace of the Organisation the person is in, except the demo: the same set the database's `person_blocked_in` enforces
+ * the block on (Practice, Trial and closed Workspaces included), so the last-Owner check, the Audit Logs and the notices reach
+ * every Workspace the block touches. */
 async function placesOf(organisationId: string, personId: string): Promise<Place[]> {
   const { data: ws, error } = await db().from("workspaces").select("id, name").eq("organisation_id", organisationId)
-    .neq("id", DEMO_WORKSPACE_ID).is("practice_for", null).is("trial_ends_at", null).is("closed_because", null);
+    .neq("id", DEMO_WORKSPACE_ID);
   if (error) throw new Error("The Workspaces could not be read.");
   const names = new Map((ws ?? []).map((w: Record<string, unknown>) => [w.id as string, w.name as string]));
   if (!names.size) return [];
@@ -113,21 +115,17 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   const { data: row, error } = await db().from("organisation_blocks").select("*").eq("organisation_id", admin.organisationId).eq("person_id", personId).maybeSingle();
   if (error) throw new Error("The block could not be read.");
   if (!row) return; // not blocked: nothing to do
-  const count = async (fn: "organisation_people_count" | "organisation_guest_count") => {
-    const { data, error: e } = await db().rpc(fn, { p_org: admin.organisationId });
-    if (e || typeof data !== "number") throw new Error("The Allowance use could not be read.");
-    return data;
-  };
-  const [peopleBefore, guestsBefore, peopleLimit, guestLimit] = await Promise.all([count("organisation_people_count"), count("organisation_guest_count"), resolvePeopleAllowance(admin.organisationId), resolveGuestAllowance(admin.organisationId)]);
-  const { error: del } = await db().from("organisation_blocks").delete().eq("organisation_id", admin.organisationId).eq("person_id", personId);
-  if (del) throw new Error("The block could not be lifted.");
-  const [peopleAfter, guestsAfter] = await Promise.all([count("organisation_people_count"), count("organisation_guest_count")]);
-  const noPeople = peopleLimit !== null && peopleAfter > peopleLimit && peopleAfter > peopleBefore;
-  const noGuests = guestLimit !== null && guestsAfter > guestLimit && guestsAfter > guestsBefore;
-  if (noPeople || noGuests) {
-    await db().from("organisation_blocks").insert(row); // put it back as it was: nobody is removed to make room
-    throw new Refused(noPeople ? `There is no room for another person (${peopleBefore} of ${peopleLimit}). Make room first or raise the Plan.` : `There is no room for another Guest (${guestsBefore} of ${guestLimit}). Make room first or raise the Plan.`);
+  const [peopleLimit, guestLimit] = await Promise.all([resolvePeopleAllowance(admin.organisationId), resolveGuestAllowance(admin.organisationId)]);
+  // One database step: it checks the room with the person counted again and deletes the row only if there is room (else it
+  // raises and nothing changes), so the lift is never in place without room and never re-inserted afterwards.
+  const { data: lifted, error: del } = await db().rpc("lift_organisation_block", { p_org: admin.organisationId, p_person: personId, p_people_limit: peopleLimit, p_guest_limit: guestLimit });
+  if (del) {
+    const m = String(del.message ?? "");
+    if (m.includes("no_room_people")) throw new Refused(`There is no room for another person (limit ${peopleLimit}). Make room first or raise the Plan.`);
+    if (m.includes("no_room_guests")) throw new Refused(`There is no room for another Guest (limit ${guestLimit}). Make room first or raise the Plan.`);
+    throw new Error("The block could not be lifted.");
   }
+  if (lifted !== true) return; // lifted at the same moment by another Admin: nothing more to write or tell
   const places = await placesOf(admin.organisationId, personId);
   const [by, they, org] = await Promise.all([personFacts(admin.personId), personFacts(personId), organisationName(admin.organisationId)]);
   for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_unblocked", object: { type: "person", id: personId, name: they.name } });

@@ -86,4 +86,28 @@ describe("blockPerson and unblockPerson", () => {
     await expect(unblockPerson(me, ben)).rejects.toThrow(/no room/);
     expect(await personBlockedIn(ben, s.w.id)).toBe(true);
   });
+
+  it("covers a Practice-style closed Workspace too: audit line written, and the last Owner there is checked", async () => {
+    const s = await setup();
+    const ben = await s.w.person("owner");
+    const me = { personId: s.owner, organisationId: s.organisation };
+    // A closed Workspace is still blocked by `person_blocked_in`, so it is in the audit, the notices and the last-Owner check.
+    await db().from("workspaces").update({ closed_because: "test" }).eq("id", s.w.id).throwOnError();
+    await blockPerson(me, ben);
+    const { data: audit } = await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).eq("kind", "person.organisation_blocked");
+    expect(audit).toHaveLength(1);
+  });
+
+  it("lifts atomically: a refused lift leaves the block in place and a lift with room removes it", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member");
+    const me = { personId: s.owner, organisationId: s.organisation };
+    await blockPerson(me, ben);
+    const { error } = await db().rpc("lift_organisation_block", { p_org: s.organisation, p_person: ben, p_people_limit: 0, p_guest_limit: null });
+    expect(error?.message).toMatch(/no_room_people/);
+    expect(await personBlockedIn(ben, s.w.id)).toBe(true);
+    const { data } = await db().rpc("lift_organisation_block", { p_org: s.organisation, p_person: ben, p_people_limit: null, p_guest_limit: null });
+    expect(data).toBe(true);
+    expect(await personBlockedIn(ben, s.w.id)).toBe(false);
+  });
 });

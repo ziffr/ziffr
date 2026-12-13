@@ -42,7 +42,8 @@ export const myWorkspaces = cache(async (personId: string) => {
   // A Workspace an Installation Admin closed is none of theirs either, for as long as it is closed: nobody signs in to it.
   const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
   // An Organisation Block (spec 0114) takes the Organisation's Workspaces out of this list: nothing else in the app can then open one.
-  const { data: paused } = await db.rpc("organisation_blocks_of", { p_person: personId });
+  const { data: paused, error: pausedError } = await db.rpc("organisation_blocks_of", { p_person: personId });
+  if (pausedError) throw new Error("Ziffr could not check this account. Try again in a moment."); // fail closed: an unread block never means "not blocked"
   const pausedBy = new Set(((paused ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
   return (data ?? []).filter((m) => !pausedBy.has((m.workspaces as unknown as { organisation_id: string }).organisation_id))
     .map((m) => ({ ...(m.workspaces as unknown as { id: string; name: string }), role: m.role as WorkspaceRoleName }));
@@ -58,7 +59,8 @@ export const currentWorkspaceId = cache(async (): Promise<string> => {
     const person = await viewerId();
     if ((await closedWorkspacesOf(person)).length) redirect("/closed");
     // Someone paused by an Organisation is told so, with whom to ask (spec 0114).
-    const { data: paused } = await db.rpc("organisation_blocks_of", { p_person: person });
+    const { data: paused, error: pausedError } = await db.rpc("organisation_blocks_of", { p_person: person });
+    if (pausedError) throw new Error("Ziffr could not check this account. Try again in a moment.");
     if ((paused ?? []).length) redirect("/paused");
     redirect("/welcome");
   }

@@ -63,3 +63,31 @@ language sql volatile security definer set search_path = public as $$
     and not organisation_person_counted(p_org, m.user_id)
     and not organisation_blocked(p_org, m.user_id)
 $$;
+
+-- Lifts a block in one step: counts the People and Guest Allowance use now, deletes the row, counts again, and raises (so the
+-- delete is rolled back) when the lift would put either over its limit and above what it was. A limit of null means unlimited.
+-- An advisory lock per Organisation keeps two lifts from checking the same room. True when this call lifted it, false when
+-- there was no block.
+create function lift_organisation_block(p_org uuid, p_person text, p_people_limit int, p_guest_limit int) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  people_before int; guests_before int; people_after int; guests_after int; gone int;
+begin
+  perform pg_advisory_xact_lock(hashtext('organisation_block:' || p_org::text));
+  people_before := organisation_people_count(p_org);
+  guests_before := organisation_guest_count(p_org);
+  delete from organisation_blocks where organisation_id = p_org and person_id = p_person;
+  get diagnostics gone = row_count;
+  if gone = 0 then return false; end if;
+  people_after := organisation_people_count(p_org);
+  guests_after := organisation_guest_count(p_org);
+  if p_people_limit is not null and people_after > p_people_limit and people_after > people_before then
+    raise exception 'no_room_people';
+  end if;
+  if p_guest_limit is not null and guests_after > p_guest_limit and guests_after > guests_before then
+    raise exception 'no_room_guests';
+  end if;
+  return true;
+end $$;
+revoke execute on function lift_organisation_block(uuid, text, int, int) from public, anon, authenticated;
+grant execute on function lift_organisation_block(uuid, text, int, int) to service_role;
