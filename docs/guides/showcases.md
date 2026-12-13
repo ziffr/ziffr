@@ -323,7 +323,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `name` | text, 1 to 80 characters; required | The Dashboard's name; Shares refer to it. |
 | `template` | one of 16 words, such as `agency-monthly`, `finance-monthly`, `forecast-weekly`, `github-builds-health`, `github-code-issues-pull-requests`, `github-overview`, `github-popularity-traffic-releases`, `operations-weekly` (`pnpm showcase vocabulary` lists all) | A Dashboard Template name. Either this or `widgets`. |
 | `widgets` | list of objects, 1 to 24 items | The widgets of a declared Dashboard, each showing one Metric. See `workspaces[].dashboards[].widgets[]`. |
-| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so). |
+| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Without one, the Workspace's Owner does. An owner who is a member or guest must see the Metrics on it. |
 
 #### `workspaces[].dashboards[].widgets[]`
 
@@ -544,7 +544,7 @@ Workflows are declared with a ready-made `template` (`reminders`, `approval`, `m
 
 ### Owners and Shares
 
-A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A Workspace may list `shares` (to a person or a Group, as viewer or editor). When the file says nothing, the first Owner or Admin of the Workspace owns everything and everything is shared as viewer with every other person of the file, Guests included, so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. A Dashboard `owner` is accepted but not built yet: the Workspace's Owner owns it.
+A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A Workspace may list `shares` (to a person or a Group, as viewer or editor). When the file says nothing, the first Owner or Admin of the Workspace owns everything and everything is shared as viewer with every other person of the file, Guests included, so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. A Dashboard or Deck goes to its `owner`. An owner who is a member or guest must see the Metrics it shows (by owning them, submitting them or a Share); `check` refuses it otherwise. Made-up history of a percentage stays between 0 and 100 unless the file itself goes past that; `allowedMin` and `allowedMax` of a Metric are kept.
 
 ### Offers and offered references
 
@@ -557,7 +557,7 @@ Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Wo
 - The file is at most 1,000,000 bytes, a logo 150 KB, at most 50 Workspaces and 5,000 Metrics in all.
 - Numbers are generated from a `shape` and a seed, or written as literal `values`; the same file always gives the same numbers.
 - Workflows, connectors and Feed settings are intent: nothing runs, sends or connects.
-- A Dashboard or Deck `owner` other than the Workspace's Owner is not built; offered Metrics in widgets, Decks and analysis are not built.
+- Offered Metrics in Decks and analysis are not built.
 - A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`. A name or a slip is refused with a did-you-mean.
 - The check also refuses what the build would stop on: an address used in more than one Workspace, an Alert whose `by` person cannot see the Metric (make its owner, a submitter or a person it is shared with the `by`, or share the Metric), and a Derived Metric whose formula uses another Derived Metric (write it from plain Metrics or Totals).
 - Real names, addresses, figures, keys and secrets must never appear: the check refuses anything that looks like a secret, and every address must end in `.invalid`.

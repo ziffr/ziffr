@@ -3,7 +3,7 @@
 // Every piece of text from the file is escaped; colours are re-checked as hex; the logo is accepted only as a PNG or JPEG data address.
 // Like `handover.ts` it never prints a seed, a comment or `meta.note`. The deep links use the Showcase's own https address (`baseUrl`), else a placeholder that opens nothing.
 import { formulaOfferedRefs, type ExpandedShowcase, type ShowcaseMetric, type ShowcaseWorkspace } from "./format.js";
-import { generate } from "./generate.js";
+import { generate, seriesLimits } from "./generate.js";
 
 /** What the page may be told besides the file. */
 export type HandoverHtmlOptions = {
@@ -175,7 +175,7 @@ export function seriesOf(w: ShowcaseWorkspace, m: ShowcaseMetric, depth = 0): nu
   }
   if (m.formula && !m.key) return [];
   const n = m.values?.length ?? m.periods ?? 24;
-  const v = [...(m.values ?? generate({ shape: m.shape ?? "steady-growth", ...(m.level !== undefined ? { level: m.level } : {}), ...(m.from !== undefined ? { from: m.from } : {}), ...(m.to !== undefined ? { to: m.to } : {}), periods: n, seed: `${w.slug}/${m.id}/${m.seed ?? 0}` }))];
+  const v = [...(m.values ?? generate({ shape: m.shape ?? "steady-growth", ...(m.level !== undefined ? { level: m.level } : {}), ...(m.from !== undefined ? { from: m.from } : {}), ...(m.to !== undefined ? { to: m.to } : {}), ...seriesLimits(m, m.unit === "percent"), periods: n, seed: `${w.slug}/${m.id}/${m.seed ?? 0}` }))];
   for (const p of m.points ?? []) if (p.value !== undefined && p.at >= 0 && p.at < v.length) v[p.at] = p.value;
   return v;
 }

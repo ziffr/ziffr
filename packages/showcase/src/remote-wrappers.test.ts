@@ -22,7 +22,7 @@ let base: string;
 let seen: { method: string; url: string; body: string }[];
 let stored: boolean;
 let liveWords: number;
-let linkMode: "good" | "evil" | "none";
+let linkMode: "good" | "evil" | "none" | "one";
 let dateHeader: string | undefined;
 let formats: string[];
 let quota: { used: number; max: number };
@@ -59,8 +59,9 @@ beforeEach(async () => {
     if (u === "/api/showcase/v1/showcases/demo/words" && req.method === "GET") return json(res, 200, { words: Array.from({ length: liveWords }, () => ({ revoked: false, expiresAt: new Date(Date.now() + 86_400_000).toISOString() })) });
     if (u === "/api/showcase/v1/showcases/demo/words" && req.method === "POST") return json(res, 201, { id: "w1", word: WORD, expiresAt: "2027-01-01T00:00:00Z", person: "Anna" });
     if (u === "/api/showcase/v1/showcases/demo/links") {
+      if (linkMode === "one" && seen.filter((s) => s.url === u).length > 1) return json(res, 429, { error: { code: "too_many", message: "Too many links are waiting for this Showcase; use one or wait a few minutes." } });
       if (linkMode === "none") return json(res, 404, { error: { code: "not_found", message: "No such page." } });
-      return json(res, 201, { url: linkMode === "good" ? `${base}/showcase/enter?t=tok${seen.length}` : `https://evil.example.com/x${ESC}` });
+      return json(res, 201, { url: linkMode !== "evil" ? `${base}/showcase/enter?t=tok${seen.length}` : `https://evil.example.com/x${ESC}` });
     }
     res.writeHead(404); res.end();
   });
@@ -109,6 +110,26 @@ describe("showcase run", () => {
     // The word is asked for after the build has been read back, never before.
     const order = seen.map((s) => `${s.method} ${s.url}`);
     expect(order.findIndex((o) => o.endsWith("/verify"))).toBeLessThan(order.findIndex((o) => o.endsWith("/words") && o.startsWith("POST")));
+  }, 30_000);
+
+  it("asks for one link per person per Workspace", async () => {
+    const dir = made();
+    const r = await go("run", dir, "--name", "demo");
+    const asked = seen.filter((s) => s.url.endsWith("/links")).map((s) => s.body);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(count(r.out.join("\n"), "/showcase/enter?t=")).toBe(asked.length);
+  }, 30_000);
+
+  it("keeps the Access Word and the links made when the server takes no more", async () => {
+    linkMode = "one";
+    const r = await go("run", made(), "--name", "demo");
+    const text = r.out.join("\n");
+    expect(r.code, text).toBe(0);
+    expect(text).toContain(WORD);
+    expect(count(text, "/showcase/enter?t=")).toBe(1);
+    expect(text).toContain("No more links were made");
+    expect(text).toContain("showcase link demo <person> --workspace <slug>");
   }, 30_000);
 
   it("does not make a second word on a second run, and says why", async () => {
