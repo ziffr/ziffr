@@ -55,7 +55,8 @@ export type RevealAsk = { count: number; names: string[]; owner: string | null; 
 export async function revealAsk(actor: Pick<Actor, "workspaceId" | "personId" | "role">, e: RevealNeedsConfirm): Promise<RevealAsk> {
   const all = await peopleIn(actor.workspaceId);
   const visible = new Map((await peopleFor(actor, all)).map((p) => [p.id, p.name]));
-  const role = new Map(all.map((p) => [p.id, p.role]));
+  // The Workspace role (not the job title of the profile) says who is a Guest.
+  const role = new Map(((await db().from("memberships").select("user_id, role").eq("workspace_id", actor.workspaceId)).data ?? []).map((m) => [m.user_id as string, m.role as string]));
   return {
     count: e.people.length,
     names: e.people.filter((p) => p !== e.ownerId && visible.has(p)).slice(0, 5).map((p) => visible.get(p)!),

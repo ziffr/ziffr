@@ -69,7 +69,13 @@ export async function updateWidget(id: number, patch: { template?: TemplateId; s
 /** Change view to a team template: the widget becomes the template, filled with these metrics. */
 export async function applyTemplate(id: number, templateId: number, fills: number[][]) {
   return attemptAsVisitor("canvas-actions:applyTemplate", async () => {
-    await dash.applyTemplate(await currentActor(), Number(id), Number(templateId), fills);
+    try {
+      await dash.applyTemplate(await currentActor(), Number(id), Number(templateId), fills);
+    } catch (e) {
+      // This path cannot ask: people would newly see a Metric (#2949), so the person adds the widget instead, which asks.
+      if (e instanceof RevealNeedsConfirm) throw new Refused(`${e.people.length} ${e.people.length === 1 ? "person" : "people"} would also see a Metric this template draws. Add it as a new widget instead: that asks you first.`);
+      throw e;
+    }
     done();
   });
 }

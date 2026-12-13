@@ -409,13 +409,18 @@ async function writeWidget(actor: Actor, cur: Widget, update: Record<string, unk
 }
 
 /** Turns a widget into a team template, filled with these Metrics. */
-export async function applyTemplate(actor: Actor, id: number, templateId: number, fills: number[][]) {
+export async function applyTemplate(actor: Actor, id: number, templateId: number, fills: number[][], opts: { confirmReveal?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
   if (cur.template === "canvas") refuseFreeLayout();
   if (cur.template === "note") throw new Refused("A note widget stays a note widget. Add another widget instead.");
   const w = await fromTeamTemplate(actor, templateId, fills);
   await assertVisitorRoom(actor, cur.dashboard_id, w.settings, id);
   await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(w.metric_ids ?? [], w.settings));
+  if (cur.dashboard_id !== null) {
+    // The template draws Metrics from its fills: whoever newly sees one must be asked first (#2949).
+    const had = new Set(widgetMetricIds(cur.metric_ids ?? [], cur.settings));
+    await assertRevealConfirmed(actor, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(w.metric_ids ?? [], w.settings).filter((m) => !had.has(m)), opts.confirmReveal);
+  }
   await ensureBaseline("widget", id, actor.personId);
   if (cur.dashboard_id) await ensureBaseline("dashboard", cur.dashboard_id, actor.personId);
   const { error } = await db().from("widgets").update(await sealedPatch("widgets", actor.workspaceId, id, { template: w.template, metric_ids: w.metric_ids, settings: w.settings, w: w.w, h: w.h, ...(w.title ? { title: w.title } : {}) })).eq("id", id).eq("workspace_id", actor.workspaceId);
