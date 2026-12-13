@@ -12,8 +12,21 @@ import { organisationLog } from "./organisation-log-screen";
 import { approveOrganisationRequest, openOrganisationRequests, requestAddPeople } from "./organisation-requests";
 import * as deliveries from "./deliveries";
 
+// Pass-through to the real Audit Log, unless a test sets a hook (to fail a line).
+const auditHook = { failNext: false };
+vi.mock("./audit-log", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./audit-log")>();
+  return {
+    ...real,
+    recordAudit: async (...args: Parameters<typeof real.recordAudit>) => {
+      if (auditHook.failNext) { auditHook.failNext = false; return false; }
+      return real.recordAudit(...args);
+    },
+  };
+});
+
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
+afterEach(async () => { auditHook.failNext = false; vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
 
 /** An Organisation whose Admin is only a Member of the Workspace, plus the Workspace's Owner. */
 async function setup() {
@@ -224,6 +237,32 @@ describe("add people without asking", () => {
     const kinds = (await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id")).data?.map((r) => r.kind);
     expect(kinds).toEqual(["org_add.on", "org_add.off", "org_add.on"]);
     expect((await db().from("workspaces").select("org_auto_add_audit_due").eq("id", s.w.id).single()).data?.org_auto_add_audit_due).toBe(false);
+  });
+
+  it("a failed Audit Log line keeps the pending off line; switching on stops, and the next try writes it once, before the on line", async () => {
+    const s = await setup();
+    const other = await s.w.person("owner");
+    await setAddWithoutAsking(s.ownerActor, true);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
+    auditHook.failNext = true;
+    await expect(setAddWithoutAsking(s.w.actor(other, "owner"), true)).rejects.toThrow();
+    expect((await db().from("workspaces").select("org_auto_add_audit_due, org_auto_add").eq("id", s.w.id).single()).data).toMatchObject({ org_auto_add_audit_due: true, org_auto_add: false });
+    await setAddWithoutAsking(s.w.actor(other, "owner"), true);
+    const kinds = (await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id")).data?.map((r) => r.kind);
+    expect(kinds).toEqual(["org_add.on", "org_add.off", "org_add.on"]);
+  });
+
+  it("two Owners switching on at once after a system switch-off: the off line comes before any new on line and the flag ends cleared", async () => {
+    const s = await setup();
+    const other = await s.w.person("owner");
+    const third = await s.w.person("owner");
+    await setAddWithoutAsking(s.ownerActor, true);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.owner).throwOnError();
+    await Promise.allSettled([setAddWithoutAsking(s.w.actor(other, "owner"), true), setAddWithoutAsking(s.w.actor(third, "owner"), true)]);
+    const kinds = (await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).in("kind", ["org_add.on", "org_add.off"]).order("id")).data?.map((r) => r.kind) ?? [];
+    expect(kinds.slice(0, 2)).toEqual(["org_add.on", "org_add.off"]);
+    expect(kinds.at(-1)).toBe("org_add.on");
+    expect((await db().from("workspaces").select("org_auto_add, org_auto_add_audit_due").eq("id", s.w.id).single()).data).toMatchObject({ org_auto_add: true, org_auto_add_audit_due: false });
   });
 
   it("a switch with no Owner behind it adds nobody: there is no override", async () => {

@@ -21,20 +21,25 @@ export const AUTO_ADD_PEOPLE_PER_WORKSPACE_PER_HOUR = 100;
 export const ADD_WITHOUT_ASKING_WARNING = "The people added can read everything in this Workspace. An Organisation Admin could add a second address of their own. Only switch this on if you trust everyone who administers the Organisation.";
 
 /** Switches the setting off for the system when the Owner who switched it on can no longer stand behind it (blocked, not an Owner any
- * more), and writes the lines in both logs; also writes the Audit Log line for a switch-off the database trigger made. Never throws. */
-async function settleSwitch(workspaceId: string, organisationId: string, by: string | null, mustClear: boolean): Promise<void> {
+ * more), and writes the lines in both logs; also writes the Audit Log line for a switch-off the database trigger made. Never throws;
+ * false when a write failed, so a caller that is about to switch on stops (the log would read "on" before "off"). */
+async function settleSwitch(workspaceId: string, organisationId: string, by: string | null, mustClear: boolean): Promise<boolean> {
   try {
     if (mustClear) {
-      const { data: done } = await db().from("workspaces").update({ org_auto_add: false, org_auto_add_by: null, org_auto_add_audit_due: false })
+      // The flag goes up in the same update that switches off, so the line is owed from this moment even if the writes below fail.
+      const { data: done } = await db().from("workspaces").update({ org_auto_add: false, org_auto_add_by: null, org_auto_add_audit_due: true })
         .eq("id", workspaceId).eq("org_auto_add", true).eq("org_auto_add_by", by as string).select("id");
-      if (!done?.length) return;
+      if (!done?.length) return true;
       await writeOrganisationLog({ organisationId, kind: "Adding without asking off", actorId: null, subjectPersonId: by, workspaceId, details: { by_system: true } });
-      await recordAudit(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } });
-      return;
     }
-    const { data: due } = await db().from("workspaces").update({ org_auto_add_audit_due: false }).eq("id", workspaceId).eq("org_auto_add_audit_due", true).select("id");
-    if (due?.length) await recordAudit(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } });
-  } catch { /* the switch is already off; a missing log line never turns it back on */ }
+    // The line first, the flag cleared only once it is written: a failure leaves the flag, so the line is never lost (worst case it repeats).
+    const { data: due, error } = await db().from("workspaces").select("org_auto_add_audit_due").eq("id", workspaceId).maybeSingle();
+    if (error) return false;
+    if (due?.org_auto_add_audit_due !== true) return true;
+    if (!(await recordAudit(workspaceId, null, { kind: "org_add.off", object: { type: "workspace", id: workspaceId } }))) return false;
+    const { error: clearError } = await db().from("workspaces").update({ org_auto_add_audit_due: false }).eq("id", workspaceId).eq("org_auto_add_audit_due", true);
+    return !clearError;
+  } catch { return false; /* the switch is already off; a missing log line never turns it back on */ }
 }
 
 /** Whether the person who switched it on still stands behind it: still an Owner of the Workspace and not blocked. Fails closed. */
@@ -73,13 +78,21 @@ export async function setAddWithoutAsking(actor: Actor, on: boolean): Promise<vo
   const { data: ws } = await db().from("workspaces").select("org_auto_add, practice_for, trial_ends_at, closed_because").eq("id", actor.workspaceId).maybeSingle();
   if (!ws || ws.practice_for || ws.trial_ends_at || ws.closed_because) throw new Refused("This setting is not available for this Workspace.");
   // A switch-off the system made earlier still owes its Audit Log line: write it before this change, so it is recorded exactly once.
-  if (on) await settleSwitch(actor.workspaceId, org.id, null, false);
+  // If that failed, stop: switching on now could log "on" before the earlier "off".
+  if (on && !(await settleSwitch(actor.workspaceId, org.id, null, false))) throw new Error("The setting could not be changed. Try again.");
   if ((ws.org_auto_add === true) === on) return;
-  // Claim the change, so two Owners clicking at once log one line each way.
-  const { data: done, error } = await db().from("workspaces").update({ org_auto_add: on, org_auto_add_by: on ? actor.personId : null })
-    .eq("id", actor.workspaceId).eq("org_auto_add", !on).select("id");
-  if (error) throw new Error("The setting could not be changed.");
-  if (!done?.length) return;
+  // Claim the change, so two Owners clicking at once log one line each way. Switching on never clears the flag of a system "off" that
+  // was set meanwhile (it only matches while no line is owed); if that blocks it, settle the line and try once more.
+  for (let attempt = 0; ; attempt++) {
+    let q = db().from("workspaces").update({ org_auto_add: on, org_auto_add_by: on ? actor.personId : null })
+      .eq("id", actor.workspaceId).eq("org_auto_add", !on);
+    if (on) q = q.eq("org_auto_add_audit_due", false);
+    const { data: done, error } = await q.select("id");
+    if (error) throw new Error("The setting could not be changed.");
+    if (done?.length) break;
+    if (!on || attempt > 0) return;
+    if (!(await settleSwitch(actor.workspaceId, org.id, null, false))) throw new Error("The setting could not be changed. Try again.");
+  }
   await audit(actor, { kind: on ? "org_add.on" : "org_add.off", object: { type: "workspace", id: actor.workspaceId } });
   await writeOrganisationLog({ organisationId: org.id, kind: on ? "Adding without asking on" : "Adding without asking off", actorId: actor.personId, workspaceId: actor.workspaceId });
 }

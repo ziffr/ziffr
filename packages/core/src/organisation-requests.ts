@@ -9,7 +9,7 @@ import { db } from "./db";
 import { deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { inviteByEmail } from "./invitations";
-import { isAddress } from "./mail";
+import { isAddress, mailboxKey } from "./mail";
 import { organisationActor, organisationOfWorkspaceId } from "./organisations";
 import { assertOrganisationAdminScreens, organisationAdminScreensOn } from "./organisation-gate";
 import { claimAutoApproval } from "./organisation-auto-approval";
@@ -82,24 +82,21 @@ export async function requestAddPeople(actor: { personId: string; organisationId
   if (!ws || ws.practice_for || ws.trial_ends_at || ws.closed_because) throw new Refused("Pick a Workspace of your Organisation.");
   // An Admin never adds themselves (a second address of their own is the attack this design answers).
   const { data: me } = await db().from("profiles").select("email").eq("id", admin.personId).maybeSingle();
-  if (me?.email && emails.includes(String(me.email).toLowerCase())) throw new Refused("You cannot add yourself. A Workspace's Owner invites you if you should read it.");
+  // Compared by mailbox (plus-addresses, Gmail dots), the spelling invitations use, so another spelling of the own address is refused too.
+  if (me?.email && emails.some((e) => mailboxKey(e) === mailboxKey(String(me.email)))) throw new Refused("You cannot add yourself. A Workspace's Owner invites you if you should read it.");
 
   const { count: mine } = await db().from("organisation_request_workspaces").select("id, organisation_requests!inner(requested_by)", { count: "exact", head: true }).eq("state", "waiting").eq("organisation_requests.requested_by", admin.personId);
   if ((mine ?? 0) >= MAX_WAITING_PER_ADMIN) throw new Refused("You have many requests waiting. Wait for answers, or withdraw some.");
   const { count: there } = await db().from("organisation_request_workspaces").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("state", "waiting");
   if ((there ?? 0) >= MAX_WAITING_PER_WORKSPACE) throw new Refused("That Workspace has many requests waiting. Try again once its Owners have answered.");
 
-  // One open request per address and Workspace: an address that already waits is not asked twice, and the answer does not say so.
-  const { data: open } = await db().from("organisation_request_workspaces").select("organisation_requests!inner(emails)").eq("workspace_id", ws.id).eq("state", "waiting");
-  const waiting = new Set((open ?? []).flatMap((r) => ((r as unknown as { organisation_requests: { emails: string[] } }).organisation_requests.emails ?? [])));
-  const fresh = emails.filter((e) => !waiting.has(e));
-  if (fresh.length === 0) return { state: "waiting" };
-
-  const { data: req, error } = await db().from("organisation_requests").insert({ organisation_id: admin.organisationId, kind: "add", requested_by: admin.personId, role, emails: fresh, address_count: fresh.length }).select("id").single();
+  // Always filed, with the count of addresses submitted: whether an address already waits (for a colleague Admin's request) is never
+  // told, by the answer or by the count. Inviting the same address twice is harmless: the ordinary invitation rules answer it.
+  const { data: req, error } = await db().from("organisation_requests").insert({ organisation_id: admin.organisationId, kind: "add", requested_by: admin.personId, role, emails, address_count: emails.length }).select("id").single();
   if (error || !req) throw new Error("The request could not be filed.");
   const { data: row, error: rowError } = await db().from("organisation_request_workspaces").insert({ request_id: req.id, workspace_id: ws.id }).select("id").single();
   if (rowError || !row) { await db().from("organisation_requests").delete().eq("id", req.id); throw new Error("The request could not be filed."); }
-  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Add request filed", actorId: admin.personId, workspaceId: ws.id, details: { addresses: fresh.length, role } });
+  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Add request filed", actorId: admin.personId, workspaceId: ws.id, details: { addresses: emails.length, role } });
 
   // Already Owner or Admin there: the Admin is an approver of that Workspace, so it is approved at once, by them.
   const { data: held } = await db().from("memberships").select("role").eq("workspace_id", ws.id).eq("user_id", admin.personId).maybeSingle();
@@ -121,7 +118,7 @@ export async function requestAddPeople(actor: { personId: string; organisationId
   }
   const { data: org } = await db().from("organisations").select("name").eq("id", admin.organisationId).maybeSingle();
   await tellApprovers(ws.id, `${who} asks to add people to ${ws.name}`,
-    `${who}, who looks after ${org?.name ?? "your Organisation"} on Ziffr, asks to add ${fresh.length === 1 ? "one person" : `${fresh.length} people`} to ${ws.name} as ${ROLE_WORD[role]}. Nothing happens until you say yes. You see the addresses and can say yes or no.`);
+    `${who}, who looks after ${org?.name ?? "your Organisation"} on Ziffr, asks to add ${emails.length === 1 ? "one person" : `${emails.length} people`} to ${ws.name} as ${ROLE_WORD[role]}. Nothing happens until you say yes. You see the addresses and can say yes or no.`);
   return { state: "waiting" };
 }
 
@@ -155,8 +152,8 @@ async function approveRow(approver: Actor, id: number, viaSetting = false): Prom
     return { invited, invitedEmails, failed };
   }
   await db().from("organisation_requests").update({ emails: [] }).eq("id", row.request_id);
-  await writeOrganisationLog({ organisationId: request.organisation_id, kind: "Add request approved", actorId: approver.personId, subjectPersonId: request.requested_by, workspaceId: approver.workspaceId, // By the switch the log says only how many addresses were asked for: an Admin reading it must not learn that one was already a member or blocked.
-    details: viaSetting ? { addresses: request.emails.length, role: request.role, by_setting: true } : { invited, failed: failed.length, role: request.role } });
+  await writeOrganisationLog({ organisationId: request.organisation_id, kind: "Add request approved", actorId: approver.personId, subjectPersonId: request.requested_by, workspaceId: approver.workspaceId, // Either way the log says only how many addresses were asked for: an Admin reading it must not learn that one was already a member, blocked or could not be sent.
+    details: viaSetting ? { addresses: request.emails.length, role: request.role, by_setting: true } : { addresses: request.emails.length, role: request.role } });
   return { invited, invitedEmails, failed };
 }
 
