@@ -31,7 +31,7 @@ export default async function OwnedPage() {
           <form key={w.workspaceId} method={recent ? "post" : undefined} action={recent ? "/my-data/owned/download" : signInAgainForMyData} className="space-y-2">
             <input type="hidden" name="workspace" value={w.workspaceId} />
             <p>{w.name} will be deleted on {day(w.runAt)}. Your Metrics, their values and notes, and your dashboards and decks come as one file.{!recent && " It asks for a sign-in from the last 10 minutes."}</p>
-            <Button type="submit" variant="outline" className="min-h-11">{recent ? `Download what you own in ${w.name}` : "Sign in again to download"}</Button>
+            <Button type="submit" variant="outline" className="h-auto min-h-11 w-full whitespace-normal py-2">{recent ? `Download what you own in ${w.name}` : "Sign in again to download"}</Button>
           </form>
         )) : <p>No Workspace of yours is waiting to be deleted.</p>}
       </div>
