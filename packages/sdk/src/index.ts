@@ -598,6 +598,12 @@ export type DeckFormat = "powerpoint" | "pdf";
 /** A deck's file: `data` is the file, base64. */
 export type DeckFile = { id: number; name: string; fileName: string; mimeType: string; size: number; slidesLeftOut: number; data: string };
 
+/** A mail of a deck to prepare (ticket #2934): the deck, the format the person chose, one address. */
+export type NewDeckMail = { deck: number; format: DeckFormat; email: string };
+
+/** A prepared mail of a deck. `url` is where the person presses Send; `approved` says a spoken yes is enough. */
+export type DeckMail = { id: number; url: string; deck: { id: number; name: string }; format: "powerpoint"; recipient: string; approved: boolean; expiresAt: string };
+
 /** A dashboard in a list (spec 0014): the key's creator's role on it and where to open it. */
 export type DashboardSummary = { id: number; name: string; role: "owner" | "editor" | "viewer"; url: string };
 
@@ -1097,6 +1103,15 @@ export class Ziffr {
     /** The deck's file, base64. The format is always named; only "powerpoint" is made today, and "pdf" is a ZiffrError 422.
      * The file holds what the key's creator may see and can be passed on. 20 a day for each person. */
     file: (id: number, format: DeckFormat) => this.get<DeckFile>(`/decks/${id}/file`, { format }),
+  };
+
+  /** Mails of a deck (ticket #2934), behind decks:read and decks:send. A program prepares; a person sends in Ziffr, or,
+   * for an address they approved there, the program sends after their yes. */
+  readonly deckMails = {
+    /** Prepares one mail. Nothing is mailed. */
+    prepare: async (input: NewDeckMail): Promise<DeckMail> => (await this.request<DeckMail>("POST", "/deck-mails", undefined, input)).body,
+    /** Sends a mail this key prepared, to an approved address only; any other is a ZiffrError 422. */
+    send: async (id: number): Promise<{ sent: true; recipient: string }> => (await this.request<{ sent: true; recipient: string }>("POST", `/deck-mails/${id}/send`)).body,
   };
 
   /** Snapshots (ticket #435): reading needs dashboards:read, taking one dashboards:write. A key reads only what its
