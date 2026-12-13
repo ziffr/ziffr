@@ -1,12 +1,13 @@
 // What the deck endpoints share (ticket #2732; GLOSSARY: Deck, Slide): the deck of a key's creator drawn as their own
-// PowerPoint file is, its slides' words, and the refusals in words. Visibility: the core's readDeckWithKey decides what
+// PowerPoint file is, its slides' words, its PDF from the core, and the refusals in words. Visibility: the core's readDeckWithKey decides what
 // is in it; this draws that answer and reads nothing else, so the words and the file hold the same slides and numbers.
 import { Refused, type KeyActor } from "@ziffr/core/actor";
 import { DECK_FILE_MAX_BYTES, DeckFileLimit, claimDeckFile, readDeckWithKey, recordDeckFileWithKey } from "@ziffr/core/api-decks";
 import type { ReadDeck } from "@ziffr/core/deck-read";
+import { DECK_PDF_NOT_AVAILABLE, deckPdf, deckPdfAvailable, DeckPdfBusy } from "@ziffr/core/deck-pdf";
 import type { DeckDrawing, SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import { flatten, type TextBody } from "@ziffr/core/deck-drawing/objects";
-import { deckFileName } from "@/decks/file/file-name";
+import { deckFileName, deckPdfName } from "@/decks/file/file-name";
 import { FONT_SET, writeDeckFile } from "@/decks/file/write-deck-file";
 import { drawMadeDeckFile } from "@/decks/slides/made-drawing";
 import { apiError } from "@/lib/api";
@@ -59,9 +60,21 @@ export async function deckPowerPoint(actor: KeyActor, id: number) {
   return { id, name, fileName: deckFileName(name, "powerpoint"), mimeType: PPTX, size: bytes.byteLength, slidesLeftOut: leftOut, data: Buffer.from(bytes).toString("base64") };
 }
 
-/** The file a Deck Mail carries (deck-mails.ts), from what its sender may see now: written by the same code. */
-export async function deckMailFile(read: ReadDeck, today: string): Promise<{ filename: string; content: Buffer }> {
+/** One deck as a PDF, inside the answer (ticket #2732): made by the core's deckPdf, under the same day's files, size and
+ * Audit Log as the PowerPoint file. Where no PDF service is set up it is refused and nothing is counted. */
+export async function deckPdfAnswer(actor: KeyActor, id: number) {
+  const read = await readDeckWithKey(actor, id);
+  if (!deckPdfAvailable()) throw new Refused(`${DECK_PDF_NOT_AVAILABLE} Ask for format=powerpoint instead.`);
+  drawn(read);
+  await claimDeckFile(actor);
+  const { bytes, name, leftOut } = await deckPdf(actor, id, { maxBytes: DECK_FILE_MAX_BYTES });
+  return { id, name, fileName: deckPdfName(name), mimeType: "application/pdf", size: bytes.byteLength, slidesLeftOut: leftOut, data: Buffer.from(bytes).toString("base64") };
+}
+
+/** The file a Deck Mail carries (deck-mails.ts), from what its sender may see now: written by the same code. A PDF's bytes come from the core (`pdf`), asked only once there is a slide to give. */
+export async function deckMailFile(read: ReadDeck, today: string, pdf: (() => Promise<Uint8Array>) | null = null): Promise<{ filename: string; content: Buffer }> {
   const { name, drawing } = drawn({ read, today });
+  if (pdf) return { filename: deckPdfName(name), content: Buffer.from(await pdf()) };
   const bytes = await writeDeckFile(drawing, { kind: "powerpoint", title: name, address: SITE_URL });
   return { filename: deckFileName(name, "powerpoint"), content: Buffer.from(bytes) };
 }
@@ -72,6 +85,7 @@ export async function deckAnswer(run: () => Promise<Response>): Promise<Response
   try {
     return await run();
   } catch (e) {
+    if (e instanceof DeckPdfBusy) return apiError("rate_limited", e.message, { "retry-after": "30" });
     if (e instanceof DeckFileLimit) return apiError("rate_limited", e.message, { "retry-after": "3600" });
     if (e instanceof Refused) return apiError("unprocessable", e.message);
     throw e;

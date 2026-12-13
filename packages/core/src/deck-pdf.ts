@@ -33,6 +33,11 @@ const paces = new Map<string, Pace>();
 const PASS = /^[A-Za-z0-9_-]{43}$/;
 const hashOf = (pass: string) => createHash("sha256").update(pass).digest("hex");
 
+/** The service is busy, so nothing was built: the same request may be made again. */
+export class DeckPdfBusy extends Refused {}
+/** The service was asked and gave no usable file. */
+export class DeckPdfFailed extends Refused {}
+
 /** The PDF service this Installation is set up with, or null: an address and a shared secret of at least 32 characters. */
 function service(): { url: string; secret: string } | null {
   const url = process.env.ZIFFR_PDF_RENDER_URL?.trim().replace(/\/+$/, "");
@@ -50,8 +55,9 @@ export type DeckPdf = { bytes: Uint8Array; name: string; leftOut: ReadDeck["left
 
 /** Makes a deck's PDF for a person, or for an Access Key of theirs with the right to read decks. Refuses in plain words
  * where no service is set up, and as readDeck does for a deck they may not see. Recorded in the Audit Log before the file
- * is handed back: when it cannot be recorded, it is not. */
-export async function deckPdf(actor: Actor | KeyActor, id: number): Promise<DeckPdf> {
+ * is handed back: when it cannot be recorded, it is not. `forMail` leaves that record to the Deck Mail, which writes its
+ * own before the file leaves. */
+export async function deckPdf(actor: Actor | KeyActor, id: number, opts: { maxBytes?: number; forMail?: boolean } = {}): Promise<DeckPdf> {
   assertScope(actor, "decks:read");
   const configured = service();
   if (!configured || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Refused(DECK_PDF_NOT_AVAILABLE);
@@ -62,7 +68,7 @@ export async function deckPdf(actor: Actor | KeyActor, id: number): Promise<Deck
     { key: `person:${person.personId}`, atOnce: 1, perMinute: DECK_PDFS_PER_MINUTE.person, busyRetry: BUSY_RETRY_SECONDS },
     { key: `workspace:${person.workspaceId}`, atOnce: 1, perMinute: DECK_PDFS_PER_MINUTE.workspace, busyRetry: BUSY_RETRY_SECONDS },
   ], Date.now());
-  if (!pace.ok) throw new Refused(pace.message);
+  if (!pace.ok) throw new DeckPdfBusy(pace.message);
   let bytes: Uint8Array;
   try {
     bytes = await passAndRender(configured, person, id);
@@ -70,6 +76,8 @@ export async function deckPdf(actor: Actor | KeyActor, id: number): Promise<Deck
     pace.done();
   }
 
+  if (opts.maxBytes !== undefined && bytes.byteLength > opts.maxBytes) throw new Refused("This deck's PDF is too large to hand over here. Split the deck, or print it in Ziffr.");
+  if (opts.forMail) return { bytes, name: read.deck.name, leftOut: read.leftOut };
   await auditOrRefuse(person, { kind: "export.deck", object: { type: "deck", id, name: read.deck.name }, details: { format: "pdf" }, ...(actor.key ? { accessKeyId: Number(actor.key.id) } : {}) });
   track(person, "deck_exported", { format: "pdf" });
   return { bytes, name: read.deck.name, leftOut: read.leftOut };
@@ -91,7 +99,7 @@ async function passAndRender(configured: { url: string; secret: string }, person
 
 /** Asks the service for the file. Only the deck id and the pass are sent: never an address for it to open. */
 async function render({ url, secret }: { url: string; secret: string }, deckId: number, pass: string): Promise<Uint8Array> {
-  const failed = () => new Refused("The PDF could not be made. Try again in a moment.");
+  const failed = () => new DeckPdfFailed("The PDF could not be made. Try again in a moment.");
   let res: Response;
   refuseWayOutInShowcaseOnly();
   try {
@@ -100,7 +108,7 @@ async function render({ url, secret }: { url: string; secret: string }, deckId: 
       headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
       body: JSON.stringify({ deckId, pass }),
     });
-    if (res.status === 429) throw new Refused("Ziffr is making another PDF. Try again in a minute.");
+    if (res.status === 429) throw new DeckPdfBusy("Ziffr is making another PDF. Try again in a minute.");
     if (!res.ok || !res.body) throw failed();
     const chunks: Uint8Array[] = [];
     let size = 0;

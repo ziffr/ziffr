@@ -3,10 +3,12 @@
 // person, leaves at most once and not after its day, and the limits hold when asked at the same moment. Mail goes to a
 // stub transport, never to a real address.
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./actor";
 import { db } from "./db";
+import { DECK_PDF_NOT_AVAILABLE } from "./deck-pdf";
 import {
   DECK_MAIL_FILE_MAX_BYTES, DECK_MAILS_PER_ADDRESS, DECK_MAILS_PER_PERSON, declineDeckMail, getDeckMail, listApprovedAddresses, prepareDeckMail,
   removeApprovedAddress, sendDeckMail, sendDeckMailWithKey, stopDeckMailsByToken, type DeckMailFile,
@@ -136,7 +138,7 @@ describe("a Deck Mail", () => {
     const s = await setup();
     const reader = await keyOf(s.person, ["decks:read"]);
     await expect(s.prepare(address(), reader)).rejects.toThrow(/decks:send/);
-    await expect(prepareDeckMail(s.key, { deck: s.deck, format: "pdf", email: address() })).rejects.toThrow(/not available yet/);
+    await expect(prepareDeckMail(s.key, { deck: s.deck, format: "pdf", email: address() })).rejects.toThrow(DECK_PDF_NOT_AVAILABLE);
     await expect(prepareDeckMail(s.key, { deck: s.deck, format: "powerpoint", email: "a@b.test, c@d.test" })).rejects.toBeInstanceOf(Refused);
     await expect(prepareDeckMail({ ...s.key, role: "guest" }, { deck: s.deck, format: "powerpoint", email: address() })).rejects.toBeInstanceOf(Forbidden);
     const anna = await s.w.person("member");
@@ -263,5 +265,63 @@ describe("a Deck Mail", () => {
     await must(db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.ben));
     expect((await db().from("deck_mails").select("id").eq("workspace_id", s.w.id)).data).toEqual([]);
     expect((await db().from("deck_mail_approvals").select("id").eq("workspace_id", s.w.id)).data).toEqual([]);
+  });
+});
+
+describe("a Deck Mail with a PDF", () => {
+  /** Stands in for the PDF service: every request gets `status`. */
+  async function pdfService() {
+    const at = { status: 200, asked: 0 };
+    const server = createServer((req, res) => {
+      req.resume();
+      req.on("end", () => { at.asked++; res.writeHead(at.status).end("%PDF-1.7 made"); });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    process.env.ZIFFR_PDF_RENDER_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    process.env.ZIFFR_PDF_SECRET = "p".repeat(32);
+    cleanups.push(async () => { delete process.env.ZIFFR_PDF_RENDER_URL; delete process.env.ZIFFR_PDF_SECRET; server.close(); });
+    return at;
+  }
+  const pdfFile: DeckMailFile = async (_read, _today, pdf) => ({ filename: pdf ? "Quarter.pdf" : "Quarter.pptx", content: Buffer.from(pdf ? await pdf() : "slides") });
+  const preparePdf = (s: Awaited<ReturnType<typeof setup>>) => prepareDeckMail(s.key, { deck: s.deck, format: "pdf", email: address() });
+
+  it("keeps the format the person confirmed, waits while the service is busy, then goes as a PDF", async () => {
+    const service = await pdfService(); const s = await setup(); const mail = outbox();
+    const m = await preparePdf(s);
+    expect(m.format).toBe("pdf");
+    service.status = 429;
+    await expect(sendDeckMail(s.person, m.id, {}, pdfFile, mail.transport)).rejects.toThrow(/still waits/);
+    expect((await getDeckMail(s.person, m.id))?.status).toBe("open");
+    expect(mail.sent).toEqual([]);
+    service.status = 200;
+    await sendDeckMail(s.person, m.id, {}, pdfFile, mail.transport);
+    expect(mail.sent[0].files).toEqual(["Quarter.pdf"]);
+    expect(mail.sent[0].text).toContain("as a PDF file");
+    // The mail's own record names the export; there is no second one.
+    expect(await auditRowsOf(s.w.id, "export.deck")).toEqual([]);
+    expect((await auditRowsOf(s.w.id, "deck_mail.sent")).map((r) => (r.details as { format: string }).format)).toEqual(["pdf"]);
+  });
+
+  it("closes a mail after three failed builds, and not before", async () => {
+    const service = await pdfService(); const s = await setup(); const mail = outbox();
+    const m = await preparePdf(s);
+    service.status = 500;
+    const states: unknown[] = [];
+    for (let i = 0; i < 3; i++) {
+      await expect(sendDeckMail(s.person, m.id, {}, pdfFile, mail.transport)).rejects.toThrow(/could not be made/);
+      states.push((await getDeckMail(s.person, m.id))?.status);
+    }
+    expect(states).toEqual(["open", "open", "failed"]);
+    await expect(sendDeckMail(s.person, m.id, {}, pdfFile, mail.transport)).rejects.toBeInstanceOf(Refused);
+    expect([service.asked, mail.sent.length]).toEqual([3, 0]);
+  });
+
+  it("is not sent, and stays to be sent, once the service is gone", async () => {
+    await pdfService(); const s = await setup(); const mail = outbox();
+    const m = await preparePdf(s);
+    delete process.env.ZIFFR_PDF_RENDER_URL;
+    await expect(sendDeckMail(s.person, m.id, {}, pdfFile, mail.transport)).rejects.toThrow(DECK_PDF_NOT_AVAILABLE);
+    expect((await getDeckMail(s.person, m.id))?.status).toBe("open");
+    expect(mail.sent).toEqual([]);
   });
 });

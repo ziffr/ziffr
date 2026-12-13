@@ -1,12 +1,13 @@
-// Deck Mails (ticket #2934; GLOSSARY: Deck Mail, Approved Address): Ziffr mails one deck's PowerPoint file to one address
-// for a person. An Access Key or assistant with "Send decks" only *prepares* it. It leaves in two ways: the person presses
+// Deck Mails (ticket #2934; GLOSSARY: Deck Mail, Approved Address): Ziffr mails one deck's file (PowerPoint, or PDF where
+// this Ziffr can make one, ticket #2732) to one address for a person. An Access Key or assistant with "Send decks" only *prepares* it. It leaves in two ways: the person presses
 // Send in Ziffr with their own sign-in, or, for an address that person approved there themselves, the same key that prepared
 // it asks, after the person's spoken yes.
 //
 // What holds, checked here and in the database, never in a screen: no key approves an address or presses Send for the
 // person; a key sends only its own prepared mail and only to an exactly approved address; deck, format, recipient and person
 // are fixed when it is prepared; it is tried at most once and not after DECK_MAIL_HOURS, a file that could not be made included; the limits are counted under a lock
-// (claim_deck_mail). The words are fixed: nothing a key writes reaches the subject or body. The file is made at the moment
+// (claim_deck_mail). One exception, for PDF only, which another service makes: a try that found it busy built nothing and
+// leaves the mail waiting, and a failed build leaves it waiting until DECK_MAIL_PDF_TRIES builds have failed. The words are fixed: nothing a key writes reaches the subject or body. The file is made at the moment
 // of sending from what the person may see then. Honoured are the stop link in each Deck Mail, the stop link of invitations
 // and Mail Blocks (mail.ts): an address under a block this Workspace's mail caused is refused, one under another's looks sent.
 //
@@ -17,6 +18,7 @@ import { visibleDecks } from "./access";
 import { issuer } from "./assistant-connections";
 import { auditOrRefuse, audit } from "./audit-log";
 import { db } from "./db";
+import { DECK_PDF_NOT_AVAILABLE, deckPdf, deckPdfAvailable, DeckPdfBusy, DeckPdfFailed } from "./deck-pdf";
 import { readDeck, type ReadDeck } from "./deck-read";
 import { refuseInDemo } from "./demo";
 import { hostedByCloud } from "./installation-days";
@@ -41,10 +43,17 @@ export const DECK_MAILS_PER_PERSON = 10;
 export const DECK_MAILS_PER_WORKSPACE = 50;
 /** Deck Mails one mailbox may get in 24 hours, from every Workspace together. */
 export const DECK_MAILS_PER_ADDRESS = 5;
+/** PDF builds that may fail for one Deck Mail before it is closed. */
+export const DECK_MAIL_PDF_TRIES = 3;
 /** The largest file a Deck Mail carries: mail servers refuse much more. */
 export const DECK_MAIL_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
-const POWERPOINT_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+/** The kinds of file a Deck Mail can carry. Fixed when the mail is prepared. */
+export type DeckMailFormat = "powerpoint" | "pdf";
+const FILE_KIND: Record<DeckMailFormat, { word: string; type: string }> = {
+  powerpoint: { word: "PowerPoint", type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+  pdf: { word: "PDF", type: "application/pdf" },
+};
 const NOT_FOUND = "That was not found.";
 const SES_CONFIGURATION_SET = /^[A-Za-z0-9_-]{1,64}$/;
 // A look-alike letter, a zero-width or a direction character would show the person another address than the one mailed.
@@ -71,7 +80,7 @@ export type DeckMail = {
   id: number;
   status: "open" | "sending" | "sent" | "failed" | "declined" | "expired";
   deck: { id: number; name: string };
-  format: "powerpoint";
+  format: DeckMailFormat;
   recipient: string;
   /** Whether the person approved this address, so that a spoken yes to the preparing key is enough. */
   approved: boolean;
@@ -81,11 +90,12 @@ export type DeckMail = {
   preparedBy: string | null;
 };
 
-/** Makes the file of a Deck Mail from what the sender may see now; the app and the API bring it (the core draws nothing). */
-export type DeckMailFile = (read: ReadDeck, today: string) => Promise<{ filename: string; content: Buffer }>;
+/** Makes the file of a Deck Mail from what the sender may see now; the app and the API bring it (the core draws nothing).
+ * For a PDF mail `pdf` makes the bytes, and the app only checks there is something to give and names the file. */
+export type DeckMailFile = (read: ReadDeck, today: string, pdf: (() => Promise<Uint8Array>) | null) => Promise<{ filename: string; content: Buffer }>;
 
 type Row = {
-  id: number; sender_id: string; access_key_id: number | null; deck_id: number; format: "powerpoint"; recipient_email: string; recipient_key: string;
+  id: number; sender_id: string; access_key_id: number | null; deck_id: number; format: DeckMailFormat; recipient_email: string; recipient_key: string;
   status: "open" | "sending" | "sent" | "failed" | "declined"; created_at: string; expires_at: string;
 };
 const COLUMNS = "id, sender_id, access_key_id, deck_id, format, recipient_email, recipient_key, status, created_at, expires_at";
@@ -186,12 +196,13 @@ async function deckSender(): Promise<{ from?: string; sesConfigurationSet?: stri
 }
 
 /** Writes a Deck Mail for a key's creator to send. Nothing is mailed. `deck` is a deck the person may open and Ziffr made. */
-export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; format?: unknown; email: unknown }): Promise<{ id: number; url: string; deck: { id: number; name: string }; format: "powerpoint"; recipient: string; approved: boolean; expiresAt: string }> {
+export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; format?: unknown; email: unknown }): Promise<{ id: number; url: string; deck: { id: number; name: string }; format: DeckMailFormat; recipient: string; approved: boolean; expiresAt: string }> {
   assertKeySendsDecks(actor);
   const person = creatorOf(actor);
   await assertMaySendDecks(person);
-  if (input.format === "pdf") throw new Refused("PDF is not available yet. Ask for powerpoint, or download the PDF in Ziffr and attach it yourself.");
-  if (input.format !== "powerpoint") throw new Refused("Ask the person which format, then give format: powerpoint. PDF is not available yet.");
+  const format = input.format;
+  if (format !== "powerpoint" && format !== "pdf") throw new Refused(deckPdfAvailable() ? "Ask the person which format, then give format: powerpoint or pdf." : `Ask the person which format, then give format: powerpoint. ${DECK_PDF_NOT_AVAILABLE}`);
+  if (format === "pdf" && !deckPdfAvailable()) throw new Refused(`${DECK_PDF_NOT_AVAILABLE} Ask the person whether PowerPoint will do.`);
   // Asked before the lower casing, which turns some other characters into plain ones.
   const given = typeof input.email === "string" ? input.email.trim() : "";
   const email = given.toLowerCase();
@@ -199,12 +210,12 @@ export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; f
   await deckSender();
   const read = await readDeck(person, Number(input.deck), { forFile: true });
   const expiresAt = new Date(Date.now() + DECK_MAIL_HOURS * 3_600_000).toISOString();
-  const { data: made, error } = await db().from("deck_mails").insert({ workspace_id: actor.workspaceId, sender_id: actor.personId, access_key_id: Number(actor.key.id), deck_id: read.deck.id, format: "powerpoint", recipient_email: email, recipient_key: mailboxKey(email), expires_at: expiresAt }).select("id").single();
+  const { data: made, error } = await db().from("deck_mails").insert({ workspace_id: actor.workspaceId, sender_id: actor.personId, access_key_id: Number(actor.key.id), deck_id: read.deck.id, format, recipient_email: email, recipient_key: mailboxKey(email), expires_at: expiresAt }).select("id").single();
   if (error?.code === "ZFD01") throw new Refused("Ten Deck Mails of yours wait already. Send or decline some in Ziffr first.");
   if (error?.code === "ZFD02") throw new Refused("At most 30 Deck Mails can be prepared in a day. Try again tomorrow.");
   if (error || !made) throw new Error("The Deck Mail could not be prepared.");
-  await audit(person, { kind: "deck_mail.prepared", accessKeyId: Number(actor.key.id), object: { type: "deck", id: read.deck.id, name: read.deck.name }, details: { deck_mail_id: made.id, to: email } });
-  return { id: made.id, url: `${issuer()}${deckMailPath(made.id)}`, deck: { id: read.deck.id, name: read.deck.name }, format: "powerpoint", recipient: email, approved: await isApproved(person, email), expiresAt };
+  await audit(person, { kind: "deck_mail.prepared", accessKeyId: Number(actor.key.id), object: { type: "deck", id: read.deck.id, name: read.deck.name }, details: { deck_mail_id: made.id, to: email, format } });
+  return { id: made.id, url: `${issuer()}${deckMailPath(made.id)}`, deck: { id: read.deck.id, name: read.deck.name }, format, recipient: email, approved: await isApproved(person, email), expiresAt };
 }
 
 /** Sends a Deck Mail this same key prepared, to an address its person approved: for a spoken yes. */
@@ -270,7 +281,8 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   if (row.status !== "open") throw new Refused(GONE);
   if (accessKeyId !== null && !(await isApproved(person, row.recipient_email))) throw new Refused(notApproved(row.id));
   if (await stopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
-  // Asked before the try is spent: a mail that cannot go yet stays to be sent.
+  // Asked before the try is spent: a mail that cannot go yet stays to be sent. The format is the one confirmed; no other is sent.
+  if (row.format === "pdf" && !deckPdfAvailable()) throw new Refused(`${DECK_PDF_NOT_AVAILABLE} Nothing was sent. Decline this mail, and ask for PowerPoint if that will do.`);
   const sender = await deckSender();
   // Read for this person, now: a deck they may no longer open, or a slide with a Metric they no longer see, stays behind.
   const read = await readDeck(person, row.deck_id, { forFile: true });
@@ -281,15 +293,25 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   if (claimed !== "ok") throw new Refused(CLAIM_REFUSALS[claimed as string] ?? GONE);
 
   const object = { type: "deck" as const, id: read.deck.id, name: read.deck.name };
-  const details = { deck_mail_id: row.id, to: row.recipient_email, how: accessKeyId === null ? "send_pressed" : "spoken_yes" };
+  const details = { deck_mail_id: row.id, to: row.recipient_email, how: accessKeyId === null ? "send_pressed" : "spoken_yes", format: row.format };
   let made: { filename: string; content: Buffer };
   let mail: Parameters<typeof sendMail>[0];
   let name: string;
   try {
-    made = await file(read, today);
-    if (made.content.byteLength > DECK_MAIL_FILE_MAX_BYTES) throw new Refused("This deck's PowerPoint file is too large to mail. Download it in Ziffr and send it yourself.");
+    const pdf = row.format === "pdf" ? async () => (await deckPdf(person, row.deck_id, { maxBytes: DECK_MAIL_FILE_MAX_BYTES, forMail: true })).bytes : null;
+    made = await file(read, today, pdf);
+    if (made.content.byteLength > DECK_MAIL_FILE_MAX_BYTES) throw new Refused(`This deck's ${FILE_KIND[row.format].word} file is too large to mail. Download it in Ziffr and send it yourself.`);
     ({ mail, name } = await theMail(person, row, read, made));
   } catch (e) {
+    if (e instanceof DeckPdfBusy) {
+      // Nothing was built, so the mail waits again and no try is counted.
+      await reopen(row.id);
+      throw new DeckPdfBusy(`${e.message} Nothing was sent, and the mail still waits.`);
+    }
+    if (e instanceof DeckPdfFailed && (await pdfMayBeTriedAgain(row.id))) {
+      await audit(person, { kind: "deck_mail.failed", accessKeyId, object, details });
+      throw new DeckPdfFailed(`${e.message} Nothing was sent, and the mail still waits.`);
+    }
     // The try is spent and stays counted: a mail that went back to open would let one caller build files without end.
     await db().from("deck_mails").update({ status: "failed" }).eq("id", row.id).eq("status", "sending");
     await audit(person, { kind: "deck_mail.failed", accessKeyId, object, details });
@@ -300,7 +322,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
     await auditOrRefuse(person, { kind: "deck_mail.sent", accessKeyId, object, details });
   } catch (e) {
     // Nothing was handed to the mail server: the mail stays to be sent.
-    await db().from("deck_mails").update({ status: "open", decided_at: null }).eq("id", row.id).eq("status", "sending");
+    await reopen(row.id);
     throw e;
   }
   try {
@@ -314,6 +336,20 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   await db().from("deck_mails").update({ status: "sent" }).eq("id", row.id);
   await tellSender(person, name, read.deck.name, made.filename, row.recipient_email, accessKeyId, transport);
   return { sent: true, recipient: row.recipient_email };
+}
+
+const reopen = async (id: number, more: { pdf_tries?: number } = {}) => {
+  await db().from("deck_mails").update({ status: "open", decided_at: null, ...more }).eq("id", id).eq("status", "sending");
+};
+
+/** Counts a failed PDF build of a mail this caller holds, and lets it wait again while it has a try left. */
+async function pdfMayBeTriedAgain(id: number): Promise<boolean> {
+  // Read now: while this caller holds the mail as "sending", nobody else counts on it.
+  const { data, error } = await db().from("deck_mails").select("pdf_tries").eq("id", id).single();
+  const tries = ((data?.pdf_tries as number | undefined) ?? DECK_MAIL_PDF_TRIES) + 1;
+  if (error || tries >= DECK_MAIL_PDF_TRIES) return false;
+  await reopen(id, { pdf_tries: tries });
+  return true;
 }
 
 const notApproved = (id: number) => `That address is not approved for a spoken yes. The person sends it in Ziffr: ${issuer()}${deckMailPath(id)}`;
@@ -330,7 +366,7 @@ async function theMail(person: Actor, row: Row, read: ReadDeck, made: { filename
   const token = stopSigner.sign(row.recipient_key);
   const stopUrl = token ? linkTo(`/api/unsubscribe/deck-mails/${token}`) : null;
   const by = { name: named(who.name), email: who.email, did: "sent you a deck from" };
-  const words = `${named(who.name)} sends you the deck “${named(read.deck.name)}” from ${named(look.name)}.\nIt is attached as a PowerPoint file.\n\nReply to this email to answer ${named(who.name)}.`;
+  const words = `${named(who.name)} sends you the deck “${named(read.deck.name)}” from ${named(look.name)}.\nIt is attached as a ${FILE_KIND[row.format].word} file.\n\nReply to this email to answer ${named(who.name)}.`;
   const stop = stopUrl ? { label: "Do not send me decks from Ziffr", url: stopUrl } : undefined;
   const parts = await brandedParts(person.workspaceId, { text: words, stop }, by);
   const text = `${words}\n\n${sentByLine(by, look.name)}${stopUrl ? `\n\nDo not want decks from Ziffr at this address? ${stopUrl}` : ""}`;
@@ -344,7 +380,7 @@ async function theMail(person: Actor, row: Row, read: ReadDeck, made: { filename
       fromName: named(who.name),
       ...(who.email && isAddress(who.email) ? { replyTo: who.email } : {}),
       ...(stopUrl ? { unsubscribe: stopUrl } : {}),
-      files: [{ filename: made.filename, content: made.content, contentType: POWERPOINT_TYPE }],
+      files: [{ filename: made.filename, content: made.content, contentType: FILE_KIND[row.format].type }],
     },
   };
 }

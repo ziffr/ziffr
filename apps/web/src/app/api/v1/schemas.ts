@@ -647,7 +647,7 @@ export const ApiDeck = z.object({
 
 /** The query of GET /decks/{id}/file: the format is always named. */
 export const deckFileQuery = z.object({
-  format: z.enum(["powerpoint", "pdf"]).describe("The kind of file. No default: ask the person which. Only powerpoint is made today; pdf is refused."),
+  format: z.enum(["powerpoint", "pdf"]).describe("The kind of file. No default: ask the person which. pdf is made only where this Ziffr has the PDF service; elsewhere it is refused."),
 });
 
 /** GET /decks/{id}/file answers this. */
@@ -959,7 +959,7 @@ export const RemovedAlert = z.object({ removed: z.number().int() });
 /** POST /share-proposals takes this: a View Link to an address, or a Share to a person or a Group. Exactly one way. */
 export const CreateDeckMail = z.object({
   deck: z.number().int().positive().describe("The id of a deck from GET /decks."),
-  format: z.enum(["powerpoint", "pdf"]).describe("Ask the person which. \"pdf\" is answered with \"not yet\"."),
+  format: z.enum(["powerpoint", "pdf"]).describe("Ask the person which. \"pdf\" is refused where this Ziffr has no PDF service."),
   email: z.string().min(3).max(254).describe("The one address it is mailed to."),
 });
 
@@ -967,7 +967,7 @@ export const ApiDeckMail = z.object({
   id: z.number().int(),
   url: z.string().describe("Where the person presses Send, signed in to Ziffr."),
   deck: z.object({ id: z.number().int(), name: z.string() }),
-  format: z.literal("powerpoint"),
+  format: z.enum(["powerpoint", "pdf"]),
   recipient: z.string().describe("The address it would go to."),
   approved: z.boolean().describe("The person approved this address in Ziffr: after their spoken yes, this key may send it."),
   expiresAt: z.string().describe("Not sent by then, it never is."),

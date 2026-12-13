@@ -75,7 +75,7 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 | `list_feeds` | Change metrics | The workspace's Feeds by id and name, to name one as a Submitter |
 | `list_dashboards`, `get_dashboard` | Read dashboards | The dashboards the key's creator sees, with their widgets and the Metrics they draw |
 | `list_decks`, `get_deck` | Read decks | The decks Ziffr made that the key's creator may open, and one with the words and current numbers of its slides |
-| `get_deck_file` | Read decks | One deck as a PowerPoint file, with the numbers of now. `format` has no default: the assistant asks the person which they want, and only `powerpoint` works yet (`pdf` answers that it is not available). The file holds what the person may see and can be passed on; Reading sends nothing |
+| `get_deck_file` | Read decks | One deck as a PowerPoint or PDF file, with the numbers of now. `format` has no default: the assistant asks the person which they want; `pdf` works only where the Installation has the PDF service. The file holds what the person may see and can be passed on; Reading sends nothing |
 | `prepare_deck_mail` | Send decks | Prepares a mail of one deck to one address. Nothing is sent: the person presses Send in Ziffr |
 | `send_prepared_deck_mail` | Send decks | Sends a prepared mail, only to an address the person approved in Ziffr, after their spoken yes |
 | `list_templates` | Read dashboards | Built-in views, the team's Widget Templates and the Dashboard Templates, with their Slots |

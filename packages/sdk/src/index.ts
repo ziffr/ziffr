@@ -602,7 +602,7 @@ export type DeckFile = { id: number; name: string; fileName: string; mimeType: s
 export type NewDeckMail = { deck: number; format: DeckFormat; email: string };
 
 /** A prepared mail of a deck. `url` is where the person presses Send; `approved` says a spoken yes is enough. */
-export type DeckMail = { id: number; url: string; deck: { id: number; name: string }; format: "powerpoint"; recipient: string; approved: boolean; expiresAt: string };
+export type DeckMail = { id: number; url: string; deck: { id: number; name: string }; format: DeckFormat; recipient: string; approved: boolean; expiresAt: string };
 
 /** A dashboard in a list (spec 0014): the key's creator's role on it and where to open it. */
 export type DashboardSummary = { id: number; name: string; role: "owner" | "editor" | "viewer"; url: string };
@@ -1093,7 +1093,7 @@ export class Ziffr {
   };
 
   /** Decks (ticket #2732), all behind the scope decks:read: the decks Ziffr made that the key's creator may open, their
-   * slides' words and their PowerPoint file. Read only. */
+   * slides' words and their PowerPoint or PDF file. Read only. */
   readonly decks = {
     /** One page of decks. */
     list: (options: PageOptions = {}) => this.get<Page<DeckSummary>>("/decks", options),
@@ -1101,7 +1101,8 @@ export class Ziffr {
     all: () => this.every<DeckSummary>((cursor) => this.decks.list({ cursor, limit: 100 })),
     /** One deck's slides: headlines, words and current numbers. */
     get: (id: number) => this.get<Deck>(`/decks/${id}`),
-    /** The deck's file, base64. The format is always named; only "powerpoint" is made today, and "pdf" is a ZiffrError 422.
+    /** The deck's file, base64. The format is always named; "pdf" is made only where the Installation has
+     * the PDF service; elsewhere it is a ZiffrError 422, and a ZiffrError 429 while another PDF is being made.
      * The file holds what the key's creator may see and can be passed on. 20 a day for each person. */
     file: (id: number, format: DeckFormat) => this.get<DeckFile>(`/decks/${id}/file`, { format }),
   };
