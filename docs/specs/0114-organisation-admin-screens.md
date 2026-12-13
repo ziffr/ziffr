@@ -1,6 +1,6 @@
 # 0114: The Organisation Admin screens
 
-**Status:** draft. No tracking issue and no tickets yet: they are opened when the owner approves this spec. Builds on spec 0086 (Organisations), spec 0087 (Feature Access, Allowances), spec 0094 (Hand over approval) and the existing Workspace invitations and removal. Written after the owner's decisions of 2026-12-13 (below).
+**Status:** draft. No tracking issue and no tickets yet: they are opened when the owner approves this spec. Builds on spec 0086 (Organisations), spec 0087 (Feature Access, Allowances), spec 0094 (Hand over approval) and the existing Workspace invitations and removal. Written after the owner's decisions of 2026-12-13 (below), which also answered the open questions of the first draft.
 
 ## Why
 
@@ -16,12 +16,19 @@ Decided by the owner on 2026-12-13, final.
 3. **Billing:** the Organisation Admin can change the Plan and then holds it and is the Billing Owner, unless another person is assigned. Billing moves to the Organisation as a **separate, later ticket with its own review** (ticket 6).
 4. **Hosted Team or Business Plan only.** Self-hosted Installations keep the Installation's Users page.
 5. **No domain claims, no e-mail-domain auto-join.** Two companies that both call themselves ACME are deliberately not solved here.
-6. **An Organisation log** of every add, block, unblock, removal request, Plan change and Billing Owner change, visible to Organisation Admins only: who, what, when, never content.
+6. **An Organisation log** of every add request, block, unblock, removal request, Plan change and Billing Owner change, visible to Organisation Admins only: who, what, when, never content.
+7. **Adding people is a request, approved in the Workspace** (owner's answer to the first open question, and a change of design, 2026-12-13). An Invitation by an Organisation Admin into a Workspace where they hold no role waits for that Workspace's Owner or Admin to approve. The design below is the **Organisation Request**, one mechanism for adding and removing.
+8. **A block is final** (second open question). The Organisation's block cannot be lifted by a Workspace Owner. The blocked person can ask the Organisation Admins to look again.
+9. **One Billing Owner per Organisation** (third question): an Admin by default, anyone with a role by consent. Payment problems and a plan ending go to the Billing Owner and in copy to every Organisation Admin.
+10. **A Workspace always keeps one unblocked Owner** (fourth question). An Admin cannot block the last one; the way round is a Removal Request and the Owner's choice.
+11. **The people list shows how many Metrics a person owns, per Workspace** (fifth question): a number, never a name or a value.
+12. **No default "admin Workspace".** The owner asked whether a default Workspace that gives the Admin a role would let the existing invitation code be reused unchanged. It does not: an Invitation into Workspace X needs a role **in X**, and a role in some other Workspace does not give one. It would also cost a Workspace Allowance slot (a Free plan may allow only one Workspace), add a thing to explain to every customer, and change "an Organisation goes with its last Workspace". So it is not built. It stays a possible **later** option for Organisation-level Metrics and a Dashboard fed by Cloud, and is no part of this spec. The request design below needs no change to `inviteByEmail` either, which is what the idea was for.
 
 ## New words (to go into `GLOSSARY.md` with ticket 1, and added to it in this pull request)
 
 - **Organisation Block**: an Organisation Admin's block of a person for one Organisation. _Avoid_: ban, suspend, deactivate, disable. Not a **Blocked User**, which an Installation Admin sets for a whole account. The Blocked User entry gets one sentence saying so.
-- **Removal Request**: an Organisation Admin's request to the Owners of each Workspace where a person has a role to remove them. _Avoid_: offboarding order, kick.
+- **Organisation Request**: what an Organisation Admin files for a Workspace's Owners and Admins to answer: either to **add people** (e-mail addresses, one Workspace, a role) or to **remove** a person. It changes nothing until one of them approves. _Avoid_: ticket, order. Not an Approval, which is something else.
+- **Removal Request**: the kind of Organisation Request that asks the Owners of each Workspace where a person has a role to remove them. _Avoid_: offboarding order, kick. The add kind is simply an "add request" in plain text, not a term of its own.
 - **Organisation Log**: the record of what Organisation Admins did, seen by them only. _Avoid_: audit trail. The Audit Log stays the Workspace's.
 
 Everything else is the existing words: Organisation, Organisation Admin, Workspace Owner, Member, Guest, Invitation, Plan, Billing Owner, Feature Access, Workspace Allowance, People Allowance, Guest Allowance, Stand-in, Handover.
@@ -31,7 +38,7 @@ Everything else is the existing words: Organisation, Organisation Admin, Workspa
 | Who | Sees | Does |
 | --- | --- | --- |
 | Organisation Admin | The people list, the allowances, the Workspaces' names and each person's role there, how many Metrics each person owns per Workspace (a number), the Organisation Log, the state of their own requests | Adds people, blocks and unblocks, asks for removal, (ticket 6) changes the Plan and names the Billing Owner |
-| Workspace Owner | In their Workspace: who was added, blocked, or asked to be removed, and by whom | Approves or declines an addition (open question 1), removes a person through the existing removal and hand-over, makes another Owner |
+| Workspace Owner | In their Workspace: who was added, blocked, or asked to be removed, and by whom | Approves or declines an add request (decision 7), removes a person through the existing removal and hand-over, makes another Owner |
 | Blocked person | That their access to this Organisation's Workspaces is paused, and who to ask | Signs in; uses every other Organisation |
 | Anyone else | Nothing of this | Nothing |
 
@@ -55,13 +62,17 @@ Everyone with a role (Owner, Admin, Member or Guest) in any Workspace of the Org
 
 ## Add people
 
-An Organisation Admin enters one or more addresses, picks one or more of the Organisation's Workspaces, and a **role per Workspace** (Guest, Member or Admin of that Workspace; never Owner: only a Workspace Owner makes an Owner, as `transferOwnership` today).
+An Organisation Admin enters one or more addresses, picks one Workspace of the Organisation (the screen lets them pick several and files one request each) and a **role** there (Guest, Member or Admin; never Owner: only a Workspace Owner makes an Owner, as `transferOwnership` today, and a request for the Owner role is refused).
 
-- It is a convenience over Workspace Invitations, **not a new kind of membership**. The core builds one ordinary Invitation per address and Workspace through the same code `inviteByEmail` uses, so every rule of an Invitation holds: the address checks, the per-Workspace and per-sender mail limits, "Do not invite me again", Guest Allowance and People Allowance ("No room for another person"), Trial Workspace wording, the one-time accept by that address. The Invitation is made by the Admin; `inviteByEmail` takes a Workspace `Actor`, so the shared part is lifted out of it and both call it.
+- **It is an Organisation Request, not an invitation by the Admin.** The Admin files an **add request**: addresses, one Workspace, a role, as a row like the Removal Request (same table, same inbox). Nothing about Invitations changes: `inviteByEmail` stays as it is and needs no lift-out.
+- **Where the Admin already holds Owner or Admin in that Workspace**, the request is approved at once and the normal Invitation is made as today, by them.
+- **Otherwise** it appears to that Workspace's Owners and Admins in the **Organisation Requests** inbox in the Workspace's settings (add and removal requests together), with the addresses, the role and who asked. When **one of them approves**, the existing invitation function runs **as that approver**, so every rule holds unchanged: roles, the address checks, the per-Workspace and per-sender mail limits, "Do not invite me again", Guest Allowance and People Allowance ("No room for another person"), Trial Workspace wording, the one-time accept. A **decline, or no answer, sends nothing.**
+- **Why this answers the attack:** an Admin who may not read content could otherwise invite a second address of their own as a Member and read through it. Now a person who is already inside the Workspace always decides, and sees the address first.
+- **What the Admin sees:** only counts (waiting, approved, declined) and the names of Workspaces, never content, and not whether an approver's decision led to a mail or an accepted Invitation.
 - An address without an account gets one at sign-up, as for any Invitation. A person can be in many Organisations. The answer to the Admin is the same for an address with an account and one without, and never says whether they are in another Organisation.
-- **The attack to name:** an Admin who may not read content could invite a second address of their own as a Workspace Member and read through it. See open question 1. The recommended rule: an Invitation made by an Organisation Admin into a Workspace where the Admin holds no role is **held** (the held state exists, `setHeldRole`, `inviteEveryone`) until one of that Workspace's Owners or Admins approves it with one click; the mail goes out on approval, naming the Organisation and the person who asked. The Owners are told that an Invitation waits, with the address, the role and who asked.
-- **One mail, not five.** `INVITATION_EMAILS_PER_ADDRESS` is 3, so adding one person to five Workspaces would hit it. A person added to several Workspaces at the same time (several approved together, or into Workspaces where the Admin is an Owner) gets one mail listing each Workspace and role, counted once.
-- Mail wording (friendly, everyday words): *"Anna from Acme asked for you to join some of Acme's Workspaces on Ziffr: Sales (Member) and Finance (Guest). Sign in to see them. If you do not know Anna, you can ignore this mail."*
+- A request names **only e-mail addresses, one Workspace and a role**. It can be withdrawn while it waits. It does not expire; an approver who has not answered after 14 days is reminded once (as for removal).
+- **No combined mail.** `INVITATION_EMAILS_PER_ADDRESS` is 3 per address, and adding one person to five Workspaces used to look like a problem. It no longer is: each approver makes their own Invitation, so the rule counts per approver and Workspace as today.
+- Mail to the Owners and Admins: *"Ben, who looks after Acme on Ziffr, asks to add Anna to Sales as a Member. Nothing happens until you say yes."* The person gets the ordinary Invitation mail, as today.
 
 ## Block and unblock
 
@@ -101,7 +112,7 @@ Mail wording (to the blocked person, friendly, no blame): *"Acme has paused your
 
 An Organisation Admin cannot remove anyone from a Workspace directly (this replaces spec 0086 decision 5, which allowed one-step removal: the owner's decision keeps the Workspace's Owners in charge of who leaves a Workspace and what happens to what they own).
 
-- The Admin chooses a person and one or more Workspaces (or "every Workspace they are in") and writes **Removal Request**. It appears to **each Workspace's Owners** with the counts the Handover already shows (Metrics, Dashboards, Decks, Workflows the person owns; waiting Approvals, open Prompts), in the same place the Owner sees open Invitations and join requests.
+- The Admin chooses a person and one or more Workspaces (or "every Workspace they are in") and files a **Removal Request**: the same table and the same **Organisation Requests** inbox as the add request (see Add people). It appears to **each Workspace's Owners** with the counts the Handover already shows (Metrics, Dashboards, Decks, Workflows the person owns; waiting Approvals, open Prompts).
 - The Owner chooses **Remove** (the existing removal with its Handover: they pick the successor, `removeMember`) or **Not now**. Nothing is removed by the request itself. The request records per Workspace: waiting, removed (by whom, when) or declined.
 - A person who is the only Owner of a Workspace cannot be removed until another Owner exists (`removeMember` refuses; the request says so to the Owner).
 - The Admin sees the state per Workspace, never what the Owner chose to hand over to whom beyond the Owner's name. A request can be withdrawn. It does not expire; an Owner who has not answered after 14 days is reminded once.
@@ -148,34 +159,33 @@ A new Route Tier entry per page (`apps/web/src/lib/route-tiers.ts`): the Organis
 | Threat | Answer |
 | --- | --- |
 | An Organisation Admin reads content | No operation or screen returns a Metric, value, note, comment, dashboard or Thread; a test asserts every Organisation function's return shape; the Admin has no role, so every visibility rule sees them as nobody. |
-| An Admin adds themselves, or a second address, to read | An Admin cannot add themselves; an Invitation into a Workspace where the Admin holds no role is held until an Owner or Admin of that Workspace approves (open question 1); the Owners are told who asked. |
-| An Admin invites an attacker | Ordinary Invitation rules (address checks, limits, held approval, Allowances, one-time accept), plus the log line. No Owner role through these screens. |
+| An Admin adds themselves, or a second address, to read | An Admin cannot add themselves; an add request into a Workspace where the Admin holds no role waits until an Owner or Admin of that Workspace approves, and the approver sees the addresses and who asked. |
+| An Admin invites an attacker | The approver's own Invitation, under every ordinary rule (address checks, limits, Allowances, one-time accept), plus the log line. A request for the Owner role is refused. |
+| A flood of requests | Per-Admin and per-Workspace rate limits on open Organisation Requests; one open request per address and Workspace; the inbox shows each once. |
+| An Admin learns what an approver decided or did | The Admin sees only waiting, approved or declined counts and Workspace names, not whether a mail followed or was accepted. |
+| A request carries more than it should | A request names only e-mail addresses, one Workspace and a role; nothing else reaches the approver. |
 | An Admin blocks everyone to disrupt a Workspace | A Workspace keeps one unblocked Owner (the block is refused for the last one); every block is told to the Owners and written to the Workspace's Audit Log and the Organisation Log; the Organisation's rule is final, which is the point of an Organisation. A Workspace Owner who does not trust their Organisation's Admins has no way to stop a block, and that is accepted. |
 | A blocked person acts through a path nobody listed | One function, `personBlockedIn`, and a guard test that lists every caller of the account question and fails for a way that asks neither. |
 | An Admin learns where a person belongs | Reads only this Organisation's memberships; no last sign-in; the same answer for a known and an unknown address; a test creates a person in two Organisations and checks neither Admin sees the other. |
 | Blocking is used to push the People Allowance down | Blocked people are not counted; unblocking is an addition and may be refused; nothing is removed. |
-| A removal request used to spam Owners | One open request per person and Workspace; the Owner's list shows it once. |
+| A removal request used to spam Owners | One open request per person and Workspace; the Owner's list shows it once; the same rate limits as above. |
 | Billing Owner change takes billing away from an Owner | By consent as today; the previous holder is told; every change in the Organisation Log (ticket 6). |
 
 ## Demo, Showcase and tables
 
-Three new tables, all **service role only** (row security on, privileges revoked, like `organisation_admins`): `organisation_blocks` (Organisation, person, by, at, optional short note), `organisation_removal_requests` with `organisation_removal_request_workspaces` (the per-Workspace state), and `organisation_log`. Spec 0051's guard needs every table classified: all are **closed** to the demo (`demo_closed_tables`), and the demo Workspace belongs to the implicit Organisation, which has no Organisation screens, so a visitor cannot reach them. The operations refuse a Showcase's made-up people (`assertNotMadeUp`, as the existing Organisation functions do) and the demo. Each migration is add-only and, if it touches demo rows, sets `ziffr.demo_seed`.
+Three new tables, all **service role only** (row security on, privileges revoked, like `organisation_admins`): `organisation_blocks` (Organisation, person, by, at, optional short note), `organisation_requests` with `organisation_request_workspaces` (the per-Workspace state), one table for the add and the removal kind, and `organisation_log`. Spec 0051's guard needs every table classified: all are **closed** to the demo (`demo_closed_tables`), and the demo Workspace belongs to the implicit Organisation, which has no Organisation screens, so a visitor cannot reach them. The operations refuse a Showcase's made-up people (`assertNotMadeUp`, as the existing Organisation functions do) and the demo. Each migration is add-only and, if it touches demo rows, sets `ziffr.demo_seed`.
 
 ## Not included
 
 - Domains, claiming a domain, joining by domain, anything about two companies both called ACME. **Deliberately not solved here.**
-- Direct removal by an Organisation Admin; the auto-add of Admins into Workspaces (a recorded future option only).
+- Direct removal by an Organisation Admin, and a direct add by one; a default "admin Workspace" (decision 12; a possible later option for Organisation-level Metrics and a Dashboard fed by Cloud); the auto-add of Admins into Workspaces (a recorded future option only).
 - Single sign-on, SCIM, nested Organisations, moving a Workspace between Organisations.
 - Blocking an Organisation Admin, or an Installation Admin's block of an account (exists, unchanged).
 - Seeing any Workspace's content, including from the Plan page.
 
 ## Open questions for the owner
 
-1. **Do Invitations made by an Organisation Admin need a Workspace Owner's or Admin's approval?** Without it an Admin can read content by inviting a second address of their own. Recommended: yes, for any Workspace where the Admin holds no role (held until approved, Owners told). It makes "add people" a request for those Workspaces and an instant add where the Admin is already an Owner.
-2. **Appeal.** Recommended: the Organisation's rule is final, a Workspace Owner cannot lift a block, the blocked person can ask the Admins to look again. Alternative: an Owner of every affected Workspace may overrule a block for their own Workspace, which weakens the Organisation's rule.
-3. **Billing Owner after the move.** One named person per Organisation, an Admin by default, anyone with a role by consent; payment problems also copied to every Admin. OK?
-4. **Last unblocked Owner.** A Workspace always keeps one. This means an Admin cannot block a rogue sole Owner until another Owner exists. Recommended; the way round is a Removal Request and the Owner's choice.
-5. **Per-Workspace Metric counts.** Showing how many Metrics a person owns tells an Admin a number about content they cannot see. Recommended yes (it is what tells a leaver with 40 Metrics from one with none). Say if you want it removed.
+None. The five questions of the first draft were answered on 2026-12-13 and are decisions 7 to 11.
 
 ## Tickets
 
@@ -188,24 +198,24 @@ Each ticket is behind the switch and needs the previous ones as stated. Database
    - Screen at `/organisation/people`, phone-ok, 390 and 320.
    - Tests: `organisation-people.db.test.ts` (shape, exclusions, two-Organisation person, flag off, non-Admin), `organisation-tables-demo.db.test.ts` (classified closed).
    - Needs: nothing.
-2. **Add people to chosen Workspaces.**
-   - `addPeopleToWorkspaces(actor, { emails, placements })`: one Invitation per address and Workspace through the shared code lifted from `inviteByEmail`; roles Guest, Member, Admin only.
-   - Held until a Workspace Owner or Admin approves where the Admin holds no role (per open question 1); the Owners are told; one mail per person for several Workspaces.
-   - Same answer for known and unknown addresses; People and Guest Allowance refusals as in the Workspace; one log line each.
-   - Tests: `organisation-add-people.db.test.ts` (rules, held approval, limits, Allowances, no Owner role, not the Admin themselves, same answer), `invitations.db.test.ts` stays green.
+2. **Organisation Request: add people, approval in the Workspace.** Holds the table and the inbox that removal reuses.
+   - Tables `organisation_requests` and `organisation_request_workspaces`; the **Organisation Requests** inbox in each Workspace's settings for Owners and Admins (add and removal requests together, with the counts for removal); rate limits per Admin and per Workspace; reminder after 14 days.
+   - `requestAddPeople(actor, { emails, workspace, role })`: roles Guest, Member, Admin only (Owner refused); approved at once where the Admin is already Owner or Admin there; otherwise `approveOrganisationRequest` / `declineOrganisationRequest` by an Owner or Admin of that Workspace, which runs the **existing invitation function as the approver**. `inviteByEmail` is not changed.
+   - Same answer for known and unknown addresses; the Admin sees counts and Workspace names only; one log line each; threat model rows added.
+   - Tests: `organisation-add-request.db.test.ts` (rules, approval as the approver, decline sends nothing, at-once case, limits, Allowances through the approver, no Owner role, not the Admin themselves, same answer, rate limits), `invitations.db.test.ts` stays green.
    - Needs: 1.
 3. **Block and unblock.**
    - Table `organisation_blocks`; `personBlockedIn` and every caller switched; the guard test that lists callers.
-   - `blockPerson`, `unblockPerson`: refused for an Admin, for oneself, and for the last unblocked Owner of a Workspace; notices to the person and the Owners; Audit Log line per Workspace; the "paused" page and the Outbox hold.
+   - `blockPerson`, `unblockPerson`: refused for an Admin, for oneself, and for the last unblocked Owner of a Workspace; notices to the person and the Owners; Audit Log line per Workspace; the "paused" page and the Outbox hold; the blocked person can ask the Admins to look again (an Owner cannot lift a block).
    - Not counted in the People and Guest Allowances; unblock refused when there is no room.
    - Threat model rows added.
    - Tests: `organisation-block.db.test.ts` (each row of the table above, other Organisations untouched, keys and webhooks resume on unblock), `organisation-block-callers.test.ts` (the guard).
    - Needs: 1.
-4. **Ask the Workspace Owners to remove.**
-   - Tables for the request and its per-Workspace state; `requestRemoval`, `withdrawRemoval`; the request shown to each Workspace's Owners with counts, with Remove (the existing `removeMember` and Handover) and Not now; a reminder after 14 days; per-Workspace state shown to the Admin.
+4. **Removal as a request.** Reuses the table and the inbox of ticket 2.
+   - `requestRemoval`, `withdrawRemoval`; the Owner's choices Remove (the existing `removeMember` and Handover) and Not now; per-Workspace state shown to the Admin.
    - The Admin never removes directly; a sole Owner is refused with the reason; one open request per person and Workspace.
    - Tests: `organisation-removal-request.db.test.ts` (no direct removal, only Owners answer, hand-over runs, counts, sole Owner, state), `handover.db.test.ts` stays green.
-   - Needs: 1 (3 is independent).
+   - Needs: 2 (3 is independent).
 5. **The Organisation Log screen.**
    - `organisationLog(actor, filter)`: Admins only, paged, filter by kind, person and day; shows who, what, when, never content; the erase rule for a person's name.
    - Every kind from tickets 2 to 4 is written (a test lists the kinds and fails for one that has no writer).
@@ -223,5 +233,5 @@ Each ticket is behind the switch and needs the previous ones as stated. Database
 
 - Spec 0086 decision 4 (roster with last sign-in) and decision 5 (one-step removal by an Admin) and decision 7 (Admins hold billing together, no separate role) are replaced by decisions 2 and 3 above. A one-line pointer is added to spec 0086.
 - The Installation block (`person_blocked`) is account-wide and permanent; it cannot be reused, only joined by `personBlockedIn`.
-- `inviteByEmail` needs a Workspace Actor and a role; an Admin has neither: the shared part is lifted out.
-- `INVITATION_EMAILS_PER_ADDRESS` (3) would stop adding one person to many Workspaces: one combined mail.
+- Nothing in `inviteByEmail` changes: it needs a Workspace Actor and a role, which an Admin has not, so the Invitation is made by the approving Owner or Admin (the earlier idea of lifting the shared part out is gone).
+- `INVITATION_EMAILS_PER_ADDRESS` (3) counts per approver, as today; no combined mail is needed.

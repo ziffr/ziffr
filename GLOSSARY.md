@@ -549,8 +549,12 @@ _Avoid_: Owner, Org Owner, super admin
 An Organisation Admin's block of one person for one Organisation (spec 0114): the person cannot use that Organisation's Workspaces, and nothing acts as them there (Access Keys, Personal Webhooks, replies, links), until it is lifted. Their sign-in, their other Organisations and their history are untouched, what they made and own stays in place and shows as blocked, nothing is sent to them from there, and they are not counted in the People Allowance or Guest Allowance. Unblocking brings it all back. Nobody blocks themself or an Organisation Admin, and a Workspace keeps one Owner who is not blocked. Not a Blocked User, which an Installation Admin sets for a whole account.
 _Avoid_: Ban, suspend, deactivate, disable
 
+**Organisation Request**:
+What an Organisation Admin files for a Workspace's Owners and Admins to answer (spec 0114): to add people (e-mail addresses, one Workspace, a role) or to remove a person. It changes nothing until one of them approves; the approver's own invitation or removal then runs under every ordinary rule. The Admin sees only waiting, approved or declined and the Workspace names, never content. Not an Approval, which is something else.
+_Avoid_: Ticket, order
+
 **Removal Request**:
-An Organisation Admin's request to the Owners of each Workspace where a person has a role to remove them (spec 0114). Each Owner answers with the existing removal and its hand-over, or not now; the Organisation Admin cannot remove anyone directly.
+The kind of Organisation Request that asks the Owners of each Workspace where a person has a role to remove them (spec 0114). Each Owner answers with the existing removal and its hand-over, or not now; the Organisation Admin cannot remove anyone directly.
 _Avoid_: Offboarding order
 
 **Organisation Log**:
