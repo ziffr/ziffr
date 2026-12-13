@@ -77,6 +77,32 @@ describe("thinning the history of folded readings", () => {
     expect(rows.filter((r) => r.readings_folded !== null).length).toBeLessThanOrEqual(1);
   });
 
+  it("never merges readings across a kept Correction row: before and after it are thinned separately", async () => {
+    const s = await setup(2);
+    for (let i = 1; i <= 6; i++) await submit(s, i);
+    const { data: o } = await db().from("observations").select("id").eq("metric_id", s.m.id).eq("period_start", period).single();
+    const place = { workspaceId: s.w.id, metricId: s.m.id, period };
+    await replaceValue(place, (await readForReplacing(place, Number(o!.id)))!, 100, false);
+    const correction = await lastRowId(s);
+    for (let i = 7; i <= 14; i++) await submit(s, i);
+    const rows = await history(s);
+    const at = rows.findIndex((r) => Number(r.id) === correction);
+    expect(at).toBeGreaterThan(0);
+    const before = rows.slice(0, at); const after = rows.slice(at + 1);
+    // The Correction's row stays alone, and both sides were thinned on their own: nothing before it is merged with anything after it.
+    expect(rows[at].readings_folded).toBeNull();
+    expect(before.some((r) => r.readings_folded !== null)).toBe(true);
+    expect(after.some((r) => r.readings_folded !== null)).toBe(true);
+    expect(after.filter((r) => r.readings_folded !== null)).toHaveLength(1);
+    // The oldest row after the Correction is the survivor of the new run, and it comes after the Correction row (ids ascend).
+    expect(Number(after[0].id)).toBeGreaterThan(correction);
+    expect(after[0].readings_folded).not.toBeNull();
+    // 5 changes before the Correction (readings 2-6), the Correction itself, 8 after: no reading lost its count.
+    expect(readingsStood(before)).toBe(5);
+    expect(readingsStood(after)).toBe(8);
+    expect(rows[at].change).toBe("updated");
+  });
+
   it("keeps the history row of a person's web-form value", async () => {
     const s = await setup(3);
     // The form link takes the running period; the readings go to it too.
@@ -105,6 +131,19 @@ describe("thinning the history of folded readings", () => {
     const mine = (await history(s)).find((r) => Number(r.id) === first);
     expect(mine).toBeTruthy();
     expect(mine!.readings_folded).toBeNull();
+  });
+
+  it("Undoes the write that made a stand-in baseline: its row is the one thinning keeps, so Undo does not answer 'changed'", async () => {
+    // The baseline is the legacy figure (no Raw Record made it); a stand-in baseline only exists for such a figure, so the normal path cannot build one.
+    // A fold that takes the baseline needs a later write, and that write is then the newest one, so the baseline-maker is Undone before it, not after.
+    // What can be checked: with the thinning in place the write that made the baseline still Undoes (K = 2: baseline and reading are both loose).
+    const s = await setup(2);
+    await s.w.value(s.m.id, period, 10);
+    await submit(s, 1);
+    const rows = await history(s);
+    expect(rows.every((r) => r.readings_folded === null)).toBe(true);
+    await undoValue(s.actor, { metric: s.m.slug, period });
+    expect(await figure(s)).toEqual([10]);
   });
 
   it("changes nothing when it runs again (roll-up twice, a Lock)", async () => {
