@@ -33,14 +33,17 @@ create table deck_mail_approvals (
   person_id text not null references profiles(id) on delete cascade,
   -- Exactly the address that was approved, lower case: another spelling of the same mailbox is not approved.
   address text not null check (char_length(address) <= 254 and address = lower(address)),
+  -- Its mailbox (mail.ts mailboxKey), so that erasing a person also takes other people's approvals of another spelling.
+  address_key text not null check (char_length(address_key) <= 254),
   created_at timestamptz not null default now(),
   unique (workspace_id, person_id, address),
   foreign key (workspace_id, person_id) references memberships (workspace_id, user_id) on delete cascade
 );
 
--- Mailboxes that asked, by the link in a Deck Mail, to get no more of them from Ziffr, from anybody.
+-- Mailboxes that asked, by the link in a Deck Mail, to get no more of them from Ziffr, from anybody. Only the hash of the
+-- mailbox is kept, so a stop outlives the erasure of its person, like tip_stops.
 create table deck_mail_stops (
-  address_key text primary key check (char_length(address_key) <= 254),
+  address_hash text primary key check (address_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now()
 );
 
@@ -137,10 +140,12 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
   ('deck_mails', 'recipient_key', 'erased', 'statement'),
   ('deck_mail_approvals', 'person_id', 'erased', 'row'),
   ('deck_mail_approvals', 'address', 'erased', 'statement'),
-  ('deck_mail_stops', 'address_key', 'erased', 'statement'),
+  ('deck_mail_approvals', 'address_key', 'erased', 'statement'),
+  ('deck_mail_stops', 'address_hash', 'kept', null),
   ('deck_file_uses', 'person_id', 'erased', 'row');
 
--- erase_person as it was, with the Deck Mail rows that hold the address added.
+-- erase_person as it was, with the Deck Mail rows that hold the address added, and a stop of invitations kept for Deck
+-- Mails too (they honour it, and its row goes).
 create or replace function erase_person(p_person text, p_address text, p_mailbox text, p_sign_in_key text, p_server_admins text[], p_found jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare who profiles%rowtype; address text; is_admin boolean;
@@ -183,10 +188,13 @@ begin
         or exists (select 1 from usage_digest_opt_outs where person_id = p_person)
         or exists (select 1 from invitation_stops where address_key = p_mailbox))
       on conflict do nothing;
+    insert into deck_mail_stops (address_hash)
+      select encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex')
+      where p_mailbox is not null and exists (select 1 from invitation_stops where address_key = p_mailbox)
+      on conflict do nothing;
     delete from invitation_stops where address_key = p_mailbox;
     delete from deck_mails where lower(recipient_email) = address or recipient_key = p_mailbox;
-    delete from deck_mail_approvals a where a.address = lower(p_address);
-    delete from deck_mail_stops where address_key = p_mailbox;
+    delete from deck_mail_approvals a where a.address = lower(p_address) or a.address_key = p_mailbox;
     delete from practice_ways where address_key = p_mailbox or lower(destination) = address;
     update email_sends set address_key = 'deleted-person' where address_key = p_mailbox;
     update invitation_emails set address_key = 'deleted-person' where address_key = p_mailbox;

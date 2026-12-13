@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const CLOSED: Record<Exclude<DeckMail["status"], "open">, string> = {
   sending: "This is being sent.",
   sent: "This was sent.",
-  failed: "This could not be handed over, and may not arrive. Ask the assistant to prepare it again.",
+  failed: "This could not be sent, or may not arrive. Ask the assistant to prepare it again.",
   declined: "You declined this.",
   expired: "This was not sent within a day. Ask the assistant to prepare it again.",
 };

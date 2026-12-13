@@ -26,7 +26,8 @@ export function DeckMailButtons({ id, approved, closed }: { id: number; approved
   const [approve, setApprove] = useState(false);
   const { pending, result, error, run } = useAction();
   if (result) return <p role="status" className="text-sm">{result}</p>;
-  if (closed) return <p className="text-sm text-muted-foreground">{closed}</p>;
+  // A send that failed closes the mail; why it failed is kept on the screen.
+  if (closed) return error ? <p role="alert" className="text-sm text-destructive">{error}</p> : <p className="text-sm text-muted-foreground">{closed}</p>;
   return (
     <div className="space-y-3">
       {!approved && (

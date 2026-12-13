@@ -193,7 +193,7 @@ You can ask an assistant for something like "send the quarterly deck to chair@ex
 
 **What goes out.** The mail comes from Ziffr's address with your name, and replies go to you. The words are fixed: nothing the assistant writes is in the subject or text. The file holds what you may see at the moment of sending, at most 10 MB. After every send Ziffr mails you what went to whom, and the Audit Log keeps it. The recipient can stop these mails with the link in them; Ziffr then sends no more decks to that address.
 
-**Limits.** A prepared mail can be sent once, within 24 hours. In 24 hours you can send 10, your Workspace 50, and 5 go to one address. Ziffr does not learn of bounced mail, so check the address before you send. Guests cannot send decks, and in a trial or the demo nothing is mailed.
+**Limits.** A prepared mail can be tried once, within 24 hours: if the file cannot be made or handed over, prepare it again, and the try counts towards the limits. In 24 hours you can send 10, your Workspace 50, and 5 go to one address. Ziffr does not learn of bounced mail, so check the address before you send. An address is written in plain letters, digits and signs, with no accented or hidden characters. Guests cannot send decks, and in a trial or the demo nothing is mailed.
 
 ## Sharing a deck
 

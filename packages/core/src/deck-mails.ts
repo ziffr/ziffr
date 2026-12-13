@@ -5,11 +5,11 @@
 //
 // What holds, checked here and in the database, never in a screen: no key approves an address or presses Send for the
 // person; a key sends only its own prepared mail and only to an exactly approved address; deck, format, recipient and person
-// are fixed when it is prepared; it is sent at most once and not after DECK_MAIL_HOURS; the limits are counted under a lock
+// are fixed when it is prepared; it is tried at most once and not after DECK_MAIL_HOURS, a file that could not be made included; the limits are counted under a lock
 // (claim_deck_mail). The words are fixed: nothing a key writes reaches the subject or body. The file is made at the moment
 // of sending from what the person may see then. There is no list of bounced addresses in Ziffr; what is honoured is the
 // stop link in each Deck Mail and the stop link of invitations.
-import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { visibleDecks } from "./access";
 import { issuer } from "./assistant-connections";
 import { auditOrRefuse, audit } from "./audit-log";
@@ -18,7 +18,7 @@ import { readDeck, type ReadDeck } from "./deck-read";
 import { refuseInDemo } from "./demo";
 import { linkTo } from "./deliveries";
 import { MADE_DECKS_ON } from "./made-decks-on";
-import { brandedParts, headerSafe, isAddress, mailboxKey, mailOn, sendMail, sentByLine, type MailTransport } from "./mail";
+import { brandedParts, headerSafe, isAddress, mailboxKey, mailboxMark, mailOn, sendMail, sentByLine, type MailTransport } from "./mail";
 import { unlinked } from "./mail-links";
 import { assertMayLeave } from "./practice";
 import { openNames } from "./sealed-columns";
@@ -40,6 +40,8 @@ export const DECK_MAIL_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
 const POWERPOINT_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const NOT_FOUND = "That was not found.";
+// A look-alike letter, a zero-width or a direction character would show the person another address than the one mailed.
+const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 const GONE = "This mail was already sent or declined, or it is more than a day old. Prepare it again if you still want it.";
 
 const stopSigner = unsubscribeSigner("ziffr/deck-mail-stop/v1", /^[^\s\u0000-\u001f\u007f-\u009f\u2028\u2029]{3,254}$/u, 254 * 4);
@@ -50,7 +52,7 @@ export const deckMailStopTokenValid = (token: string): boolean => stopSigner.ver
 export async function stopDeckMailsByToken(token: string): Promise<boolean> {
   const key = stopSigner.verify(token);
   if (!key) return false;
-  const { error } = await db().from("deck_mail_stops").upsert({ address_key: key }, { onConflict: "address_key", ignoreDuplicates: true });
+  const { error } = await db().from("deck_mail_stops").upsert({ address_hash: mailboxMark(key) }, { onConflict: "address_hash", ignoreDuplicates: true });
   return !error;
 }
 
@@ -88,10 +90,11 @@ function onlyAPerson(actor: Actor): void {
   if (actor.key || actor.viaKey) throw new Forbidden("This is done by a person in Ziffr, never through a key.");
 }
 
-/** What every step asks again: a member (never a Guest), a Workspace that may send outside, and not the demo. */
-async function assertMaySendDecks(actor: Pick<Actor, "workspaceId" | "role">): Promise<void> {
+/** What every step asks again, at the moment of use: a role that may still create (never a Guest), a Workspace that may send
+ * outside, and not the demo. */
+async function assertMaySendDecks(actor: Actor): Promise<void> {
   refuseInDemo(actor);
-  if (actor.role === "guest" || !MADE_DECKS_ON) throw new Forbidden();
+  if (!can(actor, "create") || !MADE_DECKS_ON) throw new Forbidden();
   await assertNotTrial(actor.workspaceId, "Sending a deck by mail");
   await assertMayLeave(actor.workspaceId, "email");
 }
@@ -170,8 +173,10 @@ export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; f
   await assertMaySendDecks(person);
   if (input.format === "pdf") throw new Refused("PDF is not available yet. Ask for powerpoint, or download the PDF in Ziffr and attach it yourself.");
   if (input.format !== "powerpoint") throw new Refused("Ask the person which format, then give format: powerpoint. PDF is not available yet.");
-  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-  if (!isAddress(email)) throw new Refused("Enter one valid email address.");
+  // Asked before the lower casing, which turns some other characters into plain ones.
+  const given = typeof input.email === "string" ? input.email.trim() : "";
+  const email = given.toLowerCase();
+  if (!PRINTABLE_ASCII.test(given) || !isAddress(email)) throw new Refused("Enter one valid email address, in plain letters, digits and signs, with no spaces or hidden characters.");
   const read = await readDeck(person, Number(input.deck), { forFile: true });
   const expiresAt = new Date(Date.now() + DECK_MAIL_HOURS * 3_600_000).toISOString();
   const { data: made, error } = await db().from("deck_mails").insert({ workspace_id: actor.workspaceId, sender_id: actor.personId, access_key_id: Number(actor.key.id), deck_id: read.deck.id, format: "powerpoint", recipient_email: email, recipient_key: mailboxKey(email), expires_at: expiresAt }).select("id").single();
@@ -205,7 +210,7 @@ export async function sendDeckMail(actor: Actor, id: number, opts: { approve?: b
   const done = await deliver(actor, row, null, file, transport);
   if (opts.approve === true) {
     const address = row.recipient_email;
-    const { error } = await db().from("deck_mail_approvals").upsert({ workspace_id: actor.workspaceId, person_id: actor.personId, address }, { onConflict: "workspace_id,person_id,address", ignoreDuplicates: true });
+    const { error } = await db().from("deck_mail_approvals").upsert({ workspace_id: actor.workspaceId, person_id: actor.personId, address, address_key: row.recipient_key }, { onConflict: "workspace_id,person_id,address", ignoreDuplicates: true });
     if (!error) await audit(actor, { kind: "deck_mail.address_approved", details: { address } });
   }
   return done;
@@ -225,7 +230,7 @@ export async function declineDeckMail(actor: Actor, id: number): Promise<void> {
 /** Whether this mailbox said it wants no decks, or no invitations, from this Ziffr. */
 async function stopped(addressKey: string): Promise<boolean> {
   const [a, b] = await Promise.all([
-    db().from("deck_mail_stops").select("address_key", { count: "exact", head: true }).eq("address_key", addressKey),
+    db().from("deck_mail_stops").select("address_hash", { count: "exact", head: true }).eq("address_hash", mailboxMark(addressKey)),
     db().from("invitation_stops").select("address_key", { count: "exact", head: true }).eq("address_key", addressKey),
   ]);
   // Fails closed: a list that cannot be read sends nothing.
@@ -262,6 +267,13 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
     made = await file(read, today);
     if (made.content.byteLength > DECK_MAIL_FILE_MAX_BYTES) throw new Refused("This deck's PowerPoint file is too large to mail. Download it in Ziffr and send it yourself.");
     ({ mail, name } = await theMail(person, row, read, made));
+  } catch (e) {
+    // The try is spent and stays counted: a mail that went back to open would let one caller build files without end.
+    await db().from("deck_mails").update({ status: "failed" }).eq("id", row.id).eq("status", "sending");
+    await audit(person, { kind: "deck_mail.failed", accessKeyId, object, details });
+    throw e;
+  }
+  try {
     // Recorded before it leaves: when it cannot be recorded, it is not sent.
     await auditOrRefuse(person, { kind: "deck_mail.sent", accessKeyId, object, details });
   } catch (e) {

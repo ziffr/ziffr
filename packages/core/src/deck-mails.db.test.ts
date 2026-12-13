@@ -8,10 +8,11 @@ import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./actor";
 import { db } from "./db";
 import {
-  DECK_MAILS_PER_ADDRESS, DECK_MAILS_PER_PERSON, declineDeckMail, getDeckMail, listApprovedAddresses, prepareDeckMail,
+  DECK_MAIL_FILE_MAX_BYTES, DECK_MAILS_PER_ADDRESS, DECK_MAILS_PER_PERSON, declineDeckMail, getDeckMail, listApprovedAddresses, prepareDeckMail,
   removeApprovedAddress, sendDeckMail, sendDeckMailWithKey, stopDeckMailsByToken, type DeckMailFile,
 } from "./deck-mails";
-import type { MailTransport } from "./mail";
+import { erasePerson } from "./erase-person";
+import { mailboxMark, type MailTransport } from "./mail";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
 import { unsubscribeSigner } from "./unsubscribe-token";
 import { must } from "./test/offered-fixtures";
@@ -137,14 +138,72 @@ describe("a Deck Mail", () => {
     expect(mail.sent.filter((x) => x.files.length)).toHaveLength(1);
   });
 
-  it("is not sent again after a mail server that fails, and stays open when the file cannot be made", async () => {
+  it("is not sent again after a mail server that fails", async () => {
     const s = await setup();
     const m = await s.prepare();
-    await expect(sendDeckMail(s.person, m.id, {}, async () => { throw new Error("no file"); }, outbox().transport)).rejects.toThrow("no file");
-    expect((await getDeckMail(s.person, m.id))?.status).toBe("open");
     await expect(sendDeckMail(s.person, m.id, { approve: true }, file, async () => { throw new Error("down"); })).rejects.toBeInstanceOf(Refused);
     expect((await getDeckMail(s.person, m.id))?.status).toBe("failed");
     await expect(sendDeckMail(s.person, m.id, {}, file, outbox().transport)).rejects.toBeInstanceOf(Refused);
+    expect(await listApprovedAddresses(s.person)).toEqual([]);
+  });
+
+  it("builds a file only once, however often send is asked again, and counts the failed try", async () => {
+    const s = await setup(); const to = address(); const mail = outbox();
+    await approve(s, to);
+    const failing: DeckMailFile[] = [
+      async () => { throw new Error("no drawing"); },
+      async () => ({ filename: "Big.pptx", content: Buffer.alloc(DECK_MAIL_FILE_MAX_BYTES + 1) }),
+    ];
+    for (const broken of failing) {
+      const m = await s.prepare(to);
+      let built = 0;
+      const counted: DeckMailFile = (read, today) => { built++; return broken(read, today); };
+      for (let i = 0; i < 3; i++) await expect(sendDeckMailWithKey(s.key, m.id, counted, mail.transport)).rejects.toThrow();
+      await expect(sendDeckMail(s.person, m.id, {}, counted, mail.transport)).rejects.toBeInstanceOf(Refused);
+      expect(built).toBe(1);
+      expect((await getDeckMail(s.person, m.id))?.status).toBe("failed");
+    }
+    expect(mail.sent).toEqual([]);
+    const rows = (await must(db().from("deck_mails").select("decided_at").eq("workspace_id", s.w.id).eq("status", "failed")))!;
+    expect(rows.map((r) => Boolean(r.decided_at))).toEqual([true, true]);
+  });
+
+  it("takes only printable ASCII in an address", async () => {
+    const s = await setup();
+    // Cyrillic a, zero-width space and joiner, direction override, the Kelvin sign that lower cases to k.
+    for (const bad of ["ch\u0430ir@example.test", "chair@ex\u0430mple.test", "cha\u200bir@example.test", "chair\u200d@example.test", "chair@\u202eexample.test", "\u212Aim@example.test"]) {
+      await expect(s.prepare(bad)).rejects.toThrow(/plain letters/);
+    }
+    expect((await db().from("deck_mails").select("id").eq("workspace_id", s.w.id)).data).toEqual([]);
+  });
+
+  it("is not sent by somebody who has become a Guest since it was prepared", async () => {
+    const s = await setup(); const mail = outbox();
+    const m = await s.prepare();
+    await expect(sendDeckMail({ ...s.person, role: "guest" }, m.id, {}, file, mail.transport)).rejects.toBeInstanceOf(Forbidden);
+    await expect(sendDeckMailWithKey({ ...s.key, role: "guest" }, m.id, file, mail.transport)).rejects.toBeInstanceOf(Forbidden);
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("keeps a stop as a hash when the person is erased, and takes others' approvals of any spelling of their mailbox", async () => {
+    const s = await setup(); const mail = outbox();
+    const id = randomUUID().slice(0, 8);
+    const theirs = `carla-${id}@example.test`; const other = `carla-${id}+board@example.test`; const quiet = `dora-${id}@example.test`;
+    const carla = await s.w.person("member", { email: theirs });
+    const dora = await s.w.person("member", { email: quiet });
+    await approve(s, other);
+    const token = unsubscribeSigner("ziffr/deck-mail-stop/v1", /^.+$/u, 254 * 4).sign(theirs)!;
+    expect(await stopDeckMailsByToken(token)).toBe(true);
+    await must(db().from("invitation_stops").insert({ address_key: quiet }));
+    cleanups.push(async () => {
+      await db().from("deck_mail_stops").delete().in("address_hash", [mailboxMark(theirs), mailboxMark(quiet)]);
+      await db().from("tip_stops").delete().eq("address_hash", mailboxMark(quiet));
+    });
+    for (const [person, at] of [[carla, theirs], [dora, quiet]] as const) {
+      await s.w.dropMember(person);
+      expect(await erasePerson({ personId: person })).toBe("deleted");
+      await expect(sendDeckMail(s.person, (await s.prepare(at)).id, {}, file, mail.transport)).rejects.toThrow(/does not send to this address/);
+    }
     expect(await listApprovedAddresses(s.person)).toEqual([]);
   });
 
@@ -166,7 +225,7 @@ describe("a Deck Mail", () => {
     const token = unsubscribeSigner("ziffr/deck-mail-stop/v1", /^.+$/u, 254 * 4).sign(quiet)!;
     expect(await stopDeckMailsByToken(`${token}x`)).toBe(false);
     expect(await stopDeckMailsByToken(token)).toBe(true);
-    cleanups.push(async () => { await db().from("deck_mail_stops").delete().eq("address_key", quiet); });
+    cleanups.push(async () => { await db().from("deck_mail_stops").delete().eq("address_hash", mailboxMark(quiet)); });
     await expect(sendDeckMail(s.person, (await s.prepare(quiet)).id, {}, file, mail.transport)).rejects.toThrow(/does not send to this address/);
   });
 
