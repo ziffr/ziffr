@@ -66,9 +66,15 @@ describe("what a notification blocks", () => {
   const recipients = [{ emailAddress: "Ann <ann@acme.test>" }, { emailAddress: "bob@acme.test" }, { emailAddress: "not an address" }, {}];
   it("permanent bounces and reports of spam, in both of SES's forms", () => {
     for (const name of ["notificationType", "eventType"]) {
-      expect(blockedByNotification(JSON.stringify({ [name]: "Bounce", bounce: { bounceType: "Permanent", bouncedRecipients: recipients } }))).toEqual({ reason: "bounce", addresses: ["ann@acme.test", "bob@acme.test"] });
-      expect(blockedByNotification(JSON.stringify({ [name]: "Complaint", complaint: { complainedRecipients: recipients.slice(0, 1) } }))).toEqual({ reason: "complaint", addresses: ["ann@acme.test"] });
+      expect(blockedByNotification(JSON.stringify({ [name]: "Bounce", bounce: { bounceType: "Permanent", bouncedRecipients: recipients } }))).toEqual({ reason: "bounce", addresses: ["ann@acme.test", "bob@acme.test"], sentId: null });
+      expect(blockedByNotification(JSON.stringify({ [name]: "Complaint", complaint: { complainedRecipients: recipients.slice(0, 1) } }))).toEqual({ reason: "complaint", addresses: ["ann@acme.test"], sentId: null });
     }
+  });
+
+  it("the id of the mail it speaks of, only in SES's shape", () => {
+    const sentId = (messageId: unknown) => blockedByNotification(JSON.stringify({ notificationType: "Bounce", mail: { messageId }, bounce: { bounceType: "Permanent", bouncedRecipients: recipients } }))?.sentId;
+    expect(sentId("0102018f2a3b4c5d-1a2b3c4d-000000")).toBe("0102018f2a3b4c5d-1a2b3c4d-000000");
+    for (const bad of ["short", "x".repeat(101), "0102018f2a3b4c5d,other.eq.1", 12345678901234567890]) expect(sentId(bad)).toBeNull();
   });
 
   it("nothing for a temporary bounce, a report taken back, a delivery or nonsense", () => {

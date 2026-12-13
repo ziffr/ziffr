@@ -175,8 +175,6 @@ export function smtpTransportWith(settings: Settings): MailTransport {
     refuseWayOutInShowcaseOnly();
     // A made-up person's address (spec 0063) is never handed to a mail server, whoever asks.
     if (neverRouted(mail.to)) throw Object.assign(new Error("That address cannot be mailed."), { code: "ENOROUTE" });
-    // Every email Ziffr hands to a mail server passes here, so a Mail Block holds for all of them.
-    if (!mail.evenIfBlocked && (await mailBlocked(mail.to))) throw new MailBlocked();
     const url = settings.ZIFFR_SMTP_URL!;
     const options = smtpOptions(url);
     if (!options) throw Object.assign(new Error("The mail server address is not an smtp: or smtps: address."), { code: "EBADADDRESS" });
@@ -193,6 +191,9 @@ export function smtpTransportWith(settings: Settings): MailTransport {
       transporter?.t.close();
       transporter = { key, t: nodemailer.createTransport(connect) };
     }
+    // Every email Ziffr hands to a mail server passes here, so a Mail Block holds for all of them. Asked after the
+    // host check, so a refused server is refused as such even when the list of blocks cannot be read.
+    if (!mail.evenIfBlocked && (await mailBlocked(mail.to))) throw new MailBlocked();
     const info = await transporter.t.sendMail(smtpMessage(mail, settings));
     // Amazon SES answers "250 Ok <its id>", the id its later report of a bounce names.
     const providerId = String(info.response ?? "").match(/^250 Ok ([0-9A-Za-z-]{20,100})\s*$/i)?.[1];
