@@ -1,7 +1,7 @@
 "use client";
 // Uploading a new version of one of the person's own PowerPoint files (spec 0118, ticket 9; GLOSSARY: Own PowerPoint,
-// Fill Spot): the server keeps the choices whose place still matches and says which were dropped and which places are
-// new. All names come from the person's own file and are shown as text.
+// Fill Spot): the server keeps the choices whose place still matches and says which numbers changed there, which
+// choices were dropped and which places are new. All names come from the person's own file and are shown as text.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { NewVersionReport } from "@ziffr/ee-own-powerpoint";
@@ -50,7 +50,7 @@ export function NewVersion({ id }: { id: string }) {
     <div className="mb-6 max-w-4xl">
       <Field className="stock rounded-[var(--radius-card)] p-4">
         <FieldLabel htmlFor="new-version">Upload a new version (.pptx, up to 10 MB)</FieldLabel>
-        <p className="text-sm text-muted-foreground">It replaces this file. Choices are kept where the place is still the same. Choices you have not saved are lost.</p>
+        <p className="text-sm text-muted-foreground">It replaces this file. Choices are kept where the place is still the same, also when only its number changed. Choices you have not saved are lost.</p>
         <Input id="new-version" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
         {busy && <p role="status" className="text-sm text-muted-foreground">Uploading…</p>}
@@ -59,6 +59,7 @@ export function NewVersion({ id }: { id: string }) {
       {report && (
         <div role="status" className="stock mt-2 rounded-[var(--radius-card)] p-4 text-sm">
           <p>New version saved. Choices kept: {report.kept}. Choices dropped: {report.droppedCount}.</p>
+          <Listed title="Number changed, choice kept" names={report.changed} count={report.changedCount} />
           <Listed title="Dropped, choose again" names={report.dropped} count={report.droppedCount} />
           <Listed title="New places" names={report.added} count={report.addedCount} />
         </div>
