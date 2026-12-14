@@ -40,6 +40,7 @@
     "@ziffr/design-tokens": "workspace:*",
     "@ziffr/core": "workspace:*",
     "@ziffr/ee-peer-standing": "workspace:*",
+    "@ziffr/ee-own-powerpoint": "workspace:*",
     "@ziffr/ee-release-lists": "workspace:*",
     "@ziffr/mcp": "workspace:*",
     "@ziffr/pack": "workspace:*",

@@ -8,6 +8,7 @@ import { type Actor, Refused } from "@ziffr/core/actor";
 import { audit } from "@ziffr/core/audit-log";
 import { targetFor } from "@ziffr/core/compare";
 import { assertFeature } from "@ziffr/core/feature-access";
+import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { isPeriodStart, type Span, periodEnd, periodStart, shiftPeriod, type YearStart } from "@ziffr/core/periods";
 import { fillPptxInWorker, listPptxInWorker } from "@ziffr/core/pptx/in-worker";
 import type { ListedPlace } from "@ziffr/core/pptx/list";
@@ -135,26 +136,29 @@ function placeOf(data: Data, spot: FillSpot, listed: ListedPlace, chosen: Chosen
 async function build(actor: Actor, id: unknown, period: unknown) {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
-  const file = await readOwnFile(actor, id);
-  return inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, () => refusing(async () => {
-    const slides = await listPptxInWorker(file.bytes);
-    const listed = new Map(slides.flatMap((s) => s.places.map((p) => [refKey(p.ref), p] as const)));
-    const wanted = new Set(file.spots.flatMap((s) => (s.holds === "number" ? [s.metric] : s.holds === "chart" ? s.series.map((x) => x.metric) : [])));
-    // The same loading as a Deck download: only what this person sees, and no held value.
-    const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
-    const chosen = chosenPeriod(period, data.yearStart);
-    const made = file.spots.flatMap((spot) => {
-      const place = listed.get(refKey(spot.ref));
-      return place ? [{ ...placeOf(data, spot, place, chosen), name: place.name }] : [];
+  // Before anything is read or listed: a period that cannot be is refused at once.
+  const chosen = chosenPeriod(period, await yearStartOf(actor.workspaceId));
+  return inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, async () => {
+    const file = await readOwnFile(actor, id);
+    return refusing(async () => {
+      const slides = await listPptxInWorker(file.bytes);
+      const listed = new Map(slides.flatMap((s) => s.places.map((p) => [refKey(p.ref), p] as const)));
+      const wanted = new Set(file.spots.flatMap((s) => (s.holds === "number" ? [s.metric] : s.holds === "chart" ? s.series.map((x) => x.metric) : [])));
+      // The same loading as a Deck download: only what this person sees, and no held value.
+      const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
+      const made = file.spots.flatMap((spot) => {
+        const place = listed.get(refKey(spot.ref));
+        return place ? [{ ...placeOf(data, spot, place, chosen), name: place.name }] : [];
+      });
+      const { file: filled, outcomes } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
+      const lines = made.map((m, i): FilledLine => {
+        const outcome = outcomes[i];
+        const left = !outcome.filled;
+        return { slide: m.place.slide, name: m.name, ...m.line, ...(left ? { new: m.line.old, noValue: false } : {}), warnings: left ? [outcome.reason] : [...m.line.warnings, ...outcome.warnings] };
+      });
+      return { name: file.name, file: filled, lines };
     });
-    const { file: filled, outcomes } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
-    const lines = made.map((m, i): FilledLine => {
-      const outcome = outcomes[i];
-      const left = !outcome.filled;
-      return { slide: m.place.slide, name: m.name, ...m.line, ...(left ? { new: m.line.old, noValue: false } : {}), warnings: left ? [outcome.reason] : [...m.line.warnings, ...outcome.warnings] };
-    });
-    return { name: file.name, file: filled, lines };
-  }));
+  });
 }
 
 /** The check list for a period: old and new at every Fill Spot, with warnings. Nothing is handed out as a file. */

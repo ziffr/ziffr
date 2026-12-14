@@ -93,6 +93,10 @@ When the person changes their slides, they upload the new version. Mappings carr
 - **In text and tables a missing value reads just `n/a`.** The sign, arrow, currency and unit that belonged to the number go with it ("+12 %" and "€ 4.2m" become `n/a`), also when they are formatted apart from the digits. Words, brackets and footnote stars stay, and so does an arrow or sign that stands between two numbers. A unit written as a word ("days") is removed only when it is part of the number's shape. A sign or arrow in another shape, cell or paragraph is not touched.
 - **A pie, doughnut, pie-of-pie or stacked chart (100 % included) with any part missing is not drawn from the rest**, which would pass for the whole. All its values are cleared, in the chart and in its workbook, its title says `n/a`, and the check screen lists it. Other charts keep the gap.
 
+## Screens are desktop only
+
+Owner decision 2026-12-14: uploading and mapping is work at a computer, where the file is. The pages are Desktop-first (spec 0055): no phone layout is designed or tested, and a phone shows the note that this is easier on a larger screen. The check and download screen (ticket 8) is the same.
+
 ## Who may see what
 
 - **The stored upload is its uploader's own**, like a Starter Kit Draft: nobody else lists, reads, fills or deletes it, an Owner or Organisation Admin included. It holds old figures, notes, hidden slides and workbook columns that Ziffr cannot filter by visibility, so sharing it in Ziffr would defeat Shares.
@@ -159,8 +163,8 @@ Sizes are agent time for building, without review or waiting for the owner.
 | 4a | A workbook of its own for a chart that was linked to an outside one | 4 | 1 h |
 | 5 | Migration and core operations: upload, list, replace, delete, sealing, account and membership deletion, Audit Log, glossary | 2 | 2 h |
 | 6 | Fill Spots and Period Rules: save, read values as the person, `n/a` cases; database tests for visibility and held values | 3, 5 | 2 h |
-| 7 | Upload and map screen (phone rules apply; mapping is allowed to be easier on a wide screen) | 6 | 2 h |
-| 8 | Check and download screen; remove the preview picture and `[trash]` entries | 4a, 7 | 1.5 h |
+| 7 | Upload and map screen (desktop only: a phone shows the desktop-only note) | 6 | 2 h |
+| 8 | Check and download screen (desktop only, as ticket 7); remove the preview picture and `[trash]` entries | 4a, 7 | 1.5 h |
 | 9 | New version of the file keeps its mappings | 6 | 1 h |
 | 10 | User guide, threat model, release note, security review, switch on | 8 | 1 h |
 

@@ -110,6 +110,8 @@ export const ROUTE_TIERS = {
   "/connectors/outbox": "phone-ok",
   "/sources": "phone-ok",
   "/decks": "phone-ok",
+  "/decks/own-powerpoint": "desktop-first",
+  "/decks/own-powerpoint/[id]": "desktop-first",
   "/decks/[id]/present": "phone-ok",
   "/decks/[id]/print": "phone-ok",
   "/print-pass/[id]": "phone-ok",

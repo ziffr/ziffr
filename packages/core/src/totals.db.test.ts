@@ -34,6 +34,15 @@ async function setup() {
 }
 
 describe("a Total as each person is given it", () => {
+  it("keeps its own periods that are not final beside those of its parts", async () => {
+    const { w, sara, eva, total } = await setup();
+    // Eva's February keeps its number and is not final yet; the Total's own January waits for Approval.
+    expect((await db().from("period_states").update({ state: "submitted" }).eq("metric_id", eva.id).eq("period_start", "2026-02-01")).error).toBeNull();
+    expect((await db().from("period_states").insert({ workspace_id: w.id, metric_id: total.id, period_start: "2026-01-01", state: "approval" })).error).toBeNull();
+    const data = await getCanvasData(w.id, sara);
+    expect([...data.pending[total.id]].sort()).toEqual(["2026-01-01", "2026-02-01"]);
+  });
+
   it("shows its sums to someone who sees every part, and to no one else until it is open", async () => {
     const { w, sara, ben, eva, total, rest, open } = await setup();
     const owners = await getCanvasData(w.id, sara);

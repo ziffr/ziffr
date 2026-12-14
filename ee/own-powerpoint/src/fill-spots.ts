@@ -53,6 +53,16 @@ export async function readOwnFile(actor: Actor, id: unknown): Promise<{ id: stri
   };
 }
 
+/** The stored mapping of one of the person's files, without opening the file itself. */
+async function readOwnSpots(actor: Actor, id: unknown): Promise<FillSpot[]> {
+  const { data, error } = await db().from("own_powerpoints").select("id, spots")
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", fileId(id));
+  if (error) throw new Error("Your PowerPoint files could not be read.");
+  const [row] = await openRows("own_powerpoints", actor.workspaceId, data);
+  if (!row) throw new Refused(NOT_FOUND);
+  return typeof row.spots === "string" ? (JSON.parse(row.spots) as FillSpot[]) : [];
+}
+
 /** Turns the parser's refusals into ones a person is told. */
 export async function refusing<T>(work: () => Promise<T>): Promise<T> {
   try {
@@ -74,21 +84,70 @@ export async function seenMetrics(actor: Actor): Promise<Map<number, { name: str
 export async function listOwnPowerpointPlaces(actor: Actor, id: unknown): Promise<ListedSlide[]> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
-  const file = await readOwnFile(actor, id);
-  return inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, () => refusing(() => listPptxInWorker(file.bytes)));
+  // The place is taken first, so no more files are read and opened at once than may be listed at once.
+  return inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, async () => {
+    const file = await readOwnFile(actor, id);
+    return refusing(() => listPptxInWorker(file.bytes));
+  });
+}
+
+/** A Metric the person does not see any more is answered as null, so nothing about it reaches the browser. */
+function masked(spot: FillSpot, seen: Map<number, unknown>): FillSpot {
+  const shown = (metric: number | null) => (metric !== null && seen.has(metric) ? metric : null);
+  if (spot.holds === "number") return { ...spot, metric: shown(spot.metric) };
+  if (spot.holds === "chart") return { ...spot, series: spot.series.map((x) => ({ index: x.index, metric: shown(x.metric) })) };
+  return spot;
 }
 
 /** The stored Fill Spots of one file. A Metric the person does not see any more is answered as null. */
 export async function getFillSpots(actor: Actor, id: unknown): Promise<FillSpot[]> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
-  const { spots } = await readOwnFile(actor, id);
+  const spots = await readOwnSpots(actor, id);
   const seen = await seenMetrics(actor);
-  const shown = (metric: number | null) => (metric !== null && seen.has(metric) ? metric : null);
-  return spots.map((s) => {
-    if (s.holds === "number") return { ...s, metric: shown(s.metric) };
-    if (s.holds === "chart") return { ...s, series: s.series.map((x) => ({ index: x.index, metric: shown(x.metric) })) };
-    return s;
+  return spots.map((s) => masked(s, seen));
+}
+
+type Listed<H> = Extract<ListedPlace, { holds: H }>;
+type Stored<H> = Extract<FillSpot, { holds: H }> | null;
+
+/** One place as the mapping screen shows it, with what is stored for it. A chart carries its series' names, not its figures. */
+export type MappingPlace =
+  | (Listed<"number"> & { spot: Stored<"number"> })
+  | (Listed<"period"> & { spot: Stored<"period"> })
+  | { holds: "chart"; name: string; ref: ChartRef; series: { index: number; name: string }[]; spot: Stored<"chart"> };
+
+/** What the mapping screen shows of one file. */
+export type MappingScreen = {
+  name: string;
+  slides: { slide: number; places: MappingPlace[]; left: ListedSlide["left"] }[];
+  /** Only the Metrics this person may see. */
+  metrics: { id: number; name: string; period: string }[];
+};
+
+/** Everything the mapping screen needs, from one reading of the file. */
+export async function mappingScreen(actor: Actor, id: unknown): Promise<MappingScreen> {
+  assertMay(actor);
+  await assertFeature(actor, "own_powerpoint");
+  return inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, async () => {
+    const file = await readOwnFile(actor, id);
+    const slides = await refusing(() => listPptxInWorker(file.bytes));
+    const seen = await seenMetrics(actor);
+    const stored = new Map(file.spots.map((s) => [refKey(s.ref), masked(s, seen)]));
+    return {
+      name: file.name,
+      slides: slides.map(({ slide, places, left }) => ({
+        slide,
+        left,
+        places: places.map((p): MappingPlace => {
+          const spot = stored.get(refKey(p.ref)) ?? null;
+          if (p.holds === "chart") return { holds: "chart", name: p.name, ref: p.ref, series: p.series.map((s) => ({ index: s.index, name: s.name })), spot: spot?.holds === "chart" ? spot : null };
+          if (p.holds === "number") return { ...p, spot: spot?.holds === "number" ? spot : null };
+          return { ...p, spot: spot?.holds === "period" ? spot : null };
+        }),
+      })),
+      metrics: [...seen].map(([metric, m]) => ({ id: metric, name: m.name, period: m.period })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
   });
 }
 
@@ -162,19 +221,21 @@ function checked(input: unknown, slides: ListedSlide[], seen: Map<number, { peri
 export async function saveFillSpots(actor: Actor, id: unknown, input: unknown): Promise<void> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
-  const file = await readOwnFile(actor, id);
-  const slides = await inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, () => refusing(() => listPptxInWorker(file.bytes)));
-  const spots = checked(input, slides, await seenMetrics(actor), file.spots);
-  const text = JSON.stringify(spots);
-  // Sealed text is about four thirds of the plain: well inside the column's 2 MB.
-  if (Buffer.byteLength(text) > 1_000_000) throw new Refused("That is too many choices for one file.");
-  const sealed = await sealRow("own_powerpoints", actor.workspaceId, { id: file.id, spots: text });
-  // Only onto the file these places were read from: a replaced file keeps none.
-  const { data, error } = await db().from("own_powerpoints").update({ spots: sealed.spots })
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", file.id).eq("updated_at", file.updatedAt).select("id");
-  if (error) {
-    console.error("Fill Spots could not be kept:", error.code);
-    throw new Error("The choices could not be kept.");
-  }
-  if (!data?.length) throw new Refused(BAD);
+  await inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, async () => {
+    const file = await readOwnFile(actor, id);
+    const slides = await refusing(() => listPptxInWorker(file.bytes));
+    const spots = checked(input, slides, await seenMetrics(actor), file.spots);
+    const text = JSON.stringify(spots);
+    // Sealed text is about four thirds of the plain: well inside the column's 2 MB.
+    if (Buffer.byteLength(text) > 1_000_000) throw new Refused("That is too many choices for one file.");
+    const sealed = await sealRow("own_powerpoints", actor.workspaceId, { id: file.id, spots: text });
+    // Only onto the file these places were read from: a replaced file keeps none.
+    const { data, error } = await db().from("own_powerpoints").update({ spots: sealed.spots })
+      .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", file.id).eq("updated_at", file.updatedAt).select("id");
+    if (error) {
+      console.error("Fill Spots could not be kept:", error.code);
+      throw new Error("The choices could not be kept.");
+    }
+    if (!data?.length) throw new Refused(BAD);
+  });
 }
