@@ -4,6 +4,7 @@ import { fillPptx, type Place } from "./fill";
 import { listPptx, type ListedPlace } from "./list";
 import { writeValue } from "./places";
 import { scanText } from "./scan";
+import { PptxRefused } from "./xml";
 
 describe("scanText", () => {
   it("reads each number's shape, so that writing it again gives the old text", () => {
@@ -50,6 +51,21 @@ describe("scanText", () => {
     expect(scanText("1.234")[0]).toMatchObject({ value: 1.234 });
     expect(scanText("1.234", ",")[0]).toMatchObject({ value: 1234 });
     expect(scanText("1,234")[0]).toMatchObject({ value: 1234 });
+  });
+});
+
+describe("a hostile file", () => {
+  it("reads a very long paragraph of numbers and dates in time that grows with its length", () => {
+    const before = Date.now();
+    expect(scanText("Q1 2024 5 ".repeat(20000))).toHaveLength(40000);
+    expect(Date.now() - before).toBeLessThan(3000);
+  });
+
+  it("is refused for a paragraph no slide holds, and for more finds than are listed", () => {
+    const slide = (...texts: string[]) => deck(textBox(2, ...texts.map((text) => paragraph(run(text)))));
+
+    expect(() => listPptx(slide("5 ".repeat(20000)))).toThrow(PptxRefused);
+    expect(() => listPptx(slide(...Array.from({ length: 3 }, () => "5 ".repeat(9000))))).toThrow(PptxRefused);
   });
 });
 

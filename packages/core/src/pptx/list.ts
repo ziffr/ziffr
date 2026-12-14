@@ -62,6 +62,8 @@ const WORDS: Record<ListedReason, string> = {
 /** Everything listed for one file, both kinds together. */
 const MAX_LISTED = 20000;
 const CONTEXT = 60;
+/** No paragraph on a real slide is this long; a file with one is refused, so that reading it stays cheap. */
+const MAX_PARAGRAPH = 20000;
 
 const textOf = (paragraph: Element) => piecesOf(paragraph).map((p) => p.text).join("");
 
@@ -95,10 +97,14 @@ const leftOf = (reason: ListedReason, name?: string, old?: string): ListedLeft =
 function listParagraph(listing: Listing, out: ListedSlide, at: { shape: string; name: string; fallback: boolean; row?: number; column?: number; index: number }, paragraph: Element): void {
   const pieces = piecesOf(paragraph);
   const whole = pieces.map((p) => p.text).join("");
+  if (whole.length > MAX_PARAGRAPH) throw new PptxRefused("too-large");
   const fixed = pieces.filter((p) => p.kind !== "a:r").map((p) => ({ from: p.at, to: p.at + p.text.length, kind: p.kind }));
+  // Both run from left to right, so the pieces are walked once.
+  let next = 0;
   for (const found of scanText(whole, listing.usual)) {
     const end = found.start + found.old.length;
-    const inside = fixed.find((f) => found.start < f.to && end > f.from);
+    while (next < fixed.length && fixed[next].to <= found.start) next += 1;
+    const inside = next < fixed.length && fixed[next].from < end ? fixed[next] : undefined;
     const reason = at.fallback ? "fallback-copy" : inside ? (inside.kind === "a:fld" ? "automatic-field" : "line-break") : found.holds === "other" ? "not-a-figure" : null;
     if (reason) add(listing, out.left, leftOf(reason, at.name, found.old));
     else add(listing, out.places, textPlace(out.slide, at, whole, found as Exclude<Found, { holds: "other" }>));
@@ -164,7 +170,8 @@ function usualMark(parts: Parts, slides: string[]): "." | "," | undefined {
     const source = part ? readPart(parts, part) : null;
     if (!source) continue;
     for (const paragraph of all(parseXml(source), "a:p")) {
-      for (const m of textOf(paragraph).matchAll(/(?<![\p{L}\p{N}.,:/])\d+(?:[.,]\d+)+(?![\p{N}.,:/])/gu)) {
+      // A longer one is refused when it is listed.
+      for (const m of textOf(paragraph).slice(0, MAX_PARAGRAPH).matchAll(/(?<![\p{L}\p{N}.,:/])\d+(?:[.,]\d+)+(?![\p{N}.,:/])/gu)) {
         const mark = decimalMark(m[0]);
         if (mark) commas += mark === "," ? 1 : -1;
       }

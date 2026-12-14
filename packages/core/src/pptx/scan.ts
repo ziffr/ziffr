@@ -89,7 +89,7 @@ function readDigits(digits: string, usual: "." | "," | undefined): { value: numb
  * part of a word or a name. */
 function numberAt(text: string, at: number, digits: string, usual: "." | "," | undefined): Found | null {
   const head = text.slice(Math.max(0, at - 12), at);
-  let currency = CURRENCY.exec(head)?.[0] ?? "";
+  const currency = CURRENCY.exec(head)?.[0] ?? "";
   let lead = head.slice(0, head.length - currency.length);
   let sign = SIGN.exec(lead)?.[1] ?? "";
   if (!currency) {
@@ -131,14 +131,18 @@ export function scanText(text: string, usual?: "." | ","): Found[] {
   const found: Found[] = [];
   // Taken characters are blanked, so a later pattern cannot find them again.
   let rest = text;
-  const take = (start: number, length: number) => (rest = rest.slice(0, start) + "\u0001".repeat(length) + rest.slice(start + length));
   if (!/\d/.test(text)) return found;
   for (const [pattern, kind] of DATES) {
-    for (const m of [...rest.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "gu"))]) {
+    // Blanked once per pattern, not once per find: a long paragraph of dates must not cost its length every time.
+    const blanked: string[] = [];
+    let from = 0;
+    for (const m of rest.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "gu"))) {
       const period = kind(m[0]);
       found.push(period ? { holds: "period", start: m.index, old: m[0], period } : { holds: "other", start: m.index, old: m[0] });
-      take(m.index, m[0].length);
+      blanked.push(rest.slice(from, m.index), "\u0001".repeat(m[0].length));
+      from = m.index + m[0].length;
     }
+    if (blanked.length) rest = blanked.join("") + rest.slice(from);
   }
   let taken = 0;
   for (const m of rest.matchAll(DIGITS)) {
