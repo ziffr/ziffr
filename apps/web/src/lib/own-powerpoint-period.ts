@@ -1,5 +1,5 @@
 // The periods the check screen of an Own PowerPoint offers (spec 0118, ticket 8; GLOSSARY: Filled Copy): the ones that
-// have ended, newest first. What a browser sends back is only cut apart here; the core decides whether it is a period.
+// have ended by the Workspace's day, newest first. What a browser sends back is only cut apart here; the core decides whether it is a period.
 import { periodLabel, periodStart, shiftPeriod, type YearStart } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
 
@@ -9,9 +9,9 @@ const OFFERED: [Period, string, number][] = [["month", "Months", 24], ["quarter"
 export type PeriodGroup = { label: string; periods: { value: string; label: string }[] };
 
 /** The ended periods of each span; the first of the first group is the one proposed. */
-export function endedPeriods(now: Date, yearStart: YearStart): PeriodGroup[] {
+export function endedPeriods(today: string, yearStart: YearStart): PeriodGroup[] {
   return OFFERED.map(([span, label, count]) => {
-    const current = periodStart(now, span, yearStart);
+    const current = periodStart(today, span, yearStart);
     return {
       label,
       periods: Array.from({ length: count }, (_, i) => {

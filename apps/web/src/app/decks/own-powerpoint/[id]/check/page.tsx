@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { checkFilledCopy, mayHaveOwnPowerpoints, type CopyCheck } from "@ziffr/ee-own-powerpoint";
 import { workspaceYearStart } from "@ziffr/core/fiscal-year";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
 import type { FillWarning } from "@ziffr/core/pptx/places";
 import { DesktopOnly } from "@/components/desktop-only";
 import { PageHeader } from "@/components/page-header";
@@ -65,7 +66,7 @@ export default async function CheckPage({ params, searchParams }: { params: Prom
   const actor = await currentActor();
   if (!mayHaveOwnPowerpoints(actor)) notFound();
   const { id } = await params;
-  const groups = endedPeriods(new Date(), await workspaceYearStart(actor));
+  const groups = endedPeriods(await workspaceToday(actor.workspaceId), await workspaceYearStart(actor));
   const asked = (await searchParams).period;
   const period = typeof asked === "string" ? asked : groups[0].periods[0].value;
   const read = await checkFilledCopy(actor, id, periodOf(period)).then(
