@@ -65,6 +65,10 @@ _Avoid_: Forecast value, estimate, prediction
 Which direction is good for a metric: higher is better, lower is better, or closer to target is better.
 _Avoid_: Direction, trend preference
 
+**Bullet chart**:
+The View "Against the Target": one row per Metric (at most 12) with its latest value as a bar from 0, its Target Range as a lighter band behind it (a short line for a one-sided target) and the end of its forecast as a diamond with its period and value written. Added beside the Progress against target View, which stays the usual choice. Without a Target Range it draws the bar alone and says "No Target Range"; without enough values it says why there is no forecast. Colour says only on or off target and the words say it too.
+_Avoid_: Gauge row, thermometer
+
 **Target Range**:
 The band of values a metric should stay within.
 _Avoid_: Threshold, goal, limits, expected range
@@ -313,6 +317,10 @@ _Avoid_: Label, comment, sticker, markup
 **Bridge**:
 A panel that walks from a start value through signed steps to an end value, either from one breakdown's rows or from the change between two periods, row by row.
 _Avoid_: Waterfall, walk, cascade
+
+**Histogram**:
+A View (shown as "What is usual?") that sorts one Metric's values into equal bins from the lowest to the highest and draws one bar per bin with its count, marks the bin of the latest value in words and brackets the usual range. It needs at least 8 periods of values and says so instead of drawing less; an empty bin stays an empty slot, so the shape is true.
+_Avoid_: Distribution chart, bell curve
 
 **Widget Template**:
 A starting point for a new widget or Finding: a view, its settings and, when the team saved it, its words and annotations, with the metrics left open as Slots. Ziffr ships built-in templates; anyone can save a widget as a team template, which only its creator edits. A Starter Kit may bring some, which are offered under the Starter Kit's name wherever a widget is added; as a file it is `ziffr.widget-template/1`. If none is chosen, the default template is used.

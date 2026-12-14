@@ -20,7 +20,7 @@ const draw = (template: (typeof DESIGNED_VIEWS)[number], data: CanvasData, metri
 };
 
 describe("a view with no values", () => {
-  it.each(DESIGNED_VIEWS.filter((t) => t !== "scoreboard" && t !== "progress"))("%s says so in words, with no axis and no button", (template) => {
+  it.each(DESIGNED_VIEWS.filter((t) => t !== "scoreboard" && t !== "progress" && t !== "bullet"))("%s says so in words, with no axis and no button", (template) => {
     const html = draw(template, empty);
     expect(html).toContain(NOTHING_TO_SHOW);
     expect(html).not.toContain("<button");

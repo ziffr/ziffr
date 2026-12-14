@@ -56,6 +56,7 @@ export type Part =
   | { mark: "radar"; show: "latest"; against?: "previous"; when?: Flag[] }
   | { mark: "tree"; show: "formula" | "breakdown"; when?: Flag[] }
   | { mark: "progress"; show: "latest"; when?: Flag[] }
+  | { mark: "bullet"; show: "latest"; when?: Flag[] }
   | { mark: "scoreboard"; show: "latest"; when?: Flag[] }
   | { mark: "stacked"; show: "breakdown"; when?: Flag[] }
   | { mark: "pareto"; show: "latest"; when?: Flag[] }
@@ -63,6 +64,7 @@ export type Part =
   | { mark: "cumulative"; show: "year"; when?: Flag[] }
   | { mark: "bump"; show: "breakdown"; when?: Flag[] }
   | { mark: "heatmap"; show: "values"; when?: Flag[] }
+  | { mark: "histogram"; show: "values"; when?: Flag[] }
   | { mark: "control"; show: "values"; when?: Flag[] };
 
 /** How many Metrics a scoreboard has rows for, at least and at most: fewer than 3 read better as number Widgets, more than 12 cannot be taken in at a glance. */
@@ -73,6 +75,8 @@ export const SPOKES = { min: 3, max: 12 } as const;
 
 /** How many Metrics a progress mark draws bars for: one bar each, so more than this would not fit where one gauge does. */
 export const PROGRESS_BARS = { max: 12 } as const;
+/** How many Metrics a bullet mark draws rows for: a row each, label above and bar full width, so more than this would not fit a card on a phone. */
+export const BULLET_ROWS = { max: 12 } as const;
 /** How many rows (or Metrics) a slope mark draws: two points and a line each, so more could not be told apart. */
 export const SLOPE_ROWS = 12;
 
@@ -258,6 +262,7 @@ export const VIEW_DESIGN_SCHEMA: Schema = {
         mark("polar", `Values around a circle: the periods of a series as angles in the order given, the values as the distance from the centre, which is 0; ${SPOKES.min} to ${SPOKES.max} periods, none below 0.`, { show: shows(["values"], true, "a series") }, ["show"]),
         mark("radar", `Several Metrics as spokes on one shape, in the order of the Slots, ${SPOKES.min} to ${SPOKES.max} of them: each spoke has its own scale, from the Metric's lowest value of the periods shown at the centre to its highest at the rim. With against, the period before is drawn as a second, dashed shape.`, { show: { const: "latest" }, against: { const: "previous" } }, ["show"]),
         mark("progress", `One compact bar per Metric of the Slots, in order, ${PROGRESS_BARS.max} at most: the latest value against the Metric's Target Range, with its name, its value and, in words, how far along it is. The bar is filled to the latest value on a scale that includes the target (a lighter band for a range, a tick for one bound); its colour says only whether the value is on target.`, { show: { const: "latest" } }, ["show"]),
+        mark("bullet", `One row per Metric of the Slots, in order, ${BULLET_ROWS.max} at most, with the name above and the bar the full width: the latest value as a bar from 0, the Metric's Target Range as a lighter band behind it (a short line for a one-sided target), and the end of the Metric's forecast, when it has one, as a diamond with its period and value written. Colour says only whether the value is on target; the words say it too. A Metric without a Target Range is drawn as the bar alone and says "No Target Range".`, { show: { const: "latest" } }, ["show"]),
         mark("scoreboard", `One row for each of ${SCOREBOARD.min} to ${SCOREBOARD.max} Metrics, in the order of the Slots: its name, latest value, change against the previous period, whether it is on target, and a small trend.`, { show: { const: "latest" } }, ["show"]),
         mark("range", "One bar per row, from its low to its high end, with its middle value: a driver's effect with its range (the table of the `effects` step of the design's analysis).", { show: recipeTable("a table with a low and a high end for each row, from the `effects` step"), tone }, ["show"]),
         mark("bridge", "Steps from a start, each part going up or down, and an end (the table of the `bridge` step of the design's analysis).", { show: recipeTable("the table of the `bridge` step") }, ["show"]),
@@ -267,6 +272,7 @@ export const VIEW_DESIGN_SCHEMA: Schema = {
         mark("cumulative", "The running total of the Metric since the start of its year, restarting each year, with a line for the plan (the running total of its Target Series, or of its target when that has one bound; drawn when the option showTarget is on) and a lighter one for last year. The Metric's Aggregation must be sum; any other is refused in words.", { show: { const: "year" } }, ["show"]),
         mark("bump", "A bump chart: one line per row of the Metric's Breakdown across its periods, the vertical axis the rank (1 at the top) and not the value; at most 8 rows (the best average rank), a row a period lacks is a gap and never last, ties share the better rank, and the row that gained the most places says so in words; a period without a Breakdown is left out and counted.", { show: { const: "breakdown" } }, ["show"]),
         mark("heatmap", "The periods of one Metric as a grid of squares shaded by value: a daily Metric as weeks in columns and weekdays in rows, a weekly one as ISO years by week 1 to 53, a monthly one as years by the months of the Workspace's year. Five steps of the data tone by each value's rank among the squares drawn; darker is a higher value, never a better one. A period without a value is an empty outline, never a 0. A Metric by quarter or year is refused in words. The option “window” counts weeks (daily) or years (weekly, monthly).", { show: { const: "values" } }, ["show"]),
+        mark("histogram", "How the values of one Metric spread: its periods sorted into equal bins from the lowest to the highest value, one bar per bin with its count written above it (an empty bin is an empty slot, bars start at 0). The bin of the latest value has a marker and the words \"latest: 412\"; a bracket under the bars shows the usual range (10th to 90th percentile). Needs at least 8 periods of values and says so in words otherwise; a value that is not a number is refused, never counted as 0. At most 12 bins, 8 on a narrow phone.", { show: { const: "values" } }, ["show"]),
         mark("control", "A control chart: one Metric's values as a line, its usual range (the Method \"usual range\": the 10th to the 90th percentile of its own history, from the values since a level shift where there is one) as a band, each value outside the band as a larger ring with a triangle (up above, down below) and its period and value written, and the stretch since the change the Method \"change point\" finds shaded, where it finds one. Nothing else is marked: no run rules. A Metric with fewer than 8 periods of values, with all values the same or with many gaps is not drawn: the chart says why and lists what it needs. The latest period is left out while it is still running; at most the latest 24 values are drawn.", { show: { const: "values" } }, ["show"]),
         mark("tree", "Boxes inside boxes, every box an exact number. `show` is `formula`: the parts of a Derived Metric's formula, from the Metric's own value in its latest period down through each part; the parts of a sum share the width of the box above them by their size, the factors of a product or a ratio are laid side by side equally and are not to scale; the first Slot must be a Derived Metric whose inputs are all shared with the viewer; at most 4 levels and 24 boxes. `show` is `breakdown`: the rows of the Metric's newest Breakdown, a row under the row it is a part of (a Breakdown row may name a parent row, at most 4 levels down and 200 rows), under the Metric's own value for that period; a row's number is its own as it was given and where its parts add up to another number both are said, a negative row is hatched, at most 24 boxes with the smallest rows grouped as Other rows.", { show: { enum: ["formula", "breakdown"] } }, ["show"]),
       ],
@@ -348,6 +354,7 @@ function meaning(d: ViewDesign, lines: Map<string, number>): Problem[] {
       if (p.mark === "rows" && p.show !== "values") needsTwo(here, `Rows of ${p.show}`);
       if (p.mark === "radar" && (fewest < SPOKES.min || fewest > SPOKES.max)) at(here, `A radar needs ${SPOKES.min} to ${SPOKES.max} spokes: give the design ${SPOKES.min} Slots, or a Slot of several with “min”: ${SPOKES.min}, and no more than ${SPOKES.max} in all.`);
       if (p.mark === "progress" && fewest > PROGRESS_BARS.max) at(here, `A progress mark draws ${PROGRESS_BARS.max} bars at most: give the design no more than ${PROGRESS_BARS.max} Metrics.`);
+      if (p.mark === "bullet" && fewest > BULLET_ROWS.max) at(here, `A bullet mark draws ${BULLET_ROWS.max} rows at most: give the design no more than ${BULLET_ROWS.max} Metrics.`);
       if (p.mark === "scoreboard" && (fewest < SCOREBOARD.min || fewest > SCOREBOARD.max)) at(here, `A scoreboard needs ${SCOREBOARD.min} to ${SCOREBOARD.max} Metrics: give the design a Slot of several with “min”: ${SCOREBOARD.min}, and no more than ${SCOREBOARD.max} in all.`);
       if (p.mark === "slope" && fewest > SLOPE_ROWS) at(here, `A slope mark draws ${SLOPE_ROWS} rows at most: give the design no more than ${SLOPE_ROWS} Metrics.`);
     });

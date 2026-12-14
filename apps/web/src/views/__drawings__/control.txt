@@ -1,42 +1,42 @@
 <rect data-stretch= fill=var(--chart-1) height=160 opacity=0.1 width=57.04347826086956 x=262.95652173913044 y=0>
-<rect data-band= fill=var(--chart-1) height=24.64135845692637 opacity=0.18 width=320 x=0 y=84.93518314294136>
-<line stroke-dasharray=3 3 stroke-width=1 stroke=var(--muted-foreground) x1=0 x2=320 y1=98.48850674699315 y2=98.48850674699315>
-<path d=M12.0 112.2 L24.9 110.5 L37.7 107.4 L50.6 107.0 L63.5 106.8 L76.3 105.8 L89.2 104.7 L102.1 103.8 L115.0 102.7 L127.8 132.0 L140.7 101.2 L153.6 99.8 L166.4 97.1 L179.3 96.0 L192.2 96.5 L205.0 95.2 L217.9 94.3 L230.8 91.4 L243.7 91.6 L256.5 87.1 L269.4 28.0 L282.3 84.4 L295.1 86.2 L308.0 83.8 fill=none stroke-linejoin=round stroke-width=1.8 stroke=var(--chart-1)>
-<circle cx=12 cy=112.23970840911868 fill=var(--chart-1) r=2.2>
-<circle cx=24.869565217391305 cy=110.51752780393821 fill=var(--chart-1) r=2.2>
-<circle cx=37.73913043478261 cy=107.38090712370325 fill=var(--chart-1) r=2.2>
-<circle cx=50.608695652173914 cy=107.03010086341384 fill=var(--chart-1) r=2.2>
-<circle cx=63.47826086956522 cy=106.84168829394892 fill=var(--chart-1) r=2.2>
-<circle cx=76.34782608695652 cy=105.78029748596323 fill=var(--chart-1) r=2.2>
-<circle cx=89.21739130434783 cy=104.69468220476062 fill=var(--chart-1) r=2.2>
-<circle cx=102.08695652173914 cy=103.82753578386618 fill=var(--chart-1) r=2.2>
-<circle cx=114.95652173913044 cy=102.74416350944291 fill=var(--chart-1) r=2.2>
-<circle cx=127.82608695652175 cy=132 fill=var(--chart-1) r=2.2>
-<circle cx=140.69565217391303 cy=101.23686295372362 fill=var(--chart-1) r=2.2>
-<circle cx=153.56521739130434 cy=99.83677812205696 fill=var(--chart-1) r=2.2>
-<circle cx=166.43478260869566 cy=97.14023537192935 fill=var(--chart-1) r=2.2>
-<circle cx=179.30434782608694 cy=96.02052638768072 fill=var(--chart-1) r=2.2>
-<circle cx=192.17391304347828 cy=96.52834312252425 fill=var(--chart-1) r=2.2>
-<circle cx=205.04347826086956 cy=95.20541772406703 fill=var(--chart-1) r=2.2>
-<circle cx=217.91304347826087 cy=94.26739228894529 fill=var(--chart-1) r=2.2>
-<circle cx=230.78260869565216 cy=91.39454920596123 fill=var(--chart-1) r=2.2>
-<circle cx=243.6521739130435 cy=91.62109289067499 fill=var(--chart-1) r=2.2>
-<circle cx=256.52173913043475 cy=87.12835031164855 fill=var(--chart-1) r=2.2>
-<circle cx=295.1304347826087 cy=86.24998885685734 fill=var(--chart-1) r=2.2>
+<rect data-band= fill=var(--chart-1) height=22.2719970668373 opacity=0.18 width=320 x=0 y=79.46064630227391>
+<line stroke-dasharray=3 3 stroke-width=1 stroke=var(--muted-foreground) x1=0 x2=320 y1=91.71076571362843 y2=91.71076571362843>
+<path d=M12.0 104.1 L24.9 102.6 L37.7 99.7 L50.6 99.4 L63.5 99.3 L76.3 98.3 L89.2 97.3 L102.1 96.5 L115.0 95.6 L127.8 122.0 L140.7 94.2 L153.6 92.9 L166.4 90.5 L179.3 89.5 L192.2 89.9 L205.0 88.7 L217.9 87.9 L230.8 85.3 L243.7 85.5 L256.5 81.4 L269.4 28.0 L282.3 79.0 L295.1 80.6 L308.0 78.4 fill=none stroke-linejoin=round stroke-width=1.8 stroke=var(--chart-1)>
+<circle cx=12 cy=104.13973644670342 fill=var(--chart-1) r=2.2>
+<circle cx=24.869565217391305 cy=102.58315013048261 fill=var(--chart-1) r=2.2>
+<circle cx=37.73913043478261 cy=99.74812759257794 fill=var(--chart-1) r=2.2>
+<circle cx=50.608695652173914 cy=99.4310527034702 fill=var(--chart-1) r=2.2>
+<circle cx=63.47826086956522 cy=99.26075672722305 fill=var(--chart-1) r=2.2>
+<circle cx=76.34782608695652 cy=98.30142272769754 fill=var(--chart-1) r=2.2>
+<circle cx=89.21739130434783 cy=97.32019353122595 fill=var(--chart-1) r=2.2>
+<circle cx=102.08695652173914 cy=96.53642657387904 fill=var(--chart-1) r=2.2>
+<circle cx=114.95652173913044 cy=95.55722471045802 fill=var(--chart-1) r=2.2>
+<circle cx=127.82608695652175 cy=122 fill=var(--chart-1) r=2.2>
+<circle cx=140.69565217391303 cy=94.19485690048096 fill=var(--chart-1) r=2.2>
+<circle cx=153.56521739130434 cy=92.92939561032071 fill=var(--chart-1) r=2.2>
+<circle cx=166.43478260869566 cy=90.49213581693614 fill=var(--chart-1) r=2.2>
+<circle cx=179.30434782608694 cy=89.48009115809603 fill=var(--chart-1) r=2.2>
+<circle cx=192.17391304347828 cy=89.93907936074308 fill=var(--chart-1) r=2.2>
+<circle cx=205.04347826086956 cy=88.74335832752212 fill=var(--chart-1) r=2.2>
+<circle cx=217.91304347826087 cy=87.89552764577746 fill=var(--chart-1) r=2.2>
+<circle cx=230.78260869565216 cy=85.2989194746188 fill=var(--chart-1) r=2.2>
+<circle cx=243.6521739130435 cy=85.50368011272548 fill=var(--chart-1) r=2.2>
+<circle cx=256.52173913043475 cy=81.44293201245156 fill=var(--chart-1) r=2.2>
+<circle cx=295.1304347826087 cy=80.64902838985182 fill=var(--chart-1) r=2.2>
 <g data-outside=above>
 <circle cx=269.39130434782606 cy=28 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
 <path d=M266.39130434782606 30 L272.39130434782606 30 L269.39130434782606 25 Z fill=var(--foreground)>
 <text fill=var(--foreground) font-size=10 text-anchor=end x=260.39130434782606 y=31.5>
 "Mar 26: 266,084 €"
 <g data-outside=above>
-<circle cx=282.2608695652174 cy=84.3716949798345 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
-<path d=M279.2608695652174 86.3716949798345 L285.2608695652174 86.3716949798345 L282.2608695652174 81.3716949798345 Z fill=var(--foreground)>
-<text fill=var(--foreground) font-size=10 text-anchor=end x=273.2608695652174 y=87.8716949798345>
+<circle cx=282.2608695652174 cy=78.95133969331195 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
+<path d=M279.2608695652174 80.95133969331195 L285.2608695652174 80.95133969331195 L282.2608695652174 75.95133969331195 Z fill=var(--foreground)>
+<text fill=var(--foreground) font-size=10 text-anchor=end x=273.2608695652174 y=82.45133969331195>
 "Apr 26: 140,423 €"
 <g data-outside=above>
-<circle cx=308 cy=83.78627021042567 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
-<path d=M305 85.78627021042567 L311 85.78627021042567 L308 80.78627021042567 Z fill=var(--foreground)>
-<text fill=var(--foreground) font-size=10 text-anchor=end x=299 y=87.28627021042567>
+<circle cx=308 cy=78.42220576711551 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
+<path d=M305 80.42220576711551 L311 80.42220576711551 L308 75.42220576711551 Z fill=var(--foreground)>
+<text fill=var(--foreground) font-size=10 text-anchor=end x=299 y=81.92220576711551>
 "Jun 26: 141,728 €"
 <text text-anchor=start x=12 y=158>
 "Jul 24"

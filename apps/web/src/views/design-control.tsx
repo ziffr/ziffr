@@ -48,7 +48,9 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
   const values = figures.points.map((p) => p.value);
   const lo = Math.min(figures.range.low, ...values);
   const hi = Math.max(figures.range.high, ...values);
-  const y = (x: number) => padY + (1 - (x - lo) / (hi - lo || 1)) * Math.max(1, H - 2 * padY);
+  // The end labels sit in their own strip under the plot, so a ring at the plot floor never covers one.
+  const padBottom = padY + fs;
+  const y = (x: number) => padY + (1 - (x - lo) / (hi - lo || 1)) * Math.max(1, H - padY - padBottom);
   const x = (i: number) => padX + (n === 1 ? 0.5 : i / (n - 1)) * Math.max(1, W - 2 * padX);
   const at = figures.points.map((p, i) => ({ ...p, cx: x(i), cy: y(p.value) }));
   const stretchFrom = figures.stretch ? at.findIndex((p) => p.period >= figures.stretch!.from) : -1;

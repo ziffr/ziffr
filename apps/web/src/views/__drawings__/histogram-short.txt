@@ -1,0 +1,2 @@
+"Needs at least 8 periods of values; Revenue has 5."
+"What it needs: at least 8 months of values; all values are one Metric's, in one unit and one period (month)."

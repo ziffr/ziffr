@@ -94,6 +94,8 @@ const HOSTILE: [string, string, string, Where][] = [
   ["an unknown mark", withPart({ mark: "iframe", src: "x" }), "must be one of “text”, “group”, “plot”, “gauge”, “rows”, “polar”, “radar”, “progress”", '"iframe"'],
   ["a progress mark of something else", withPart({ mark: "progress", show: "values" }), "must be “latest”", '"values"'],
   ["a progress mark with a style field", withPart({ mark: "progress", show: "latest", color: "red" }), "is not a field here", '"color"'],
+  ["a bullet mark of something else", withPart({ mark: "bullet", show: "values" }), "must be “latest”", '"values"'],
+  ["a bullet mark of 13 Metrics", withPart({ mark: "bullet", show: "latest" }, { slots: [{ label: "A", metrics: "several", min: 12 }, { label: "B", metrics: "one" }] }), "A bullet mark draws 12 rows at most", { after: '"parts": [' }],
   ["a progress mark of 13 Metrics", withPart({ mark: "progress", show: "latest" }, { slots: [{ label: "A", metrics: "several", min: 12 }, { label: "B", metrics: "one" }] }), "A progress mark draws 12 bars at most", { after: '"parts": [' }],
   ["a slope mark of something else", withPart({ mark: "slope", show: "values" }), "must be “latest”", '"values"'],
   ["a slope mark with a style field", withPart({ mark: "slope", show: "latest", color: "red" }), "is not a field here", '"color"'],
@@ -143,6 +145,8 @@ const HOSTILE: [string, string, string, Where][] = [
   ["a stacked mark with no show", withPart({ mark: "stacked" }), "needs the field “show”", { after: '"parts": [' }],
   ["a heatmap of something else", withPart({ mark: "heatmap", show: "latest" }), "must be “values”", '"latest"'],
   ["a heatmap with no show", withPart({ mark: "heatmap" }), "needs the field “show”", { after: '"parts": [' }],
+  ["a histogram of something else", withPart({ mark: "histogram", show: "latest" }), "must be “values”", '"latest"'],
+  ["a histogram with no show", withPart({ mark: "histogram" }), "needs the field “show”", { after: '"parts": [' }],
   ["a radar of something else", withPart({ mark: "radar", show: "values" }), "must be “latest”", '"values"'],
   ["a radar against a target", withPart({ mark: "radar", show: "latest", against: "target" }, { slots: [{ label: "M", metrics: "several", min: 3 }] }), "must be “previous”", '"target"'],
   ["a radar of one Metric", withPart({ mark: "radar", show: "latest" }), "A radar needs 3 to 12 spokes", { after: '"parts": [' }],
@@ -200,6 +204,7 @@ describe("checkViewDesign", () => {
     expect(checkViewDesign(text({ ...EXAMPLE, parts: [{ mark: "cumulative", show: "year" }] })).ok).toBe(true);
     // A heatmap of a Metric's values is a View Design like any other (the built-in Heatmap).
     expect(checkViewDesign(text({ ...EXAMPLE, parts: [{ mark: "heatmap", show: "values" }] })).ok).toBe(true);
+    expect(checkViewDesign(text({ ...EXAMPLE, parts: [{ mark: "histogram", show: "values" }] })).ok).toBe(true);
     // Three Slots of one Metric each are three spokes as well.
     expect(checkViewDesign(text({ ...WITH_POLAR_AND_RADAR, analysis: undefined, parts: [{ mark: "radar", show: "latest" }], slots: ["A", "B", "C"].map((label) => ({ label, metrics: "one" })) })).ok).toBe(true);
     // A scoreboard of a Slot of several with at least three, or of three Slots.

@@ -37,8 +37,10 @@ import { DesignRange } from "./design-range";
 import { ParetoMark } from "./design-pareto";
 import { CumulativeMark } from "./design-cumulative";
 import { BumpMark } from "./design-bump";
+import { BulletMark } from "./design-bullet";
 import { HeatmapMark } from "./design-heatmap";
 import { ControlMark } from "./design-control";
+import { HistogramMark } from "./design-histogram";
 import { PolarMark, RadarMark } from "./design-polar";
 import { TreeMark } from "./design-tree";
 import { ProgressMark } from "./design-progress";
@@ -153,7 +155,7 @@ function usage(d: ViewDesign) {
 }
 
 /** Marks that draw words, not an empty drawing, when there is nothing: a row per Metric, or why there is no tree. */
-const SAYS_ITSELF: Part["mark"][] = ["scoreboard", "progress", "tree"];
+const SAYS_ITSELF: Part["mark"][] = ["scoreboard", "progress", "bullet", "tree"];
 
 /** A widget drawn from its View Design. */
 export function DesignView({ design, widget, metrics, data, onPointContext }: Props) {
@@ -256,7 +258,7 @@ function TakeawayPanel({ v, host, title }: { v: DesignValues; host: Extract<NonN
 const drawn = (when: Flag[] | undefined, v: DesignValues) => (when ?? []).every((f) => v.flags[f]);
 
 /** Whether any part drawn takes the free space: a plot, a gauge, a polar plot, a radar, a tree or rows. */
-const growing = (parts: Part[], v: DesignValues): boolean => parts.some((p) => drawn(p.when, v) && (p.mark === "group" ? growing(p.parts, v) : p.mark === "plot" || p.mark === "gauge" || p.mark === "rows" || p.mark === "polar" || p.mark === "radar" || p.mark === "tree" || p.mark === "scoreboard" || p.mark === "range" || p.mark === "bridge" || p.mark === "progress" || p.mark === "stacked" || p.mark === "pareto" || p.mark === "slope" || p.mark === "cumulative" || p.mark === "bump" || p.mark === "heatmap" || p.mark === "control"));
+const growing = (parts: Part[], v: DesignValues): boolean => parts.some((p) => drawn(p.when, v) && (p.mark === "group" ? growing(p.parts, v) : p.mark === "plot" || p.mark === "gauge" || p.mark === "rows" || p.mark === "polar" || p.mark === "radar" || p.mark === "tree" || p.mark === "scoreboard" || p.mark === "range" || p.mark === "bridge" || p.mark === "progress" || p.mark === "bullet" || p.mark === "stacked" || p.mark === "pareto" || p.mark === "slope" || p.mark === "cumulative" || p.mark === "bump" || p.mark === "heatmap" || p.mark === "histogram" || p.mark === "control"));
 
 function PartView({ part, v, ctx }: { part: Part; v: DesignValues; ctx?: (period: string) => void }): ReactNode {
   if (!drawn(part.when, v)) return null;
@@ -291,10 +293,14 @@ function PartView({ part, v, ctx }: { part: Part; v: DesignValues; ctx?: (period
       return <HeatmapMark v={v} />;
     case "control":
       return <ControlMark v={v} />;
+    case "histogram":
+      return <HistogramMark v={v} />;
     case "radar":
       return <RadarMark part={part} v={v} />;
     case "tree":
       return <TreeMark part={part} v={v} />;
+    case "bullet":
+      return <BulletMark v={v} />;
     case "progress":
       return <ProgressMark v={v} />;
     case "scoreboard":

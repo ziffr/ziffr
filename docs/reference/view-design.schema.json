@@ -1657,6 +1657,26 @@
         },
         {
           "type": "object",
+          "description": "One row per Metric of the Slots, in order, 12 at most, with the name above and the bar the full width: the latest value as a bar from 0, the Metric's Target Range as a lighter band behind it (a short line for a one-sided target), and the end of the Metric's forecast, when it has one, as a diamond with its period and value written. Colour says only whether the value is on target; the words say it too. A Metric without a Target Range is drawn as the bar alone and says \"No Target Range\".",
+          "properties": {
+            "mark": {
+              "const": "bullet"
+            },
+            "show": {
+              "const": "latest"
+            },
+            "when": {
+              "$ref": "#/$defs/when"
+            }
+          },
+          "required": [
+            "mark",
+            "show"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "One row for each of 3 to 12 Metrics, in the order of the Slots: its name, latest value, change against the previous period, whether it is on target, and a small trend.",
           "properties": {
             "mark": {
@@ -1837,6 +1857,26 @@
           "properties": {
             "mark": {
               "const": "heatmap"
+            },
+            "show": {
+              "const": "values"
+            },
+            "when": {
+              "$ref": "#/$defs/when"
+            }
+          },
+          "required": [
+            "mark",
+            "show"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "How the values of one Metric spread: its periods sorted into equal bins from the lowest to the highest value, one bar per bin with its count written above it (an empty bin is an empty slot, bars start at 0). The bin of the latest value has a marker and the words \"latest: 412\"; a bracket under the bars shows the usual range (10th to 90th percentile). Needs at least 8 periods of values and says so in words otherwise; a value that is not a number is refused, never counted as 0. At most 12 bins, 8 on a narrow phone.",
+          "properties": {
+            "mark": {
+              "const": "histogram"
             },
             "show": {
               "const": "values"
