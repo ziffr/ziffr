@@ -3,6 +3,7 @@
 // chart of the file with a Metric and a period to choose. Nothing is chosen for the person. Only types come from the core
 // package; all text of the file is shown as text. The server checks every choice again.
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { FigurePreview, MappingPlace, MappingScreen, PeriodRule } from "@ziffr/ee-own-powerpoint";
 import { defaultFormat, writeValue, type NumberFormat } from "@ziffr/core/pptx/places";
 import { NUMBER_STYLES } from "@ziffr/core/number-style";
@@ -175,6 +176,7 @@ export function Mapping({ id, screen }: { id: string; screen: MappingScreen }) {
   const [choices, setChoices] = useState(() => screen.slides.map((s) => s.places.map(start)));
   const [status, setStatus] = useState({ words: "", bad: false });
   const [pending, run] = useTransition();
+  const router = useRouter();
   const [figures, setFigures] = useState<Record<number, FigurePreview>>({});
   // The figures of each Metric chosen for a number are asked for once, to show how they will be written.
   const missing = [...new Set(choices.flat().flatMap((c) => (c.holds === "number" && Number(c.metric) && !figures[Number(c.metric)] ? [Number(c.metric)] : [])))].slice(0, 100).join();
@@ -192,11 +194,12 @@ export function Mapping({ id, screen }: { id: string; screen: MappingScreen }) {
     setStatus({ words: "", bad: false });
     setChoices((all) => all.map((s, i) => (i === slide ? s.map((old, j) => (j === place ? c : old)) : s)));
   };
-  const save = () => run(async () => {
+  const save = (check: boolean) => run(async () => {
     const spots = screen.slides.flatMap((s, i) => s.places.flatMap((p, j) => spotOf(p, choices[i][j]) ?? []));
     try {
       unwrap(await keepSpots(id, spots));
       setStatus({ words: "Saved.", bad: false });
+      if (check) router.push(`/decks/own-powerpoint/${encodeURIComponent(id)}/check`);
     } catch (e) {
       setStatus({ words: shown(e), bad: true });
     }
@@ -224,7 +227,8 @@ export function Mapping({ id, screen }: { id: string; screen: MappingScreen }) {
         </section>
       ) : null)}
       <div className="sticky bottom-0 flex items-center gap-3 border-t bg-background py-3">
-        <Button onClick={save} disabled={pending}>Save</Button>
+        <Button onClick={() => save(true)} disabled={pending}>Save and check</Button>
+        <Button variant="outline" onClick={() => save(false)} disabled={pending}>Save</Button>
         <p role="status" className={status.bad ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{status.words}</p>
       </div>
     </div>

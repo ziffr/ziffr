@@ -37,6 +37,10 @@ function inWorker<T>(data: Record<string, unknown>, limits: typeof WORKER_LIMITS
     };
     const timer = setTimeout(() => settle(new PptxTooHeavy()), limits.milliseconds);
     worker.once("message", (answer: { ok: boolean; result?: unknown; code?: PptxRefused["code"] | null }) => {
+      // The filled file is not listed among the answer's keys: React in development copies every value a page awaited
+      // into the page's debug data, which moves a file's memory away and breaks the page.
+      const file = (answer.result as { file?: unknown } | undefined)?.file;
+      if (file) Object.defineProperty(answer.result, "file", { enumerable: false });
       // Anything the parser did not refuse by name (a fault on a crafted file) is refused as no presentation.
       settle(answer.ok ? undefined : new PptxRefused(answer.code ?? "not-a-pptx"), answer.result);
     });

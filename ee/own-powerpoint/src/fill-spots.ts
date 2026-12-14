@@ -44,13 +44,14 @@ export async function readOwnFile(actor: Actor, id: unknown): Promise<{ id: stri
   const [row] = await openRows("own_powerpoints", actor.workspaceId, data);
   if (!row) throw new Refused(NOT_FOUND);
   if (typeof row.content !== "string") throw new Error("Your PowerPoint file could not be opened.");
-  return {
+  const file = {
     id: own,
     name: (row.name as string | null) ?? "A PowerPoint.pptx",
-    bytes: Buffer.from(row.content, "base64"),
     spots: typeof row.spots === "string" ? (JSON.parse(row.spots) as FillSpot[]) : [],
     updatedAt: row.updated_at as string,
   };
+  // The bytes are not listed among its keys, for the same reason as the filled file of pptx/in-worker.ts.
+  return Object.defineProperty(file as typeof file & { bytes: Uint8Array }, "bytes", { value: Buffer.from(row.content, "base64"), enumerable: false });
 }
 
 /** The stored mapping of one of the person's files, without opening the file itself. */

@@ -10,6 +10,7 @@ describe("desktopScreen", () => {
     "/settings/starter-kits", "/settings/starter-kits/new", "/settings/starter-kits/drafts/0f8fad5b-d9cb-469f-a165-70867728950e", "/settings/library/playground", "/installation", "/installation/feedback", "/installation/users", "/installation/security/keys", "/paste-values", "/analyze",
     "/welcome/import", "/welcome/import/0f8fad5b-d9cb-469f-a165-70867728950e",
     "/decks/own-powerpoint", "/decks/own-powerpoint/0f8fad5b-d9cb-469f-a165-70867728950e",
+    "/decks/own-powerpoint/0f8fad5b-d9cb-469f-a165-70867728950e/check",
   ])("knows %s", (path) => {
     expect(desktopScreen(path)?.name).toBeTruthy();
     expect(desktopScreen(path)?.why).toMatch(/\.$/);

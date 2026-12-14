@@ -61,6 +61,19 @@ describe("a Filled Copy", () => {
     expect(events).toEqual([{ object_name: null }]);
   });
 
+  it("lists what stays as typed and why, beside what changes", async () => {
+    const { me, metric, id } = await setup();
+    await saveFillSpots(me, id, (await spotsFor(me, id, metric.id)).filter((s) => s.holds === "number"));
+    const check = await checkFilledCopy(me, id, NOVEMBER);
+    expect(check.lines.map((l) => l.new)).toEqual(["100"]);
+    expect(check.kept.map((k) => k.why)).toEqual(expect.arrayContaining(["You chose no Period Rule for it.", "You chose no Metric for this chart."]));
+    expect(check.kept.find((k) => k.old === "October 2026")).toBeDefined();
+    expect(check.keptMore).toBe(0);
+    // A screen asked for twice at once, as a browser may do.
+    const twice = await Promise.all([checkFilledCopy(me, id, NOVEMBER), checkFilledCopy(me, id, NOVEMBER)]);
+    expect(twice[0]).toEqual(twice[1]);
+  });
+
   it("never has a value that waits for approval or is not final", async () => {
     const { w, me, metric, id } = await setup();
     await saveFillSpots(me, id, await spotsFor(me, id, metric.id));

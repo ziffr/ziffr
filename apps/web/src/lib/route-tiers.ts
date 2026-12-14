@@ -112,6 +112,7 @@ export const ROUTE_TIERS = {
   "/decks": "phone-ok",
   "/decks/own-powerpoint": "desktop-first",
   "/decks/own-powerpoint/[id]": "desktop-first",
+  "/decks/own-powerpoint/[id]/check": "desktop-first",
   "/decks/[id]/present": "phone-ok",
   "/decks/[id]/print": "phone-ok",
   "/print-pass/[id]": "phone-ok",
