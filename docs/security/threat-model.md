@@ -442,6 +442,20 @@ A signed token tells Ziffr Cloud who may buy or manage billing for an Organisati
 | **A token for one Organisation is used for another** (spoofing, replay) | Organisation id and person id are in the signed payload; any changed byte fails a constant-time mac check. The key is derived for handovers (the API key never signs), `aud` is the Installation's own address, `exp - iat` is at most 300 seconds, each nonce is taken once, and a version other than 1 or 2 is refused in words after the mac is proven. An implicit or demo-holding Organisation, an unknown id, a key (API key or MCP token) and a made-up person get no token, with one answer. |
 | **Cloud reads more than it needs** (information disclosure) | The payload and the billing route hold ids, an Organisation and Workspace name, and the one address of the Billing Owner and of the person acting; no Metric, no list of people or Workspaces. The route answers 404 alike for a malformed, unknown, implicit or demo id, needs the signed call, and is never cached. The token travels in the address fragment, so it is in no log. Nothing secret (key, mac, token) is written to a log or an error. |
 
+### Own PowerPoint (spec 0118)
+
+A person uploads a `.pptx` of their own for Ziffr to fill with figures. The file is outside input, and it often holds more than it shows. The feature is switched off (`ZIFFR_OWN_POWERPOINT`) until it is finished.
+
+| Threat | Answer |
+| --- | --- |
+| **A hostile file** (denial of service, code run) | 10 MB for the upload, limits on entries, unpacked size, XML size, depth and node count, and a refusal of macros, ActiveX, web add-ins, passwords, DOCTYPE and damaged packages, also for the packages inside. Ziffr runs and fetches nothing from the file, writes no entry of it to disk and gives it to no model. |
+| **A file that is costly to read** | Parsed in a worker thread that is ended after 30 seconds or at 384 MB, with at most 100 MB unpacked. In one server process: one upload or read per person at a time, two at once in all, 30 uploads and 120 reads an hour for each person. These counts are per process, so an Installation with several app processes allows that many in each. |
+| **Someone else reads or takes the file** (information disclosure) | Only the uploader lists, reads, fills or deletes it; an Owner, an Access Key and a Guest cannot. Every query names the Workspace and the person, and another person's file answers as if it were not there. No browser grants on the table. Name, content and choices are sealed with the Workspace Key. |
+| **A figure the person may not see** | Figures are read with the person's own sight at each check and download, never stored. A Metric they cannot see is not offered, is not named where an earlier choice points at it, and reads `n/a`, the same as a missing value. |
+| **The filled file carries more than the screen shows** | A chart's link to an outside workbook or a pivot table is removed. Workbook figures that no chart shows, notes and typed text stay in the file; the check screen says so before the download. Cells are written as numbers or plain text, never formulas. |
+| **Another site uploads or downloads in the person's name** | The upload needs a custom header, so a cross-site request is preflighted; the download refuses any request that is not from the same origin. Responses are not cached. |
+| **The file outlives the person** | Deleted when their membership ends, and with the Workspace and on erasing the person. Not part of a Workspace Export. The Audit Log records upload, replace, delete and download, without file name, Metric or value. |
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.

@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/decks/**, apps/web/src/app/themes/**, apps/web/src/decks/**, apps/web/src/components/theme-picker.tsx, apps/web/src/components/theme-scope.tsx -->
-<!-- covers: packages/core/src/decks.ts, packages/core/src/deck-*.ts, packages/core/src/standard-themes.ts; terms: Deck, Theme, Snapshot -->
+<!-- covers: packages/core/src/decks.ts, packages/core/src/deck-*.ts, packages/core/src/standard-themes.ts, ee/own-powerpoint/src/*.ts; terms: Deck, Theme, Snapshot, Own PowerPoint, Fill Spot, Period Rule, Filled Copy -->
 # Decks and Themes
 
 A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a weekly review. Ziffr **makes** it from your Metrics: you pick a Deck Template or a dashboard, choose which slides show, and write headlines and answers where you want your own words. You present it in Ziffr, share it, and download it for PowerPoint, Keynote or Google Slides, or print it as a PDF. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows. A **Font Set**, picked under **Fonts**, can take the place of the Theme's fonts.
@@ -206,6 +206,32 @@ Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dash
 - **View link** lets someone outside the team watch the deck slide by slide, without signing in. Under **For**, say who it is for; under **Works until**, choose when it ends (at most 90 days ahead). Tick **Freeze today's numbers** to keep the values as they are now; otherwise the link shows live numbers until it ends. You can copy or revoke each link.
 - **A View Link to a made deck** opens as its presented slides: only the slides and Metrics there when you made the link, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A slide you show later is not part of the link. Names read "Someone" unless you ticked **Show names**.
 - **A View Link to a deck made with the old editor** lists the typed words of the slides that name only Metrics the link shows, and none of a slide that kept numbers.
+
+## Fill your own PowerPoint (not yet available)
+
+**This is not available yet.** It is built but switched off, so you will not find it in your Ziffr. This section says how it is meant to work.
+
+You upload a presentation you already use, say once which number is which Metric, and then each period check the new figures and download the file. An **Own PowerPoint** is that uploaded file. It is not a Deck: Ziffr does not make it or show it. The file you download is a **Filled Copy**.
+
+It needs a plan that includes it, or a running trial. Owners, Admins and Members can use it; Guests and Access Keys cannot, and it is not in the demo. Use it on a computer. It opens from **Fill your own PowerPoint** on the Decks page.
+
+**Only you see your files.** Nobody else can list, open, fill or delete them, an Owner included. They are deleted when you leave the Workspace. **Delete** removes a file and your choices for it. A plan that no longer includes this still lets you delete.
+
+**Upload.** Choose a PowerPoint file (.pptx). A file may be up to 10 MB, and you can keep 10 files, counted over all your Workspaces. Some files are refused, for example one with a password or with macros.
+
+**Choose the numbers.** Ziffr lists the places it found, slide by slide: numbers, date words, tables and charts. Each such place you choose is a **Fill Spot**. For each, pick the **Metric** and **Which figure**: the chosen period, the one before it, the same period a year before, a change, or the target. That second choice is the **Period Rule**. A date word can follow the period, and you can set how a figure is written. Nothing is chosen for you. For a chart, choose a Metric for every series, or leave them all. Press **Save** or **Save and check**.
+
+**Check.** Choose a period that has ended under **Period** and press **Show**. You see the old and the new for each place, the warnings, and what stays as typed. There is no picture of the slides, so open the downloaded file and look before you pass it on.
+
+**n/a.** Where you have no value you can use (none yet, not approved, or not yours to see), the place reads n/a. In a chart, one missing figure clears the whole chart and its title says n/a.
+
+**What stays as typed.** Everything you did not choose, speaker notes, the text of slide layouts, and what Ziffr cannot fill, for example pictures, SmartArt, think-cell charts and some kinds of chart. Colours and arrows are not changed to fit the new figures.
+
+**Charts and outside links.** Ziffr writes the new figures into a chart and the workbook inside the file. A chart's link to a workbook outside the file is removed, and the check screen says so.
+
+**Download.** Press **Download**. Ziffr keeps no Filled Copy: each one is made from the file you uploaded, which stays as it is. Once downloaded, the file is outside Ziffr. Whoever gets it sees everything in it, also workbook figures that no chart shows.
+
+**New version.** When your presentation changes, open the file and use **Upload a new version**. It replaces the old file. Choices are kept where Ziffr can tell that the place is still the same. It tells you which choices you have to make again and which places are new.
 
 ## The Themes page
 
