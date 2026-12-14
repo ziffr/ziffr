@@ -20,16 +20,12 @@ export const KNOWN_FAULTS: KnownFault[] = [
   { method: "forecast", kind: "season plus trend, 3 ahead", n: 36, rate: 0.876, issue: 2489, borderline: true, why: "the range is a little too wide where the season has been seen three times, at the 88 % ceiling" },
   { method: "forecast", kind: "heavy tails (t, 3 df), 3 ahead", n: 12, rate: 0.921, issue: 2498, why: "one huge miss among 12 periods makes the range too wide (safe side)" },
   { method: "forecast", kind: "cannot go below zero, 3 ahead", n: 12, rate: 0.712, issue: 2489, borderline: true, why: "12 periods of a series held at zero give a range at the 72 % floor" },
-  { method: "before and after", kind: "random walk", n: 12, rate: 0.459, issue: 2489, why: "a level that wanders is taken for steady, so the range called four in five holds far fewer" },
-  { method: "before and after", kind: "random walk", n: 24, rate: 0.417, issue: 2489, why: "a level that wanders is taken for steady, so the range called four in five holds far fewer" },
-  { method: "before and after", kind: "random walk", n: 36, rate: 0.333, issue: 2489, borderline: true, why: "a level that wanders is taken for steady, so the range called four in five holds far fewer" },
-  { method: "before and after", kind: "carry-over 0.8", n: 12, rate: 0.549, issue: 2489, why: "each value carries over to the next, which the range does not allow for, so it holds far fewer than four in five" },
-  { method: "before and after", kind: "carry-over 0.8", n: 24, rate: 0.459, issue: 2489, why: "each value carries over to the next, which the range does not allow for, so it holds far fewer than four in five" },
-  { method: "before and after", kind: "carry-over 0.8", n: 36, rate: 0.395, issue: 2489, borderline: true, why: "each value carries over to the next, which the range does not allow for, so it holds far fewer than four in five" },
-  { method: "before and after", kind: "season plus trend", n: 12, rate: 0.264, issue: 2489, why: "12 periods cannot take the season out, so the range called four in five holds far fewer" },
-  { method: "before and after", kind: "cannot go below zero", n: 12, rate: 0.482, issue: 2489, why: "a series held at zero wanders and is taken for steady, so the range called four in five holds far fewer" },
-  { method: "before and after", kind: "cannot go below zero", n: 24, rate: 0.32, issue: 2489, why: "a series held at zero wanders and is taken for steady, so the range called four in five holds far fewer" },
-  { method: "before and after", kind: "cannot go below zero", n: 36, rate: 0.355, issue: 2489, borderline: true, why: "a series held at zero wanders and is taken for steady, so the range called four in five holds far fewer" },
+  { method: "before and after", kind: "random walk", n: 24, rate: 0.503, issue: 2489, why: "a level that wanders is taken for steady, so the range called four in five holds far fewer" },
+  { method: "before and after", kind: "random walk", n: 36, rate: 0.348, issue: 2489, borderline: true, why: "a level that wanders is taken for steady, so the range called four in five holds far fewer" },
+  { method: "before and after", kind: "carry-over 0.8", n: 24, rate: 0.632, issue: 2489, why: "each value carries over to the next, which the range does not allow for, so it holds far fewer than four in five" },
+  { method: "before and after", kind: "carry-over 0.8", n: 36, rate: 0.484, issue: 2489, borderline: true, why: "each value carries over to the next, which the range does not allow for, so it holds far fewer than four in five" },
+  { method: "before and after", kind: "cannot go below zero", n: 24, rate: 0.543, issue: 2489, why: "a series held at zero wanders and is taken for steady, so the range called four in five holds far fewer" },
+  { method: "before and after", kind: "cannot go below zero", n: 36, rate: 0.337, issue: 2489, borderline: true, why: "a series held at zero wanders and is taken for steady, so the range called four in five holds far fewer" },
 ];
 
 /** The faults of the reach chance that the calibration check (reach-calibration.nightly.ts) shows. */

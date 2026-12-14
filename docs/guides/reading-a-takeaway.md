@@ -46,11 +46,13 @@ Ziffr needs at least 8 values to answer at all. From 8 to 11, a value inside the
 **Did it work?** compares what happened after a date with where the trend was pointing. It is reliable for a steady Metric, one that moves up and down around its trend. It is much weaker for a Metric that drifts, where each value builds on the one before (a customer count is a typical example):
 
 - When nothing really changed, a steady Metric is told it changed about 2 to 5 times in 100. A drifting one with two years of history is told so 7 to 19 times in 100. With three or four years it is 0 to 5.
-- The "likely between" range should be right 80 times in 100. For a drifting Metric it was right only about 33 to 55 times in 100, and more history did not help. With only one year of a seasonal Metric it was right about 26 times in 100.
+- With under 36 periods before your day, a Metric whose values seem to run on from one to the next is never called more than **Not very sure**, and a line under the answer says why. A drifting Metric with no change is now told "fairly" or "quite" sure at most about 3 times in 100 (before: up to 11).
+- The "likely between" range should be right 80 times in 100. Ziffr now tries its trend line on your own earlier values and widens the range where the line missed by more than the range allows. For a drifting Metric it is right about 60 to 85 times in 100 (before: 30 to 55). In the answers that carry no warning that the values run on, it can still be as low as 33 to 50 times in 100, mostly with two to three years of history. For a seasonal Metric with 12 periods before your day it is about 73 (before: 35), and with 18 it is nearly always right because it is much wider than needed.
+- Where there is too little history to try the line, the answer gives no "likely between" range and says how much more it needs.
 
-So for a drifting or seasonal Metric, read the range as narrower than it should be, and do not treat a claimed change as settled.
+The price: a steady Metric with under three years of history is sometimes taken for one that runs on. A real step of 10 % is then found as often as before, but called "fairly" or "quite" sure in about 50 of 100 cases instead of 70 to 80. From three years the range and the words are the same as before for a steady Metric.
 
-We are working on this. More history helps the usual range and the false alarms. It does not by itself fix the "likely between" range: the calculation has to change, so that the range widens by how far off it would have been on your own past.
+So for a drifting Metric, read the range as narrower than it may be, and do not treat a claimed change as settled. These figures come from made-up series.
 
 ## The four strength words
 
