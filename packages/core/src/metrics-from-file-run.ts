@@ -13,11 +13,11 @@ import { refuseInDemo } from "./demo";
 import { createMetric, metricEffects, type MetricEffects } from "./metrics";
 import { readMetricFile, type MetricFileReading, type MetricFileRowOk } from "./metrics-from-file";
 import { otherNameKey } from "./other-names";
-import { openRows } from "./sealed-columns";
+import { visibleMetricIds } from "./access";
 import { peopleIn } from "./submissions";
 import { trialLimitsNow } from "./trial-limits-in-effect";
 import { trialEndsAt, trialLimitMessage } from "./trials";
-import { allRows } from "./workspace-data";
+import { getMetrics } from "./workspace-data";
 import { graceNow, LimitReached, limitOf, metricCount, metricsAllowed } from "./workspace-limits";
 
 /** The one answer for a name that is taken: it names no Metric, owner or id, so it tells the uploader nothing beyond "this name is in use". */
@@ -122,13 +122,12 @@ async function plan(actor: Actor, file: string | Uint8Array): Promise<Plan | { o
   const bytes = typeof file === "string" ? new TextEncoder().encode(file) : file;
   const previewKey = createHash("sha256").update(bytes).digest("hex");
   const ws = actor.workspaceId;
-  const [{ owners, submitters }, stored] = await Promise.all([
-    peopleByEmail(actor),
-    allRows<{ id: number; name: string }>((from, to) => db().from("metrics").select("id, name").eq("workspace_id", ws).order("id").range(from, to)),
-  ]);
-  // Every Metric of the Workspace, Archived ones too, compared by the name as people read it. Only whether the name is taken
-  // is used: not whose it is, nor anything else about it.
-  const taken = new Set((await openRows("metrics", ws, stored)).map((m) => otherNameKey(String(m.name).trim())));
+  const [{ owners, submitters }, all] = await Promise.all([peopleByEmail(actor), getMetrics(ws)]);
+  // Only Metrics the uploader may see (Archived ones too) can make a name "taken", by the visibility read the Metrics list uses.
+  // An Owner or Admin does not see every Metric, so a name held only by a hidden Metric must not answer "exists" (rule 3 of
+  // AGENTS.md); such a row is made, as the form would, and `createMetric` only de-duplicates the slug.
+  const seen = await visibleMetricIds(ws, actor.personId, all);
+  const taken = new Set(all.filter((m) => seen.has(m.id)).map((m) => otherNameKey(String(m.name).trim())));
   const firstByName = new Map<string, number>();
   const made: Plan["rows"] = [];
   for (const r of reading.rows) {

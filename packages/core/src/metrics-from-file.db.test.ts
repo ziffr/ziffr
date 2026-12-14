@@ -110,12 +110,21 @@ describe("the preview", () => {
     expect(await footprint(t.w.id)).toEqual(before);
   });
 
-  it("answers a taken name the same way for a Metric the uploader cannot see", async () => {
+  it("answers nothing about a Metric the uploader cannot see: the row is made, in the preview and the run alike", async () => {
     const t = await team();
     await t.w.metric(t.ben, { name: "Private" });
-    const p = await previewMetricsFromFile(t.A, file("Name", "Private"));
+    await t.w.metric(t.sara, { name: "Visible" });
+    const text = file("Name", "Private", "Visible");
+    const p = await previewMetricsFromFile(t.A, text);
     if (!p.ok) throw new Error(p.message);
-    expect(p.rows[0]).toEqual({ row: 2, name: "Private", state: "exists", message: METRIC_NAME_TAKEN, notes: [], waits: false });
+    expect(p.rows.map((r) => r.state)).toEqual(["needs_owner", "exists"]);
+    expect(p.rows[1].message).toBe(METRIC_NAME_TAKEN);
+    const r = await createMetricsFromFile(t.A, text);
+    expect(r).toMatchObject({ ok: true, made: 1, skipped: 1 });
+    expect(r.ok && r.results[0].state).toBe("made_needs_owner");
+    expect((await metricsOf(t.w.id)).filter((m) => m.name === "Private").length).toBe(2);
+    // Re-upload: the Metric the file made is the uploader's own, so it is seen and now matches.
+    expect(await createMetricsFromFile(t.A, text)).toMatchObject({ made: 0, skipped: 2 });
   });
 });
 
