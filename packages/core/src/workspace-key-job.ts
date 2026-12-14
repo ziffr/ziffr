@@ -7,6 +7,7 @@
 // (spec 0028, ticket #250). It keeps no cursor: what is left to do is read from the data, so it can stop and start at any time, and every
 // row is written only if it has not changed since it was read, so two jobs at once, or a person saving a row while it
 // runs, never lose a write. Security: nothing here logs or returns a key, a value or a row; its answers are counts.
+import { createHash } from "node:crypto";
 import { db } from "./db";
 import { ALL_SEALED_COLUMNS, numberPlace, ROW_KEY, SEALED_NUMBERS, sealDetails, sealedNumberColumn, type NumberTable, type OpenedTable } from "./sealed-columns";
 import { resealThing, SEALED_THINGS, type SealedThing } from "./sealed-things";
@@ -21,8 +22,9 @@ export const SEAL_BATCH = 500;
 const VERIFY_PAGE = 1000;
 
 /** Tables whose rows are too large to read by the hundred: how many are read at once, both to seal them and to check
- * them. A Pack Draft's document is up to 1.4 MB sealed. */
-const ROWS_AT_ONCE: Partial<Record<OpenedTable, number>> = { pack_drafts: 5 };
+ * them. A Pack Draft's document is up to 1.4 MB sealed, an Own
+ * PowerPoint's bytes up to 38 MB. */
+const ROWS_AT_ONCE: Partial<Record<OpenedTable, number>> = { pack_drafts: 5, own_powerpoints: 1 };
 
 /** The tables in the order they are sealed: the sealed columns, then Breakdown rows and their history, then the tables
  * that hold only numbers (step 2, ticket #248). */
@@ -163,6 +165,15 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
   }
   // A Pack Draft's document is too long to compare in the request's address: the database compares it as it writes,
   // with every other sealed column. A column that needs no change is passed as it was read.
+  if (table === "own_powerpoints") {
+    const content = String(row.content);
+    const { data, error } = await db().rpc("seal_own_powerpoint", {
+      p_workspace: workspaceId, p_id: key, p_was_md5: createHash("md5").update(content).digest("hex"), p_content: set.content ?? content,
+      p_name_was: String(row.name), p_name: set.name ?? String(row.name),
+    });
+    if (error) return "error";
+    return data === true ? (plainRow ? "sealed" : "moved") : "changed";
+  }
   if (table === "pack_drafts") {
     const document = String(row.document);
     const read = (column: string) => (typeof row[column] === "string" ? (row[column] as string) : null);

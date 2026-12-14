@@ -156,6 +156,9 @@ export const AUDIT_KINDS = {
   "workspace.renamed": "renamed the workspace",
   // The Organisation has no log of its own: the entry is in each of its Workspaces, by "An Organisation Admin" and no person.
   "organisation.renamed": "renamed the Organisation",
+  "own_powerpoint.uploaded": "uploaded an Own PowerPoint",
+  "own_powerpoint.replaced": "replaced an Own PowerPoint",
+  "own_powerpoint.deleted": "deleted an Own PowerPoint",
   "workspace.personal_webhooks_allowed": "allowed people to add their own Webhooks",
   "workspace.personal_webhooks_refused": "stopped people from having their own Webhooks, pausing the existing ones",
   "workspace.limit_changed": "changed the Workspace Limit",
@@ -265,7 +268,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 /** The groups of kinds the page filters by, each with its label. */
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", org_add: "Organisation adding", contact: "Contacts",
-  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", dashboard: "Dashboards", content: "Content", metric: "Metrics", metrics: "Metrics from a file", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
+  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", own_powerpoint: "Own PowerPoints", dashboard: "Dashboards", content: "Content", metric: "Metrics", metrics: "Metrics from a file", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
   peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 
