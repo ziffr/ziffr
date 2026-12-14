@@ -39,7 +39,7 @@ export default async function OrganisationPeoplePage({ searchParams }: { searchP
     <ListPage title="People" sub={`Who works in ${organisation.name}'s Workspaces. You see who and how many Metrics they own, never what is in them.`} keepOnPhone
       filters={
         <form action="/organisation/people" className="flex w-full gap-2" role="search">
-          <Input name="q" defaultValue={search} placeholder="Search by name or email" aria-label="Search people" className="h-11 flex-1 text-base md:h-9 md:text-sm" />
+          <Input name="q" defaultValue={search} placeholder="Name or email" aria-label="Search people" className="h-11 min-w-0 flex-1 text-base md:h-9 md:text-sm" />
           <Button type="submit" variant="outline" className="h-11 md:h-9">Search</Button>
         </form>
       }>
