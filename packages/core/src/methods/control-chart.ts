@@ -3,7 +3,7 @@
 //
 // No maths of its own: the usual range is the `usualRange` Method's (10th to 90th percentile of the Metric's own history, from the
 // values since a level shift where the Method sets one aside), the shaded stretch is the `changePoint` Method's (from its date to the
-// latest period, only where it finds one). A value is marked when it lies outside the usual range, and nothing else is marked: no
+// latest period, only where it finds one). A value is marked when it lies outside the usual range (with a stretch, only the values inside it), and nothing else is marked: no
 // classic run rules. With fewer than 8 values (the `usualRange` minimum) or any other refusal of the Method, nothing is drawn and
 // the answer says why, in the Methods' own words.
 import { readSeries } from "../basis";
@@ -41,6 +41,8 @@ export type ControlFigures =
       range: Pick<UsualRange, "low" | "high" | "median" | "n">;
       /** The stretch the change point Method finds, from its first period to the latest, or `null` where it finds none. */
       stretch: { from: string; to: string } | null;
+      /** Where a stretch exists: the first period that is judged against the usual range; earlier values are drawn but not marked. */
+      unmarkedBefore: string | null;
       /** Lines from the suitability checks to show above the chart (a gap or a level shift set aside). */
       cautions: string[];
       restrictions: readonly string[];
@@ -57,13 +59,16 @@ export function controlFigures(name: string, points: Point[], span: Span, ctx: T
   const history = shifted ? rows.filter((p) => p.period >= shifted.period) : rows;
   const range = usualRange(history, span);
   if (!range) return { ok: false, why: lines.refusals, restrictions: CONTROL_RESTRICTIONS };
-  const marked: ControlPoint[] = rows.map((p) => {
-    const where = standing(range, p.value);
-    return { period: p.period, value: p.value, outside: where === "within" ? null : where };
-  });
   const change = checkedChangePoint(name, rows, span);
   // A change point read past a refusal of its own checks is not trusted, as everywhere else.
   const stretch = change.result.ok && change.result.found && change.verdict.refusals.length === 0 ? { from: change.result.period, to: rows[rows.length - 1].period } : null;
+  // With a stretch the usual range is worked out from the months since the change, so only values inside the stretch are judged
+  // against it; older values are drawn, not marked (spec 0117 decision 5).
+  const marked: ControlPoint[] = rows.map((p) => {
+    if (stretch && p.period < stretch.from) return { period: p.period, value: p.value, outside: null };
+    const where = standing(range, p.value);
+    return { period: p.period, value: p.value, outside: where === "within" ? null : where };
+  });
   return {
     ok: true,
     span,
@@ -71,6 +76,7 @@ export function controlFigures(name: string, points: Point[], span: Span, ctx: T
     earlier: Math.max(0, marked.length - CONTROL_MAX_POINTS),
     range: { low: range.low, high: range.high, median: range.median, n: range.n },
     stretch,
+    unmarkedBefore: stretch ? stretch.from : null,
     cautions: [...lines.cautions, ...lines.notes],
     restrictions: CONTROL_RESTRICTIONS,
   };

@@ -406,6 +406,7 @@
                 "bump",
                 "heatmap",
                 "histogram",
+                "control",
                 "ranked",
                 "share",
                 "pictogram",

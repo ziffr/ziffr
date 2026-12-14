@@ -44,4 +44,18 @@ describe("controlFigures", () => {
     const b = controlFigures("Visits", series(wavy(24)), "month", ctx);
     expect(b.ok && b.stretch).toBeNull();
   });
+
+  it("marks only values inside the stretch when there is one: older values are drawn, not marked", () => {
+    const old = Array.from({ length: 12 }, (_, i) => 100 + (i % 2));
+    const fresh = [200, 201, 200, 201, 200, 400, 201, 200, 201, 200, 201, 5];
+    const r = controlFigures("Visits", series([...old, ...fresh]), "month", ctx);
+    expect(r.ok).toBe(true);
+    if (r.ok && r.stretch) {
+      expect(r.unmarkedBefore).toBe(r.stretch.from);
+      for (const p of r.points) if (p.period < r.stretch.from) expect(p.outside).toBeNull();
+      const out = r.points.filter((p) => p.outside);
+      expect(out.map((p) => p.value)).toEqual(expect.arrayContaining([400, 5]));
+      expect(out.every((p) => p.period >= r.stretch!.from)).toBe(true);
+    } else throw new Error("expected a stretch");
+  });
 });
