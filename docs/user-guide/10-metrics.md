@@ -68,6 +68,10 @@ The address can only read, and shows only what you may see at that moment. Anyon
 
 Where [Offers](21-offered-metrics.md) are on, numbers other Workspaces of your Organisation offer you are listed below the table under **Offered to this Workspace**, each under the name of the Workspace that offers it. Pressing one opens its [read-only page](21-offered-metrics.md#its-page).
 
+## Create Metrics from a file
+
+Owners and Admins can make many Metrics at once. **Create from a file** in the Metrics list (and **Many at once? Create them from a file** on **New metric**) opens a page where you download a template, fill in one row per Metric in your spreadsheet, save it as CSV and choose it. Ziffr then shows every row with what would happen to it: will be made, needs an owner, already exists or has a problem, each with the reason in plain words. Nothing is made until you press **Create N Metrics**. Afterwards the page lists each row and, under **These Metrics need an owner**, the Metrics that you own for now because the owner's email was empty or is not a Member; hand each over on its own page. A file may have up to 200 rows and 256 KB. The file itself is read for that one step and not stored. Members and Guests do not see the button. The page is made for a computer.
+
 ## Paste values from a spreadsheet
 
 **Paste values** in the Metrics list, or **Paste history** on a Metric's History tab, opens a page for values you already keep in a spreadsheet. Copy the cells in Excel, Google Sheets, LibreOffice or Numbers and press Ctrl+V (⌘V on a Mac) anywhere on the page, or paste them into the text box. Ziffr reads only the cells' text: no add-on and no connection to Microsoft or Google is needed.

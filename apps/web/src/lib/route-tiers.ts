@@ -149,6 +149,7 @@ export const ROUTE_TIERS = {
   "/analyze": "desktop-first",
   "/metrics/new": "phone-first",
   "/metrics/new/from-starter-kit": "phone-ok",
+  "/metrics/new/from-file": "desktop-first",
   "/welcome/import": "desktop-first",
   "/welcome/import/[id]": "desktop-first",
 } as const satisfies Record<string, RouteTier>;
