@@ -25,6 +25,7 @@ type Opens = (kind: CanvasPanel) => { type: "button"; "data-opens": CanvasPanel;
 function EmptyCanvas({ opens, onExample }: { opens: Opens; onExample?: () => void }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-10">
+      <p className="mb-5 text-center text-sm text-muted-foreground">Ask about your numbers in everyday words. You need no statistics.</p>
       <ol className="space-y-2 text-left text-sm" aria-label="How it works">
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-start gap-3">

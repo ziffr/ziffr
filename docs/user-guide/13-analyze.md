@@ -23,7 +23,7 @@ From the top, the screen has these parts:
 
 ## The empty canvas
 
-When nothing is on the canvas, it tells you what to do:
+When nothing is on the canvas, it says that you can ask about your numbers in everyday words, with no statistics, and tells you what to do:
 
 1. Add a Metric.
 2. Pick a question.

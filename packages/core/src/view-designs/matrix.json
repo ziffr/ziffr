@@ -1,7 +1,7 @@
 {
   "format": "ziffr.view/1",
   "name": "Correlation matrix",
-  "description": "Every pair at once.",
+  "description": "Which numbers go up and down together, two at a time.",
   "kind": "analysis",
   "slots": [{ "label": "Metrics", "metrics": "several", "min": 2 }],
   "size": { "w": 6, "h": 7 },
