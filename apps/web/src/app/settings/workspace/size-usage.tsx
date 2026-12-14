@@ -21,6 +21,12 @@ const LABEL = "text-sm text-muted-foreground";
  * holds after it on hosted Ziffr (null: nothing to say). */
 export type RunningTrial = { endsAt: string; daysLeft: number; keeps: boolean; metrics: number; afterwards: number | null };
 
+/** What the plan includes of Analyses (GLOSSARY: Analysis; spec 0116): the four free questions, or all sixteen on Team, Business and in a trial. */
+// By plan NAME for now; ticket #3124's `analyses_paid` key replaces this once merged.
+export function analysesWords(name: string, inTrial: boolean): string {
+  return inTrial || name === "Team" || name === "Business" ? "All 16 questions" : "4 questions: heading, Target, usual, moves with";
+}
+
 /** A button that hands the Billing Owner over to Ziffr Cloud: a form post with a token (spec 0029). */
 function Handover({ to, children, primary = false, quiet = false }: { to: "size" | "billing" | "cancel"; children: React.ReactNode; primary?: boolean; quiet?: boolean }) {
   return (
@@ -97,6 +103,11 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
                 : <Handover to="cancel" quiet>Cancel plan</Handover>)}
             </div>
           )}
+        </div>
+        <div className={PART}>
+          <h3 className={LABEL}>Analyses</h3>
+          <p className="mt-1 break-words">{analysesWords(name, days !== null)}</p>
+          <p className={`mt-1 ${LABEL}`}>Takeaways and Heads-ups are always free.</p>
         </div>
         {u && <div className={PART}><MetricUsage usage={u} trial={trial} pool={plan?.pool ?? null} /></div>}
         {paid.length > 0 && (

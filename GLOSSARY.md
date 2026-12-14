@@ -419,7 +419,7 @@ The page under Analyze where a View Design or an Analysis Recipe is pasted or up
 _Avoid_: Editor, sandbox, studio
 
 **Analysis**:
-A statistical method run on one or more metrics, such as forecast, correlation, drivers or which periods look alike. Its result can be saved as a widget. Ziffr ships its own Analyses; more can be written as Analysis Recipes.
+A statistical method run on one or more metrics, such as forecast, correlation, drivers or which periods look alike. Its result can be saved as a widget. Ziffr ships its own Analyses; more can be written as Analysis Recipes. Four questions are free in every plan (**Where is it heading?**, **Will we reach the Target?**, **What is usual for it?** and **Does A move with B?**); the other twelve are **Included in Business** (the words on a locked line) and also come with Team and the Trial, and the Plan page says so in a row "Analyses". Takeaways and Heads-ups are always free.
 _Avoid_: Stats, model, insight
 
 **Method**:
@@ -491,7 +491,7 @@ The Analysis "Which months look alike?" (in the Period's own word: weeks, quarte
 _Avoid_: Clustering, segmentation, cluster analysis (for kind: cluster, group, segment, class, cohort, bucket)
 
 **Analysis Recipe**:
-An Analysis written as steps of Ziffr's verified functions over the Metrics in its Slots. It holds no code, so every number it gives is verified. In format `ziffr.analysis/2` a step may also give a table (rows with a label and a number) or what a fit holds, and an output may be a Takeaway, written by the Method's own words: a recipe's author writes no sentence about statistics. Format `/1` is read for ever.
+An Analysis written as steps of Ziffr's verified functions over the Metrics in its Slots. It holds no code, so every number it gives is verified. In format `ziffr.analysis/2` a step may also give a table (rows with a label and a number) or what a fit holds, and an output may be a Takeaway, written by the Method's own words: a recipe's author writes no sentence about statistics. Format `/1` is read for ever. Writing, adding, running and importing Recipes is a paid feature (Founder, Team, Business and the Trial); a Recipe already in a Workspace stays readable when the plan ends but does not run.
 _Avoid_: Script, model, custom analysis, formula
 
 **Formula Tree**:

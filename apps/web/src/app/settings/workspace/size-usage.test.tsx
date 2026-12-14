@@ -10,6 +10,17 @@ import { PlanCard } from "./size-usage";
 const card = (framed: boolean, offer: UpgradeOffer | null) => renderToStaticMarkup(<PlanCard usage={null} trial={null} offer={offer} cloud framed={framed} />);
 
 describe("PlanCard", () => {
+  it("names the Analyses a plan includes, and that Takeaways and Heads-ups are always free", () => {
+    const plan = (name: string): BoughtPlan => ({ name, scheduled: null, paymentProblem: null, pool: null, workspaces: null, people: null, guests: null });
+    const html = (p: BoughtPlan | null, offer: UpgradeOffer | null = null) => renderToStaticMarkup(<PlanCard usage={null} plan={p} trial={null} offer={offer} />);
+    expect(html(plan("Founder"))).toContain("4 questions: heading, Target, usual, moves with");
+    expect(html(null, { kind: "free" } as UpgradeOffer)).toContain("4 questions: heading, Target, usual, moves with");
+    expect(html(plan("Team"))).toContain("All 16 questions");
+    expect(html(plan("Business"))).toContain("All 16 questions");
+    expect(html(null, { kind: "trial", daysLeft: 5 } as UpgradeOffer)).toContain("All 16 questions");
+    expect(html(plan("Team"))).toContain("Takeaways and Heads-ups are always free.");
+  });
+
   it("opens the plans on the page when it can, else hands over", () => {
     expect(card(true, null)).toContain('href="/settings/plan?view=plans"');
     expect(card(true, null)).toContain("Change plan");
