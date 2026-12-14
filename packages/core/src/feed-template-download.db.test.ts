@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { actorForSecret } from "./access-keys";
 import { Forbidden, type FeedActor } from "./actor";
 import { db } from "./db";
-import { automationTemplateFor, feedTemplates } from "./feed-template-download";
+import { automationTemplateFor, feedTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds } from "./feeds";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
@@ -117,5 +117,35 @@ describe("the n8n template for some Metrics and a Feed", () => {
       expect(JSON.parse(r.workflow).nodes.length).toBeGreaterThan(3);
       expect(r.startSheet !== null).toBe(t.rows);
     }
+  });
+});
+
+describe("the Zapier copy blocks for some Metrics and a Feed", () => {
+  it("holds this Ziffr's address and the slugs, a new key once and never in the audit event", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" }); const b = await w.metric(sara, { name: "Attrition" });
+    const r = await zapierBlocksFor(w.actor(sara), SITE, { metrics: [a.id, b.id], feed: { name: "" }, makeKey: true });
+    expect(r.feed.name).toBe("Zapier");
+    expect(r.url).toBe(`${SITE}/api/v1/feed/observations`);
+    const [auth, , once] = r.headers;
+    expect(auth.value).toMatch(/^Bearer zk_/);
+    expect(once.value).toBe(`zapier-${r.metrics[0].slug}-[record ID]`);
+    // Valid JSON only once the placeholders are replaced, and then it names each Metric.
+    expect(() => JSON.parse(r.data)).toThrow();
+    const sent = JSON.parse(r.data.replace(/\[number for [a-z0-9-]+\]/g, "1")) as { items: { metric: string }[] };
+    expect(sent.items.map((i) => i.metric)).toEqual(r.metrics.map((m) => m.slug));
+    const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "feed.zapier_blocks_made")).data);
+    expect(events.map((e) => e.details)).toEqual([{ metrics: 2, key: true }]);
+    expect(JSON.stringify(events)).not.toContain(auth.value.slice("Bearer ".length));
+  });
+
+  it("shows a placeholder without a key and is refused to a Member", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const input = { metrics: [a.id], feed: { name: "Zaps" }, makeKey: false };
+    await expect(zapierBlocksFor(w.actor(ben, "member"), SITE, input)).rejects.toThrow(Forbidden);
+    const r = await zapierBlocksFor(w.actor(sara), SITE, input);
+    expect(r.headers[0].value).toBe("Bearer zk_your_feed_key");
+    expect(r.key).toBeNull();
   });
 });

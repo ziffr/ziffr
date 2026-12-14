@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ScreenHeading } from "@/app/first-steps/parts";
 import { PHONE_ACTIONS, PHONE_TEXT_LINK } from "@/app/setup/phone";
 import { FillFromN8n } from "@/components/fill-from-n8n";
+import { FillFromZapier } from "@/components/fill-from-zapier";
 import { FullLoadLink } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDate } from "@ziffr/core/format";
@@ -136,6 +137,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
             <h2 className="text-sm font-medium text-muted-foreground">Connect your system</h2>
             <p>{namesWords(fromSystem.map((m) => m.name))}: typed by hand until your system sends them. Once it is connected, remove the people from those Metrics.</p>
             <FillFromN8n metrics={fromSystem} feeds={feeds} templates={result.templates} />
+            <FillFromZapier metrics={fromSystem} feeds={feeds} />
             {result.templates.length === 0 && <p className="text-muted-foreground">This Starter Kit has no ready template for it.</p>}
           </section>
         )}

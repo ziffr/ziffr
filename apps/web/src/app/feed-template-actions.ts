@@ -1,27 +1,48 @@
 "use server";
-// Getting an n8n template for a Feed (spec 0043, ticket 5; GLOSSARY: Automation Template, Feed): a thin call into the
+// Getting an n8n template or Zapier copy blocks for a Feed (spec 0043, ticket 5; GLOSSARY: Automation Template, Feed): a thin call into the
 // core (@ziffr/core/feed-template-download), which checks who may and that everything named is this Workspace's. The
 // address in the file is this Installation's own (ZIFFR_SITE_URL), never one from the browser.
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { SITE_URL } from "@/lib/sign-in";
-import { automationTemplateFor } from "@ziffr/core/feed-template-download";
+import { automationTemplateFor, zapierBlocksFor } from "@ziffr/core/feed-template-download";
+
+type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean };
+
+/** Shapes what the browser sent for the core, after making sure this Installation knows its own address. */
+function choice(input: Choice) {
+  // Without ZIFFR_SITE_URL the address would be this computer's: a file for another machine would send its key there.
+  if (!process.env.ZIFFR_SITE_URL && process.env.NODE_ENV === "production") throw new Error("Set ZIFFR_SITE_URL (this Ziffr's public address) first.");
+  return {
+    metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
+    feed: input?.feedId ? { id: String(input.feedId) } : { name: String(input?.newFeedName ?? "") },
+    makeKey: input?.makeKey === true,
+  };
+}
+
+/** The pages that show a Feed's Submitters and keys. */
+function revalidate() {
+  revalidatePath("/metrics/[slug]", "page");
+  revalidatePath("/connectors/coming-in/feeds");
+}
 
 /** Makes the template's file for these Metrics and Feed; a new Feed key is returned this once. */
-export async function downloadFeedTemplate(input: { template: string; metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean }) {
+export async function downloadFeedTemplate(input: Choice & { template: string }) {
   return attempt(async () => {
-    // Without ZIFFR_SITE_URL the address would be this computer's: a file for another machine would send its key there.
-    if (!process.env.ZIFFR_SITE_URL && process.env.NODE_ENV === "production") throw new Error("Set ZIFFR_SITE_URL (this Ziffr's public address) before downloading a template.");
-    const feed = input?.feedId ? { id: String(input.feedId) } : { name: String(input?.newFeedName ?? "") };
-    const r = await automationTemplateFor(await currentActor(), SITE_URL, {
-      template: String(input?.template ?? ""),
-      metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
-      feed,
-      makeKey: input?.makeKey === true,
-    });
-    revalidatePath("/metrics/[slug]", "page");
-    revalidatePath("/connectors/coming-in/feeds");
+    const chosen = choice(input);
+    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), ...chosen });
+    revalidate();
+    return r;
+  });
+}
+
+/** Makes the Zapier copy blocks for these Metrics and Feed; a new Feed key is in them this once. */
+export async function makeZapierBlocks(input: Choice) {
+  return attempt(async () => {
+    const chosen = choice(input);
+    const r = await zapierBlocksFor(await currentActor(), SITE_URL, chosen);
+    revalidate();
     return r;
   });
 }

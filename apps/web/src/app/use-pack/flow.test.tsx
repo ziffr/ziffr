@@ -21,6 +21,7 @@ vi.mock("next/navigation", async () => {
 });
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="dashboard-drawing" />, Preview: () => <div /> }));
 vi.mock("@/components/slide-preview", () => ({ SlidesPreview: () => <div data-testid="slides-drawing" /> }));
+vi.mock("@/components/fill-from-zapier", () => ({ FillFromZapier: () => null }));
 vi.mock("@/components/fill-from-n8n", () => ({ FillFromN8n: ({ metrics, templates }: { metrics: unknown[]; templates: unknown[] }) => <div data-testid="n8n">{metrics.length}/{templates.length}</div> }));
 import { PackFlow, type PackFlowActions, type PackFlowData } from "./flow";
 

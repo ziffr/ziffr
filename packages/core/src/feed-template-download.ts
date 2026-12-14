@@ -1,7 +1,7 @@
 // Getting an Automation Template for a Feed from Ziffr (spec 0043, ticket 5; GLOSSARY: Automation Template, Feed, Feed
 // Key, Metric): an Owner or Admin picks a template, a Feed (or names a new one) and the Metrics it should fill, and
 // gets the n8n workflow with this Ziffr's address already in it, a starter sheet naming the Metrics' slugs, and, if
-// asked, a new Feed Key shown this once. Ziffr never runs the workflow or holds the other system's credentials.
+// asked, a new Feed Key shown this once. Zapier has no file to import, so it gets filled-in copy blocks instead. Ziffr never runs the workflow or holds the other system's credentials.
 // Security: only Owners and Admins, never through a key, never in the demo; the template is one of the list this
 // repository ships (an id from the browser is matched against it, never used as a file name); every Metric must be one
 // the person may change the Submitters of (addFeedToMetric checks, and refuses a Derived Metric); the Feed must be a
@@ -85,14 +85,13 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 /** A Feed Key travels in a header: over plain http only to this computer, never to a name on a network. */
 const plainHttpIsLocal = (address: string) => !address.startsWith("http://") || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(address);
 
-/** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
- * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
-export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput): Promise<TemplateDownload> {
-  assertManagesFeeds(actor);
-  const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
-  if (!template) throw new Error("Pick one of the templates offered.");
-  const workflow = WORKFLOWS[template.file];
-  if (!workflow || !ADDRESS.test(siteUrl) || !plainHttpIsLocal(siteUrl)) throw new Error("This Ziffr cannot make the file; its address is not set, or is not https (set ZIFFR_SITE_URL).");
+/** What both ways of filling Metrics ask for: the Metrics, one Feed and whether to make a key. */
+type FeedChoice = Omit<TemplateDownloadInput, "template">;
+
+/** Checks the address and the Metrics, then does what both ways need: the Feed (made if named), its place among the
+ * Metrics' Submitters and, if asked, a new key. `label` names a new Feed left unnamed, `keyName` the new key. */
+async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string) {
+  if (!ADDRESS.test(siteUrl) || !plainHttpIsLocal(siteUrl)) throw new Error("This Ziffr cannot make this; its address is not set, or is not https (set ZIFFR_SITE_URL).");
   const asked = Array.isArray(input.metrics) ? input.metrics.map(Number) : [];
   if (!asked.length || asked.length > DOWNLOAD_METRICS_MAX || asked.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(asked).size !== asked.length) {
     throw new Error(`Pick 1 to ${DOWNLOAD_METRICS_MAX} Metrics.`);
@@ -115,7 +114,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     feed = { id: f.person_id, name: f.name };
   } else {
     const name = String(feedInput.name).trim().slice(0, 120);
-    const made = await createFeed(actor, name || template.label);
+    const made = await createFeed(actor, name || label);
     feed = { id: made.id, name: (await liveFeed(actor.workspaceId, made.id)).name };
   }
   for (const m of metrics) await addFeedToMetric(actor, m.id, feed.id);
@@ -124,8 +123,21 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (input.makeKey === true) {
     // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
     const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-    key = { secret: (await createFeedKey(actor, feed.id, { name: `n8n: ${template.label}`, expiresOn })).secret, expiresOn };
+    key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn })).secret, expiresOn };
   }
+
+  return { metrics, feed, key };
+}
+
+/** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
+ * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
+export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput): Promise<TemplateDownload> {
+  assertManagesFeeds(actor);
+  const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
+  if (!template) throw new Error("Pick one of the templates offered.");
+  const workflow = WORKFLOWS[template.file];
+  if (!workflow) throw new Error("This Ziffr cannot make the file.");
+  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`);
 
   // The file: the template as shipped, with this Ziffr's address in its Settings node. Nothing else is changed, and
   // nothing the browser sent is written into it.
@@ -137,4 +149,34 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, metrics: metrics.length, key: key !== null } });
   return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
+}
+
+/** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */
+export type ZapierBlocks = {
+  url: string;
+  headers: { name: string; value: string }[];
+  /** Not valid JSON until each `[number for …]` is replaced, so a paste left as it is records nothing. */
+  data: string;
+  feed: { id: string; name: string };
+  key: { expiresOn: string } | null;
+  metrics: { slug: string; name: string }[];
+};
+
+/** Zapier has no file to import, so the same choices as a download give filled-in copy blocks (Owners and Admins). A new
+ * Feed Key, if asked for, is in the Authorization block and nowhere else: it is shown this once. */
+export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: FeedChoice): Promise<ZapierBlocks> {
+  assertManagesFeeds(actor);
+  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier");
+  const entries = metrics.map((m) => `  { "metric": "${m.slug}", "value": [number for ${m.slug}] }`);
+  await audit(actor, { kind: "feed.zapier_blocks_made", object: { type: "feed", id: feed.id, name: feed.name }, details: { metrics: metrics.length, key: key !== null } });
+  return {
+    url: `${siteUrl}/api/v1/feed/observations`,
+    headers: [
+      { name: "Authorization", value: `Bearer ${key?.secret ?? "zk_your_feed_key"}` },
+      { name: "Content-Type", value: "application/json" },
+      { name: "Idempotency-Key", value: `zapier-${metrics[0].slug}-[record ID]` },
+    ],
+    data: `{ "items": [\n${entries.join(",\n")}\n] }`,
+    feed, key: key && { expiresOn: key.expiresOn }, metrics: metrics.map(({ slug, name }) => ({ slug, name })),
+  };
 }
