@@ -79,7 +79,7 @@ Prices; a Business Catalogue Entry (spec 0087); selling single questions; changi
 
 **Decided** on 2026-12-14, each as recommended except 2:
 
-1. **A Recipe that uses a paid Method is paid; a Recipe of only free Methods stays free.** Reason: otherwise a Recipe is a free way around the twelve.
+1. **A Recipe that uses a paid Method is paid; a Recipe of only free Methods stays free.** Reason: otherwise a Recipe is a free way around the twelve. **Added 2026-12-14:** the building blocks a Recipe may use today (moving average, growth, share, trend, mean, z-score, seasonal index, correlation) reach none of the twelve paid Methods, so every Recipe stays free for now. The owner agreed. The rule above applies only if a paid Method is ever made a Recipe block.
 2. **The Trial includes all twelve; the Founder Plan does not; only Team and Business include them.** Reason: a Trial shows the real product; the Founder Plan is not the paid reading tier.
 3. **One key, `analyses_paid`.** Reason: one product line, small Catalogue.
 4. **A View Link may keep showing a paid result saved while the plan was on, dated after a lapse.** Reason: the same as for members.
