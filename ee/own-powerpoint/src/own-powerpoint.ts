@@ -3,7 +3,8 @@
 // an Access Key or the demo; uploading and replacing (new-version.ts) also need the Feature Access key `own_powerpoint`, deleting never does.
 // Nobody else lists, replaces or deletes a file, an Owner included: every query names the Workspace AND the person, and a
 // file of somebody else answers like one that does not exist. The upload is untrusted: size first, then openPptx in a
-// worker with a time and a memory limit, before anything is stored. An upload keeps its slot until the row is written, since
+// worker with a time and a memory limit, before anything is stored. An upload takes its slot before its bytes are read and keeps it until the
+// row is written, since
 // sealing and encoding copy the file several times over. Slots and the hourly numbers are per server process (slots.ts).
 // A paid feature (Ziffr Business License, see ../../LICENSE): who may use it is Feature Access, in the open core.
 import { randomUUID } from "node:crypto";
@@ -30,6 +31,10 @@ export type OwnPowerpoint = { id: string; name: string; bytes: number; createdAt
 
 /** An upload as it came from a browser. */
 export type OwnPowerpointUpload = { name: unknown; bytes: unknown };
+
+/** An upload, or the reading of one: called only once the person may upload and holds a slot, so nobody's bytes are read
+ * into memory before that, and no more bodies are read at once than there are slots. */
+export type Incoming = OwnPowerpointUpload | (() => Promise<OwnPowerpointUpload>);
 
 /** Whether this person may keep Own PowerPoints here, plan aside. Whether their plan has it is Feature Access. */
 export const mayHaveOwnPowerpoints = (actor: Actor): boolean => !(actor as { key?: unknown }).key && can(actor, "create");
@@ -85,16 +90,16 @@ export async function listOwnPowerpoints(actor: Actor): Promise<OwnPowerpoint[]>
 }
 
 /** Keeps a new file of the person's own and answers its id. */
-export async function uploadOwnPowerpoint(actor: Actor, upload: OwnPowerpointUpload): Promise<string> {
+export async function uploadOwnPowerpoint(actor: Actor, upload: Incoming): Promise<string> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
-  const file = checked(upload);
   const full = `You have ${OWN_POWERPOINT_LIMITS.files} PowerPoint files already. Delete one first.`;
   // Asked before the file is read; the database holds the number for uploads that arrive together.
   const { count, error: unread } = await db().from("own_powerpoints").select("id", { count: "exact", head: true }).eq("person_id", actor.personId);
   if (unread) throw new Error("Your PowerPoint files could not be read.");
   if ((count ?? 0) >= OWN_POWERPOINT_LIMITS.files) throw new Refused(full);
   return inSlot(actor.personId, "upload", OWN_POWERPOINT_LIMITS, async () => {
+    const file = checked(typeof upload === "function" ? await upload() : upload);
     await check(file.bytes);
     const id = randomUUID();
     const { error } = await db().from("own_powerpoints").insert({ id, workspace_id: actor.workspaceId, person_id: actor.personId, ...(await row(actor, id, file)) });

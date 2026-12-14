@@ -15,7 +15,7 @@ import { listPptxInWorker } from "@ziffr/core/pptx/in-worker";
 import { scanText } from "@ziffr/core/pptx/scan";
 import { sealRow } from "@ziffr/core/sealed-columns";
 import { type FillSpot, readOwnFile, refKey, refusing } from "./fill-spots";
-import { assertMay, checked, fileId, NOT_FOUND, OWN_POWERPOINT_LIMITS, type OwnPowerpointUpload, row } from "./own-powerpoint";
+import { assertMay, checked, fileId, type Incoming, NOT_FOUND, OWN_POWERPOINT_LIMITS, row } from "./own-powerpoint";
 import { inSlot } from "./slots";
 
 /** What became of the choices. The names are from the person's own file; the lists are cut, the counts are not. */
@@ -140,16 +140,16 @@ export function carryOver(before: ListedSlide[], spots: FillSpot[], after: Liste
 
 /** Puts a new version in place of one of the person's files; no history is kept. Choices stay where the place certainly
  * is the same, and the answer says what was dropped and what is new. */
-export async function replaceOwnPowerpoint(actor: Actor, id: unknown, upload: OwnPowerpointUpload): Promise<NewVersionReport> {
+export async function replaceOwnPowerpoint(actor: Actor, id: unknown, upload: Incoming): Promise<NewVersionReport> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
   const own = fileId(id);
-  const file = checked(upload);
   const { data: there, error: unread } = await db().from("own_powerpoints").select("id")
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", own).maybeSingle();
   if (unread) throw new Error("Your PowerPoint files could not be read.");
   if (!there) throw new Refused(NOT_FOUND);
   return inSlot(actor.personId, "upload", OWN_POWERPOINT_LIMITS, async () => {
+    const file = checked(typeof upload === "function" ? await upload() : upload);
     // Listing opens the file within every limit: what cannot be listed is not stored.
     const after = await refusing(() => listPptxInWorker(file.bytes));
     const old = await readOwnFile(actor, own);

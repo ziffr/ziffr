@@ -2,7 +2,7 @@
 // uploader's alone, a hostile or oversized one is never stored, it is sealed, the limit holds, and it goes with the
 // uploader's membership.
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Actor, Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { DemoReadOnly } from "@ziffr/core/demo";
@@ -130,6 +130,34 @@ describe("an Own PowerPoint", () => {
     const uploads = new Map([["old", [1]], ["both", [1, 4_000_000]]]);
     forgetOldUploads(uploads, 5_000_000);
     expect([...uploads]).toEqual([["both", [4_000_000]]]);
+  });
+
+  it("has its bytes read only after who may, with one slot a person and a few at once", async () => {
+    const w = await ws();
+    const person = await w.person("member");
+    const me = w.actor(person, "member");
+    let read = 0;
+    let arrive!: () => void;
+    const slow = new Promise<void>((done) => { arrive = done; });
+    const body = async () => { read++; await slow; return upload(); };
+    const guest = w.actor(await w.person("guest"), "guest");
+    await expect(uploadOwnPowerpoint(guest, body)).rejects.toThrow(Forbidden);
+    await expect(replaceOwnPowerpoint(me, randomUUID(), body)).rejects.toThrow("not there");
+    expect(read).toBe(0);
+    const held = uploadOwnPowerpoint(me, body);
+    await vi.waitFor(() => expect(read).toBe(1));
+    await expect(uploadOwnPowerpoint(me, body)).rejects.toThrow("still being read");
+    const second = uploadOwnPowerpoint(w.actor(await w.person("member"), "member"), body);
+    await vi.waitFor(() => expect(read).toBe(2));
+    await expect(uploadOwnPowerpoint(w.actor(await w.person("member"), "member"), body)).rejects.toThrow("other files");
+    expect(read).toBe(2);
+    arrive();
+    await Promise.all([held, second]);
+    // A body that fails to arrive gives its slot back.
+    await expect(uploadOwnPowerpoint(me, async () => { throw new Error("gone"); })).rejects.toThrow("gone");
+    for (let i = 2; i < OWN_POWERPOINT_LIMITS.uploadsPerHour; i++) await uploadOwnPowerpoint(me, async () => { throw new Error("gone"); }).catch(() => {});
+    await expect(uploadOwnPowerpoint(me, body)).rejects.toThrow("a lot of uploads");
+    expect(read).toBe(2);
   });
 
   it("is sealed later by the Workspace Key job", async () => {
