@@ -4,7 +4,7 @@
 // where they may read the Thread (GLOSSARY: Thread). Words are opened (sealed columns); nothing else is sent.
 import { db } from "./db";
 import type { Actor } from "./actor";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds, withoutHeldFigures } from "./access";
 import { allRows, getMetrics, getSeriesOf, heldPeriods } from "./workspace-data";
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
@@ -132,7 +132,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // Threads this person may read, and no others: what is not theirs to read is left out whole, with its Corrections.
   const can = threadReader(actor.personId, groups, (id) => metrics.find((x) => x.id === id)?.owner_id, ws, visible);
   const opened = (await openRows("actions", ws, (actionRows ?? []) as Record<string, unknown>[])) as unknown as Action[];
-  const readable = opened.filter((a) => can(a as Action & { workspace_id: string }));
+  const readable = await withoutHeldFigures(ws, actor.personId, actor.role, opened.filter((a) => can(a as Action & { workspace_id: string })));
   const ids = readable.map((a) => a.id);
   const messages = (ids.length ? await openRows("thread_messages", ws, (await db().from("thread_messages").select("id, action_id, author_id, body, correction_value, correction_value_sealed, correction_status, created_at").eq("workspace_id", ws).in("action_id", ids).order("created_at").order("id")).data) : []) as unknown as Message[];
   const events = ((await openRows("audit_events", ws, (auditRows ?? []) as Record<string, unknown>[])) as unknown as Event[]).filter((e) => e.details?.period === period).reverse();
@@ -203,7 +203,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   });
 
   // Values their sender took back (GLOSSARY: Undo), struck through, with who and when.
-  for (const u of sent.undone) push({ kind: "undone", at: u.at, person: who(u.sender), value: u.value, channel: u.source ? channelOf({ source: u.source }) : null, superseded: true });
+  for (const u of hideValues ? [] : sent.undone) push({ kind: "undone", at: u.at, person: who(u.sender), value: u.value, channel: u.source ? channelOf({ source: u.source }) : null, superseded: true });
 
   // Corrections proposed in a Thread this person reads, and how each was decided: by the owner (Audit Log event), or by
   // the submitter for their own value in a Self-check.
@@ -218,23 +218,27 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   for (const m of messages) {
     if (m.correction_value === null || m.correction_value === undefined) continue;
     const value = Number(m.correction_value);
+    // The proposal and its decision stay in the story; the figure does not where values are hidden.
+    const shown = hideValues ? null : value;
     const self = m.correction_status === "accepted" && events.some((x) => x.kind === "self_check.corrected" && !used.has(x.id) && x.actor_id === m.author_id && (x.details?.action_id === undefined || x.details.action_id === m.action_id));
     if (self) {
       const e = decided(["self_check.corrected"], m.author_id, m.action_id);
-      push({ kind: "correction_accepted", at: e?.at ?? m.created_at, person: who(m.author_id), value });
+      push({ kind: "correction_accepted", at: e?.at ?? m.created_at, person: who(m.author_id), value: shown });
       continue;
     }
-    push({ kind: "correction_proposed", at: m.created_at, person: who(m.author_id), value, superseded: m.correction_status === "declined" });
+    push({ kind: "correction_proposed", at: m.created_at, person: who(m.author_id), value: shown, superseded: m.correction_status === "declined" });
     if (m.correction_status === "accepted" || m.correction_status === "declined") {
       const e = decided([m.correction_status === "accepted" ? "correction.accepted" : "correction.declined"], m.author_id, m.action_id);
       // Without a kept event (the demo, or one past the Audit Log's retention) the owner decided, at an unknown time.
-      push({ kind: m.correction_status === "accepted" ? "correction_accepted" : "correction_declined", at: e?.at ?? null, person: e ? actorOf(e) : who(metric.owner_id), value: m.correction_status === "accepted" ? value : null });
+      push({ kind: m.correction_status === "accepted" ? "correction_accepted" : "correction_declined", at: e?.at ?? null, person: e ? actorOf(e) : who(metric.owner_id), value: m.correction_status === "accepted" ? shown : null });
     }
   }
 
   // Approvals, Self-checks and Locks, from the Audit Log: who and when, never a value.
   const state = (stateRow?.state as PeriodStateName | undefined) ?? null;
-  const unlockedWhy = unlockReason(state === "published" ? (stateRow?.note as string | null) : null);
+  // The Workflow's note can say how far the value moved, so it goes with the values.
+  const note = hideValues ? null : ((stateRow?.note as string | null) ?? null);
+  const unlockedWhy = unlockReason(state === "published" ? note : null);
   let lockedSeen = false;
   let lastUnlock = -1;
   for (const e of events) {
@@ -272,5 +276,5 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // A Derived Metric has no values of its own: its value for the period is computed from its inputs.
   if (metric.formula) value = (await getSeriesOf(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period)?.value ?? null;
   const { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position } = metric;
-  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note: (stateRow?.note as string | null) ?? null, steps, threads, fillIn };
+  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note, steps, threads, fillIn };
 }
