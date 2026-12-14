@@ -1,11 +1,19 @@
 // The Takeaway of the correlation matrix (ticket #988): every pair is the Correlation's own result, the sentence is the strongest pair's,
 // every pair is under Show the numbers, and nothing is said that Correlation would not say.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { correlate } from "../correlation";
 import { resolverFrom } from "../compare";
 import { metric, months } from "../test/fixtures";
-import { correlationTakeaway } from "./takeaway";
+import { correlationTakeaway, sayIn } from "./takeaway";
+import type * as WorkBound from "../work-bound";
 import { matrixTakeaway, MOST_IN_MATRIX } from "./matrix-takeaway";
+
+// Lets one test have the work allowance spent, which no series small enough for a unit test does.
+const work = vi.hoisted(() => ({ spent: false }));
+vi.mock("../work-bound", async (original) => {
+  const real = await original<typeof WorkBound>();
+  return { ...real, withWork: <T,>(f: () => T, budget?: number) => (work.spent ? null : real.withWork(f, budget)) };
+});
 
 const ctx = { style: "1,234.5" as const };
 const wob = (k: number, n = 24) => Array.from({ length: n }, (_, i) => 100 + Math.round(Math.sin(i * k) * 20 + (i % 5) * 3));
@@ -44,6 +52,59 @@ describe("matrixTakeaway", () => {
     expect(none.kind).toBe("refusal");
     expect(none.refusal).toBeTruthy();
     expect(none.sentence).toBeNull();
+  });
+
+  it("says the strongest pair's sentence wherever that pair stands", () => {
+    const t = matrixTakeaway([A, C, B], resolve, opts, ctx);
+    expect(t.sentence).toBe(correlationTakeaway(A, B, correlate(A, B, resolve, opts), ctx).sentence);
+  });
+
+  it("keeps the first of two pairs that moved together equally closely", () => {
+    const same = resolverFrom([A, B, C], { a: series.a, b: series.a, c: series.a });
+    const t = matrixTakeaway([A, B, C], same, opts, ctx);
+    expect(t.sentence).toBe(correlationTakeaway(A, B, correlate(A, B, same, opts), ctx).sentence);
+  });
+
+  it("gives the cautions of the weaker pairs too, each naming its Metrics", () => {
+    const gappy = resolverFrom([A, B, C], { ...series, c: series.c.filter((_, i) => i !== 10) });
+    const own = (a: typeof A, b: typeof A) => correlationTakeaway(a, b, correlate(a, b, gappy, opts), ctx).cautions;
+    expect(own(A, B)).toEqual([]);
+    expect(own(A, C)).toHaveLength(1);
+    expect(own(B, C)).toHaveLength(1);
+    expect(matrixTakeaway([A, B, C], gappy, opts, ctx).cautions).toEqual([...own(A, C), ...own(B, C)]);
+  });
+
+  it("gives a pair that was worked out but may not be said no r and no strength word", () => {
+    // Price only ever steps up or down by one: the two Correlations with it have an r, and the suitability checks refuse them.
+    const steps = resolverFrom([A, B, C], { ...series, c: months("2024-01", Array.from({ length: 24 }, (_, i) => 100 + (i % 2))) });
+    expect(correlate(A, C, steps, opts).ok).toBe(true);
+    const refusal = correlationTakeaway(A, C, correlate(A, C, steps, opts), ctx).refusal;
+    expect(refusal).toBeTruthy();
+    const t = matrixTakeaway([A, B, C], steps, opts, { ...ctx, charts: true });
+    expect(t.numbers[1].text).toBe(refusal);
+    const grid = t.chart![0];
+    expect(grid).toMatchObject({ kind: "grid", labels: ["Visits", "Revenue", "Price"] });
+    expect(grid.kind === "grid" && grid.cells.slice(1)).toEqual([{ row: 0, col: 2, r: null, word: null }, { row: 1, col: 2, r: null, word: null }]);
+  });
+
+  it("gives at most three different reasons when no pair can be compared", () => {
+    const five = [1, 2, 3, 4, 5].map((id) => metric({ id, slug: `m${id}`, name: `M${id}` }));
+    // A Metric with n months shares n of them with every longer one: four different reasons among the ten pairs.
+    const short = resolverFrom(five, Object.fromEntries(five.map((m) => [m.slug, months("2024-01", wob(1, m.id))])));
+    const t = matrixTakeaway(five, short, opts, ctx);
+    expect(t.refusal).toBe([1, 2, 3].map((n) => `Not enough months in common (${n} of 6).`).join(" "));
+  });
+
+  it("names its Method when the work allowance is spent", () => {
+    work.spent = true;
+    try {
+      const t = matrixTakeaway([A, B], resolve, opts, ctx);
+      expect(t.kind).toBe("refusal");
+      expect(t.method).toBe(sayIn("numbers-method-pearson", {}, ctx));
+      expect(t.refusal).toBe(sayIn("refuse-exact-work", {}, ctx));
+    } finally {
+      work.spent = false;
+    }
   });
 
   it("takes at most twelve Metrics, which is sixty-six pairs", () => {

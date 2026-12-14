@@ -66,6 +66,7 @@
   "src/methods/look-alike.ts",
   "src/methods/what-if.ts",
   "src/takeaways/what-if-takeaway.ts",
+  "src/takeaways/matrix-takeaway.ts",
   "src/work-bound.ts",
   "src/polar-marks.ts",
   "src/mark-figures.ts",
