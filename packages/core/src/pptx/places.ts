@@ -14,6 +14,8 @@ export type NumberFormat = {
   after?: string;
   /** The value is divided by this first. */
   scale?: number;
+  /** False writes the digits without thousands marks, as "3357". */
+  group?: boolean;
   /** Write "+" for more, as for a change. */
   change?: boolean;
   minus?: string;
@@ -93,6 +95,6 @@ export function writeValue(value: TextValue): string {
   const scaled = number === null ? NaN : number / (format.scale || 1);
   if (!Number.isFinite(scaled)) return "n/a";
   const unit = (format.before ?? "").slice(0, 20);
-  const written = writeNumber(scaled, format.decimals, format.style, { unit, side: "before", change: format.change, minus: format.minus });
+  const written = writeNumber(scaled, format.decimals, format.style, { unit, side: "before", change: format.change, minus: format.minus, group: format.group });
   return written + (format.after ?? "").slice(0, 20);
 }

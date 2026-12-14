@@ -1,0 +1,207 @@
+// What a person's own PowerPoint holds (spec 0118, ticket 3): for every slide the places that can be filled, each with
+// the reference `fillPptx` accepts and the shape of its number, and what is left as it was, with the reason in plain
+// words. Pure: bytes in, a list out, no storage and no I/O. The file is opened only by `openPptx` (its limits and
+// refusals), and everything returned is untrusted text from the file: it is for its uploader's own eyes and is shown as
+// text, never as markup. Like filling, this can be slow on a hostile file: the caller runs it in a worker with limits.
+
+import { readChart, type ChartData } from "./chart";
+import { isThinkCell, MAX_CHARTS } from "./fill";
+import { openPptx } from "./open";
+import { readPart, type Parts } from "./package";
+import type { CellPlace, LeftReason, NumberFormat, TextPlace } from "./places";
+import { decimalMark, scanText, type Found, type PeriodShape } from "./scan";
+import { relations, slideNames, walkShapes, type Relation } from "./slides";
+import { notText, piecesOf } from "./text";
+import { all, child, children, parseXml, path, PptxRefused, type Element } from "./xml";
+
+/** A place without its value: add `value` (or a chart's `series`) and it is a `Place` for `fillPptx`. It holds as long
+ * as the slides are not reordered and the old text is unchanged. */
+export type PlaceRef = Omit<TextPlace, "value"> | Omit<CellPlace, "value"> | { kind: "chart"; slide: number; shape: string };
+
+/** One fillable place. `name` is the shape's name in the file; `context` the text around it. */
+export type ListedPlace = { name: string } & (
+  | { ref: Exclude<PlaceRef, { kind: "chart" }>; holds: "number"; value: number; format: NumberFormat; context: string }
+  | { ref: Exclude<PlaceRef, { kind: "chart" }>; holds: "period"; period: PeriodShape; context: string }
+  | ({ ref: Extract<PlaceRef, { kind: "chart" }>; holds: "chart" } & ChartData)
+);
+
+/** Why something is listed as left. */
+export type ListedReason = LeftReason | "speaker-notes" | "layout-text" | "not-a-figure" | "shared-id";
+
+/** One thing left as it was; `old` is the text concerned, when it is one stretch of text. */
+export type ListedLeft = { reason: ListedReason; words: string; name?: string; old?: string };
+
+/** One slide, counted from 1 in the order shown. */
+export type ListedSlide = { slide: number; places: ListedPlace[]; left: ListedLeft[] };
+
+const WORDS: Record<ListedReason, string> = {
+  "no-such-place": "Ziffr cannot tell this part of the slide apart, so it stays as it is.",
+  "text-changed": "This text is not what it was.",
+  "already-filled": "This chart is shown twice; it is filled once.",
+  "automatic-field": "PowerPoint writes this itself, such as a date or a slide number.",
+  "line-break": "This number runs over a line break.",
+  "fallback-copy": "The file holds this twice, for newer and older PowerPoint, so it stays as it is.",
+  picture: "A picture cannot be filled.",
+  smartart: "SmartArt cannot be filled.",
+  "embedded-object": "An embedded object, such as a spreadsheet or drawing, cannot be filled.",
+  "think-cell": "A think-cell object cannot be filled.",
+  "newer-chart": "Newer chart kinds, such as waterfall or funnel, cannot be filled.",
+  "chart-kind": "This kind of chart, such as scatter or bubble, cannot be filled.",
+  "linked-workbook": "This chart takes its data from a file outside the PowerPoint.",
+  "no-workbook": "This chart holds no spreadsheet of its own.",
+  "formula-workbook": "This chart's spreadsheet calculates its values with formulas.",
+  "grouped-categories": "This chart's labels are grouped on several levels.",
+  "chart-shape": "This chart is built in a way Ziffr cannot fill.",
+  "unreadable-chart": "Ziffr cannot read this chart's data.",
+  "speaker-notes": "Figures in the speaker notes stay as typed.",
+  "layout-text": "Figures on the slide layout or master stay as typed.",
+  "not-a-figure": "A date or time written in a way Ziffr does not write.",
+  "shared-id": "Two things on this slide carry the same number in the file, so neither is filled.",
+};
+
+/** Everything listed for one file, both kinds together. */
+const MAX_LISTED = 20000;
+const CONTEXT = 60;
+
+const textOf = (paragraph: Element) => piecesOf(paragraph).map((p) => p.text).join("");
+
+/** The paragraphs of a shape and, for a table, the cell each stands in. Cells merged into another are not shown. */
+function paragraphs(shape: Element): { paragraph: Element; index: number; row?: number; column?: number }[] {
+  if (shape.name === "p:sp") return children(child(shape, "p:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index }));
+  const table = path(shape, "a:graphic", "a:graphicData", "a:tbl");
+  return children(table, "a:tr").flatMap((tr, row) =>
+    children(tr, "a:tc").flatMap((cell, column) =>
+      /^(1|true)$/.test(cell.attrs.hMerge ?? cell.attrs.vMerge ?? "") ? [] : children(child(cell, "a:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index, row, column })),
+    ),
+  );
+}
+
+/** Whether these paragraphs hold a number typed by hand. */
+function typedDigits(element: Element): boolean {
+  return all(element, "a:r").some((r) => /\d/.test(child(r, "a:t")?.text ?? ""));
+}
+
+/** The slide being listed and what the file as a whole has used up. */
+type Listing = { parts: Parts; books: Map<string, Parts>; usual: "." | "," | undefined; charts: Set<string>; listed: number };
+
+function add<T>(listing: Listing, into: T[], item: T): void {
+  if (++listing.listed > MAX_LISTED) throw new PptxRefused("too-large");
+  into.push(item);
+}
+
+const leftOf = (reason: ListedReason, name?: string, old?: string): ListedLeft => ({ reason, words: WORDS[reason], ...(name ? { name } : {}), ...(old ? { old } : {}) });
+
+/** The numbers and date words of one paragraph, as places or as left. */
+function listParagraph(listing: Listing, out: ListedSlide, at: { shape: string; name: string; fallback: boolean; row?: number; column?: number; index: number }, paragraph: Element): void {
+  const pieces = piecesOf(paragraph);
+  const whole = pieces.map((p) => p.text).join("");
+  const fixed = pieces.filter((p) => p.kind !== "a:r").map((p) => ({ from: p.at, to: p.at + p.text.length, kind: p.kind }));
+  for (const found of scanText(whole, listing.usual)) {
+    const end = found.start + found.old.length;
+    const inside = fixed.find((f) => found.start < f.to && end > f.from);
+    const reason = at.fallback ? "fallback-copy" : inside ? (inside.kind === "a:fld" ? "automatic-field" : "line-break") : found.holds === "other" ? "not-a-figure" : null;
+    if (reason) add(listing, out.left, leftOf(reason, at.name, found.old));
+    else add(listing, out.places, textPlace(out.slide, at, whole, found as Exclude<Found, { holds: "other" }>));
+  }
+}
+
+function textPlace(slide: number, at: { shape: string; name: string; row?: number; column?: number; index: number }, whole: string, found: Exclude<Found, { holds: "other" }>): ListedPlace {
+  const stretch = { slide, shape: at.shape, paragraph: at.index, start: found.start, old: found.old };
+  const ref = at.row === undefined ? { kind: "text" as const, ...stretch } : { kind: "cell" as const, ...stretch, row: at.row, column: at.column! };
+  const context = whole.slice(Math.max(0, found.start - CONTEXT), found.start + found.old.length + CONTEXT);
+  const common = { ref, name: at.name, context };
+  return found.holds === "number" ? { ...common, holds: "number", value: found.value, format: found.format } : { ...common, holds: "period", period: found.period };
+}
+
+/** A shape that holds no text of its own: a chart, or something left. */
+function listObject(listing: Listing, out: ListedSlide, rels: Map<string, Relation>, shape: { element: Element; fallback: boolean; id: string }, name: string): void {
+  const reference = path(shape.element, "a:graphic", "a:graphicData", "c:chart");
+  const no = (reason: ListedReason) => add(listing, out.left, leftOf(reason, name));
+  if (/^think-cell/i.test(name)) return no("think-cell");
+  if (!reference) {
+    const reason = notText(shape.element);
+    return no(reason === "no-such-place" ? "embedded-object" : reason);
+  }
+  if (shape.fallback) return no("fallback-copy");
+  if (isThinkCell(listing.parts, { rels }, shape)) return no("think-cell");
+  const chart = rels.get(reference.attrs["r:id"])?.target;
+  if (!chart) return no("no-such-place");
+  if (listing.charts.has(chart)) return no("already-filled");
+  if (listing.charts.size >= MAX_CHARTS) throw new PptxRefused("too-large");
+  listing.charts.add(chart);
+  const data = readChart(listing.parts, listing.books, chart);
+  if ("reason" in data) return no(data.reason);
+  add(listing, out.places, { ref: { kind: "chart", slide: out.slide, shape: shape.id }, name, holds: "chart", ...data });
+}
+
+/** The part a relationship of this kind points to. */
+const related = (rels: Map<string, Relation>, kind: string) => [...rels.values()].find((r) => r.type.endsWith(`/${kind}`) && !r.external)?.target;
+
+/** Whether a layout or master draws a typed number of its own; its placeholders' sample text is not drawn. */
+function drawsDigits(parts: Parts, part: string): boolean {
+  const source = readPart(parts, part);
+  return !!source && walkShapes(parseXml(source)).some((s) => !s.element.children.some((c) => child(child(c, "p:nvPr"), "p:ph")) && typedDigits(s.element));
+}
+
+/** Notes, layout and master text that carry numbers: they stay as typed, and the person is told. */
+function listAround(listing: Listing, out: ListedSlide, rels: Map<string, Relation>, layouts: Map<string, boolean>): void {
+  const notes = related(rels, "notesSlide");
+  const source = notes ? readPart(listing.parts, notes) : null;
+  if (source && typedDigits(parseXml(source))) add(listing, out.left, leftOf("speaker-notes"));
+  const layout = related(rels, "slideLayout");
+  if (!layout) return;
+  if (!layouts.has(layout)) {
+    const master = related(relations(listing.parts, layout), "slideMaster");
+    layouts.set(layout, drawsDigits(listing.parts, layout) || (!!master && drawsDigits(listing.parts, master)));
+  }
+  if (layouts.get(layout)) add(listing, out.left, leftOf("layout-text"));
+}
+
+/** The decimal mark most numbers on the slides show beyond doubt, to settle "1.234". */
+function usualMark(parts: Parts, slides: string[]): "." | "," | undefined {
+  let commas = 0;
+  for (const part of slides) {
+    const source = part ? readPart(parts, part) : null;
+    if (!source) continue;
+    for (const paragraph of all(parseXml(source), "a:p")) {
+      for (const m of textOf(paragraph).matchAll(/(?<![\p{L}\p{N}.,:/])\d+(?:[.,]\d+)+(?![\p{N}.,:/])/gu)) {
+        const mark = decimalMark(m[0]);
+        if (mark) commas += mark === "," ? 1 : -1;
+      }
+    }
+  }
+  return commas > 0 ? "," : commas < 0 ? "." : undefined;
+}
+
+/** Every fillable place and every left one of a .pptx, slide by slide. Throws PptxRefused for a file it will not
+ * handle. */
+export function listPptx(bytes: Uint8Array): ListedSlide[] {
+  const books = new Map<string, Parts>();
+  const parts = openPptx(bytes, books);
+  const names = slideNames(parts);
+  const listing: Listing = { parts, books, usual: usualMark(parts, names), charts: new Set(), listed: 0 };
+  const layouts = new Map<string, boolean>();
+  return names.map((part, i) => {
+    const out: ListedSlide = { slide: i + 1, places: [], left: [] };
+    const source = part ? readPart(parts, part) : null;
+    if (!source) return out;
+    const rels = relations(parts, part);
+    const shapes = walkShapes(parseXml(source));
+    const uses = new Map<string, number>();
+    for (const { id } of shapes) if (id !== undefined) uses.set(id, (uses.get(id) ?? 0) + 1);
+    for (const { element, fallback, id } of shapes) {
+      const name = (child(element.children.find((c) => child(c, "p:cNvPr")), "p:cNvPr")?.attrs.name ?? "").slice(0, 200);
+      const table = path(element, "a:graphic", "a:graphicData", "a:tbl");
+      const hasText = table || (element.name === "p:sp" && child(element, "p:txBody"));
+      // Lines and empty boxes are nothing to tell about.
+      if (!hasText && (element.name === "p:sp" || element.name === "p:cxnSp")) continue;
+      if (id === undefined || uses.get(id)! > 1) {
+        if (!hasText || typedDigits(element)) add(listing, out.left, leftOf(id === undefined ? "no-such-place" : "shared-id", name));
+      } else if (hasText) {
+        for (const { paragraph, ...at } of paragraphs(element)) listParagraph(listing, out, { shape: id, name, fallback, ...at }, paragraph);
+      } else listObject(listing, out, rels, { element, fallback, id }, name);
+    }
+    listAround(listing, out, rels, layouts);
+    return out;
+  });
+}

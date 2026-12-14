@@ -19,13 +19,14 @@ export { PptxRefused } from "./xml";
 export type * from "./places";
 
 const MAX_PLACES = 5000;
-const MAX_CHARTS = 200;
+/** Charts looked at in one file. */
+export const MAX_CHARTS = 200;
 
 /** One slide while its places are filled. */
 type Slide = { part: string; source: string; shapes: Map<string, Shape | null>; rels: Map<string, Relation>; edits: RunEdit[]; taken: { paragraph: string; from: number; to: number }[] };
 
 /** Whether think-cell draws this chart from data of its own, which would overwrite the chart's. */
-function isThinkCell(parts: Parts, slide: Slide, shape: Shape): boolean {
+export function isThinkCell(parts: Parts, slide: { rels: Map<string, Relation> }, shape: Shape): boolean {
   return all(shape.element, "p:tags").some((tags) => {
     const target = slide.rels.get(tags.attrs["r:id"])?.target;
     return target !== undefined && /name="THINKCELL/.test(readPart(parts, target) ?? "");

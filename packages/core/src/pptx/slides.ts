@@ -55,9 +55,9 @@ function shapeId(shape: Element): string | undefined {
   return child(properties, "p:cNvPr")?.attrs.id;
 }
 
-/** Every shape of a slide by its id, groups opened; a null stands for an id used twice. */
-export function shapesOf(slide: Element): Map<string, Shape | null> {
-  const found = new Map<string, Shape | null>();
+/** Every shape of a slide in document order, groups opened; `id` is undefined for one that has none. */
+export function walkShapes(slide: Element): (Shape & { id: string | undefined })[] {
+  const found: (Shape & { id: string | undefined })[] = [];
   const walk = (container: Element, fallback: boolean) => {
     for (const element of container.children) {
       if (element.name === "p:grpSp") walk(element, fallback);
@@ -66,13 +66,19 @@ export function shapesOf(slide: Element): Map<string, Shape | null> {
         const choice = child(element, "mc:Choice");
         if (choice) walk(choice, fallback || Boolean(child(element, "mc:Fallback")));
       } else if (SHAPES.has(element.name)) {
-        const id = shapeId(element);
-        if (id !== undefined) found.set(id, found.has(id) ? null : { element, fallback });
+        found.push({ element, fallback, id: shapeId(element) });
       }
     }
   };
   const tree = path(slide, "p:cSld", "p:spTree");
   if (tree) walk(tree, false);
+  return found;
+}
+
+/** Every shape of a slide by its id; a null stands for an id used twice. */
+export function shapesOf(slide: Element): Map<string, Shape | null> {
+  const found = new Map<string, Shape | null>();
+  for (const { id, ...shape } of walkShapes(slide)) if (id !== undefined) found.set(id, found.has(id) ? null : shape);
   return found;
 }
 
