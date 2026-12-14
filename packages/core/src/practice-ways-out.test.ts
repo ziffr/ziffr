@@ -75,6 +75,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/showcase-oidc-keys.ts": "the Showcase service's one fetch of GitHub's public signing keys: a fixed address, no data of any Workspace or person; used only by the CI exchange of a Showcase Partner (showcase-only-ways-out.test.ts)",
   // In the browser, to Ziffr itself.
   "apps/web/src/app/welcome/import/form.tsx": "the browser, to Ziffr",
+  "apps/web/src/app/decks/own-powerpoint/[id]/new-version.tsx": "the browser, to Ziffr",
   "apps/web/src/app/decks/own-powerpoint/files.tsx": "the browser, to Ziffr",
   "apps/web/src/canvas/series-store.tsx": "the browser, to Ziffr",
   "apps/web/src/components/record-delete-steps.tsx": "the browser, to Ziffr (the record download and the delete call)",

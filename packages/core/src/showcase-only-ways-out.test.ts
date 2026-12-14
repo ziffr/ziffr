@@ -119,6 +119,7 @@ const KEPT_BY: Record<string, How> = {
   // The browser, to Ziffr itself.
   "apps/web/src/middleware.ts": via("asks the database whether a Showcase visit is alive; sends nothing to anyone"),
   "apps/web/src/app/welcome/import/form.tsx": BROWSER,
+  "apps/web/src/app/decks/own-powerpoint/[id]/new-version.tsx": BROWSER,
   "apps/web/src/app/decks/own-powerpoint/files.tsx": BROWSER,
   "apps/web/src/canvas/series-store.tsx": BROWSER,
   "apps/web/src/components/record-delete-steps.tsx": BROWSER,
