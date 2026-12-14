@@ -32,6 +32,8 @@ A trial's example dashboard, **Your coffee**, has a line above it that says what
 
 A new Workspace starts with First Steps, not with an empty dashboard list; see [Getting started](07-getting-started.md#first-steps). Until you make or are shown a dashboard, the list says "No dashboards yet", and **Dashboards** offers [where to start](07-getting-started.md#where-would-you-like-to-start).
 
+Saving or pinning a result of one of the twelve paid questions as a widget needs the Founder, Team or Business plan (or the Trial). A result you saved while your plan allowed it stays on the Dashboard with its date and is not worked out again until the plan returns.
+
 ## Opening a dashboard
 
 A dashboard shows its name as a large heading. Below it, a line says whose it is: "Yours", or "Anna shared this with you as Editor" (or "as Viewer"). If the dashboard has an introduction, it follows.

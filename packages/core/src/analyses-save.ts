@@ -10,6 +10,7 @@ import { assertAnalysisAllowed } from "./analyses-gate";
 import { isPaidAnalysis, RECIPES_NOT_INCLUDED } from "./analyses-list";
 export { RECIPES_NOT_INCLUDED, RECIPES_NOT_RUNNING } from "./analyses-list";
 import { FeatureUnavailable, assertFeature } from "./feature-access";
+import { workspaceToday } from "./workspace-clock";
 import { entryOf } from "./method-picker";
 import { recipeMetricIds, STANDING_ENTRY, type KeptResult, type PinnedRecipe } from "./pinned-analysis";
 
@@ -49,7 +50,7 @@ export async function keptResult(actor: Actor, recipe: PinnedRecipe, offered: bo
   if (offered || recipe.entry === STANDING_ENTRY || !isPaidAnalysis(recipe.entry)) return null;
   const { runPicker } = await import("./analysis-picker"); // dynamic: the picker reads the dashboards this module serves
   const run = await runPicker(actor, { entry: recipe.entry, slots: recipe.slots, settings: recipe.settings });
-  return run.ok ? { on: new Date().toISOString().slice(0, 10), takeaway: run.takeaway } : null;
+  return run.ok ? { on: await workspaceToday(actor.workspaceId), takeaway: run.takeaway } : null;
 }
 
 /** One step of a Workflow or an Analysis Recipe that asks a question of the Methods. */

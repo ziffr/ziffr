@@ -844,3 +844,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `countHiddenPlacements` (take-off.ts): the count behind the Share panel's "Take it off dashboards and decks I can't see"; a person's call at the Metric's page (#2958)
 - `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)
 - `lockedAnalyses` (analyses-locked.ts): which picker questions the Workspace plan leaves out, shown greyed on the Analyze page; programs get the plain refusal from the run itself (#3123)
+- `runAnalysisSteps` (analyses-save.ts): the building block that stops a Workflow or Recipe run at the first paid question the plan does not include (spec 0116); no step of a Workflow or a Key's call runs an Analysis yet, so no route reaches it
+- `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it

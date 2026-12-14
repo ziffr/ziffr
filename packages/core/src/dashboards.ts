@@ -262,6 +262,16 @@ async function keptWith(actor: Actor, recipe: NonNullable<ReturnType<typeof read
   return kept ? { kept } : {};
 }
 
+// A pinned analysis that is another question or over other Metrics is a new save: it needs the plan and sight like a pin. One that is the
+// same keeps what it kept (a title or size change on a widget whose plan has lapsed is no new run), as does a browser's copy of it.
+async function pinnedForUpdate(actor: Actor, current: unknown, sent: unknown, alsoNamed: number[]) {
+  const next = readRecipe(sent)!;
+  const had = readRecipe(current);
+  if (had && JSON.stringify(had) === JSON.stringify(next)) return (current ?? next) as WidgetSettings["analysis"];
+  await (await import("./analyses-save")).assertPinAllowed(actor, next, alsoNamed);
+  return { ...next, ...(await keptWith(actor, next, recipeMetricIds(next))) } as WidgetSettings["analysis"];
+}
+
 /** Creates a dashboard owned by the actor; Guests create nothing. */
 export async function createDashboard(actor: Actor, name: string): Promise<number> {
   assertCan(actor, "create");
@@ -375,17 +385,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
     for (const k of Object.keys(newSettings)) if (!(k in keep)) delete (newSettings as Record<string, unknown>)[k];
   } else if (newSettings) delete newSettings.analysis;
   if (template === "analysis" && newSettings?.analysis && !metricIds) { const r = readRecipe(newSettings.analysis); if (!r) throw new Refused("That analysis can't be pinned."); metricIds = recipeMetricIds(r); }
-  // A pinned analysis that is another question or over other Metrics is a new save: it needs the plan and sight like a pin. One that is
-  // the same keeps what it kept (a title or size change on a widget whose plan has lapsed is no new run), as does a browser's copy of it.
-  if (template === "analysis" && newSettings?.analysis) {
-    const next = readRecipe(newSettings.analysis)!;
-    const had = readRecipe(cur.settings?.analysis);
-    if (had && JSON.stringify(had) === JSON.stringify(next)) newSettings.analysis = (cur.settings?.analysis ?? next) as typeof newSettings.analysis;
-    else {
-      await (await import("./analyses-save")).assertPinAllowed(actor, next, metricIds ?? []);
-      newSettings.analysis = { ...next, ...(await keptWith(actor, next, recipeMetricIds(next))) };
-    }
-  }
+  if (template === "analysis" && newSettings?.analysis) newSettings.analysis = await pinnedForUpdate(actor, cur.settings?.analysis, newSettings.analysis, metricIds ?? []);
   if (newSettings && template === "design") newSettings.design = await allowedDesign(actor, newSettings.design, cur.settings?.design);
   else if (newSettings) delete newSettings.design;
   if (patch.template === "design" && !(newSettings?.design ?? cur.settings?.design)) throw new Forbidden();
