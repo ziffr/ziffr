@@ -8,6 +8,7 @@ import { track } from "./analytics";
 import { db } from "./db";
 import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
+import { funnelListProblem } from "./funnel-figures";
 import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from "./access";
 import { getMetrics, heldPeriods } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
@@ -288,6 +289,7 @@ export async function placeWidget(actor: Actor, dashboardId: number, source: Dro
   // Who may put a Metric here is unchanged: the owner and Editors of the dashboard, for Metrics they see themselves (specFrom).
   await assertCanEditDashboard(actor, dashboardId);
   const spec = await specFrom(actor, source);
+  if (spec.template === "funnel") { const problem = funnelListProblem(spec.metric_ids); if (problem) throw new Refused(problem); }
   // Whoever the dashboard is shown to (its owner too) sees the Metric from now on: the person who adds it must say they know (#2949).
   await assertRevealConfirmed(actor, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings), opts.confirmReveal, opts.expectedCount);
   await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), dashboardId);
@@ -330,6 +332,13 @@ async function assertSeesNewMetrics(actor: Actor, cur: { metric_ids: number[] | 
 }
 
 /** Consent when an edit draws a Metric the widget did not show before (#2949); split out of updateWidget to keep it readable. */
+/** A Funnel's list is checked when the list changes or a widget becomes a Funnel (spec 0117). */
+function assertFunnelList(template: string, now: number[] | undefined, was: number[] | null, newTemplate: string | undefined) {
+  if (template !== "funnel" || !(now || newTemplate)) return;
+  const problem = funnelListProblem(now ?? was);
+  if (problem) throw new Refused(problem);
+}
+
 async function assertNewMetricsConfirmed(actor: Actor, cur: { dashboard_id: number | null; metric_ids: number[] | null; settings: WidgetSettings }, metricIdsNow: number[] | undefined, newSettings: WidgetSettings | undefined, confirmReveal: boolean | undefined, expectedCount?: number) {
   if (!(metricIdsNow || newSettings) || cur.dashboard_id === null) return;
   const had = new Set(widgetMetricIds(cur.metric_ids ?? [], cur.settings));
@@ -365,6 +374,8 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings && !tagged && tagSourceId(cur.settings) && !metricIds?.length) throw new Refused("Pick the Metrics to show instead of the Tag.");
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
+  // A Funnel is an ordered list of 2 to 8 different Metrics (spec 0117): checked on the server whatever the browser sent.
+  assertFunnelList(template, metricIdsNow, cur.metric_ids, patch.template);
   if (metricIdsNow || newSettings) await assertSeesNewMetrics(actor, cur, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings), opts.keepUnseen);
   // A Metric newly drawn here is shown to whoever sees the dashboard: the same consent as when a widget is added (#2949).
   await assertNewMetricsConfirmed(actor, cur, metricIdsNow, newSettings, opts.confirmReveal, opts.expectedCount);

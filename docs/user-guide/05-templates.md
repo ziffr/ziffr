@@ -31,6 +31,7 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | Heatmap | A grid of periods shaded by value: weekdays, seasons and quiet spells at a glance |
 | | What is usual? (histogram) | How many periods fall in each range of values, where the latest one sits and what is usual. Needs at least 8 periods of values, in one unit and one period; with fewer it says so instead of drawing. The note under it says how many bins and by which rule, and "Every range in words" lists each bin |
 | | Is it unusual? | One Metric as a line with its usual range as a band. Values outside it get a ring and a triangle with their period and value written, and the stretch since a change Ziffr finds is shaded. Needs one Metric with at least 8 periods of values that are not all the same and few gaps; with fewer, the widget says so instead of drawing |
+| | Step by step (funnel) | Two to eight Metrics in the order you pick them, one bar under the other, each with its value for the latest period they all have, its share of the first step and the drop from the step before. The Metrics must use the same unit and period and each can be used once; otherwise it says why and draws nothing. A step you may not see is left out and marked "not available to you", without its name or value. |
 | Analyses | Forecast | The trend projected a few periods ahead |
 | | Correlation | Whether two Metrics move together |
 | | Correlation matrix | Every pair of several Metrics at once |
