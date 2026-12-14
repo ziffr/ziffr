@@ -819,3 +819,9 @@ describe("the wording table", () => {
 void fit;
 void ({} as FitLink);
 void ({} as WorkedLink);
+
+describe("a what-if with too little history", () => {
+  it("says how many periods are needed, not that nothing moves", () => {
+    for (const n of [5, 8, 11]) expect(recipe(VISITS, { percent: 10 }, [SIGNUPS, NOISE], world(n)).refusal).toBe(`Not enough months yet: ${n} of 12 needed.`);
+  });
+});

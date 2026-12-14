@@ -247,7 +247,7 @@ describe("the wording", () => {
     "numbers-effect": [FIT, "Effect per 1,000"], "numbers-explained-share": [{}, "Share of what the line explains"],
     "numbers-moves-with": [{}, "How closely it moves with the other drivers (1 is not at all)"], "numbers-goal": [{}, "Value wanted"], "numbers-needed": [{}, "Value needed"], "numbers-given": [{}, "Values given"],
     "refuse-periods": [SAMPLE, "Not enough months yet: 9 of 16 needed."],
-    "refuse-vary": [SAMPLE, "Visits has hardly changed, so there is nothing to compare."],
+    "refuse-vary": [SAMPLE, "Visits has hardly changed, so there is nothing to compare."], "refuse-vary-changes": [SAMPLE, "Visits changes by almost the same steps every month, so with the steady growth taken out there is too little left to compare."], "note-among": [SAMPLE, "18 pairs were looked at together. The more pairs there are, the more likely that one looks linked when it is not, so each has to stand out more clearly than it would on its own."],
     "refuse-gaps": [SAMPLE, "Visits: no value for 3 of 24 months, too many to go on."],
     "refuse-gap-run": [SAMPLE, "Visits: no value for 3 months in a row, too many to go on."],
     "refuse-mixed-none": [SAMPLE, "Visits has Aggregation none, so it is compared only with Metrics counted the same way, and Cost is not."],

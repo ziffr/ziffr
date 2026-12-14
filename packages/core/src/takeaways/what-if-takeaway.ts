@@ -14,6 +14,7 @@ import { MIN_PAIRS } from "../correlation";
 import { changes } from "../basis";
 import { formatNumber } from "../format";
 import { fit, type Fit } from "../methods/fit";
+import type { Finding } from "../suitability";
 import { chartUnit } from "../result-charts";
 import { MOST_METRICS, MOST_STEPS, planOf, whatIf, type NotReached, type Reached, type WhatIf, type WhatIfChange, type WhatIfLink } from "../methods/what-if";
 import type { Span } from "../periods";
@@ -335,16 +336,23 @@ function whatIfRecipeWithin(start: Metric, change: WhatIfChange, others: Metric[
 
   // The first step: what clearly moved with the Metric changed, each on its own.
   const firstFound: Found[] = [];
+  // Whether any pair had enough history for a line at all, and what the best of those that had not was short of.
+  let fitted = false;
+  let short: Finding | null = null;
   // Stryker disable next-line ConditionalExpression,LogicalOperator,MethodExpression: a Metric built from the changed one is refused by the fit in any case, so it is the same whether it is also tried
   const candidates1 = pool.filter((m) => !builds(m, start) && !builds(start, m));
   for (const t of closest(start, candidates1, MOST_LOOKED_AT)) {
     const f = fitOn(t, [start]);
+    if (f.ok) fitted = true;
+    else for (const r of f.refusals) if (r.case === "refuse-periods" && (short === null || Number(r.slots.have) > Number(short.slots.have))) short = r;
     if (f.ok && f.drivers[0].strength !== "cant-tell") firstFound.push(estimated(t, f));
   }
   for (const t of pool.filter((m) => builds(m, start))) {
     const w = worked(t);
     if (w) firstFound.push(w);
   }
+  // Too little history for every pair is not the same as nothing moving: it is said as that, with how many periods are needed.
+  if (firstFound.length === 0 && !fitted && short !== null) return none(lines({ refusals: [short], cautions: [], switches: [] }, opts.ctx).refusals, recipeNotes({ left: [...left], cutFirst: [], dropped: [], gone: [], unlooked: Math.max(0, candidates1.length - MOST_LOOKED_AT), start: start.name }, opts.ctx));
   const ranked = firstFound.sort(rankOrder);
   const first = ranked.slice(0, MOST_FIRST);
   const cutFirst = ranked.slice(MOST_FIRST).map((f) => f.target.name);

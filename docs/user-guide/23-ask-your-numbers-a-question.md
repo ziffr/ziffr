@@ -128,7 +128,7 @@ That last pair may surprise you: surely soup sells when it is cold. But both sim
 
 **The chart.** Two lines over time, each with its own scale, and a second picture with one dot for each period. Dots that climb from left to right mean the two rose together; dots that fall mean one rose as the other sank; a shapeless cloud means neither. Where Ziffr compared changes, the pictures show changes too.
 
-**When not to trust it.** Going together is not one causing the other. A single odd month can carry the whole result; Ziffr then says the result is pulled by 1 month. Where both numbers grow or fall steadily, one that changes by exactly the same amount every period cannot be compared, and Ziffr says it has hardly changed. If you suspect a third thing behind both, ask [the question that holds it the same](#do-a-and-b-still-move-together-when-c-is-held-the-same).
+**When not to trust it.** Going together is not one causing the other. A single odd month can carry the whole result; Ziffr then says the result is pulled by 1 month. Where both numbers grow or fall steadily, one that changes by nearly the same steps every period cannot be compared, and Ziffr says so. If you suspect a third thing behind both, ask [the question that holds it the same](#do-a-and-b-still-move-together-when-c-is-held-the-same).
 
 ### How do these Metrics move together?
 
@@ -145,7 +145,9 @@ _In everyday words: of all these numbers, which go together?_
 
 **The chart.** A grid with a square for every pair, holding a number from -1 to 1 and a word. Near 1: they rose and fell together. Near -1: one rose as the other fell. Near 0: no sign either way.
 
-**When not to trust it.** The more pairs you look at, the more likely one looks linked by luck. Treat the named pair as something to look at, then watch whether it holds in the months to come.
+**More pairs, a higher bar.** The more pairs you look at, the more likely one looks linked by luck. So Ziffr asks more of each pair here than in [Does A move with B?](#does-a-move-with-b): a pair can be "can't tell" in the grid and clearer when asked about on its own. With numbers that have nothing to do with each other, a linked pair is named in about 5 of 100 grids at most. The price is that a real but loose link is missed more often. Pick the few numbers you care about rather than all of them.
+
+**When not to trust it.** A named pair can still be luck. Treat it as something to look at, then watch whether it holds in the months to come.
 
 ### Do A and B rise and fall in step, whatever their size?
 
@@ -166,7 +168,7 @@ Where nothing shows, it says they "do not clearly move together: can't tell from
 
 **The chart.** As for [Does A move with B?](#does-a-move-with-b): two lines and a dot for each period.
 
-**When not to trust it.** It ignores size, so it cannot tell you how much one rises with the other. It is no help with a number that hardly moves at all, or, where both numbers grow or fall steadily, with one that changes by the same step every time.
+**When not to trust it.** It ignores size, so it cannot tell you how much one rises with the other. It is no help with a number that hardly moves at all, or, where both numbers grow or fall steadily, with one that changes by nearly the same steps every time.
 
 ### Do A and B still move together when C is held the same?
 
@@ -281,7 +283,7 @@ With a change far beyond your experience it gives no range and says to treat it 
 
 > Nothing was found that clearly moves with Napkins, so there is nothing to say about a change in it.
 
-You can get that sentence with a short history too. It then means "not enough to see anything", so try again later.
+With fewer than 12 periods in common it says that instead: "Not enough months yet: 8 of 12 needed." With little more than that, "nothing was found" often means there was too little to see it, so try again later.
 
 **The chart.** One row for your change and one for each number it reaches, each on its own scale, so do not compare the bar lengths with each other. The range shows how unsure each estimate is.
 

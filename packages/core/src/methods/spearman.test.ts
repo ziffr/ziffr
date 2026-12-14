@@ -2,6 +2,8 @@
 // spearmanr to 1e-9, with hand-worked cases, hostile inputs, properties, and the Takeaway.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { changes } from "../basis";
+import { months } from "../test/fixtures";
 import { runs } from "../test/reference/check";
 import { nearestDoubleOf } from "../test/reference/exact";
 import { close, FIXTURE, series } from "../test/reference/methods-fixture";
@@ -228,5 +230,14 @@ describe("the changed-link check judges by ranks, in size and in words", () => {
     // A weaker link: rank correlation 1 in the first half and 0.3 in the second (sum of squared rank differences 200 over 12 pairs), by ranks and not by values.
     const weaker = checkSuitability("spearman", { series: [{ name: "A", points: series(x) }, { name: "B", points: series([...x.slice(0, 12), ...[2, 3, 9, 1, 10, 5, 12, 11, 7, 8, 4, 6].map((v) => v + 12)]) }], span: "month", periods: 24, rank: true }).cautions;
     expect(weaker.map((c) => c.case)).toContain("caution-link-weaker");
+  });
+});
+
+describe("a steadily rising series compared by change", () => {
+  it("is said to change by the same steps, not to have hardly changed", () => {
+    const up = months("2024-01", Array.from({ length: 24 }, (_, i) => 100 + 10 * i));
+    const other = months("2024-01", Array.from({ length: 24 }, (_, i) => (i * i * 13) % 101));
+    const t = spearmanTakeaway("Up", "Other", changes(up, "month"), changes(other, "month"), "month", "changes", ctx);
+    expect(t.refusal).toBe("Up changes by almost the same steps every month, so with the steady growth taken out there is too little left to compare.");
   });
 });

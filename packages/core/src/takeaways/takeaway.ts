@@ -6,7 +6,7 @@
 // Rules held here: no number without enough data (a refusal carries no number, no strength and no range); a result with
 // a caution is never "strong"; a Method's numbers are written through the Workspace's Number Style; the same footer once;
 // nothing says what caused what.
-import { basisText, readSeries } from "../basis";
+import { basisText, readSeries, type Basis } from "../basis";
 import type { ResultChart } from "../result-chart";
 import { chartUnit, pairCharts } from "../result-charts";
 import { chanceCountOf } from "../effective-count";
@@ -168,6 +168,12 @@ export function verdictLines(v: Verdict, ctx: TakeawayContext, pairs: number, st
   return { refusals: v.refusals.map((f) => findingText(f, ctx, pairs, strength)), cautions: v.cautions.map((f) => findingText(f, ctx, pairs, strength)), notes: v.switches.map((f) => findingText(f, ctx, pairs, strength)) };
 }
 
+/** A "has hardly changed" refusal of series that are compared by change, in words that fit them: a steadily rising Metric has
+ * changed every period, and it is its changes that hardly differ. */
+export function aboutSteps(v: Verdict, basis: Basis, span: Span): Verdict {
+  return basis !== "changes" ? v : { ...v, refusals: v.refusals.map((f) => (f.case === "refuse-vary" ? { case: "refuse-vary-changes", slots: { ...f.slots, span } } : f)) };
+}
+
 /** What a correlation was compared on, and over how many periods, in one line. */
 function basisLine(c: Extract<Correlation, { ok: true }>, ctx: TakeawayContext): string {
   const basis = say(c.basis === "changes" ? "basis-changes" : "basis-values", {}, ctxOf(ctx));
@@ -177,7 +183,7 @@ function basisLine(c: Extract<Correlation, { ok: true }>, ctx: TakeawayContext):
 /** The Takeaway of two Metrics' correlation: after the suitability checks (a refusal says what is missing, a caution is
  * said above the answer and keeps the strength below "strong"), the sentence, the strength word, its basis, the footer
  * (`footer: false` for a row inside a longer Takeaway) and the numbers for Show the numbers. */
-export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: TakeawayContext, opts: { footer?: boolean; /** `false` for a row inside a longer Takeaway, which has no picture of its own. */ chart?: boolean } = {}): Takeaway {
+export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: TakeawayContext, opts: { footer?: boolean; /** `false` for a row inside a longer Takeaway, which has no picture of its own. */ chart?: boolean; /** For a caller that looks at several pairs: what this pair's chance was judged on. */ link?: (l: { r: number; n: number }) => void; /** This pair is one of several looked at together: the bar it is judged against, and `false` for `holds` where it does not stand out once they are all counted. */ among?: { bar: number; holds: boolean } } = {}): Takeaway {
   const method = say("numbers-method-pearson", {}, ctxOf(ctx));
   if (!c.ok) return refusalTakeaway(method, [c.reason]);
   const point = (side: "x" | "y") => c.pairs.map((p) => ({ period: p.period, value: p[side] }));
@@ -206,15 +212,19 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   // that count, over as many delays as the Heads-ups allow for and up to a third of the pairs (a year of months and more where there are
   // more months). The sentence and the basis still say the real number of periods.
   const nEff = chanceCountOf(xs, ys, lost);
-  const lines = verdictLines(verdict, ctx, c.n, (r, left) => strengthOf(r, left * (nEff / c.n)));
+  // With a yearly pattern taken out it is what is left that hardly differs, not a step from one period to the next.
+  const lines = verdictLines(aboutSteps(verdict, lost > 0 ? "values" : c.basis, c.period), ctx, c.n, (r, left) => strengthOf(r, left * (nEff / c.n)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
+  opts.link?.({ r, n: nEff });
   const capped = lines.cautions.length > 0;
-  const strength = strengthOf(r, nEff, capped);
+  const own = strengthOf(r, nEff, capped);
+  const strength = opts.among && !opts.among.holds ? "cant-tell" : own;
+  const bar = opts.among?.bar ?? CHANCE_BY_TRIES[0];
   // Where allowing for it changed the word, it says so, and the numbers hold the count.
-  const allowed = strength !== strengthOf(r, c.n, capped) || lost > 0;
+  const allowed = own !== strengthOf(r, c.n, capped) || lost > 0;
   const [n, style] = [c.n, ctx.style];
   // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
-  const judged = linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[0], caution: capped });
+  const judged = linkJudgement({ strength, r, n: nEff, bar, caution: capped });
   const key: CaseKey = strength === "cant-tell" ? "corr-cant-tell" : r < 0 ? "corr-opposite" : "corr-together";
   const strengthText = word(strength, ctx);
   const text = (k: CaseKey) => say(k, {}, ctxOf(ctx));
@@ -226,7 +236,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
     strength,
     strengthText,
     ...stamp(judged),
-    ...linkOutlook(judged, { n: c.n, effective: nEff, span: c.period, r, bar: CHANCE_BY_TRIES[0] }, ctxOf(ctx)),
+    ...linkOutlook(judged, { n: c.n, effective: nEff, span: c.period, r, bar }, ctxOf(ctx)),
     basis: lost > 0 ? say("basis-over", { basis: say("basis-adjusted", {}, ctxOf(ctx)), n, span: c.period }, ctxOf(ctx)) : basisLine(c, ctx),
     cautions: lines.cautions,
     notes: allowed ? [...lines.notes, say(lost > 0 ? "note-season" : "note-effective", { a: a.name, b: b.name, n, eff: formatNumber(nEff, 1, style), span: c.period }, ctxOf(ctx))] : lines.notes,

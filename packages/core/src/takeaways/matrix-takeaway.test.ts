@@ -1,9 +1,10 @@
 // The Takeaway of the correlation matrix (ticket #988): every pair is the Correlation's own result, the sentence is the strongest pair's,
-// every pair is under Show the numbers, and nothing is said that Correlation would not say.
+// every pair is under Show the numbers, and a pair is said to move together only when it stands out among all the pairs looked at.
 import { describe, expect, it, vi } from "vitest";
 import { correlate } from "../correlation";
 import { resolverFrom } from "../compare";
 import { metric, months } from "../test/fixtures";
+import { FAMILIES, normalsOf, rng } from "../test/reference/strength-simulation";
 import { correlationTakeaway, sayIn } from "./takeaway";
 import type * as WorkBound from "../work-bound";
 import { matrixTakeaway, MOST_IN_MATRIX } from "./matrix-takeaway";
@@ -110,5 +111,31 @@ describe("matrixTakeaway", () => {
   it("takes at most twelve Metrics, which is sixty-six pairs", () => {
     expect(MOST_IN_MATRIX).toBe(12);
     expect((MOST_IN_MATRIX * (MOST_IN_MATRIX - 1)) / 2).toBe(66);
+  });
+});
+
+describe("many pairs looked at together", () => {
+  const six = [1, 2, 3, 4, 5, 6].map((id) => metric({ id, slug: `m${id}`, name: `M${id}`, decimals: 2 }));
+  /** One made-up matrix of six Metrics over 24 months: all unrelated, or the first two linked at `link`. */
+  const made = (trial: number, link: number) => {
+    const [z, u] = [normalsOf(31_000 + trial), rng(47_000 + trial)];
+    const xs = six.map(() => FAMILIES.white(24, z, u));
+    if (link) xs[1] = xs[1].map((v, i) => 100 + link * (xs[0][i] - 100) + Math.sqrt(1 - link * link) * (v - 100));
+    return matrixTakeaway(six, resolverFrom(six, Object.fromEntries(six.map((m, i) => [m.slug, months("2024-01", xs[i].map((v) => Math.round(v * 100) / 100))]))), opts, ctx);
+  };
+  const linked = (t: ReturnType<typeof made>) => t.numbers.map((n) => !n.text.includes("can't tell"));
+
+  it("names a linked pair among unrelated Metrics in about 5 of 100 matrices or fewer, and keeps a clear link", () => {
+    let [false_, found] = [0, 0];
+    for (let trial = 0; trial < 100; trial++) {
+      if (linked(made(trial, 0)).some(Boolean)) false_++;
+      if (linked(made(trial, 0.95))[0]) found++;
+    }
+    expect(false_).toBeLessThanOrEqual(8);
+    expect(found).toBeGreaterThanOrEqual(95);
+  }, 60_000);
+
+  it("says how many pairs were looked at", () => {
+    expect(made(0, 0).notes).toContain(sayIn("note-among", { n: 15 }, ctx));
   });
 });
