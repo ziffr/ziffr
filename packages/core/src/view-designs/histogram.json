@@ -1,0 +1,9 @@
+{
+  "format": "ziffr.view/1",
+  "name": "What is usual?",
+  "description": "How the values of one Metric spread: how many periods fall in each range, where the latest one sits and what is usual. Needs at least 8 periods of values, in one unit and one period.",
+  "kind": "metric",
+  "slots": [{ "label": "Metric with at least 8 periods of values", "metrics": "one" }],
+  "size": { "w": 6, "h": 7 },
+  "parts": [{ "mark": "histogram", "show": "values" }]
+}

@@ -1,0 +1,41 @@
+<line stroke=var(--border) x1=20.900000000000002 x2=319.1 y1=152 y2=152>
+<rect fill=var(--chart-1) height=101.14285714285714 rx=1.5 stroke-width=0 stroke=none width=67.09500000000001 x=24.627500000000005 y=50.85714285714286>
+<text fill=var(--foreground) font-size=9 text-anchor=middle x=58.17500000000001 y=47.85714285714286>
+"6"
+<rect fill=var(--chart-1) height=101.14285714285714 rx=1.5 stroke-width=0 stroke=none width=67.09500000000001 x=99.17750000000002 y=50.85714285714286>
+<text fill=var(--foreground) font-size=9 text-anchor=middle x=132.72500000000002 y=47.85714285714286>
+"6"
+<rect fill=var(--chart-1) height=118 rx=1.5 stroke-width=0 stroke=none width=67.09500000000001 x=173.72750000000002 y=34>
+<text fill=var(--foreground) font-size=9 text-anchor=middle x=207.27500000000003 y=31>
+"7"
+<rect fill=var(--chart-1) height=84.28571428571429 rx=1.5 stroke-width=2 stroke=var(--foreground) width=67.09500000000001 x=248.27750000000003 y=67.71428571428571>
+<text fill=var(--foreground) font-size=9 text-anchor=middle x=281.82500000000005 y=64.71428571428571>
+"5"
+<polygon fill=var(--foreground) points=277.32500000000005,46.71428571428571 286.32500000000005,46.71428571428571 281.82500000000005,53.71428571428571>
+<text fill=var(--foreground) font-size=9.5 font-weight=600 text-anchor=middle x=281.82500000000005 y=42.71428571428571>
+"latest: 141,728 €"
+<text fill=var(--muted-foreground) font-size=9 text-anchor=middle x=20.900000000000002 y=164>
+"78.3k €"
+<text fill=var(--muted-foreground) font-size=9 text-anchor=middle x=95.45000000000002 y=164>
+"94.2k €"
+<text fill=var(--muted-foreground) font-size=9 text-anchor=middle x=170.00000000000003 y=164>
+"110k €"
+<text fill=var(--muted-foreground) font-size=9 text-anchor=middle x=244.55000000000004 y=164>
+"126k €"
+<text fill=var(--muted-foreground) font-size=9 text-anchor=middle x=319.1 y=164>
+"142k €"
+<path d=M72.92456241033003,171 v4 H290.51789647941735 v-4>
+<text fill=var(--foreground) font-size=9 text-anchor=middle x=181.7212294448737 y=186>
+"usual 89,367 € to 135,649 €"
+"4 equal bins from 78,301 € to 141,728 € (Freedman-Diaconis' width, or Sturges' count where the middle half is one value); an empty bin is drawn empty."
+"Every range in words"
+<li>
+"78,301 € to 94,158 €: 6 periods"
+<li>
+"94,158 € to 110,015 €: 6 periods"
+<li>
+"110,015 € to 125,871 €: 7 periods"
+<li>
+"125,871 € to 141,728 €: 5 periods (latest: 141,728 €)"
+<li>
+"usual 89,367 € to 135,649 €"
