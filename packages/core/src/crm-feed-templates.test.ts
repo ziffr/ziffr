@@ -18,8 +18,8 @@ const nodeOf = (wf: Workflow, name: string) => wf.nodes.find((n) => n.name === n
 const one = (json: Param): Item[] => [{ json }];
 const CRMS = ["hubspot", "salesforce", "pipedrive"] as const;
 /** The requests of a template that go to Ziffr; every other one reads the CRM. */
-const ZIFFR_REQUESTS = ["What is filled", "Send to Ziffr", "What Ziffr recorded"];
-const crmReads = (wf: Workflow) => wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !ZIFFR_REQUESTS.includes(n.name));
+const TO_ZIFFR = ["What is filled", "Send to Ziffr", "What Ziffr recorded"];
+const crmReads = (wf: Workflow) => wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !TO_ZIFFR.includes(n.name));
 
 /** A Date whose "now" is `at`, as the Code nodes see it. */
 function clockAt(at: string) {
@@ -344,9 +344,9 @@ describe("CRM forecast templates: shape", () => {
       const requests = load(crm).nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest") as (N8nNode & { credentials: Record<string, { name: string }> })[];
       const to = (n: N8nNode) => new URL(String(n.parameters.url).startsWith("=") ? worked(String(n.parameters.url).replaceAll("$json.key", "'key'"), nodes) : String(n.parameters.url));
       const [host, login] = logins[crm];
-      expect(requests.filter((n) => ZIFFR_REQUESTS.includes(n.name)).map((n) => n.name).sort()).toEqual([...ZIFFR_REQUESTS].sort());
+      expect(requests.filter((n) => TO_ZIFFR.includes(n.name)).map((n) => n.name).sort()).toEqual([...TO_ZIFFR].sort());
       for (const n of requests) {
-        const ziffr = ZIFFR_REQUESTS.includes(n.name);
+        const ziffr = TO_ZIFFR.includes(n.name);
         expect([to(n).protocol, to(n).host], n.name).toEqual(["https:", ziffr ? "z.example" : host]);
         expect(Object.values(n.credentials).map((c) => c.name), n.name).toEqual([ziffr ? "Ziffr Feed Key" : login]);
       }
