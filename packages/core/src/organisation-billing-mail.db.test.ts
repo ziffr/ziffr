@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { effectiveBillingOwnerOf } from "./organisation-billing";
-import { announceBillingMoved, runBillingMails, setBillingMailTransport, tellAdminsAboutPlan } from "./organisation-billing-mail";
-import { featureAccess, setCloudFeatureOrganisation } from "./feature-access";
+import { announceBillingMoved, runBillingMails, sendBillingMigrationMails, setBillingMailTransport, tellAdminsAboutPlan } from "./organisation-billing-mail";
+import { assertFeature, FeatureUnavailable, setCloudFeatureAccount } from "./feature-access";
 import { adminSetup } from "./test/organisation-admin-fixtures";
+import { workspace } from "./test/db-fixtures";
 import type { OutgoingMail } from "./mail";
 
 const SETTINGS = { ZIFFR_SMTP_URL: "smtp://localhost:2525", ZIFFR_MAIL_FROM: "ziffr@example.test", ZIFFR_SITE_URL: "https://ziffr.example.test", ZIFFR_BILLING_AT_ORGANISATION: "true" };
@@ -19,7 +20,7 @@ beforeEach(async () => {
 afterEach(async () => {
   setBillingMailTransport();
   vi.unstubAllEnvs();
-  for (const c of cleanups.splice(0)) await c();
+  for (const c of cleanups.splice(0).reverse()) await c();
 });
 
 /** An Organisation with its first Admin (the Billing Owner) and two more Admins with addresses. */
@@ -106,10 +107,142 @@ describe("Billing moved", () => {
 });
 
 describe("Feature Access behind the switch", () => {
-  it("reads the Organisation's effective Billing Owner and pushes without throwing", async () => {
-    const o = await setup();
-    await setCloudFeatureOrganisation({ cloud: true } as never, o.organisation, { size: null, overrides: [] });
-    const access = await featureAccess(o.w.actor(o.holder, "owner"), "release_lists").catch(() => null);
-    expect(access === null || typeof access === "object" || typeof access === "boolean").toBe(true);
+  const pays = (account: string, paid: boolean) => setCloudFeatureAccount({ cloud: true } as never, { account, size: null, overrides: [{ key: "release_lists", value: paid, reason: "Test", endsAt: null }] });
+  const answer = (w: { actor: (id: string, role: "owner") => never }, who: string) => assertFeature(w.actor(who, "owner"), "release_lists").then(() => true, (e) => { if (e instanceof FeatureUnavailable) return false; throw e; });
+
+  /** An Organisation with no Plan pushed for it (so the Billing Owner's account decides), its first Admin H, and Workspace W whose own Billing Owner is X. */
+  async function fixture() {
+    const s = await adminSetup(); cleanups.push(s.cleanup);
+    await db().from("feature_access_organisations").delete().eq("organisation_id", s.organisation).throwOnError();
+    await db().from("feature_access_organisation_overrides").delete().eq("organisation_id", s.organisation).throwOnError();
+    const x = await s.w.person("owner");
+    await db().from("workspace_billing").update({ billing_owner_id: x }).eq("workspace_id", s.w.id).throwOnError();
+    expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
+    return { ...s, h: s.owner, x };
+  }
+
+  it("with the switch on, a Workspace gets the answer of the Organisation's Billing Owner, not its own", async () => {
+    const f = await fixture();
+    await pays(f.x, true); await pays(f.h, false);
+    expect(await answer(f.w as never, f.x)).toBe(false);
+    await pays(f.x, false); await pays(f.h, true);
+    expect(await answer(f.w as never, f.x)).toBe(true);
+  });
+
+  it("with the switch off, the Workspace's own Billing Owner answers", async () => {
+    const f = await fixture();
+    vi.stubEnv("ZIFFR_BILLING_AT_ORGANISATION", "false");
+    await pays(f.x, true); await pays(f.h, false);
+    expect(await answer(f.w as never, f.x)).toBe(true);
+    await pays(f.x, false); await pays(f.h, true);
+    expect(await answer(f.w as never, f.x)).toBe(false);
+  });
+
+  it("keeps a Practice Workspace on its own Billing Owner", async () => {
+    const f = await fixture();
+    const p = await workspace("Practice", { practice: true, organisation: f.organisation }); cleanups.push(p.cleanup);
+    const row = await db().from("workspaces").select("practice_for").eq("id", p.id).single();
+    const mine = await p.person("owner", { id: row.data!.practice_for as string });
+    await pays(mine, true); await pays(f.h, false);
+    expect(await answer(p as never, mine)).toBe(true);
+    await pays(mine, false); await pays(f.h, true);
+    expect(await answer(p as never, mine)).toBe(false);
+  });
+
+  it("follows the next Admin when the Billing Owner is blocked, and falls back to the Workspace's own when no Admin is left", async () => {
+    const f = await fixture();
+    const ann = await f.w.person("admin");
+    await db().from("organisation_admins").insert({ organisation_id: f.organisation, person_id: ann }).throwOnError();
+    await pays(f.h, true); await pays(ann, false); await pays(f.x, false);
+    expect(await answer(f.w as never, f.x)).toBe(true);
+    await db().from("organisation_blocks").insert({ organisation_id: f.organisation, person_id: f.h, blocked_by: f.h }).throwOnError();
+    expect(await effectiveBillingOwnerOf(f.organisation)).toBe(ann);
+    expect(await answer(f.w as never, f.x)).toBe(false);
+    await pays(ann, true);
+    expect(await answer(f.w as never, f.x)).toBe(true);
+    await db().from("organisation_admins").delete().eq("organisation_id", f.organisation).eq("person_id", ann).throwOnError();
+    expect(await effectiveBillingOwnerOf(f.organisation)).toBeNull();
+    await pays(f.x, false);
+    expect(await answer(f.w as never, f.x)).toBe(false);
+    await pays(f.x, true);
+    expect(await answer(f.w as never, f.x)).toBe(true);
+  });
+});
+
+describe("The one-time migration mails", () => {
+  /** An Organisation of Workspace W (Owner H, the Billing Owner) and a second Workspace whose Owner has an address and held billing there. */
+  async function twoHolders() {
+    const s = await adminSetup(); cleanups.push(s.cleanup);
+    const stamp = Date.now();
+    await db().from("profiles").update({ email: `h-${stamp}@org.test` }).eq("id", s.owner).throwOnError();
+    const w2 = await workspace("Second", { organisation: s.organisation }); cleanups.push(w2.cleanup);
+    const other = await w2.person("owner", { email: `other-${stamp}@org.test` });
+    return { ...s, w2, other, otherMail: `other-${stamp}@org.test` };
+  }
+
+  it("tell the former holder once, and nothing when a Workspace owner is added later", async () => {
+    const o = await twoHolders();
+    expect(await sendBillingMigrationMails(o.organisation)).toBe(1);
+    expect(sent.map((m) => m.to)).toEqual([o.otherMail]);
+    expect(await sendBillingMigrationMails(o.organisation)).toBe(0);
+    const w3 = await workspace("Third", { organisation: o.organisation }); cleanups.push(w3.cleanup);
+    await w3.person("owner", { email: `third-${Date.now()}@org.test` });
+    expect(await sendBillingMigrationMails(o.organisation)).toBe(0);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("tell nobody where one person held billing, and later holders never start it", async () => {
+    const s = await adminSetup(); cleanups.push(s.cleanup);
+    expect(await sendBillingMigrationMails(s.organisation)).toBe(0);
+    const w2 = await workspace("Later", { organisation: s.organisation }); cleanups.push(w2.cleanup);
+    await w2.person("owner", { email: `later-${Date.now()}@org.test` });
+    expect(await sendBillingMigrationMails(s.organisation)).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("do not count a Practice Workspace", async () => {
+    const s = await adminSetup(); cleanups.push(s.cleanup);
+    const p = await workspace("Practice", { practice: true, organisation: s.organisation }); cleanups.push(p.cleanup);
+    const row = await db().from("workspaces").select("practice_for").eq("id", p.id).single();
+    await p.person("owner", { id: row.data!.practice_for as string, email: `practice-${Date.now()}@org.test` });
+    expect(await sendBillingMigrationMails(s.organisation)).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("are tried again after a failed send, and not marked done meanwhile", async () => {
+    const o = await twoHolders();
+    failFor = o.otherMail;
+    expect(await sendBillingMigrationMails(o.organisation)).toBe(0);
+    failFor = null;
+    expect(await sendBillingMigrationMails(o.organisation)).toBe(1);
+  });
+});
+
+describe("Billing moved: repeated and failed", () => {
+  it("tells again when billing moves A to B to A to B, and retries a failed send", async () => {
+    const s = await adminSetup(); cleanups.push(s.cleanup);
+    const stamp = Date.now();
+    const a = s.owner;
+    await db().from("profiles").update({ email: `a-${stamp}@org.test` }).eq("id", a).throwOnError();
+    const b = await s.w.person("admin", { email: `b-${stamp}@org.test` });
+    await db().from("organisation_admins").insert({ organisation_id: s.organisation, person_id: b }).throwOnError();
+    const set = (id: string) => db().from("organisation_billing").upsert({ organisation_id: s.organisation, billing_owner_id: id }, { onConflict: "organisation_id" }).throwOnError();
+    await set(a);
+    expect(await announceBillingMoved(s.organisation)).toBe(false); // starting point A
+    const hops = [b, a, b];
+    for (const to of hops) {
+      await set(to);
+      expect(await announceBillingMoved(s.organisation)).toBe(true);
+    }
+    expect(sent).toHaveLength(3);
+    // A failed send moves nothing on: the next run tries again and tells once.
+    await set(a);
+    failFor = `b-${stamp}@org.test`;
+    expect(await announceBillingMoved(s.organisation)).toBe(false);
+    failFor = null;
+    sent = [];
+    expect(await announceBillingMoved(s.organisation)).toBe(true);
+    expect(sent.map((m) => m.to)).toEqual([`b-${stamp}@org.test`]);
+    expect(await announceBillingMoved(s.organisation)).toBe(false);
   });
 });
