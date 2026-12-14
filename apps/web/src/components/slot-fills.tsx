@@ -54,7 +54,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
         {tagFills[i] ? (
           <p className="text-sm text-muted-foreground">Shows every Metric with this Tag that the person looking may see. A Metric tagged later appears by itself.</p>
         ) : slot.multiple ? (
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-[var(--radius-control)] border border-input p-1.5">
+          <ul className="max-h-40 max-md:max-h-44 space-y-0.5 overflow-y-auto rounded-[var(--radius-control)] border border-input p-1.5">
             {metrics.map((m) => {
               const on = fills[i]?.includes(m.id) ?? false;
               return (
