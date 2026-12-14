@@ -10,6 +10,7 @@ import { listPicker, readyFor, runPicker, MOST_PICKED, type EntryView } from "./
 import { myHeadsUps } from "./heads-up-state";
 import type { HeadsUp } from "./methods/heads-up";
 import type { Span } from "./periods";
+import { JUDGEMENT_LINE } from "./takeaways/judgement-line";
 import type { Takeaway } from "./takeaways/takeaway";
 import { getMetrics } from "./workspace-data";
 
@@ -74,7 +75,7 @@ export async function listAnalysesWithKey(actor: KeyActor, slugs: unknown): Prom
 export type AnalysisRequest = { method: string; slots?: Record<string, string[]>; settings?: Record<string, unknown> };
 
 /** The Takeaway of the Method, run on the Metrics named. A Metric the creator does not see is "not found"; a Method that cannot be run on them (too few values, a Slot left empty) is refused in words (422). */
-export async function runAnalysisWithKey(actor: KeyActor, request: AnalysisRequest): Promise<{ method: string; takeaway: Takeaway }> {
+export async function runAnalysisWithKey(actor: KeyActor, request: AnalysisRequest): Promise<{ method: string; takeaway: Takeaway; judgement_line: string }> {
   assertScope(actor, "metrics:read");
   const creator = creatorOf(actor);
   const slots = request.slots ?? {};
@@ -86,16 +87,16 @@ export async function runAnalysisWithKey(actor: KeyActor, request: AnalysisReque
   const ids = Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, v.map((s) => named.get(s)!)]));
   const run = await runPicker(creator, { entry: request.method, slots: ids, settings: request.settings });
   if (!run.ok) throw new Refused(run.message);
-  return { method: run.entry, takeaway: run.takeaway };
+  return { method: run.entry, takeaway: run.takeaway, judgement_line: JUDGEMENT_LINE };
 }
 
 /** What Ziffr already knows about one Metric the creator sees (its forecast, usual range, reaching its target, when it changed): only the analyses that answered. Not found for a Metric the creator does not see. */
-export async function listTakeawaysWithKey(actor: KeyActor, slug: string): Promise<{ metric: AnalysisMetric; takeaways: { method: string; title: string; takeaway: Takeaway }[] }> {
+export async function listTakeawaysWithKey(actor: KeyActor, slug: string): Promise<{ metric: AnalysisMetric; takeaways: { method: string; title: string; takeaway: Takeaway }[]; judgement_line: string }> {
   assertScope(actor, "metrics:read");
   const creator = creatorOf(actor);
   const [m] = await resolve(creator, [slug]);
   const cards = await readyFor(creator, m.id);
-  return { metric: { slug: m.slug, name: m.name }, takeaways: cards.map((c) => ({ method: c.entry, title: c.title, takeaway: c.takeaway })) };
+  return { metric: { slug: m.slug, name: m.name }, takeaways: cards.map((c) => ({ method: c.entry, title: c.title, takeaway: c.takeaway })), judgement_line: JUDGEMENT_LINE };
 }
 
 /** The Heads-ups the creator is shown in the app (strongest first, none marked Not useful, none about a Metric they muted, none if they turned Heads-ups off), with the Metrics they are about. */

@@ -14,6 +14,7 @@ import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
 import { GridStage, scaledGrid, useAddWidget } from "@/components/dashboard-add";
 import { fitGrid, FEW_WIDGETS, GRID, ONE_COLUMN_BELOW } from "@/lib/dashboard-grid";
 import { WidgetFrame } from "@/components/widget-frame";
+import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
 import { LargerScreenNote } from "@/components/larger-screen-note";
@@ -376,6 +377,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 </WaitingContext>
                 </RecipeBudgetProvider>
               )}
+              <WidgetsJudgementLine widgets={widgets} className="px-4 pb-4" />
             </ThemeScope>
             )}
             </div>

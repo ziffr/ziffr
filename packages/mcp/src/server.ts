@@ -914,7 +914,7 @@ function registerAnalysisTools(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("run_analysis", {
     title: "Run an analysis",
-    description: "Runs one Method from list_analyses on the Metrics chosen for its slots and answers its Takeaway: the sentence Ziffr says, how strong it is, the range, the figures. Say the sentence as it is; do not add numbers of your own. Only when the user asked about it. Nothing is saved or changed. Refused in words when the Metrics cannot be analysed, for instance too few values.",
+    description: "Runs one Method from list_analyses on the Metrics chosen for its slots and answers its Takeaway: the sentence Ziffr says, how strong it is, the range, the figures. Say the sentence as it is; do not add numbers of your own. Say the judgement_line once with it. Only when the user asked about it. Nothing is saved or changed. Refused in words when the Metrics cannot be analysed, for instance too few values.",
     inputSchema: {
       method: z.string().min(1).max(60).describe("The Method's id, from list_analyses."),
       slots: z.record(z.string().max(60), z.array(slug).max(50)).optional().describe("For each slot of the Method (by its id), the slugs of the Metrics to put in it."),
@@ -925,17 +925,20 @@ function registerAnalysisTools(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("list_takeaways", {
     title: "What Ziffr knows about a Metric",
-    description: "The analyses Ziffr already works out for one Metric, as its page shows them: its forecast, its usual range, whether it will reach its target and when it changed. Only the ones that gave an answer, each with its Takeaway. Read only.",
+    description: "The analyses Ziffr already works out for one Metric, as its page shows them: its forecast, its usual range, whether it will reach its target and when it changed. Only the ones that gave an answer, each with its Takeaway. Say the judgement_line once with them. Read only.",
     inputSchema: { metric: slug },
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ metric }) => guarded(async () => answer({ ...(await ziffr.analyses.takeaways(metric)) })));
 
   server.registerTool("list_heads_ups", {
     title: "List my Heads-ups",
-    description: "What Ziffr noticed that the user may want to know, strongest first: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Each names its Metrics and has its Takeaway. Only about Metrics the user sees, and not the ones they marked Not useful. Read only.",
+    description: "What Ziffr noticed that the user may want to know, strongest first: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Each names its Metrics and has its Takeaway. Only about Metrics the user sees, and not the ones they marked Not useful. Say the judgement_line once with them. Read only.",
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: false },
-  }, () => guarded(async () => answer({ heads_ups: await ziffr.analyses.headsUps() })));
+  }, () => guarded(async () => {
+    const { items, judgement_line } = await ziffr.analyses.headsUpList();
+    return answer({ heads_ups: items, judgement_line });
+  }));
 }
 
 /** Registers the Alert tools (spec 0032): the key's creator's own Alerts, apart so createServer stays readable. */

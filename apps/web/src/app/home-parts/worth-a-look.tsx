@@ -13,6 +13,7 @@ import { markHeadsUpNotUseful } from "@/app/heads-up-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HeadsUpLook } from "@/components/heads-up-look";
+import { JudgementLine } from "@/components/judgement-line";
 import { cn } from "@/lib/utils";
 
 const ICON = { target: Target, alert: Bell, "heads-up": Lightbulb } as const;
@@ -66,6 +67,7 @@ export function WorthALookSection({ items, readOnly }: { items: WorthItem[]; rea
       <Card className="gap-0 py-0">
         <ul>{items.map((i, n) => <Row key={i.key} item={i} readOnly={readOnly} hide={n > 0 && !more} />)}</ul>
       </Card>
+      {items.some((i) => i.kind === "heads-up") && <JudgementLine />}
       {items.length > 1 && !more && (
         <Button type="button" variant="ghost" className="h-11 sm:hidden" onClick={() => setMore(true)}>{items.length - 1} more</Button>
       )}

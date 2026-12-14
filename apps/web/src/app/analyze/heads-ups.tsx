@@ -7,6 +7,7 @@ import type { Actor } from "@ziffr/core/actor";
 import { myHeadsUps, type MyHeadsUps } from "@ziffr/core/heads-up-state";
 import { HeadsUpLook } from "@/components/heads-up-look";
 import { TakeawayView } from "@/components/takeaway-view";
+import { JudgementLine } from "@/components/judgement-line";
 import { buttonVariants } from "@/components/ui/button";
 import { HeadsUpItem } from "./heads-up-buttons";
 import { HeadsUpsHint, type HintState } from "./heads-up-hint";
@@ -43,6 +44,7 @@ export async function HeadsUpsSection({ actor, demo }: { actor: Actor; demo: boo
           </HeadsUpItem>
         ))}
       </ul>
+      {items.length > 0 && <JudgementLine className="mt-3" />}
       <p className="mt-3 text-xs text-muted-foreground">Ziffr looks again every few hours and says nothing when there is nothing to say.</p>
     </HeadsUpsHint>
   );

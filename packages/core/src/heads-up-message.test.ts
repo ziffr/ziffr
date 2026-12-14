@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { headsUpMessage, WEEKLY_CAP } from "./heads-up-message";
 import { keyMetricIds } from "./heads-up-state";
+import { JUDGEMENT_LINE } from "./takeaways/judgement-line";
 import type { Takeaway } from "./takeaways/takeaway";
 
 const takeaway = (over: Partial<Takeaway>): Pick<{ takeaway: Takeaway }, "takeaway"> => ({ takeaway: { kind: "answer", sentence: "A and B have started moving together.", basis: "changes over 18 months", footer: "This shows what has gone together, not what caused what.", ...over } as Takeaway });
@@ -14,13 +15,14 @@ describe("headsUpMessage", () => {
       "A and B have started moving together.",
       "Changes over 18 months.",
       "This shows what has gone together, not what caused what.",
+      JUDGEMENT_LINE,
       `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Emails in your settings.`,
     ]);
     expect(WEEKLY_CAP).toBe(3);
   });
 
   it("leaves out a basis or a footer that is not there, names one Metric alone, and says nothing for a refusal or no sentence", () => {
-    expect(headsUpMessage(takeaway({ basis: null }), ["Only"])!.text.split("\n")).toHaveLength(3);
+    expect(headsUpMessage(takeaway({ basis: null }), ["Only"])!.text.split("\n")).toHaveLength(4);
     // Without the footer nothing is said at all.
     expect(headsUpMessage(takeaway({ footer: null }), ["Only"])).toBeNull();
     expect(headsUpMessage(takeaway({ footer: "" }), ["Only"])).toBeNull();

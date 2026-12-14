@@ -13,6 +13,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
 import { standingRun, standingState } from "@/app/picker-actions";
 import { TakeawayView } from "@/components/takeaway-view";
+import { JudgementLine } from "@/components/judgement-line";
 import { ResultCharts } from "@/views/result";
 import { keepAsWidget } from "./save-widget";
 import { BookmarkPlus, ChevronRight } from "lucide-react";
@@ -85,6 +86,7 @@ export function StandingEntry({ canvas, suggested = [], calculated = [] }: { can
           {shown && (
             <div role="status" className="space-y-2 border-t border-[var(--border)] pt-3">
               <TakeawayView id={words} takeaway={shown.takeaway} picture={<ResultCharts chart={shown.takeaway.chart} describedBy={words} style={shown.style} yearStart={shown.yearStart} />} />
+              <JudgementLine />
               {/* The widget keeps the picks and the day, never this result: it is worked out again, for whoever opens it, each time. */}
               <Button type="button" variant="outline" disabled={pending} onClick={() => { const name = window.prompt("Save to your widgets as:", "Where does each stand?"); if (name) start(() => keepAsWidget(shown.widget, name)); }}><BookmarkPlus aria-hidden /> Save as widget</Button>
             </div>

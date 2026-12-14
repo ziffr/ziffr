@@ -5,6 +5,7 @@
 // Grid view's Edit mode. Through a View Link it shows only the cards and their numbers, nothing that calls the server.
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
 import { WidgetFrame } from "@/components/widget-frame";
+import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { ThemeScope } from "@/components/theme-scope";
 import { themeDrawn } from "@ziffr/core/font-sets";
 import type { CanvasData, Widget } from "@ziffr/core/types";
@@ -39,6 +40,7 @@ export function DashboardReader({ dashboard, widgets, data, readOnly = false, he
           </section>
         ))}
         </RecipeBudgetProvider>
+        <WidgetsJudgementLine widgets={ordered} />
       </ThemeScope>
     </article>
   );

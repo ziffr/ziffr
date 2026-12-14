@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { BookmarkPlus, ChevronDown, FileDown } from "lucide-react";
 import type { EntryView, PickerRun } from "@ziffr/core/analysis-picker";
 import { TakeawayView } from "@/components/takeaway-view";
+import { JudgementLine } from "@/components/judgement-line";
 import { ResultCharts } from "@/views/result";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
@@ -107,6 +108,7 @@ export function Results({ items, writing }: { items: ResultItem[]; writing: Writ
   return (
     <div className="space-y-3" role="region" aria-label="Results">
       <h2 className="text-sm font-semibold">{items.length === 1 ? "Result" : `Results (the last ${items.length}, newest first)`}</h2>
+      <JudgementLine />
       {items.map((item, i) => <ResultCard key={item.key} item={item} focus={i === 0} writing={writing} />)}
     </div>
   );

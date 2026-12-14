@@ -1031,11 +1031,13 @@ export class Ziffr {
     /** The Methods that fit the Metrics named by slug (at most 50). A Metric the creator does not see is a ZiffrError 404. */
     list: async (metrics: string[]): Promise<AnalysisList> => this.get<AnalysisList>("/analyses", { metric: metrics }),
     /** Runs one Method on Metrics, and answers its Takeaway. Refused (ZiffrError 422) in words when it cannot be run on them. Nothing is saved. */
-    run: async (input: AnalysisRequest): Promise<{ method: string; takeaway: Takeaway }> => (await this.request<{ method: string; takeaway: Takeaway }>("POST", "/analyses/run", undefined, input)).body,
+    run: async (input: AnalysisRequest): Promise<{ method: string; takeaway: Takeaway; judgement_line: string }> => (await this.request<{ method: string; takeaway: Takeaway; judgement_line: string }>("POST", "/analyses/run", undefined, input)).body,
     /** What Ziffr already works out for one Metric (forecast, usual range, reaching its target, when it changed): only the analyses that answered. */
-    takeaways: async (slug: string): Promise<{ metric: { slug: string; name: string }; takeaways: { method: string; title: string; takeaway: Takeaway }[] }> => this.get(`/metrics/${encodeURIComponent(slug)}/takeaways`),
+    takeaways: async (slug: string): Promise<{ metric: { slug: string; name: string }; takeaways: { method: string; title: string; takeaway: Takeaway }[]; judgement_line: string }> => this.get(`/metrics/${encodeURIComponent(slug)}/takeaways`),
     /** The Heads-ups the key's creator is shown in the app, strongest first. */
     headsUps: async (): Promise<HeadsUp[]> => (await this.get<{ items: HeadsUp[] }>("/heads-ups")).items,
+    /** The same Heads-ups with the line to say once beside them. */
+    headsUpList: async (): Promise<{ items: HeadsUp[]; judgement_line: string }> => this.get("/heads-ups"),
   };
 
   /** The key's creator's own Alerts (GLOSSARY: Alert): never anyone else's. Reading needs metrics:read, the rest the
