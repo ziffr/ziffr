@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { RoleCounts } from "../../panel-list";
 import { PanelShell } from "../../panel-nav";
 import { AuditLines } from "../../audit-lines";
-import { LimitSetBy, limitWords } from "../../workspace-limits";
+import { LimitSetBy } from "../../workspace-limits";
+import { limitWords } from "../../limit-words";
 import { KindBadges, TrialWords } from "../words";
 import { WorkspaceActions } from "../workspace-actions";
 
