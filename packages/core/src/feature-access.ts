@@ -530,7 +530,7 @@ export async function getCloudFeatureOrganisation(_caller: CloudCaller, organisa
 /** One page of what Ziffr Cloud set by Organisation, for reconciling: every plan's values and, by Organisation id, its plan and overrides. */
 export type CloudFeatureOrganisationsPage = {
   sizes: Record<string, Record<string, boolean | number>>;
-  items: { organisation: string; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean; scheduled?: PlanScheduled; paymentProblem?: PlanPaymentProblem; managedBy?: string }[];
+  items: { organisation: string; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean; scheduled?: PlanScheduled; paymentProblem?: PlanPaymentProblem; managedBy?: string; billingOwner: { person: string; email: string } | null }[];
   next: string | null;
 };
 
@@ -552,9 +552,12 @@ export async function cloudFeatureAccessByOrganisation(_caller: CloudCaller, pag
   if (plans.error) throw new Error("Feature access could not be read.");
   const byId = new Map((plans.data ?? []).map((r) => [r.id as string, r]));
   const bySize = sizesByName(sizes.data ?? []);
+  // The effective Billing Owner of each Organisation (spec 0114a): one id and one address, so Ziffr Cloud mails the right person. Nothing about other members.
+  const owners = await (await import("./cloud-handover")).cloudBillingOwners(ids);
   return {
     sizes: bySize,
     items: ids.map((id, i) => ({
+      billingOwner: owners.get(id) ?? null,
       ...scheduledOf(byId.get(id)), ...paymentProblemOf(byId.get(id)), ...managedByOf(byId.get(id)), paidPlan: byId.get(id)?.paid_plan === true, organisation: id, size: (rows[i].size as string | null) ?? null, catalogue: (rows[i].catalogue_version as number | null) ?? null,
       overrides: (overs.data ?? []).filter((o) => o.organisation_id === id).map(overrideRow),
     })),

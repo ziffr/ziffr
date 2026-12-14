@@ -44,8 +44,8 @@ function cloudSecret(env: Env): Buffer | null {
   return secret.length >= 32 ? secret : null;
 }
 
-/** One of the two keys derived from the secret, each with a label of its own. */
-function derived(env: Env, label: "ziffr/cloud-api/v1" | "ziffr/cloud-handover/v1"): Buffer | null {
+/** One of the two keys derived from the secret, each with a label of its own (shared with the v2 handover, `cloud-handover.ts`). */
+export function derived(env: Env, label: "ziffr/cloud-api/v1" | "ziffr/cloud-handover/v1"): Buffer | null {
   const secret = cloudSecret(env);
   return secret ? Buffer.from(hkdfSync("sha256", secret, Buffer.alloc(0), label, 32)) : null;
 }
@@ -276,7 +276,7 @@ export function handoverAddress(h: { url: string; token: string }): string {
 }
 
 /** This Installation's own address, as the handover token names it; null without ZIFFR_SITE_URL. */
-function siteOrigin(env: Env): string | null {
+export function siteOrigin(env: Env): string | null {
   try { return env.ZIFFR_SITE_URL ? new URL(env.ZIFFR_SITE_URL).origin : null; } catch { return null; }
 }
 
