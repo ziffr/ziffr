@@ -27,9 +27,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  # A newer push to a pull request cancels its older run. On main every commit keeps its run: the release asks for
-  # the push run of the very commit it tags. The merge queue replaces groups itself.
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
+  # A newer push to a pull request cancels its older run. On main every commit has a group of its own and keeps its
+  # run: the release asks for the push run of the very commit it tags, and a shared group would drop a queued one.
+  # The merge queue replaces groups itself.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Everything quick, in jobs that run side by side (hygiene, bookkeeping, static, the slides and the unit tests) and one `check` that answers for them (branch protection asks for
