@@ -68,6 +68,10 @@
       "answer": "Your Workspace stays, on the Free plan. Nothing is charged, because we never asked for a card."
     },
     {
+      "question": "Which analyses are free, and which are not?",
+      "answer": "Every plan includes four everyday analyses: Where is it heading? Will we reach the Target? What is usual for it, and is this value unusual? Does A move with B? Team and Business add twelve more: Did something change, and when? Did it work? Why did it change from last period? How much do the biggest rows make up? Which few rows make up most of it? How do these Metrics move together? Do A and B rise and fall in step, whatever their size? Do A and B still move together when C is held the same? Does A come before B, and by how long? What moves B? What does B need to reach a value? What if A changes? Founder, Team and Business can also write their own analyses. The Takeaways and Heads-ups Ziffr sends on its own are free for everyone."
+    },
+    {
       "question": "Do I need a plan to start?",
       "answer": "No. Everyone starts with the trial. You choose a plan inside Ziffr, when you want one."
     },
