@@ -137,6 +137,10 @@ _Avoid_: Integration, way (in a heading or a list of them)
 A Connector used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
 _Avoid_: Input, integration
 
+**Metric File**:
+A CSV file an Owner or Admin uses to create many Metrics at once, one row per Metric, checked and shown in a preview before anything is made (spec 0115). Each Metric is made the way the New metric form makes one, so every limit and rule still applies; a Metric whose name exists is skipped, and a row with no Member as Metric Owner is owned by the person who uploaded it. It names no Workflow, Approver or Share and sends no invitation or message.
+_Avoid_: Metric Import (Import means a Feed's history), bulk upload
+
 **Submitter**:
 A person allowed to record observations for a given metric: a Member, a Guest, a Contact without a login, or a Feed. A person who submits a Metric sees it, so its owner adds anyone, and an Editor adds only people who see it already.
 _Avoid_: Reporter, contributor
