@@ -2,6 +2,7 @@ import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { barChart, chart, chartFrame, deck, frame, group, names, paragraph, read, run, series, table, textBox, workbook } from "../test/pptx-deck";
 import { fillPptx, type NumberFormat, type Place, type TextValue } from "./fill";
+import { openPptx } from "./open";
 
 const EUR: NumberFormat = { decimals: 1, style: "1,234.5", before: "€ ", after: "m", scale: 1e6 };
 const money = (number: number | null): TextValue => ({ number, format: EUR });
@@ -200,7 +201,7 @@ describe("chart places", () => {
     });
     const think = '<p:nvPr><p:custDataLst><p:tags r:id="t1"/></p:custDataLst></p:nvPr>';
     const file = deck([1, 2, 3, 4, 5].map((n) => chartFrame(n + 1, `c${n}`)).join("") + chartFrame(7, "c1", think) + chartFrame(8, "c6"), {
-      charts: [{ xml: scatter }, { xml: plain3, linked: true }, { xml: plain3, book: formula }, { xml: header, book: tableBook }, { xml: plain3 }, { xml: plain3 }],
+      charts: [{ xml: scatter }, { xml: plain3.replace(/c:externalData/g, "c:other"), linked: true }, { xml: plain3, book: formula }, { xml: header, book: tableBook }, { xml: plain3 }, { xml: plain3 }],
       slideRels: [["t1", "tags", "../tags/tag1.xml"]],
       extra: { "ppt/tags/tag1.xml": '<tagLst><tag name="THINKCELLSHAPEDONOTDELETE" val="x"/></tagLst>' },
     });
@@ -224,5 +225,88 @@ describe("chart places", () => {
       "chart-shape",
     ]);
     for (const n of [1, 2, 3, 4, 5, 6]) expect(read(out, `ppt/charts/chart${n}.xml`)).toBe(read(file, `ppt/charts/chart${n}.xml`));
+  });
+});
+
+describe("charts in full", () => {
+  type Chart = Extract<Place, { kind: "chart" }>;
+  const one = (values: (number | null)[], categories?: Chart["categories"]): Chart => ({ kind: "chart", slide: 1, shape: "2", categories, series: [{ index: 0, values }] });
+  const fill = (xml: string, place: Place, book?: Uint8Array) => fillPptx(deck(chartFrame(2, "c1"), { charts: [{ xml, book }] }), [place]);
+  const chartXml = (file: Uint8Array) => read(file, "ppt/charts/chart1.xml");
+  const warnings = (result: ReturnType<typeof fillPptx>) => (result.outcomes[0].filled ? result.outcomes[0].warnings : result.outcomes[0].reason);
+  const withCategories = (xml: string, categories: string) => xml.slice(0, xml.indexOf("<c:cat>")) + `<c:cat>${categories}</c:cat>` + xml.slice(xml.indexOf("</c:cat>") + 8);
+
+  it("rolls a window of categories kept as one level of a multi-level cache", () => {
+    const multi = withCategories(series(0, "B", [1, 2, 3]), '<c:multiLvlStrRef><c:f>Sheet1!$A$2:$A$4</c:f><c:multiLvlStrCache><c:ptCount val="3"/><c:lvl><c:pt idx="0"><c:v>Jan</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef>');
+    const result = fill(chart(barChart(multi)), one([7, 8, 9], ["Feb", "Mar", "Apr"]));
+    expect(warnings(result)).toEqual([]);
+    expect(chartXml(result.file)).toContain('<c:lvl><c:pt idx="0"><c:v>Feb</c:v></c:pt>');
+    expect(sheet(result.file)).toContain('<t xml:space="preserve">Apr</t>');
+  });
+
+  it("draws a missing value as a gap, not as zero", () => {
+    const zero = chart(barChart(series(0, "B", [1, 2, 3]))).replace("</c:plotArea>", '</c:plotArea><c:dispBlanksAs val="zero"/>');
+    expect(chartXml(fill(zero, one([1, null, 3])).file)).toContain('<c:dispBlanksAs val="gap"/>');
+    expect(chartXml(fill(chart(barChart(series(0, "B", [1, 2, 3]))), one([1, null, 3])).file)).toContain('<c:dispBlanksAs val="gap"/></c:chart>');
+  });
+
+  it("warns when a value or a stack leaves a fixed axis", () => {
+    const axis = '<c:valAx><c:axId val="7"/><c:scaling><c:max val="10"/><c:min val="0"/></c:scaling></c:valAx>';
+    const plot = (grouping: string) => `<c:barChart><c:grouping val="${grouping}"/>${series(0, "B", [1, 2, 3])}${series(1, "C", [4, 5, 6])}<c:axId val="7"/></c:barChart>${axis}`;
+    expect(warnings(fill(chart(plot("clustered")), one([1, 2, 3])))).toEqual([]);
+    expect(warnings(fill(chart(plot("clustered")), one([1, 2, 11])))).toEqual(["outside-axis"]);
+    expect(warnings(fill(chart(plot("stacked")), one([1, 2, 5])))).toEqual(["outside-axis"]);
+  });
+
+  it("renames the table column of a header cell it writes", () => {
+    const table = '<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ref="A1:B4"><tableColumns count="2"><tableColumn id="1" name="Month"/><tableColumn id="2" name="Jan"/></tableColumns></table>';
+    const book = workbook(undefined, {
+      "xl/worksheets/_rels/sheet1.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="t" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>`,
+      "xl/tables/table1.xml": table,
+    });
+    const across = withCategories(series(0, "B", [1]), '<c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/></c:strCache></c:strRef>').replace("Sheet1!$B$2:$B$4", "Sheet1!$B$2");
+    const result = fill(chart(barChart(across)), one([5], ["Feb & on"]), book);
+    expect(warnings(result)).toEqual([]);
+    expect(read(unzipSync(result.file)["ppt/embeddings/book1.xlsx"], "xl/tables/table1.xml")).toBe(table.replace('name="Jan"', 'name="Feb &amp; on"'));
+  });
+
+  it("gives a linked chart a workbook of its own and takes the outside link out", () => {
+    const name = '<c:tx><c:strRef><c:f>[1]Frequency!$F$4</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Sales</c:v></c:pt></c:strCache></c:strRef></c:tx>';
+    const range = '<c:extLst><c:ext uri="y"><c15:datalabelsRange><c15:f>[1]Frequency!$D$2:$D$4</c15:f></c15:datalabelsRange></c:ext></c:extLst>';
+    const xml = chart(barChart(series(0, "B", [1, 2, 3], name, range), series(1, "C", [4, 5, 6])), "<c:pivotSource/>")
+      .replaceAll("Sheet1!", "[1]Frequency!")
+      .replace('<c:externalData r:id="rId1"/>', '<c:externalData r:id="rId1"><c:autoUpdate val="1"/></c:externalData>');
+    const file = deck(chartFrame(2, "c1") + chartFrame(3, "c2"), { charts: [{ xml, linked: true }, { xml, linked: true }] });
+    const first = one([7, null, 9], ["Feb", "Mar", "Apr"]);
+    first.series.push({ index: 1, values: [4, 5, 6] });
+    const { file: out, outcomes } = fillPptx(file, [first, { ...one([1, 2, 3]), shape: "3" }]);
+    expect(outcomes[0]).toEqual({ filled: true, warnings: ["label-made-automatic", "pivot-link-removed", "workbook-link-removed"] });
+    expect(outcomes[1].filled).toBe(true);
+    const filled = chartXml(out);
+    expect(filled).not.toMatch(/Frequency|datalabelsRange|autoUpdate val="1"/);
+    expect([...filled.matchAll(/<c:f>([^<]*)</g)].map((m) => m[1])).toEqual(["Sheet1!$B$1", "Sheet1!$A$2:$A$4", "Sheet1!$B$2:$B$4", "Sheet1!$A$2:$A$4", "Sheet1!$C$2:$C$4"]);
+    expect(read(out, "ppt/charts/_rels/chart1.xml.rels")).not.toMatch(/External|somewhere/);
+    expect(read(out, "ppt/charts/_rels/chart2.xml.rels")).toContain('Target="../embeddings/ziffrChart2.xlsx"');
+    expect(read(out, "[Content_Types].xml")).toContain('Extension="xlsx"');
+    const own = sheet(out, "ppt/embeddings/ziffrChart1.xlsx");
+    expect(own).toContain('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Feb</t>');
+    expect(own).toContain('<c r="B2"><v>7</v></c><c r="C2"><v>4</v></c>');
+    expect(own).toContain('<c r="B3"/>');
+    // The copy passes the same safe opening as an upload, its new workbooks included.
+    expect(() => openPptx(out)).not.toThrow();
+  });
+
+  it("refuses a chart, or charts together, claiming more series or points than any chart holds", () => {
+    const claimed = (count: number, points: number) =>
+      chart(barChart(...Array.from({ length: count }, (_, i) => series(i, "B", [1, 2, 3]).replaceAll('<c:ptCount val="3"/>', `<c:ptCount val="${points}"/>`))));
+    const tooLarge = (charts: string[]) => {
+      const file = deck(charts.map((_, i) => chartFrame(i + 2, `c${i + 1}`)).join(""), { charts: charts.map((xml) => ({ xml, book: workbook() })) });
+      const places = charts.map((_, i): Place => ({ ...one([1, 2, 3]), shape: String(i + 2) }));
+      expect(() => fillPptx(file, places)).toThrow(expect.objectContaining({ code: "too-large" }));
+    };
+    tooLarge([claimed(256, 3)]);
+    tooLarge([claimed(200, 10000)]);
+    tooLarge([claimed(1, 1e12)]);
+    tooLarge(Array.from({ length: 6 }, () => claimed(2, 9000)));
   });
 });

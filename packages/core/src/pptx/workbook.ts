@@ -4,7 +4,7 @@
 
 import { readPart, writePart, type Parts } from "./package";
 import { relations } from "./slides";
-import { all, child, children, escapeXml, parseXml, path, setInner, splice, type Element } from "./xml";
+import { all, child, children, escapeXml, parseXml, path, setAttribute, setInner, splice, type Element, type Splice } from "./xml";
 import type { LeftReason } from "./places";
 
 /** New content for the cells a range names, in its order; null empties a cell. */
@@ -46,16 +46,41 @@ function sheetsOf(book: Parts): Map<string, string> {
   return new Map(all(parseXml(source), "x:sheet").map((s) => [s.attrs.name, rels.get(s.attrs["r:id"])?.target ?? ""]));
 }
 
-/** Whether a cell is in the header row of a table, where its text is also the column's name. */
-function inTableHeader(book: Parts, sheet: string, cells: Cell[]): boolean {
-  return [...relations(book, sheet).values()].some((relation) => {
+/** Whether any formula of the workbook names table columns, as in "Table1[Sales]"; renaming one would break it. */
+function namesColumns(book: Parts): boolean {
+  const formula = /<(\w+:)?(f|definedName|calculatedColumnFormula)\b[^>]*>[^<]*\[/;
+  return [...book.keys()].some((name) => /^xl\/(workbook|worksheets\/[^/]+|tables\/[^/]+)\.xml$/i.test(name) && formula.test(readPart(book, name)!));
+}
+
+/** A header cell of a table is also the column's name: the table parts with the new names, or null when the cells cannot
+ * be names (empty, a number, twice the same) or a formula uses the old ones. */
+function renameColumns(book: Parts, sheet: string, cells: Cell[]): [string, string][] | null {
+  const changed: [string, string][] = [];
+  for (const relation of relations(book, sheet).values()) {
     const source = !relation.external && relation.type.endsWith("/table") ? readPart(book, relation.target) : null;
-    if (!source) return false;
+    if (!source) continue;
     const table = parseXml(source);
     const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(table.attrs.ref ?? "");
-    if (!m || table.attrs.headerRowCount === "0") return false;
-    return cells.some((c) => c.row === Number(m[2]) && c.column >= columnNumber(m[1]) && c.column <= columnNumber(m[3]));
-  });
+    if (!m || table.attrs.headerRowCount === "0") continue;
+    const first = columnNumber(m[1]);
+    const header = cells.filter((c) => c.row === Number(m[2]) && c.column >= first && c.column <= columnNumber(m[3]));
+    if (!header.length) continue;
+    const columns = children(child(table, "x:tableColumns"), "x:tableColumn");
+    const names = columns.map((c) => c.attrs.name ?? "");
+    const splices: Splice[] = [];
+    for (const cell of header) {
+      const at = cell.column - first;
+      const name = cell.value;
+      if (!columns[at] || typeof name !== "string" || !name.trim() || name.length > 255 || /[\u0000-\u001f]/.test(name)) return null;
+      if (name === names[at]) continue;
+      names[at] = name;
+      splices.push(setAttribute(source, columns[at], "name", name));
+    }
+    if (!splices.length) continue;
+    if (new Set(names.map((n) => n.toLowerCase())).size !== names.length || namesColumns(book)) return null;
+    changed.push([relation.target, splice(source, splices)]);
+  }
+  return changed;
 }
 
 /** One cell as XML; `prefix` is the sheet's own, and the cell keeps its style. */
@@ -99,12 +124,11 @@ function writeSheet(source: string, sheetData: Element, cells: Cell[]): string {
 }
 
 /** Why the cells of a sheet cannot be written, or null when they can. */
-function blocked(book: Parts, sheet: string, sheetData: Element, cells: Cell[]): LeftReason | null {
+function blocked(sheetData: Element, cells: Cell[]): LeftReason | null {
   const rows = children(sheetData, "x:row");
   if (rows.some((r) => !r.attrs.r || children(r, "x:c").some((c) => !c.attrs.r))) return "unreadable-chart";
   const wanted = new Set(cells.map((c) => `${columnLetters(c.column)}${c.row}`));
-  if (rows.some((r) => children(r, "x:c").some((c) => wanted.has(c.attrs.r) && child(c, "x:f")))) return "formula-workbook";
-  return inTableHeader(book, sheet, cells) ? "unreadable-chart" : null;
+  return rows.some((r) => children(r, "x:c").some((c) => wanted.has(c.attrs.r) && child(c, "x:f"))) ? "formula-workbook" : null;
 }
 
 /** How to write the ranges into an opened workbook, or why they cannot be. Nothing changes until `commit` is called. */
@@ -122,11 +146,13 @@ export function fillWorkbook(book: Parts, writes: RangeWrite[]): { commit: () =>
     const source = readPart(book, part);
     const sheetData = source ? path(parseXml(source), "x:sheetData") : undefined;
     if (!source || !sheetData) return { reason: "unreadable-chart" };
-    const reason = blocked(book, part, sheetData, cells);
+    const reason = blocked(sheetData, cells);
     if (reason) return { reason };
     // The same cell may be named twice (categories shared by every series); the last one stands.
     const once = new Map(cells.map((c) => [`${c.column}:${c.row}`, c]));
-    changed.push([part, writeSheet(source, sheetData, [...once.values()])]);
+    const tables = renameColumns(book, part, [...once.values()]);
+    if (!tables) return { reason: "unreadable-chart" };
+    changed.push([part, writeSheet(source, sheetData, [...once.values()])], ...tables);
   }
   return { commit: () => changed.forEach(([part, text]) => writePart(book, part, text)) };
 }
