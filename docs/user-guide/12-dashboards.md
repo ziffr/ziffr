@@ -170,6 +170,16 @@ A widget that shows an **Archived Metric** keeps drawing its history and is mark
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
 
+### The Metric set
+
+A dashboard can hold a **Metric set**: the Metrics it is about, such as your regions. Its owner and Editors open **Metric set** in the dashboard's More menu and add or remove Metrics there.
+
+- A new widget on this dashboard that shows several Metrics starts with the set ticked. Untick what you do not want before you add it. A ranking made in Analyze does not start from the set yet.
+- A widget keeps its own list. Changing the set changes no widget that is already there.
+- **Add to every widget** puts one Metric of the set into every widget on the dashboard that takes many Metrics. It says first how many widgets will change. Widgets that already have it, or that need exactly one Metric per place, are left alone. A ranking does not take a Metric that is a total of the others in it, or one of a different unit.
+- Offered numbers cannot be part of the set yet, and widgets that hold one are left alone.
+- You only see the Metrics of the set that you may see. The others are left out, and stay in the set when you change it.
+
 ### Numbers offered by another Workspace
 
 In a widget that shows an offered number, its name is a link for members: it opens the number's [own read-only page](21-offered-metrics.md#its-page).
