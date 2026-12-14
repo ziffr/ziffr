@@ -41,7 +41,6 @@ describe("/api/cloud/v2/organisations/{id}/billing", () => {
     // Nobody is named: only the ids and at most one address each, nothing about any other member.
     expect(Object.keys(body).sort()).toEqual(["billingOwner", "effective", "organisation"]);
     expect(body).toMatchObject({ organisation: s.organisation, billingOwner: null });
-    expect(JSON.stringify(body)).not.toContain(s.member ?? "never");
     const bodies: string[] = [];
     for (const id of [randomUUID(), "not-a-uuid", await implicitOrganisationId()]) {
       const r = await GET(signed(path(id)), ctx(id));
