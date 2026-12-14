@@ -83,3 +83,4 @@ Prices; a Business Catalogue Entry (spec 0087); selling single questions; changi
 2. **The Trial includes all twelve; the Founder Plan does not; only Team and Business include them.** Reason: a Trial shows the real product; the Founder Plan is not the paid reading tier.
 3. **One key, `analyses_paid`.** Reason: one product line, small Catalogue.
 4. **A View Link may keep showing a paid result saved while the plan was on, dated after a lapse.** Reason: the same as for members.
+5. **The demo Workspace resolves both keys (`analyses_paid`, `analysis_recipes`) on; a Practice Workspace follows its plan.** Decided by the builder of ticket #3124 under the owner's delegation, 2026-12-14. Reason: the demo shows the whole product, and it holds no plan of its own (`featureAccess` answers for it before any plan is read); a Practice Workspace is a person's own try-out and shows what their plan gives.

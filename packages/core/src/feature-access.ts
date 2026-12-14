@@ -45,6 +45,10 @@ export const FEATURES = {
   // The paid Analysis "Where does each stand?" (spec 0097, ee/peer-standing): the most peers one standing may use. The free 3 is a
   // taste, so `free` with a default of 3 (a License never lowers it); a grant gives more, up to 50; 0 switches the Analysis off.
   peer_standing_peers: { kind: "number", combine: "override_replaces_size", tier: "free", default: 3, description: "Peer standing: the most peers one standing (\"Where does each stand?\") may use; the free 3 is a taste." },
+  // The Analyses of spec 0116: the twelve paid questions of the Method picker (analyses-gate.ts) and writing and running Analysis Recipes.
+  // Founder has Recipes but not the twelve; the demo Workspace has both on (see featureAccess); the plan values are Ziffr Cloud's data.
+  analyses_paid: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analyses: the twelve questions of the Method picker that are included in Business." },
+  analysis_recipes: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analysis Recipes: writing your own analyses and running them." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },
@@ -254,6 +258,8 @@ export async function organisationFeatureAccess(organisationId: string, key: str
  * person's data. */
 export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
   featureDefinition(key);
+  // The demo Workspace shows the whole product (spec 0116, decision 5): both Analyses keys on, whatever the plan. A Practice Workspace follows its plan.
+  if (actor.workspaceId === DEMO_WORKSPACE_ID && (key === "analyses_paid" || key === "analysis_recipes")) return { key, kind: "flag", value: true, source: "default", endsAt: null, lapsed: false };
   // A Trial Workspace answers for Release Lists itself: few Recipients while it runs, nothing once it has ended.
   // Trials exist only on hosted Ziffr, so elsewhere nothing is read.
   const trial = cloudEnabled() ? await trialReleaseListAccess(actor.workspaceId, key, now) : null;
