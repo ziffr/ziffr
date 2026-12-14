@@ -4,7 +4,7 @@
 // is never folded unseen. The fold itself is the roll-up's (`foldWhole`): the same database step as the Lock's and the nightly job.
 // Security: who may do this is who may set the Metric's Retention (an Owner, an Admin or the Metric's owner; never a Guest, a key or
 // the demo). The preview shows the figure and the summary of a Metric the person sees and may change, and nothing of a period
-// waiting for Approval (a number nobody has vouched for yet). Ids and the period come from a browser: shapes are checked here.
+// waiting for Approval or rejected (a number nobody has vouched for). Ids and the period come from a browser: shapes are checked here.
 import { visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { ARCHIVED_REFUSAL } from "./archived-metrics";
@@ -71,9 +71,11 @@ export async function consolidationPreview(actor: Actor, metricId: number, perio
   if (periodStart(period, m.period, await yearStartOf(actor.workspaceId)) !== period) return { ok: false, why: "That is not a period of this Metric." };
   if (m.archived_at) return { ok: false, why: ARCHIVED_REFUSAL };
   const ws = actor.workspaceId;
-  const { data: state } = await db().from("period_states").select("state").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).maybeSingle();
-  // A number nobody has vouched for yet is not shown, not even to the person who changes the Metric.
+  const { data: state, error } = await db().from("period_states").select("state, rejected").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).maybeSingle();
+  if (error) throw new Error("The period could not be read. Try again in a moment.");
+  // A number nobody has vouched for is not shown, not even to the person who changes the Metric: the held periods of `heldPeriods`.
   if (state?.state === "approval") return { ok: false, why: "This period is waiting for Approval. Consolidate its readings once it is decided." };
+  if (state?.rejected) return { ok: false, why: "This period's value was rejected. Consolidate its readings once a new value is in." };
   const { rows, values, summary, whole, withSet } = await liveRawOf(ws, m.id, period);
   if (withSet) return { ok: false, why: "A Feed sends this period as a whole set, so its readings are not consolidated." };
   if (!values.length) return { ok: false, why: NOTHING };
