@@ -56,7 +56,7 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 | View Links | A View Link is a secret in an address. Make them again. |
 | Plan, Billing, Allowances, Limits | They belong to the Installation that sells them. |
 | Sent-mail history, Outbox, Audit Log | They are the record of the old Installation. |
-| Approvals, Threads, Snapshots, Retentions | They are in the file, but the import does not bring them in yet. The report says so. Ask again for what you still need. |
+| Approvals and their decisions, Threads, Snapshots, Retentions, Stand-ins | They are in the file, but the import does not bring them in yet. The report says so. A value that was waiting for an Approval is not held on the new Installation: check the open Approvals and take your Snapshots' figures before you close the old Workspace. |
 | Numbers of Offered Metrics | They are read live from the Workspace that offers them, never copied. |
 | Metrics nobody shared with the exporter | The file holds what its maker may see, nothing more. |
 | Values with more than eight decimals, text too long for its field | Left out and listed, never cut short. |
@@ -105,10 +105,10 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 
 1. **Export.** The Owner opens **Settings**, **Workspace Export** and chooses **Download the Workspace Export**. An Organisation Admin who is also Owner of every Workspace sees **Download the Organisation Export** on the same page and gets one archive with a file for each Workspace and a list. The download starts when the file is ready, and a very large Workspace takes a while.
 2. **Check the file.** The page's list of what stays out is the first check. Keep the size and the checksum.
-3. **Hand it over.** Import it yourself (own Ziffr: **New workspace**, **From a Workspace Export**, or in First Steps **Coming from another Ziffr? Start from a Workspace Export**), or send it to the Ziffr Cloud operator. An Organisation archive is read by whoever runs the new Installation.
+3. **Hand it over.** Import it yourself (own Ziffr: **New workspace**, **From a Workspace Export**, or in First Steps **Coming from another Ziffr? Start from a Workspace Export**), or send it to the Ziffr Cloud operator. An Organisation archive is read by whoever runs the new Installation; there is no page for it yet. The person it is imported for becomes its only **Organisation Admin**, so add the others again afterwards.
 4. **The dry-run report.** Choose **Check the file**. Nothing is written. The report counts every kind of record and the values and sum per Metric, lists the Contacts with their addresses, names what is left out and why, and checks your limits and the name of the Workspace. A limit is never raised by a file: if you are over, nothing is made. A name that is taken is not merged.
 5. **Read it.** Compare the counts with what you wrote down. Tick **I have read this and want to import it**.
-6. **Import.** Choose **Import this file**. It makes a new Workspace with its own key and writes everything through the same rules as the app. It sends no mail, asks nobody for values and fires no Webhook.
+6. **Import.** Choose **Import this file**. It makes a new Workspace with its own key and writes everything through the same rules as the app. While it runs it sends no mail, asks nobody for values and fires no Webhook.
 7. **Verify.** At the end the import compares the values and their sum for every Metric with the report. If one differs, it deletes what it made and says which Metric. If all match, the Workspace opens and you are its Owner.
 
 ## After the move
@@ -120,7 +120,7 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 - [ ] Make Webhooks again and send View Links again.
 - [ ] Make new Access Keys and give them to your programs and assistants.
 - [ ] Check each Workflow's Prompt schedule, your Alerts (they arrive paused), Delivery Preferences and Retentions. Switch on only what you checked.
-- [ ] Check Shares and Groups. In an Organisation, check the Offers.
+- [ ] Check Shares and Groups. In an Organisation, check the Offers and add the other Organisation Admins.
 - [ ] Archive the Metrics that were archived before. Set up Starter Kits again if you need them.
 - [ ] Run both side by side for a short time, then stop collecting on the old one.
 - [ ] Close the old Workspace: **Settings**, **Workspace**, **Delete this Workspace**. It waits seven days, and every Owner is emailed. Take a last Workspace Export first if you want one.
