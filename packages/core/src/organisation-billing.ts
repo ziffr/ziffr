@@ -101,9 +101,12 @@ export async function offerOrganisationBilling(person: BillingPerson, organisati
 /** The person offered takes billing over: they must still hold a role, not be blocked, and be the one offered. */
 export async function acceptOrganisationBilling(person: BillingPerson, organisationId: string): Promise<void> {
   await start(person, organisationId);
+  const before = await effectiveBillingOwnerOf(organisationId);
   const wrote = await rpc<boolean>("organisation_billing_accept", { p_org: organisationId, p_person: person.personId }, "Billing could not be taken over.");
   if (!wrote) throw new Forbidden("Billing was not offered to you.");
   await writeOrganisationLog({ organisationId, kind: "Billing accepted", actorId: person.personId, subjectPersonId: person.personId });
+  // The old holder hears that billing moved (only while billing is at the Organisation); never throws.
+  await (await import("./organisation-billing-mail")).announceBillingMoved(organisationId, before);
 }
 
 /** The person offered says no: the offer is cleared and the holder stays. */
@@ -130,8 +133,12 @@ export async function withdrawOrganisationBillingOffer(person: BillingPerson, or
 /** The first buyer: an Organisation Admin who buys while nobody is named and no Plan is paid becomes the Billing Owner. True when it took effect (so the other Admins can be told); false changes nothing. */
 export async function takeBillingAsFirstBuyer(person: BillingPerson, organisationId: string): Promise<boolean> {
   await start(person, organisationId);
+  const before = await effectiveBillingOwnerOf(organisationId);
   const took = await rpc<boolean>("organisation_billing_first_buyer", { p_org: organisationId, p_person: person.personId }, "Billing could not be taken over.");
-  if (took) await writeOrganisationLog({ organisationId, kind: "Billing taken by first buyer", actorId: person.personId, subjectPersonId: person.personId });
+  if (took) {
+    await writeOrganisationLog({ organisationId, kind: "Billing taken by first buyer", actorId: person.personId, subjectPersonId: person.personId });
+    await (await import("./organisation-billing-mail")).announceBillingMoved(organisationId, before);
+  }
   return took;
 }
 
