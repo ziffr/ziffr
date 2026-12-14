@@ -2,7 +2,7 @@
 // shows the same figures as the chart. Cells are written as numbers or plain text, never as formulas; a chart whose
 // cells are calculated is left. Every other cell and sheet stays in the workbook as it was.
 
-import { closeZip, openZip, readPart, refuseActiveContent, writePart, type Parts } from "./package";
+import { readPart, writePart, type Parts } from "./package";
 import { relations } from "./slides";
 import { all, child, children, escapeXml, parseXml, path, setInner, splice, type Element } from "./xml";
 import type { LeftReason } from "./places";
@@ -107,10 +107,8 @@ function blocked(book: Parts, sheet: string, sheetData: Element, cells: Cell[]):
   return inTableHeader(book, sheet, cells) ? "unreadable-chart" : null;
 }
 
-/** The workbook with the ranges written, or why it cannot be. */
-export function fillWorkbook(bytes: Uint8Array, writes: RangeWrite[]): { file: Uint8Array } | { reason: LeftReason } {
-  const book = openZip(bytes);
-  refuseActiveContent(book);
+/** How to write the ranges into an opened workbook, or why they cannot be. Nothing changes until `commit` is called. */
+export function fillWorkbook(book: Parts, writes: RangeWrite[]): { commit: () => void } | { reason: LeftReason } {
   const sheets = sheetsOf(book);
   const bySheet = new Map<string, Cell[]>();
   for (const write of writes) {
@@ -119,6 +117,7 @@ export function fillWorkbook(bytes: Uint8Array, writes: RangeWrite[]): { file: U
     if (!found || !part) return { reason: "unreadable-chart" };
     bySheet.set(part, [...(bySheet.get(part) ?? []), ...found.cells]);
   }
+  const changed: [string, string][] = [];
   for (const [part, cells] of bySheet) {
     const source = readPart(book, part);
     const sheetData = source ? path(parseXml(source), "x:sheetData") : undefined;
@@ -127,7 +126,7 @@ export function fillWorkbook(bytes: Uint8Array, writes: RangeWrite[]): { file: U
     if (reason) return { reason };
     // The same cell may be named twice (categories shared by every series); the last one stands.
     const once = new Map(cells.map((c) => [`${c.column}:${c.row}`, c]));
-    writePart(book, part, writeSheet(source, sheetData, [...once.values()]));
+    changed.push([part, writeSheet(source, sheetData, [...once.values()])]);
   }
-  return { file: closeZip(book) };
+  return { commit: () => changed.forEach(([part, text]) => writePart(book, part, text)) };
 }

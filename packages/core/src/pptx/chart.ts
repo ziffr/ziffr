@@ -133,15 +133,20 @@ function points(source: string, { cache, write }: Target): Splice {
   return { start: count.end, end: child(cache, "c:extLst")?.start ?? cache.close, with: xml.join("") };
 }
 
+/** The workbooks of a file by part name, each opened once by `openPptx`, and the names of those written to. */
+export type Books = { opened: Map<string, Parts>; written: Set<string> };
+
 /** Writes the chart and its workbook, or leaves both and says why. */
-export function fillChart(parts: Parts, chart: string, place: ChartPlace): Outcome {
+export function fillChart(parts: Parts, books: Books, chart: string, place: ChartPlace): Outcome {
   const source = readPart(parts, chart);
   if (!source) return left("no-such-place");
   try {
     const root = parseXml(source);
     const book = workbookOf(parts, chart);
     const { targets, series, cleared } = targetsOf(root, place);
-    const filled = fillWorkbook(parts.get(book)!, targets.map((t) => t.write));
+    const opened = books.opened.get(book);
+    if (!opened) return left("unreadable-chart");
+    const filled = fillWorkbook(opened, targets.map((t) => t.write));
     if ("reason" in filled) return left(filled.reason);
     const splices = targets.map((t) => points(source, t));
     const labels = series.map((s) => fixLabels(source, s));
@@ -151,8 +156,10 @@ export function fillChart(parts: Parts, chart: string, place: ChartPlace): Outco
     if (labels.some((l) => l.replaced)) warnings.push("label-made-automatic");
     if (pivot) warnings.push("pivot-link-removed");
     if (cleared) warnings.push("chart-cleared");
-    writePart(parts, chart, splice(source, splices));
-    parts.set(book, filled.file);
+    const written = splice(source, splices);
+    filled.commit();
+    books.written.add(book);
+    writePart(parts, chart, written);
     return { filled: true, warnings };
   } catch (error) {
     if (error instanceof Left) return left(error.reason);

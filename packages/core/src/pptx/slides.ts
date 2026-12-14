@@ -1,10 +1,11 @@
 // Finding the slides of an uploaded .pptx and what stands on them (spec 0118, ticket 1). Only slides are read: speaker
 // notes, layouts and masters are never changed. Everything found here is untrusted text from the file.
 
-import { readPart, refuseActiveContent, type Parts } from "./package";
+import { readPart, type Parts } from "./package";
 import { all, child, children, parseXml, path, PptxRefused, type Element } from "./xml";
 
-/** A relationship of a part: where it points (a part name) or, when `external`, an address that is never followed. */
+/** A relationship of a part: the part it points to. One that points outside the file is `external` and has no target:
+ * its address is never kept, so it cannot be followed. */
 export type Relation = { type: string; target: string; external: boolean };
 
 /** The folder-and-file name of a relationship target seen from the part that names it. */
@@ -30,32 +31,15 @@ export function relations(parts: Parts, part: string): Map<string, Relation> {
   if (!source) return found;
   for (const r of all(parseXml(source), "rel:Relationship")) {
     const external = r.attrs.TargetMode === "External";
-    found.set(r.attrs.Id, { type: r.attrs.Type ?? "", target: external ? r.attrs.Target : resolveTarget(part, r.attrs.Target ?? ""), external });
+    found.set(r.attrs.Id, { type: r.attrs.Type ?? "", target: external ? "" : resolveTarget(part, r.attrs.Target ?? ""), external });
   }
   return found;
 }
 
-const MAIN_TYPES = new Set(["presentation", "slideshow", "template"].map((kind) => `application/vnd.openxmlformats-officedocument.presentationml.${kind}.main+xml`));
-
-/** Refuses a file whose presentation part is not declared as a presentation, slideshow or template without macros. */
-function checkMainType(parts: Parts): void {
-  const source = readPart(parts, "[Content_Types].xml");
-  if (!source) throw new PptxRefused("not-a-pptx");
-  const root = parseXml(source);
-  const declared =
-    all(root, "types:Override").find((o) => o.attrs.PartName?.toLowerCase() === "/ppt/presentation.xml") ??
-    all(root, "types:Default").find((d) => d.attrs.Extension?.toLowerCase() === "xml");
-  const type = declared?.attrs.ContentType ?? "";
-  if (/macroEnabled/i.test(type)) throw new PptxRefused("unsafe");
-  if (!MAIN_TYPES.has(type)) throw new PptxRefused("not-a-pptx");
-}
-
-/** The part names of the slides in the order they are shown. */
+/** The part names of the slides in the order they are shown, of a file `openPptx` has opened. */
 export function slideNames(parts: Parts): string[] {
   const source = readPart(parts, "ppt/presentation.xml");
   if (!source) throw new PptxRefused("not-a-pptx");
-  checkMainType(parts);
-  refuseActiveContent(parts);
   const rels = relations(parts, "ppt/presentation.xml");
   return all(parseXml(source), "p:sldId").map((s) => rels.get(s.attrs["r:id"])?.target ?? "");
 }

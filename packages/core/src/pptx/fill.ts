@@ -2,10 +2,14 @@
 // in, the filled file and what happened to each place come out. No storage, no permissions and no I/O: the caller reads
 // the values as the signed-in person (ticket 6) and passes only what that person may see.
 //
-// DO NOT CALL THIS FROM THE APP YET. The file is untrusted and the full limits and refusals are ticket 2.
+// The file is untrusted: it is opened only by `openPptx`, which applies the limits and refusals of ticket 2. Nothing in
+// the app calls this yet. It works synchronously and a hostile file within the limits can still keep it busy for a long
+// time: the caller (ticket 5) must run it in a worker with a time limit (and a memory limit), one call at a time per
+// person, with a rate limit.
 
-import { fillChart } from "./chart";
-import { closeZip, openZip, readPart, writePart, type Parts } from "./package";
+import { fillChart, type Books } from "./chart";
+import { openPptx } from "./open";
+import { closeZip, readPart, writePart, type Parts } from "./package";
 import { left, type CellPlace, type ChartPlace, type Outcome, type Place, type TextPlace } from "./places";
 import { relations, shapesOf, slideNames, type Relation, type Shape } from "./slides";
 import { fillText, notText, runSplices, type RunEdit } from "./text";
@@ -29,7 +33,7 @@ function isThinkCell(parts: Parts, slide: Slide, shape: Shape): boolean {
 }
 
 /** A chart place: finds the chart's part behind the shape. */
-function chartOutcome(parts: Parts, slide: Slide, shape: Shape, place: ChartPlace, done: Set<string>): Outcome {
+function chartOutcome(parts: Parts, books: Books, slide: Slide, shape: Shape, place: ChartPlace, done: Set<string>): Outcome {
   if (shape.fallback) return left("fallback-copy");
   const reference = path(shape.element, "a:graphic", "a:graphicData", "c:chart");
   if (!reference) {
@@ -41,9 +45,9 @@ function chartOutcome(parts: Parts, slide: Slide, shape: Shape, place: ChartPlac
   if (!chart) return left("no-such-place");
   if (done.has(chart)) return left("already-filled");
   if (done.size >= MAX_CHARTS) throw new PptxRefused("too-large");
-  // Once per chart, filled or not: each try opens the chart's workbook again.
+  // Once per chart, filled or not: each try reads the chart and its workbook again.
   done.add(chart);
-  return fillChart(parts, chart, place);
+  return fillChart(parts, books, chart, place);
 }
 
 /** A text or cell place; a stretch already filled is not filled twice. */
@@ -80,18 +84,30 @@ function cleanUp(parts: Parts): void {
  * handle. */
 export function fillPptx(bytes: Uint8Array, places: Place[]): { file: Uint8Array; outcomes: Outcome[] } {
   if (places.length > MAX_PLACES) throw new PptxRefused("too-large");
-  const parts = openZip(bytes);
+  const books: Books = { opened: new Map(), written: new Set() };
+  const parts = openPptx(bytes, books.opened);
   const names = slideNames(parts);
-  const slides = new Map<number, Slide | null>();
   const charts = new Set<string>();
-  const outcomes = places.map((place): Outcome => {
-    if (!slides.has(place.slide)) slides.set(place.slide, openSlide(parts, names[place.slide - 1] ?? ""));
-    const slide = slides.get(place.slide);
-    const shape = slide?.shapes.get(place.shape);
-    if (!slide || !shape) return left("no-such-place");
-    return place.kind === "chart" ? chartOutcome(parts, slide, shape, place, charts) : textOutcome(slide, shape, place);
+  // Slide by slide, so that only one slide's tree is held at a time.
+  const bySlide = new Map<string, number[]>();
+  places.forEach((place, i) => {
+    const part = names[place.slide - 1] ?? "";
+    const list = bySlide.get(part);
+    if (list) list.push(i);
+    else bySlide.set(part, [i]);
   });
-  for (const slide of slides.values()) if (slide?.edits.length) writePart(parts, slide.part, splice(slide.source, runSplices(slide.source, slide.edits)));
+  const outcomes: Outcome[] = new Array(places.length);
+  for (const [part, indexes] of bySlide) {
+    const slide = openSlide(parts, part);
+    for (const i of indexes) {
+      const place = places[i];
+      const shape = slide?.shapes.get(place.shape);
+      if (!slide || !shape) outcomes[i] = left("no-such-place");
+      else outcomes[i] = place.kind === "chart" ? chartOutcome(parts, books, slide, shape, place, charts) : textOutcome(slide, shape, place);
+    }
+    if (slide?.edits.length) writePart(parts, slide.part, splice(slide.source, runSplices(slide.source, slide.edits)));
+  }
+  for (const name of books.written) parts.set(name, closeZip(books.opened.get(name)!));
   cleanUp(parts);
   return { file: closeZip(parts), outcomes };
 }

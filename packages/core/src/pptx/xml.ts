@@ -1,20 +1,56 @@
 // Reading the XML inside an uploaded Office file (spec 0118, ticket 1). The file is edited by replacing stretches of the
 // original text, never by writing a document out again, so this keeps for every element where it stands in the source.
-// The XML is untrusted: a DOCTYPE (and with it any entity) is refused and the depth is limited.
+// The XML is untrusted: a DOCTYPE (and with it any entity) and an encoding other than UTF-8 or UTF-16 are refused, and the
+// depth and the number of elements, attributes and pieces of text are limited: each costs far more memory than its bytes.
 
 import { SaxesParser } from "saxes";
 
-/** Why a file is refused as a whole; `code` is stable for callers. */
+// The words a person reads for each refusal.
+const REFUSALS = {
+  "not-a-pptx": "This is not a PowerPoint file (.pptx).",
+  "password-protected": "This file is protected with a password. Save a copy without one and try again.",
+  "too-large": "This file is too large, or unpacks to too much, to be opened.",
+  "active-content": "This file holds macros, ActiveX controls or add-ins. Save it as a .pptx without them and try again.",
+  unsafe: "This file holds something that is not opened, for safety.",
+  broken: "This file is damaged and cannot be read.",
+};
+
+/** Why a file is refused as a whole; `code` is stable for callers, the message is plain words for a person. */
 export class PptxRefused extends Error {
-  readonly code: "not-a-pptx" | "too-large" | "unsafe" | "broken";
-  constructor(code: "not-a-pptx" | "too-large" | "unsafe" | "broken") {
-    super(`The PowerPoint file was refused: ${code}`);
+  readonly code: keyof typeof REFUSALS;
+  constructor(code: keyof typeof REFUSALS) {
+    super(REFUSALS[code]);
     this.code = code;
     this.name = "PptxRefused";
   }
 }
 
 const MAX_DEPTH = 100;
+/** Elements, attributes and pieces of text of one XML part. */
+export const MAX_PART_NODES = 500_000;
+
+/** Sets the refusals shared by both ways of reading XML. The returned `count` is to be called for every element and
+ * piece of text (attributes are counted here), and throws past `max`; `nodes` is how many were counted. */
+function guard(parser: SaxesParser<{ xmlns: true }>, max: number) {
+  const read = {
+    nodes: 0,
+    count: () => {
+      if (++read.nodes > max) throw new PptxRefused("too-large");
+    },
+  };
+  parser.on("error", () => {
+    throw new PptxRefused("broken");
+  });
+  parser.on("doctype", () => {
+    throw new PptxRefused("unsafe");
+  });
+  parser.on("xmldecl", ({ encoding }) => {
+    if (encoding && !/^utf-(8|16(le|be)?)$/i.test(encoding)) throw new PptxRefused("unsafe");
+  });
+  // As each attribute is read, so one element with a great many is stopped in time.
+  parser.on("attribute", read.count);
+  return read;
+}
 
 // Namespaces by the prefix this module calls them, whatever prefix the file itself uses.
 const PREFIXES: Record<string, string> = {
@@ -48,19 +84,15 @@ export type Element = {
 /** One stretch of the source to replace; `start === end` inserts. */
 export type Splice = { start: number; end: number; with: string };
 
-/** Parses one XML part into its root element; throws PptxRefused for a DOCTYPE, deep nesting or broken XML. */
+/** Parses one XML part into its root element; throws PptxRefused for a DOCTYPE, deep nesting, too much in it or broken XML. */
 export function parseXml(source: string): Element {
   const parser = new SaxesParser({ xmlns: true });
   const open: Element[] = [];
   let root: Element | null = null;
   let started = 0;
-  parser.on("error", () => {
-    throw new PptxRefused("broken");
-  });
-  parser.on("doctype", () => {
-    throw new PptxRefused("unsafe");
-  });
+  const read = guard(parser, MAX_PART_NODES);
   parser.on("opentagstart", () => {
+    read.count();
     started = source.lastIndexOf("<", parser.position - 1);
   });
   parser.on("opentag", (tag) => {
@@ -74,6 +106,7 @@ export function parseXml(source: string): Element {
     open.push(element);
   });
   const addText = (text: string) => {
+    read.count();
     if (open.length) open[open.length - 1].text += text;
   };
   parser.on("text", addText);
@@ -87,6 +120,28 @@ export function parseXml(source: string): Element {
   parser.write(source).close();
   if (!root) throw new PptxRefused("broken");
   return root;
+}
+
+/** Refuses XML with a DOCTYPE, nested too deeply, with more than `max` in it or broken, without building anything from
+ * it. Returns how many elements, attributes and pieces of text it holds. */
+export function checkXml(source: string, max = MAX_PART_NODES): number {
+  const parser = new SaxesParser({ xmlns: true });
+  const read = guard(parser, Math.min(max, MAX_PART_NODES));
+  let depth = 0;
+  let elements = 0;
+  parser.on("opentag", () => {
+    elements++;
+    if (++depth > MAX_DEPTH) throw new PptxRefused("unsafe");
+  });
+  parser.on("opentagstart", read.count);
+  parser.on("text", read.count);
+  parser.on("cdata", read.count);
+  parser.on("closetag", () => {
+    depth--;
+  });
+  parser.write(source).close();
+  if (!elements) throw new PptxRefused("broken");
+  return read.nodes;
 }
 
 /** The first child of a name. */
