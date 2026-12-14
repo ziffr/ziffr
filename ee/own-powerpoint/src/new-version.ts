@@ -143,7 +143,7 @@ function matcher(newSlide: ListedSlide) {
   const texts = new Map(newSlide.places.map((p) => [key(p)?.key, p]));
   const doubtful = unsure(newSlide);
   const drawn = new Map(charts(newSlide).map((c) => [JSON.stringify(chartName(c)), c]));
-  return (place: ListedPlace, oldKey: (place: ListedPlace) => string | undefined): ListedPlace | undefined => {
+  return (place: ListedPlace, oldKey: ReturnType<typeof keys>): ListedPlace | undefined => {
     if (place.holds === "chart") {
       const c = drawn.get(JSON.stringify(chartName(place)));
       return c && (named(place) || JSON.stringify([c.categories, c.series]) === JSON.stringify([place.categories, place.series])) ? c : undefined;
