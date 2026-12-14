@@ -38,7 +38,7 @@ export function CumulativeMark({ v }: { v: DesignValues }) {
   );
 }
 
-function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnType<typeof runningTotal>, { ok: true }> }) {
+function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<typeof againstTarget> }) {
   const { m, data } = v;
   const scale = useWidgetScale();
   const [whole, all] = useBoxSize<HTMLDivElement>();

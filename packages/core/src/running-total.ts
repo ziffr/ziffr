@@ -167,7 +167,7 @@ function latestAgainstTarget(input: Parameters<typeof runningTotal>[0]): Extract
   if (coming.length) lines.push({ key: "expected", name: "Expected", points: [...(latest ? [point(latest)] : []), ...coming.map(point)], end: write(Number(coming.at(-1)!.value)), words: null });
 
   // The furthest Projection that has a target of its own period.
-  const far = withPlan ? coming.map((p) => ({ p, stand: against(metric, Number(p.value), targetAt(p.period), style) })).findLast((x) => x.stand) : undefined;
+  const far = withPlan ? coming.map((p) => ({ p, stand: against(metric, Number(p.value), targetAt(p.period), style) })).filter((x) => x.stand).at(-1) : undefined;
   const expected = far ? `Expected in ${label(far.p.period)}: ${far.stand!.words}.` : null;
   const notes = withPlan && !lines.some((l) => l.key === "plan") ? [NO_PLAN] : [];
   const head: LatestHead = { value: latest ? write(Number(latest.value)) : "No value yet", when: latest ? label(latest.period) : null, target: target && `Target ${target}`, standing: stand?.words ?? null };
