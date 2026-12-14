@@ -9,11 +9,17 @@ import { DEMO_COOKIE, demoOnly, SHOWCASE_COOKIE } from "@/lib/auth";
 import { visitCookieOptions } from "@/lib/demo-visit-cookie";
 import { WORKSPACE_COOKIE } from "@/lib/viewer";
 
+/** Whether the request came over https, as the server's proxy says; without one, only in production. Both doors below decide
+ * the cookie's `secure` flag by this, so a self-hosted http server keeps the switched cookie. */
+function overHttps(h: Headers): boolean {
+  return (h.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? (process.env.NODE_ENV === "production" ? "https" : "http")) === "https";
+}
+
 /** Becomes another made-up person of the same Showcase (the core refuses anyone else) and opens their Workspace. */
 export async function switchShowcaseViewer(personId: string): Promise<void> {
   const jar = await cookies();
   const entry = await switchShowcasePerson(jar.get(SHOWCASE_COOKIE)?.value, String(personId));
-  const own = { httpOnly: true, sameSite: "lax" as const, path: "/", secure: process.env.NODE_ENV === "production" };
+  const own = visitCookieOptions(overHttps(await headers()));
   jar.set(SHOWCASE_COOKIE, entry.secret, { ...own, expires: new Date(entry.expiresAt) });
   jar.set(WORKSPACE_COOKIE, entry.workspaceId, own);
   redirect("/");
@@ -28,7 +34,7 @@ export async function openShowcaseWithWord(formData: FormData): Promise<void> {
   const h = await headers();
   const entry = await openWithWord(formData.get("word"), { address: connectingAddress(h), work: { challenge: formData.get("challenge"), nonce: formData.get("nonce") } });
   if (!entry) redirect("/showcase?no=1");
-  const secure = (h.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? (process.env.NODE_ENV === "production" ? "https" : "http")) === "https";
+  const secure = overHttps(h);
   const jar = await cookies();
   jar.set(SHOWCASE_COOKIE, entry.secret, { ...visitCookieOptions(secure), expires: new Date(entry.expiresAt) });
   jar.set(WORKSPACE_COOKIE, entry.workspaceId, visitCookieOptions(secure));

@@ -119,6 +119,36 @@ describe("the Showcase Visit link", () => {
     expect((await showcaseVisitOf(live!.secret))?.personId).toBe(p.id);
   });
 
+  it("the database's own session check obeys the switch, which is all the middleware asks", async () => {
+    const { ws, people } = await madeUp(ID);
+    const p = who(people, ws, "fund");
+    const entry = (await enterShowcase((await makeShowcaseLink(admin, { showcase: ID, workspaceSlug: "fund", email: p.email })).token))!;
+    const check = async () => ((await must(db().rpc("showcase_visit_check", { p_session_hash: sha(entry.secret) }))) as unknown[]).length;
+    expect(await check()).toBe(1);
+    await setSwitch(false);
+    expect(await check()).toBe(0);
+    await setSwitch(true);
+  });
+
+  it("deletes sessions over for a day when a link is used or a person switched, and caps the switches of one visit", async () => {
+    const { ws, people } = await madeUp(ID);
+    const p = who(people, ws, "fund");
+    const enter = async () => (await enterShowcase((await makeShowcaseLink(admin, { showcase: ID, workspaceSlug: "fund", email: p.email })).token))!;
+    const longAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const rows = async (secret: string) => ((await must(db().from("showcase_visit_sessions").select("id").eq("secret_hash", sha(secret)))) as unknown[]).length;
+    const ended = await enter();
+    await must(db().from("showcase_visit_sessions").update({ revoked_at: longAgo }).eq("secret_hash", sha(ended.secret)));
+    const live = await enter();
+    expect(await rows(ended.secret)).toBe(0);
+    const old = await enter();
+    await must(db().from("showcase_visit_sessions").update({ revoked_at: longAgo }).eq("secret_hash", sha(old.secret)));
+    await must(db().from("showcase_visit_sessions").update({ switches: 199 }).eq("secret_hash", sha(live.secret)));
+    const last = await switchShowcasePerson(live.secret, p.id);
+    expect(await rows(old.secret)).toBe(0);
+    await expect(switchShowcasePerson(last.secret, p.id)).rejects.toThrow();
+    expect((await showcaseVisitOf(last.secret))?.personId).toBe(p.id);
+  });
+
   it("no real account can be linked to a made-up profile", async () => {
     const { ws, people } = await madeUp(ID);
     const p = who(people, ws, "fund");

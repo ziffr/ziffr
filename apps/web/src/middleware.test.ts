@@ -181,6 +181,19 @@ describe("the Admin Address (spec 0084 B2)", () => {
   });
 });
 
+describe("the posts that use a Showcase's one-time links", () => {
+  const post = (path: string, origin?: string) => middleware(new NextRequest(`http://localhost:3000${path}`, { method: "POST", headers: origin ? { origin } : {} }));
+
+  it("are taken only from this app's own pages, so another site signs nobody in", async () => {
+    for (const path of ["/showcase/enter/go", "/showcase/partner/enter/go"]) {
+      expect((await post(path, "https://elsewhere.example")).status).toBe(403);
+      expect((await post(path, "null")).status).toBe(403);
+      expect((await post(path)).status).toBe(403);
+      expect((await post(path, "http://localhost:3000")).status).toBe(200);
+    }
+  });
+});
+
 describe("what a Showcase visit never opens", () => {
   it("includes the Partner screen and everything under it, but not the Showcase front page", () => {
     const blocked = (path: string) => SHOWCASE_BLOCKED.some((r) => r.test(path));
