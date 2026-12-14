@@ -1,6 +1,7 @@
 // Reading the ZIP structure of an uploaded Office file (spec 0118, ticket 2). Ziffr reads the central directory itself,
 // because the sizes a ZIP states are only claims: each entry is unpacked with a hard ceiling and must come out exactly as
-// long as stated. Nothing is written to disk. ZIP64, split archives and entries that share bytes are refused. Which names,
+// long as stated. Nothing is written to disk. ZIP64, split archives, entries that share bytes and entries whose
+// local header states another method or size than the directory are refused. Which names,
 // sizes and contents are allowed is `open.ts`'s business; nothing else should call this.
 
 import { inflateRawSync } from "node:zlib";
@@ -41,8 +42,12 @@ export function zipEntries(bytes: Uint8Array, maxEntries: number): ZipEntry[] {
     const rawName = file.subarray(at + 46, at + 46 + nameLength);
     at += 46 + nameLength + extra + comment;
     if (at > end || (method !== 0 && method !== 8) || local + 30 > start || file.readUInt32LE(local) !== LOCAL) throw broken();
+    // Another reader may go by the header beside the data. With a data descriptor (flag 8) its sizes may be left at zero.
+    const later = file.readUInt16LE(local + 6) & 8;
+    const disagrees = (at: number, stated: number) => file.readUInt32LE(local + at) !== stated && !(later && file.readUInt32LE(local + at) === 0);
+    if (file.readUInt16LE(local + 8) !== method || disagrees(18, packedSize) || disagrees(22, size)) throw broken();
     const from = local + 30 + file.readUInt16LE(local + 26) + file.readUInt16LE(local + 28);
-    // Another reader may go by the name beside the data, so the two must agree.
+    // The name too.
     if (from + packedSize > start || !rawName.equals(file.subarray(local + 30, local + 30 + file.readUInt16LE(local + 26)))) throw broken();
     let name: string;
     try {

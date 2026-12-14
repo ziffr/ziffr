@@ -2,6 +2,8 @@
 // anything else of the module reads the file, and again for each workbook or other Office package inside it. The file is
 // untrusted (AGENTS.md rule 4). Nothing is run, nothing it points to is fetched and nothing is written to disk. A
 // refusal is a PptxRefused with a stable code and plain words.
+// Macros, ActiveX, Excel 4 macro sheets and web add-ins are refused. An old .xls inside is never opened; only one whose
+// directory shows VBA macros or encryption is refused.
 
 import { readPart, type Parts } from "./package";
 import { all, checkXml, parseXml, PptxRefused } from "./xml";
@@ -16,6 +18,8 @@ const MAX_ALL_ENTRIES = 10000;
 /** Bytes unpacked from the file and every package inside it together. */
 const MAX_UNPACKED = 200 * MiB;
 const MAX_XML = 10 * MiB;
+/** Elements, attributes and pieces of text of all XML parts, packages inside counted. */
+const MAX_ALL_NODES = 3_000_000;
 /** A part larger than this may not unpack to more than `MAX_RATIO` times its packed size. */
 const RATIO_FROM = MiB;
 const MAX_RATIO = 100;
@@ -23,7 +27,7 @@ const MAX_RATIO = 100;
 const MAX_NESTING = 2;
 
 /** What is still allowed for the file as a whole. */
-type Budget = { bytes: number; entries: number };
+type Budget = { bytes: number; entries: number; nodes: number };
 
 const XML_NAME = /\.(xml|rels|vml)$/i;
 const PACKAGE_NAME = /\.(xls[xmb]|xlt[xm]|doc[xm]|ppt[xm])$/i;
@@ -31,15 +35,18 @@ const PACKAGE_NAME = /\.(xls[xmb]|xlt[xm]|doc[xm]|ppt[xm])$/i;
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const COMPOUND = [0xd0, 0xcf, 0x11, 0xe0];
 const startsWith = (data: Uint8Array, magic: number[]) => magic.every((byte, i) => data[i] === byte);
-/** Whether a compound file has a directory entry of this name (stored in UTF-16). Searched as bytes: Node's own UTF-16
- * search can loop for ever on some buffers. */
-const holds = (data: Uint8Array, name: string) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).includes(Buffer.from(name, "utf16le"));
+/** Whether a compound file has a directory entry of this name (stored in UTF-16), in any case. Searched as bytes:
+ * Node's own UTF-16 search can loop for ever on some buffers. */
+const holds = (data: Uint8Array, name: string) => {
+  const lower = (bytes: Buffer) => bytes.toString("latin1").toLowerCase();
+  return lower(Buffer.from(data.buffer, data.byteOffset, data.byteLength)).includes(lower(Buffer.from(name, "utf16le")));
+};
 
-// Macros, ActiveX and OLE controls by what a part is declared as or linked as, whatever it is called. Plain embedded
+// Macros, ActiveX, OLE controls and web add-ins by what a part is declared as or linked as, whatever it is called. Plain embedded
 // objects and chart workbooks are not among them.
-const ACTIVE_TYPE = /vbaProject|vbaData|activeX|controlProperties|macroEnabled|macrosheet/i;
-const ACTIVE_RELATION = /vbaProject|vbaData|activeX|macrosheet|\/(control|ctrlProp)$/i;
-const ACTIVE_NAME = /vbaProject|(^|\/)(activeX|macrosheets)\//i;
+const ACTIVE_TYPE = /vbaProject|vbaData|activeX|controlProperties|macroEnabled|macrosheet|webextension|taskpane/i;
+const ACTIVE_RELATION = /vbaProject|vbaData|activeX|macrosheet|webextension|taskpane|\/(control|ctrlProp)$/i;
+const ACTIVE_NAME = /vbaProject|(^|\/)(activeX|macrosheets|webextensions)\//i;
 
 /** Refuses a name that is a path out of the package, or not a plain part name. */
 function checkName(name: string): void {
@@ -48,14 +55,21 @@ function checkName(name: string): void {
   if (odd || steps.some((step) => step === "" || step === "." || step === "..")) throw new PptxRefused("unsafe");
 }
 
-/** The text of an XML part by its byte order mark, UTF-8 without one. */
+/** The text of an XML part by its byte order mark, UTF-8 without one. Another encoding, or a declaration that names
+ * another one than the bytes are in, is refused: a second reader might see other text. */
 function xmlText(data: Uint8Array): string {
   const encoding = data[0] === 0xff && data[1] === 0xfe ? "utf-16le" : data[0] === 0xfe && data[1] === 0xff ? "utf-16be" : "utf-8";
+  // UTF-32 begins like UTF-16, or with two zeros.
+  if ((data[2] === 0 && data[3] === 0 && encoding === "utf-16le") || (data[0] === 0 && data[1] === 0)) throw new PptxRefused("unsafe");
+  let text: string;
   try {
-    return new TextDecoder(encoding, { fatal: true }).decode(data);
+    text = new TextDecoder(encoding, { fatal: true }).decode(data);
   } catch {
-    throw new PptxRefused("broken");
+    throw new PptxRefused("unsafe");
   }
+  const declared = /^\s*<\?xml\s[^>]*?encoding\s*=\s*["']([^"']*)["']/.exec(text)?.[1];
+  if (declared !== undefined && !(encoding === "utf-8" ? /^utf-8$/i : /^utf-16(le|be)?$/i).test(declared)) throw new PptxRefused("unsafe");
+  return text;
 }
 
 /** Whether a part with another name says it is XML. Pictures (SVG among them) are never read as XML. */
@@ -65,12 +79,12 @@ function looksLikeXml(name: string, data: Uint8Array): boolean {
   return /^(\xef\xbb\xbf|\xff\xfe|\xfe\xff)?\s*<\?xml/.test(head);
 }
 
-function checkXmlPart(name: string, data: Uint8Array): void {
+function checkXmlPart(name: string, data: Uint8Array, budget: Budget): void {
   if (data.length > MAX_XML) throw new PptxRefused("too-large");
   // Office writes VML that is not well-formed XML, and this module never reads it: only a DOCTYPE is looked for.
   if (/\.vml$/i.test(name)) {
     if (/<!(DOCTYPE|ENTITY)/i.test(xmlText(data))) throw new PptxRefused("unsafe");
-  } else checkXml(xmlText(data));
+  } else budget.nodes -= checkXml(xmlText(data), budget.nodes);
 }
 
 /** Refuses a package that declares or links active content. */
@@ -115,20 +129,22 @@ function unpackAll(bytes: Uint8Array, budget: Budget): Parts {
   return parts;
 }
 
-/** Opens one package, a presentation or a workbook, and everything inside it, or refuses it. */
-export function openPackage(bytes: Uint8Array, budget: Budget = { bytes: MAX_UNPACKED, entries: MAX_ALL_ENTRIES }, depth = 0): Parts {
+/** Opens one package, a presentation or a workbook, and everything inside it, or refuses it. The workbooks lying directly
+ * in it are put into `books` by their part names, so that nothing has to be unpacked a second time. */
+export function openPackage(bytes: Uint8Array, books?: Map<string, Parts>, budget: Budget = { bytes: MAX_UNPACKED, entries: MAX_ALL_ENTRIES, nodes: MAX_ALL_NODES }, depth = 0): Parts {
   if (bytes.length > MAX_FILE) throw new PptxRefused("too-large");
   if (startsWith(bytes, COMPOUND)) throw new PptxRefused(holds(bytes, "EncryptedPackage") ? "password-protected" : "not-a-pptx");
   const parts = unpackAll(bytes, budget);
   for (const [name, data] of parts) {
     if (startsWith(data, ZIP) || PACKAGE_NAME.test(name)) {
       if (depth >= MAX_NESTING) throw new PptxRefused("unsafe");
-      openPackage(data, budget, depth + 1);
+      const inside = openPackage(data, undefined, budget, depth + 1);
+      if (/\.xlsx$/i.test(name)) books?.set(name, inside);
     } else if (startsWith(data, COMPOUND)) {
       // An OLE object or an old Office file: left as it is, unless it carries macros or cannot be looked into.
       if (holds(data, "_VBA_PROJECT")) throw new PptxRefused("active-content");
       if (holds(data, "EncryptedPackage")) throw new PptxRefused("password-protected");
-    } else if (XML_NAME.test(name) || looksLikeXml(name, data)) checkXmlPart(name, data);
+    } else if (XML_NAME.test(name) || looksLikeXml(name, data)) checkXmlPart(name, data, budget);
   }
   refuseActiveContent(parts);
   return parts;
@@ -137,9 +153,9 @@ export function openPackage(bytes: Uint8Array, budget: Budget = { bytes: MAX_UNP
 const MAIN_TYPES = new Set(["presentation", "slideshow", "template"].map((kind) => `application/vnd.openxmlformats-officedocument.presentationml.${kind}.main+xml`));
 
 /** Opens an uploaded .pptx: `openPackage`, and the presentation part must be declared as a presentation, slideshow or
- * template. */
-export function openPptx(bytes: Uint8Array): Parts {
-  const parts = openPackage(bytes);
+ * template. `books` is filled as `openPackage` says. */
+export function openPptx(bytes: Uint8Array, books?: Map<string, Parts>): Parts {
+  const parts = openPackage(bytes, books);
   const source = readPart(parts, "[Content_Types].xml");
   if (!source || !parts.has("ppt/presentation.xml")) throw new PptxRefused("not-a-pptx");
   const root = parseXml(source);

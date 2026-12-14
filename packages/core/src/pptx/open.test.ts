@@ -1,11 +1,17 @@
 // Hostile files against the one way into an uploaded .pptx (spec 0118, ticket 2). Every file is built here.
 
-import { strToU8, zipSync } from "fflate";
-import { describe, expect, it } from "vitest";
-import { barChart, chart, chartFrame, deck, paragraph, rels, run, series, textBox, workbook, zip } from "../test/pptx-deck";
+import { strToU8, unzipSync, zipSync } from "fflate";
+import { describe, expect, it, vi } from "vitest";
+import { barChart, chart, chartFrame, deck, paragraph, read, rels, run, series, textBox, workbook, zip } from "../test/pptx-deck";
 import { fillPptx } from "./fill";
 import { openPptx } from "./open";
 import { PptxRefused } from "./xml";
+import { zipEntries } from "./zip";
+
+vi.mock("./zip", async (original) => {
+  const real = await original<typeof import("./zip")>();
+  return { ...real, zipEntries: vi.fn(real.zipEntries) };
+});
 
 const MiB = 1024 * 1024;
 const box = textBox(2, paragraph(run("1")));
@@ -43,11 +49,14 @@ function record(file: Uint8Array, name: string): number {
   throw new Error(`no entry ${name}`);
 }
 
-/** The file with a number of one directory record changed. */
-function patched(file: Uint8Array, name: string, offset: number, value: number, bytes: 2 | 4 = 4): Uint8Array {
+/** The file with a number of one directory record changed, and the same number in the header beside the data unless
+ * `local` is false. */
+function patched(file: Uint8Array, name: string, offset: number, value: number, bytes: 2 | 4 = 4, local = true): Uint8Array {
   const out = Buffer.from(file);
-  if (bytes === 4) out.writeUInt32LE(value, record(file, name) + offset);
-  else out.writeUInt16LE(value, record(file, name) + offset);
+  const at = record(file, name);
+  const write = (to: number) => (bytes === 4 ? out.writeUInt32LE(value, to) : out.writeUInt16LE(value, to));
+  write(at + offset);
+  if (local) write(out.readUInt32LE(at + 42) + offset - 2);
   return out;
 }
 
@@ -244,5 +253,127 @@ describe("packages inside the file", () => {
     expect(code(with_({ "ppt/embeddings/a.xlsx": "not a zip at all, only some words" }))).toBe("not-a-pptx");
     // Bytes before the ZIP would hide it from a look at the first bytes; the name still has it opened.
     expect(code(with_({ "ppt/embeddings/a.xlsx": Buffer.concat([Buffer.from("junk"), Buffer.from(workbook())]) }))).toBe("broken");
+  });
+});
+
+describe("more than memory and time allow", () => {
+  // Varied, so that they stay under the unpacking ratio.
+  const elements = (count: number) => `<a>${Array.from({ length: count }, (_, i) => `<b n="${(i * 7919) % 100003}"/>`).join("")}</a>`;
+
+  it("refuses a part with too many elements, attributes or pieces of text", () => {
+    expect(code(with_({ "ppt/a.xml": elements(200_000) }))).toBeUndefined();
+    expect(code(with_({ "ppt/a.xml": elements(260_000) }))).toBe("too-large");
+    expect(code(withBook(workbook(undefined, { "xl/a.xml": elements(260_000) })))).toBe("too-large");
+    const attributes = `<a ${Array.from({ length: 500_001 }, (_, i) => `x${i}=""`).join(" ")}/>`;
+    expect(code(with_({ "ppt/a.xml": attributes }))).toBe("too-large");
+    const texts = `<a>${Array.from({ length: 300_000 }, (_, i) => `<![CDATA[${i % 977}]]><![CDATA[]]>`).join("")}</a>`;
+    expect(code(with_({ "ppt/a.xml": texts }))).toBe("too-large");
+  });
+
+  it("refuses too many in all parts together, the packages inside counted", () => {
+    const part = elements(240_000);
+    const many = (count: number, prefix: string) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${prefix}${i}.xml`, part]));
+    expect(code(with_(many(5, "ppt/p")))).toBeUndefined();
+    expect(code(with_({ ...many(4, "ppt/p"), "ppt/embeddings/b.xlsx": workbook(undefined, many(3, "xl/p")) }))).toBe("too-large");
+  });
+
+  it("opens a workbook once, however many charts share it, and keeps what each wrote", () => {
+    const xml = (column: string) => chart(barChart(series(0, column, [1, 2, 3])));
+    const shared = rels(["rId1", "package", "../embeddings/book1.xlsx"]);
+    const file = deck(chartFrame(2, "c1") + chartFrame(3, "c2"), { charts: [{ xml: xml("B") }, { xml: xml("C") }], extra: {} });
+    const parts = unzipSync(file);
+    parts["ppt/charts/_rels/chart2.xml.rels"] = strToU8(shared);
+    delete parts["ppt/embeddings/book2.xlsx"];
+    vi.mocked(zipEntries).mockClear();
+    const { file: out, outcomes } = fillPptx(zipSync(parts), [
+      { kind: "chart", slide: 1, shape: "2", series: [{ index: 0, values: [71, 72, 73] }] },
+      { kind: "chart", slide: 1, shape: "3", series: [{ index: 0, values: [81, 82, 83] }] },
+    ]);
+    expect(outcomes.map((o) => o.filled)).toEqual([true, true]);
+    expect(zipEntries).toHaveBeenCalledTimes(2);
+    const sheet = read(unzipSync(out)["ppt/embeddings/book1.xlsx"], "xl/worksheets/sheet1.xml");
+    expect(sheet).toContain("<v>71</v>");
+    expect(sheet).toContain("<v>83</v>");
+  });
+});
+
+describe("add-ins and macros by any spelling", () => {
+  it("refuses web add-ins, in the file and in a workbook", () => {
+    for (const name of ["ppt/webextensions/webextension1.xml", "xl/webextensions/taskpanes.xml"]) {
+      expect(code(with_({ [name]: "<a/>" })), name).toBe("active-content");
+    }
+    for (const type of ["application/vnd.ms-office.webextension+xml", "application/vnd.ms-office.webextensiontaskpanes+xml"]) {
+      const more = `<Override PartName="/a.xml" ContentType="${type}"/>`;
+      expect(code(with_({ "[Content_Types].xml": types(MAIN, more) })), type).toBe("active-content");
+      expect(code(withBook(workbook(undefined, { "[Content_Types].xml": `<Types xmlns="${TYPES}">${more}</Types>` }))), type).toBe("active-content");
+    }
+    for (const type of ["webextension", "webextensiontaskpanes"]) {
+      const link = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="w" Type="http://schemas.microsoft.com/office/2011/relationships/${type}" Target="a.xml"/></Relationships>`;
+      expect(code(with_({ "_rels/other.xml.rels": link })), type).toBe("active-content");
+      expect(code(withBook(workbook(undefined, { "xl/_rels/other.xml.rels": link }))), type).toBe("active-content");
+    }
+  });
+
+  it("refuses macros in any case, Excel 4 macro sheets, and an old .xls with macros", () => {
+    for (const name of ["_vba_project", "_Vba_Project", "_VBA_PROJECT_CUR"]) {
+      expect(code(with_({ "ppt/embeddings/oleObject1.bin": compound(name) })), name).toBe("active-content");
+      expect(code(with_({ "ppt/embeddings/old.xls": compound(name) })), name).toBe("active-content");
+    }
+    expect(code(with_({ "XL/MacroSheets/sheet1.xml": "<a/>" }))).toBe("active-content");
+    const intl = `<Override PartName="/a.xml" ContentType="application/vnd.ms-excel.intlmacrosheet+xml"/>`;
+    expect(code(with_({ "[Content_Types].xml": types(MAIN, intl) }))).toBe("active-content");
+  });
+
+  it("leaves an old .xls unopened", () => {
+    const file = deck(chartFrame(2, "c1"), {
+      extra: {
+        "ppt/charts/chart1.xml": chart(barChart(series(0, "B", [1, 2, 3]))),
+        "ppt/charts/_rels/chart1.xml.rels": rels(["rId1", "package", "../embeddings/old.xls"]),
+        "ppt/embeddings/old.xls": compound("Workbook"),
+      },
+      slideRels: [["c1", "chart", "../charts/chart1.xml"]],
+    });
+    const { file: out, outcomes } = fillPptx(file, [{ kind: "chart", slide: 1, shape: "2", series: [{ index: 0, values: [7, 8, 9] }] }]);
+    expect(outcomes).toEqual([{ filled: false, reason: "unreadable-chart" }]);
+    expect(unzipSync(out)["ppt/embeddings/old.xls"]).toEqual(new Uint8Array(compound("Workbook")));
+  });
+});
+
+describe("what another reader could see differently", () => {
+  it("refuses XML that is not UTF-8 or UTF-16, by byte order mark and declaration", () => {
+    const declared = (encoding: string) => `<?xml version="1.0" encoding="${encoding}"?><a/>`;
+    const cases = [
+      declared("UTF-7"),
+      declared("ISO-8859-1"),
+      declared("windows-1252"),
+      declared("UTF-16"),
+      Buffer.from(`﻿${declared("UTF-8")}`, "utf16le"),
+      Buffer.from([0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0]),
+      Buffer.from([0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]),
+      Buffer.from("<a>\xe9</a>", "latin1"),
+    ];
+    for (const xml of cases) {
+      expect(code(with_({ "customXml/item9.xml": xml })), String(xml)).toBe("unsafe");
+      expect(code(withBook(workbook(undefined, { "xl/other.xml": xml }))), String(xml)).toBe("unsafe");
+    }
+    expect(code(with_({ "customXml/item9.xml": declared("utf-8") }))).toBeUndefined();
+    expect(code(with_({ "customXml/item9.xml": Buffer.from(`﻿${declared("UTF-16")}`, "utf16le") }))).toBeUndefined();
+  });
+
+  it("refuses a header beside the data that states another method or size, inside a workbook too", () => {
+    const book = workbook(undefined, { "xl/a.bin": "abcdef" });
+    const cases: [number, number, 2 | 4][] = [
+      [10, 0, 2],
+      [20, 1, 4],
+      [24, 7, 4],
+      [24, 0, 4],
+    ];
+    for (const [offset, value, bytes] of cases) {
+      // Only the header beside the data is changed: the directory record is put back.
+      const both = Buffer.from(patched(book, "xl/a.bin", offset, value, bytes));
+      const at = record(book, "xl/a.bin") + offset;
+      both.set(book.subarray(at, at + bytes), at);
+      expect(code(withBook(both)), `${offset}:${value}`).toBe("broken");
+    }
   });
 });
