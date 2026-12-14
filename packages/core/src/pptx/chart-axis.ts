@@ -16,9 +16,11 @@ function drawn(series: Element, place: ChartPlace): (number | null)[] {
   const given = place.series.find((s) => s.index === index);
   if (given) return given.values;
   const values: (number | null)[] = [];
-  for (const point of children(path(series, "c:val", "c:numRef", "c:numCache"), "c:pt")) {
+  const cache = path(series, "c:val", "c:numRef", "c:numCache");
+  const count = Number(child(cache, "c:ptCount")?.attrs.val ?? 0);
+  for (const point of children(cache, "c:pt")) {
     const at = Number(point.attrs.idx);
-    if (at >= 0 && at < 10000) values[at] = Number(child(point, "c:v")?.text);
+    if (at >= 0 && at < Math.min(count, 10000)) values[at] = Number(child(point, "c:v")?.text);
   }
   return values;
 }

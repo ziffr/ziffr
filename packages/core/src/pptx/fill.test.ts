@@ -295,4 +295,18 @@ describe("charts in full", () => {
     // The copy passes the same safe opening as an upload, its new workbooks included.
     expect(() => openPptx(out)).not.toThrow();
   });
+
+  it("refuses a chart, or charts together, claiming more series or points than any chart holds", () => {
+    const claimed = (count: number, points: number) =>
+      chart(barChart(...Array.from({ length: count }, (_, i) => series(i, "B", [1, 2, 3]).replaceAll('<c:ptCount val="3"/>', `<c:ptCount val="${points}"/>`))));
+    const tooLarge = (charts: string[]) => {
+      const file = deck(charts.map((_, i) => chartFrame(i + 2, `c${i + 1}`)).join(""), { charts: charts.map((xml) => ({ xml, book: workbook() })) });
+      const places = charts.map((_, i): Place => ({ ...one([1, 2, 3]), shape: String(i + 2) }));
+      expect(() => fillPptx(file, places)).toThrow(expect.objectContaining({ code: "too-large" }));
+    };
+    tooLarge([claimed(256, 3)]);
+    tooLarge([claimed(200, 10000)]);
+    tooLarge([claimed(1, 1e12)]);
+    tooLarge(Array.from({ length: 6 }, () => claimed(2, 9000)));
+  });
 });

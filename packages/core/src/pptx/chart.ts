@@ -11,7 +11,7 @@ import { left, writeValue, type ChartPlace, type FillWarning, type LeftReason, t
 import { readPart, writePart, type Parts } from "./package";
 import { relations } from "./slides";
 import { fillWorkbook, type RangeWrite } from "./workbook";
-import { child, children, escapeXml, parseXml, path, PptxRefused, remove, setAttribute, setInner, splice, type Element, type Splice } from "./xml";
+import { all, child, children, escapeXml, parseXml, path, PptxRefused, remove, setAttribute, setInner, splice, type Element, type Splice } from "./xml";
 
 /** Column and bar, line, area, pie and doughnut, alone or combined. */
 const CLASSIC = new Set(["bar", "bar3D", "line", "line3D", "area", "area3D", "pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
@@ -19,6 +19,10 @@ const CLASSIC = new Set(["bar", "bar3D", "line", "line3D", "area", "area3D", "pi
 /** Kinds whose points are shares of one whole. */
 const PIES = new Set(["pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
 const MAX_POINTS = 10000;
+// Excel itself allows 255 series in a chart.
+const MAX_SERIES = 255;
+const MAX_CHART_POINTS = 50000;
+const MAX_CALL_POINTS = 200000;
 
 /** One cache to rewrite and the cells it mirrors; `level` is the one level of a multi-level cache. */
 type Target = { cache: Element; level?: Element; write: RangeWrite };
@@ -107,14 +111,14 @@ function categoryTarget(root: Element, series: Element, categories: NonNullable<
 function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; series: Element[]; names: Target[]; cleared: boolean } {
   const groups = groupsOf(root);
   const every = groups.flatMap((g) => children(g, "c:ser"));
-  const all = new Map(every.map((s) => [indexOf(s), s]));
+  const byIndex = new Map(every.map((s) => [indexOf(s), s]));
   // New names over figures that stayed would pass old figures off as current.
-  if (place.categories && [...all.keys()].some((i) => !place.series.some((s) => s.index === i))) throw new Left("chart-shape");
+  if (place.categories && [...byIndex.keys()].some((i) => !place.series.some((s) => s.index === i))) throw new Left("chart-shape");
   if (new Set(place.series.map((s) => s.index)).size !== place.series.length || !place.series.length) throw new Left("chart-shape");
   const values: Target[] = [];
   const names: Target[] = [];
   const series = place.series.map((given) => {
-    const found = all.get(given.index);
+    const found = byIndex.get(given.index);
     const holder = found && child(found, "c:val");
     if (!found || !holder) throw new Left("chart-shape");
     values.push(targetOf(holder, "num", given.values.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null))));
@@ -150,8 +154,18 @@ function drawGaps(source: string, root: Element): Splice[] {
   return [{ start: at, end: at, with: `<${prefix}dispBlanksAs val="gap"/>` }];
 }
 
+/** Refuses a chart, or a call, that holds more than is ever held for real. Counted from what the chart claims, before
+ * anything is allocated by those counts. */
+function spend(books: Books, root: Element): void {
+  let points = 0;
+  for (const count of all(root, "c:ptCount")) points += Math.max(0, Number(count.attrs.val)) || 0;
+  books.points = (books.points ?? 0) + points;
+  if (all(root, "c:ser").length > MAX_SERIES || points > MAX_CHART_POINTS || books.points > MAX_CALL_POINTS)
+    throw new PptxRefused("too-large");
+}
+
 /** The workbooks of a file by part name, each opened once by `openPptx`, and the names of those written to. */
-export type Books = { opened: Map<string, Parts>; written: Set<string> };
+export type Books = { opened: Map<string, Parts>; written: Set<string>; points?: number };
 
 /** Writes the chart and its workbook, or leaves both and says why. A chart linked to an outside workbook gets one of its
  * own, and the link is taken out. */
@@ -159,6 +173,7 @@ export function fillChart(parts: Parts, books: Books, chart: string, place: Char
   const original = readPart(parts, chart);
   if (!original) return left("no-such-place");
   try {
+    spend(books, parseXml(original));
     const linked = [...relations(parts, chart).values()].some((r) => r.external && /\/(package|oleObject)$/.test(r.type));
     const own = linked ? localise(parts, chart, original) : null;
     if (linked && !own) return left("linked-workbook");
