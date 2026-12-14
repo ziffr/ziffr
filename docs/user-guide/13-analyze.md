@@ -53,6 +53,8 @@ Choose another Metric's button and nothing is taken off the canvas; the list sta
 
 ## Pick a question
 
+Not sure which question you have? [Ask your numbers a question](23-ask-your-numbers-a-question.md) goes through them one by one, with everyday examples and the answers Ziffr gives.
+
 **Pick a question**, at the top right of the canvas, is the one way to run an analysis: it is for when you know what you want to know and not which Method gives it. It opens a list at the right side of the screen. On a wide screen the list stands beside the canvas and stays open when you ask a question: the answer appears under the canvas, and you can ask the next one or drag in another Metric. On a narrower screen it covers the page and closes when you ask a question, so that the answer is in view. **Esc** or the close button closes it, and the address `?panel=methods` opens it from a link.
 
 The panel lists the questions grouped by what you want to know: **Where is it heading?**, **What moves with what?**, **What would it take?**, **What would happen if?**, **What changed?**, **What is usual?** and **Where is it concentrated?**. To start with there are only the headings and the questions under them, in the Metrics' own words ("What moves Cost?").

@@ -905,6 +905,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   if (!claimed?.length) return;
   let heldFirst: unknown = null;
   const leftOut = accept && (await waitsForWorkflow(act.metric_id, act.period_start));
+  // Read before the write: holding it for Approval marks a running total so_far, which the Correction must not inherit.
+  const { data: wasBefore } = accept ? await db().from("period_states").select("so_far").eq("metric_id", act.metric_id).eq("period_start", act.period_start).maybeSingle() : { data: null };
   if (accept) {
     const place = { workspaceId: actor.workspaceId, metricId: act.metric_id, period: act.period_start };
     let written: WrittenCorrection;
@@ -930,7 +932,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   if (accept) {
     // With a range the period is held and judged here (a fitting value is released as "submitted"); an outside one stays held.
     if (heldFirst) await judgeCorrected(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
-    else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut, ...(wasBefore ? { so_far: wasBefore.so_far } : {}) }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
     await markLeftOut(act.metric_id, act.period_start, leftOut);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.

@@ -71,10 +71,11 @@ export async function consolidationPreview(actor: Actor, metricId: number, perio
   if (periodStart(period, m.period, await yearStartOf(actor.workspaceId)) !== period) return { ok: false, why: "That is not a period of this Metric." };
   if (m.archived_at) return { ok: false, why: ARCHIVED_REFUSAL };
   const ws = actor.workspaceId;
-  const { data: state, error } = await db().from("period_states").select("state, rejected").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).maybeSingle();
+  const { data: state, error } = await db().from("period_states").select("state, rejected, unapproved").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).maybeSingle();
   if (error) throw new Error("The period could not be read. Try again in a moment.");
   // A number nobody has vouched for is not shown, not even to the person who changes the Metric: the held periods of `heldPeriods`.
   if (state?.state === "approval") return { ok: false, why: "This period is waiting for Approval. Consolidate its readings once it is decided." };
+  if (state?.unapproved) return { ok: false, why: "This period is waiting for Approval. Consolidate its readings once it is decided." };
   if (state?.rejected) return { ok: false, why: "This period's value was rejected. Consolidate its readings once a new value is in." };
   const { rows, values, summary, whole, withSet } = await liveRawOf(ws, m.id, period);
   if (withSet) return { ok: false, why: "A Feed sends this period as a whole set, so its readings are not consolidated." };

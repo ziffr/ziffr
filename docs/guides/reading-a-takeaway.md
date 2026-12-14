@@ -2,7 +2,7 @@
 
 When Ziffr looks at your numbers (which Metrics move together, what a Metric is heading for), it does not show you a table. It tells you in a sentence, in your own Metrics' words and units. That sentence is a **Takeaway**. This page says how to read one, in plain words. You need no statistics.
 
-Wherever a result is shown, one line stands once beside it: "A help for your judgement, not a fact. Check before you decide."
+Ziffr helps you judge; it does not judge for you, and even "quite sure" can be wrong. [Check important figures and decide for yourself](../user-guide/23-ask-your-numbers-a-question.md#ziffr-helps-you-judge-it-does-not-judge-for-you). Wherever a result is shown, one line stands once beside it: "A help for your judgement, not a fact. Check before you decide."
 
 ## The lines of a Takeaway
 
