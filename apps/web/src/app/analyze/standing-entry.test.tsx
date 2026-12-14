@@ -46,6 +46,20 @@ describe("Where does each stand?", () => {
     expect(host.querySelector("[role=alert]")?.textContent).toContain("at least 3");
   });
 
+  it("starts with the suggested Metrics ticked and says why a calculated one is not (#2843)", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root.render(<StandingEntry canvas={canvas} suggested={[2, 3, 4]} calculated={[1]} />); });
+    await click(host.querySelector("button")!);
+    await flush();
+    expect([...host.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].map((b) => b.checked)).toEqual([false, true, true, true]);
+    expect(host.textContent).toContain("Peer 1Calculated from others here");
+    await click(button());
+    await flush();
+    expect(sent).toEqual([{ peers: [2, 3, 4], on: undefined }]);
+  });
+
   it("greys the button with the reason when more are picked than the Workspace allows", async () => {
     await mount();
     await click(host.querySelector("button")!);
