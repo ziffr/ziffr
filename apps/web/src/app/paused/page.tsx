@@ -1,7 +1,8 @@
 // What a person reads whose access an Organisation paused (GLOSSARY: Organisation Block; spec 0114): that it is paused, by whom to
-// ask, and one button. Only the Organisation's name and its Admins' names are read; nothing a Workspace holds.
+// ask, one button, and a way to sign out. Only the Organisation's name and its Admins' names are read; nothing a Workspace holds.
 import { redirect } from "next/navigation";
 import { organisationsPausingAccessOf } from "@ziffr/core/organisation-block-state";
+import { signOut } from "@/app/auth-actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { viewerId } from "@/lib/viewer";
 import { AskButton } from "./ask-button";
@@ -23,7 +24,10 @@ export default async function PausedPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm"><a href="/my-data" className="inline-flex min-h-11 items-center underline">Download my data</a></p>
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 text-sm">
+        <a href="/my-data" className="inline-flex min-h-11 items-center underline">Download my data</a>
+        <form action={signOut}><button type="submit" className="inline-flex min-h-11 items-center underline">Sign out</button></form>
+      </div>
     </AuthShell>
   );
 }
