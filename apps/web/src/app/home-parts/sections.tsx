@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { can, type Actor } from "@ziffr/core/actor";
+import { billingOffersFor } from "@ziffr/core/organisation-billing";
 import { openFirstSteps } from "@ziffr/core/first-steps";
 import type { WaitingForYou } from "@ziffr/core/waiting-for-you";
 import { ownFormCodes } from "@ziffr/core/schedule";
@@ -18,6 +19,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Bone } from "@/components/skeleton";
 import { cn } from "@/lib/utils";
+import { AnswerOfferButtons } from "@/app/organisation/billing/buttons";
 import { DemoTourCard } from "./demo-tour-card";
 import { KeyNumbersSection } from "./key-numbers";
 import { NextStepCard } from "./next-step-card";
@@ -101,5 +103,21 @@ export function SectionBones({ rows }: { rows: number }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Offers of billing made to this person (spec 0114a): "<name> asks you to take over billing for <Organisation>", Accept or Decline. Hides itself when there are none or the read fails. */
+export async function BillingOfferBlock({ actor }: { actor: Actor }) {
+  const offers = await billingOffersFor({ personId: actor.personId }).catch(() => []);
+  if (!offers.length) return null;
+  return (
+    <section aria-label="Billing offers" className="flex flex-col gap-2">
+      {offers.map((o) => (
+        <Card key={o.organisationId} className="gap-3 p-4">
+          <p className="break-words">{o.offeredBy ?? "Someone"} asks you to take over billing for {o.organisationName}.</p>
+          <AnswerOfferButtons organisationId={o.organisationId} organisationName={o.organisationName} />
+        </Card>
+      ))}
+    </section>
   );
 }
