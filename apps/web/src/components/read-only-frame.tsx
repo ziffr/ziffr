@@ -37,7 +37,8 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
   if (kind === "story" || kind === "layout") return "";
   // A Workspace's analysis design is titled by its name and what it compares.
   if (kind === "analysis") return ANALYSIS_TITLE[widget.template]?.(ms) ?? `${templateOf(widget).label}: ${ms.map((m) => m.name).join(" vs. ")}`;
-  if (ms[0]) return ms[0].name;
+  // The View "Against target" says what it compares; the person's own title, above, still wins.
+  if (ms[0]) return widget.template === "running-total" ? `${ms[0].name} vs target` : ms[0].name;
   // An Offered Metric is titled from the tiles served (core/offered-labels.ts): its name, the shared name with the number of companies, or "N Metrics". A tile that is not available carries no name, so a Guest's card has none.
   // More than a Widget may hold reads none (see the overlay note in core/offered-labels.ts), so it has no title either.
   const served = servedOf(widgetMetricIds(widget.metric_ids, widget.settings), data.offered);

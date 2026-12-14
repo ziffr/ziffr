@@ -1,7 +1,7 @@
 // The cumulative mark (GLOSSARY: Fiscal Year, Target Series): what it draws is worked out here, so the tests check the
 // sums against hand-worked numbers, the alignment of the years, and every refusal against what the person is told.
 import { describe, expect, it } from "vitest";
-import { NOT_ADDED, NO_PLAN, runningTotal, TOO_COARSE } from "./running-total";
+import { againstTarget, NOT_ADDED, NO_PLAN, runningTotal, TOO_COARSE } from "./running-total";
 import { sampleData } from "./sample-data";
 import { shiftPeriod, type YearStart } from "./periods";
 import type { Metric, Point } from "./types";
@@ -134,5 +134,57 @@ describe("runningTotal", () => {
   it("uses the year of the latest value when the current year has none yet", () => {
     const m = ok(run({ points: months("2025-01-01", 1, 2), today: "2026-02-10" }));
     expect(line(m, "now")!.points).toEqual([{ at: 0, total: 1 }, { at: 1, total: 3 }]);
+  });
+});
+
+describe("againstTarget", () => {
+  const rate = (extra: Partial<Metric> = {}) => metric({ name: "Churn", aggregation: "last", format: "number", ...extra });
+  const see = (m: Metric, points: Point[], over: Partial<Parameters<typeof againstTarget>[0]> = {}) => againstTarget({ metric: m, points, yearStart: 1 as YearStart, today: "2026-07-15", style: "1,234.5", ...over });
+
+  it("keeps the running total for a Metric that adds up", () => {
+    const m = see(metric(), months("2026-01-01", 5, 6));
+    expect(m.head).toBeUndefined();
+    expect(m.lines.map((l) => l.key)).toEqual(["now"]);
+  });
+
+  it("shows any other Metric's latest value beside its target, and both over time", () => {
+    const m = see(rate({ target_min: 100 }), months("2026-01-01", 80, null, 0, 83));
+    expect(m.head).toEqual({ value: "83", period: "2026-04-01", when: "Apr 26", target: "Target at least 100", standing: "17 % below target" });
+    expect(m.status).toBe("off");
+    // 0 is a value; the month without one is a gap that keeps its place.
+    expect(m.lines.find((l) => l.key === "now")!.points).toEqual([{ at: 0, total: 80 }, { at: 2, total: 0 }, { at: 3, total: 83 }]);
+    expect(m.lines.find((l) => l.key === "plan")!.points).toHaveLength(4);
+  });
+
+  it("shows a single value with its target, or says that none is set", () => {
+    expect(see(rate(), months("2026-01-01", 0))).toMatchObject({ head: { value: "0", target: null, standing: null }, notes: [NO_PLAN] });
+  });
+
+  it("reads lower-is-better, a Target Range and the Target Series", () => {
+    const lower = rate({ polarity: "lower", target_max: 10 });
+    expect(see(lower, months("2026-01-01", 8)).head).toMatchObject({ target: "Target at most 10", standing: "20 % below target" });
+    expect(see(lower, months("2026-01-01", 8)).status).toBe("on");
+    expect(see(lower, months("2026-01-01", 12)).status).toBe("off");
+    const range = see(rate({ polarity: "target", target_min: 5, target_max: 10 }), months("2026-01-01", 7));
+    expect(range.head).toMatchObject({ target: "Target 5 – 10", standing: "within target" });
+    expect(range.lines.map((l) => l.key)).toEqual(["now", "plan", "low"]);
+    expect(see(lower, months("2026-01-01", 8), { targets: months("2026-01-01", 4) }).head).toMatchObject({ target: "Target at most 4", standing: "100 % above target" });
+  });
+
+  it("draws Projections after the last value as expected, never as values", () => {
+    const m = see(rate({ target_min: 100 }), months("2026-01-01", 90), { projections: months("2026-01-01", 1, 92, 96) });
+    expect(m.head!.value).toBe("90");
+    expect(m.lines.find((l) => l.key === "expected")!.points).toEqual([{ at: 0, total: 90 }, { at: 1, total: 92 }, { at: 2, total: 96 }]);
+    expect(m.expected).toBe("Expected in Mar 26: 4 % below target.");
+  });
+
+  it("says the year's expected end only when every value, Projection and target is there", () => {
+    const m = metric({ target_min: 10 });
+    const points = months("2026-01-01", 10, 10);
+    const ahead = months("2026-03-01", ...Array<number>(10).fill(9.5));
+    expect(see(m, points, { projections: ahead }).expected).toBe("Expected to end 4 % below target.");
+    expect(see(m, points, { projections: ahead.slice(0, 9) }).expected).toBe("Expected in Nov 26: 5 % below target.");
+    expect(see(m, months("2026-01-01", null, 10), { projections: ahead }).expected).toBe("Expected in Dec 26: 5 % below target.");
+    expect(see(metric(), points, { projections: ahead }).expected).toBeNull();
   });
 });

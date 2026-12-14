@@ -13,8 +13,6 @@ export type TemplateDef = {
   kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide";
   /** Templates that draw a Breakdown (a Finding of one period's, or a View of every period's): offered only for a Metric that has one. */
   needsBreakdown?: boolean;
-  /** Templates that add a Metric up over the year: only a Metric whose Aggregation is sum can be drawn by them. */
-  needsSum?: boolean;
   /** The metrics it asks for when it is added (GLOSSARY: Slot); none for a free layout or a note, which start empty. */
   slots: Slot[];
   size: { w: number; h: number };
@@ -46,7 +44,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   stacked: designed("stacked", true),
   pareto: { ...designed("pareto"), needsBreakdown: true },
   slope: designed("slope"),
-  "running-total": { ...designed("running-total"), needsSum: true },
+  "running-total": designed("running-total"),
   bump: designed("bump", true),
   heatmap: designed("heatmap"),
   ranked: { id: "ranked", label: "Finding: ranked bars", blurb: "A breakdown, largest first, one row highlighted.", kind: "story", needsBreakdown: true, slots: withBreakdown, size: { w: 6, h: 9 }, settings: {} },

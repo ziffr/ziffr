@@ -1,31 +1,46 @@
 "use client";
-// The cumulative mark of a View Design (GLOSSARY: View Design, Fiscal Year, Target Series): the running total of a
-// Metric since the start of its year, with the plan and last year. What it draws (the sums, where each period sits in
-// its year, the gap to the plan and every word) is worked out by the core in running-total.ts; this file turns it into
-// SVG, from Theme tokens, to the pixels of the card it is in, so the type is the widget's own size at any card size, so a
-// widget, a Snapshot, a View Link and a deck's picture show the same numbers. Colour only ever means on or off the plan,
-// and the words say it too. A wide card writes each line's name, value and standing at its end; a narrow one gives the
-// whole width to the lines, with fewer period names, and says the values in one line below. It reaches no
+// The cumulative mark of a View Design (GLOSSARY: View Design, Fiscal Year, Target Series, Projection), the View
+// "Against target": the running total of a Metric that adds up, or else its latest value beside its target, with the
+// Projections as expected. What it draws (the sums, where each period sits, the gap to the target and every word) is
+// worked out by the core in running-total.ts; this file turns it into SVG, from Theme tokens, to the pixels of the card
+// it is in, so the type is the widget's own size at any card size, and a widget, a Snapshot, a View Link and a deck's
+// picture show the same numbers. Colour only ever means on or off the target, and the words say it too. A wide card
+// writes each line's name, value and standing at its end; a narrow one gives the whole width to the lines, with fewer
+// period names, and says the values in one line below. It reaches no
 // Metric outside the widget's own.
 import { format } from "date-fns";
 import { formatValue, longUnit, tickUnit } from "@ziffr/core/format";
-import { runningTotal } from "@ziffr/core/running-total";
+import { againstTarget } from "@ziffr/core/running-total";
+import { ApprovalMark } from "./approval-mark";
 import type { DesignValues } from "./design-view";
 import { useBoxSize } from "./use-box-size";
 import { useWidgetScale } from "./widget-scale";
 
 type Tag = { key: string; y: number; lines: string[]; color: string };
 
-/** The Metric's running total through the year, against its plan and last year, as lines with their values at the ends. */
+/** The Metric against its target: added up through the year, or its latest value, with the lines over time. */
 export function CumulativeMark({ v }: { v: DesignValues }) {
   const { m, data } = v;
   const today = data.today ?? format(new Date(), "yyyy-MM-dd");
-  const model = runningTotal({ metric: m, points: data.series[m.slug] ?? [], targets: data.targets[m.id], yearStart: data.yearStart, today, style: data.numberStyle, plan: v.flags.showTarget });
-  if (!model.ok) return <p className="widget-text-xs mt-0.5 text-muted-foreground">{model.reason}</p>;
-  return <CumulativeChart v={v} model={model} />;
+  // Projections come with the Widget's data, so whoever gets no data for a Metric gets none of them either.
+  const model = againstTarget({ metric: m, points: data.series[m.slug] ?? [], targets: data.targets[m.id], projections: data.projections?.[m.id], soFar: data.soFar?.[m.id], yearStart: data.yearStart, today, style: data.numberStyle, plan: v.flags.showTarget });
+  const { head } = model;
+  return (
+    <div className="flex min-h-0 w-full flex-1 flex-col">
+      {head && (
+        <div className="flex flex-wrap items-baseline gap-x-[0.6em] gap-y-0.5">
+          <span className="fig text-[length:clamp(var(--text-2xl),10cqw,calc(4rem*var(--widget-scale,1)))] leading-none font-semibold tracking-[-0.03em]">{head.value}</span>
+          {head.period && <ApprovalMark data={data} metricId={m.id} period={head.period} />}
+          <span className="widget-text-xs text-muted-foreground">{[head.when, head.target, head.standing].filter(Boolean).join(" · ")}</span>
+        </div>
+      )}
+      {model.expected && <p className="widget-text-xs mt-0.5">{model.expected}</p>}
+      <CumulativeChart v={v} model={model} />
+    </div>
+  );
 }
 
-function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnType<typeof runningTotal>, { ok: true }> }) {
+function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<typeof againstTarget> }) {
   const { m, data } = v;
   const scale = useWidgetScale();
   const [whole, all] = useBoxSize<HTMLDivElement>();
@@ -37,17 +52,27 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
   const fs = 10 * scale;
   const line = fs * 1.2;
   const detail = W / scale >= 430 ? "full" : "narrow";
-  const top = Math.max(...model.lines.flatMap((l) => l.points.map((p) => p.total)), 1);
-  const axis = Math.max(...[0, 0.5, 1].map((f) => formatValue(tickUnit(m), top * f, data.numberStyle).length)) * 0.62 * fs * 0.9 + 8;
+  const all_ = model.lines.flatMap((l) => l.points.map((p) => p.total));
+  const bottom = Math.min(0, ...all_);
+  // A running total starts its scale at 1 at least; a latest value (a rate of 0.4, say) is drawn to its own height.
+  const highest = Math.max(...all_, ...(model.head ? [] : [1]));
+  const top = highest > bottom ? highest : bottom + 1;
+  const ticksAt = [0, 0.5, 1].map((f) => bottom + (top - bottom) * f);
+  const axis = Math.max(...ticksAt.map((n) => formatValue(tickUnit(m), n, data.numberStyle).length)) * 0.62 * fs * 0.9 + 8;
   const L = axis;
   const R = detail === "full" ? Math.min(W * 0.34, 150 * scale) : 8;
   const T = fs + 2;
   const B = fs * 2.4;
   const x = (at: number) => L + (model.slots > 1 ? (at / (model.slots - 1)) * (W - L - R) : 0);
-  const y = (n: number) => H - B - (n / top) * (H - B - T);
+  const y = (n: number) => H - B - ((n - bottom) / (top - bottom)) * (H - B - T);
+  const tone = model.status === "off" ? "var(--bad)" : model.status === "on" ? "var(--good)" : "var(--chart-1)";
+  // Beside a dashed line of Projections the target is dotted, so the two are not read as each other.
+  const targetDash = model.lines.some((l) => l.key === "expected") ? "2 3" : "5 3";
   const stroke: Record<string, { color: string; width: number; dash?: string; opacity?: number }> = {
-    now: { color: model.status === "off" ? "var(--bad)" : model.status === "on" ? "var(--good)" : "var(--chart-1)", width: 2.4 },
-    plan: { color: "var(--foreground)", width: 1.4, dash: "5 3" },
+    now: { color: tone, width: 2.4 },
+    plan: { color: "var(--foreground)", width: 1.4, dash: targetDash },
+    low: { color: "var(--foreground)", width: 1.4, dash: targetDash },
+    expected: { color: "var(--chart-1)", width: 1.8, dash: "8 4" },
     last: { color: "var(--muted-foreground)", width: 1.4, opacity: 0.7 },
   };
   // The labels at the line ends, pushed apart so that none is written over another and kept inside the chart.
@@ -62,19 +87,19 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
     if (over > 0) for (const t of sorted) t.y = Math.max(T, t.y - over);
     return sorted;
   };
-  const tags = detail === "narrow" ? [] : spread(model.lines.map((l) => ({ key: l.key, y: y(l.points.at(-1)!.total) - 3, color: stroke[l.key].color, lines: [`${l.name} ${l.end}`, ...(l.words ? l.words.split(", ") : [])] })));
+  const tags = detail === "narrow" ? [] : spread(model.lines.filter((l) => l.key !== "low").map((l) => ({ key: l.key, y: y(l.points.at(-1)!.total) - 3, color: stroke[l.key].color, lines: [`${l.name} ${l.end}`, ...(l.words ? l.words.split(", ") : [])] })));
   // A narrow card says the values in one line under the chart instead of at the line ends.
-  const said = model.lines.map((l) => `${l.name} ${l.end}`).join(" · ");
+  const said = model.lines.filter((l) => l.key !== "low").map((l) => `${l.name} ${l.end}`).join(" · ");
   const tall = all.h === 0 || all.h / scale >= 170;
   return (
     <div ref={whole} className="flex min-h-0 w-full flex-1 flex-col">
       {longUnit(m) && <p className="widget-text-xs text-muted-foreground" data-axis-unit>{longUnit(m)}</p>}
       <div ref={box} className="relative min-h-[5rem] w-full flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
-          {[0, 0.5, 1].map((f) => (
-            <g key={f}>
-              <line x1={L} x2={W - R} y1={y(top * f)} y2={y(top * f)} stroke="var(--border)" strokeWidth={0.8} />
-              <text x={L - 4} y={y(top * f) + 3} textAnchor="end" fontSize={fs * 0.9} fill="var(--muted-foreground)" fontFamily="var(--font-mono)">{formatValue(tickUnit(m), top * f, data.numberStyle)}</text>
+          {ticksAt.map((n) => (
+            <g key={n}>
+              <line x1={L} x2={W - R} y1={y(n)} y2={y(n)} stroke="var(--border)" strokeWidth={0.8} />
+              <text x={L - 4} y={y(n) + 3} textAnchor="end" fontSize={fs * 0.9} fill="var(--muted-foreground)" fontFamily="var(--font-mono)">{formatValue(tickUnit(m), n, data.numberStyle)}</text>
             </g>
           ))}
           {model.ticks.filter((t, i, all) => detail !== "narrow" || i % Math.ceil(all.length / 4) === 0).map((t) => <text key={t.at} x={x(t.at)} y={H - fs * 0.7} textAnchor={t.at === 0 ? "start" : "middle"} fontSize={fs * 0.9} fill="var(--muted-foreground)">{t.label}</text>)}
