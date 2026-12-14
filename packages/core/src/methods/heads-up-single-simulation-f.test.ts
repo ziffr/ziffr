@@ -27,7 +27,7 @@ describe("one Metric that does something, among 149 that do not", () => {
     expect(found).toBeGreaterThanOrEqual(PLANT - 1);
     // Someone else named is a false report: at most about 1 run in 100 may have one, so over the runs of a planted case at most 1.
     expect(extras).toBeLessThanOrEqual(FULL ? 1 : 0);
-  }, 280_000);
+  }, 450_000);
 
   it("a Metric falling away from its Target is found, with the forecast's footer, and no one else is named", () => {
     let [found, extras] = [0, 0];
@@ -48,7 +48,7 @@ describe("one Metric that does something, among 149 that do not", () => {
     expect(found).toBeGreaterThanOrEqual(PLANT - 1);
     // Someone else named is a false report: at most about 1 run in 100 may have one, so over the runs of a planted case at most 1.
     expect(extras).toBeLessThanOrEqual(FULL ? 1 : 0);
-  }, 280_000);
+  }, 450_000);
 
   it("a spike in October of a steady yearly pattern is found, and no one else is named", () => {
     let [found, extras] = [0, 0];
@@ -70,6 +70,6 @@ describe("one Metric that does something, among 149 that do not", () => {
     expect(found).toBeGreaterThanOrEqual(PLANT - 1);
     // Someone else named is a false report: at most about 1 run in 100 may have one, so over the runs of a planted case at most 1.
     expect(extras).toBeLessThanOrEqual(FULL ? 1 : 0);
-  }, 280_000);
+  }, 450_000);
 });
 

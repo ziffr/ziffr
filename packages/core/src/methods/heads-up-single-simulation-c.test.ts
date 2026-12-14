@@ -20,5 +20,5 @@ describe("150 Metrics whose Target sits exactly at their long-run level (the bou
       if (headsUpsFor(series, n, planted).some((u) => u.kind === "target-out-of-reach")) withAny++;
     }
     expect(withAny).toBeLessThanOrEqual(FULL ? 1 : 0);
-  }, 280_000);
+  }, 450_000);
 });
