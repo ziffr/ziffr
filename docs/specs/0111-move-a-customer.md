@@ -65,6 +65,17 @@ The issue asks for a decision for each item. Proposed answers (owner to confirm;
 | Showcase links (View Links, Showcase Visits) | all | **Never**; View Links are re-made on the target | A View Link is a secret in an address. |
 | Showcases (made-up Organisations) | none | **Not movable**; a Showcase is built from its Showcase File on any Installation | They hold no real data. |
 
+### As built (#3087)
+
+Where the build differs from the table above, this is what happens today. Each is open until it is built or the owner drops it.
+
+- **Written to the file, left out by the import** (the report names them): Offers in a single Workspace file, `approval`, `decision`, `thread`, `snapshot`, `retention`, `standin`. A held value arrives without its hold.
+- **Contacts** carry name and address only, not the Metrics they submit. **Feeds and Webhooks** have no record kind, not even their names. **Alerts** are only the exporter's own, paused. The days a Workflow asks on are not carried.
+- **Organisation Admins:** the manifest has no roster; the person the Organisation is imported for is its only Organisation Admin.
+- **No page** reads an Organisation archive, for the customer or an operator; both are core operations.
+- **Archived Metrics** travel and arrive as ordinary active Metrics: the file has no word for "archived".
+- **Outside effects:** a Workspace still marked importing (also one of an Organisation not yet complete, or a failed one awaiting resume) is skipped by the scheduled run.
+
 ## Direction
 
 Today import is refused on hosted Ziffr. This spec lifts that in two steps, not at once.
@@ -87,7 +98,7 @@ The import is a **job with a progress page**, as spec 0040 has it, and has four 
 
 ## What happens to the source
 
-**Nothing.** A move is a copy. The source stays untouched and live until its Owner deletes it with the ordinary Workspace Deletion Request. The export page says so in plain words and says what that means for a customer: the numbers now exist in two places and **both** keep collecting values until one is closed, which the customer's people must be told to do. Ziffr does not turn the source off for them, because a failed import then loses a customer. After the target is verified, the export page offers **Close this Workspace** as the usual request with its seven days. On a hosted source, a Plan and subscription are ended by the customer or an operator, never by the file.
+**Nothing.** A move is a copy. The source stays untouched and live until its Owner deletes it with the ordinary Workspace Deletion Request. The export page says so in plain words and says what that means for a customer: the numbers now exist in two places and **both** keep collecting values until one is closed, which the customer's people must be told to do. Ziffr does not turn the source off for them, because a failed import then loses a customer. After the target is verified, the Owner closes the source with the usual request and its seven days (Settings, Workspace; the export page has no **Close this Workspace** button of its own yet). On a hosted source, a Plan and subscription are ended by the customer or an operator, never by the file.
 
 ## Who may do it, and the file as a secret
 
