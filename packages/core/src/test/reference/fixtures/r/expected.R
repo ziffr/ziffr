@@ -36,9 +36,12 @@ out$ets <- lapply(d$ets, function(p) {
   y <- ts(S[[p$series]], frequency = p$season, start = c(2020, 1))
   holt <- ets(y, model = "AAN", alpha = 0.5, beta = 0.15, damped = FALSE)
   hw <- ets(y, model = "AAA", alpha = 0.5, beta = 0.05, gamma = 0.3, damped = FALSE)
-  list(series = p$series, season = p$season,
-       holt = list(sigma = sqrt(holt$sigma2), forecast = as.numeric(forecast(holt, h = 3)$mean)),
-       holtWinters = list(sigma = sqrt(hw$sigma2), forecast = as.numeric(forecast(hw, h = 3)$mean)))
+  # The forecasts and the ends of R's 80 % range for each.
+  ahead <- function(model) {
+    f <- forecast(model, h = 3, level = 80)
+    list(sigma = sqrt(model$sigma2), forecast = as.numeric(f$mean), lower80 = as.numeric(f$lower), upper80 = as.numeric(f$upper))
+  }
+  list(series = p$series, season = p$season, holt = ahead(holt), holtWinters = ahead(hw))
 })
 
 write(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), file.path(dir, "expected.json"))
