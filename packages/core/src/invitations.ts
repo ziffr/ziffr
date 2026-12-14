@@ -25,7 +25,7 @@ import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey,
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
-import { appliedShares, applicableShareIds, dropExpiredPendingShares, pendingShareNames, recheckGuestShares, type Accepted } from "./invitation-shares";
+import { grantedShares, applicableShareIds, dropExpiredPendingShares, finishGuestShares, pendingShareNames, type Accepted } from "./invitation-shares";
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
 import type { ShareRole } from "./types";
@@ -349,6 +349,29 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(t))) throw new Forbidden();
   const { data: inv } = await db().from("invitations").select("*").eq("token_hash", hashToken(t)).maybeSingle();
   // A held invitation (a person of an imported file) works only once the new Owner has pressed "Invite everyone".
+  // The person who accepted it opens it again: a Guest's Shares that waited for their check (a crash, a failed step) are finished now; nothing else changes.
+  if (inv && inv.email && inv.accepted_at && inv.accepted_by === who.personId && !inv.revoked_at && inv.expires_at > new Date().toISOString() && inv.email === who.verifiedEmail?.toLowerCase()) {
+    const { data: m } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
+    // Only while something waits: an invitation with nothing left to finish is used up, as before.
+    const { count } = await db().from("invitation_shares").select("id", { count: "exact", head: true }).eq("invitation_id", inv.id).is("applied_at", null);
+    if (m?.role === "guest" && count) {
+      // The same gates as a first accept, before anything is made: an ended trial or a paused person (Organisation Block) gets no new Share by opening the link again. A failed read throws (fail closed).
+      if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
+      if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
+      let made: { type: ObjectType; id: number }[];
+      try { made = await finishGuestShares(inv.workspace_id as string, who.personId, inv.id as number); }
+      catch { throw new Error("What was shared with you could not be set up. Try again."); }
+      // The first attempt threw before its records, and a finished apply leaves nothing waiting, so this is the one place they are still owed: the Shares made now and the acceptance.
+      try {
+        for (const sh of await grantedShares(inv.workspace_id as string, who.personId, made)) {
+          await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: null, by: "invitation" } });
+        }
+        // Only when this attempt made a Share: a concurrent attempt (another tab) that made none writes no second acceptance.
+        if (made.length > 0) await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: "guest", already_member: false } });
+      } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
+      return inv.workspace_id as string;
+    }
+  }
   if (!inv || inv.held_at || inv.revoked_at || inv.accepted_at || inv.expires_at <= new Date().toISOString()) throw new Error("This invitation does not work any more. Ask for a new one.");
   // In a trial only an invitation by email works, while it runs: a link cannot be counted or limited by address.
   if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
@@ -368,21 +391,23 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     const accept = () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId, p_apply: apply });
     const { data, error } = await (existing ? accept() : acceptRoom(inv.workspace_id as string, who.personId, inv.role as string, accept));
     if (error) throw new Error("Joining did not work. Try again.");
+    if (!data || typeof data !== "object") throw new Error("Joining did not work. Try again.");
     const done = data as Accepted;
     if (done.result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
     if (done.result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
     // From here on, what the database found inside the joining step, not what was read before it: another invitation may have been accepted in between.
     existing = done.joined ? null : { role: done.role };
-    // A Guest's new Shares are checked once more now the database has made them (fail closed: a failed check or removal is an error, never a share left standing).
+    let made = Array.isArray(done.made) ? done.made : [];
+    // A Guest's Shares are made only now, each after the Guest rule said yes (fail closed: none exists before that, so a failure or a crash leaves none; opening the invitation again finishes).
     if (done.role === "guest") {
-      try { await recheckGuestShares(inv.workspace_id as string, who.personId, done.made); }
-      catch (e) { console.error("A Guest's shares of an invitation could not be re-checked:", e instanceof Error ? e.message : e); throw new Error("Joining worked, but what was shared with you could not be checked. Ask whoever invited you to share it again."); }
+      try { made = await finishGuestShares(inv.workspace_id as string, who.personId, inv.id as number); }
+      catch (e) { console.error("A Guest's shares of an invitation could not be made:", e instanceof Error ? e.message : e); throw new Error("Joining worked, but what was shared with you could not be set up. Open the invitation again to finish."); }
     }
     // Housekeeping, never in the way of the joining.
     dropExpiredPendingShares(inv.workspace_id as string).catch(() => {});
-    // The Shares it made, recorded as the sharer's own (as a direct Share is). A failed record never undoes the joining.
+    // The Shares that stand from it, recorded as the sharer's own (as a direct Share is). A failed record never undoes the joining.
     try {
-      for (const sh of await appliedShares(inv.id, inv.workspace_id as string)) {
+      for (const sh of await grantedShares(inv.workspace_id as string, who.personId, made)) {
         await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: null, by: "invitation" } });
       }
     } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
