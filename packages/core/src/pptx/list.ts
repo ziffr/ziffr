@@ -65,6 +65,7 @@ const MAX_LISTED = 20000;
 const CONTEXT = 60;
 /** No string from the file is returned longer than this. */
 const MAX_STRING = 200;
+const MAX_HEADING = 40;
 /** No paragraph on a real slide is this long; a file with one is refused, so that reading it stays cheap. */
 const MAX_PARAGRAPH = 20000;
 
@@ -72,15 +73,29 @@ const short = (text: string) => text.slice(0, MAX_STRING);
 
 const textOf = (paragraph: Element) => piecesOf(paragraph).map((p) => p.text).join("");
 
-/** The paragraphs of a shape and, for a table, the cell each stands in. Cells merged into another are not shown. */
-function paragraphs(shape: Element): { paragraph: Element; index: number; row?: number; column?: number }[] {
+/** A cell's words as a heading; none where it holds no letter, as a figure names no row or column. */
+function heading(cell: Element | undefined): string | undefined {
+  const text = children(child(cell, "a:txBody"), "a:p").map((p) => all(p, "a:t").map((t) => t.text).join("")).join(" ")
+    .replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, " ").trim();
+  if (!/\p{L}/u.test(text)) return undefined;
+  return text.length > MAX_HEADING ? `${text.slice(0, MAX_HEADING)}…` : text;
+}
+
+/** The paragraphs of a shape and, for a table, the cell each stands in with the words of its row's first cell and its
+ * column's first cell. Cells merged into another are not shown. */
+function paragraphs(shape: Element): { paragraph: Element; index: number; row?: number; column?: number; rowHeading?: string; columnHeading?: string }[] {
   if (shape.name === "p:sp") return children(child(shape, "p:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index }));
   const table = path(shape, "a:graphic", "a:graphicData", "a:tbl");
-  return children(table, "a:tr").flatMap((tr, row) =>
-    children(tr, "a:tc").flatMap((cell, column) =>
-      /^(1|true)$/.test(cell.attrs.hMerge ?? cell.attrs.vMerge ?? "") ? [] : children(child(cell, "a:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index, row, column })),
-    ),
-  );
+  const rows = children(table, "a:tr").map((tr) => children(tr, "a:tc"));
+  const columns = (rows[0] ?? []).map(heading);
+  return rows.flatMap((cells, row) => {
+    const first = heading(cells[0]);
+    return cells.flatMap((cell, column) => {
+      if (/^(1|true)$/.test(cell.attrs.hMerge ?? cell.attrs.vMerge ?? "")) return [];
+      const at = { row, column, rowHeading: column > 0 ? first : undefined, columnHeading: row > 0 ? columns[column] : undefined };
+      return children(child(cell, "a:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index, ...at }));
+    });
+  });
 }
 
 /** Whether these paragraphs hold a number typed by hand. */
@@ -98,8 +113,11 @@ function add<T>(listing: Listing, into: T[], item: T): void {
 
 const leftOf = (reason: ListedReason, name?: string, old?: string): ListedLeft => ({ reason, words: WORDS[reason], ...(name ? { name: short(name) } : {}), ...(old ? { old: short(old) } : {}) });
 
+/** Where a paragraph stands: its shape, and in a table its cell and that cell's headings. */
+type Spot = { shape: string; name: string; row?: number; column?: number; rowHeading?: string; columnHeading?: string; index: number };
+
 /** The numbers and date words of one paragraph, as places or as left. */
-function listParagraph(listing: Listing, out: ListedSlide, at: { shape: string; name: string; fallback: boolean; row?: number; column?: number; index: number }, paragraph: Element): void {
+function listParagraph(listing: Listing, out: ListedSlide, at: Spot & { fallback: boolean }, paragraph: Element): void {
   const pieces = piecesOf(paragraph);
   const whole = pieces.map((p) => p.text).join("");
   if (whole.length > MAX_PARAGRAPH) throw new PptxRefused("too-large");
@@ -116,7 +134,7 @@ function listParagraph(listing: Listing, out: ListedSlide, at: { shape: string; 
   }
 }
 
-function textPlace(slide: number, at: { shape: string; name: string; row?: number; column?: number; index: number }, whole: string, found: Exclude<Found, { holds: "other" }>): ListedPlace {
+function textPlace(slide: number, at: Spot, whole: string, found: Exclude<Found, { holds: "other" }>): ListedPlace {
   const stretch = { slide, shape: at.shape, paragraph: at.index, start: found.start, old: found.old };
   const ref = at.row === undefined ? { kind: "text" as const, ...stretch } : { kind: "cell" as const, ...stretch, row: at.row, column: at.column! };
   const from = Math.max(0, found.start - CONTEXT);
@@ -124,7 +142,8 @@ function textPlace(slide: number, at: { shape: string; name: string; row?: numbe
   // "…" says the text was cut there.
   const lead = from > 0 ? "…" : "";
   const context = short(lead + whole.slice(from, to) + (to < whole.length ? "…" : ""));
-  const name = at.row === undefined ? at.name : `${at.name}, row ${at.row + 1}, column ${at.column! + 1}`;
+  const headed = (words?: string) => (words ? ` (${words})` : "");
+  const name = at.row === undefined ? at.name : `${at.name}, row ${at.row + 1}${headed(at.rowHeading)}, column ${at.column! + 1}${headed(at.columnHeading)}`;
   const common = { ref, name, context, at: lead.length + found.start - from };
   return found.holds === "number" ? { ...common, holds: "number", value: found.value, format: found.format } : { ...common, holds: "period", period: found.period };
 }

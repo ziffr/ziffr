@@ -296,6 +296,15 @@ describe("charts in full", () => {
     expect(() => openPptx(out)).not.toThrow();
   });
 
+  it("takes the outside link out of a linked chart nothing was chosen for, and says on which slide", () => {
+    const file = deck(chartFrame(2, "c1"), { charts: [{ xml: chart(barChart(series(0, "B", [1, 2, 3]))), linked: true }] });
+    const { file: out, unlinked } = fillPptx(file, []);
+    expect(unlinked).toEqual([1]);
+    expect(read(out, "ppt/charts/_rels/chart1.xml.rels")).not.toMatch(/External|somewhere/);
+    expect(chartXml(out)).not.toContain("externalData");
+    expect(() => openPptx(out)).not.toThrow();
+  });
+
   it("refuses a chart, or charts together, claiming more series or points than any chart holds", () => {
     const claimed = (count: number, points: number) =>
       chart(barChart(...Array.from({ length: count }, (_, i) => series(i, "B", [1, 2, 3]).replaceAll('<c:ptCount val="3"/>', `<c:ptCount val="${points}"/>`))));

@@ -53,4 +53,4 @@ export const checkPptxInWorker = (bytes: Uint8Array, limits: typeof WORKER_LIMIT
 export const listPptxInWorker = (bytes: Uint8Array, limits: typeof WORKER_LIMITS = WORKER_LIMITS): Promise<ListedSlide[]> => inWorker({ bytes, task: "list" }, limits);
 
 /** fillPptx in a worker, with the same limits and refusals. */
-export const fillPptxInWorker = (bytes: Uint8Array, places: Place[], limits: typeof WORKER_LIMITS = WORKER_LIMITS): Promise<{ file: Uint8Array; outcomes: Outcome[] }> => inWorker({ bytes, task: "fill", places }, limits);
+export const fillPptxInWorker = (bytes: Uint8Array, places: Place[], limits: typeof WORKER_LIMITS = WORKER_LIMITS): Promise<{ file: Uint8Array; outcomes: Outcome[]; unlinked: number[] }> => inWorker({ bytes, task: "fill", places }, limits);

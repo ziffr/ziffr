@@ -78,20 +78,50 @@ function openSlide(parts: Parts, part: string): Slide | null {
   return { part, source, shapes: shapesOf(parseXml(source)), rels: relations(parts, part), edits: [], taken: [] };
 }
 
+/** Takes the link to an outside workbook out of every chart that still has one, filled or not: the file that goes out
+ * points at no workbook of the person's. Returns those charts' parts. */
+function unlinkCharts(parts: Parts): Set<string> {
+  const unlinked = new Set<string>();
+  for (const name of [...parts.keys()]) {
+    const slash = name.lastIndexOf("/");
+    const folder = name.slice(0, slash + 1);
+    if (!folder.endsWith("_rels/") || !name.endsWith(".rels")) continue;
+    const rels = readPart(parts, name);
+    if (!rels) continue;
+    const outside = all(parseXml(rels), "rel:Relationship").filter((r) => r.attrs.TargetMode === "External" && /\/(package|oleObject)$/.test(r.attrs.Type ?? ""));
+    if (!outside.length) continue;
+    const part = folder.slice(0, -"_rels/".length) + name.slice(slash + 1, -".rels".length);
+    const source = readPart(parts, part);
+    if (!source) continue;
+    const root = parseXml(source);
+    // Charts only, of either kind: a slide's linked object would break without its link.
+    if (!/(^|:)chartSpace$/.test(root.tag)) continue;
+    const ids = new Set(outside.map((r) => r.attrs.Id));
+    const data = root.children.flatMap((c) => [c, ...c.children]).filter((e) => /(^|:)externalData$/.test(e.tag) && ids.has(e.attrs["r:id"]));
+    if (data.length) writePart(parts, part, splice(source, data.map(remove)));
+    writePart(parts, name, splice(rels, outside.map(remove)));
+    unlinked.add(part);
+  }
+  return unlinked;
+}
+
 /** Takes out the preview picture, which shows the old first slide, and PowerPoint's leftover `[trash]` entries. */
 function cleanUp(parts: Parts): void {
   for (const name of [...parts.keys()]) if (/^(\[trash\]\/|docProps\/thumbnail\.)/i.test(name)) parts.delete(name);
+  // A preview picture under another name is the one the file itself calls its thumbnail.
+  const root = readPart(parts, "_rels/.rels");
+  for (const r of root ? all(parseXml(root), "rel:Relationship") : []) if (/\/thumbnail$/.test(r.attrs.Type ?? "")) parts.delete((r.attrs.Target ?? "").replace(/^\//, ""));
   for (const [part, tag] of [["_rels/.rels", "rel:Relationship"], ["[Content_Types].xml", "types:Override"]]) {
     const source = readPart(parts, part);
     if (!source) continue;
-    const gone = all(parseXml(source), tag).filter((e) => /(^|\/)(docProps\/thumbnail\.|\[trash\]\/)/i.test(e.attrs.Target ?? e.attrs.PartName ?? ""));
+    const gone = all(parseXml(source), tag).filter((e) => /\/thumbnail$/.test(e.attrs.Type ?? "") || /(^|\/)(docProps\/thumbnail\.|\[trash\]\/)/i.test(e.attrs.Target ?? e.attrs.PartName ?? ""));
     if (gone.length) writePart(parts, part, splice(source, gone.map(remove)));
   }
 }
 
-/** The filled file and, in the order asked, what happened to each place. Throws PptxRefused for a file it will not
- * handle. */
-export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: number): { file: Uint8Array; outcomes: Outcome[] } {
+/** The filled file, in the order asked what happened to each place, and the slides whose chart lost a link to an outside
+ * workbook without being filled. Throws PptxRefused for a file it will not handle. */
+export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: number): { file: Uint8Array; outcomes: Outcome[]; unlinked: number[] } {
   if (places.length > MAX_PLACES) throw new PptxRefused("too-large");
   const books: Books = { opened: new Map(), written: new Set() };
   const parts = openPptx(bytes, books.opened, maxUnpacked);
@@ -117,6 +147,8 @@ export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: numbe
     if (slide?.edits.length) writePart(parts, slide.part, splice(slide.source, runSplices(slide.source, slide.edits)));
   }
   for (const name of books.written) parts.set(name, closeZip(books.opened.get(name)!));
+  const charted = unlinkCharts(parts);
+  const unlinked = charted.size ? names.flatMap((part, i) => (part && [...relations(parts, part).values()].some((r) => charted.has(r.target)) ? [i + 1] : [])) : [];
   cleanUp(parts);
-  return { file: closeZip(parts), outcomes };
+  return { file: closeZip(parts), outcomes, unlinked };
 }
