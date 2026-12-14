@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const bought = vi.hoisted(() => ({ plan: null as unknown }));
 const billing = vi.hoisted(() => ({ owner: "me" }));
+const atOrg = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock("@ziffr/core/organisation-plan", () => ({ workspacePlanAtOrganisation: async () => atOrg.value }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => ({ personId: "me", role: "owner", workspaceId: "w" }) }));
 vi.mock("@/lib/auth", () => ({ isDemo: async () => false }));
@@ -21,7 +23,7 @@ import PlanPage from "./page";
 const page = async (view?: string) => renderToStaticMarkup(await PlanPage({ searchParams: Promise.resolve({ view }) }));
 
 describe("Plan and billing page", () => {
-  beforeEach(() => { billing.owner = "me"; bought.plan = null; });
+  beforeEach(() => { billing.owner = "me"; bought.plan = null; atOrg.value = null; });
 
   it("names a bought plan, what it holds and what is coming", async () => {
     bought.plan = { name: "Team", scheduled: { size: null, on: "2027-01-31" }, pool: null, workspaces: 3, people: 10, guests: null };
@@ -30,6 +32,16 @@ describe("Plan and billing page", () => {
     expect(html).not.toContain("No plan");
     expect(html).toContain("Ends on 2027-01-31");
     expect(html).toContain("up to 3 Workspaces and 10 people");
+  });
+
+  it("with billing at the Organisation only reads: names the Billing Owner, no buttons, a link for an Organisation Admin", async () => {
+    atOrg.value = { organisationId: "o", billingOwnerName: "Ada Lovelace", organisationAdmin: true };
+    const html = await page();
+    expect(html).toContain("Ada Lovelace");
+    expect(html).not.toContain("/settings/size/handover");
+    expect(html).toContain('href="/organisation/plan"');
+    atOrg.value = { organisationId: "o", billingOwnerName: "Ada Lovelace", organisationAdmin: false };
+    expect(await page()).not.toContain("/organisation/plan");
   });
 
   it("opens on the card, without the frame", async () => {

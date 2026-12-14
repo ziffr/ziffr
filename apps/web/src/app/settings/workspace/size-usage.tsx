@@ -28,9 +28,9 @@ function analysesWords(name: string, inTrial: boolean): string {
 }
 
 /** A button that hands the Billing Owner over to Ziffr Cloud: a form post with a token (spec 0029). */
-function Handover({ to, children, primary = false, quiet = false }: { to: "size" | "billing" | "cancel"; children: React.ReactNode; primary?: boolean; quiet?: boolean }) {
+export function Handover({ to, children, primary = false, quiet = false, action = "/settings/size/handover" }: { to: "size" | "billing" | "cancel"; children: React.ReactNode; primary?: boolean; quiet?: boolean; action?: string }) {
   return (
-    <form method="post" action="/settings/size/handover">
+    <form method="post" action={action}>
       <input type="hidden" name="to" value={to} />
       <Button type="submit" variant={primary ? "default" : quiet ? "ghost" : "outline"} size="lg" className="min-h-11 w-full">{children}</Button>
     </form>
@@ -38,7 +38,7 @@ function Handover({ to, children, primary = false, quiet = false }: { to: "size"
 }
 
 /** "Your plan holds up to 3 Workspaces, 10 people and 20 Guests.", or null where it limits none of them. */
-function holdsWords(p: BoughtPlan): string | null {
+export function holdsWords(p: BoughtPlan): string | null {
   const parts = ([[p.workspaces, "Workspace", "Workspaces"], [p.people, "person", "people"], [p.guests, "Guest", "Guests"]] as const)
     .flatMap(([x, one, many]) => (x === null ? [] : [`${n(x)} ${x === 1 ? one : many}`]));
   if (!parts.length) return null;
@@ -47,7 +47,7 @@ function holdsWords(p: BoughtPlan): string | null {
 }
 
 /** The line on a coming change: an end, another plan, or the same plan paid another way (`now`: the plan's name). */
-function comingWords({ size, on, interval }: NonNullable<BoughtPlan["scheduled"]>, now: string): string {
+export function comingWords({ size, on, interval }: NonNullable<BoughtPlan["scheduled"]>, now: string): string {
   if (!size) return `Ends on ${dayWords(on)}.`;
   if (!interval) return `Changes to ${size} on ${dayWords(on)}.`;
   const paid = interval === "month" ? "monthly" : "yearly";
