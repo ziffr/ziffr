@@ -18,6 +18,7 @@ import { exampleRun, type Example } from "./method-picker-example";
 import { shortWords, type History } from "./method-picker-short";
 import { readSettings, readSlotIds, recipeFileOf, runEntry, type PickWorld } from "./method-picker-run";
 import { pasteMetrics } from "./paste-values";
+import { suggestPeers, type StandingSuggestion } from "./standing-suggestion";
 import type { PinnedRecipe } from "./pinned-analysis";
 import { endsOf } from "./takeaways/forecast";
 import type { AnalysisRecipe2 } from "./analysis-recipe";
@@ -74,7 +75,7 @@ export type EntryView = {
 export type ShortView = { words: string; metric: { id: number; name: string; slug: string }; span: Span; /** Whether this person may paste earlier values for that Metric, by the paste page's own rule. */ mayAddEarlier: boolean };
 
 /** The list: the canvas Metrics the person sees, and the groups of entries. */
-export type PickerList = { canvas: CanvasMetric[]; /** Why there is no list, in words, where there is a reason. */ notice?: string; groups: { want: string; question: string; entries: EntryView[] }[] };
+export type PickerList = { canvas: CanvasMetric[]; /** Which canvas Metrics "Where does each stand?" starts ticked, and which are calculated from others (#2843). */ standing?: StandingSuggestion; /** Why there is no list, in words, where there is a reason. */ notice?: string; groups: { want: string; question: string; entries: EntryView[] }[] };
 
 /** The Widget that keeps a result: the forecast or correlation View where one draws the very same Takeaway over own Metrics, else a pinned
  * analysis (spec 0100 ticket 7b), which stores only the recipe and works the result out again on every read, for any Method and any
@@ -202,6 +203,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const pasteable = new Set(shorts.size && actor.personId && !actor.key ? (await pasteMetrics(actor)).map((m) => m.id) : []);
   return {
     canvas: canvas.map((m) => ({ id: m.id, name: m.name, period: m.period as Span })),
+    standing: suggestPeers(canvas, world.metrics),
     groups: ranked(groupsFor(facts).map((g) => ({ ...g, entries: g.entries.map((e) => (hasOffered && OFFERED_INPUT_REFUSED[e.id] ? { ...e, fit: { entry: e.id, ok: false as const, reason: OFFERED_INPUT_REFUSED[e.id] } } : e)) }))).map((g) => ({
       want: g.want,
       question: g.question,
