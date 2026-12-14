@@ -15,7 +15,7 @@ import { currentActor } from "@/lib/viewer";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** How long a body may take to arrive: a slot is held while it does. */
+/** How long a whole body may take to arrive: one of the few places for receiving is held while it does. */
 const BODY_MILLISECONDS = 60_000;
 
 const say = (error: string, status: number) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
