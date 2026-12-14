@@ -8,7 +8,7 @@ const GETTING_STARTED = [1, 2, 3, 7];
 export const GUIDE_PAGES: Readonly<Record<string, readonly [string, string]>> = {
   "self-hosting": ["self-hosting", "self-hosting"], email: ["self-hosting", "email"], jobs: ["self-hosting", "jobs"],
   usage: ["self-hosting", "usage"],
-  api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], "github-feed": ["feeds", "github-feed"],
+  api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], "github-feed": ["feeds", "github-feed"], zapier: ["feeds", "zapier"],
   webhooks: ["webhooks", "webhooks"], packs: ["packs-and-themes", "packs"], "powerpoint-to-pack": ["packs-and-themes", "powerpoint-to-pack"], "add-a-role": ["packs-and-themes", "add-a-role"], themes: ["packs-and-themes", "themes"],
   showcases: ["packs-and-themes", "showcases"], "view-designs": ["packs-and-themes", "view-designs"], "analysis-recipes": ["packs-and-themes", "analysis-recipes"],
   "answer-languages": ["packs-and-themes", "answer-languages"], "calculation-tests": ["contributing", "calculation-tests"], "how-we-know-the-numbers-are-right": ["contributing", "how-we-know-the-numbers-are-right"],

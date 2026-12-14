@@ -177,13 +177,7 @@ Every ready Feed template sends its values with an `Idempotency-Key` made from t
 
 ## Zapier
 
-After the step that gets your number, add **Webhooks by Zapier** with the event **Custom Request** (Zapier does not offer this app on its free plan):
-
-- Method `POST`, URL `https://your-ziffr.example/api/v1/feed/observations`.
-- Headers: `Authorization` = `Bearer zk_…`, `Content-Type` = `application/json`.
-- Data: `{ "items": [{ "metric": "pipeline-value", "value": 125000 }] }`. Put your field where the number stands, **without quotes**. It must be a plain number: no thousands separator, no currency sign.
-
-Zapier sends the Data exactly as typed. Test the step and read the answer.
+After the step that gets your number, add **Webhooks by Zapier** with the event **Custom Request** (Zapier does not offer this app on its free plan), and send [the one call](#the-one-call) with it. [Send numbers from Zapier](zapier.md) is the step-by-step guide, with every field to copy, what to put in `Idempotency-Key`, how to hear of a refused value and what to do when Ziffr is down.
 
 ## Make
 
