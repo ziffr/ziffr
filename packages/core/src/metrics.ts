@@ -1,5 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { personBlockedIn } from "./user-block";
 import { track } from "./analytics";
 import { closeForSystem } from "./system-closes";
 import { randomBytes } from "node:crypto";
@@ -101,6 +102,20 @@ export async function assertSubmittersIn(actor: Actor, personIds: string[]) {
   if (!ids.every((id) => known.has(id))) throw new Forbidden("Submitters must be members or Contacts of this workspace.");
 }
 
+/** Who owns a Metric being made: the actor, unless the import (spec 0115) names a Member. Only an Owner or Admin acting as
+ * a person may name one, never through a key, and the Member must belong to this Workspace and not be a Guest (the
+ * database refuses a Guest too). Checked here, again, whatever the caller already looked at. */
+async function ownerOfNew(actor: Actor, origin: { accessKeyId?: number; ownerId?: string }): Promise<string> {
+  if (origin.ownerId === undefined) return actor.personId;
+  if (actor.viaKey || actor.key || origin.accessKeyId !== undefined || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
+  if (typeof origin.ownerId !== "string" || !origin.ownerId) throw new Forbidden("Pick a Member to own it.");
+  const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", origin.ownerId).maybeSingle();
+  if (!data || data.role === "guest") throw new Forbidden("Pick a Member, not a Guest, to own it.");
+  // Blocked in the Organisation (spec 0114) counts as no Member at all; a block that cannot be read counts as blocked.
+  if (await personBlockedIn(origin.ownerId, actor.workspaceId).catch(() => true)) throw new Forbidden("Pick a Member, not a Guest, to own it.");
+  return origin.ownerId;
+}
+
 /** Thrown when an Access Key created as many Metrics as it may in 24 hours (the database keeps the count). */
 export class TooManyMetrics extends Error {
   constructor() {
@@ -111,9 +126,12 @@ export class TooManyMetrics extends Error {
 
 /** Creates a Metric owned by the actor, with a random Token and a first Prompt for each submitter. Guests create
  * nothing; every field is checked against what Ziffr knows, never passed through. `accessKeyId` names the key a
- * program created it with (spec 0003); the database then holds the key to its daily limit. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
+ * program created it with (spec 0003); the database then holds the key to its daily limit. `ownerId` and `fromFile` are
+ * for the Metric File import only (spec 0115; never from a browser or a program): the Metric is made owned by that Member
+ * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. */
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
   assertCan(actor, "create");
+  const ownerId = await ownerOfNew(actor, origin);
   // A visitor of the demo (spec 0051, ticket 11): every text passes the text rules, the people asked are the demo's made-up Members, no
   // Workflow takes the Metric (the showcase Workflow's period stays as it is), and a target is a reasonable number. Nothing outside a visit.
   const name = visitorText(actor, String(input.name ?? ""), "name").trim().slice(0, 120);
@@ -164,7 +182,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // The name and the Target Range are sealed with it, for the same row (ticket #248).
   const words = await sealRow("metrics", actor.workspaceId, { id: metricId, name, description: description.slice(0, 2000), calculation_note: note, other_names: otherNames, target_min: numOrNull(input.targetMin), target_max: numOrNull(input.targetMax) });
   const { data: metric, error } = await db().from("metrics").insert({
-    id: metricId, slug, name: words.name, workspace_id: actor.workspaceId, owner_id: actor.personId, retention_pending: retentionPending,
+    id: metricId, slug, name: words.name, workspace_id: actor.workspaceId, owner_id: ownerId, retention_pending: retentionPending,
     description: words.description,
     calculation_note: words.calculation_note,
     other_names: words.other_names,
@@ -191,9 +209,9 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
   if (error || !metric) throw new Error("The Metric could not be created.");
-  if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: actor.personId }, retentionPending);
+  if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
-  await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original) } });
+  await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
   const outcomes: ({ personId: string } & PromptOutcome)[] = [];
   if (submitters.length) {
     // A Token code opens the submission form without signing in: random, never derived from names.
