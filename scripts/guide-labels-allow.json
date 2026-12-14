@@ -1,5 +1,6 @@
 {
   "_note": "Labels a chapter or a guide in docs/guides names that are no literal string of the app (built from parts, an example, another product's words, or the guide's own emphasis). Each needs a reason (tickets #1744, #1779). Prefer fixing the guide.",
+  "What Ziffr recorded": "the name of a node in the n8n Feed templates (scripts/automation-templates), not a screen of the app",
   "Add to Dock": "Safari's own menu item, not Ziffr's",
   "Manage Distribution": "Slack's own setting, not Ziffr's",
   "Counted from its first value": "the guide's own wording in bold for emphasis, not a name on a screen",

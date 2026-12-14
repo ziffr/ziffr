@@ -17,6 +17,9 @@ const load = (crm: string) => JSON.parse(readFileSync(repoFile(`docs/automations
 const nodeOf = (wf: Workflow, name: string) => wf.nodes.find((n) => n.name === name)!;
 const one = (json: Param): Item[] => [{ json }];
 const CRMS = ["hubspot", "salesforce", "pipedrive"] as const;
+/** The requests of a template that go to Ziffr; every other one reads the CRM. */
+const TO_ZIFFR = ["What is filled", "Send to Ziffr", "What Ziffr recorded"];
+const crmReads = (wf: Workflow) => wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !TO_ZIFFR.includes(n.name));
 
 /** A Date whose "now" is `at`, as the Code nodes see it. */
 function clockAt(at: string) {
@@ -206,7 +209,7 @@ describe("hubspot-forecast-feed.json", () => {
   const wf = load("hubspot");
   const nodes = (): Nodes => ({ Week: one({ fromMs: 1000, wonBeforeMs: 2000, beforeMs: 3000 }) });
   it("only reads: two deal searches and one property, the login in n8n's credential", () => {
-    const reads = wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !["Send to Ziffr", "What is filled"].includes(n.name));
+    const reads = crmReads(wf);
     expect(reads.map((n) => `${n.parameters.method} ${n.parameters.url}`)).toEqual([
       "POST https://api.hubapi.com/crm/objects/2026-09/deals/search",
       "POST https://api.hubapi.com/crm/objects/2026-09/deals/search",
@@ -259,7 +262,7 @@ describe("hubspot-forecast-feed.json", () => {
 describe("salesforce-forecast-feed.json", () => {
   const wf = load("salesforce");
   const nodes: Nodes = { Settings: one({ instanceUrl: "https://acme.my.salesforce.com/ " }), Week: one({ quarterFirst: "2026-10-01", wonLast: "2026-10-18", quarterLast: "2026-12-31" }) };
-  const reads = wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !["Send to Ziffr", "What is filled"].includes(n.name));
+  const reads = crmReads(wf);
   it("only reads, with GET, two grouped queries that ask for totals and owner ids only", () => {
     const queries = reads.map((n) => {
       expect(n.parameters).toMatchObject({ method: "GET", nodeCredentialType: "salesforceOAuth2Api" });
@@ -292,7 +295,7 @@ describe("pipedrive-forecast-feed.json", () => {
   const wf = load("pipedrive");
   const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string } = {}) => flow("pipedrive", reads, { ...o, settings: { ...PIPEDRIVE_ONLY, ...o.settings } });
   it("only reads, with GET from the v2 list of deals, the token in a credential, every page", () => {
-    const reads = wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !["Send to Ziffr", "What is filled"].includes(n.name));
+    const reads = crmReads(wf);
     expect(reads.map((n) => n.name)).toEqual(["Read won deals", "Read open deals"]);
     for (const n of reads) {
       expect(n.parameters).toMatchObject({ method: "GET", url: "https://api.pipedrive.com/api/v2/deals", genericAuthType: "httpHeaderAuth" });
@@ -334,7 +337,20 @@ describe("pipedrive-forecast-feed.json", () => {
 });
 
 describe("CRM forecast templates: shape", () => {
+  const logins = { hubspot: ["api.hubapi.com", "HubSpot App Token"], salesforce: ["acme.my.salesforce.com", "Salesforce account"], pipedrive: ["api.pipedrive.com", "Pipedrive API Token"] } as const;
   for (const crm of CRMS) {
+    it(`${crm}: the Feed Key goes only to Ziffr, and the CRM login only to the CRM`, () => {
+      const nodes: Nodes = { Settings: settings() };
+      const requests = load(crm).nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest") as (N8nNode & { credentials: Record<string, { name: string }> })[];
+      const to = (n: N8nNode) => new URL(String(n.parameters.url).startsWith("=") ? worked(String(n.parameters.url).replaceAll("$json.key", "'key'"), nodes) : String(n.parameters.url));
+      const [host, login] = logins[crm];
+      expect(requests.filter((n) => TO_ZIFFR.includes(n.name)).map((n) => n.name).sort()).toEqual([...TO_ZIFFR].sort());
+      for (const n of requests) {
+        const ziffr = TO_ZIFFR.includes(n.name);
+        expect([to(n).protocol, to(n).host], n.name).toEqual(["https:", ziffr ? "z.example" : host]);
+        expect(Object.values(n.credentials).map((c) => c.name), n.name).toEqual([ziffr ? "Ziffr Feed Key" : login]);
+      }
+    });
     it(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {
       const wf = load(crm);
       const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;

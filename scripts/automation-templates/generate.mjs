@@ -325,10 +325,15 @@ function feedFlow(s, reads) {
   send.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 60000 };
   send.onError = "continueRegularOutput";
   w.code("What now", code("feed-retry"), x + 660, 300);
-  w.add("Route", "n8n-nodes-base.switch", { rules: { values: ["done", "wait", "stop"].map((v) => ({ conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ leftValue: "={{ $json.action }}", rightValue: v, operator: { type: "string", operation: "equals" } }], combinator: "and" }, renameOutput: true, outputKey: v })) }, options: {} }, x + 880, 300, 3.2);
+  w.add("Route", "n8n-nodes-base.switch", { rules: { values: ["done", "wait", "stop", "lookup"].map((v) => ({ conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ leftValue: "={{ $json.action }}", rightValue: v, operator: { type: "string", operation: "equals" } }], combinator: "and" }, renameOutput: true, outputKey: v })) }, options: {} }, x + 880, 300, 3.2);
   w.code("Check the answers", code("feed-answers"), x + 1100, 200);
   // The one place a delivery that cannot succeed ends: it fails the run with the reason, for n8n's Error Trigger, or wire it on to Slack or mail.
   w.code("Ziffr did not take the values", code("feed-gave-up"), x + 1100, 440);
+  // Only when the tries ran out: ask what Ziffr recorded under this key, so the error says how far it got. If this call fails too, the error keeps its old message.
+  const asked = w.http("What Ziffr recorded", "GET", "x", FEED_CRED, x + 1100, 680);
+  asked.parameters.url = "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}";
+  asked.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 30000 };
+  asked.onError = "continueRegularOutput";
   w.add("Wait to try again", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, x + 880, 500, 1.1);
   // One yellow note over each part, so a person sees what each node is for. They hold no Feed Key and no address.
   const note = (name, text, nx, width, height = 190, ny = 80) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, nx, ny);
@@ -343,6 +348,8 @@ function feedFlow(s, reads) {
   w.link("Route", "Check the answers", 0);
   w.link("Route", "Wait to try again", 1);
   w.link("Route", "Ziffr did not take the values", 2);
+  w.link("Route", "What Ziffr recorded", 3);
+  w.link("What Ziffr recorded", "Ziffr did not take the values");
   w.link("Wait to try again", "Send to Ziffr");
   return w;
 }
