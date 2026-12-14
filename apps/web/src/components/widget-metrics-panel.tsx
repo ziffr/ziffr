@@ -1,0 +1,65 @@
+"use client";
+// "Metrics…" in a Widget's menu (GLOSSARY: Widget, Metric): a tick list in the side panel that switches Metrics of this
+// one Widget on or off. The core decides what may be listed and saved (`widget-list-edit.ts`).
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import type { WidgetMetricChoice } from "@ziffr/core/widget-list-edit";
+import { loadWidgetMetrics, saveWidgetMetrics } from "@/app/dashboards/widget-metrics-actions";
+import { isActionError as failed } from "@/lib/action-error";
+import { askReveal } from "./reveal-confirm";
+import { SlideOverWindow } from "./slide-over-window";
+import { SlotFills } from "./slot-fills";
+import { Button } from "./ui/button";
+
+/** What the limits say beside the question: "one or more", "3 to 12". */
+export function limitWords(min: number, max: number, offered: number): string {
+  if (min <= 1) return max < offered ? `at most ${max}` : "one or more";
+  return `${min} to ${max}`;
+}
+
+function Choose({ widgetId, onDone }: { widgetId: number; onDone: () => void }) {
+  const [choice, setChoice] = useState<WidgetMetricChoice | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<number[]>([]);
+  const [busy, start] = useTransition();
+  const router = useRouter();
+  useEffect(() => {
+    loadWidgetMetrics(widgetId).then((r) => {
+      if (failed(r)) setRefused(r.error);
+      else { setChoice(r); setTicked(r.ticked); }
+    });
+  }, [widgetId]);
+  if (refused) return <p className="text-sm text-muted-foreground" role="status">{refused}</p>;
+  if (!choice) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  const { min, max, metrics } = choice;
+  const save = () => start(async () => {
+    let r = await saveWidgetMetrics(widgetId, ticked);
+    if (r && "reveal" in r) {
+      if (!(await askReveal(r.reveal))) return;
+      r = await saveWidgetMetrics(widgetId, ticked, true, r.reveal.count);
+    }
+    if (failed(r)) toast.error(r.error);
+    else if (r && "reveal" in r) toast.error("Nothing was changed because more people would now see it. Try again.");
+    else { router.refresh(); onDone(); }
+  });
+  return (
+    <div className="min-w-0 space-y-3">
+      <SlotFills slots={[{ label: choice.question, multiple: true, note: limitWords(min, max, metrics.length) }]} metrics={metrics} fills={[ticked]} onChange={(f) => setTicked(f[0])} />
+      <p className="text-xs text-muted-foreground">Changes this widget only. To offer more Metrics here, add them to the dashboard&apos;s Metric set.</p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" className="max-md:min-h-11" onClick={onDone}>Cancel</Button>
+        <Button className="max-md:min-h-11" disabled={busy || ticked.length < min || ticked.length > max} onClick={save}>Save</Button>
+      </div>
+    </div>
+  );
+}
+
+/** The window of "Metrics…" for one Widget. */
+export function WidgetMetricsPanel({ widgetId, title, onClose }: { widgetId: number; title: string; onClose: () => void }) {
+  return (
+    <SlideOverWindow title="Metrics" description={title} onClose={onClose}>
+      <Choose widgetId={widgetId} onDone={onClose} />
+    </SlideOverWindow>
+  );
+}

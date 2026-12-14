@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
 import { format } from "date-fns";
-import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListTodo, MessageCircleQuestion, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
+import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListChecks, ListTodo, MessageCircleQuestion, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, ContextMenuCheckboxItem, ContextMenuRadioGroup, ContextMenuRadioItem } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -39,6 +39,8 @@ import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, W
 import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
+import { widgetList } from "@ziffr/core/widget-list";
+import { WidgetMetricsPanel } from "./widget-metrics-panel";
 import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
@@ -100,6 +102,7 @@ export function WidgetFrame(props: Props) {
 function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
+  const [metricsOpen, setMetricsOpen] = useState(false);
   const slotFill = useSlotFill(data);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const router = useRouter();
@@ -284,6 +287,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         </K.Sub>
       )}
       {editable && widget.id && !isLayout && !isNote && <K.Item onClick={() => openPanel("title")}><PencilLine /> Title…</K.Item>}
+      {editable && widget.id && widgetList(widget) && <K.Item onClick={() => setTimeout(() => setMetricsOpen(true), 0)}><ListChecks /> Metrics…</K.Item>}
       {/* Once the menu has closed, so the focus lands in the form. */}
       {editable && mayWriteNote && <K.Item onClick={() => setTimeout(() => setWriting(true), 0)}><PencilLine /> Edit words…</K.Item>}
       {isStory && editable && widget.id && <K.Item onClick={() => openPanel("story")}><PencilLine /> Edit Finding…</K.Item>}
@@ -377,6 +381,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
 
       {slotFill.dialog}
       {confirmDialog}
+      {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
       <Popover open={panel !== null} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
