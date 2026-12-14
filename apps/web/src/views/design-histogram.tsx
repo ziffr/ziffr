@@ -75,6 +75,9 @@ function HistogramChart({ name, by, unit, points, write, edge }: Props) {
   const latestX = cx(latest.bin);
   const latestTip = barTop(bins[latest.bin].count) - (countsShown ? fs + 4 : 3);
   const labelHalf = (latest.text.length * 0.6 * fs * 0.95) / 2;
+  // The words stay clear of a taller neighbour: they rise above every bar (and its count) under their width, so in a card with few wide bars they never sit on one.
+  const labelX = clamp(latestX, labelHalf);
+  const labelTop = Math.min(latestTip - 7, ...bins.map((b, i) => (Math.abs(cx(i) - labelX) < labelHalf + bw / 2 ? barTop(b.count) - (countsShown ? fs + 4 : 3) : Infinity)));
   const showNotes = all.h === 0 || all.h / scale >= 170;
   const showList = all.h === 0 || all.h / scale >= 230;
   return (
@@ -106,7 +109,7 @@ function HistogramChart({ name, by, unit, points, write, edge }: Props) {
         )}
         {/* The latest value: a marker over its bin and its words, so it never rests on colour alone. */}
         <polygon points={`${latestX - 4.5},${latestTip - 7} ${latestX + 4.5},${latestTip - 7} ${latestX},${latestTip}`} fill="var(--foreground)" />
-        <text x={clamp(latestX, labelHalf)} y={latestTip - 11} fontSize={fs * 0.95} fontWeight={600} textAnchor="middle" fill="var(--foreground)" className="fig">{latest.text}</text>
+        <text x={labelX} y={labelTop - 4} fontSize={fs * 0.95} fontWeight={600} textAnchor="middle" fill="var(--foreground)" className="fig">{latest.text}</text>
         {axisWords &&
           edgeText.map((t, i) =>
             shownEdge(i) ? (

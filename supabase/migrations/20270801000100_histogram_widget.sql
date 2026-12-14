@@ -3,4 +3,4 @@
 -- chart views of spec 0117 widen this list too: whoever merges later keeps every name already in it.
 alter table widgets drop constraint widgets_template_check;
 alter table widgets add constraint widgets_template_check
-  check (template in ('number','line','bars','gauge','table','forecast','correlation','matrix','drivers','scoreboard','progress','stacked','pareto','slope','running-total','bump','heatmap','histogram','ranked','share','pictogram','story-line','story','canvas','note','design','analysis'));
+  check (template in ('number','line','bars','gauge','table','forecast','correlation','matrix','drivers','scoreboard','progress','bullet','stacked','pareto','slope','running-total','bump','heatmap','histogram','ranked','share','pictogram','story-line','story','canvas','note','design','analysis'));

@@ -1657,6 +1657,26 @@
         },
         {
           "type": "object",
+          "description": "One row per Metric of the Slots, in order, 12 at most, with the name above and the bar the full width: the latest value as a bar from 0, the Metric's Target Range as a lighter band behind it (a short line for a one-sided target), and the end of the Metric's forecast, when it has one, as a diamond with its period and value written. Colour says only whether the value is on target; the words say it too. A Metric without a Target Range is drawn as the bar alone and says \"No Target Range\".",
+          "properties": {
+            "mark": {
+              "const": "bullet"
+            },
+            "show": {
+              "const": "latest"
+            },
+            "when": {
+              "$ref": "#/$defs/when"
+            }
+          },
+          "required": [
+            "mark",
+            "show"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "One row for each of 3 to 12 Metrics, in the order of the Slots: its name, latest value, change against the previous period, whether it is on target, and a small trend.",
           "properties": {
             "mark": {

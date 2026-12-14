@@ -12,7 +12,7 @@
 <text fill=var(--foreground) font-size=9 text-anchor=middle x=281.82500000000005 y=64.71428571428571>
 "5"
 <polygon fill=var(--foreground) points=277.32500000000005,46.71428571428571 286.32500000000005,46.71428571428571 281.82500000000005,53.71428571428571>
-<text fill=var(--foreground) font-size=9.5 font-weight=600 text-anchor=middle x=281.82500000000005 y=42.71428571428571>
+<text fill=var(--foreground) font-size=9.5 font-weight=600 text-anchor=middle x=281.82500000000005 y=16>
 "latest: 141,728 €"
 <text fill=var(--muted-foreground) font-size=9 text-anchor=middle x=20.900000000000002 y=164>
 "78.3k €"
