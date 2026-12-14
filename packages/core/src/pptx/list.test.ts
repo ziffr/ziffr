@@ -178,6 +178,16 @@ describe("listPptx", () => {
     expect(fillPptx(file, filled).outcomes.every((o) => o.filled)).toBe(true);
   });
 
+  it("names a table's places by their headings, where they hold words", () => {
+    const [slide] = listPptx(deck(table(5, [["Month", "October  total", "2025"], ["Sales and everything else that this row is about", "41", "7"], ["2024", "8", "9"]])));
+    expect(slide.places.filter((p) => p.holds === "number").map((p) => p.name).filter((n) => !n.startsWith("Table, row 1,"))).toEqual([
+      "Table, row 2 (Sales and everything else that this row …), column 2 (October total)",
+      "Table, row 2 (Sales and everything else that this row …), column 3",
+      "Table, row 3, column 2 (October total)",
+      "Table, row 3, column 3",
+    ]);
+  });
+
   it("names places in plain words, gives the slide's title and marks each number in its sentence", () => {
     const title = textBox(2, paragraph(run("Sales"))).replace("</p:cNvPr>", "").replace('name="s2"/>', 'name="s2"/><p:nvPr><p:ph type="title"/></p:nvPr>');
     const long = "x".repeat(100);
@@ -185,7 +195,7 @@ describe("listPptx", () => {
     const [slide] = listPptx(deck(title + textBox(3, paragraph(run(""))) + textBox(4, paragraph(run(`${long} 41 or 41`))) + table(5, [["a", "b"], ["c", "7"]]) + chartFrame(6, "c1"), { charts: [{ xml: titled }] }));
 
     expect(slide.title).toBe("Sales");
-    expect(slide.places.map((p) => p.name)).toEqual(["Text box 1", "Text box 1", "Table, row 2, column 2", "Chart"]);
+    expect(slide.places.map((p) => p.name)).toEqual(["Text box 1", "Text box 1", "Table, row 2 (c), column 2 (b)", "Chart"]);
     const [first, second] = slide.places;
     for (const p of [first, second]) if (p.holds === "number") expect(p.context.slice(p.at, p.at + 2)).toBe("41");
     expect(first.holds === "number" && second.holds === "number" && [first.context.startsWith("…"), second.at - first.at]).toEqual([true, 0]);

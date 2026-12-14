@@ -11,8 +11,8 @@ import { assertFeature } from "@ziffr/core/feature-access";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { isPeriodStart, type Span, periodEnd, periodStart, shiftPeriod, type YearStart } from "@ziffr/core/periods";
 import { fillPptxInWorker, listPptxInWorker } from "@ziffr/core/pptx/in-worker";
-import type { ListedPlace } from "@ziffr/core/pptx/list";
-import { type ChartPlace, defaultFormat, type Place, type TextValue, writeValue } from "@ziffr/core/pptx/places";
+import type { ListedPlace, ListedSlide } from "@ziffr/core/pptx/list";
+import { type ChartPlace, defaultFormat, type LeftReason, type Place, type TextValue, writeValue } from "@ziffr/core/pptx/places";
 import { scanText } from "@ziffr/core/pptx/scan";
 import type { Metric, Period } from "@ziffr/core/types";
 import { writePeriod } from "@ziffr/figures";
@@ -23,8 +23,54 @@ import { inSlot } from "./slots";
 /** The Period the person picked. */
 export type ChosenPeriod = { span: Period; start: string };
 
-/** One row of the check list. `new` is what stands there now; `noValue` says there is no value you can use. */
-export type FilledLine = { slide: number; name: string; old: string; new: string; noValue: boolean; warnings: string[] };
+/** One row of the check list. `new` is what stands there now; `noValue` says there is no value you can use; `stays` says in
+ * plain words why a chosen place is left as typed. */
+export type FilledLine = { slide: number; name: string; old: string; new: string; noValue: boolean; warnings: string[]; stays?: string };
+
+/** Something that stays as typed because nothing was chosen for it or Ziffr cannot fill it, and why. */
+export type KeptPlace = { slide: number; name: string; old: string; why: string };
+
+/** What the check screen shows (spec 0118, ticket 8): every chosen place, what stays as typed (`keptMore` more than are
+ * listed) and the slides whose unfilled chart loses its link to an outside workbook. All of it is from the uploader's own
+ * file or figures they may see, and goes to their browser only. */
+export type CopyCheck = { name: string; lines: FilledLine[]; kept: KeptPlace[]; keptMore: number; unlinked: number[] };
+
+const MAX_KEPT = 500;
+const MAX_SHOWN = 300;
+
+const shown = (text: string) => (text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}…` : text);
+
+const LEFT_WORDS: Record<LeftReason, string> = {
+  "no-such-place": "This place is not in the file any more.",
+  "text-changed": "The text here is not what it was when you chose.",
+  "already-filled": "It was already filled through another place.",
+  "automatic-field": "PowerPoint fills this field itself.",
+  "line-break": "The number is split over two lines.",
+  "fallback-copy": "This is a second copy of something drawn another way.",
+  picture: "It is a picture.",
+  smartart: "It is SmartArt, which Ziffr does not fill.",
+  "embedded-object": "It is an object from another program.",
+  "think-cell": "think-cell draws this chart from its own data.",
+  "newer-chart": "Ziffr does not fill this kind of chart.",
+  "chart-kind": "Ziffr does not fill this kind of chart.",
+  "linked-workbook": "The chart reads from a workbook outside the file.",
+  "no-workbook": "The chart has no workbook in the file.",
+  "formula-workbook": "The chart's workbook works its figures out with formulas.",
+  "grouped-categories": "The chart's names are grouped, which Ziffr does not fill.",
+  "chart-shape": "The chart is built in a way Ziffr cannot fill.",
+  "unreadable-chart": "Ziffr cannot read this chart.",
+};
+
+/** The places nothing was chosen for, and what the file holds that Ziffr does not fill. */
+function keptPlaces(slides: ListedSlide[], chosen: Set<string>): KeptPlace[] {
+  return slides.flatMap((s) => [
+    ...s.places.filter((p) => !chosen.has(refKey(p.ref))).map((p): KeptPlace =>
+      p.holds === "chart"
+        ? { slide: s.slide, name: p.title ?? "Chart", old: "", why: "You chose no Metric for this chart." }
+        : { slide: s.slide, name: p.name, old: p.ref.old, why: p.holds === "period" ? "You chose no Period Rule for it." : "You chose no Metric for it." }),
+    ...s.left.map((l): KeptPlace => ({ slide: s.slide, name: l.name ?? "", old: l.old ?? "", why: l.words })),
+  ]);
+}
 
 type Data = Awaited<ReturnType<typeof getCanvasData>>;
 
@@ -179,26 +225,43 @@ async function build(actor: Actor, id: unknown, period: unknown) {
         const place = listed.get(refKey(spot.ref));
         return place ? [{ ...placeOf(data, spot, place, chosen), name: place.name }] : [];
       });
-      const { file: filled, outcomes } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
+      const { file: filled, outcomes, unlinked } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
       const lines = made.map((m, i): FilledLine => {
         const outcome = outcomes[i];
-        const left = !outcome.filled;
-        return { slide: m.place.slide, name: m.name, ...m.line, ...(left ? { new: m.line.old, noValue: false } : {}), warnings: left ? [outcome.reason] : [...m.line.warnings, ...outcome.warnings] };
+        const old = shown(m.line.old);
+        const line = { slide: m.place.slide, name: m.name, old, new: shown(m.line.new), noValue: m.line.noValue };
+        return outcome.filled
+          ? { ...line, warnings: [...m.line.warnings, ...outcome.warnings] }
+          : { ...line, new: old, noValue: false, warnings: [outcome.reason], stays: LEFT_WORDS[outcome.reason] };
       });
-      return { name: file.name, file: filled, lines };
+      const kept = keptPlaces(slides, new Set(file.spots.map((s) => refKey(s.ref))));
+      const check: CopyCheck = { name: file.name, lines, kept: kept.slice(0, MAX_KEPT), keptMore: Math.max(0, kept.length - MAX_KEPT), unlinked };
+      return { file: filled, check };
     });
   });
 }
 
-/** The check list for a period: old and new at every Fill Spot, with warnings. Nothing is handed out as a file. */
-export async function checkFilledCopy(actor: Actor, id: unknown, period: unknown): Promise<FilledLine[]> {
-  return (await build(actor, id, period)).lines;
+/** Checks now running, so that a screen asked for twice at once gets one answer instead of "still being read". */
+const checking = new Map<string, Promise<CopyCheck>>();
+
+/** The check list for a period: old and new at every Fill Spot, with warnings, and what stays as typed. Nothing is handed
+ * out as a file. */
+export function checkFilledCopy(actor: Actor, id: unknown, period: unknown): Promise<CopyCheck> {
+  // Before joining a running check: only the same person in the same Workspace, and only one who may ask at all.
+  assertMay(actor);
+  const key = JSON.stringify([actor.workspaceId, actor.personId, id, period]);
+  let running = checking.get(key);
+  if (!running) {
+    running = build(actor, id, period).then((b) => b.check).finally(() => checking.delete(key));
+    checking.set(key, running);
+  }
+  return running;
 }
 
-/** The Filled Copy for a period, made now from the stored upload, and its check list. */
+/** The Filled Copy for a period, made now from the stored upload for the uploader only, and its check list. */
 export async function downloadFilledCopy(actor: Actor, id: unknown, period: unknown): Promise<{ name: string; file: Uint8Array; lines: FilledLine[] }> {
-  const copy = await build(actor, id, period);
+  const { file, check } = await build(actor, id, period);
   // No file name, Metric or value in the Audit Log.
   await audit(actor, { kind: "own_powerpoint.downloaded" });
-  return copy;
+  return { name: check.name, file, lines: check.lines };
 }
