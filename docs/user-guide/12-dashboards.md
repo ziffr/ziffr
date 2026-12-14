@@ -172,7 +172,7 @@ When a style or template that needs Metrics is added, a panel beside the page, n
 
 ### Changing which Metrics a widget shows
 
-Open the widget's menu and choose **Metrics…** to switch Metrics on or off for that one widget. Its owner and Editors of the dashboard see the entry, on a widget that shows several Metrics, such as a scoreboard, or a pinned analysis such as a ranking.
+While you edit a dashboard, open the widget's menu and choose **Metrics…** to switch Metrics on or off for that one widget. Its owner and Editors of the dashboard see the entry, on a widget that shows several Metrics, such as a scoreboard, or a pinned analysis such as a ranking.
 
 - The list holds the widget's Metrics and the dashboard's [Metric set](#the-metric-set). To offer another Metric, add it to the set first.
 - An analysis keeps its question's limits: a ranking needs at least three Metrics of one unit, none of them a total of the others.
