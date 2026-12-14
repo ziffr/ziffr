@@ -5,8 +5,9 @@ import { Worker } from "node:worker_threads";
 import { OPEN_WORKER } from "./open-worker.generated";
 import { PptxRefused } from "./xml";
 
-/** How long opening may take, and how much memory the worker's objects may hold. */
-export const WORKER_LIMITS = { milliseconds: 30_000, megabytes: 384 };
+/** How long opening may take, how much memory the worker's objects may hold, and how many bytes it may unpack. Unpacked
+ * parts are ArrayBuffers, which the memory limit does not count, so `unpacked` is lower here than openPptx's own. */
+export const WORKER_LIMITS = { milliseconds: 30_000, megabytes: 384, unpacked: 100 * 1024 * 1024 };
 
 /** The file needed more time or memory than opening one may take. */
 export class PptxTooHeavy extends Error {
@@ -22,7 +23,7 @@ export function checkPptxInWorker(bytes: Uint8Array, limits: typeof WORKER_LIMIT
   return new Promise((resolve, reject) => {
     const worker = new Worker(OPEN_WORKER, {
       eval: true,
-      workerData: { bytes },
+      workerData: { bytes, unpacked: limits.unpacked },
       resourceLimits: { maxOldGenerationSizeMb: limits.megabytes, maxYoungGenerationSizeMb: 32 },
     });
     let settled = false;

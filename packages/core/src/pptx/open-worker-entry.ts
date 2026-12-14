@@ -6,7 +6,8 @@ import { openPptx } from "./open";
 import { PptxRefused } from "./xml";
 
 try {
-  openPptx((workerData as { bytes: Uint8Array }).bytes);
+  const { bytes, unpacked } = workerData as { bytes: Uint8Array; unpacked: number };
+  openPptx(bytes, undefined, unpacked);
   parentPort!.postMessage({ ok: true });
 } catch (error) {
   parentPort!.postMessage({ ok: false, code: error instanceof PptxRefused ? error.code : null });

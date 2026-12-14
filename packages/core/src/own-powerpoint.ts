@@ -3,7 +3,8 @@
 // an Access Key or the demo; uploading and replacing also need the Feature Access key `own_powerpoint`, deleting never does.
 // Nobody else lists, replaces or deletes a file, an Owner included: every query names the Workspace AND the person, and a
 // file of somebody else answers like one that does not exist. The upload is untrusted: size first, then openPptx in a
-// worker with a time and a memory limit, before anything is stored.
+// worker with a time and a memory limit, before anything is stored. An upload keeps its slot until the row is written, since
+// sealing and encoding copy the file several times over. Slots and the hourly number are per server process.
 import { randomUUID } from "node:crypto";
 import { type Actor, can, Forbidden, Refused } from "./actor";
 import { audit } from "./audit-log";
@@ -51,31 +52,47 @@ function checked(upload: OwnPowerpointUpload): { name: string; bytes: Uint8Array
   return { name: plain, bytes };
 }
 
-// One upload at a time per person, a few at once for the whole server, and a number per hour. Held in this process.
+// One upload at a time per person, a few at once for the whole process, and a number per hour. Held in this process.
 const busy = new Set<string>();
 const recent = new Map<string, number[]>();
 
-async function opened(personId: string, bytes: Uint8Array): Promise<void> {
+/** Forgets the uploads older than an hour, and everyone who has none left. */
+export function forgetOldUploads(uploads: Map<string, number[]>, now: number): void {
+  for (const [personId, times] of uploads) {
+    const lastHour = times.filter((t) => t > now - 3_600_000);
+    if (lastHour.length) uploads.set(personId, lastHour);
+    else uploads.delete(personId);
+  }
+}
+
+/** Runs one upload, from reading the file to writing its row, inside the limits above. */
+async function inSlot<T>(personId: string, work: () => Promise<T>): Promise<T> {
   if (busy.has(personId)) throw new Refused("Your last file is still being read. Try again in a moment.");
   if (busy.size >= OWN_POWERPOINT_LIMITS.atOnce) throw new Refused("Ziffr is reading other files just now. Try again in a moment.");
-  const hourAgo = Date.now() - 3_600_000;
-  const times = (recent.get(personId) ?? []).filter((t) => t > hourAgo);
+  forgetOldUploads(recent, Date.now());
+  const times = recent.get(personId) ?? [];
   if (times.length >= OWN_POWERPOINT_LIMITS.uploadsPerHour) throw new Refused("That is a lot of uploads. Try again in an hour.");
   recent.set(personId, [...times, Date.now()]);
   busy.add(personId);
   try {
-    await checkPptxInWorker(bytes);
-  } catch (error) {
-    if (error instanceof PptxRefused || error instanceof PptxTooHeavy) throw new Refused(error.message);
-    throw error;
+    return await work();
   } finally {
     busy.delete(personId);
   }
 }
 
+async function check(bytes: Uint8Array): Promise<void> {
+  try {
+    await checkPptxInWorker(bytes);
+  } catch (error) {
+    if (error instanceof PptxRefused || error instanceof PptxTooHeavy) throw new Refused(error.message);
+    throw error;
+  }
+}
+
 /** The sealed columns of a checked upload, ready to write. */
 async function row(actor: Actor, id: string, file: { name: string; bytes: Uint8Array }) {
-  const sealed = await sealRow("own_powerpoints", actor.workspaceId, { id, name: file.name, content: Buffer.from(file.bytes).toString("base64") });
+  const sealed = await sealRow("own_powerpoints", actor.workspaceId, { id, name: file.name, content: Buffer.from(file.bytes.buffer, file.bytes.byteOffset, file.bytes.byteLength).toString("base64") });
   return { name: sealed.name as string, content: sealed.content as string, bytes: file.bytes.byteLength };
 }
 
@@ -99,19 +116,21 @@ export async function uploadOwnPowerpoint(actor: Actor, upload: OwnPowerpointUpl
   const { count, error: unread } = await db().from("own_powerpoints").select("id", { count: "exact", head: true }).eq("person_id", actor.personId);
   if (unread) throw new Error("Your PowerPoint files could not be read.");
   if ((count ?? 0) >= OWN_POWERPOINT_LIMITS.files) throw new Refused(full);
-  await opened(actor.personId, file.bytes);
-  const id = randomUUID();
-  const { error } = await db().from("own_powerpoints").insert({ id, workspace_id: actor.workspaceId, person_id: actor.personId, ...(await row(actor, id, file)) });
-  if (error?.code === "ZF5P1") throw new Refused(full);
-  if (error?.code === "ZF5P2") throw new Forbidden();
-  if (error) {
-    // The code only: the message could quote the row.
-    console.error("An Own PowerPoint could not be kept:", error.code);
-    throw new Error("The file could not be kept.");
-  }
-  // No file name and no other words of the file in the Audit Log.
-  await audit(actor, { kind: "own_powerpoint.uploaded" });
-  return id;
+  return inSlot(actor.personId, async () => {
+    await check(file.bytes);
+    const id = randomUUID();
+    const { error } = await db().from("own_powerpoints").insert({ id, workspace_id: actor.workspaceId, person_id: actor.personId, ...(await row(actor, id, file)) });
+    if (error?.code === "ZF5P1") throw new Refused(full);
+    if (error?.code === "ZF5P2") throw new Forbidden();
+    if (error) {
+      // The code only: the message could quote the row.
+      console.error("An Own PowerPoint could not be kept:", error.code);
+      throw new Error("The file could not be kept.");
+    }
+    // No file name and no other words of the file in the Audit Log.
+    await audit(actor, { kind: "own_powerpoint.uploaded" });
+    return id;
+  });
 }
 
 /** Puts a new version in place of one of the person's files; no history is kept. */
@@ -124,16 +143,18 @@ export async function replaceOwnPowerpoint(actor: Actor, id: unknown, upload: Ow
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", own).maybeSingle();
   if (unread) throw new Error("Your PowerPoint files could not be read.");
   if (!there) throw new Refused(NOT_FOUND);
-  await opened(actor.personId, file.bytes);
-  const { data, error } = await db().from("own_powerpoints").update({ ...(await row(actor, own, file)), updated_at: new Date().toISOString() })
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", own).select("id");
-  if (error) {
-    // The code only: the message could quote the row.
-    console.error("An Own PowerPoint could not be kept:", error.code);
-    throw new Error("The file could not be kept.");
-  }
-  if (!data?.length) throw new Refused(NOT_FOUND);
-  await audit(actor, { kind: "own_powerpoint.replaced" });
+  await inSlot(actor.personId, async () => {
+    await check(file.bytes);
+    const { data, error } = await db().from("own_powerpoints").update({ ...(await row(actor, own, file)), updated_at: new Date().toISOString() })
+      .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", own).select("id");
+    if (error) {
+      // The code only: the message could quote the row.
+      console.error("An Own PowerPoint could not be kept:", error.code);
+      throw new Error("The file could not be kept.");
+    }
+    if (!data?.length) throw new Refused(NOT_FOUND);
+    await audit(actor, { kind: "own_powerpoint.replaced" });
+  });
 }
 
 /** Deletes one of the person's files at once. Needs no plan: taking something away is never held back. */

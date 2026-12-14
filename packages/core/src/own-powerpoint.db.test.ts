@@ -7,7 +7,7 @@ import { type Actor, Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { DemoReadOnly } from "./demo";
 import { removeMember } from "./handover";
-import { deleteOwnPowerpoint, listOwnPowerpoints, OWN_POWERPOINT_LIMITS, replaceOwnPowerpoint, uploadOwnPowerpoint } from "./own-powerpoint";
+import { deleteOwnPowerpoint, forgetOldUploads, listOwnPowerpoints, OWN_POWERPOINT_LIMITS, replaceOwnPowerpoint, uploadOwnPowerpoint } from "./own-powerpoint";
 import { openRows } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
@@ -118,6 +118,17 @@ describe("an Own PowerPoint", () => {
     await db().from("own_powerpoints").insert(Array.from({ length: 9 }, filler)).throwOnError();
     await expect(uploadOwnPowerpoint(me, upload())).rejects.toThrow("Delete one first");
     await expect(async () => db().from("own_powerpoints").insert(filler()).throwOnError()).rejects.toMatchObject({ code: "ZF5P1" });
+  });
+
+  it("holds its slot until the row is written, and forgets old uploads", async () => {
+    const w = await ws();
+    const [a, b, c] = [w.actor(await w.person("member"), "member"), w.actor(await w.person("member"), "member"), w.actor(await w.person("member"), "member")];
+    const sent = await Promise.allSettled([a, a, b, c].map((actor) => uploadOwnPowerpoint(actor, upload())));
+    expect(sent.filter((r) => r.status === "fulfilled")).toHaveLength(OWN_POWERPOINT_LIMITS.atOnce);
+    expect(await rows(w.id)).toHaveLength(OWN_POWERPOINT_LIMITS.atOnce);
+    const uploads = new Map([["old", [1]], ["both", [1, 4_000_000]]]);
+    forgetOldUploads(uploads, 5_000_000);
+    expect([...uploads]).toEqual([["both", [4_000_000]]]);
   });
 
   it("is sealed later by the Workspace Key job", async () => {

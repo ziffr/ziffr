@@ -23,6 +23,10 @@ describe("opening in a worker", () => {
     await expect(checkPptxInWorker(big, { ...WORKER_LIMITS, megabytes: 4 })).rejects.toThrow(PptxTooHeavy);
   }, 60_000);
 
+  it("refuses a file that unpacks to more than the upload path takes", async () => {
+    await expect(checkPptxInWorker(deck(box), { ...WORKER_LIMITS, unpacked: 100 })).rejects.toMatchObject({ code: "too-large" });
+  });
+
   it("has current worker code (node scripts/generate-pptx-worker.mjs)", async () => {
     const script = join(__dirname, "../../../../scripts/generate-pptx-worker.mjs");
     const { generated } = (await import(/* @vite-ignore */ script)) as { generated: () => Promise<string> };
