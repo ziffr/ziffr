@@ -1,6 +1,6 @@
 # 0111a: Signed move files (addendum to spec 0111)
 
-**Status:** draft, 2026-12-14. Owner question: the file's digest catches damage but not tampering, because anyone who edits the file can recompute the digest. The owner wants the file signed. This addendum adds one signature to the header that [spec 0111](0111-move-a-customer.md) defines, for the Workspace Export and the Organisation Export (and the Person Move). It reopens none of 0111's decisions: an Organisation Export is made by an Organisation Admin who is also Owner of every Workspace in it; an Installation Admin never exports a customer's content; import into hosted Ziffr is by a Ziffr Cloud operator for a paid customer; no passphrase encryption by default. Nothing is built.
+**Status:** accepted, 2026-12-14 (owner decisions recorded below). Owner question: the file's digest catches damage but not tampering, because anyone who edits the file can recompute the digest. The owner wants the file signed. This addendum adds one signature to the header that [spec 0111](0111-move-a-customer.md) defines, for the Workspace Export and the Organisation Export (and the Person Move). It reopens none of 0111's decisions: an Organisation Export is made by an Organisation Admin who is also Owner of every Workspace in it; an Installation Admin never exports a customer's content; import into hosted Ziffr is by a Ziffr Cloud operator for a paid customer; no passphrase encryption by default. Nothing is built.
 
 ## The problem in plain words
 
@@ -34,9 +34,9 @@ It proves **origin and unchanged content**: this Installation's key signed exact
 
 ## Trust model: who decides the fingerprint is the right one
 
-- **(a) Show the fingerprint; the human compares it** with the one on the source Installation's export page (and on the page where the file was downloaded). Simplest, nothing to maintain, and it catches the re-signed copy as soon as a person looks. **Recommended.** The export page shows the Installation's fingerprint in big plain type before and after download and says: "Read this to the person who imports; they compare it with what they see."
+- **(a) Show the fingerprint; the human compares it** with the one on the source Installation's export page (and on the page where the file was downloaded). Simplest, nothing to maintain, and it catches the re-signed copy as soon as a person looks. **Decided 2026-12-14.** The export page shows the Installation's fingerprint in big plain type before and after download and says: "Read this to the person who imports; they compare it with what they see."
 - (b) The operator keeps a **list of pinned customer-Installation fingerprints**. Stronger against a swapped file for a customer who moves again, but it needs a place to keep and edit the list, and a first-time customer has no pinned entry anyway. Later, if operators ask.
-- (c) **Ziffr Cloud signs with a published key**, for moves from hosted Ziffr to a self-hosted one: then the fingerprint can be published (docs site, and `/.well-known` of ziffr.net), and the self-hosted import can check it. For the other direction (self-hosted to hosted) there is nothing to publish. Open question 2.
+- (c) **Ziffr Cloud signs with a published key**, for moves from hosted Ziffr to a self-hosted one: then the fingerprint can be published (docs site, and `/.well-known` of ziffr.net), and the self-hosted import can check it. For the other direction (self-hosted to hosted) there is nothing to publish. Not wanted for now (decision 2).
 
 Whatever the trust model, the signature never replaces the operator's check of the customer (Plan, paid, who they are).
 
@@ -51,7 +51,7 @@ Whatever the trust model, the signature never replaces the operator's check of t
 
 - Files from before this addendum have `protection: none`, a digest and **no signature**. `protection` stays `none`; it only says "not encrypted". A file with no `signature` is "unsigned".
 - **Self-hosted import:** accepts an unsigned file with a plain warning ("Nobody vouches for who made this file or whether it was changed"), as today.
-- **Hosted operator import: refuse unsigned files for Organisation moves**, and accept them for a single Workspace file only after the operator ticks "I know where this file came from". Proposal; open question 1.
+- **Hosted operator import: refuse unsigned files for Organisation moves**, and accept them for a single Workspace file only after the operator ticks "I know where this file came from". Decided 2026-12-14 (decision 1).
 
 ## Later: the optional passphrase
 
@@ -60,7 +60,7 @@ Spec 0111 keeps the `protection` slot. A passphrase later (standard authenticate
 ## Audit Log and threat model
 
 - **Audit Log, both sides:** the exporting side's entry (0111) adds the signer fingerprint; the importing side (including the operator's and the customer's, and the mail to both) adds the fingerprint it saw and the result (signed, unsigned, refused). Never content, never the key or signature value.
-- **Threat model entries:** *a forged file* (edited, then digest recomputed): refused by the signature; *a re-signed copy*: shows another fingerprint, caught only by comparing (so the recommendation is to compare); *replay of an old signed file*: it is a real file, so it imports as what it was on its day. It cannot reach an existing Workspace (an import never merges) and an operator import is confirmed against the report and logged, so the damage is a stale copy loaded as a new Workspace. We propose an **age warning** on the report from 30 days after `exportedAt` ("This file is 41 days old; values since then are not in it"), no refusal. *Key theft:* the same as a theft of `ZIFFR_SECRETS_KEY`, and the owner of such an Installation has lost much more.
+- **Threat model entries:** *a forged file* (edited, then digest recomputed): refused by the signature; *a re-signed copy*: shows another fingerprint, caught only by comparing (so the recommendation is to compare); *replay of an old signed file*: it is a real file, so it imports as what it was on its day. It cannot reach an existing Workspace (an import never merges) and an operator import is confirmed against the report and logged, so the damage is a stale copy loaded as a new Workspace. The owner decided an **age warning** on the report from 30 days after `exportedAt` ("This file is 41 days old; values since then are not in it"), no refusal. *Key theft:* the same as a theft of `ZIFFR_SECRETS_KEY`, and the owner of such an Installation has lost much more.
 
 ## Tests to write
 
@@ -79,10 +79,12 @@ Round trip (export, verify, import, same fingerprint everywhere); **any single c
 
 A certificate authority or any chain of trust; a list of pinned customer fingerprints (option b, later); revoking a key (a file is a one-time copy); proving the numbers are right; encryption (0111's `protection` slot); signing Showcase Files or Packs (their own specs); a signature on anything but the move files.
 
-## Open questions only the owner can decide
+## Decisions (owner, 2026-12-14)
 
-1. **Unsigned files into hosted Ziffr.** Recommend: refuse unsigned for an Organisation move; for one Workspace allow only with the operator's tick "I know where this file came from". Alternative: refuse every unsigned file, which means a self-hosted customer on an old version must upgrade first.
-2. **Trust model.** Recommend (a), fingerprint shown and compared by a person, now; (b) pinned list and (c) a published Ziffr Cloud fingerprint only when asked for.
-3. **Age warning on old files.** Recommend a plain warning from 30 days, no refusal. Alternative: none, or a hard refusal after 90 days.
-4. **When the key is made.** Recommend on first export, so nobody has to run anything. Alternative: at first start, so the fingerprint is on the Installation Settings page from the beginning and can be written down before the first move.
-5. **Self-hosted import with a mismatch on the fingerprint the person typed.** Recommend an optional field "fingerprint of the source" on the import page: if filled and different, the import is refused. Alternative: leave it out; the person compares by eye.
+**Decided** on 2026-12-14, each as recommended:
+
+1. **Unsigned files into hosted Ziffr: refuse for an Organisation move; for one Workspace only with the operator's tick "I know where this file came from".** Reason: an Organisation move is many customers' data at once; one Workspace file from an old version must still be possible.
+2. **Trust model (a): the fingerprint is shown and a person compares it.** The pinned list (b) and a published Cloud fingerprint (c) only if asked for later. Reason: nothing to maintain, and it catches the re-signed copy.
+3. **A plain warning from 30 days after `exportedAt`, no refusal.** Reason: an old file is still a real file.
+4. **The signing key is made at the first export.** Reason: nobody has to run anything first.
+5. **An optional field "fingerprint of the source" on the import page; the import is refused if it is filled and different.** Reason: it costs one field and catches a swapped file at once.

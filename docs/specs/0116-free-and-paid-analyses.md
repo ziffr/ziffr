@@ -1,6 +1,6 @@
 # 0116: Which Analyses are free and which are paid
 
-**Status:** draft. Owner decision of 2026-12-14 (not reopened): nothing has shipped and there is no history to protect, so code moves freely and nothing needs a migration or a compatibility path. Builds on spec 0087 (Feature Access, Catalogue, License), spec 0097 (peer standing, the first paid Analysis, in `ee/peer-standing`) and spec 0041 (the Method picker).
+**Status:** accepted, 2026-12-14 (owner decisions recorded below). Owner decision of 2026-12-14 (not reopened): nothing has shipped and there is no history to protect, so code moves freely and nothing needs a migration or a compatibility path. Builds on spec 0087 (Feature Access, Catalogue, License), spec 0097 (peer standing, the first paid Analysis, in `ee/peer-standing`) and spec 0041 (the Method picker).
 
 ## Why
 
@@ -12,12 +12,13 @@ Numbers are free to keep and show; the reading of them is what a business pays f
 - **Paid (12), "Included in Business":** `change-point`, `after-date`, `bridge`, `top-share`, `pareto`, `matrix`, `rank`, `partial`, `lag`, `moves`, `needs`, `what-if`.
 - **Always free:** automatic Heads-ups and Takeaways, and the Methods guide.
 - **"Where does each stand?"** (spec 0097) keeps its own rule: free up to 3 peers, more with a grant (`peer_standing_peers`). Not changed here.
+- **Plans:** only Team and Business include the twelve (`analyses_paid`). The Trial includes all twelve; the Founder Plan does **not**. The Founder Plan holds 3 Workspaces (was 1; tickets #3063 public text, ziffr/cloud #77 catalogue); the pricing text is changed ahead of the code.
 - **Self-hosted is the same gate.** No License means the four free questions, with unlimited Workspaces (spec 0087). A License or grant carrying the key opens the twelve.
 - **One line for the future:** a result saved while the plan allowed it stays readable, dated, if the plan later lapses; it is not re-run until a plan returns.
 
 ## The gate
 
-**Recommendation: one flag key, `analyses_paid`** (`tier: "paid"`, `default: false`), not twelve. The line is one product decision, so a Catalogue Entry carries one value and the Plan page and the push stay small; a thirteenth paid question later is one line in a list. Twelve keys would only allow selling single questions, which nobody asked for. If that is ever wanted, a number key can come later, as `peer_standing_peers` shows. Which entries are paid is one constant, `PAID_ANALYSES`, in the open core next to `ENTRIES`; the picker, API and tests all read it.
+**Decided: one flag key, `analyses_paid`** (`tier: "paid"`, `default: false`), not twelve. The line is one product decision, so a Catalogue Entry carries one value and the Plan page and the push stay small; a thirteenth paid question later is one line in a list. Twelve keys would only allow selling single questions, which nobody asked for. If that is ever wanted, a number key can come later, as `peer_standing_peers` shows. Which entries are paid is one constant, `PAID_ANALYSES`, in the open core next to `ENTRIES`; the picker, API and tests all read it.
 
 `assertAnalysisAllowed(actor, entryId)` (free ids return at once; otherwise `assertFeature(actor, "analyses_paid")`, checked for the account that owns the Workspace) runs where a paid question runs or is saved: the picker run (`analysis-picker.ts`), `runAnalysisWithKey` in `api-analysis.ts`, the MCP tool, saving as a widget, Pin or Offer, and a Workflow step or Analysis Recipe that uses a paid Method.
 
@@ -49,13 +50,14 @@ Until spec 0087 ticket 8 switches licensing on, a self-hosted Installation resol
 
 - Locked line in the picker, only this: **Included in Business**. Under an opened locked question a button: "See the Business plan".
 - Refusal (API, MCP, Workflow): "This question is included in the Business plan. Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B? are free."
-- Plan page row "Analyses": Free "4 questions: heading, Target, usual, moves with"; Business "All 16 questions". Under it: "Takeaways and Heads-ups are always free."
+- Plan page row "Analyses": Free and Founder "4 questions: heading, Target, usual, moves with"; Team and Business "All 16 questions". Under it: "Takeaways and Heads-ups are always free."
 
 ## Tests to write
 
 - Core db tests (`*.db.test.ts`): each of the twelve refused without the grant (picker run, API, saving) and allowed with it; the four always allowed; the exact refusal sentence; "not available" wins over the plan sentence.
 - API and MCP: refused in words, no trace; lists mark the twelve; a free question works with no grant.
 - Workflow and Recipe: a paid step stops with the sentence, free steps keep their result; a Recipe of only free Methods runs without the grant.
+- Plans: Trial resolves `analyses_paid` on, Founder off, Team and Business on.
 - Lapse: a saved paid result still renders, dated, and the runner is not called; it runs again when the grant returns.
 - Static: no import from `ee/` in the free four or in Heads-ups; `PAID_ANALYSES` equals the entries whose code is in `ee/analyses`.
 - Registry: `analyses_paid` is paid, default false; peer standing unchanged.
@@ -65,7 +67,7 @@ Until spec 0087 ticket 8 switches licensing on, a self-hosted Installation resol
 1. **Key, list and `assertAnalysisAllowed`** (S). **Opus review**: it is the gate.
 2. **Picker: locked line, no run** (S; phone check at 390 and 320). Sonnet.
 3. **API and MCP refusals and marked lists** (S, after 1). **Opus review**: untrusted input and what is returned.
-4. **Save, Pin, Offer, Workflow, Recipe refuse** (M, after 1; Recipe rule is open question 1). **Opus review**: who may save or offer what.
+4. **Save, Pin, Offer, Workflow, Recipe refuse** (M, after 1; Recipe rule is decision 1). **Opus review**: who may save or offer what.
 5. **Move the twelve into `ee/analyses`** (L, after 1; three groups of four: changed, together, the rest). Sonnet.
 6. **Plan page row, glossary, guide chapter** (S). Sonnet; no review.
 
@@ -73,9 +75,11 @@ Until spec 0087 ticket 8 switches licensing on, a self-hosted Installation resol
 
 Prices; a Business Catalogue Entry (spec 0087); selling single questions; changing "Where does each stand?"; new Analyses; limits on how often a free question runs; any change to Heads-ups or Takeaways.
 
-## Open questions for the owner
+## Decisions (owner, 2026-12-14)
 
-1. **Analysis Recipes: paid or not?** Recommend: authoring and running a Recipe that uses a paid Method is paid; a Recipe of only free Methods stays free. Otherwise a Recipe is a free way around the twelve.
-2. **Do Trial and the Founder Plan include all twelve?** Found: spec 0087 names no Plan contents and not the Founder Plan; the resolver has a `trial` source and Trial Workspaces follow spec 0040. Recommend yes for both, by carrying `analyses_paid`, so a Trial shows the real product.
-3. **One key or twelve?** Recommend one, `analyses_paid`.
-4. **Dashboards shared by View Link:** may a View Link still show a paid result saved while the plan was on? Recommend yes, dated after a lapse, as for members.
+**Decided** on 2026-12-14, each as recommended except 2:
+
+1. **A Recipe that uses a paid Method is paid; a Recipe of only free Methods stays free.** Reason: otherwise a Recipe is a free way around the twelve.
+2. **The Trial includes all twelve; the Founder Plan does not; only Team and Business include them.** Reason: a Trial shows the real product; the Founder Plan is not the paid reading tier.
+3. **One key, `analyses_paid`.** Reason: one product line, small Catalogue.
+4. **A View Link may keep showing a paid result saved while the plan was on, dated after a lapse.** Reason: the same as for members.
