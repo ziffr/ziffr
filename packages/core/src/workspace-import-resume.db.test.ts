@@ -244,6 +244,24 @@ describe("resuming a stopped import", () => {
     expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
   });
 
+  it("claims no job that became part of an Organisation import or whose Workspace was opened after the core's checks", async () => {
+    const { person, email } = await importer();
+    const s = await stopped(person, records(email), 2, 0);
+    const claim = async () => (await db().rpc("resume_workspace_import", { p_job: s.id, p_person: person, p_run: randomUUID(), p_max: 1000, p_temp: "x" }).throwOnError()).data;
+    const job = (patch: Record<string, unknown>) => db().from("workspace_imports").update(patch).eq("id", s.id).throwOnError();
+    const place = (importing_at: string | null) => db().from("workspaces").update({ importing_at }).eq("id", s.ws).throwOnError();
+    for (const [patch, back] of [[{ held_group: true }, { held_group: false }], [{ import_group: randomUUID() }, { import_group: null }]]) {
+      await job(patch!);
+      expect(await claim()).toBe("gone");
+      await job(back!);
+    }
+    await place(null);
+    expect(await claim()).toBe("gone");
+    expect((await db().from("workspace_imports").select("status").eq("id", s.id).single()).data?.status).toBe("stopped");
+    await place(new Date().toISOString());
+    expect(await claim()).toBe("ok");
+  });
+
   it("holds the Installation's limit of running imports when several are resumed at once", async () => {
     const jobs: { person: string; email: string; id: string; ws: string }[] = [];
     for (let n = 0; n <= MAX_RUNNING_IMPORTS; n++) {
