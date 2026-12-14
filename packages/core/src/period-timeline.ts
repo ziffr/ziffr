@@ -115,10 +115,11 @@ export function inZone(at: Date, zone: string): { day: string; time: string } {
 }
 
 /** The part of an Approval task's question after its Metric and period: the value and why it waits ("124, up 48 %
- * on the period before"), or null when it does not read as one. Only ever shown for a Thread the viewer may read. */
-function approvalDetail(question: string | null): string | null {
+ * on the period before"), or nothing when it does not read as one or its figure is held from this viewer. Only ever
+ * shown for a Thread the viewer may read. */
+function approvalDetail(question: string | null, held: boolean): string | undefined {
   const m = /^Approve .*? for [^:]+: (.*?)\. Reply “approve”/.exec(question ?? "");
-  return m ? firstWords(m[1]) : null;
+  return m && !held ? firstWords(m[1]) : undefined;
 }
 
 /** The viewer: a person's Actor or their Access Key; a Feed Key has no person and sees none of this. */
@@ -353,7 +354,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     const purpose = a.purpose as string | null;
     // A moved Approval says from whom, to whom and why, never the value (spec 0094).
     if (purpose === "approval" && a.moved_from) raw.push({ at, kind: "approval_asked", metric, text: a.moved_by ? `${nameOf(a.moved_by as string)} handed the approval of ${metric} from ${nameOf(a.moved_from as string)} to ${nameOf(a.assignee_id as string)}` : `The approval of ${metric} moved from ${nameOf(a.moved_from as string)}, who is Away, to ${nameOf(a.assignee_id as string)}`, path, metricId });
-    else if (purpose === "approval") raw.push({ at, kind: "approval_asked", metric, text: `${nameOf(a.assignee_id as string)} was asked to approve ${metric}`, detail: heldHere.has(metricId!) ? undefined : approvalDetail(a.question as string | null) ?? undefined, path, metricId });
+    else if (purpose === "approval") raw.push({ at, kind: "approval_asked", metric, text: `${nameOf(a.assignee_id as string)} was asked to approve ${metric}`, detail: approvalDetail(a.question as string | null, heldHere.has(metricId!)), path, metricId });
     else if (purpose === "self_check") raw.push({ at, kind: "action", metric, text: `${nameOf(a.assignee_id as string)} was asked to check their own value of ${metric}`, path, metricId });
     else if (purpose === "escalation") raw.push({ at, kind: "action", metric, text: `${metric} was missing: ${nameOf(a.assignee_id as string)} was asked to follow up`, path, metricId });
     else raw.push({ at, kind: "action", metric, text: `${nameOf(a.asker_id as string)} ${a.kind === "task" ? "gave" : "asked"} ${nameOf(a.assignee_id as string)} ${a.kind === "task" ? "a task" : "a question"} about ${metric}`, detail: typeof a.question === "string" ? firstWords(a.question) : undefined, path, metricId });
