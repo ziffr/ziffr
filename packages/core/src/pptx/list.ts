@@ -37,24 +37,38 @@ export type ListedLeft = { reason: ListedReason; words: string; name?: string; o
 export type ListedSlide = { slide: number; title?: string; places: ListedPlace[]; left: ListedLeft[]; texts?: SlideText[] };
 
 /** One paragraph of a slide, as a new version of a file is compared by: where it stands, digests of its words as they
- * stand (`exact`) and with what changes from period to period blanked (`alike`), whether it has a word at all, and where
+ * stand (`exact`) and with what may change from period to period blanked (`alike`), whether it has a word at all, and where
  * its numbers and dates start. Digests, so that a listing stays small whatever a paragraph holds. */
 export type SlideText = { shape: string; row?: number; column?: number; paragraph: number; exact: string; alike: string; worded: boolean; starts: number[] };
 
 const digest = (text: string) => createHash("sha256").update(text).digest("base64url");
 
-/** The first row and column of a table name what the figures are, so their dates stay; elsewhere dates are blanked too. */
-function compared(at: { shape: string; row?: number; column?: number; paragraph: number }, text: string): SlideText {
-  const keepDates = at.row === 0 || at.column === 0;
+/** A paragraph as a new version is compared by. A number can be part of a name ("Store 12", a column headed "Plant 2"),
+ * so it is blanked only where nothing but figures stands, and never in a table's first row or column. Date words are
+ * blanked outside those, and what PowerPoint writes itself (a slide number) everywhere. */
+function compared(at: { shape: string; row?: number; column?: number; paragraph: number }, pieces: ReturnType<typeof piecesOf>): SlideText {
+  const text = pieces.map((p) => p.text).join("");
+  const own = pieces.map((p) => (p.kind === "a:fld" ? "@" : p.text)).join("");
   const found = scanText(text);
-  let alike = "";
+  const settled = own === text ? found : scanText(own);
+  let rest = "";
   let from = 0;
-  for (const f of found) {
-    if (f.holds !== "number" && keepDates) continue;
-    alike += text.slice(from, f.start) + (f.holds === "number" ? f.old.replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : "@");
+  for (const f of settled) {
+    rest += own.slice(from, f.start);
     from = f.start + f.old.length;
   }
-  alike += text.slice(from);
+  const figuresOnly = !/\p{L}/u.test(rest + own.slice(from));
+  let alike = own;
+  if (at.row !== 0 && at.column !== 0) {
+    alike = "";
+    from = 0;
+    for (const f of settled) {
+      const blanked = f.holds !== "number" ? "@" : figuresOnly ? f.old.replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : f.old;
+      alike += own.slice(from, f.start) + blanked;
+      from = f.start + f.old.length;
+    }
+    alike += own.slice(from);
+  }
   return { ...at, exact: digest(text), alike: digest(alike), worded: /\p{L}/u.test(alike), starts: found.map((f) => f.start) };
 }
 
@@ -83,7 +97,7 @@ const WORDS: Record<ListedReason, string> = {
   "shared-id": "Two things on this slide carry the same number in the file, so neither is filled.",
 };
 
-/** Everything listed for one file, both kinds together. */
+/** Everything listed for one file: places, what is left and the compared paragraphs together. */
 const MAX_LISTED = 20000;
 const CONTEXT = 60;
 /** No string from the file is returned longer than this. */
@@ -317,8 +331,8 @@ export function listPptx(bytes: Uint8Array, maxUnpacked?: number): ListedSlide[]
       } else if (hasText) {
         for (const { paragraph, ...at } of paragraphs(element)) {
           listParagraph(listing, out, { shape: id, name, fallback, ...at }, paragraph);
-          const text = textOf(paragraph);
-          if (text && !fallback) (out.texts ??= []).push(compared({ shape: id, ...(at.row === undefined ? {} : { row: at.row, column: at.column }), paragraph: at.index }, text));
+          const pieces = piecesOf(paragraph);
+          if (!fallback && pieces.some((p) => p.text)) add(listing, (out.texts ??= []), compared({ shape: id, ...(at.row === undefined ? {} : { row: at.row, column: at.column }), paragraph: at.index }, pieces));
         }
       } else listObject(listing, out, rels, { element, fallback, id }, fileName, name);
     }

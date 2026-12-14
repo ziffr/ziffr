@@ -76,7 +76,7 @@ Later on 2026-12-14 the owner opened a filled deck with an emptied chart (a pie 
 3. **Each period**, open the file, pick the period (the last one that has ended is proposed), and **check** a list: old value, new value, and every warning. There is no picture preview, because Ziffr cannot draw someone else's slides.
 4. **Download.** The file is made at that moment from the stored upload.
 
-When the person changes their slides, they upload the new version. Mappings carry over where slide, shape and old text still match; the rest are listed to map again. The match is strict, so that no choice lands on another number: a slide is the same only when all its words are (numbers, and dates outside a table's first row and column, aside), and a place on it only with the same shape, cell, paragraph, order in the paragraph and old text; a chart needs the same title and series names, unnamed series the same data; slides that cannot be told apart carry nothing.
+When the person changes their slides, they upload the new version. Mappings carry over where slide, shape and old text still match; the rest are listed to map again. The match is strict, so that no choice lands on another number: a slide is the same only when all its words are, numbers in them included ("Store 12" is not "Store 15"; only paragraphs of bare figures, and dates outside a table's first row and column, may differ), and a place on it only with the same shape, cell, paragraph, order in the paragraph and old text; a chart needs the same title (dates aside) and series names, unnamed series the same data; slides that cannot be told apart carry nothing.
 
 ## What is filled, left or refused
 

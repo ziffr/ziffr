@@ -55,6 +55,19 @@ describe("carrying choices to a new version", () => {
     expect(carry(sheet([["", "2025"], ["Staff", "10"]]), sheet([["", "2025"], ["Teams", "10"]])).spots).toEqual([]);
   });
 
+  it("does not follow headings or names that differ only in a number", () => {
+    const sheet = (head: string[]) => deck(table(2, [["", ...head], ["Staff", "10", "10"]]));
+    expect(carry(sheet(["Plant 1", "Plant 2"]), sheet(["Plant 2", "Plant 1"])).spots).toEqual([]);
+    expect(carry(sheet(["1", "2"]), sheet(["2", "1"])).spots).toEqual([]);
+    const rows = (a: string, b: string) => deck(table(2, [["", "Sales"], [a, "10"], [b, "10"]]));
+    expect(carry(rows("Store 12", "Store 13"), rows("Store 15", "Store 13")).spots).toEqual([]);
+    const store = (name: string) => deck(box(2, name) + box(3, "41"));
+    expect(carry(store("Store 12"), store("Store 15")).report).toMatchObject({ kept: 0, droppedCount: 2 });
+    expect(carry(deck(box(2, "Store 12 sold 41")), deck(box(2, "Store 15 sold 41"))).spots).toEqual([]);
+    const titled = (name: string) => deck(box(2, "Sales") + chartFrame(3, "c1"), { charts: [{ xml: chart(barChart(series(0, "B", [1], `<c:tx><c:v>${name}</c:v></c:tx>`))) }] });
+    expect(carry(titled("Plant 1"), titled("Plant 2")).spots).toEqual([]);
+  });
+
   it("does not carry a chart whose series changed, or unnamed series with other data", () => {
     const drawn = (name: string, values: number[]) => deck(box(2, "Sales") + chartFrame(3, "c1"), { charts: [{ xml: chart(barChart(series(0, "B", values, name ? `<c:tx><c:v>${name}</c:v></c:tx>` : ""))) }] });
     expect(carry(drawn("Europe", [1, 2, 3]), drawn("Europe", [2, 3, 4])).spots).toHaveLength(1);
@@ -78,11 +91,11 @@ describe("replacing a stored file", () => {
     const me = w.actor(personId, "member");
     const metric = await w.metric(owner);
     await w.share(metric.id, personId);
-    const id = await uploadOwnPowerpoint(me, { name: "Board.pptx", bytes: deck(box(2, "Revenue 41") + box(3, "Margin 7 %")) });
+    const id = await uploadOwnPowerpoint(me, { name: "Board.pptx", bytes: deck(box(2, "Revenue 41") + box(3, "7 %")) });
     const [first] = await listOwnPowerpointPlaces(me, id);
     await saveFillSpots(me, id, first.places.map((p) => ({ holds: "number", ref: p.ref, metric: metric.id, rule: "chosen" })));
     const stale = (await mappingScreen(me, id)).version;
-    const next = { name: "Board 2.pptx", bytes: deck(box(2, "Revenue 41") + box(3, "Margin 8 %")) };
+    const next = { name: "Board 2.pptx", bytes: deck(box(2, "Revenue 41") + box(3, "8 %")) };
 
     await expect(replaceOwnPowerpoint(w.actor(owner), id, next)).rejects.toThrow("not there");
     await expect(replaceOwnPowerpoint(w.actor(personId, "guest"), id, next)).rejects.toThrow(Forbidden);
