@@ -45,6 +45,7 @@ Every built-in View below is itself a View Design, so you can export it from **W
 | Against target (`running-total`) | `cumulative` with `show: "year"` | One Metric. Aggregation sum is added up over the year; any other is drawn as its latest value and target over time. |
 | Bump chart (`bump`) | `bump` with `show: "breakdown"` | A Metric with a Breakdown over several periods; it is offered only for such Metrics. |
 | Heatmap (`heatmap`) | `heatmap` with `show: "values"` | One Metric by day, week or month (by quarter or year it says so in words). |
+| Is it unusual? (`control`) | `control` with `show: "values"` | One Metric with at least 8 periods of values that are not all the same and few gaps; otherwise it says why it is not drawn and lists what it needs. |
 
 **What a design cannot do.** The parts and marks above are fixed building blocks: a design arranges and combines them, and it cannot add a chart type, a colour or a font (colours are Theme tones, so a design fits every Theme). Numbers that Ziffr does not already compute go through an [Analysis Recipe](analysis-recipes.md), which a design draws with `recipe.` shows. Findings and the Free layout are not View Designs: they stay built in (spec 0024).
 

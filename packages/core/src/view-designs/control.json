@@ -1,0 +1,10 @@
+{
+  "format": "ziffr.view/1",
+  "name": "Is it unusual?",
+  "description": "One Metric's values against its usual range, with the values outside it marked and the stretch since a change shaded. Needs at least 8 periods of values that are not all the same, with few gaps.",
+  "kind": "analysis",
+  "slots": [{ "label": "Metric with at least 8 periods of values", "metrics": "one" }],
+  "size": { "w": 12, "h": 7 },
+  "empty": "Drop a Metric with at least 8 periods of values.",
+  "parts": [{ "mark": "control", "show": "values" }]
+}

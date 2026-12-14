@@ -1,0 +1,2 @@
+"Not enough months yet: 5 of 8 needed."
+"Needs: one Metric; at least 8 periods of values; values that are not all the same; few periods without a value."

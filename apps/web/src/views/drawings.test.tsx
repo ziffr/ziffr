@@ -157,6 +157,10 @@ const CASES: [string, TemplateId, number[], WidgetSettings, CanvasData][] = [
   ["running-total-plan-off", "running-total", [REVENUE], { showTarget: false }, base()],
   ["running-total-not-sum", "running-total", [CHURN], { showTarget: true }, base()],
   ["running-total-comma", "running-total", [COST], { showTarget: true }, withMetric(base("1.234,5"), COST, { target_max: 60000 })],
+  // Control chart (spec 0117): a series with a spike and a dip, one with no value outside its usual range, and one too short to draw.
+  ["control", "control", [REVENUE], {}, withSeries(base(), REVENUE, base().series["sample-revenue"].map((p, i) => (i === 20 ? { ...p, value: p.value * 2 } : i === 9 ? { ...p, value: p.value / 3 } : p)))],
+  ["control-none-outside", "control", [ORDERS], {}, withSeries(base(), ORDERS, [5, 7, 6, 8, 5, 7, 6, 8, 5, 7, 6, 8].map((value, i) => ({ period: shiftPeriod("2025-11-01", "month", i), value })))],
+  ["control-short", "control", [REVENUE], {}, withSeries(base(), REVENUE, base().series["sample-revenue"].slice(-5))],
 ];
 
 describe("the built-in Views draw as before", () => {

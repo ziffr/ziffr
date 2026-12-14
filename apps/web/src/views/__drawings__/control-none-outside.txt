@@ -1,0 +1,22 @@
+<rect data-band= fill=var(--chart-1) height=104 opacity=0.18 width=320 x=0 y=28>
+<line stroke-dasharray=3 3 stroke-width=1 stroke=var(--muted-foreground) x1=0 x2=320 y1=80 y2=80>
+<path d=M12.0 132.0 L38.9 62.7 L65.8 97.3 L92.7 28.0 L119.6 132.0 L146.5 62.7 L173.5 97.3 L200.4 28.0 L227.3 132.0 L254.2 62.7 L281.1 97.3 L308.0 28.0 fill=none stroke-linejoin=round stroke-width=1.8 stroke=var(--chart-1)>
+<circle cx=12 cy=132 fill=var(--chart-1) r=2.2>
+<circle cx=38.90909090909091 cy=62.66666666666667 fill=var(--chart-1) r=2.2>
+<circle cx=65.81818181818181 cy=97.33333333333334 fill=var(--chart-1) r=2.2>
+<circle cx=92.72727272727272 cy=28 fill=var(--chart-1) r=2.2>
+<circle cx=119.63636363636364 cy=132 fill=var(--chart-1) r=2.2>
+<circle cx=146.54545454545453 cy=62.66666666666667 fill=var(--chart-1) r=2.2>
+<circle cx=173.45454545454544 cy=97.33333333333334 fill=var(--chart-1) r=2.2>
+<circle cx=200.36363636363637 cy=28 fill=var(--chart-1) r=2.2>
+<circle cx=227.27272727272728 cy=132 fill=var(--chart-1) r=2.2>
+<circle cx=254.1818181818182 cy=62.66666666666667 fill=var(--chart-1) r=2.2>
+<circle cx=281.09090909090907 cy=97.33333333333334 fill=var(--chart-1) r=2.2>
+<circle cx=308 cy=28 fill=var(--chart-1) r=2.2>
+<text text-anchor=start x=12 y=158>
+"Nov 25"
+<text text-anchor=end x=308 y=158>
+"Oct 26"
+"Usual range 5 to 8, median 7."
+"No value is outside the usual range."
+"▲ above the usual range, ▼ below it. Needs: one Metric; at least 8 periods of values; values that are not all the same; few periods without a value."

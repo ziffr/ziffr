@@ -29,6 +29,7 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | Pareto | A Breakdown's rows from largest to smallest, with the running share that shows which few make most of it |
 | | Bump chart | How the order of a Breakdown's rows changes from period to period (offered for a Metric that has a Breakdown) |
 | | Heatmap | A grid of periods shaded by value: weekdays, seasons and quiet spells at a glance |
+| | Is it unusual? | One Metric as a line with its usual range as a band. Values outside it get a ring and a triangle with their period and value written, and the stretch since a change Ziffr finds is shaded. Needs one Metric with at least 8 periods of values that are not all the same and few gaps; with fewer, the widget says so instead of drawing |
 | Analyses | Forecast | The trend projected a few periods ahead |
 | | Correlation | Whether two Metrics move together |
 | | Correlation matrix | Every pair of several Metrics at once |
