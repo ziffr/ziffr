@@ -1,0 +1,2 @@
+"The Breakdown's rows are not start periods: "North", "South", "West", "East" and 4 more."
+"Needs: a Breakdown whose rows are start periods, like 2026-01; at least 2 start periods and 2 periods since start; a period with no row for a start stays blank, never 0."

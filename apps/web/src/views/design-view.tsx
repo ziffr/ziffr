@@ -41,6 +41,7 @@ import { BulletMark } from "./design-bullet";
 import { HeatmapMark } from "./design-heatmap";
 import { ControlMark } from "./design-control";
 import { FunnelMark } from "./design-funnel";
+import { CohortMark } from "./design-cohort";
 import { HistogramMark } from "./design-histogram";
 import { PolarMark, RadarMark } from "./design-polar";
 import { TreeMark } from "./design-tree";
@@ -259,7 +260,7 @@ function TakeawayPanel({ v, host, title }: { v: DesignValues; host: Extract<NonN
 const drawn = (when: Flag[] | undefined, v: DesignValues) => (when ?? []).every((f) => v.flags[f]);
 
 /** Whether any part drawn takes the free space: a plot, a gauge, a polar plot, a radar, a tree or rows. */
-const growing = (parts: Part[], v: DesignValues): boolean => parts.some((p) => drawn(p.when, v) && (p.mark === "group" ? growing(p.parts, v) : p.mark === "plot" || p.mark === "gauge" || p.mark === "rows" || p.mark === "polar" || p.mark === "radar" || p.mark === "tree" || p.mark === "scoreboard" || p.mark === "range" || p.mark === "bridge" || p.mark === "progress" || p.mark === "bullet" || p.mark === "stacked" || p.mark === "pareto" || p.mark === "slope" || p.mark === "cumulative" || p.mark === "bump" || p.mark === "heatmap" || p.mark === "histogram" || p.mark === "control" || p.mark === "funnel"));
+const growing = (parts: Part[], v: DesignValues): boolean => parts.some((p) => drawn(p.when, v) && (p.mark === "group" ? growing(p.parts, v) : p.mark === "plot" || p.mark === "gauge" || p.mark === "rows" || p.mark === "polar" || p.mark === "radar" || p.mark === "tree" || p.mark === "scoreboard" || p.mark === "range" || p.mark === "bridge" || p.mark === "progress" || p.mark === "bullet" || p.mark === "stacked" || p.mark === "pareto" || p.mark === "slope" || p.mark === "cumulative" || p.mark === "bump" || p.mark === "heatmap" || p.mark === "histogram" || p.mark === "control" || p.mark === "funnel" || p.mark === "cohort"));
 
 function PartView({ part, v, ctx }: { part: Part; v: DesignValues; ctx?: (period: string) => void }): ReactNode {
   if (!drawn(part.when, v)) return null;
@@ -296,6 +297,8 @@ function PartView({ part, v, ctx }: { part: Part; v: DesignValues; ctx?: (period
       return <ControlMark v={v} />;
     case "funnel":
       return <FunnelMark v={v} />;
+    case "cohort":
+      return <CohortMark v={v} />;
     case "histogram":
       return <HistogramMark v={v} />;
     case "radar":

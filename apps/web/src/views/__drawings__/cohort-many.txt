@@ -1,0 +1,292 @@
+<div data-cohort-scroll=true>
+<table>
+<tr>
+<th>
+"Months since start"
+<th>
+"0"
+<th>
+"1"
+<th>
+"2"
+<th>
+"3"
+<th>
+"4"
+<th>
+"5"
+<th>
+"6"
+<th>
+"7"
+<th>
+"8"
+<th>
+"9"
+<th>
+"10"
+<th>
+"11"
+<tr>
+<th scope=row>
+"May 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,200 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"960 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"768 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"614 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"492 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"393 €33 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"315 €26 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"252 €21 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"201 €17 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"161 €13 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"129 €11 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"103 €9 %"
+<tr>
+<th scope=row>
+"Jun 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,250 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,000 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"800 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"640 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"512 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"410 €33 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"328 €26 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"262 €21 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"210 €17 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"168 €13 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"134 €11 %"
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Jul 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,300 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,040 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"832 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"666 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"532 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"426 €33 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"341 €26 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"273 €21 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"218 €17 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"174 €13 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Aug 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,350 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,080 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"864 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"691 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"553 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"442 €33 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"354 €26 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"283 €21 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"226 €17 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Sep 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,400 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,120 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"896 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"717 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"573 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"459 €33 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"367 €26 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"294 €21 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Oct 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,450 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,160 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"928 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"742 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"594 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"475 €33 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"380 €26 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Nov 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,500 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,200 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"960 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"768 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"614 €41 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"492 €33 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Dec 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,550 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,240 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"992 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"794 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"635 €41 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Jan 26"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,600 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,280 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,024 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"819 €51 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Feb 26"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,650 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,320 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,056 €64 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Mar 26"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,700 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,360 €80 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Apr 26"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,750 €"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+"Swipe for later periods."
+"Each row is a start period, each column the months since start; 0 is the start period itself. Under each value after the first: its part of the row's first value."
+"Lighter and darker mean only lower and higher; every value is written."
+"4 earlier starts not drawn."
+"Needs: a Breakdown whose rows are start periods, like 2026-01; at least 2 start periods and 2 periods since start; a period with no row for a start stays blank, never 0."

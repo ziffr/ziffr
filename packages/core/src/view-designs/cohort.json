@@ -1,0 +1,10 @@
+{
+  "format": "ziffr.view/1",
+  "name": "By start period",
+  "description": "A Cohort Grid: a Metric's Breakdown whose rows are start periods (like 2026-01) as start period by periods since start, each cell its value and its share of the first. Needs a Breakdown whose rows are start periods.",
+  "kind": "analysis",
+  "slots": [{ "label": "Metric with a Breakdown of start periods", "metrics": "one" }],
+  "size": { "w": 8, "h": 8 },
+  "empty": "Pick a Metric whose Breakdown has one row per start period, like 2026-01.",
+  "parts": [{ "mark": "cohort", "show": "breakdown" }]
+}

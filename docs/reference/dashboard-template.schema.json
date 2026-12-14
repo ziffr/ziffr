@@ -84,6 +84,7 @@
               "histogram",
               "control",
               "funnel",
+              "cohort",
               "ranked",
               "share",
               "pictogram",
