@@ -327,10 +327,14 @@ export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "
     const period = String(r.period_start);
     try {
       const value = await latestValue(ws, m.id, period);
-      if (!value) continue;
+      if (!value) {
+        // Nothing left to hold, and a row that never leaves would keep its place at the head of this list.
+        await db().from("period_states").update({ unapproved: false }).eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).eq("state", "submitted");
+        continue;
+      }
       const { data: row } = await db().from("observations").select("imported").eq("workspace_id", ws).eq("id", value.id).maybeSingle();
       // Under Add up the value is a total its sender may not be told (#1524).
-      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: m.submission_rule === "add" });
+      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: m.submission_rule === "add", retry: true });
       log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
     } catch (e) {
       console.error("A held value could not be checked:", e instanceof Error ? e.message : e);
@@ -542,7 +546,7 @@ export async function valueOutlook(metricId: number, submitterId: string, entere
 }
 
 /** How a new value goes through its Metric's Workflow (onValue). */
-type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string; /** Do not wait for the Due Date of a running total. */ finish?: boolean; /** The person who just approved the value outside the Allowed range: their yes counts for the first Approval step too, if they may decide it (#2618, one decision). */ rangeApprovedBy?: string };
+type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string; /** Do not wait for the Due Date of a running total. */ finish?: boolean; /** The person who just approved the value outside the Allowed range: their yes counts for the first Approval step too, if they may decide it (#2618, one decision). */ rangeApprovedBy?: string; /** A run is trying a held value again: nothing is told while it stays where it was. */ retry?: boolean };
 
 /** A value came in (or was corrected): check it, then ask for Approval or publish. Returns what happened, in words.
  * An Unusual Value waits for the Approvers; with an Approve step for every value, every value does. An Import
@@ -559,6 +563,8 @@ type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: bo
  * where the period was sent back or a Correction of a final total was just accepted. */
 export async function onValue(metricId: number, period: string, submitterId: string, opts: ValueOpts = {}): Promise<string[]> {
   const done = await workflowStep(metricId, period, submitterId, opts);
+  // A retry that moved nothing (no Approver, an Undo underway) would otherwise tell the same thing on every run.
+  if (opts.retry && (await getState(metricId, period))?.state === "submitted") return done;
   // An Import is silent, as for Alerts; a value waiting for Approval is announced when it is approved (publishDecided).
   if (!opts.imported) await announceRecorded(metricId, period);
   // The one place a value that counts reaches the Alerts, whatever Source it came from and whether or not the Metric has
