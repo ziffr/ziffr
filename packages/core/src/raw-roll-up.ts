@@ -11,7 +11,7 @@ import { rawSettings } from "./raw-settings";
 import { aggregationOf, sealedFold } from "./record-value";
 import { workspaceCipher } from "./workspace-keys";
 import { workspaceToday } from "./workspace-clock";
-import { allRows, mustRead } from "./workspace-data";
+import { mustRead } from "./workspace-data";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** After a period locked: its values are folded into the period's one summary (so a value after an unlock still gives the exact figure) and the Raw Records that are no longer live go; the figure stays. Quiet when the period is not locked (the database checks under the period's lock); a failure is logged and left to the nightly job. Returns what it folded or removed. */
@@ -79,10 +79,14 @@ export async function rollUpJob(now = new Date()): Promise<RollUpResult> {
 /** The live Raw Records of one period as the fold sees them: the loose values (oldest first), the one summary they would join and the newest id; `whole` is false when a summary is not whole or a value does not open (nothing is then guessed at). Reads sealed values to count and compute only; the caller decides who may be told what. */
 export async function liveRawOf(workspaceId: string, metricId: number, period: string): Promise<{ rows: { id: number; part: string | null; value: unknown }[]; values: number[]; summary: Summary | null; whole: boolean; withSet: boolean }> {
   const cipher = await workspaceCipher(workspaceId);
-  // Read in pages: one answer is capped by the API's row limit (1,000 on a self-hosted Installation), and a part of a period must never pass for all of it.
-  const data = await allRows<Record<string, unknown>>((from, to) =>
-    mustRead(db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").order("id").range(from, to), "The period's readings could not be read. Try again in a moment."),
-  );
+  // Read in pages: one answer is capped by the API's row limit (1,000 on a self-hosted Installation), and a part of a period must never pass for all of it. Each page starts after the last id (not at an offset): an Undo between two pages then cannot make a row slip through.
+  const data: Record<string, unknown>[] = [];
+  for (let after = 0; ; after = Number(data[data.length - 1].id)) {
+    const { data: rowsRead } = await mustRead(db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").gt("id", after).order("id").limit(1000), "The period's readings could not be read. Try again in a moment.");
+    const page = (rowsRead ?? []) as Record<string, unknown>[];
+    if (!page.length) break;
+    data.push(...page);
+  }
   // A Feed's State set is a summary of its own: a period that holds one is not folded (the set would be taken for the period's old summary and counted twice when the Feed sent it again), so nothing is offered to fold.
   if (data.some((r) => (r as { feed_id: string | null }).feed_id !== null)) return { rows: [], values: [], summary: null, whole: false, withSet: true };
   const rows = data.map((r) => ({ id: Number(r.id), part: r.summary_part as string | null, value: openRow(cipher, "raw_records", r).value }));

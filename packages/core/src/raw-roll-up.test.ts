@@ -5,9 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 /** A database that answers at most 1,000 rows at a time, as a self-hosted Installation's API does. */
 const table = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], failFrom: Infinity }));
 vi.mock("./db", () => {
+  let after = 0;
   const query = {
     select: () => query, eq: () => query, order: () => query,
-    range: async (from: number, to: number) => (from >= table.failFrom ? { data: null, error: { message: "no" } } : { data: table.rows.slice(from, Math.min(to + 1, from + 1000)), error: null }),
+    gt: (_column: string, id: number) => { after = id; return query; },
+    limit: async (n: number) => (after >= table.failFrom ? { data: null, error: { message: "no" } } : { data: table.rows.filter((r) => Number(r.id) > after).slice(0, Math.min(n, 1000)), error: null }),
   };
   return { db: () => ({ from: () => query }) };
 });
