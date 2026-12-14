@@ -29,6 +29,7 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | Pareto | A Breakdown's rows from largest to smallest, with the running share that shows which few make most of it |
 | | Bump chart | How the order of a Breakdown's rows changes from period to period (offered for a Metric that has a Breakdown) |
 | | Heatmap | A grid of periods shaded by value: weekdays, seasons and quiet spells at a glance |
+| | What is usual? (histogram) | How many periods fall in each range of values, where the latest one sits and what is usual. Needs at least 8 periods of values, in one unit and one period; with fewer it says so instead of drawing. The note under it says how many bins and by which rule, and "Every range in words" lists each bin |
 | Analyses | Forecast | The trend projected a few periods ahead |
 | | Correlation | Whether two Metrics move together |
 | | Correlation matrix | Every pair of several Metrics at once |

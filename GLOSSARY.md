@@ -318,6 +318,10 @@ _Avoid_: Label, comment, sticker, markup
 A panel that walks from a start value through signed steps to an end value, either from one breakdown's rows or from the change between two periods, row by row.
 _Avoid_: Waterfall, walk, cascade
 
+**Histogram**:
+A View (shown as "What is usual?") that sorts one Metric's values into equal bins from the lowest to the highest and draws one bar per bin with its count, marks the bin of the latest value in words and brackets the usual range. It needs at least 8 periods of values and says so instead of drawing less; an empty bin stays an empty slot, so the shape is true.
+_Avoid_: Distribution chart, bell curve
+
 **Widget Template**:
 A starting point for a new widget or Finding: a view, its settings and, when the team saved it, its words and annotations, with the metrics left open as Slots. Ziffr ships built-in templates; anyone can save a widget as a team template, which only its creator edits. A Starter Kit may bring some, which are offered under the Starter Kit's name wherever a widget is added; as a file it is `ziffr.widget-template/1`. If none is chosen, the default template is used.
 _Avoid_: Preset, widget type, blueprint

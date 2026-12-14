@@ -81,6 +81,7 @@
               "running-total",
               "bump",
               "heatmap",
+              "histogram",
               "ranked",
               "share",
               "pictogram",
