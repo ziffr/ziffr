@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { metricCatalog } from "@ziffr/core/page-data";
 import { metricDraftFrom, type MetricDraft } from "@ziffr/core/metrics";
 import { can, Forbidden } from "@ziffr/core/actor";
+import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
 import { getMetrics, getNumberStyle, getProfiles, getAttainmentMethod, getYearStart, getToday } from "@/lib/data";
 import { moneyUnit } from "@ziffr/core/units";
 import { AttainmentMethodField } from "../attainment-method-field";
@@ -137,6 +138,8 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           : picked ? `Filled in from “${picked.name}” in the Metric Catalog. It’s your metric now: change anything, it won’t follow later catalog changes.` : "Name it and say how often it is reported. You can change everything afterwards."}
       />
       {!copy && <KindSwitch />}
+      {/* A quiet line, not a card: many Metrics at once, for an Owner or Admin only (spec 0115). */}
+      {!copy && mayUseMetricFile(actor) && !demo && <p className="mb-4 text-sm text-muted-foreground">Many at once? <Link href="/metrics/new/from-file" className="inline-flex min-h-11 items-center underline sm:min-h-0">Create them from a file</Link></p>}
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
       <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">

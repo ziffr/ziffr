@@ -22,6 +22,7 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/settings/library/playground", "the Playground", "A View Design is written beside its drawing, which needs room."),
   screen("/installation(/((users|workspaces)(/[^/?#]+(/delete)?)?|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|deletions|security/(administrators|second-factor|keys|practice)))?", "the Installation settings", "They are long, with addresses and keys to copy in."),
   screen("/paste-values", "Paste values", "Pasting values copies cells from a spreadsheet, which is done on a computer."),
+  screen("/metrics/new/from-file", "Create Metrics from a file", "Creating many Metrics from a Metric File is done on a computer, where you can prepare the file."),
   screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),
   screen(`/welcome/import(/${UUID})?`, "the import of a Workspace Export", "The file you downloaded from another Ziffr is usually on a computer."),
 ];

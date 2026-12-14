@@ -533,6 +533,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "deck-workflow-template-actions:saveAsWorkflowTemplate",
     "metric-delete-actions:archiveInstead",
     "metric-delete-actions:deleteMetrics",
+    // Creating many Metrics from a file is for an Owner or Admin of one's own Workspace; the demo refuses it (spec 0115).
+    "metric-file-actions:previewMetricFile",
+    "metric-file-actions:createMetricsFromMetricFile",
     "series-actions:handOverMetricTo",
     "series-actions:setAskNoteForMetrics",
     "submitter-actions:removeSubmitter",
