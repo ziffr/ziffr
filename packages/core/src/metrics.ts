@@ -13,7 +13,7 @@ import type { FirstAsk } from "./asked-message";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { parseSeriesLine } from "./series-lines";
 import { assertSeesMetrics } from "./sharing";
-import type { Aggregation, Format, MetricDescription, Period, Polarity, SourceId, SubmissionRule } from "./types";
+import type { Aggregation, MetricDescription, Period, SourceId } from "./types";
 import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
 import { deliverPrompt, type PromptOutcome } from "./deliveries";
@@ -30,6 +30,7 @@ import { feedIdsAmong } from "./feed-people";
 import { periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { moneyUnit, UNIT_POSITIONS } from "./units";
+import { AGGREGATIONS, FORMATS, PERIODS, POLARITIES, RULES, SOURCES } from "./metric-choices";
 import { workspaceProfile } from "./workspace-settings";
 import { isAttainmentMethod } from "./attainment-method";
 import { limitReachedFrom, syncDefaultLimit } from "./workspace-limits";
@@ -46,12 +47,6 @@ import { cleanOtherNames, otherNameKey, OTHER_NAMES_MAX, otherNamesFrom, storedO
 import { otherNamesFromEntry, releaseKitWords } from "./pack-other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 
-const FORMATS: Format[] = ["number", "currency", "percent"];
-const PERIODS: Period[] = ["day", "week", "month", "quarter", "year"];
-const RULES: SubmissionRule[] = ["reject", "overwrite", "add", "keep_both"];
-const POLARITIES: Polarity[] = ["higher", "lower", "target"];
-const AGGREGATIONS = ["sum", "average", "last", "none"];
-const SOURCES: SourceId[] = ["slack", "mail", "web_form", "api", "telegram", "teams", "whatsapp"];
 const ALL_SOURCES: string[] = SOURCES;
 
 /** A new Metric as described in the form, before it is checked. */

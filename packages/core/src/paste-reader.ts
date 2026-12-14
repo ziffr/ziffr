@@ -122,6 +122,9 @@ function split(text: string, sep: string): string[][] {
   return rows;
 }
 
+/** `split` for the Metric File reader (one reader of quoted CSV text in the core). */
+export { split as splitDelimited };
+
 /** The size of a text in bytes of UTF-8, as it arrives in a request. */
 function bytes(text: string): number {
   return new TextEncoder().encode(text).length;
