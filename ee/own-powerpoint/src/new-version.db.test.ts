@@ -51,8 +51,32 @@ describe("carrying choices to a new version", () => {
 
   it("does not follow a table whose headings moved", () => {
     const sheet = (rows: string[][]) => deck(table(2, rows));
-    expect(carry(sheet([["", "2025", "2026"], ["Staff", "10", "10"]]), sheet([["", "2026", "2027"], ["Staff", "10", "10"]])).spots).toEqual([]);
+    expect(carry(sheet([["", "2025", "2026"], ["Staff", "10", "10"]]), sheet([["", "2026", "2025"], ["Staff", "10", "10"]])).spots).toEqual([]);
     expect(carry(sheet([["", "2025"], ["Staff", "10"]]), sheet([["", "2025"], ["Teams", "10"]])).spots).toEqual([]);
+  });
+
+  it("does not follow headings below a merged title that changed places", () => {
+    const titled = (a: string, b: string) => deck(table(2, [["Results", "", ""], ["", a, b], ["Staff", "10", "10"]]));
+    expect(carry(titled("2025", "2026"), titled("2026", "2025")).spots).toEqual([]);
+    expect(carry(titled("1", "2"), titled("2", "1")).spots).toEqual([]);
+    const cornered = (a: string, b: string) => deck(table(2, [["Results", "", ""], ["Unit", a, b], ["Staff", "10", "10"]]));
+    expect(carry(cornered("1", "2"), cornered("2", "1")).spots).toEqual([]);
+  });
+
+  it("does not follow year headings in loose text boxes that changed places", () => {
+    const boxes = (a: string, b: string) => deck(box(2, "Staff") + box(3, a) + box(4, b) + box(5, "10") + box(6, "10"));
+    expect(carry(boxes("2025", "2026"), boxes("2026", "2025")).spots).toEqual([]);
+    expect(carry(boxes("Q4 2025", "Q1 2026"), boxes("Q1 2026", "Q4 2025")).spots).toEqual([]);
+  });
+
+  it("keeps every number with the same old text when all dates move on together", () => {
+    const year = (a: number, b: number, other: string) => deck(
+      box(2, `Plan ${b}`) + table(3, [["Results", "", ""], ["", `${a}`, `${b}`], ["Staff", "10", "12"]]) + box(4, other),
+    );
+    const next = carry(year(2025, 2026, "7"), year(2026, 2027, "7"));
+    expect(next.spots.map((s) => s.ref.kind !== "chart" && s.ref.old)).toEqual(expect.arrayContaining(["10", "12", "7"]));
+    expect(next.spots.every((s) => s.holds === "number")).toBe(true);
+    expect(next.spots).toHaveLength(3);
   });
 
   it("does not follow headings or names that differ only in a number", () => {

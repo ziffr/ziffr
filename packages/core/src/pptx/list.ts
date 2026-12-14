@@ -37,16 +37,41 @@ export type ListedLeft = { reason: ListedReason; words: string; name?: string; o
 export type ListedSlide = { slide: number; title?: string; places: ListedPlace[]; left: ListedLeft[]; texts?: SlideText[] };
 
 /** One paragraph of a slide, as a new version of a file is compared by: where it stands, digests of its words as they
- * stand (`exact`) and with what may change from period to period blanked (`alike`), whether it has a word at all, and where
- * its numbers and dates start. Digests, so that a listing stays small whatever a paragraph holds. */
-export type SlideText = { shape: string; row?: number; column?: number; paragraph: number; exact: string; alike: string; worded: boolean; starts: number[] };
+ * stand (`exact`) and with what may change from period to period blanked (`alike`), whether it has a word at all, where
+ * its numbers and dates start, and its date words as a kind of writing and a value to put them in order by. Digests, so
+ * that a listing stays small whatever a paragraph holds. */
+export type SlideText = { shape: string; row?: number; column?: number; paragraph: number; exact: string; alike: string; worded: boolean; starts: number[]; dates: [string, number][] };
 
 const digest = (text: string) => createHash("sha256").update(text).digest("base64url");
 
+const WEEKDAY = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_WORD = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/;
+
+/** A date word as its kind of writing and a value that is larger the later it is, among words of the same kind. */
+function dated(old: string): [string, number] {
+  const kind = old.replace(WEEKDAY, "D").replace(new RegExp(MONTH_WORD, "g"), "M").replace(/\d+/g, "#");
+  const time = /^(\d+):(\d+)(?::(\d+))?$/.exec(old);
+  if (time) return [kind, Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3] ?? 0)];
+  const iso = /^(\d{4})-(\d\d)-(\d\d)$/.exec(old);
+  const dotted = /^(\d+)[./](\d+)[./](\d+)$/.exec(old);
+  if (iso || dotted) {
+    const [y, m, d] = iso ? [iso[1], iso[2], iso[3]] : [dotted![3], dotted![2], dotted![1]];
+    return [kind, Number(y) * 10000 + Number(m) * 100 + Number(d)];
+  }
+  const year = /(?:19|20)\d\d/.exec(old)?.[0] ?? /(?: |FY|Q)(\d\d)(?:\/\d\d)?$/.exec(old)?.[1] ?? "0";
+  const quarter = /Q([1-4])|([1-4])Q/.exec(old);
+  const half = /H([12])/.exec(old);
+  const month = quarter ? Number(quarter[1] ?? quarter[2]) * 3 : half ? Number(half[1]) * 6 : MONTHS.indexOf(MONTH_WORD.exec(old)?.[1] ?? "") + 1;
+  const day = /(?<!\d)(\d{1,2})(?:st|nd|rd|th|\.)? (?=[JFMASOND][a-z])/.exec(old)?.[1] ?? /[a-z]\.? (\d{1,2})(?:st|nd|rd|th)?,/.exec(old)?.[1] ?? "0";
+  return [kind, Number(year) * 10000 + month * 100 + Number(day)];
+}
+
 /** A paragraph as a new version is compared by. A number can be part of a name ("Store 12", a column headed "Plant 2"),
- * so it is blanked only where nothing but figures stands, and never in a table's first row or column. Date words are
- * blanked outside those, and what PowerPoint writes itself (a slide number) everywhere. */
-function compared(at: { shape: string; row?: number; column?: number; paragraph: number }, pieces: ReturnType<typeof piecesOf>): SlideText {
+ * so it is blanked only where nothing but figures stands, and never in a table's heading rows or first column. Date words
+ * are blanked outside the first column of the other rows (their order is compared instead), and what PowerPoint writes
+ * itself (a slide number) everywhere. */
+function compared(at: { shape: string; row?: number; column?: number; paragraph: number }, pieces: ReturnType<typeof piecesOf>, headed: boolean): SlideText {
   const text = pieces.map((p) => p.text).join("");
   const own = pieces.map((p) => (p.kind === "a:fld" ? "@" : p.text)).join("");
   const found = scanText(text);
@@ -59,17 +84,20 @@ function compared(at: { shape: string; row?: number; column?: number; paragraph:
   }
   const figuresOnly = !/\p{L}/u.test(rest + own.slice(from));
   let alike = own;
-  if (at.row !== 0 && at.column !== 0) {
+  if (headed || at.column !== 0) {
     alike = "";
     from = 0;
     for (const f of settled) {
-      const blanked = f.holds !== "number" ? "@" : figuresOnly ? f.old.replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : f.old;
+      const blanked = f.holds !== "number" ? "@" : !headed && figuresOnly ? f.old.replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : f.old;
       alike += own.slice(from, f.start) + blanked;
       from = f.start + f.old.length;
     }
     alike += own.slice(from);
   }
-  return { ...at, exact: digest(text), alike: digest(alike), worded: /\p{L}/u.test(alike), starts: found.map((f) => f.start) };
+  // In the body of a table, four digits alone are a figure, not a year.
+  const body = at.row !== undefined && !headed && at.column !== 0;
+  const dates = settled.filter((f) => f.holds !== "number" && !(body && /^\d{4}$/.test(f.old))).map((f) => dated(f.old));
+  return { ...at, exact: digest(text), alike: digest(alike), worded: /\p{L}/u.test(alike), starts: found.map((f) => f.start), dates };
 }
 
 const WORDS: Record<ListedReason, string> = {
@@ -118,18 +146,30 @@ function heading(cell: Element | undefined): string | undefined {
   return text.length > MAX_HEADING ? `${text.slice(0, MAX_HEADING)}…` : text;
 }
 
+/** How many leading rows of a table are headings: title rows with one filled cell, the row below them, and every further
+ * row without a word in its first column. */
+function headingRows(rows: Element[][]): number {
+  const filled = (cell: Element) => all(cell, "a:t").some((t) => t.text.trim());
+  let n = 0;
+  while (n < rows.length && rows[n].filter(filled).length <= 1) n += 1;
+  n += 1;
+  while (n < rows.length && !heading(rows[n][0])) n += 1;
+  return n;
+}
+
 /** The paragraphs of a shape and, for a table, the cell each stands in with the words of its row's first cell and its
- * column's first cell. Cells merged into another are not shown. */
-function paragraphs(shape: Element): { paragraph: Element; index: number; row?: number; column?: number; rowHeading?: string; columnHeading?: string }[] {
+ * column's first cell, and whether its row is a heading row. Cells merged into another are not shown. */
+function paragraphs(shape: Element): { paragraph: Element; index: number; row?: number; column?: number; rowHeading?: string; columnHeading?: string; headed?: boolean }[] {
   if (shape.name === "p:sp") return children(child(shape, "p:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index }));
   const table = path(shape, "a:graphic", "a:graphicData", "a:tbl");
   const rows = children(table, "a:tr").map((tr) => children(tr, "a:tc"));
   const columns = (rows[0] ?? []).map(heading);
+  const headings = headingRows(rows);
   return rows.flatMap((cells, row) => {
     const first = heading(cells[0]);
     return cells.flatMap((cell, column) => {
       if (/^(1|true)$/.test(cell.attrs.hMerge ?? cell.attrs.vMerge ?? "")) return [];
-      const at = { row, column, rowHeading: column > 0 ? first : undefined, columnHeading: row > 0 ? columns[column] : undefined };
+      const at = { row, column, rowHeading: column > 0 ? first : undefined, columnHeading: row > 0 ? columns[column] : undefined, headed: row < headings };
       return children(child(cell, "a:txBody"), "a:p").map((paragraph, index) => ({ paragraph, index, ...at }));
     });
   });
@@ -329,10 +369,10 @@ export function listPptx(bytes: Uint8Array, maxUnpacked?: number): ListedSlide[]
       if (!usable || uses.get(id)! > 1) {
         if (!hasText || typedDigits(element)) add(listing, out.left, leftOf(usable ? "shared-id" : "no-such-place", name));
       } else if (hasText) {
-        for (const { paragraph, ...at } of paragraphs(element)) {
+        for (const { paragraph, headed = false, ...at } of paragraphs(element)) {
           listParagraph(listing, out, { shape: id, name, fallback, ...at }, paragraph);
           const pieces = piecesOf(paragraph);
-          if (!fallback && pieces.some((p) => p.text)) add(listing, (out.texts ??= []), compared({ shape: id, ...(at.row === undefined ? {} : { row: at.row, column: at.column }), paragraph: at.index }, pieces));
+          if (!fallback && pieces.some((p) => p.text)) add(listing, (out.texts ??= []), compared({ shape: id, ...(at.row === undefined ? {} : { row: at.row, column: at.column }), paragraph: at.index }, pieces, headed));
         }
       } else listObject(listing, out, rels, { element, fallback, id }, fileName, name);
     }

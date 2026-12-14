@@ -1,8 +1,8 @@
 // A new version of an Own PowerPoint (spec 0118, ticket 9; GLOSSARY: Own PowerPoint, Fill Spot): the stored file is
 // replaced and its Fill Spots are carried to the places of the new one that are certainly the same. The rule is strict on
 // purpose: dropping a choice costs a click, carrying it to another number puts a wrong figure on a slide. A slide is the
-// same when all its words are, numbers in them included: only paragraphs of bare figures, and date words outside a table's
-// first row and column, may differ. A place on it is the same when its shape, cell, paragraph, order in the paragraph and
+// same when all its words are, numbers in them included: only paragraphs of bare figures and date words may differ, the
+// dates keeping their earlier and later order. A table's heading rows keep their numbers and its first column also its dates. A place on it is the same when its shape, cell, paragraph, order in the paragraph and
 // old text are. A chart needs its kind, title and series names; unnamed series need
 // the same data too. Where two slides cannot be told apart, nothing is carried. Only the uploader, as for every operation.
 // A paid feature (Ziffr Business License, see ../../LICENSE).
@@ -32,13 +32,22 @@ const charts = (slide: ListedSlide) => slide.places.filter((p): p is ChartPlace 
 const at = (t: SlideText) => JSON.stringify([t.shape, t.row, t.column, t.paragraph]);
 const chartName = (c: ChartPlace) => [c.ref.shape, c.kind, unperioded(c.title ?? ""), c.series.map((s) => [s.index, s.name])];
 
+/** Which of the slide's date words are earlier or later than which, among words written the same way: each word's rank,
+ * so that dates moving on together change nothing and two that change places do. */
+function dateOrder(dates: SlideText["dates"]): [string, number][] {
+  const values = new Map<string, Set<number>>();
+  for (const [kind, value] of dates) (values.get(kind) ?? values.set(kind, new Set()).get(kind)!).add(value);
+  const ranks = new Map([...values].map(([kind, set]) => [kind, new Map([...set].sort((a, b) => a - b).map((v, i) => [v, i]))]));
+  return dates.map(([kind, value]) => [kind, ranks.get(kind)!.get(value)!]);
+}
+
 /** A slide as it stands, and with what changes from period to period blanked. */
 function prints(slide: ListedSlide) {
   const texts = (slide.texts ?? []).map((t) => [at(t), t] as const).sort((a, b) => a[0].localeCompare(b[0]));
   const drawn = charts(slide).map((c) => ({ name: chartName(c), data: [c.categories, c.series.map((s) => s.values)] })).sort((a, b) => String(a.name[0]).localeCompare(String(b.name[0])));
   return {
     exact: JSON.stringify([texts.map(([key, t]) => [key, t.exact]), drawn]),
-    alike: JSON.stringify([texts.map(([key, t]) => [key, t.alike]), drawn.map((d) => d.name)]),
+    alike: JSON.stringify([texts.map(([key, t]) => [key, t.alike]), dateOrder(texts.flatMap(([, t]) => t.dates)), drawn.map((d) => d.name)]),
     // Without a single word there is nothing to know a slide by but its figures.
     worded: texts.some(([, t]) => t.worded) || drawn.some((d) => /\p{L}/u.test(JSON.stringify([d.name[2], d.name[3]]))),
   };
