@@ -218,10 +218,10 @@ async function handle(req: NextRequest) {
   if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/showcase/v1/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/confirm-whatsapp/") || /^\/api\/whatsapp\/updates\/[A-Za-z0-9_-]{43}$/.test(path) || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/slack/commands" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/api/email/ses-feedback" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || /^\/api\/release-import\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || /^\/api\/spreadsheet\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
   // Showcase Visit (spec 0098): the entry and the exit need no session; the link's secret is checked by the route itself.
   // The front page that asks for an Access Word (ticket 5) is open too: it answers 404 itself where Showcases are off.
-  if (path === "/showcase" || path === "/showcase/enter" || path === "/showcase/leave") return NextResponse.next({ request: { headers } });
-  // A Showcase Partner's one-time link (spec 0101 decision 35): its page, the post that uses it and the sign-out need no session. The two
-  // posts must come from this app's own pages, so another site cannot sign anyone in (as someone else) or out.
-  if (path === "/showcase/partner/enter" || path === "/showcase/partner/enter/go" || path === "/showcase/partner/leave") {
+  if (path === "/showcase" || path === "/showcase/leave") return NextResponse.next({ request: { headers } });
+  // The one-time links of a visit and of a Showcase Partner (spec 0101 decision 35): their pages, the posts that use them and the Partner's
+  // sign-out need no session. The posts must come from this app's own pages, so another site cannot sign anyone in (as someone else) or out.
+  if (path === "/showcase/enter" || path === "/showcase/enter/go" || path === "/showcase/partner/enter" || path === "/showcase/partner/enter/go" || path === "/showcase/partner/leave") {
     if (req.method === "POST" && !ownOrigins(req.nextUrl.origin).has(req.headers.get("origin") ?? "")) return new NextResponse("Not from this site.", { status: 403 });
     return NextResponse.next({ request: { headers } });
   }

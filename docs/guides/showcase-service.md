@@ -40,7 +40,7 @@ showcase run acme --key-file ~/.ziffr/showcase-key
 2. It sends the folder to the service, which checks it again. The service never trusts your check.
 3. It builds the Showcase and shows a progress line while it waits. A big file builds one Workspace at a time, so it takes minutes, not seconds.
 4. It reads the live Showcase back and compares it with your file, item by item.
-5. It prints the **Access Word**, once, and a **one-time sign-in link** for every made-up person in each Workspace they belong to (at most 20 links; for the rest use `showcase link`).
+5. It prints the **Access Word**, once, and a **one-time sign-in link** for every made-up person in each Workspace they belong to (at most 20 links; for the rest use `showcase link`). The link opens a page with one button, and only the button uses it.
 
 The result looks like this:
 

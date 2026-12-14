@@ -38,12 +38,22 @@ const link = linkOf(made);
 check("the server prints a link for the made-up person", !!link, made.stderr || made.stdout);
 if (!link) process.exit(1);
 
+// Opening a link uses nothing up: the page's button does.
+const open = async (page, address) => {
+  await page.goto(address);
+  await page.getByRole("button", { name: "Open the Showcase" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/showcase/enter"));
+  await page.waitForLoadState("networkidle");
+};
+
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(link);
   await page.waitForLoadState("networkidle");
+  check("opening the link signs nobody in", !(await ctx.cookies()).some((c) => c.name === "ziffr-showcase"));
+  await open(page, link);
   check("the link ends on the app's front page, not the sign-in page", new URL(page.url()).pathname !== "/login", page.url());
   const bar = page.getByRole("status").filter({ hasText: "Showcase:" });
   check("the visit line shows who is signed in", (await bar.count()) > 0 && /signed in as/.test(await bar.first().innerText()), await page.locator("body").innerText().then((t) => t.slice(0, 200)));
@@ -69,8 +79,7 @@ try {
   // The link works once.
   const again = await browser.newContext();
   const p2 = await again.newPage();
-  await p2.goto(link);
-  await p2.waitForLoadState("networkidle");
+  await open(p2, link);
   check("the link cannot be used twice", new URL(p2.url()).pathname === "/login", p2.url());
   const cookies = (await again.cookies()).map((c) => c.name);
   check("the second use sets no visit cookie", !cookies.includes("ziffr-showcase"), cookies.join(","));
@@ -90,8 +99,7 @@ try {
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const link2 = linkOf(signin(person));
     const p4 = await phone.newPage();
-    await p4.goto(link2);
-    await p4.waitForLoadState("networkidle");
+    await open(p4, link2);
     check("on a phone the page does not scroll sideways", !(await p4.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
     await p4.screenshot({ path: process.env.SHOT, fullPage: true });
     await phone.close();

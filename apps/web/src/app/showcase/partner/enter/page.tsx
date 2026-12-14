@@ -8,8 +8,9 @@ import { AuthHeading, AuthNotice, AuthShell } from "@/components/auth-shell";
 import { EnterForm } from "./enter-form";
 
 export const dynamic = "force-dynamic";
-/** Not for a search engine, and its address is never passed on. */
-export const metadata: Metadata = { title: "Open the Partner screen", robots: { index: false, follow: false }, referrer: "no-referrer" };
+/** Not for a search engine, and its address is told to no other site. "same-origin", not "no-referrer": with that one a browser
+ * posts the button's form with `Origin: null`, which the middleware refuses. */
+export const metadata: Metadata = { title: "Open the Partner screen", robots: { index: false, follow: false }, referrer: "same-origin" };
 
 /** Asks for one press of the button. */
 export default async function PartnerEnter({ searchParams }: { searchParams: Promise<{ failed?: string }> }) {

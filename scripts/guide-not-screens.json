@@ -1,6 +1,7 @@
 {
   "_kinds": ["internal", "redirect-only", "api", "demo-only"],
   "apps/web/src/app/phone-notice/page.tsx": { "kind": "internal", "reason": "the notice the phone block rewrites to (off by default); the guide describes it in ticket 3 of #1915, which removes this line" },
+  "apps/web/src/app/showcase/enter/page.tsx": { "kind": "internal", "reason": "the one button that uses a Showcase Visit's one-time link: only on an Installation set up to show Showcases (404 otherwise), made by the Runner for the person presenting, described in docs/guides/showcase-service.md" },
   "apps/web/src/app/showcase/page.tsx": { "kind": "internal", "reason": "the Showcase front page where a visitor types an Access Word: only on an Installation set up to show Showcases (off and 404 otherwise), not part of the product people use" },
   "apps/web/src/app/guide/page.tsx": { "kind": "internal", "reason": "the user guide itself" },
   "apps/web/src/app/guide/[chapter]/page.tsx": { "kind": "internal", "reason": "the user guide itself" },
