@@ -64,13 +64,14 @@ export function withTakeawayBand<P extends { value: number; sd: number }>(points
  * This is only said, never acted on: a Metric has no setting for what it cannot be, and "no value was ever below 0" does not mean none can
  * be (profit, margins and growth rates go negative; a growth rate passes 100 %). The range itself is left as worked out.
  * The crossing is decided on the ends as they are printed (`decimals` places, the way a value is written), so a note never contradicts the
- * range beside it: a low end of -0.11 printed as "0" does not go below 0. Pure.
+ * range beside it: a low end of -0.11 printed as "0" does not go below 0. The recorded values are compared the same way: a value of 100.3
+ * shown as "100" never passed 100. Pure.
  */
 export function rangeCrossings(values: readonly number[], range: { lo: number; hi: number }, percent: boolean, decimals: number): { below: boolean; above: boolean } {
-  let [least, most] = [Infinity, -Infinity];
+  let [least, most] = [0, 0];
   for (const v of values) [least, most] = [Math.min(least, v), Math.max(most, v)];
   // Written with the same routine as the printed range (its rounding and its places); a minus sign appears only where a digit is not 0.
   // Stryker disable next-line StringLiteral: a style that is not one of the four is written in the first, which is this one, so the text changes nothing
   const printed = (v: number) => Number(writeNumber(v, decimals, "1,234.5", { group: false, minus: "-" }));
-  return { below: printed(range.lo) < 0 && least >= 0, above: percent && printed(range.hi) > 100 && most <= 100 };
+  return { below: printed(range.lo) < 0 && printed(least) >= 0, above: percent && printed(range.hi) > 100 && printed(most) <= 100 };
 }

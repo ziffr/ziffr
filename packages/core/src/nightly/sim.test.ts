@@ -21,6 +21,10 @@ describe("judge", () => {
     const wide = fault({ method: "forecast", check: "range coverage", rate: 0.9 });
     expect(judge([cell({ method: "forecast", check: "range coverage", rate: 0.99 })], [wide]).unexplained).toHaveLength(1);
   });
+  it("allows 2 points and three standard errors above the entry's rate, 6.7 points at 1,000 runs", () => {
+    expect(judge([cell({ rate: 0.367 })], [fault()]).unexplained).toEqual([]);
+    expect(judge([cell({ rate: 0.368 })], [fault()]).unexplained).toHaveLength(1);
+  });
   it("calls an entry stale when its cell is back inside the tolerance, unless it is borderline", () => {
     expect(judge([cell({ ok: true, rate: 0.04 })], [fault()]).stale).toHaveLength(1);
     expect(judge([cell({ ok: true, rate: 0.04 })], [fault({ borderline: true })]).stale).toEqual([]);
