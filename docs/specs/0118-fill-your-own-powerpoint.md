@@ -119,7 +119,7 @@ Checked on the server, before anything is stored, and again on each read:
 - Ziffr runs nothing and **fetches nothing** the file points to. External links are never followed. Text in the file is data only; no model reads it.
 - Entries are never written to disk under their own names. Cells are written as numbers or plain text, never formulas.
 - One upload or fill at a time per person, with a time limit and a rate limit.
-- How ticket 5 does this: an upload keeps its place (one per person, two at once) until the row is written, and its worker unpacks at most 100 MiB, not 200, because unpacked parts are not counted by the worker's memory limit. These limits, and the 30 uploads an hour, hold **per server process**. **The upload route must cap the size of the request body** (about 10 MiB) before it reads it.
+- How ticket 5 does this: an upload keeps its place (one per person, two at once) until the row is written, and its worker unpacks at most 100 MiB, not 200, because unpacked parts are not counted by the worker's memory limit. These limits, and the 30 uploads an hour, hold **per server process**. **The upload route must cap the size of the request body** (about 10 MiB) before it reads it. The route reads the body only after the person, their plan and the limits have passed. Receiving has places of its own (one per person, four per server process), held for the body read only and cut off after 60 seconds; the place for reading the file is taken once the bytes are in memory. An upload counts in the hour when receiving starts.
 
 ## Where the file lives
 

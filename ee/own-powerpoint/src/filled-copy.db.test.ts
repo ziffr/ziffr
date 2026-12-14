@@ -75,6 +75,19 @@ describe("a Filled Copy", () => {
     expect(twice[0]).toEqual(twice[1]);
   });
 
+  it("lets one person hold one slot only, so their checks never keep another person out", async () => {
+    const mine = await setup();
+    const theirs = await setup();
+    const [first, second, other] = await Promise.allSettled([
+      checkFilledCopy(mine.me, mine.id, NOVEMBER),
+      checkFilledCopy(mine.me, mine.id, { span: "month", start: "2026-10-01" }),
+      checkFilledCopy(theirs.me, theirs.id, NOVEMBER),
+    ]);
+    expect([first.status, second.status].sort()).toEqual(["fulfilled", "rejected"]);
+    expect(String((first.status === "rejected" ? first : (second as PromiseRejectedResult)).reason)).toContain("still being read");
+    expect(other.status).toBe("fulfilled");
+  });
+
   it("never has a value that waits for approval or is not final", async () => {
     const { w, me, metric, id } = await setup();
     await saveFillSpots(me, id, await spotsFor(me, id, metric.id));

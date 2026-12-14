@@ -1,6 +1,6 @@
 // readLimited (spec 0023): a public endpoint never buffers a body whole before knowing its size.
 import { describe, expect, it } from "vitest";
-import { readLimited } from "./limited-body";
+import { BodyTooSlow, readBytesLimited, readLimited } from "./limited-body";
 
 /** A chunked body of `chunks` pieces of `size` bytes, without a Content-Length, that counts how much was pulled. */
 function chunked(chunks: number, size: number) {
@@ -11,6 +11,18 @@ function chunked(chunks: number, size: number) {
   });
   return { req: new Request("http://ziffr.test/mcp", { method: "POST", body, duplex: "half" } as RequestInit), state };
 }
+
+describe("readBytesLimited with a time limit", () => {
+  it("cuts off a body that does not arrive in time, and never answers with a part of it", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(3)); }, cancel() { cancelled = true; } });
+    const req = new Request("http://ziffr.test", { method: "POST", body, duplex: "half" } as RequestInit);
+    await expect(readBytesLimited(req, 100, 20)).rejects.toThrow(BodyTooSlow);
+    expect(cancelled).toBe(true);
+    const whole = new Request("http://ziffr.test", { method: "POST", body: "abc" });
+    expect((await readBytesLimited(whole, 100, 1000))?.byteLength).toBe(3);
+  });
+});
 
 describe("readLimited", () => {
   it("reads a body within the limit, counting bytes rather than characters", async () => {

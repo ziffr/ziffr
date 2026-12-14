@@ -3,7 +3,8 @@
 // an Access Key or the demo; uploading and replacing (new-version.ts) also need the Feature Access key `own_powerpoint`, deleting never does.
 // Nobody else lists, replaces or deletes a file, an Owner included: every query names the Workspace AND the person, and a
 // file of somebody else answers like one that does not exist. The upload is untrusted: size first, then openPptx in a
-// worker with a time and a memory limit, before anything is stored. An upload keeps its slot until the row is written, since
+// worker with a time and a memory limit, before anything is stored. An upload's bytes are received first (a few at once, apart from
+// the slots); it then takes a slot and keeps it until the row is written, since
 // sealing and encoding copy the file several times over. Slots and the hourly numbers are per server process (slots.ts).
 // A paid feature (Ziffr Business License, see ../../LICENSE): who may use it is Feature Access, in the open core.
 import { randomUUID } from "node:crypto";
@@ -15,12 +16,12 @@ import { assertFeature } from "@ziffr/core/feature-access";
 import { checkPptxInWorker, PptxTooHeavy } from "@ziffr/core/pptx/in-worker";
 import { PptxRefused } from "@ziffr/core/pptx/xml";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
-import { inSlot } from "./slots";
+import { inSlot, receiving } from "./slots";
 
 export { forgetOldUploads } from "./slots";
 
 /** The limits of an Own PowerPoint. The number of files is enforced by the database too. */
-export const OWN_POWERPOINT_LIMITS = { bytes: 10 * 1024 * 1024, files: 10, nameLength: 200, uploadsPerHour: 30, readsPerHour: 120, atOnce: 2 } as const;
+export const OWN_POWERPOINT_LIMITS = { bytes: 10 * 1024 * 1024, files: 10, nameLength: 200, uploadsPerHour: 30, readsPerHour: 120, atOnce: 2, receivingAtOnce: 4 } as const;
 
 /** What a file of somebody else and one that is gone both answer. */
 export const NOT_FOUND = "This file is not there any more.";
@@ -30,6 +31,10 @@ export type OwnPowerpoint = { id: string; name: string; bytes: number; createdAt
 
 /** An upload as it came from a browser. */
 export type OwnPowerpointUpload = { name: unknown; bytes: unknown };
+
+/** An upload, or the reading of one: called only once the person may upload and has a place for receiving it (slots.ts),
+ * so nobody's bytes are read into memory before that and only a few are on their way at once. */
+export type Incoming = OwnPowerpointUpload | (() => Promise<OwnPowerpointUpload>);
 
 /** Whether this person may keep Own PowerPoints here, plan aside. Whether their plan has it is Feature Access. */
 export const mayHaveOwnPowerpoints = (actor: Actor): boolean => !(actor as { key?: unknown }).key && can(actor, "create");
@@ -85,15 +90,15 @@ export async function listOwnPowerpoints(actor: Actor): Promise<OwnPowerpoint[]>
 }
 
 /** Keeps a new file of the person's own and answers its id. */
-export async function uploadOwnPowerpoint(actor: Actor, upload: OwnPowerpointUpload): Promise<string> {
+export async function uploadOwnPowerpoint(actor: Actor, upload: Incoming): Promise<string> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
-  const file = checked(upload);
   const full = `You have ${OWN_POWERPOINT_LIMITS.files} PowerPoint files already. Delete one first.`;
   // Asked before the file is read; the database holds the number for uploads that arrive together.
   const { count, error: unread } = await db().from("own_powerpoints").select("id", { count: "exact", head: true }).eq("person_id", actor.personId);
   if (unread) throw new Error("Your PowerPoint files could not be read.");
   if ((count ?? 0) >= OWN_POWERPOINT_LIMITS.files) throw new Refused(full);
+  const file = checked(await receiving(actor.personId, OWN_POWERPOINT_LIMITS, async () => (typeof upload === "function" ? upload() : upload)));
   return inSlot(actor.personId, "upload", OWN_POWERPOINT_LIMITS, async () => {
     await check(file.bytes);
     const id = randomUUID();
