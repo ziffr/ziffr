@@ -48,9 +48,8 @@ describe("the built-in View Designs", () => {
     expect(DESIGNED_VIEWS.filter((id) => BUILT_IN_DESIGNS[id].options?.display)).toEqual([...SHOWN_BY]);
   });
 
-  it("marks the running total as needing a Metric that adds up, which the Gallery says", () => {
-    expect(TEMPLATES["running-total"].needsSum).toBe(true);
-    expect(TEMPLATES["running-total"]).toMatchObject({ label: "Running total against target", kind: "metric", size: { w: 8, h: 6 } });
+  it("offers 'Against target' for every Metric, under the id the running total has always had", () => {
+    expect(TEMPLATES["running-total"]).toMatchObject({ label: "Against target", kind: "metric", size: { w: 8, h: 6 } });
   });
 
   it("go into PowerPoint as before: lines, bars, numbers and tables natively, the rest as pictures", () => {

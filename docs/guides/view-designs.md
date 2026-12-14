@@ -42,7 +42,7 @@ Every built-in View below is itself a View Design, so you can export it from **W
 | Stacked bars over time (`stacked`) | `stacked` with `show: "breakdown"` | A Metric with a Breakdown with no negative row; it is offered only for such Metrics. |
 | Pareto (`pareto`) | `pareto` with `show: "latest"` | A Metric with a Breakdown with positive rows ("Pareto needs positive rows"); it is offered only for such Metrics. |
 | Slope chart (`slope`) | `slope` with `show: "latest"` | 2 to 12 Metrics in one unit, or a Metric with a Breakdown. |
-| Running total against target (`running-total`) | `cumulative` with `show: "year"` | One Metric whose Aggregation is sum, or it says so in words. |
+| Against target (`running-total`) | `cumulative` with `show: "year"` | One Metric. Aggregation sum is added up over the year; any other is drawn as its latest value and target over time. |
 | Bump chart (`bump`) | `bump` with `show: "breakdown"` | A Metric with a Breakdown over several periods; it is offered only for such Metrics. |
 | Heatmap (`heatmap`) | `heatmap` with `show: "values"` | One Metric by day, week or month (by quarter or year it says so in words). |
 

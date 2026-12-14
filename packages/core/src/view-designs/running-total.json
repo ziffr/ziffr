@@ -1,7 +1,7 @@
 {
   "format": "ziffr.view/1",
-  "name": "Running total against target",
-  "description": "The year so far, added up, against the target and last year.",
+  "name": "Against target",
+  "description": "A Metric against its target: added up over the year where it adds up, else the latest value.",
   "kind": "metric",
   "slots": [{ "label": "Metric", "metrics": "one" }],
   "size": { "w": 8, "h": 6 },

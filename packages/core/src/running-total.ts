@@ -1,17 +1,21 @@
-// The cumulative mark of a View Design (GLOSSARY: View Design, Fiscal Year, Target Series, Aggregation): the running
-// total of a Metric that adds up, since the start of its year, against the target and last year. What it draws (the
+// The cumulative mark of a View Design (GLOSSARY: View Design, Fiscal Year, Target Series, Projection, Aggregation),
+// the View "Against target": a Metric that adds up is drawn as its running total since the start of its year, against
+// the target and last year; any other shows its latest value beside its target, and both over time. What it draws (the
 // cumulative sums, where each period sits in its year, the gap to the target and every word) is worked out here, once,
 // so a widget, a Snapshot, a View Link and a deck's picture say the same; the view only turns it into a line.
 // Pure: it reads the data it is given and nothing else.
 //
 // Honest rules, said on the chart in words:
-// - Only a Metric whose Aggregation is sum can be added up; any other is refused in words.
+// - Only a Metric whose Aggregation is sum is added up; any other is never added (againstTarget picks its way of
+//   drawing from that Aggregation, so nobody chooses it twice).
+// - A Projection is drawn and said as "expected", after the last value only, and never counted as a value. The year's
+//   expected end is said only when nothing is missing: every value so far, every Projection and every target.
 // - A period without a value is a gap, never a 0: the line goes on and the caption names the gap.
 // - The target is the running total of the Target Series; without one, of the Metric's target when it has a single
 //   bound, each period; with a range or nothing there is no target, and the chart says "No target set".
 // - A period that is still running is drawn but not compared: the comparison is made at the last whole period.
 import { parseISO, addYears, format } from "date-fns";
-import { limitText } from "./compare";
+import { gapText, limitText, targetFor } from "./compare";
 import { latestOfEach } from "./display-periods";
 import { formatPercent, formatValue } from "./format";
 import type { NumberStyle } from "./number-style";
@@ -22,11 +26,14 @@ import type { Metric, Point } from "./types";
 export type RunningPoint = { at: number; total: number };
 
 /** One line, with the label at its end: the value there, and for the running total how it stands against the target. */
-export type RunningLine = { key: "now" | "plan" | "last"; name: string; points: RunningPoint[]; end: string; words: string | null };
+export type RunningLine = { key: "now" | "plan" | "low" | "last" | "expected"; name: string; points: RunningPoint[]; end: string; words: string | null };
 
-/** What the mark draws, or why it draws nothing. `status` is the running total against the target at the last whole period: "on" or "off", null without one. */
+/** The latest value in words, above the chart of a Metric that is not added up. */
+export type LatestHead = { value: string; when: string | null; target: string | null; standing: string | null };
+
+/** What the mark draws, or why it draws nothing. `status` is the value (or running total) against the target: "on" or "off", null without one. `expected` says how the Projections stand against the target. */
 export type RunningModel =
-  | { ok: true; slots: number; lines: RunningLine[]; ticks: { at: number; label: string }[]; status: "on" | "off" | null; notes: string[]; alt: string }
+  | { ok: true; slots: number; lines: RunningLine[]; ticks: { at: number; label: string }[]; status: "on" | "off" | null; notes: string[]; alt: string; expected: string | null; head?: LatestHead }
   | { ok: false; reason: string };
 
 /** What a Metric that does not add up is told. */
@@ -66,6 +73,9 @@ function cumulate(starts: string[], values: Map<string, number>) {
 
 const list = (labels: string[]) => (labels.length > 4 ? `${labels.slice(0, 4).join(", ")} and ${labels.length - 4} more` : labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}` : labels[0]);
 
+/** A single target number as bounds: the upper one where lower is better. */
+const oneBound = (metric: Metric, value: number) => (metric.polarity === "lower" ? { min: null, max: value } : { min: value, max: null });
+
 /** How the running total stands against the target, in words: "ahead of target by 1,200 €", or "92 % of target, 800 € behind". */
 function standing(metric: Metric, total: number, plan: number, style: NumberStyle): { words: string; on: boolean } {
   const gap = total - plan;
@@ -82,8 +92,93 @@ function standing(metric: Metric, total: number, plan: number, style: NumberStyl
   return { words: share ? `${share} of target, ${size} behind` : `${size} behind target`, on: false };
 }
 
+type Bounds = { min: number | null; max: number | null };
+const num = (n: number | null) => (n === null || !Number.isFinite(Number(n)) ? null : Number(n));
+
+/** How one value stands against a target, in words ("4 % below target"), and whether that is good for the Metric's Polarity. */
+function against(metric: Metric, value: number, t: Bounds, style: NumberStyle): { words: string; on: boolean } | null {
+  const [min, max] = [num(t.min), num(t.max)];
+  if (min === null && max === null) return null;
+  const on =
+    metric.polarity === "higher" ? value >= (min ?? max)!
+    : metric.polarity === "lower" ? value <= (max ?? min)!
+    : min !== null && max !== null ? value >= min && value <= max : value === (min ?? max);
+  if (min !== null && max !== null && value >= min && value <= max) return { words: "within target", on };
+  const bound = min !== null && value < min ? min : max !== null && value > max ? max : (min ?? max)!;
+  const gap = value - bound;
+  if (gap === 0) return { words: "on target", on };
+  // A percentage is said in points, and a share of a target of 0 (or too small to show) says nothing: the gap itself.
+  const share = bound === 0 || metric.format === "percent" ? 0 : Math.abs(gap / bound) * 100;
+  return { words: share >= 0.5 ? `${formatPercent(share, style, 0)} ${gap > 0 ? "above" : "below"} target` : gapText(metric, gap, style), on };
+}
+
+/** A target in words: "10 – 12", "at least 100", "at most 5", or the number alone where the aim is to hit it. */
+function targetWords(metric: Metric, t: Bounds, style: NumberStyle): string | null {
+  const [min, max] = [num(t.min), num(t.max)];
+  const write = (n: number) => formatValue(metric, n, style);
+  if (min === null && max === null) return null;
+  if (min !== null && max !== null) return min === max ? write(min) : `${write(min)} – ${write(max)}`;
+  const one = write((min ?? max)!);
+  return metric.polarity === "target" ? one : min !== null ? `at least ${one}` : `at most ${one}`;
+}
+
+const finite = (points: readonly Point[] | undefined) => latestOfEach(points ?? []).filter((p) => p.value !== null && Number.isFinite(Number(p.value)));
+
+/** What the View "Against target" draws of a Metric: its running total where it adds up, else its latest value and target over time. It never refuses. */
+export function againstTarget(input: Parameters<typeof runningTotal>[0]): Extract<RunningModel, { ok: true }> {
+  const added = runningTotal(input);
+  return added.ok ? added : latestAgainstTarget(input);
+}
+
+/** The latest value, its target and both over the last periods, with the Projections after them. */
+function latestAgainstTarget(input: Parameters<typeof runningTotal>[0]): Extract<RunningModel, { ok: true }> {
+  const { metric, yearStart, style, today } = input;
+  const span = metric.period as Span;
+  const label = (s: string) => periodLabel(s, span, yearStart, true);
+  const write = (n: number) => formatValue(metric, n, style);
+  const own = finite(input.points);
+  const latest = own.at(-1);
+  const coming = finite(input.projections).filter((p) => !latest || p.period > latest.period).slice(0, 12);
+  // The last twelve periods up to the latest value, gaps included, then the periods the Projections reach.
+  const now = latest?.period ?? periodStart(today, span, yearStart);
+  const oldest = shiftPeriod(now, span, -11);
+  const shown = own.filter((p) => p.period >= oldest);
+  const starts: string[] = [];
+  const end = coming.at(-1)?.period ?? now;
+  for (let s = shown[0]?.period ?? now; s <= end && starts.length < 400; s = shiftPeriod(s, span, 1)) starts.push(s);
+  const at = (p: string) => starts.indexOf(p);
+  const targetAt = (p: string): Bounds => targetFor(metric, p, input.targets);
+  const inEffect = targetAt(now);
+  const withPlan = input.plan !== false;
+  const target = withPlan ? targetWords(metric, inEffect, style) : null;
+  const stand = latest && withPlan ? against(metric, Number(latest.value), inEffect, style) : null;
+
+  const lines: RunningLine[] = [];
+  const point = (p: Point) => ({ at: at(p.period), total: Number(p.value) });
+  if (latest) lines.push({ key: "now", name: "Actual", points: shown.map(point), end: write(Number(latest.value)), words: stand?.words ?? null });
+  if (withPlan) {
+    const bounds = starts.map((s, i) => ({ i, ...targetAt(s) }));
+    const of = (pick: (b: Bounds) => number | null) => bounds.flatMap((b) => (num(pick(b)) === null ? [] : [{ at: b.i, total: num(pick(b))! }]));
+    const upper = of((b) => b.max ?? b.min);
+    const lower = of((b) => (b.max !== null && b.min !== null && b.min !== b.max ? b.min : null));
+    if (upper.length) lines.push({ key: "plan", name: "Target", points: upper, end: target ?? write(upper.at(-1)!.total), words: null });
+    if (lower.length) lines.push({ key: "low", name: "Target", points: lower, end: "", words: null });
+  }
+  if (coming.length) lines.push({ key: "expected", name: "Expected", points: [...(latest ? [point(latest)] : []), ...coming.map(point)], end: write(Number(coming.at(-1)!.value)), words: null });
+
+  // The furthest Projection that has a target of its own period.
+  const far = withPlan ? coming.map((p) => ({ p, stand: against(metric, Number(p.value), targetAt(p.period), style) })).findLast((x) => x.stand) : undefined;
+  const expected = far ? `Expected in ${label(far.p.period)}: ${far.stand!.words}.` : null;
+  const notes = withPlan && !lines.some((l) => l.key === "plan") ? [NO_PLAN] : [];
+  const head: LatestHead = { value: latest ? write(Number(latest.value)) : "No value yet", when: latest ? label(latest.period) : null, target: target && `Target ${target}`, standing: stand?.words ?? null };
+  const step = Math.max(1, Math.ceil(starts.length / 6));
+  const ticks = Array.from({ length: Math.ceil(starts.length / step) }, (_, k) => k * step).map((i) => ({ at: i, label: label(starts[i]) }));
+  const alt = [`${metric.name} against its target.`, latest ? `Latest value: ${head.value} for ${head.when}${stand ? `, ${stand.words}` : ""}.` : "No value yet.", target ? `Target: ${target}.` : "", expected ?? "", ...notes].filter(Boolean).join(" ");
+  return { ok: true, slots: starts.length, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt, expected, head };
+}
+
 /** The running total of a Metric through its current year, against its target (unless `target` is false) and last year's, or why there is none. */
-export function runningTotal(input: { metric: Metric; points: readonly Point[]; targets?: readonly Point[]; yearStart: YearStart; today: string; style: NumberStyle; plan?: boolean }): RunningModel {
+export function runningTotal(input: { metric: Metric; points: readonly Point[]; targets?: readonly Point[]; projections?: readonly Point[]; soFar?: readonly string[]; yearStart: YearStart; today: string; style: NumberStyle; plan?: boolean }): RunningModel {
   const { metric, yearStart, style } = input;
   if (metric.aggregation !== "sum") return { ok: false, reason: NOT_ADDED };
   const span = metric.period as Span;
@@ -144,7 +239,28 @@ export function runningTotal(input: { metric: Metric; points: readonly Point[]; 
   // About five labels along the way, the first period of the year among them.
   const step = Math.max(1, Math.ceil(slots / 6));
   const ticks = Array.from({ length: Math.ceil(slots / step) }, (_, k) => k * step).map((at) => ({ at, label: label(at < starts.length ? starts[at] : lastStarts[at]) }));
+  // Projections go on from the last value, period by period, and stop at the first period without one.
+  const coming = new Map(finite(input.projections).filter((p) => p.period > lastNow.start).map((p) => [p.period, Number(p.value)]));
+  const rest = starts.slice(lastNow.i + 1);
+  const ahead = [{ at: lastNow.i, total: lastNow.total }];
+  for (const s of rest) {
+    const value = coming.get(s);
+    if (value === undefined) break;
+    ahead.push({ at: ahead.at(-1)!.at + 1, total: ahead.at(-1)!.total + value });
+  }
+  if (ahead.length > 1) lines.push({ key: "expected", name: "Expected", points: ahead, end: write(ahead.at(-1)!.total), words: null });
+
+  // The year's expected end against the year's target, only where nothing is missing; else one period's Projection
+  // against that period's own target.
+  let expected: string | null = null;
+  const yearComplete = rest.length > 0 && ahead.length === rest.length + 1 && !now.missing.length && !input.soFar?.includes(lastNow.start) && plan?.points.length === starts.length;
+  if (yearComplete) expected = `Expected to end ${against(metric, ahead.at(-1)!.total, oneBound(metric, planEnd!.total), style)!.words}.`;
+  else if (planned) {
+    const s = rest.filter((s) => coming.has(s) && planned.has(s)).at(-1);
+    if (s) expected = `Expected in ${label(s)}: ${against(metric, coming.get(s)!, oneBound(metric, planned.get(s)!), style)!.words}.`;
+  }
+
   const said = lines.map((l) => `${l.name}: ${l.end}${l.words ? ` (${l.words})` : ""}`).join("; ");
-  const alt = `Running total of ${metric.name} since the start of ${periodLabel(year, "year", yearStart)}, through ${label(lastNow.start)}, with ${plan && planEnd ? "the target" : "no target"} and last year's. ${said}. ${notes.join(" ")}`;
-  return { ok: true, slots, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt };
+  const alt = `Running total of ${metric.name} since the start of ${periodLabel(year, "year", yearStart)}, through ${label(lastNow.start)}, with ${plan && planEnd ? "the target" : "no target"} and last year's. ${said}. ${[expected, ...notes].filter(Boolean).join(" ")}`;
+  return { ok: true, slots, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt, expected };
 }
