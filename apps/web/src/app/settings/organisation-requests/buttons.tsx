@@ -1,6 +1,6 @@
 "use client";
 // Yes and No for one request (GLOSSARY: Organisation Request; spec 0114). The core decides; this only asks and says what came back.
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
@@ -38,14 +38,16 @@ export function AnswerButtons({ id }: { id: number }) {
 /** The Owners' switch "Organisation Admins may add people here without asking": off by default, with the risk in plain words. */
 export function AddWithoutAskingSwitch({ on, by, warning }: { on: boolean; by: string | null; warning: string }) {
   const [pending, start] = useTransition();
-  const [checked, setChecked] = useState(on);
+  // The new state shows at once; it goes back to the real one when the server refuses (the control stays disabled meanwhile, so no second tap).
+  const [saved, setSaved] = useState(on);
+  const [checked, setOptimistic] = useOptimistic(saved);
   const save = (next: boolean) => start(async () => {
-    setChecked(next);
+    setOptimistic(next);
     try {
       unwrap(await setAddWithoutAskingSwitch(next));
+      setSaved(next);
       toast.success(next ? "Switched on" : "Switched off");
     } catch (err) {
-      setChecked(!next);
       toast.error("Not saved", { description: shown(err) });
     }
   });
@@ -55,7 +57,7 @@ export function AddWithoutAskingSwitch({ on, by, warning }: { on: boolean; by: s
         <Checkbox checked={checked} disabled={pending} onCheckedChange={(v) => save(v === true)} />
         Organisation Admins may add people here without asking
       </label>
-      <p className="font-medium">{checked ? (by && on ? `On, switched on by ${by}.` : "On.") : "Off."}</p>
+      <p className="font-medium">{checked ? (by && on && saved ? `On, switched on by ${by}.` : "On.") : "Off."}</p>
       <p className="text-muted-foreground">{warning}</p>
       <p className="text-muted-foreground">Only Members and Guests are added this way, never Owners or Admins. You are told each time, and you can switch it off at any time.</p>
     </Card>
