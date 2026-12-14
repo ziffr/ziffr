@@ -115,6 +115,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters (`openssl rand -hex 32`) under which changes are counted per network address. See [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change) |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
 | `ZIFFR_ORGANISATION_ADMIN` | `true` to switch on the Organisation Admin screens; meant for hosted Ziffr, off unless set, and a License cannot switch it on; or choose on the Installation settings page |
+| `ZIFFR_BILLING_AT_ORGANISATION` | `true` to let the Organisation's Billing Owner pay for the Plan and tell the other Organisation Admins about problems; meant for hosted Ziffr, off unless set; or choose on the Installation settings page |
 | `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
 | `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel); or choose on the Installation settings page |
 | `ZIFFR_TRIAL_SUMMARY` | hosted Ziffr only: `true` to email the Installation Admins a daily summary of new trials; off unless set; or choose on the Installation settings page |
@@ -419,6 +420,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
 | `ZIFFR_ORGANISATION_ADMIN` | Organisation Admin screens | `true`, `false` | Meant for hosted Ziffr, and only for an Organisation that holds the feature. On: its Organisation Admins see who works in its Workspaces and can make or step down Admins. A License on a self-hosted Ziffr cannot switch it on. Empty: off. |
+| `ZIFFR_BILLING_AT_ORGANISATION` | Billing at the Organisation | `true`, `false` | Meant for hosted Ziffr. On: the Organisation's Billing Owner (the first Organisation Admin until someone is named) pays for the Plan, and the other Organisation Admins are told by email when something is wrong with it. Off: each Workspace's own Billing Owner pays, as before. Empty: off. |
 
 **Demo**
 

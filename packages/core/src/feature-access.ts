@@ -10,7 +10,9 @@ import { Forbidden, type Actor } from "./actor";
 import { recordServiceEvent, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { cloudEnabled, CloudConflict, CloudNotFound, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
+import { billingAtOrganisationOn } from "./billing-at-organisation";
 import { billingOwnerOf } from "./billing-owner";
+import { effectiveBillingOwnerOf } from "./organisation-billing";
 import { organisationOfWorkspaceId, type OrganisationSummary } from "./organisations";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { LICENSING_ENFORCED } from "./licensing";
@@ -173,6 +175,18 @@ export async function payerOf(who: string | { workspaceId: string }): Promise<st
 // The Cloud plan handover (cloud-api.ts) is limited to the Billing Owner, so the account that pays is the one that changes the plan.
 const accountOf = billingOwnerOf;
 
+/** The account that pays for a Workspace's Feature Access when its Organisation has no pushed Plan (the v1 fallback). With billing at the
+ * Organisation switched on, the Organisation's effective Billing Owner (the first Organisation Admin while nobody is named or the named
+ * person left), so Feature Access never goes off because a person left (spec 0114a, ticket #3032). Never for the demo or a Practice
+ * Workspace, nor where the Organisation has no Admin: those keep the Workspace's own Billing Owner. */
+async function payingAccountOf(workspaceId: string, practice: boolean): Promise<string | null> {
+  if (workspaceId !== DEMO_WORKSPACE_ID && !practice && (await billingAtOrganisationOn())) {
+    const holder = await effectiveBillingOwnerOf((await organisationOfWorkspaceId(workspaceId)).id);
+    if (holder) return holder;
+  }
+  return accountOf(workspaceId);
+}
+
 type Raw = boolean | number;
 const overrideRow = (o: { key: unknown; value: unknown; reason: unknown; ends_at: unknown }) => ({ key: o.key as string, value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null });
 const sizesByName = (rows: { size: unknown; key: unknown; value: unknown }[]): Record<string, Record<string, Raw>> => {
@@ -254,7 +268,7 @@ export async function featureAccess(actor: Actor, key: string, now = new Date())
     const org = await organisationFeatureAccess((await payerOf(actor)).id, key, now);
     if (org) return org;
   }
-  const account = await accountOf(actor.workspaceId);
+  const account = await payingAccountOf(actor.workspaceId, ws.data?.practice_for != null);
   // A Workspace without a Billing Owner (none recorded, or they are no longer an Owner) has no account: nothing is on, until
   // an Owner takes over billing (billing-owner.ts).
   if (!account) return resolveFeature(key, { size: null, override: null }, now);
@@ -469,6 +483,8 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   const managedBy = managedByInput(input.managedBy);
   await refuseImplicitOrganisation(organisationId, "This Organisation cannot hold a plan.");
   const id = await knownOrganisation(organisationId);
+  // Whether a Plan was paid before this push, so a Plan that ends can be told to the Organisation's Admins (organisation-billing-mail.ts).
+  const wasPaying = (await db().rpc("organisation_is_paying", { p_organisation: id })).data === true;
   const { error } = await db().rpc("feature_access_set_organisation_catalogue", {
     p_organisation: id, p_size: size,
     p_overrides: input.overrides.map(trimmedOverride), p_catalogue: catalogue,
@@ -494,6 +510,8 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   await (await import("./people-allowance")).refreshPeopleAllowance(id);
   await (await import("./guest-allowance")).refreshGuestAllowance(id);
+  // Cloud mails the Billing Owner; the other Organisation Admins hear from here, once per problem. Never throws.
+  await (await import("./organisation-billing-mail")).tellAdminsAboutPlan(id, wasPaying);
   return getCloudFeatureOrganisation(caller, id);
 }
 

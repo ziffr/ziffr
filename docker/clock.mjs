@@ -115,6 +115,8 @@ setInterval(() => {
   if (now.getUTCMinutes() === 30) void call("release-reminders");
   // Organisation Requests (spec 0114): daily at 05:10 UTC; an Owner or Admin who has not answered after 14 days is reminded once.
   if (now.getUTCHours() === 5 && now.getUTCMinutes() === 10) void call("organisation-requests");
+  // Billing mails (spec 0114a): hourly, five past; tells Organisation Admins who now holds billing, and sends the one-time migration mails. Does nothing while billing is not at the Organisation.
+  if (now.getUTCMinutes() === 5) void call("billing-mails");
   if (demoResetDue(now, process.env)) void call("demo-reset", true);
   if (TRIAL_CLEANUP && now.getUTCMinutes() === 20) void call("trial-cleanup", true);
   // Unused Workspaces (spec 0029): daily at 04:10 UTC; it does nothing unless ZIFFR_DELETE_UNUSED_AFTER_DAYS is set.

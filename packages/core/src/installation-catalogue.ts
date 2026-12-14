@@ -124,6 +124,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. Empty: off." },
   { name: "ZIFFR_ORGANISATION_ADMIN", section: "organisations", label: "Organisation Admin screens", secret: false, choices: [{ value: "true", label: "On" }, { value: "false", label: "Off" }],
     help: "Meant for hosted Ziffr, and only for an Organisation that holds the feature. On: its Organisation Admins see who works in its Workspaces and can make or step down Admins. A License on a self-hosted Ziffr cannot switch it on. Empty: off." },
+  { name: "ZIFFR_BILLING_AT_ORGANISATION", section: "organisations", label: "Billing at the Organisation", secret: false, choices: [{ value: "true", label: "On" }, { value: "false", label: "Off" }],
+    help: "Meant for hosted Ziffr. On: the Organisation's Billing Owner (the first Organisation Admin until someone is named) pays for the Plan, and the other Organisation Admins are told by email when something is wrong with it. Off: each Workspace's own Billing Owner pays, as before. Empty: off." },
   { name: "ZIFFR_DEMO", section: "demo", label: "Offer the demo", secret: false, choices: [{ value: "1", label: "Offered on the login page" }, { value: "0", label: "Not offered" }],
     help: "Whether the login page has Try the demo." },
   { name: "ZIFFR_DEMO_CHANGES", section: "demo", label: "Visitors may change the demo", secret: false, choices: [{ value: "1", label: "Visitors may change the demo" }, { value: "0", label: "The demo is read-only" }],
