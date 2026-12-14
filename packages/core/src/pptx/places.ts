@@ -41,7 +41,7 @@ export type ChartPlace = {
   shape: string;
   /** One name per point, for every series; left out, the names stay. */
   categories?: (string | { period: PeriodValue })[];
-  /** By the series' `c:idx`; a null is a gap. */
+  /** By the series' `c:idx`; a null is a gap, and in a pie or stacked chart clears the whole chart. */
   series: { index: number; values: (number | null)[] }[];
 };
 
@@ -70,7 +70,7 @@ export type LeftReason =
   | "unreadable-chart";
 
 /** What a person should know about a filled place. */
-export type FillWarning = "longer" | "mixed-format" | "label-made-automatic" | "pivot-link-removed";
+export type FillWarning = "longer" | "mixed-format" | "label-made-automatic" | "pivot-link-removed" | "chart-cleared";
 
 /** What happened to one place. */
 export type Outcome = { filled: true; warnings: FillWarning[] } | { filled: false; reason: LeftReason };

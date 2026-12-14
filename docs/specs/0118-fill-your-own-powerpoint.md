@@ -86,7 +86,10 @@ When the person changes their slides, they upload the new version. Mappings carr
 
 **Also removed from every copy:** the file's preview picture and `[trash]` entries.
 
-**No value to put:** a mapped place whose value is missing, not approved, or not visible to the person gets `n/a` (in a chart, a gap). Never the old number, never the period before. The screen says "no value you can use" for all three, so it does not tell a hidden Metric from an empty one.
+**No value to put:** a mapped place whose value is missing, not approved, or not visible to the person gets `n/a` (in a chart, a gap, or the whole chart cleared, see below). Never the old number, never the period before. The screen says "no value you can use" for all three, so it does not tell a hidden Metric from an empty one.
+
+- **In text and tables a missing value reads just `n/a`.** The sign, arrow, currency and unit that belonged to the number go with it ("+12 %" and "€ 4.2m" become `n/a`), also when they are formatted apart from the digits. Words, brackets and footnote stars stay, and so does an arrow or sign that stands between two numbers. A unit written as a word ("days") is removed only when it is part of the number's shape. A sign or arrow in another shape, cell or paragraph is not touched.
+- **A pie, doughnut, pie-of-pie or stacked chart (100 % included) with any part missing is not drawn from the rest**, which would pass for the whole. All its values are cleared, in the chart and in its workbook, its title says `n/a`, and the check screen lists it. Other charts keep the gap.
 
 ## Who may see what
 

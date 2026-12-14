@@ -1,8 +1,10 @@
 // New data for a classic chart (spec 0118, ticket 1): the values PowerPoint draws from (the cache in the chart) and the
 // cells of the chart's own workbook are written together. The number of points and series stays. A chart is left, and
-// said to be, whenever both cannot be written: nothing is changed by halves.
+// said to be, whenever both cannot be written: nothing is changed by halves. A pie or stacked chart with a part missing
+// is cleared and says "n/a": the remaining parts would pass for the whole.
 
 import { fixLabels } from "./chart-labels";
+import { writeNotAvailable } from "./chart-title";
 import { left, writeValue, type ChartPlace, type FillWarning, type LeftReason, type Outcome, type PeriodValue } from "./places";
 import { readPart, writePart, type Parts } from "./package";
 import { relations } from "./slides";
@@ -11,6 +13,10 @@ import { child, children, escapeXml, parseXml, path, PptxRefused, remove, splice
 
 /** Column and bar, line, area, pie and doughnut, alone or combined. */
 const CLASSIC = new Set(["bar", "bar3D", "line", "line3D", "area", "area3D", "pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
+
+/** Kinds whose points are shares of one whole. */
+const PIES = new Set(["pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
+const MAX_POINTS = 10000;
 
 /** One cache to rewrite and the cells it mirrors. */
 type Target = { cache: Element; write: RangeWrite };
@@ -34,11 +40,29 @@ function workbookOf(parts: Parts, chart: string): string {
   return own.target;
 }
 
-/** The series of the chart by their `c:idx`; throws for a chart kind that is not filled. */
-function seriesOf(root: Element): Map<number, Element> {
+/** The plot's groups of one kind each; throws for a chart kind that is not filled. */
+function groupsOf(root: Element): Element[] {
   const groups = path(root, "c:chart", "c:plotArea")?.children.filter((c) => c.name.endsWith("Chart")) ?? [];
   if (!groups.length || groups.some((g) => !CLASSIC.has(g.name))) throw new Left("chart-kind");
-  return new Map(groups.flatMap((g) => children(g, "c:ser")).map((s) => [Number(child(s, "c:idx")?.attrs.val), s]));
+  return groups;
+}
+
+const indexOf = (series: Element) => Number(child(series, "c:idx")?.attrs.val);
+
+/** Whether a missing value belongs to a pie or a stack. */
+function partMissing(groups: Element[], place: ChartPlace): boolean {
+  const wholes = groups.filter((g) => PIES.has(g.name) || /^(stacked|percentStacked)$/.test(child(g, "c:grouping")?.attrs.val ?? ""));
+  const indexes = new Set(wholes.flatMap((g) => children(g, "c:ser")).map(indexOf));
+  return place.series.some((s) => indexes.has(s.index) && s.values.some((v) => !Number.isFinite(v)));
+}
+
+/** Every value of a series emptied. */
+function emptied(series: Element): Target[] {
+  const holder = child(series, "c:val");
+  if (!holder) return [];
+  const count = Number(path(holder, "c:numRef", "c:numCache", "c:ptCount")?.attrs.val ?? 0);
+  if (!(count <= MAX_POINTS)) throw new Left("unreadable-chart");
+  return [targetOf(holder, "num", Array.from({ length: count }, () => null))];
 }
 
 /** The reference and cache of a series' values or names, with as many points as are to be written. */
@@ -73,22 +97,27 @@ function categoryTarget(root: Element, series: Element, categories: NonNullable<
   return targetOf(holder, "num", days);
 }
 
-/** Every cache the place changes, and the series it changes them in. */
-function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; series: Element[] } {
-  const all = seriesOf(root);
+/** Every cache the place changes, the series it changes them in, and whether the chart is cleared. */
+function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; series: Element[]; cleared: boolean } {
+  const groups = groupsOf(root);
+  const every = groups.flatMap((g) => children(g, "c:ser"));
+  const all = new Map(every.map((s) => [indexOf(s), s]));
   // New names over figures that stayed would pass old figures off as current.
   if (place.categories && [...all.keys()].some((i) => !place.series.some((s) => s.index === i))) throw new Left("chart-shape");
   if (new Set(place.series.map((s) => s.index)).size !== place.series.length || !place.series.length) throw new Left("chart-shape");
-  const targets: Target[] = [];
-  const series = place.series.map(({ index, values }) => {
-    const found = all.get(index);
+  const values: Target[] = [];
+  const names: Target[] = [];
+  const series = place.series.map((given) => {
+    const found = all.get(given.index);
     const holder = found && child(found, "c:val");
     if (!found || !holder) throw new Left("chart-shape");
-    targets.push(targetOf(holder, "num", values.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null))));
-    if (place.categories) targets.push(categoryTarget(root, found, place.categories));
+    values.push(targetOf(holder, "num", given.values.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null))));
+    if (place.categories) names.push(categoryTarget(root, found, place.categories));
     return found;
   });
-  return { targets, series };
+  if (!partMissing(groups, place)) return { targets: [...values, ...names], series, cleared: false };
+  // Every series, also one not asked for: an old figure must not stand beside the cleared ones.
+  return { targets: [...every.flatMap(emptied), ...names], series: every, cleared: true };
 }
 
 /** The splice that sets the points of a cache; a null has no point, which draws a gap. */
@@ -111,16 +140,17 @@ export function fillChart(parts: Parts, chart: string, place: ChartPlace): Outco
   try {
     const root = parseXml(source);
     const book = workbookOf(parts, chart);
-    const { targets, series } = targetsOf(root, place);
+    const { targets, series, cleared } = targetsOf(root, place);
     const filled = fillWorkbook(parts.get(book)!, targets.map((t) => t.write));
     if ("reason" in filled) return left(filled.reason);
     const splices = targets.map((t) => points(source, t));
     const labels = series.map((s) => fixLabels(source, s));
     const pivot = child(root, "c:pivotSource");
-    splices.push(...labels.flatMap((l) => l.splices), ...(pivot ? [remove(pivot)] : []));
+    splices.push(...labels.flatMap((l) => l.splices), ...(pivot ? [remove(pivot)] : []), ...(cleared ? writeNotAvailable(source, root) : []));
     const warnings: FillWarning[] = [];
     if (labels.some((l) => l.replaced)) warnings.push("label-made-automatic");
     if (pivot) warnings.push("pivot-link-removed");
+    if (cleared) warnings.push("chart-cleared");
     writePart(parts, chart, splice(source, splices));
     parts.set(book, filled.file);
     return { filled: true, warnings };
