@@ -97,7 +97,7 @@ A monthly Metric fed 1000 times a day would store 30,000 raw records a month. St
 **How it updates** is chosen **per template**: **On a schedule** (the automation reads the source at set times), **When something changes** (the source tells the automation at once; it sends the changed rows) or **Both** (on change for speed, plus a full read every night as a safety net). Switching only turns triggers on or off; the mapping does not change. A source that cannot push offers On a schedule only.
 
 - **Proven for Airtable, for real:** a scheduled read works; a change-triggered automation with a signature check works; an edit arrives in about 0.4 seconds; a forged ping is ignored; a cursor handles repeats. Two limits, said in the guide: the change webhook must be refreshed within 7 days, and Airtable's free plan has no outgoing automation (so it offers On a schedule only).
-- "Both" is safe because the nightly full read is identical to what Ziffr holds, and an identical set changes nothing (below).
+- "Both" is safe because the daily full read is identical to what Ziffr holds, and an identical set changes nothing (below).
 
 **What a call means** is a setting of the **Feed**:
 
@@ -195,7 +195,7 @@ Seed a large, varied dataset: all four Submission Rules, Breakdown rows, Superse
 
 ### 6. A real source
 
-The Airtable run happens again, end to end, by hand with a key (not in CI): an edit, rapid edits, a replay from the cursor, the nightly full read twice with no change, and a changed row in a Sum Metric.
+The Airtable run happens again, end to end, by hand with a key (not in CI): an edit, rapid edits, a replay from the cursor, the daily full read twice with no change, and a changed row in a Sum Metric.
 
 ### 7. Speed budgets
 

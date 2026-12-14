@@ -1184,7 +1184,7 @@ describe("airtable-feed.json: how it updates (spec 0110)", () => {
 
   describe("a ping is checked by its signature before anything else", () => {
     it("lets a signed ping of our webhook through, with the cursor to read from (none the first time)", async () => {
-      expect((await ping()).r).toEqual([{ json: { baseId: BASE, webhookId: HOOK, cursor: undefined } }]);
+      expect((await ping()).r).toEqual([{ json: { baseId: BASE, webhookId: HOOK, cursor: undefined, sent: Date.parse("2026-12-13T08:00:00.000Z") } }]);
       expect((await ping({ state: { airtableCursor: 7 } })).r[0].json.cursor).toBe(7);
       expect((await ping({ state: { airtableCursor: "7; drop" } })).r[0].json.cursor).toBeUndefined();
     });
@@ -1223,7 +1223,7 @@ describe("airtable-feed.json: how it updates (spec 0110)", () => {
   });
 
   describe("the cursor makes repeats free", () => {
-    const cursor = (answer: Param, state: Param = {}) => runNode(wf, "Keep the cursor", { items: [{ json: answer }], state }).then((r) => ({ r, state }));
+    const cursor = (answer: Param, state: Param = {}, sent?: number) => runNode(wf, "Keep the cursor", { items: [{ json: answer }], nodes: { "Check the ping": [{ json: { sent } }] }, state }).then((r) => ({ r, state }));
     it("goes on when something is new and remembers where it read to", async () => {
       const { r, state } = await cursor({ payloads: [{ timestamp: "t" }, { timestamp: "t" }], cursor: 9, mightHaveMore: false });
       expect(r).toEqual([{ json: { changes: 2, mightHaveMore: false } }]);
@@ -1236,6 +1236,25 @@ describe("airtable-feed.json: how it updates (spec 0110)", () => {
       expect((await ping({ state })).r[0].json.cursor).toBe(4);
       expect((await cursor({ payloads: [], cursor: 4, mightHaveMore: false }, state)).r).toEqual([]);
       expect(state.airtableCursor).toBe(4);
+    });
+    it("ignores a ping no newer than the last one read, and remembers a ping only after its read worked", async () => {
+      const sent = NOW - 1000;
+      const raw = JSON.stringify({ base: { id: BASE }, webhook: { id: HOOK }, timestamp: new Date(sent).toISOString() });
+      const again = (state: Param) => ping({ raw, state }).then((p) => p.r);
+      const state: Param = {};
+      await expect(cursor({ message: "too many requests" }, state, sent)).rejects.toThrow();
+      expect(await again(state)).toHaveLength(1);
+      await cursor({ payloads: [], cursor: 4 }, state, sent);
+      expect(await again(state)).toEqual([]);
+      expect(await again({ airtablePingAt: sent + 1 })).toEqual([]);
+      expect(await again({ airtablePingAt: sent - 1 })).toHaveLength(1);
+    });
+    it("does not remember a ping dated ahead of the clock, which would hide every later one", async () => {
+      const { state } = await cursor({ payloads: [], cursor: 4 }, {}, Date.parse("2999-01-01T00:00:00Z"));
+      expect(state.airtablePingAt).toBeUndefined();
+    });
+    it("keeps the raw body through Webhook settings, so the signature can be checked", () => {
+      expect(wf.nodes.find((n) => n.name === "Webhook settings")!.parameters).toMatchObject({ includeOtherFields: true, options: { stripBinary: false } });
     });
     it("reads from the cursor, asks for 50 at most, and builds the address only from checked ids and an integer", () => {
       const read = wf.nodes.find((n) => n.name === "Read what changed")!;
