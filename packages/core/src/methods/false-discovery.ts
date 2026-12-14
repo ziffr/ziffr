@@ -36,3 +36,16 @@ export function adjustedChances(ps: readonly number[]): number[] {
   }
   return out;
 }
+
+/** Which of the chances `ps` are reported when the chance of reporting even one pair that is only luck has to stay at or below
+ * `alpha` (Holm's step-down rule), whatever the other pairs show: the smallest is held to alpha ÷ m, the next to
+ * alpha ÷ (m − 1), and so on up to the first that does not get under its bar. For a list every entry of which is read as a
+ * finding of its own (the Correlation matrix). In the order of `ps`. */
+export function holm(ps: readonly number[], alpha: number): boolean[] {
+  if (!(alpha > 0 && alpha <= 1)) throw new RangeError("The rate must be above 0 and at most 1.");
+  const m = ps.length;
+  const order = ps.map((p, i) => ({ p: unit(p), i })).sort((x, y) => x.p - y.p);
+  const out: boolean[] = ps.map(() => false);
+  for (let k = 0; k < m && order[k].p <= alpha / (m - k); k++) out[order[k].i] = true;
+  return out;
+}

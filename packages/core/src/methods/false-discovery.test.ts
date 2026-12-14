@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { runs } from "../test/reference/check";
 import { FIXTURE } from "../test/reference/heads-up-fixture";
 import { referenceBH } from "../test/reference/heads-up";
-import { adjustedChances, benjaminiHochberg } from "./false-discovery";
+import { adjustedChances, benjaminiHochberg, holm } from "./false-discovery";
 
 const { numRuns, seed } = runs();
 const decimals = (n: number) => fc.array(fc.integer({ min: 0, max: 10_000 }).map((v) => v / 10_000), { minLength: 0, maxLength: n });
@@ -119,5 +119,16 @@ describe("as a rule", () => {
     // Under no link at all the chance of any report is exactly q for this rule; 4,000 runs put it within 0.1 ± 0.012 (4 sd).
     expect(any / 4000).toBeGreaterThan(0.075);
     expect(any / 4000).toBeLessThan(0.125);
+  });
+});
+
+describe("holm", () => {
+  it("holds the smallest chance to alpha over all of them, the next to alpha over one fewer, and stops at the first that is over", () => {
+    expect(holm([0.04, 0.012, 0.02, 0.9], 0.05)).toEqual([false, true, false, false]);
+    expect(holm([0.001, 0.016, 0.02, 0.9], 0.05)).toEqual([true, true, true, false]);
+    expect(holm([0.03], 0.05)).toEqual([true]);
+    expect(holm([NaN, -1], 0.05)).toEqual([false, true]);
+    expect(holm([], 0.05)).toEqual([]);
+    expect(() => holm([0.1], 0)).toThrow(RangeError);
   });
 });

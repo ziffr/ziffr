@@ -17,7 +17,7 @@ import { CHANCE_BY_TRIES, RANK_SPREAD, strengthOf, type StrengthWord } from "../
 export { RANK_SPREAD };
 import { chartUnit, pairCharts } from "../result-charts";
 import type { ValueUnit } from "../format";
-import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, onLatest, seasonAdjusted, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, aboutSteps, onLatest, seasonAdjusted, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** The word for a rank correlation over `n` pairs: a rank correlation scatters a little more than Pearson's r under no link (by
@@ -71,7 +71,7 @@ function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], sp
   });
   // Months follow their own past, so n pairs are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation.
   const nEff = chanceCount(ranksOf(xs.map((p) => p.value)), ranksOf(ys.map((p) => p.value)), lost);
-  const lines = verdictLines(verdict, ctx, pairs.length, (r, left) => rankStrength(r, left * (nEff / pairs.length)));
+  const lines = verdictLines(aboutSteps(verdict, lost > 0 ? "values" : basis, span), ctx, pairs.length, (r, left) => rankStrength(r, left * (nEff / pairs.length)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // The checks refuse fewer than MIN_PAIRS pairs and a series with fewer than 4 different values, so past them there is a rho.
   const { rho, n } = found!;
