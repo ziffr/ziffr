@@ -70,7 +70,7 @@ export type LeftReason =
   | "unreadable-chart";
 
 /** What a person should know about a filled place. */
-export type FillWarning = "longer" | "mixed-format" | "label-made-automatic" | "pivot-link-removed" | "chart-cleared";
+export type FillWarning = "longer" | "mixed-format" | "label-made-automatic" | "pivot-link-removed" | "chart-cleared" | "workbook-link-removed" | "outside-axis";
 
 /** What happened to one place. */
 export type Outcome = { filled: true; warnings: FillWarning[] } | { filled: false; reason: LeftReason };

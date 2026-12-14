@@ -3,13 +3,15 @@
 // said to be, whenever both cannot be written: nothing is changed by halves. A pie or stacked chart with a part missing
 // is cleared and says "n/a": the remaining parts would pass for the whole.
 
+import { outsideAxis } from "./chart-axis";
 import { fixLabels } from "./chart-labels";
+import { localise } from "./chart-linked";
 import { writeNotAvailable } from "./chart-title";
 import { left, writeValue, type ChartPlace, type FillWarning, type LeftReason, type Outcome, type PeriodValue } from "./places";
 import { readPart, writePart, type Parts } from "./package";
 import { relations } from "./slides";
 import { fillWorkbook, type RangeWrite } from "./workbook";
-import { child, children, escapeXml, parseXml, path, PptxRefused, remove, splice, type Element, type Splice } from "./xml";
+import { child, children, escapeXml, parseXml, path, PptxRefused, remove, setAttribute, setInner, splice, type Element, type Splice } from "./xml";
 
 /** Column and bar, line, area, pie and doughnut, alone or combined. */
 const CLASSIC = new Set(["bar", "bar3D", "line", "line3D", "area", "area3D", "pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
@@ -18,8 +20,8 @@ const CLASSIC = new Set(["bar", "bar3D", "line", "line3D", "area", "area3D", "pi
 const PIES = new Set(["pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
 const MAX_POINTS = 10000;
 
-/** One cache to rewrite and the cells it mirrors. */
-type Target = { cache: Element; write: RangeWrite };
+/** One cache to rewrite and the cells it mirrors; `level` is the one level of a multi-level cache. */
+type Target = { cache: Element; level?: Element; write: RangeWrite };
 
 /** A reason a chart is left, thrown while it is being read; nothing has been written by then. */
 class Left extends Error {
@@ -33,7 +35,6 @@ class Left extends Error {
 /** The part name of the chart's embedded workbook. */
 function workbookOf(parts: Parts, chart: string): string {
   const all = [...relations(parts, chart).values()].filter((r) => /\/(package|oleObject)$/.test(r.type));
-  if (all.some((r) => r.external)) throw new Left("linked-workbook");
   const own = all.find((r) => r.type.endsWith("/package"));
   if (!own || !parts.has(own.target)) throw new Left("no-workbook");
   if (!/\.xlsx$/i.test(own.target)) throw new Left("unreadable-chart");
@@ -66,14 +67,18 @@ function emptied(series: Element): Target[] {
 }
 
 /** The reference and cache of a series' values or names, with as many points as are to be written. */
-function targetOf(holder: Element, kind: "num" | "str", values: (string | number | null)[]): Target {
+function targetOf(holder: Element, kind: "num" | "str" | "multiLvlStr", values: (string | number | null)[]): Target {
   const reference = child(holder, `c:${kind}Ref`);
   const cache = child(reference, `c:${kind}Cache`);
   const ref = child(reference, "c:f")?.text;
   const count = child(cache, "c:ptCount")?.attrs.val;
   if (!cache || !ref || count === undefined) throw new Left("unreadable-chart");
   if (Number(count) !== values.length) throw new Left("chart-shape");
-  return { cache, write: { ref, values } };
+  if (kind !== "multiLvlStr") return { cache, write: { ref, values } };
+  // Some programs store plain categories as one level; more than one groups them.
+  const levels = children(cache, "c:lvl");
+  if (levels.length !== 1) throw new Left("grouped-categories");
+  return { cache, level: levels[0], write: { ref, values } };
 }
 
 /** A period as the day number a date axis counts in. */
@@ -87,8 +92,9 @@ function dayNumber(period: PeriodValue, since1904: boolean): number {
 function categoryTarget(root: Element, series: Element, categories: NonNullable<ChartPlace["categories"]>): Target {
   const holder = child(series, "c:cat");
   if (!holder) throw new Left("unreadable-chart");
-  if (child(holder, "c:multiLvlStrRef")) throw new Left("grouped-categories");
-  if (child(holder, "c:strRef")) return targetOf(holder, "str", categories.map((c) => (typeof c === "string" ? c : writeValue(c))));
+  const names = () => categories.map((c) => (typeof c === "string" ? c : writeValue(c)));
+  if (child(holder, "c:multiLvlStrRef")) return targetOf(holder, "multiLvlStr", names());
+  if (child(holder, "c:strRef")) return targetOf(holder, "str", names());
   const since1904 = /^(1|true)$/.test(child(root, "c:date1904")?.attrs.val ?? "");
   const days = categories.map((c) => {
     if (typeof c === "string") throw new Left("chart-shape");
@@ -98,7 +104,7 @@ function categoryTarget(root: Element, series: Element, categories: NonNullable<
 }
 
 /** Every cache the place changes, the series it changes them in, and whether the chart is cleared. */
-function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; series: Element[]; cleared: boolean } {
+function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; series: Element[]; names: Target[]; cleared: boolean } {
   const groups = groupsOf(root);
   const every = groups.flatMap((g) => children(g, "c:ser"));
   const all = new Map(every.map((s) => [indexOf(s), s]));
@@ -115,50 +121,71 @@ function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; serie
     if (place.categories) names.push(categoryTarget(root, found, place.categories));
     return found;
   });
-  if (!partMissing(groups, place)) return { targets: [...values, ...names], series, cleared: false };
+  if (!partMissing(groups, place)) return { targets: [...values, ...names], series, names, cleared: false };
   // Every series, also one not asked for: an old figure must not stand beside the cleared ones.
-  return { targets: [...every.flatMap(emptied), ...names], series: every, cleared: true };
+  return { targets: [...every.flatMap(emptied), ...names], series: every, names, cleared: true };
 }
 
 /** The splice that sets the points of a cache; a null has no point, which draws a gap. */
-function points(source: string, { cache, write }: Target): Splice {
+function points(source: string, { cache, level, write }: Target): Splice {
   const prefix = cache.tag.slice(0, cache.tag.indexOf(":") + 1);
-  const old = new Map(children(cache, "c:pt").map((p) => [Number(p.attrs.idx), p.attrs.formatCode]));
+  const old = new Map(children(level ?? cache, "c:pt").map((p) => [Number(p.attrs.idx), p.attrs.formatCode]));
   const xml = write.values.map((value, i) => {
     if (value === null) return "";
     const format = old.get(i) === undefined ? "" : ` formatCode="${escapeXml(old.get(i)!)}"`;
     return `<${prefix}pt idx="${i}"${format}><${prefix}v>${escapeXml(String(value))}</${prefix}v></${prefix}pt>`;
   });
+  if (level) return setInner(source, level, xml.join(""));
   const count = child(cache, "c:ptCount")!;
   return { start: count.end, end: child(cache, "c:extLst")?.start ?? cache.close, with: xml.join("") };
+}
+
+/** A missing value is drawn as a gap, never as zero, whatever the chart was set to. */
+function drawGaps(source: string, root: Element): Splice[] {
+  const chart = child(root, "c:chart")!;
+  const found = child(chart, "c:dispBlanksAs");
+  if (found) return found.attrs.val === "gap" ? [] : [setAttribute(source, found, "val", "gap")];
+  const prefix = chart.tag.slice(0, chart.tag.indexOf(":") + 1);
+  const at = (child(chart, "c:showDLblsOverMax") ?? child(chart, "c:extLst"))?.start ?? chart.close;
+  return [{ start: at, end: at, with: `<${prefix}dispBlanksAs val="gap"/>` }];
 }
 
 /** The workbooks of a file by part name, each opened once by `openPptx`, and the names of those written to. */
 export type Books = { opened: Map<string, Parts>; written: Set<string> };
 
-/** Writes the chart and its workbook, or leaves both and says why. */
+/** Writes the chart and its workbook, or leaves both and says why. A chart linked to an outside workbook gets one of its
+ * own, and the link is taken out. */
 export function fillChart(parts: Parts, books: Books, chart: string, place: ChartPlace): Outcome {
-  const source = readPart(parts, chart);
-  if (!source) return left("no-such-place");
+  const original = readPart(parts, chart);
+  if (!original) return left("no-such-place");
   try {
+    const linked = [...relations(parts, chart).values()].some((r) => r.external && /\/(package|oleObject)$/.test(r.type));
+    const own = linked ? localise(parts, chart, original) : null;
+    if (linked && !own) return left("linked-workbook");
+    const source = own?.source ?? original;
     const root = parseXml(source);
-    const book = workbookOf(parts, chart);
-    const { targets, series, cleared } = targetsOf(root, place);
-    const opened = books.opened.get(book);
+    const book = own ? "" : workbookOf(parts, chart);
+    const { targets, series, names, cleared } = targetsOf(root, place);
+    const opened = own?.book ?? books.opened.get(book);
     if (!opened) return left("unreadable-chart");
     const filled = fillWorkbook(opened, targets.map((t) => t.write));
     if ("reason" in filled) return left(filled.reason);
     const splices = targets.map((t) => points(source, t));
     const labels = series.map((s) => fixLabels(source, s));
     const pivot = child(root, "c:pivotSource");
-    splices.push(...labels.flatMap((l) => l.splices), ...(pivot ? [remove(pivot)] : []), ...(cleared ? writeNotAvailable(source, root) : []));
+    const gap = !cleared && place.series.some((s) => s.values.some((v) => !Number.isFinite(v)));
+    splices.push(...labels.flatMap((l) => l.splices), ...(pivot ? [remove(pivot)] : []), ...(cleared ? writeNotAvailable(source, root) : []), ...(gap ? drawGaps(source, root) : []));
     const warnings: FillWarning[] = [];
-    if (labels.some((l) => l.replaced)) warnings.push("label-made-automatic");
+    if (own?.replacedLabels || labels.some((l) => l.replaced)) warnings.push("label-made-automatic");
     if (pivot) warnings.push("pivot-link-removed");
+    if (own) warnings.push("workbook-link-removed");
     if (cleared) warnings.push("chart-cleared");
+    else if (outsideAxis(root, place, names.map((n) => n.write.values))) warnings.push("outside-axis");
     const written = splice(source, splices);
     filled.commit();
-    books.written.add(book);
+    const name = own?.commit() ?? book;
+    if (own) books.opened.set(name, opened);
+    books.written.add(name);
     writePart(parts, chart, written);
     return { filled: true, warnings };
   } catch (error) {
