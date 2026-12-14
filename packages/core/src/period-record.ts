@@ -4,7 +4,7 @@
 // where they may read the Thread (GLOSSARY: Thread). Words are opened (sealed columns); nothing else is sent.
 import { db } from "./db";
 import type { Actor } from "./actor";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds, withoutHeldFigures } from "./access";
 import { allRows, getMetrics, getSeriesOf, heldPeriods } from "./workspace-data";
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
@@ -132,7 +132,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // Threads this person may read, and no others: what is not theirs to read is left out whole, with its Corrections.
   const can = threadReader(actor.personId, groups, (id) => metrics.find((x) => x.id === id)?.owner_id, ws, visible);
   const opened = (await openRows("actions", ws, (actionRows ?? []) as Record<string, unknown>[])) as unknown as Action[];
-  const readable = opened.filter((a) => can(a as Action & { workspace_id: string }));
+  const readable = await withoutHeldFigures(ws, actor.personId, actor.role, opened.filter((a) => can(a as Action & { workspace_id: string })));
   const ids = readable.map((a) => a.id);
   const messages = (ids.length ? await openRows("thread_messages", ws, (await db().from("thread_messages").select("id, action_id, author_id, body, correction_value, correction_value_sealed, correction_status, created_at").eq("workspace_id", ws).in("action_id", ids).order("created_at").order("id")).data) : []) as unknown as Message[];
   const events = ((await openRows("audit_events", ws, (auditRows ?? []) as Record<string, unknown>[])) as unknown as Event[]).filter((e) => e.details?.period === period).reverse();

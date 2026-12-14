@@ -2,4 +2,4 @@
 "@ziffr/web": patch
 ---
 
-The period page shows each person what they may see.
+A period's page, its Threads and its timeline show each person what they may see.

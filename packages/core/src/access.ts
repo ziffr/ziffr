@@ -9,7 +9,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
 import { withCurrentFonts } from "./themes";
-import { allRows, mustRead, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
+import { allRows, heldPeriods, mustRead, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
 import { nameHider } from "./hide-names";
@@ -80,12 +80,22 @@ export function threadReader(viewer: string, groups: (Group & { workspace_id: st
       : canReadThread(ws, viewer, a, metricOwner(a.metric_id), groups, visible.has(a.metric_id));
 }
 
+/** A Guest is shown no figure of a period waiting for approval or rejected (spec 0107). Ziffr's own question of an
+ * Approval or Self-check states one, so it is said without it; a Guest's own Self-check keeps it, since they are asked to
+ * confirm that value. Anyone else gets the list unchanged. */
+export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "period_start" | "purpose" | "question" | "assignee_id">>(ws: string, viewer: string, role: string | undefined, actions: T[]): Promise<T[]> {
+  if (role !== "guest") return actions;
+  const stated = (a: T) => a.metric_id !== null && (a.purpose === "approval" || (a.purpose === "self_check" && a.assignee_id !== viewer));
+  const held = new Map(await Promise.all([...new Set(actions.filter(stated).map((a) => a.metric_id!))].map(async (id) => [id, await heldPeriods(ws, id)] as const)));
+  return actions.map((a) => (stated(a) && held.get(a.metric_id!)!.has(a.period_start) ? { ...a, question: a.purpose === "approval" ? "A value to approve." : "A value to check." } : a));
+}
+
 /** The Actions this viewer may read. */
 export async function readableActions(ws: string, viewer: string, filter?: { metricId?: number }) {
   const [actions, groups, metrics, { data: member }] = await Promise.all([getActions(ws, filter), getGroups(ws), getMetrics(ws), db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle()]);
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
   const can = threadReader(viewer, groups, (id) => owners.get(id), ws, await visibleMetricIds(ws, viewer, metrics), member?.role as Actor["role"] | undefined);
-  return actions.filter((a) => can(a as Action & { workspace_id: string }));
+  return withoutHeldFigures(ws, viewer, member?.role as string | undefined, actions.filter((a) => can(a as Action & { workspace_id: string })));
 }
 
 /** A dashboard with the viewer's role on it. */

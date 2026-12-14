@@ -6,6 +6,9 @@ import { db } from "./db";
 import { recordAudit } from "./audit-log";
 import { insertSealed } from "./sealed-columns";
 import { periodRecord } from "./period-record";
+import { readableActions } from "./access";
+import { getThreads } from "./api";
+import { actionThread } from "./page-data";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -144,6 +147,21 @@ describe("what a viewer may see", () => {
     const guest = await periodRecord(w.actor(gus, "guest"), m.slug, P);
     expect(guest).toMatchObject({ value: null, originalValue: null, note: null });
     expect(guest!.steps.map((s) => [s.kind, s.value])).toEqual([["correction_proposed", null]]);
+
+    // The same on the Thread page, the API's Threads and the lists of Actions.
+    const approval = await w.action({ metric_id: m.id, period_start: P, asker_id: ann, assignee_id: sara, kind: "task", purpose: "approval", question: "Approve it: 83.25" });
+    await say(w.id, approval, ann, "Please check.", daysAgo(5));
+    const seen = [
+      await periodRecord(w.actor(gus, "guest"), m.slug, P),
+      await getThreads(w.actor(gus, "guest"), m.slug, P),
+      await actionThread(w.actor(gus, "guest"), action),
+      await actionThread(w.actor(gus, "guest"), approval),
+      await readableActions(w.id, gus),
+    ];
+    expect(JSON.stringify(seen)).not.toMatch(/64\.75|83\.25|71\.5/);
+    const open = [await getThreads(w.actor(sara), m.slug, P), await actionThread(w.actor(sara), action), await actionThread(w.actor(sara), approval)];
+    expect(JSON.stringify(open)).toMatch(/64\.75/);
+    expect(JSON.stringify(open)).toMatch(/83\.25/);
   });
 
   it("is nothing for a member who does not see the Metric, and the whole page for a Guest it is shared with", async () => {
