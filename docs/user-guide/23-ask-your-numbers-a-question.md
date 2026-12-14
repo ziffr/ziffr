@@ -78,7 +78,7 @@ _In everyday words: at this pace, what are the odds that we get there, or stay w
 - A volunteer team wants complaints to stay at 10 or fewer until December.
 - A shop wants to know whether it will reach 2,500 € a month by March.
 
-**What it needs.** One Metric with a [Target Range](10-metrics.md) and at least 4 periods of values. You may say how many periods ahead to look, from 1 to 60. Gaps count as for the forecast.
+**What it needs.** One Metric with a [Target Range](10-metrics.md) and at least 4 periods of values. You may say how many periods ahead to look, from 1 to 60. Ziffr looks no further than 14 days, 52 weeks, 12 months, 4 quarters, 2 half-years or 1 year, and cuts a larger number to that without saying so. Gaps count as for the forecast.
 
 **What Ziffr answers**
 
@@ -90,7 +90,7 @@ _In everyday words: at this pace, what are the odds that we get there, or stay w
 
 A target far away gets "under 1 in 20". "About 5 in 10" means Ziffr cannot say either way.
 
-**The chart.** The same as for the forecast, with your Target Range drawn in. The range written beside the answer is the one for the next value.
+**The chart.** The same as for the forecast, with your Target Range drawn in. The range written beside the answer is the one for the period the answer names.
 
 **When not to trust it.** The odds are "if things go on as they have". They say nothing about what you will do about it. Far ahead, or from a few months, treat them as very rough. If Ziffr warns that the level changed some months ago, older values may mislead. The range of a count can even dip below 0, and Ziffr says when the number has never been there.
 
@@ -106,7 +106,7 @@ _In everyday words: when one goes up, does the other tend to go up (or down) too
 - An ice cream stand wonders about temperature and sales.
 - A sports club wonders about training sessions and injuries.
 
-**What it needs.** Two Metrics with at least 6 periods in common. Far more helps: with few periods only a very close link shows. Where both follow the season or grow steadily, Ziffr takes that out first and compares what is left, and says so.
+**What it needs.** Two Metrics with at least 6 periods in common. Far more helps: with few periods only a very close link shows. Where both grow or fall steadily, Ziffr compares how much each changed from one period to the next, not the figures themselves. For monthly or quarterly numbers with two years in common, where both clearly have a yearly pattern, it also sets that pattern aside. It says what it compared.
 
 **What Ziffr answers**
 
@@ -118,11 +118,11 @@ And often:
 
 > Over 24 months, Average temperature and Soup sold do not clearly move together: can't tell from these numbers.
 
-That last pair may surprise you: surely soup sells when it is cold. But both simply follow the time of year, and Ziffr sets the season aside. Two numbers that only share the season come out as "can't tell".
+That last pair may surprise you: surely soup sells when it is cold. But both simply follow the time of year. With two years of months and a clear yearly pattern in each, Ziffr sets the season aside, and two numbers that only share the season come out as "can't tell".
 
 **The chart.** Two lines over time, each with its own scale, and a second picture with one dot for each period. Dots that climb from left to right mean the two rose together; dots that fall mean one rose as the other sank; a shapeless cloud means neither. Where Ziffr compared changes, the pictures show changes too.
 
-**When not to trust it.** Going together is not one causing the other. A single odd month can carry the whole result; Ziffr then says the result is pulled by 1 month. A number that rises by exactly the same amount every period cannot be compared, and Ziffr says it has hardly changed. If you suspect a third thing behind both, ask [the question that holds it the same](#do-a-and-b-still-move-together-when-c-is-held-the-same).
+**When not to trust it.** Going together is not one causing the other. A single odd month can carry the whole result; Ziffr then says the result is pulled by 1 month. Where both numbers grow or fall steadily, one that changes by exactly the same amount every period cannot be compared, and Ziffr says it has hardly changed. If you suspect a third thing behind both, ask [the question that holds it the same](#do-a-and-b-still-move-together-when-c-is-held-the-same).
 
 ### How do these Metrics move together?
 
@@ -139,7 +139,7 @@ _In everyday words: of all these numbers, which go together?_
 
 **The chart.** A grid with a square for every pair, holding a number from -1 to 1 and a word. Near 1: they rose and fell together. Near -1: one rose as the other fell. Near 0: no sign either way.
 
-**When not to trust it.** The more pairs you look at, the more likely one looks linked by luck. In our own trial with four made-up Metrics that had nothing to do with each other, 24 months each, about one try in five still named a pair. Treat the named pair as something to look at, then watch whether it holds in the months to come.
+**When not to trust it.** The more pairs you look at, the more likely one looks linked by luck. Treat the named pair as something to look at, then watch whether it holds in the months to come.
 
 ### Do A and B rise and fall in step, whatever their size?
 
@@ -160,7 +160,7 @@ Where nothing shows, it says they "do not clearly move together: can't tell from
 
 **The chart.** As for [Does A move with B?](#does-a-move-with-b): two lines and a dot for each period.
 
-**When not to trust it.** It ignores size, so it cannot tell you how much one rises with the other. It is no help with a number that rises by the same step every time, or hardly moves at all.
+**When not to trust it.** It ignores size, so it cannot tell you how much one rises with the other. It is no help with a number that hardly moves at all, or, where both numbers grow or fall steadily, with one that changes by the same step every time.
 
 ### Do A and B still move together when C is held the same?
 
@@ -171,7 +171,7 @@ _In everyday words: is there still a link once we allow for this other thing?_
 - Ice cream and cold drinks: is there more to it than the weather? Hold temperature the same.
 - Visitors and sales: still linked when you allow for something else you record, such as napkins ordered?
 
-**What it needs.** Two Metrics and 1 to 4 to hold the same, all with values in the same periods: at least 16 with one held, 4 more for each further one.
+**What it needs.** Two Metrics and 1 to 4 to hold the same, all with values in the same periods: at least 16 with one held, 20 with two, 24 with three and 30 with four.
 
 **What Ziffr answers**
 
@@ -223,7 +223,7 @@ _In everyday words: of the other numbers I have, which go along with this one?_
 
 > Over 24 months, none of the other Metrics clearly moved with Napkins: can't tell from these numbers.
 
-**The chart.** Your number as it was, with a dashed line showing what the other numbers together would lead you to expect. The closer the two lines, the more of the ups and downs they account for. Bars show each one's share.
+**The chart.** Your number as it was, with a dashed line showing what the other numbers together would lead you to expect. The closer the two lines, the more of the ups and downs they account for. Bars show each one's share. Where the numbers grow or fall steadily, Ziffr compares their changes, and the lines show the change in each period, not the figures.
 
 **When not to trust it.** Despite its name, "moves" means "goes along with". It does not show that changing one would change yours. Only what you chose is looked at. Two things that always rise together cannot be told apart.
 
@@ -250,7 +250,7 @@ Ask for something far beyond what you have seen and it warns you:
 
 And where nothing goes along with your number: "Over 24 months, none of the other Metrics clearly moved with Napkins, so no value of them can be read as reaching 130."
 
-**The chart.** Your number as it was and as expected from the others, with your goal drawn as a level line. Look how far the goal is from anything you have reached before.
+**The chart.** Your number as it was and as expected from the others, with your goal drawn as a level line. Look how far the goal is from anything you have reached before. Where the numbers grow or fall steadily, the chart shows the change in each period and has no goal line.
 
 **When not to trust it.** It reads a past link backwards. It does not promise that handing out 831 flyers brings 550 cakes. Figures outside your own experience are guesses.
 
@@ -298,7 +298,7 @@ _In everyday words: since that day, has the number gone differently from the way
 
 > After 1 Jul 2025, Food waste ran about 31.6 % below where its trend pointed (likely between −34.1 % and −28.9 %). That is further from the trend than its earlier ups and downs account for: a Metric with no change, whose ups and downs do not carry over from one period to the next, would be told this in about 1 case in 20.
 
-With one month after:
+With one month after, Ziffr still says how far the number ran from where its trend pointed, and then adds:
 
 > These numbers can't tell a change from its usual ups and downs, so no change is claimed.
 
@@ -331,7 +331,7 @@ Under the second sentence Ziffr says how big a step it could have seen with your
 
 **The chart.** Your values with the date marked and two straight lines, one before and one after. Where nothing stands out, only your values.
 
-**When not to trust it.** A small or recent change can easily be missed. A number that drifts in long slow swings can look changed when it is not, and Ziffr adds a warning then. The date is the best fit; months beside it may fit almost as well.
+**When not to trust it.** A small or recent change can easily be missed. A number that drifts in long slow swings can look changed when it is not. Ziffr often warns of this, but not always. The date is the best fit; months beside it may fit almost as well.
 
 ### Why did it change from last period?
 
@@ -377,7 +377,7 @@ With too little: "Not enough months yet: 7 of 8 needed."
 
 **The chart.** Your values with the usual range as a band behind them, the middle value and, if you gave one, your value.
 
-**When not to trust it.** "Usual" means where most past values fell, about 8 in 10, so some perfectly ordinary months lie outside it. From a few months the range is rough ([how rough](../guides/reading-a-takeaway.md)). If the number has grown or dropped to a new level, the range mixes old and new: look at the chart, or ask [Did something change, and when?](#did-something-change-and-when)
+**When not to trust it.** "Usual" means where most past values fell, about 8 in 10, so some perfectly ordinary months lie outside it. From a few months the range is rough ([how rough](../guides/reading-a-takeaway.md)). If the level jumped clearly and there are at least 8 values since, Ziffr uses only those and says so. Otherwise a number that has grown or dropped mixes old and new in the range: look at the chart, or ask [Did something change, and when?](#did-something-change-and-when)
 
 ## Where is it concentrated?
 
@@ -390,7 +390,7 @@ _In everyday words: how much of the total comes from our biggest few?_
 - How much of the takings comes from the three best products?
 - How much of the donations comes from the ten largest givers, if each is a row?
 
-**What it needs.** A Metric with a Breakdown for its latest period, with no row below zero. You choose how many rows, from 1 to 10; it starts at 3.
+**What it needs.** A Metric with a Breakdown for its latest period, with no row below zero. You choose how many rows, from 1 to 10, but fewer than the Breakdown has; it starts at 3.
 
 **What Ziffr answers**
 
