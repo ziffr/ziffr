@@ -56,6 +56,7 @@ export type Part =
   | { mark: "radar"; show: "latest"; against?: "previous"; when?: Flag[] }
   | { mark: "tree"; show: "formula" | "breakdown"; when?: Flag[] }
   | { mark: "progress"; show: "latest"; when?: Flag[] }
+  | { mark: "bullet"; show: "latest"; when?: Flag[] }
   | { mark: "scoreboard"; show: "latest"; when?: Flag[] }
   | { mark: "stacked"; show: "breakdown"; when?: Flag[] }
   | { mark: "pareto"; show: "latest"; when?: Flag[] }
@@ -72,6 +73,8 @@ export const SPOKES = { min: 3, max: 12 } as const;
 
 /** How many Metrics a progress mark draws bars for: one bar each, so more than this would not fit where one gauge does. */
 export const PROGRESS_BARS = { max: 12 } as const;
+/** How many Metrics a bullet mark draws rows for: a row each, label above and bar full width, so more than this would not fit a card on a phone. */
+export const BULLET_ROWS = { max: 12 } as const;
 /** How many rows (or Metrics) a slope mark draws: two points and a line each, so more could not be told apart. */
 export const SLOPE_ROWS = 12;
 
@@ -257,6 +260,7 @@ export const VIEW_DESIGN_SCHEMA: Schema = {
         mark("polar", `Values around a circle: the periods of a series as angles in the order given, the values as the distance from the centre, which is 0; ${SPOKES.min} to ${SPOKES.max} periods, none below 0.`, { show: shows(["values"], true, "a series") }, ["show"]),
         mark("radar", `Several Metrics as spokes on one shape, in the order of the Slots, ${SPOKES.min} to ${SPOKES.max} of them: each spoke has its own scale, from the Metric's lowest value of the periods shown at the centre to its highest at the rim. With against, the period before is drawn as a second, dashed shape.`, { show: { const: "latest" }, against: { const: "previous" } }, ["show"]),
         mark("progress", `One compact bar per Metric of the Slots, in order, ${PROGRESS_BARS.max} at most: the latest value against the Metric's Target Range, with its name, its value and, in words, how far along it is. The bar is filled to the latest value on a scale that includes the target (a lighter band for a range, a tick for one bound); its colour says only whether the value is on target.`, { show: { const: "latest" } }, ["show"]),
+        mark("bullet", `One row per Metric of the Slots, in order, ${BULLET_ROWS.max} at most, with the name above and the bar the full width: the latest value as a bar from 0, the Metric's Target Range as a lighter band behind it (a short line for a one-sided target), and the end of the Metric's forecast, when it has one, as a diamond with its period and value written. Colour says only whether the value is on target; the words say it too. A Metric without a Target Range is drawn as the bar alone and says "No Target Range".`, { show: { const: "latest" } }, ["show"]),
         mark("scoreboard", `One row for each of ${SCOREBOARD.min} to ${SCOREBOARD.max} Metrics, in the order of the Slots: its name, latest value, change against the previous period, whether it is on target, and a small trend.`, { show: { const: "latest" } }, ["show"]),
         mark("range", "One bar per row, from its low to its high end, with its middle value: a driver's effect with its range (the table of the `effects` step of the design's analysis).", { show: recipeTable("a table with a low and a high end for each row, from the `effects` step"), tone }, ["show"]),
         mark("bridge", "Steps from a start, each part going up or down, and an end (the table of the `bridge` step of the design's analysis).", { show: recipeTable("the table of the `bridge` step") }, ["show"]),
@@ -346,6 +350,7 @@ function meaning(d: ViewDesign, lines: Map<string, number>): Problem[] {
       if (p.mark === "rows" && p.show !== "values") needsTwo(here, `Rows of ${p.show}`);
       if (p.mark === "radar" && (fewest < SPOKES.min || fewest > SPOKES.max)) at(here, `A radar needs ${SPOKES.min} to ${SPOKES.max} spokes: give the design ${SPOKES.min} Slots, or a Slot of several with “min”: ${SPOKES.min}, and no more than ${SPOKES.max} in all.`);
       if (p.mark === "progress" && fewest > PROGRESS_BARS.max) at(here, `A progress mark draws ${PROGRESS_BARS.max} bars at most: give the design no more than ${PROGRESS_BARS.max} Metrics.`);
+      if (p.mark === "bullet" && fewest > BULLET_ROWS.max) at(here, `A bullet mark draws ${BULLET_ROWS.max} rows at most: give the design no more than ${BULLET_ROWS.max} Metrics.`);
       if (p.mark === "scoreboard" && (fewest < SCOREBOARD.min || fewest > SCOREBOARD.max)) at(here, `A scoreboard needs ${SCOREBOARD.min} to ${SCOREBOARD.max} Metrics: give the design a Slot of several with “min”: ${SCOREBOARD.min}, and no more than ${SCOREBOARD.max} in all.`);
       if (p.mark === "slope" && fewest > SLOPE_ROWS) at(here, `A slope mark draws ${SLOPE_ROWS} rows at most: give the design no more than ${SLOPE_ROWS} Metrics.`);
     });

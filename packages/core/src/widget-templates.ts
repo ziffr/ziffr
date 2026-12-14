@@ -41,6 +41,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   drivers: designed("drivers"),
   scoreboard: designed("scoreboard"),
   progress: designed("progress"),
+  bullet: designed("bullet"),
   stacked: designed("stacked", true),
   pareto: { ...designed("pareto"), needsBreakdown: true },
   slope: designed("slope"),

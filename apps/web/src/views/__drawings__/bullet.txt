@@ -1,0 +1,18 @@
+<div data-bullet-row=true>
+"Revenue141,728 €"
+<span data-part=bar style=width: 74.87905221953773%; background: var(--bad);>
+<span data-part=target>
+<span data-part=forecast>
+"82 % of target, too low (target ≥ 172,069 €)Forecast Sep 26: 150,461 €"
+<div data-bullet-row=true>
+"Churn rate2.4 %"
+<span data-part=bar style=width: 87.27272727272727%; background: var(--good);>
+<span data-part=target>
+<span data-part=forecast>
+"4 % below target (target ≤ 2.5 %)Forecast Sep 26: 2.3 %"
+<div data-bullet-row=true>
+"Active customers894"
+<span data-part=bar style=width: 85.10233222275107%; background: var(--bad);>
+<span data-part=target>
+<span data-part=forecast>
+"94 % of target, too low (target ≥ 955)Forecast Sep 26: 931"

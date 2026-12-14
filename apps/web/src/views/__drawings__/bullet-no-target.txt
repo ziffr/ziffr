@@ -1,0 +1,5 @@
+<div data-bullet-row=true>
+"Orders1,868"
+<span data-part=bar style=width: 85.81683547740869%; background: var(--chart-1);>
+<span data-part=forecast>
+"No Target RangeForecast Sep 26: 1,979"

@@ -1,0 +1,10 @@
+{
+  "format": "ziffr.view/1",
+  "name": "Against the Target",
+  "description": "Each Metric's latest value as a bar against its Target Range, with the end of its forecast.",
+  "kind": "analysis",
+  "slots": [{ "label": "Metrics", "metrics": "several" }],
+  "size": { "w": 6, "h": 8 },
+  "empty": "Drop at least one metric.",
+  "parts": [{ "mark": "bullet", "show": "latest" }]
+}
