@@ -5,7 +5,7 @@ import { Worker } from "node:worker_threads";
 import type { Filled } from "./fill";
 import type { ListedSlide } from "./list";
 import { OPEN_WORKER } from "./open-worker.generated";
-import type { Outcome, Place } from "./places";
+import type { Place } from "./places";
 import { PptxRefused } from "./xml";
 
 /** How long opening may take, how much memory the worker's objects may hold, and how many bytes it may unpack. Unpacked
