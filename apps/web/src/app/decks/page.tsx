@@ -20,6 +20,8 @@ import { FromAPack } from "@/components/from-a-pack";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { isDemo } from "@/lib/auth";
+import { mayHaveOwnPowerpoints } from "@ziffr/ee-own-powerpoint";
+import { ownPowerpointOn } from "@/lib/own-powerpoint-switch";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field, FieldLabel } from "@/components/ui/field";
 export default async function DecksPage() {
@@ -36,11 +38,13 @@ export default async function DecksPage() {
   // Spec 0069: a deck made from a dashboard; only the dashboards this person opens are offered.
   // Not in the demo, whose visits make no such deck yet.
   const dashboards = MADE_DECKS_ON && can(actor, "create") && !(await isDemo()) ? await visibleDashboards(viewer) : [];
+  const own = ownPowerpointOn() && mayHaveOwnPowerpoints(actor) && !(await isDemo());
   const [people, decks] = [await getProfileMap(), access.map((d) => ({ ...d, ...rows.find((r) => r.id === d.id) }))];
   return (
     <>
       <PageHeader title="Decks" sub="16:9 slides with your numbers: present them, share them and download a PowerPoint.">
         {can(actor, "create") && <Link href="/themes" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Themes</Link>}
+        {own && <Link href="/decks/own-powerpoint" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Fill your own PowerPoint</Link>}
         {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
         {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
       </PageHeader>

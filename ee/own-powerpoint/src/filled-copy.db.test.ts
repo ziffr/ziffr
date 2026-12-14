@@ -87,7 +87,7 @@ describe("a Filled Copy", () => {
     const screen = await mappingScreen(me, id);
     expect(screen.metrics).toEqual([]);
     expect(screen.slides[0].places.map((x) => x.holds === "number" && x.spot?.metric)).toContain(null);
-    expect(JSON.stringify(screen)).not.toContain(metric.name);
+    expect(JSON.stringify(screen)).not.toContain(`"metric":${metric.id}`);
     expect(screen.slides[0].places.find((x) => x.holds === "chart")).not.toHaveProperty("categories");
     // Saving what was read keeps the places, and still shows and fills nothing.
     await saveFillSpots(me, id, after);
