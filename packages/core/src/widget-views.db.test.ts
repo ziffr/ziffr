@@ -18,7 +18,7 @@ async function ws() { const w = await workspace(); cleanups.push(w.cleanup); ret
 
 describe("every built-in View", () => {
   it("can be placed on a dashboard", async () => {
-    const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
+    const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara); const m2 = await w.metric(sara);
     // The stand-in for a Workspace's View Design needs one to draw.
     const added = await addViewDesign(w.actor(sara), writeViewDesign(BUILT_IN_DESIGNS.line));
     if (!added.ok) throw new Error("The View Design was not added.");
@@ -31,7 +31,8 @@ describe("every built-in View", () => {
       // A pinned analysis keeps a recipe, so it is placed with one (the pinned-analysis test covers it in depth).
       const settings = template === "design" ? { design: { id: added.id, body: BUILT_IN_DESIGNS.line } }
         : template === "analysis" ? { analysis: { entry: "usual" as const, slots: { metric: [m.id] }, settings: {} } } : undefined;
-      const metricIds = TEMPLATES[template].slots.length ? [m.id] : [];
+      // A Funnel is a list of 2 to 8 different Metrics (spec 0117).
+      const metricIds = template === "funnel" ? [m.id, m2.id] : TEMPLATES[template].slots.length ? [m.id] : [];
       // The template's name in the message says which View the database refused.
       await expect(placeWidget(w.actor(sara), dash, { type: "spec", template, metricIds, settings }), template).resolves.toEqual(expect.any(Number));
     }

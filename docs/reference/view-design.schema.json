@@ -1913,6 +1913,26 @@
         },
         {
           "type": "object",
+          "description": "A funnel: the Metrics of the Slots, in the order the person picked them, as one bar under the other, each from 0 on a scale that ends at the largest step, with its value written, its share of the first step and the drop from the step before (\"-35 %, 120 lost\"). Every step is read for the latest period all steps have. The Metrics must share one unit and one period, each be used once, and be 2 to 8 in all; otherwise the chart says why and draws nothing. A step larger than the one before is not a funnel: the chart says so and draws no drop. A step the viewer may not see is left out and said to be not available, without its name or value.",
+          "properties": {
+            "mark": {
+              "const": "funnel"
+            },
+            "show": {
+              "const": "steps"
+            },
+            "when": {
+              "$ref": "#/$defs/when"
+            }
+          },
+          "required": [
+            "mark",
+            "show"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "Boxes inside boxes, every box an exact number. `show` is `formula`: the parts of a Derived Metric's formula, from the Metric's own value in its latest period down through each part; the parts of a sum share the width of the box above them by their size, the factors of a product or a ratio are laid side by side equally and are not to scale; the first Slot must be a Derived Metric whose inputs are all shared with the viewer; at most 4 levels and 24 boxes. `show` is `breakdown`: the rows of the Metric's newest Breakdown, a row under the row it is a part of (a Breakdown row may name a parent row, at most 4 levels down and 200 rows), under the Metric's own value for that period; a row's number is its own as it was given and where its parts add up to another number both are said, a negative row is hatched, at most 24 boxes with the smallest rows grouped as Other rows.",
           "properties": {
             "mark": {

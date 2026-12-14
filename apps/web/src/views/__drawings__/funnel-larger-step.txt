@@ -1,0 +1,18 @@
+<div data-funnel-step=value>
+"Visits1,000 people"
+<span data-part=bar style=width: 100%; background: var(--chart-1);>
+"100 % of Visits"
+<div data-funnel-step=value>
+"Signups640 people"
+<span data-part=bar style=width: 64%; background: var(--chart-1);>
+"64 % of Visits▼ -36 %, 360 people lost"
+<div data-funnel-step=value>
+"Trials700 people"
+<span data-part=bar style=width: 70%; background: transparent;>
+"70 % of VisitsTrials is larger than Signups: not a funnel here, so no drop is drawn."
+<div data-funnel-step=value>
+"Paid120 people"
+<span data-part=bar style=width: 12%; background: var(--chart-1);>
+"12 % of Visits▼ -83 %, 580 people lost"
+"Values for Jun 26, the latest period every step has."
+"Needs: steps must use the same unit and period; from 2 to 8 Metrics, each one once, in the order of the funnel; each step needs a value for a period all the steps share."

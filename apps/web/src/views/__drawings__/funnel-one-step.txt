@@ -1,0 +1,2 @@
+"A funnel has 2 to 8 steps."
+"Needs: steps must use the same unit and period; from 2 to 8 Metrics, each one once, in the order of the funnel; each step needs a value for a period all the steps share."

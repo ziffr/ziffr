@@ -79,6 +79,7 @@
             "heatmap",
             "histogram",
             "control",
+            "funnel",
             "ranked",
             "share",
             "pictogram",

@@ -1,0 +1,10 @@
+{
+  "format": "ziffr.view/1",
+  "name": "Step by step",
+  "description": "Metrics in the order of a funnel, one bar under the other: each step's value for the latest period all of them have, its share of the first step and the drop to the next. Steps must use the same unit and period.",
+  "kind": "analysis",
+  "slots": [{ "label": "Steps, in order (same unit and period)", "metrics": "several", "min": 2 }],
+  "size": { "w": 6, "h": 9 },
+  "empty": "Pick 2 to 8 Metrics in the order of the funnel. Steps must use the same unit and period.",
+  "parts": [{ "mark": "funnel", "show": "steps" }]
+}

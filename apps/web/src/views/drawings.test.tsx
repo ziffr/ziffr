@@ -94,6 +94,17 @@ const tenRows = (d: CanvasData) => {
 const band = (d: CanvasData) => withMetric(d, REVENUE, { target_min: 100000, target_max: 130000 });
 const pending = (d: CanvasData): CanvasData => ({ ...d, pending: { [REVENUE]: ["2026-06-01"] }, locked: { [REVENUE]: ["2026-04-01", "2026-03-01"] } });
 
+// A Funnel (spec 0117): four steps of one unit and period, each its own Metric; `without` takes a step's Metric away from the data, as for a viewer who may not see it.
+const STEP_NAMES = ["Visits", "Signups", "Trials", "Paid"];
+const funnelData = (values: (number[] | number | null)[], opts: { unit?: (i: number) => string; without?: number[] } = {}): CanvasData => {
+  const d = base();
+  const metrics = values.map((_, i): Metric => ({ ...d.metrics[0], id: -10 - i, slug: `step-${i}`, name: STEP_NAMES[i], unit: opts.unit ? opts.unit(i) : "people", unit_position: "after", decimals: 0, period: "month", formula: null }));
+  const series = Object.fromEntries(values.map((v, i) => [`step-${i}`, v === null ? [] : [{ period: "2026-05-01", value: 999 }, { period: "2026-06-01", value: Array.isArray(v) ? v[0] : v }]]));
+  const gone = new Set((opts.without ?? []).map((i) => `step-${i}`));
+  return { ...d, metrics: metrics.filter((m) => !gone.has(m.slug)), series: Object.fromEntries(Object.entries(series).filter(([k]) => !gone.has(k))) };
+};
+const STEPS = [-10, -11, -12, -13];
+
 const CASES: [string, TemplateId, number[], WidgetSettings, CanvasData][] = [
   ["number", "number", [REVENUE], { window: 12 }, base()],
   ["number-churn", "number", [CHURN], { window: 12 }, base()],
@@ -167,6 +178,13 @@ const CASES: [string, TemplateId, number[], WidgetSettings, CanvasData][] = [
   ["control", "control", [REVENUE], {}, withSeries(base(), REVENUE, base().series["sample-revenue"].map((p, i) => (i === 20 ? { ...p, value: p.value * 2 } : i === 9 ? { ...p, value: p.value / 3 } : p)))],
   ["control-none-outside", "control", [ORDERS], {}, withSeries(base(), ORDERS, [5, 7, 6, 8, 5, 7, 6, 8, 5, 7, 6, 8].map((value, i) => ({ period: shiftPeriod("2025-11-01", "month", i), value })))],
   ["control-short", "control", [REVENUE], {}, withSeries(base(), REVENUE, base().series["sample-revenue"].slice(-5))],
+  // Funnel (spec 0117): four steps, a step larger than the one before, one step only, a step the viewer may not see, a step with another unit, and steps at 0 or without a value.
+  ["funnel", "funnel", STEPS, {}, funnelData([1000, 640, 410, 120])],
+  ["funnel-larger-step", "funnel", STEPS, {}, funnelData([1000, 640, 700, 120])],
+  ["funnel-one-step", "funnel", [-10], {}, funnelData([1000])],
+  ["funnel-hidden-step", "funnel", STEPS, {}, funnelData([1000, 640, 410, 120], { without: [1] })],
+  ["funnel-unit-mismatch", "funnel", STEPS, {}, funnelData([1000, 640, 410, 120], { unit: (i) => (i === 2 ? "€" : "people") })],
+  ["funnel-zero-and-missing", "funnel", STEPS, {}, funnelData([1000, 0, null, 0])],
 ];
 
 describe("the built-in Views draw as before", () => {

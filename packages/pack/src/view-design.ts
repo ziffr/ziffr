@@ -65,7 +65,8 @@ export type Part =
   | { mark: "bump"; show: "breakdown"; when?: Flag[] }
   | { mark: "heatmap"; show: "values"; when?: Flag[] }
   | { mark: "histogram"; show: "values"; when?: Flag[] }
-  | { mark: "control"; show: "values"; when?: Flag[] };
+  | { mark: "control"; show: "values"; when?: Flag[] }
+  | { mark: "funnel"; show: "steps"; when?: Flag[] };
 
 /** How many Metrics a scoreboard has rows for, at least and at most: fewer than 3 read better as number Widgets, more than 12 cannot be taken in at a glance. */
 export const SCOREBOARD = { min: 3, max: 12 } as const;
@@ -77,6 +78,8 @@ export const SPOKES = { min: 3, max: 12 } as const;
 export const PROGRESS_BARS = { max: 12 } as const;
 /** How many Metrics a bullet mark draws rows for: a row each, label above and bar full width, so more than this would not fit a card on a phone. */
 export const BULLET_ROWS = { max: 12 } as const;
+/** How many steps a funnel mark draws, at least and at most: one bar each under the other, so more than this could not be told apart on a phone. */
+export const FUNNEL_STEPS = { min: 2, max: 8 } as const;
 /** How many rows (or Metrics) a slope mark draws: two points and a line each, so more could not be told apart. */
 export const SLOPE_ROWS = 12;
 
@@ -274,6 +277,7 @@ export const VIEW_DESIGN_SCHEMA: Schema = {
         mark("heatmap", "The periods of one Metric as a grid of squares shaded by value: a daily Metric as weeks in columns and weekdays in rows, a weekly one as ISO years by week 1 to 53, a monthly one as years by the months of the Workspace's year. Five steps of the data tone by each value's rank among the squares drawn; darker is a higher value, never a better one. A period without a value is an empty outline, never a 0. A Metric by quarter or year is refused in words. The option “window” counts weeks (daily) or years (weekly, monthly).", { show: { const: "values" } }, ["show"]),
         mark("histogram", "How the values of one Metric spread: its periods sorted into equal bins from the lowest to the highest value, one bar per bin with its count written above it (an empty bin is an empty slot, bars start at 0). The bin of the latest value has a marker and the words \"latest: 412\"; a bracket under the bars shows the usual range (10th to 90th percentile). Needs at least 8 periods of values and says so in words otherwise; a value that is not a number is refused, never counted as 0. At most 12 bins, 8 on a narrow phone.", { show: { const: "values" } }, ["show"]),
         mark("control", "A control chart: one Metric's values as a line, its usual range (the Method \"usual range\": the 10th to the 90th percentile of its own history, from the values since a level shift where there is one) as a band, each value outside the band as a larger ring with a triangle (up above, down below) and its period and value written, and the stretch since the change the Method \"change point\" finds shaded, where it finds one. Nothing else is marked: no run rules. A Metric with fewer than 8 periods of values, with all values the same or with many gaps is not drawn: the chart says why and lists what it needs. The latest period is left out while it is still running; at most the latest 24 values are drawn.", { show: { const: "values" } }, ["show"]),
+        mark("funnel", "A funnel: the Metrics of the Slots, in the order the person picked them, as one bar under the other, each from 0 on a scale that ends at the largest step, with its value written, its share of the first step and the drop from the step before (\"-35 %, 120 lost\"). Every step is read for the latest period all steps have. The Metrics must share one unit and one period, each be used once, and be 2 to 8 in all; otherwise the chart says why and draws nothing. A step larger than the one before is not a funnel: the chart says so and draws no drop. A step the viewer may not see is left out and said to be not available, without its name or value.", { show: { const: "steps" } }, ["show"]),
         mark("tree", "Boxes inside boxes, every box an exact number. `show` is `formula`: the parts of a Derived Metric's formula, from the Metric's own value in its latest period down through each part; the parts of a sum share the width of the box above them by their size, the factors of a product or a ratio are laid side by side equally and are not to scale; the first Slot must be a Derived Metric whose inputs are all shared with the viewer; at most 4 levels and 24 boxes. `show` is `breakdown`: the rows of the Metric's newest Breakdown, a row under the row it is a part of (a Breakdown row may name a parent row, at most 4 levels down and 200 rows), under the Metric's own value for that period; a row's number is its own as it was given and where its parts add up to another number both are said, a negative row is hatched, at most 24 boxes with the smallest rows grouped as Other rows.", { show: { enum: ["formula", "breakdown"] } }, ["show"]),
       ],
     },
@@ -356,6 +360,7 @@ function meaning(d: ViewDesign, lines: Map<string, number>): Problem[] {
       if (p.mark === "progress" && fewest > PROGRESS_BARS.max) at(here, `A progress mark draws ${PROGRESS_BARS.max} bars at most: give the design no more than ${PROGRESS_BARS.max} Metrics.`);
       if (p.mark === "bullet" && fewest > BULLET_ROWS.max) at(here, `A bullet mark draws ${BULLET_ROWS.max} rows at most: give the design no more than ${BULLET_ROWS.max} Metrics.`);
       if (p.mark === "scoreboard" && (fewest < SCOREBOARD.min || fewest > SCOREBOARD.max)) at(here, `A scoreboard needs ${SCOREBOARD.min} to ${SCOREBOARD.max} Metrics: give the design a Slot of several with “min”: ${SCOREBOARD.min}, and no more than ${SCOREBOARD.max} in all.`);
+      if (p.mark === "funnel" && (fewest < FUNNEL_STEPS.min || fewest > FUNNEL_STEPS.max)) at(here, `A funnel has ${FUNNEL_STEPS.min} to ${FUNNEL_STEPS.max} steps: give the design a Slot of several with “min”: ${FUNNEL_STEPS.min}, and no more than ${FUNNEL_STEPS.max} in all.`);
       if (p.mark === "slope" && fewest > SLOPE_ROWS) at(here, `A slope mark draws ${SLOPE_ROWS} rows at most: give the design no more than ${SLOPE_ROWS} Metrics.`);
     });
   walk(d.parts, "parts");

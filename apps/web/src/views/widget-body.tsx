@@ -114,7 +114,9 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   }
   const d = over ? over.data : data;
   const mm = over ? widget.metric_ids.map((id) => d.metrics.find((x) => x.id === id)).filter((x): x is Metric => !!x) : ms;
-  if (mm.length + (over?.unavailable ?? 0) < widgetMetricIds(widget.metric_ids, widget.settings).length) {
+  // A Funnel is the one multi-Metric View that keeps going: a step this viewer may not see is drawn as "not available to you" (no name, no value), the rest as usual.
+  if (widget.template === "funnel" && mm.length === 0) return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No step of this funnel is available to you.</div>;
+  if (widget.template !== "funnel" && mm.length + (over?.unavailable ?? 0) < widgetMetricIds(widget.metric_ids, widget.settings).length) {
     return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No access to this metric. Ask its owner to share it.</div>;
   }
   // Every tile that draws an offered number names its source; a count (never a name) says how many were not served.
