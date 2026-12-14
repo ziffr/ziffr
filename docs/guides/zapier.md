@@ -147,7 +147,7 @@ More on each answer: [When Ziffr cannot be reached](connect-any-system.md#when-z
 
 - The key sits in the header of the Custom Request step. Treat everyone who can open or copy that Zap, or read its run history, as able to read it.
 - Do not share such a Zap, and do not put the key in a template, a guided template, a screenshot or a support request.
-- Give each Zap system its own Feed with only the Metrics it needs. A Feed Key can record values for those and see which periods have one. It cannot read a value or see a person.
+- Give each system its own Feed with only the Metrics it needs. A Feed Key can record values for those and see which periods have one. It cannot read a value or see a person.
 - If the key may have been seen, revoke it under **Connectors → Coming in → Feeds**, make a new one and put it in the Zap. Ziffr remembers delivery keys for each Feed Key on its own, so do not replay old runs with the new key: they would be recorded again.
 
 ## Check that it works
