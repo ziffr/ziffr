@@ -861,6 +861,22 @@ export async function confirmSelfCheck(ws: string, actionId: number, by: string,
   return `Confirmed by you; ${published}.`;
 }
 
+/** Whether a corrected value must stay out of every number until the Workflow passes it: the value there now is left out
+ * (waiting for Approval, or sent back) and its Metric has a Workflow. A value that needs Approval never counts until
+ * approved (GLOSSARY: Approval). Read it before the Correction is written, which clears the mark. */
+export async function waitsForWorkflow(metricId: number, period: string): Promise<boolean> {
+  const { data: state } = await db().from("period_states").select("state, rejected").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  if (!state?.rejected && state?.state !== "approval") return false;
+  const { data: m } = await db().from("metrics").select("workflow_id").eq("id", metricId).maybeSingle();
+  return !!m?.workflow_id;
+}
+
+/** After a Correction is written and before the Workflow looks at it: leaves the period out, or lets it count. Only a
+ * "submitted" period: one held by the Allowed range or published by the Workflow says so by its state. */
+export async function markLeftOut(metricId: number, period: string, leftOut: boolean): Promise<void> {
+  await db().from("period_states").update({ rejected: leftOut }).eq("metric_id", metricId).eq("period_start", period).eq("state", "submitted");
+}
+
 /** The submitter corrects their own value in a Self-check, as a Correction: the new value replaces it (the first is
  * kept as the original) and goes through the Workflow again. Since they just typed it while checking, it then counts
  * as confirmed by them if still nobody else could approve it; otherwise the Approvers decide as for any value. */
@@ -876,6 +892,7 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   // theirs (spec 0046).
   // With a range the period is held before the number is written (and the Correction refused if it cannot be), judged after.
   let heldFirst: unknown = null;
+  const leftOut = await waitsForWorkflow(place.metricId, place.period);
   await claimTask(ws, actionId, by, source, async () => {
     heldFirst = await holdBeforeCorrection(ws, place.metricId, place.period, by);
     try { await replaceValue(place, was, value, true); } catch (e) { await releaseAfterRefusedCorrection(ws, place.metricId, place.period, by, heldFirst); throw e; }
@@ -887,7 +904,8 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   await recordAudit(ws, by, { kind: "self_check.corrected", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start, action_id: actionId } });
   // The corrected value meets the Allowed range like a new one: outside it, the period waits for that Approval, not the Self-check.
   if (heldFirst) await judgeCorrected(ws, a.metric_id, a.period_start, by, heldFirst);
-  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: null, rejected: false });
+  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: null, rejected: leftOut });
+  await markLeftOut(a.metric_id, a.period_start, leftOut);
   return (await onValue(a.metric_id, a.period_start, by, { selfChecked: was.id, finish: true })).join("; ");
 }
 

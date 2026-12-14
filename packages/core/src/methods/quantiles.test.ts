@@ -191,7 +191,7 @@ describe("the Takeaway of a usual range", () => {
     const s = usualRange(series(short), "month")!;
     expect(take(short, { value: s.median })).toMatchObject({ state: "too-early", sureness: 1 });
     expect(take(short, { value: s.high + 100 })).toMatchObject({ state: "found", sureness: 1 });
-    expect(take(wavy(12), { value: usualRange(series(wavy(12)), "month")!.median })).toMatchObject({ state: "nothing", sureness: 2 });
+    expect(take(wavy(12), { value: usualRange(series(wavy(12)), "month")!.median })).toMatchObject({ state: "nothing", sureness: 1 });
     expect(take(history)).toMatchObject({ state: null, sureness: null });
     expect(judgementWords(take(history, { value: got.high + 100 }))?.plain).toBe("Yes, one stands out · ●●● Quite sure");
   });
