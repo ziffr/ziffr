@@ -28,7 +28,7 @@ jobs:
   tag:
     if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 75 # it may wait for main's CI
     permissions:
       contents: write # push the tag
       actions: read # read main's CI runs
@@ -50,10 +50,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The newest CI run of the push of this very commit to main: its jobs are the checks main requires.
-          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json status,conclusion,url --jq '.[0] // empty')
-          [ -n "$run" ] || { echo "::error::main's CI has not run on $GITHUB_SHA. Wait for it, or push again."; exit 1; }
+          # A run still queued or running is waited for, up to an hour.
+          for try in $(seq 1 120); do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json status,conclusion,url --jq '.[0] // empty')
+            [ -n "$run" ] && [ "$(jq -r .status <<<"$run")" = completed ] && break
+            echo "Waiting for main's CI on $GITHUB_SHA ($try of 120)."
+            sleep 30
+          done
+          [ -n "$run" ] || { echo "::error::main's CI has not run on $GITHUB_SHA. Push again, then release."; exit 1; }
           status=$(jq -r .status <<<"$run"); conclusion=$(jq -r .conclusion <<<"$run"); url=$(jq -r .url <<<"$run")
-          [ "$status" = completed ] || { echo "::error::main's CI on $GITHUB_SHA is still running ($url). Release once it passed."; exit 1; }
+          [ "$status" = completed ] || { echo "::error::main's CI on $GITHUB_SHA is still running after an hour ($url)."; exit 1; }
           [ "$conclusion" = success ] || { echo "::error::main's CI on $GITHUB_SHA did not pass ($conclusion, $url). Fix main first."; exit 1; }
           echo "CI passed on $GITHUB_SHA: $url"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
