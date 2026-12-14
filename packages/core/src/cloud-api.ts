@@ -10,6 +10,7 @@ import { Forbidden, type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { billingOwnerOf } from "./billing-owner";
 import { managingWorkspaceName, planManagedElsewhere } from "./paid-plan";
+import { billingAtOrganisationOn } from "./billing-at-organisation";
 import { db } from "./db";
 import { recordServiceEvent } from "./installation-admins";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -243,6 +244,11 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   ]);
   // Checked against the database too: the role an Actor carries is the one the session found a moment ago.
   if (m?.role !== "owner" || !w) throw new Forbidden("Only Owners change the plan.");
+  // With billing at the Organisation (spec 0114a, switch on) an Organisation of its own is handled on its Plan page, by its Organisation Admins and Billing
+  // Owner (`organisationHandover`); this Workspace route keeps answering version 1 only for the implicit Organisation, which never holds a Plan.
+  if ((w as unknown as { organisations: { implicit: boolean } | null }).organisations?.implicit === false && (await billingAtOrganisationOn())) {
+    throw new Forbidden("The plan of this Organisation is changed on the Organisation's Plan page, by an Organisation Admin.");
+  }
   // A bought plan is managed in the Workspace that bought it (owner decision 2026-12-08), whatever the purpose. Asked
   // before the Billing Owner here, so nobody is told to take billing over where that would not help.
   const elsewhere = await planManagedElsewhere(actor.workspaceId);

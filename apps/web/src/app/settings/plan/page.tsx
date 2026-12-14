@@ -15,6 +15,7 @@ import { trialStatus } from "@ziffr/core/trial-end";
 import { cloudUrl, handoverOffered } from "@ziffr/core/cloud-api";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
 import { organisationBoughtPlan, planManagedIn } from "@ziffr/core/plan-status";
+import { workspacePlanAtOrganisation } from "@ziffr/core/organisation-plan";
 import { PlanCard } from "../workspace/size-usage";
 import { BillingSection } from "../workspace/billing";
 import { PlanEmbed } from "./plan-embed";
@@ -25,21 +26,23 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   if (actor.role === "guest") redirect("/metrics");
   const demo = await isDemo();
   if (demo || (actor.role !== "owner" && actor.role !== "admin")) redirect("/settings/workspace");
+  // With billing at the Organisation (spec 0114a) this page only reads: who pays, and for an Organisation Admin the way to the Organisation's Plan page.
+  const atOrganisation = await workspacePlanAtOrganisation(actor).catch(() => null);
   const usage = await sizeAndUsage(actor).catch(() => null);
   // Handing billing over is the Owners' (spec 0081); an Admin only reads who pays.
-  const billing = actor.role === "owner" ? await billingScreen(actor) : null;
-  const payer = billing ? null : await billingOwnerName(actor).catch(() => null);
+  const billing = actor.role === "owner" && !atOrganisation ? await billingScreen(actor) : null;
+  const payer = billing ? null : atOrganisation ? atOrganisation.billingOwnerName : await billingOwnerName(actor).catch(() => null);
   // Null for everyone but the person who may buy: the same answer as the upgrade box in the menu.
-  const offer = await upgradeOffer(actor).catch(() => null);
-  const hosted = handoverOffered(actor);
+  const offer = atOrganisation ? null : await upgradeOffer(actor).catch(() => null);
+  const hosted = handoverOffered(actor) && !atOrganisation;
   // Who may use the handover: the Billing Owner, where there is a Ziffr Cloud. The card's buttons and the framed plans alike.
   // A plan bought in another Workspace is managed there: no buttons and no plans here. The core refuses the handover too.
-  const managedIn = await planManagedIn(actor).catch(() => null);
+  const managedIn = atOrganisation ? null : await planManagedIn(actor).catch(() => null);
   const cloud = hosted && !managedIn && billing?.billingOwner?.id === actor.personId;
   const service = cloud ? cloudUrl() : null;
   const plans = !!service && (await searchParams).view === "plans";
   const sub = (paid: number) => (paid ? "Your plan, and the Workspaces you pay for." : "What this Workspace is on, how much of it is used, and who pays.");
-  const paid = await workspacesPaidBy(actor).catch(() => []);
+  const paid = atOrganisation ? [] : await workspacesPaidBy(actor).catch(() => []);
   if (plans) {
     return (
       <FormPage title="Plan and billing" sub={sub(paid.length)} wide>
@@ -61,7 +64,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       <PlanCard usage={usage} plan={plan} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} managedIn={managedIn} framed={!!service} paid={paid}>
         {billing
           ? <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />
-          : <p className="text-sm">{payer ? <>Billing Owner: <span className="font-medium">{payer}</span>.</> : "This Workspace has no Billing Owner."}</p>}
+          : <>
+              <p className="text-sm">{payer ? <>Billing Owner: <span className="font-medium">{payer}</span>.</> : "This Workspace has no Billing Owner."}</p>
+              {atOrganisation?.organisationAdmin && <Link href="/organisation/plan" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Change the plan in the Organisation</Link>}
+            </>}
       </PlanCard>
     </FormPage>
   );

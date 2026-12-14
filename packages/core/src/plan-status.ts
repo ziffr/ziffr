@@ -21,12 +21,16 @@ export type { PlanStatus } from "./activating-words";
  * name and one date, never a price, a payment or another Workspace's content. */
 export async function organisationPlanStatus(actor: Actor, now = new Date()): Promise<PlanStatus> {
   if (actor.role === "guest") throw new Forbidden();
-  const organisation = await payerOf(actor);
+  return planStatusOf((await payerOf(actor)).id, now);
+}
+
+/** The same for an Organisation by id. Internal: no Actor, the caller (the Actor's Workspace or the Organisation Plan page's core function) decides who may ask. */
+export async function planStatusOf(organisationId: string, now = new Date()): Promise<PlanStatus> {
   // Null while the Organisation may hold no plan, or Ziffr Cloud never pushed one for it.
-  if (!(await organisationFeatureAccess(organisation.id, "release_lists", now))) return { active: false, size: null, endsAt: null };
+  if (!(await organisationFeatureAccess(organisationId, "release_lists", now))) return { active: false, size: null, endsAt: null };
   const [row, over] = await Promise.all([
-    db().from("feature_access_organisations").select("size").eq("organisation_id", organisation.id).maybeSingle(),
-    db().from("feature_access_organisation_overrides").select("ends_at").eq("organisation_id", organisation.id),
+    db().from("feature_access_organisations").select("size").eq("organisation_id", organisationId).maybeSingle(),
+    db().from("feature_access_organisation_overrides").select("ends_at").eq("organisation_id", organisationId),
   ]);
   if (row.error || over.error) throw new Error("The plan could not be read.");
   const size = (row.data?.size as string | null | undefined) ?? null;
@@ -55,8 +59,14 @@ export type BoughtPlan = {
 export async function organisationBoughtPlan(actor: Actor, now = new Date()): Promise<BoughtPlan | null> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
   if (!cloudEnabled() || actor.workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(actor.workspaceId))) return null;
-  const status = await organisationPlanStatus(actor, now);
   const id = (await payerOf(actor)).id;
+  const mayCount = (await billingOwnerOf(actor.workspaceId)) === actor.personId;
+  return boughtPlanOf(id, mayCount, now);
+}
+
+/** The bought plan of an Organisation by id, or null where it has none. `mayCount`: whether the count across Workspaces is shown. Internal: no Actor. */
+export async function boughtPlanOf(id: string, mayCount: boolean, now = new Date()): Promise<BoughtPlan | null> {
+  const status = await planStatusOf(id, now);
   const [org, pool] = await Promise.all([
     db().from("organisations").select("implicit, paid_plan, plan_scheduled_on, plan_scheduled_size, plan_scheduled_interval, plan_payment_ends_on").eq("id", id).maybeSingle(),
     db().from("organisation_pools").select("metrics, used").eq("organisation_id", id).maybeSingle(),
@@ -66,7 +76,6 @@ export async function organisationBoughtPlan(actor: Actor, now = new Date()): Pr
   const on = org.data.plan_scheduled_on as string | null;
   const payBy = org.data.plan_payment_ends_on as string | null;
   const interval = org.data.plan_scheduled_interval as "month" | "year" | null;
-  const mayCount = pool.data ? (await billingOwnerOf(actor.workspaceId)) === actor.personId : false;
   const [workspaces, people, guests] = await Promise.all([resolveWorkspaceAllowance(id, now), resolvePeopleAllowance(id, now), resolveGuestAllowance(id, now)]);
   return {
     name: status.size ?? "Paid plan",

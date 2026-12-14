@@ -1,18 +1,20 @@
 // The handover token version 2 and the Billing Owner route for Ziffr Cloud (GLOSSARY: Ziffr Cloud, Organisation, Organisation Admin, Billing
 // Owner, Plan; spec 0114a, ticket #3033). Version 2 names the Organisation as the buyer, for an Organisation Admin (who may change the Plan and
 // open billing) or a Billing Owner who is not an Admin (who may only open invoices and the payment method). It is signed with the handover key
-// (never the API key) and lives five minutes. Dormant until the Installation switch of ticket A5: nothing calls `organisationHandover` yet, and
-// `handover()` in cloud-api.ts keeps issuing version 1. `verifyHandoverToken` is what Ziffr Cloud's reader must do, written once here so the
+// (never the API key) and lives five minutes. Dormant until the Installation switch ZIFFR_BILLING_AT_ORGANISATION is on: `organisationHandover` refuses
+// every purpose while it is off (read fresh, so a switch turned off a moment ago stops tokens at once), and `handover()` in cloud-api.ts keeps issuing version 1. `verifyHandoverToken` is what Ziffr Cloud's reader must do, written once here so the
 // contract is tested on this side too; it accepts versions 1 and 2 and refuses any other in words. Visibility: a token carries only who (id and
 // proven address), which Organisation, why, when it ends and a nonce; the billing answer carries one address, never a member list.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Forbidden } from "./actor";
+import { billingAtOrganisationOnFresh } from "./billing-at-organisation";
 import { CloudNotFound, derived, HANDOVER_SECONDS, siteOrigin, cloudUrl, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
 import { knownOrganisation } from "./feature-access";
 import { assertNotMadeUp } from "./made-up-person";
 import { effectiveBillingOwnerOf } from "./organisation-billing";
 import { organisationActor } from "./organisations";
+import { personBlocked } from "./user-block";
 
 /** What the person is handed over for: change the Plan, open billing and invoices, or the step that cancels the Plan. */
 export type OrganisationHandoverPurpose = "size" | "billing" | "cancel";
@@ -35,13 +37,14 @@ export type HandoverPayloadV2 = {
 const sign = (key: Buffer, body: string) => createHmac("sha256", key).update(body).digest("base64url");
 
 /** Whether the person holds a role in the Organisation and is not blocked there: the database's one test, never a role the caller carries. */
-async function holdsRole(organisationId: string, personId: string): Promise<boolean> {
+export async function holdsRole(organisationId: string, personId: string): Promise<boolean> {
   const { data, error } = await db().rpc("organisation_person_holds_role", { p_org: organisationId, p_person: personId });
   if (error) throw new Error("The Organisation could not be read.");
   return data === true;
 }
 
-async function isAdmin(personId: string, organisationId: string): Promise<boolean> {
+/** Whether the person is an Organisation Admin who holds a role in it and is not blocked there: the Admin the handover and the Plan page mean. */
+export async function isAdminHoldingRole(personId: string, organisationId: string): Promise<boolean> {
   try { await organisationActor({ personId }, organisationId); } catch (e) { if (e instanceof Forbidden) return false; throw e; }
   return holdsRole(organisationId, personId);
 }
@@ -60,14 +63,19 @@ export async function organisationHandover(
   if (!url || !key) throw new Forbidden();
   if (person.key) throw new Forbidden("Only a signed-in person changes the plan.");
   await assertNotMadeUp({ personId: person.personId }, "do that in a Showcase");
+  // With the Installation switch off an Organisation behaves as today (spec 0114a): no version 2 token for any purpose or role.
+  if (!(await billingAtOrganisationOnFresh())) throw new Forbidden(REFUSED);
+  // An account an Installation Admin blocked changes no plan and opens no billing (the Organisation Block is checked with the role below).
+  if (await personBlocked(person.personId)) throw new Forbidden(REFUSED);
   if (purpose !== "size" && purpose !== "billing" && purpose !== "cancel") throw new Forbidden();
   let id: string;
   try { id = await knownOrganisation(organisationId); } catch (e) { if (e instanceof CloudNotFound) throw new Forbidden(REFUSED); throw e; }
-  const admin = await isAdmin(person.personId, id);
+  const admin = await isAdminHoldingRole(person.personId, id);
   if (!admin) {
-    // A Billing Owner who is not an Admin opens invoices and the payment method, nothing else.
-    if (purpose !== "billing") throw new Forbidden("Only an Organisation Admin changes or cancels the plan.");
+    // A Billing Owner who is not an Admin opens invoices and the payment method, nothing else. Anyone else, for any purpose, gets the same
+    // refusal as for an unknown Organisation, so the words never tell whether an id exists.
     if ((await effectiveBillingOwnerOf(id)) !== person.personId || !(await holdsRole(id, person.personId))) throw new Forbidden(REFUSED);
+    if (purpose !== "billing") throw new Forbidden("Only an Organisation Admin changes or cancels the plan.");
   }
   const [{ data: p, error: pe }, { data: o, error: oe }] = await Promise.all([
     db().from("profiles").select("id, email, auth_user_id").eq("id", person.personId).maybeSingle(),
@@ -80,7 +88,7 @@ export async function organisationHandover(
   let from: HandoverPayloadV2["from"];
   if (opts.fromWorkspaceId !== undefined) {
     if (typeof opts.fromWorkspaceId === "string" && UUID.test(opts.fromWorkspaceId)) {
-      const { data: m } = await db().from("memberships").select("workspaces!inner(id, name, organisation_id)").eq("user_id", person.personId).eq("workspace_id", opts.fromWorkspaceId).maybeSingle();
+      const { data: m } = await db().from("memberships").select("workspaces!inner(id, name, organisation_id)").eq("user_id", person.personId).eq("workspace_id", opts.fromWorkspaceId).in("role", ["owner", "admin", "member"]).maybeSingle();
       const w = (m as unknown as { workspaces: { id: string; name: string; organisation_id: string } | null } | null)?.workspaces;
       if (w && w.organisation_id === id) from = { id: w.id, name: String(w.name).slice(0, 80) };
     }
