@@ -214,6 +214,55 @@ describe("invite and share", () => {
     await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("does not work any more");
     expect(await shareOf(w.id, m.id, gil)).toBeNull();
   });
+  const linesOf = async (wsId: string, kind: string) => ((await db().from("audit_events").select("id").eq("workspace_id", wsId).eq("kind", kind)).data ?? []).length;
+  it("writes share.granted and invitation.accepted on the retry of a first attempt that failed before its records, once", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    failsOnce();
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
+    expect(await linesOf(w.id, "share.granted")).toBe(0);
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(0);
+    await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
+    expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
+    expect(await linesOf(w.id, "share.granted")).toBe(1);
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("does not work any more");
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
+  });
+  it("makes no Share on the retry of a Guest who is paused by an Organisation Block", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    failsOnce();
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
+    const real = db().rpc.bind(db());
+    vi.spyOn(db(), "rpc").mockImplementation(((name: string, args: object) => name === "person_blocked_in" ? Promise.resolve({ data: true, error: null }) : real(name as never, args as never)) as never);
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("paused");
+    expect(await shareOf(w.id, m.id, gil)).toBeNull();
+    // A block that cannot be read stops it too (fail closed).
+    vi.restoreAllMocks();
+    vi.spyOn(db(), "rpc").mockImplementation(((name: string, args: object) => name === "person_blocked_in" ? Promise.resolve({ data: null, error: { message: "boom" } }) : real(name as never, args as never)) as never);
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow();
+    expect(await shareOf(w.id, m.id, gil)).toBeNull();
+  });
+  it("makes no Share through the database function once the invitation is revoked or has run out, even if the core's check passed", async () => {
+    for (const how of ["revoked", "expired"] as const) {
+      vi.restoreAllMocks();
+      const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+      const to = address("gil");
+      const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+      failsOnce();
+      await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
+      const { data: pending } = await db().from("invitation_shares").select("id, invitation_id").eq("workspace_id", w.id).is("applied_at", null);
+      expect(pending).toHaveLength(1);
+      await db().from("invitations").update(how === "revoked" ? { revoked_at: new Date().toISOString() } : { expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", pending![0].invitation_id).throwOnError();
+      const { data, error } = await db().rpc("apply_invitation_shares", { p_invitation: pending![0].invitation_id, p_person: gil, p_apply: [pending![0].id] });
+      expect(error).toBeNull();
+      expect(data).toEqual([]);
+      expect(await shareOf(w.id, m.id, gil)).toBeNull();
+    }
+  });
   it("logs share.granted only for Shares that stand", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const nia = await newcomer(w); const m = await w.metric(sara);
     const toGil = address("gil"); const toNia = address("nia");

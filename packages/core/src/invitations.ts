@@ -355,8 +355,19 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     // Only while something waits: an invitation with nothing left to finish is used up, as before.
     const { count } = await db().from("invitation_shares").select("id", { count: "exact", head: true }).eq("invitation_id", inv.id).is("applied_at", null);
     if (m?.role === "guest" && count) {
-      try { await finishGuestShares(inv.workspace_id as string, who.personId, inv.id as number); }
+      // The same gates as a first accept, before anything is made: an ended trial or a paused person (Organisation Block) gets no new Share by opening the link again. A failed read throws (fail closed).
+      if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
+      if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
+      let made: { type: ObjectType; id: number }[];
+      try { made = await finishGuestShares(inv.workspace_id as string, who.personId, inv.id as number); }
       catch { throw new Error("What was shared with you could not be set up. Try again."); }
+      // The first attempt threw before its records, and a finished apply leaves nothing waiting, so this is the one place they are still owed: the Shares made now and the acceptance.
+      try {
+        for (const sh of await grantedShares(inv.workspace_id as string, who.personId, made)) {
+          await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: null, by: "invitation" } });
+        }
+        await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: "guest", already_member: false } });
+      } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
       return inv.workspace_id as string;
     }
   }

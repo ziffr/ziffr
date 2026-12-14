@@ -4,12 +4,15 @@
 -- invitation stand, the pending rows wait unapplied), and `apply_invitation_shares` makes them in one step AFTER the core
 -- checked each against the Guest rule, so nothing a Guest may not have ever exists, and a crash only delays them (the person
 -- opens the invitation again and the core finishes). A Member still gets theirs inside the accept, as before.
+-- A revoked or expired invitation makes nothing, even if the core's check passed just before (it answers as for no pending Share).
+-- A viewer raised to editor counts as made, so its Audit Log line is written as before.
 -- Add-only: the answer of accept_email_invitation keeps its shape (result, role, joined, made).
 create function apply_invitation_shares(p_invitation bigint, p_person text, p_apply bigint[]) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare inv record; ps record; sharer text; owner_of text; eff text; now_role text; give text; made jsonb := '[]';
 begin
-  select id, workspace_id, created_by into inv from invitations where id = p_invitation and accepted_at is not null and accepted_by = p_person and email is not null for update;
+  select id, workspace_id, created_by into inv from invitations where id = p_invitation and accepted_at is not null and accepted_by = p_person and email is not null
+    and revoked_at is null and expires_at > now() for update;
   if not found then return made; end if;
   select role into eff from memberships where workspace_id = inv.workspace_id and user_id = p_person;
   if eff is null then return made; end if;
@@ -26,6 +29,7 @@ begin
       made := made || jsonb_build_object('type', ps.object_type, 'id', ps.object_id);
     elsif now_role = 'viewer' and give = 'editor' then
       update shares set role = 'editor' where workspace_id = inv.workspace_id and object_type = ps.object_type and object_id = ps.object_id and user_id = p_person;
+      made := made || jsonb_build_object('type', ps.object_type, 'id', ps.object_id);
     end if;
     update invitation_shares set applied_at = now() where id = ps.id;
   end loop;
