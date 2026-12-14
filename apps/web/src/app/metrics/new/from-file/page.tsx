@@ -5,12 +5,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormPage } from "@/components/page-templates";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
 import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
 import { MetricFileScreen } from "./screen";
 
 export default async function MetricsFromFilePage() {
-  if (!mayUseMetricFile(await currentActor())) notFound();
+  // Not in the shared demo (the entry points are hidden there too); the core refuses it as well.
+  if ((await isDemo()) || !mayUseMetricFile(await currentActor())) notFound();
   return (
     <FormPage
       wide

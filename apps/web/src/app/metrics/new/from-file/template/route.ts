@@ -1,6 +1,7 @@
 // The template of a Metric File (spec 0115; GLOSSARY: Metric File): the header row and one example row, written with the cell
 // rule of csv-cells.ts. Only for those who may use the page; for anyone else there is nothing here. Ticket #3042 finishes it.
 import { notFound } from "next/navigation";
+import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
 import { textCell } from "@ziffr/core/csv-cells";
 import { METRIC_FILE_COLUMNS } from "@ziffr/core/metrics-from-file";
@@ -16,7 +17,8 @@ const EXAMPLE: Record<(typeof METRIC_FILE_COLUMNS)[number], string> = {
 
 /** The template file. */
 export async function GET() {
-  if (!mayUseMetricFile(await currentActor())) notFound();
+  // Not in the shared demo, as the entry points are hidden there too.
+  if ((await isDemo()) || !mayUseMetricFile(await currentActor())) notFound();
   const row = (cells: readonly string[]) => cells.map(textCell).join(",");
   const body = `${row(METRIC_FILE_COLUMNS)}\r\n${row(METRIC_FILE_COLUMNS.map((c) => EXAMPLE[c]))}\r\n`;
   return new Response(`﻿${body}`, {

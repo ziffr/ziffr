@@ -7,7 +7,7 @@
 import { personBlockedIn } from "./user-block";
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { assertCan } from "./actor";
+import { mayUseMetricFile } from "./metrics-from-file-may";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -65,9 +65,8 @@ export type MetricFileRunResult =
  * Organisation Admin who is not a Member, or a role that was claimed, gets nothing. */
 async function assertMayUseMetricFile(actor: Actor): Promise<void> {
   refuseInDemo(actor);
-  if (actor.key || actor.viaKey || !actor.personId || !actor.workspaceId) throw new Forbidden();
-  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden();
-  assertCan(actor, "create");
+  // The same yes or no the page and its buttons use (metrics-from-file-may.ts), so the two cannot drift apart.
+  if (!mayUseMetricFile(actor)) throw new Forbidden();
   const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
   if (!data || (data.role !== "owner" && data.role !== "admin")) throw new Forbidden();
 }
