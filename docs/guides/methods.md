@@ -87,7 +87,7 @@ Function: `correlate` in `packages/core/src/correlation.ts`; its Takeaway is `co
 
 **Don't use it when.**
 
-- The Metrics have hardly changed, or have too few different values: Ziffr refuses and says which.
+- The Metrics have hardly changed, or have too few different values: Ziffr refuses and says which. Where they are compared by change, it says that one changes by almost the same steps every period.
 - Many periods have no value: more than a fifth of the window, or three in a row, is a refusal; fewer is a caution that names how many were left out.
 - A few periods are far from the rest and pull the result: Ziffr gives the result and says what it reads without them.
 - The link bends (a curve): Ziffr cautions that a straight-line reading is rough.
@@ -134,7 +134,9 @@ Function: `correlate` in `packages/core/src/correlation.ts` for every pair; its 
 
 **What it answers.** How do these Metrics move together?
 
-**How it is worked out.** Each pair of the Metrics given (3 to 12, so at most 66 pairs) is worked out and worded as the Correlation of that pair is: the same basis rule, the same checks, the same strength word. The sentence is the one of the pair that moved together most closely, by the size of r. Under Show the numbers every pair is listed with its r, its strength word and what it was compared on, and a pair that cannot be compared is listed with its reason. The cautions of any pair are given, each naming its Metrics. It works out nothing of its own, and it draws no grid: the Correlation matrix widget on a dashboard does.
+**How it is worked out.** Each pair of the Metrics given (3 to 12, so at most 66 pairs) is worked out and worded as the Correlation of that pair is: the same basis rule, the same checks, the same strength word. The sentence is the one of the pair that moved together most closely, by the size of r, among the pairs that stand out, and of all pairs where none does. Under Show the numbers every pair is listed with its r, its strength word and what it was compared on, and a pair that cannot be compared is listed with its reason. The cautions of any pair are given, each naming its Metrics. 
+
+*Many pairs.* One thing differs from the pair on its own. With 15 pairs of unrelated series, judging each at 5 % names a linked pair in about half of all matrices (31 to 68 in 100 in simulation). So the chances of all the pairs compared (from r and the effective count, by Student's t) are taken together by Holm's rule (`holm` in `methods/false-discovery.ts`): the smallest must be at most 0.05 ÷ m, the next at most 0.05 ÷ (m − 1), and so on up to the first that is not. A pair that does not get through is "can't tell", whatever it would say on its own, and a note says how many pairs were looked at. This keeps the chance of naming any pair of unrelated series at about 5 in 100 or less, whatever the other pairs show. The price, with six series and one real link among them: at r = 0.8 the link is found in 35 of 100 matrices over 12 periods (85 judged alone) and in 96 over 24 (100 alone); at r = 0.6 over 24 periods in 47 (87 alone). With three series (3 pairs) the price is smaller: over 12 periods 70 (87 alone) at r = 0.8 and 28 (49 alone) at r = 0.6; over 24 periods 98 and 73 (87 alone at r = 0.6).
 
 **Use it when.** You have three or more Metrics and want to see which of them have gone up and down together, over a stretch of time.
 
@@ -594,6 +596,7 @@ Function: `whatIf` in `packages/core/src/methods/what-if.ts`; the Takeaway is `w
 - Which of two Metrics that move together comes first matters: that cannot be told from the numbers. Ziffr reads the one that moves more closely with A as coming first, and says so.
 - Values go to more decimal places, or span more orders of magnitude, than the work bound allows (`work-bound.ts`: a series, a level, the change), or the exact work is more than a Method may spend: refused in words before or while it is done, as for the fit (`work-bound.ts`). A link into the Metric changed is refused too: the change would come back on itself.
 - The change is 0, is not a number, is too large to work with, or is a percent of a latest value of 0: refused in words. A percent counts from the size of the latest value, so "up 10 %" is up even where the value is below 0.
+- No Metric has the 12 periods in common with A that the smallest fit needs: the Recipe says how many periods there are and how many are needed, not that nothing moves with A.
 - A fit treated drivers as one (a driver moving too closely with another): the what-if says so, and the effect it uses is the one the fit gave the driver that stayed.
 - The links were picked from many Metrics because they looked clear. The ranges are for each effect as estimated from its own periods; a link chosen out of many for how clear it looks tends to be overstated, so read a Recipe's answer as a first look and not as a measurement.
 
