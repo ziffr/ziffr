@@ -124,6 +124,28 @@ describe("what a viewer may see", () => {
     expect(mine!.steps.some((s) => s.kind === "correction_proposed")).toBe(true);
   });
 
+  it("gives a Guest no figure of a period waiting for approval, anywhere on its page", async () => {
+    const { w, sara, ann, m } = await setup();
+    const gus = await w.person("guest");
+    await share(w, m.id, gus);
+    await db().from("observations").insert({ metric_id: m.id, period_start: P, value: 71.5, submitter_id: ann, source: "web_form", workspace_id: w.id, created_at: daysAgo(9) });
+    const obs = (await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", P).single()).data!.id as number;
+    await db().from("observations").update({ value: 83.25, created_at: daysAgo(8) }).eq("id", obs);
+    const before = (await db().from("observation_history").select("id").eq("metric_id", m.id).eq("period_start", P).single()).data!.id as number;
+    // The 71.5 was taken back by its sender.
+    await db().from("value_recordings").insert({ workspace_id: w.id, metric_id: m.id, period_start: P, observation_id: obs, op: "overwrite", sender_id: ann, history_mark: 0, value_count: 1, value_created_at: daysAgo(8), undone_at: daysAgo(7), undone_history_id: before }).throwOnError();
+    const action = await w.action({ metric_id: m.id, period_start: P, asker_id: sara, assignee_id: gus, question: "Please look" });
+    await say(w.id, action, ann, "I propose another figure.", daysAgo(6), { value: 64.75, status: "proposed" });
+    await db().from("period_states").insert({ metric_id: m.id, period_start: P, state: "approval", note: "up 16 % on the period before", workspace_id: w.id }).throwOnError();
+
+    const theirs = await periodRecord(w.actor(sara), m.slug, P);
+    expect(theirs!.steps.find((s) => s.kind === "undone")!.value).toBe(71.5);
+    expect(theirs!.note).toBe("up 16 % on the period before");
+    const guest = await periodRecord(w.actor(gus, "guest"), m.slug, P);
+    expect(guest).toMatchObject({ value: null, originalValue: null, note: null });
+    expect(guest!.steps.map((s) => [s.kind, s.value])).toEqual([["correction_proposed", null]]);
+  });
+
   it("is nothing for a member who does not see the Metric, and the whole page for a Guest it is shared with", async () => {
     const { w, ann, m } = await setup();
     const stranger = await w.person("member"); const gus = await w.person("guest"); const gwen = await w.person("guest");
