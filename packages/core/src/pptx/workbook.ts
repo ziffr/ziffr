@@ -3,8 +3,8 @@
 // cells are calculated is left. Every other cell and sheet stays in the workbook as it was.
 
 import { readPart, writePart, type Parts } from "./package";
-import { relations } from "./slides";
-import { all, child, children, escapeXml, parseXml, path, setAttribute, setInner, splice, type Element, type Splice } from "./xml";
+import { relations, relationsName } from "./slides";
+import { all, child, children, escapeXml, parseXml, path, remove, setAttribute, setInner, splice, type Element, type Splice } from "./xml";
 import type { LeftReason } from "./places";
 
 /** New content for the cells a range names, in its order; null empties a cell. */
@@ -155,4 +155,52 @@ export function fillWorkbook(book: Parts, writes: RangeWrite[]): { commit: () =>
     changed.push([part, writeSheet(source, sheetData, [...once.values()])], ...tables);
   }
   return { commit: () => changed.forEach(([part, text]) => writePart(book, part, text)) };
+}
+
+/** A reference into another workbook, as in "[1]Sheet1!A1". A table's column has the table's name before the bracket. */
+const OUTSIDE = /(?<![\w.\]])\[\d+\]/;
+
+/** Removes the elements `gone` picks from one XML part; true when there were any. */
+function drop(book: Parts, name: string, gone: (root: Element) => Element[]): boolean {
+  const source = readPart(book, name);
+  if (!source) return false;
+  const found = gone(parseXml(source));
+  if (found.length) writePart(book, name, splice(source, found.map(remove)));
+  return found.length > 0;
+}
+
+/** The cells' formulas that read another workbook, those that share one included. */
+function outsideFormulas(sheet: Element): Element[] {
+  const shared = new Set<string>();
+  return all(sheet, "x:f").filter((f) => {
+    const { t, si } = f.attrs;
+    if (OUTSIDE.test(f.text)) {
+      if (t === "shared") shared.add(si);
+      return true;
+    }
+    return t === "shared" && !f.text && shared.has(si);
+  });
+}
+
+/** Breaks a workbook's links to other workbooks: a formula that reads one leaves its last figure behind, a name that does
+ * reads #REF!, and the link parts, with the other file's path and the figures kept from it, are taken out. False when the
+ * workbook has no such link. */
+export function unlinkWorkbook(book: Parts): boolean {
+  const linked = [...relations(book, "xl/workbook.xml").values()].filter((r) => r.type.endsWith("/externalLink"));
+  if (!linked.length) return false;
+  const gone = new Set(linked.flatMap((r) => (r.target ? [r.target, relationsName(r.target)] : [])));
+  const source = readPart(book, "xl/workbook.xml")!;
+  const root = parseXml(source);
+  const names = all(root, "x:definedName").filter((n) => OUTSIDE.test(n.text));
+  writePart(book, "xl/workbook.xml", splice(source, [...all(root, "x:externalReferences").map(remove), ...names.map((n) => setInner(source, n, "#REF!"))]));
+  let formulas = false;
+  for (const name of [...book.keys()]) if (/^xl\/worksheets\/[^/]+\.xml$/i.test(name)) formulas = drop(book, name, outsideFormulas) || formulas;
+  // The calculation chain names every formula's cell; Excel repairs a file whose chain names one that is gone.
+  const chain = formulas ? [...relations(book, "xl/workbook.xml").values()].find((r) => r.type.endsWith("/calcChain"))?.target : undefined;
+  if (chain) gone.add(chain);
+  const dropped = chain ? /\/(externalLink|calcChain)$/ : /\/externalLink$/;
+  drop(book, relationsName("xl/workbook.xml"), (rels) => all(rels, "rel:Relationship").filter((r) => dropped.test(r.attrs.Type ?? "")));
+  for (const name of gone) book.delete(name);
+  drop(book, "[Content_Types].xml", (types) => all(types, "types:Override").filter((o) => gone.has((o.attrs.PartName ?? "").replace(/^\//, ""))));
+  return true;
 }

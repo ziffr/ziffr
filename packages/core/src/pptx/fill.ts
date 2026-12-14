@@ -13,6 +13,7 @@ import { closeZip, readPart, writePart, type Parts } from "./package";
 import { left, type CellPlace, type ChartPlace, type Outcome, type Place, type TextPlace } from "./places";
 import { relations, shapesOf, slideNames, type Relation, type Shape } from "./slides";
 import { fillText, notText, runSplices, type RunEdit } from "./text";
+import { unlinkWorkbook } from "./workbook";
 import { all, parseXml, path, PptxRefused, remove, splice } from "./xml";
 
 export { PptxRefused } from "./xml";
@@ -105,23 +106,64 @@ function unlinkCharts(parts: Parts): Set<string> {
   return unlinked;
 }
 
+/** Breaks the links to other workbooks inside the chart workbooks, of charts left as they are too. Returns the charts
+ * whose workbook had one. */
+function unlinkWorkbooks(parts: Parts, books: Books): Set<string> {
+  const charts = new Set<string>();
+  const seen = new Map<string, boolean>();
+  for (const name of [...parts.keys()]) {
+    const found = /^(.*\/)_rels\/([^/]+)\.rels$/.exec(name);
+    if (!found) continue;
+    const part = found[1] + found[2];
+    const inside = [...relations(parts, part).values()].filter((r) => r.type.endsWith("/package") && books.opened.has(r.target));
+    // Charts only: an embedded spreadsheet on a slide stays as it is.
+    if (!inside.length || !/<([\w.-]+:)?chartSpace[\s>]/.test(readPart(parts, part) ?? "")) continue;
+    for (const { target } of inside) {
+      let had = seen.get(target);
+      if (had === undefined) {
+        try {
+          had = unlinkWorkbook(books.opened.get(target)!);
+        } catch (error) {
+          // A damaged workbook no chart could be filled from stays as it was.
+          if (!(error instanceof PptxRefused && error.code === "broken")) throw error;
+          had = false;
+        }
+        seen.set(target, had);
+        if (had) books.written.add(target);
+      }
+      if (had) charts.add(part);
+    }
+  }
+  return charts;
+}
+
 /** Takes out the preview picture, which shows the old first slide, and PowerPoint's leftover `[trash]` entries. */
 function cleanUp(parts: Parts): void {
-  for (const name of [...parts.keys()]) if (/^(\[trash\]\/|docProps\/thumbnail\.)/i.test(name)) parts.delete(name);
+  const gone = new Set<string>();
+  const drop = (name: string) => {
+    parts.delete(name);
+    gone.add(name.toLowerCase());
+  };
+  for (const name of [...parts.keys()]) if (/^(\[trash\]\/|docProps\/thumbnail\.)/i.test(name)) drop(name);
   // A preview picture under another name is the one the file itself calls its thumbnail.
   const root = readPart(parts, "_rels/.rels");
-  for (const r of root ? all(parseXml(root), "rel:Relationship") : []) if (/\/thumbnail$/.test(r.attrs.Type ?? "")) parts.delete((r.attrs.Target ?? "").replace(/^\//, ""));
+  for (const r of root ? all(parseXml(root), "rel:Relationship") : []) if (/\/thumbnail$/.test(r.attrs.Type ?? "")) drop((r.attrs.Target ?? "").replace(/^\//, ""));
   for (const [part, tag] of [["_rels/.rels", "rel:Relationship"], ["[Content_Types].xml", "types:Override"]]) {
     const source = readPart(parts, part);
     if (!source) continue;
-    const gone = all(parseXml(source), tag).filter((e) => /\/thumbnail$/.test(e.attrs.Type ?? "") || /(^|\/)(docProps\/thumbnail\.|\[trash\]\/)/i.test(e.attrs.Target ?? e.attrs.PartName ?? ""));
-    if (gone.length) writePart(parts, part, splice(source, gone.map(remove)));
+    const named = all(parseXml(source), tag).filter(
+      (e) => /\/thumbnail$/.test(e.attrs.Type ?? "") || /(^|\/)(docProps\/thumbnail\.|\[trash\]\/)/i.test(e.attrs.Target ?? e.attrs.PartName ?? "") || gone.has((e.attrs.PartName ?? "").replace(/^\//, "").toLowerCase()),
+    );
+    if (named.length) writePart(parts, part, splice(source, named.map(remove)));
   }
 }
 
-/** The filled file, in the order asked what happened to each place, and the slides whose chart lost a link to an outside
- * workbook without being filled. Throws PptxRefused for a file it will not handle. */
-export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: number): { file: Uint8Array; outcomes: Outcome[]; unlinked: number[] } {
+/** The filled file and what happened to it. `unlinked` are the slides with a chart that lost a link to an outside
+ * workbook, filled or not; `unlinkedElsewhere` says one did that no slide holds itself, such as a layout's or master's. */
+export type Filled = { file: Uint8Array; outcomes: Outcome[]; unlinked: number[]; unlinkedElsewhere: boolean };
+
+/** Fills the places; the outcomes are in the order asked. Throws PptxRefused for a file it will not handle. */
+export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: number): Filled {
   if (places.length > MAX_PLACES) throw new PptxRefused("too-large");
   const books: Books = { opened: new Map(), written: new Set() };
   const parts = openPptx(bytes, books.opened, maxUnpacked);
@@ -146,9 +188,16 @@ export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: numbe
     }
     if (slide?.edits.length) writePart(parts, slide.part, splice(slide.source, runSplices(slide.source, slide.edits)));
   }
+  const charted = new Set([...unlinkCharts(parts), ...unlinkWorkbooks(parts, books)]);
   for (const name of books.written) parts.set(name, closeZip(books.opened.get(name)!));
-  const charted = unlinkCharts(parts);
-  const unlinked = charted.size ? names.flatMap((part, i) => (part && [...relations(parts, part).values()].some((r) => charted.has(r.target)) ? [i + 1] : [])) : [];
+  const onSlides = new Set<string>();
+  const unlinked = charted.size
+    ? names.flatMap((part, i) => {
+        const held = part ? [...relations(parts, part).values()].filter((r) => charted.has(r.target)) : [];
+        for (const r of held) onSlides.add(r.target);
+        return held.length ? [i + 1] : [];
+      })
+    : [];
   cleanUp(parts);
-  return { file: closeZip(parts), outcomes, unlinked };
+  return { file: closeZip(parts), outcomes, unlinked, unlinkedElsewhere: [...charted].some((c) => !onSlides.has(c)) };
 }

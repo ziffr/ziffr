@@ -56,7 +56,7 @@ describe("a Filled Copy", () => {
     expect(isSealed(stored.spots)).toBe(true);
     const copy = await downloadFilledCopy(me, id, NOVEMBER);
     expect(slideText(copy.file)).toBe("Revenue 100 in November 2026");
-    expect(copy.lines.find((l) => l.old === "1, 2, 3")?.new).toBe("70, 80, 100");
+    expect(copy.lines.find((l) => l.old === "Series 1 (Jan: 1, Feb: 2, Mar: 3)")?.new).toBe("Series 1 (Sep: 70, Oct: 80, Nov: 100)");
     const events = (await db().from("audit_events").select("object_name").eq("workspace_id", w.id).eq("kind", "own_powerpoint.downloaded").throwOnError()).data!;
     expect(events).toEqual([{ object_name: null }]);
   });

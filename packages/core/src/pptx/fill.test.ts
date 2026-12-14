@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { barChart, chart, chartFrame, deck, frame, group, names, paragraph, read, run, series, table, textBox, workbook } from "../test/pptx-deck";
+import { barChart, chart, chartFrame, deck, frame, group, names, paragraph, read, rels, run, series, table, textBox, workbook } from "../test/pptx-deck";
 import { fillPptx, type NumberFormat, type Place, type TextValue } from "./fill";
 import { openPptx } from "./open";
 
@@ -303,6 +303,57 @@ describe("charts in full", () => {
     expect(read(out, "ppt/charts/_rels/chart1.xml.rels")).not.toMatch(/External|somewhere/);
     expect(chartXml(out)).not.toContain("externalData");
     expect(() => openPptx(out)).not.toThrow();
+  });
+
+  it("breaks the links to other workbooks inside the workbook of a chart left as it is", () => {
+    const rows = '<row r="1"><c r="B1"><f>[1]Data!A1</f><v>5</v></c></row><row r="2"><c r="B2"><f t="shared" ref="B2:B3" si="0">[1]Data!A2</f><v>6</v></c></row><row r="3"><c r="B3"><f t="shared" si="0"/><v>7</v></c><c r="C3"><f>SUM(Table1[2026])</f><v>7</v></c></row>';
+    const main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const book = workbook(rows, {
+      "xl/workbook.xml": `<workbook ${main}><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets><externalReferences><externalReference r:id="rId2"/></externalReferences><definedNames><definedName name="Far">[1]Data!$A$1</definedName></definedNames></workbook>`,
+      "xl/_rels/workbook.xml.rels": rels(["rId1", "worksheet", "worksheets/sheet1.xml"], ["rId2", "externalLink", "externalLinks/externalLink1.xml"], ["rId3", "calcChain", "calcChain.xml"]),
+      "xl/externalLinks/externalLink1.xml": "<externalLink/>",
+      "xl/externalLinks/_rels/externalLink1.xml.rels": rels(["rId1", "externalLinkPath", "file:///C:/Users/anna/budget.xlsx", true]),
+      "xl/calcChain.xml": "<calcChain/>",
+    });
+    const file = deck(chartFrame(2, "c1"), { charts: [{ xml: chart(barChart(series(0, "B", [1, 2, 3]))), book }] });
+    const { file: out, unlinked, unlinkedElsewhere } = fillPptx(file, []);
+    expect({ unlinked, unlinkedElsewhere }).toEqual({ unlinked: [1], unlinkedElsewhere: false });
+    const inside = unzipSync(out)["ppt/embeddings/book1.xlsx"];
+    expect(Object.keys(unzipSync(inside)).filter((n) => /externalLink|calcChain/.test(n))).toEqual([]);
+    expect(read(inside, "xl/workbook.xml")).not.toContain("externalReference");
+    expect(read(inside, "xl/workbook.xml")).toContain('<definedName name="Far">#REF!</definedName>');
+    expect(read(inside, "xl/_rels/workbook.xml.rels")).not.toMatch(/externalLink|calcChain/);
+    const written = read(inside, "xl/worksheets/sheet1.xml");
+    expect([...written.matchAll(/<f>([^<]*)/g)].map((m) => m[1])).toEqual(["SUM(Table1[2026])"]);
+    expect(written).toContain('<c r="B3"><v>7</v></c>');
+    expect(() => openPptx(out)).not.toThrow();
+  });
+
+  it("says when a chart on a layout or master lost its link", () => {
+    const file = deck("", {
+      extra: {
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels": rels(["rId1", "chart", "../charts/chart9.xml"]),
+        "ppt/charts/chart9.xml": chart(barChart(series(0, "B", [1, 2, 3]))),
+        "ppt/charts/_rels/chart9.xml.rels": rels(["rId1", "oleObject", "file:///C:/somewhere/book.xlsx", true]),
+      },
+    });
+    const { file: out, unlinked, unlinkedElsewhere } = fillPptx(file, []);
+    expect({ unlinked, unlinkedElsewhere }).toEqual({ unlinked: [], unlinkedElsewhere: true });
+    expect(read(out, "ppt/charts/_rels/chart9.xml.rels")).not.toContain("somewhere");
+  });
+
+  it("takes a preview picture under any name out of the content types too", () => {
+    const type = (part: string, kind: string) => `<Override PartName="${part}" ContentType="${kind}"/>`;
+    const file = deck("", {
+      extra: {
+        "[Content_Types].xml": `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${type("/ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml")}${type("/preview.jpg", "image/jpeg")}</Types>`,
+        "_rels/.rels": rels(["rId1", "officeDocument", "ppt/presentation.xml"], ["rId2", "metadata/thumbnail", "preview.jpg"]),
+        "preview.jpg": "old picture",
+      },
+    });
+    const { file: out } = fillPptx(file, []);
+    expect(names(out)).not.toContain("preview.jpg");
+    expect(read(out, "[Content_Types].xml")).not.toContain("preview.jpg");
   });
 
   it("refuses a chart, or charts together, claiming more series or points than any chart holds", () => {
