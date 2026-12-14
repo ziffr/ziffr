@@ -119,7 +119,7 @@ describe("what Ziffr Cloud pushes and reads by Organisation", () => {
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides: [] });
     expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: true, size: null, overrides: [], catalogue: null, paidPlan: false });
     const page = await cloudFeatureAccessByOrganisation(caller, { limit: 100 });
-    expect(page.items.find((i) => i.organisation === org)).toEqual({ organisation: org, size: null, overrides: [], catalogue: null, paidPlan: false });
+    expect(page.items.find((i) => i.organisation === org)).toEqual({ organisation: org, size: null, overrides: [], catalogue: null, paidPlan: false, billingOwner: null });
     await expect(cloudFeatureAccessByOrganisation(caller, { after: "not-an-id", limit: 5 })).rejects.toBeInstanceOf(InvalidFeatureInput);
   });
 
