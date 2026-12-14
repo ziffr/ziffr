@@ -91,7 +91,7 @@ describe("the method picker's list", () => {
     expect(fit("partial")).toEqual({ entry: "partial", ok: false, reason: "Needs 3 Metrics on the canvas; there are 2." });
     expect(fit("bridge")).toEqual({ entry: "bridge", ok: false, reason: "Visits has no Breakdown for its latest period." });
     expect(entries.find((e) => e.id === "moves")!.defaults).toEqual({ metric: [t.visits.id], drivers: [t.revenue.id] });
-    expect(entries.every((e) => e.useWhen.length > 0 && e.dontUseWhen.length > 0)).toBe(true);
+    expect(entries.every((e) => e.example.length > 0 && e.notWhen.length > 0)).toBe(true);
   });
 
   it("shows an empty canvas as everything greyed with the same first step", async () => {
