@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { organisationsPausingAccessOf } from "@ziffr/core/organisation-block-state";
 import { signOut } from "@/app/auth-actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import { Button } from "@/components/ui/button";
 import { viewerId } from "@/lib/viewer";
 import { AskButton } from "./ask-button";
 
@@ -26,7 +27,7 @@ export default async function PausedPage() {
       </ul>
       <div className="mt-6 flex flex-wrap items-center gap-x-6 text-sm">
         <a href="/my-data" className="inline-flex min-h-11 items-center underline">Download my data</a>
-        <form action={signOut}><button type="submit" className="inline-flex min-h-11 items-center underline">Sign out</button></form>
+        <form action={signOut}><Button type="submit" variant="link" size="text" className="min-h-11 px-0 text-sm font-normal text-foreground underline">Sign out</Button></form>
       </div>
     </AuthShell>
   );
