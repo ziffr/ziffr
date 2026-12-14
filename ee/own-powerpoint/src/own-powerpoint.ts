@@ -1,6 +1,6 @@
 // Own PowerPoints (spec 0118, ticket 5; GLOSSARY: Own PowerPoint): the .pptx a person uploads for Ziffr to fill, kept with
 // its file name, both sealed with the Workspace Key. Who may: an Owner, Admin or Member for their own files, never a Guest,
-// an Access Key or the demo; uploading and replacing also need the Feature Access key `own_powerpoint`, deleting never does.
+// an Access Key or the demo; uploading and replacing (new-version.ts) also need the Feature Access key `own_powerpoint`, deleting never does.
 // Nobody else lists, replaces or deletes a file, an Owner included: every query names the Workspace AND the person, and a
 // file of somebody else answers like one that does not exist. The upload is untrusted: size first, then openPptx in a
 // worker with a time and a memory limit, before anything is stored. An upload keeps its slot until the row is written, since
@@ -47,7 +47,7 @@ export function fileId(id: unknown): string {
 }
 
 /** The upload held to its shape, size first: nothing reads a file that is too large. */
-function checked(upload: OwnPowerpointUpload): { name: string; bytes: Uint8Array } {
+export function checked(upload: OwnPowerpointUpload): { name: string; bytes: Uint8Array } {
   const { name, bytes } = upload;
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) throw new Refused("Choose a .pptx file.");
   if (bytes.byteLength > OWN_POWERPOINT_LIMITS.bytes) throw new Refused("A PowerPoint file may be at most 10 MB.");
@@ -69,7 +69,7 @@ async function check(bytes: Uint8Array): Promise<void> {
 }
 
 /** The sealed columns of a checked upload, ready to write. */
-async function row(actor: Actor, id: string, file: { name: string; bytes: Uint8Array }) {
+export async function row(actor: Actor, id: string, file: { name: string; bytes: Uint8Array }) {
   const sealed = await sealRow("own_powerpoints", actor.workspaceId, { id, name: file.name, content: Buffer.from(file.bytes.buffer, file.bytes.byteOffset, file.bytes.byteLength).toString("base64") });
   return { name: sealed.name as string, content: sealed.content as string, bytes: file.bytes.byteLength };
 }
@@ -108,30 +108,6 @@ export async function uploadOwnPowerpoint(actor: Actor, upload: OwnPowerpointUpl
     // No file name and no other words of the file in the Audit Log.
     await audit(actor, { kind: "own_powerpoint.uploaded" });
     return id;
-  });
-}
-
-/** Puts a new version in place of one of the person's files; no history is kept, and its Fill Spots are cleared. */
-export async function replaceOwnPowerpoint(actor: Actor, id: unknown, upload: OwnPowerpointUpload): Promise<void> {
-  assertMay(actor);
-  await assertFeature(actor, "own_powerpoint");
-  const own = fileId(id);
-  const file = checked(upload);
-  const { data: there, error: unread } = await db().from("own_powerpoints").select("id")
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", own).maybeSingle();
-  if (unread) throw new Error("Your PowerPoint files could not be read.");
-  if (!there) throw new Refused(NOT_FOUND);
-  await inSlot(actor.personId, "upload", OWN_POWERPOINT_LIMITS, async () => {
-    await check(file.bytes);
-    const { data, error } = await db().from("own_powerpoints").update({ ...(await row(actor, own, file)), spots: null, updated_at: new Date().toISOString() })
-      .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", own).select("id");
-    if (error) {
-      // The code only: the message could quote the row.
-      console.error("An Own PowerPoint could not be kept:", error.code);
-      throw new Error("The file could not be kept.");
-    }
-    if (!data?.length) throw new Refused(NOT_FOUND);
-    await audit(actor, { kind: "own_powerpoint.replaced" });
   });
 }
 

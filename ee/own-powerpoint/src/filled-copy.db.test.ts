@@ -10,7 +10,8 @@ import { reencryptionJob } from "@ziffr/core/workspace-key-job";
 import { forgetWorkspaceKey, isSealed } from "@ziffr/core/workspace-keys";
 import { getFillSpots, listOwnPowerpointPlaces, mappingScreen, saveFillSpots, type FillSpot } from "./fill-spots";
 import { checkFilledCopy, downloadFilledCopy, previewFigures } from "./filled-copy";
-import { replaceOwnPowerpoint, uploadOwnPowerpoint } from "./own-powerpoint";
+import { replaceOwnPowerpoint } from "./new-version";
+import { uploadOwnPowerpoint } from "./own-powerpoint";
 
 const FILE = deck(textBox(2, paragraph(run("Revenue 41 in October 2026"))) + chartFrame(3, "c1"), {
   charts: [{ xml: chart(barChart(series(0, "B", [1, 2, 3]))) }],
@@ -120,7 +121,7 @@ describe("a Filled Copy", () => {
     expect(JSON.stringify(copy.lines)).not.toMatch(/100|80|70/);
   });
 
-  it("is the uploader's alone, takes no made-up place, and replacing the file clears the choices", async () => {
+  it("is the uploader's alone, takes no made-up place, and a file with other words keeps none of the choices", async () => {
     const { w, me, metric, id } = await setup();
     const spots = await spotsFor(me, id, metric.id);
     await saveFillSpots(me, id, spots);
@@ -137,7 +138,7 @@ describe("a Filled Copy", () => {
     await reencryptionJob({ only: [w.id] });
     const [stored] = (await db().from("own_powerpoints").select("spots").eq("id", id).throwOnError()).data!;
     expect(isSealed(stored.spots)).toBe(true);
-    await replaceOwnPowerpoint(me, id, { name: "Board.pptx", bytes: FILE });
+    await replaceOwnPowerpoint(me, id, { name: "Board.pptx", bytes: deck(textBox(2, paragraph(run("Costs 5")))) });
     expect(await getFillSpots(me, id)).toEqual([]);
   });
 });

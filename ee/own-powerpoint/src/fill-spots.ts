@@ -121,6 +121,8 @@ export type MappingPlace =
 /** What the mapping screen shows of one file. */
 export type MappingScreen = {
   name: string;
+  /** Which version of the file this is; sent back with the choices, so none is saved onto a newer file. */
+  version: string;
   slides: { slide: number; title?: string; places: MappingPlace[]; left: ListedSlide["left"] }[];
   /** Only the Metrics this person may see. */
   metrics: { id: number; name: string; period: string }[];
@@ -137,6 +139,7 @@ export async function mappingScreen(actor: Actor, id: unknown): Promise<MappingS
     const stored = new Map(file.spots.map((s) => [refKey(s.ref), masked(s, seen)]));
     return {
       name: file.name,
+      version: file.updatedAt,
       slides: slides.map(({ slide, title, places, left }) => ({
         slide,
         title,
@@ -220,11 +223,12 @@ function checked(input: unknown, slides: ListedSlide[], seen: Map<number, { peri
 }
 
 /** Keeps which figure goes where, in place of what was kept before. */
-export async function saveFillSpots(actor: Actor, id: unknown, input: unknown): Promise<void> {
+export async function saveFillSpots(actor: Actor, id: unknown, input: unknown, version?: unknown): Promise<void> {
   assertMay(actor);
   await assertFeature(actor, "own_powerpoint");
   await inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, async () => {
     const file = await readOwnFile(actor, id);
+    if (version !== undefined && version !== file.updatedAt) throw new Refused("This file has a new version. Open it again.");
     const slides = await refusing(() => listPptxInWorker(file.bytes));
     const spots = checked(input, slides, await seenMetrics(actor), file.spots);
     const text = JSON.stringify(spots);

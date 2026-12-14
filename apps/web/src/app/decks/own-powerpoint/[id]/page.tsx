@@ -10,6 +10,7 @@ import { isDemo } from "@/lib/auth";
 import { ownPowerpointOn } from "@/lib/own-powerpoint-switch";
 import { currentActor } from "@/lib/viewer";
 import { Mapping } from "./mapping";
+import { NewVersion } from "./new-version";
 
 export default async function OwnPowerpointPage({ params }: { params: Promise<{ id: string }> }) {
   if (!ownPowerpointOn() || (await isDemo())) notFound();
@@ -29,7 +30,13 @@ export default async function OwnPowerpointPage({ params }: { params: Promise<{ 
     <>
       <PageHeader title={read.screen?.name ?? "Your PowerPoint"} sub="Say which number is which Metric. What you leave stays as typed.">{back}</PageHeader>
       <DesktopOnly path={`/decks/own-powerpoint/${id}`} />
-      {read.screen ? <Mapping id={id} screen={read.screen} /> : <p role="alert">{read.words}</p>}
+      {read.screen ? (
+        <>
+          <NewVersion id={id} />
+          {/* Keyed by the version: a new file starts the screen again with what was carried over. */}
+          <Mapping key={read.screen.version} id={id} screen={read.screen} />
+        </>
+      ) : <p role="alert">{read.words}</p>}
     </>
   );
 }
