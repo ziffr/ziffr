@@ -413,6 +413,7 @@ const CASES: Record<string, Case> = {
   "pack-actions:updateFromTheMarketplace": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0", { assistantTexts: true }] },
   "pack-actions:readIncludedPackFile": { blocked: () => ["ziffr/sales"] },
   "pack-actions:installIncludedPackFile": { blocked: () => ["ziffr/sales", { assistantTexts: true }] },
+  "settings/usage/actions:setUpUsageFigures": { blocked: () => ["workspace"] },
   "pack-actions:readIncludedUpdatePlan": { nothing: "the demo has no Pack installed to update", blocked: () => [1] },
   "pack-actions:updateIncludedPackFile": { nothing: "the demo has no Pack installed to update", blocked: () => [1, { assistantTexts: true }] },
   "pack-actions:takeOffer": { nothing: "the demo has no new version of a Pack's item waiting", blocked: () => ["templates", 1] },

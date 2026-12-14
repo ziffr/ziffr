@@ -390,7 +390,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
     const breakdown = (Array.isArray(raw.breakdown) ? raw.breakdown : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
     const period = named ?? periodStart(day, target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
     const r = await submitValue({
-      source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
+      source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id) || undefined, import: true,
       text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
       value: { value, breakdown }, period: named ?? undefined,
     }, effects);

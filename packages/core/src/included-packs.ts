@@ -5,6 +5,7 @@
 // a query; the text installed is always the bundled text, checked in full by checkPack like any Pack's file (the build
 // checks it too: included-packs.test.ts). Owners and Admins only, never an Access Key, never the demo; nothing installs
 // without a person's call, and an update is offered, never applied by itself. Nothing here leaves the Installation.
+import { isInstallationAdmin } from "./installation-admins";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { checkPack, versionBelow, type Pack } from "./pack";
@@ -87,7 +88,8 @@ export async function listIncludedPacks(actor: Actor): Promise<IncludedPackListi
   if ((actor as { key?: unknown }).key || (actor.role !== "owner" && actor.role !== "admin")) return [];
   const { data } = await db().from("pack_installs").select("id, pack_id, version, source").eq("workspace_id", actor.workspaceId);
   const mine = new Map((data ?? []).map((r) => [String(r.pack_id), r]));
-  return [...bundledPacks().values()].map(({ id, pack }) => {
+  const admin = await isInstallationAdmin(actor);
+  return [...bundledPacks().values()].filter(({ id }) => admin || id !== INSTALLATION_ADMIN_PACK).map(({ id, pack }) => {
     const row = mine.get(id);
     // Only an install made from the bundle is offered the bundled version: an uploaded file under the same id is not Ziffr's.
     const from = row && row.source === "included" ? String(row.version) : null;
@@ -100,9 +102,18 @@ export async function listIncludedPacks(actor: Actor): Promise<IncludedPackListi
   });
 }
 
+/** The one kit only an Installation Admin is offered: it is about the Installation, which nobody else runs (#2348). */
+export const INSTALLATION_ADMIN_PACK = "ziffr/ziffr-operations";
+
+/** Refuses the kit about the Installation to anyone but an Installation Admin. */
+export async function assertMayHavePack(actor: Actor, packId: string): Promise<void> {
+  if (packId === INSTALLATION_ADMIN_PACK && !(await isInstallationAdmin(actor))) throw new Forbidden("Only Installation Admins set up Ziffr operations.");
+}
+
 /** The Preview of one of Ziffr's own Packs, drawn later with Sample Data (Owners and Admins); nothing is written. */
 export async function readIncludedPack(actor: Actor, packId: string): Promise<PackRead> {
   assertManages(actor);
+  await assertMayHavePack(actor, packId);
   return previewPack(actor, bundled(packId).text, INCLUDED);
 }
 
@@ -111,6 +122,7 @@ export async function readIncludedPack(actor: Actor, packId: string): Promise<Pa
  * stays. Called only by a person's click; audited as `pack.installed` with source included. Returns the install's id. */
 export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean } = {}): Promise<number> {
   assertManages(actor);
+  await assertMayHavePack(actor, packId);
   return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
 }
 

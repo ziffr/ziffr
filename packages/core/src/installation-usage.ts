@@ -153,6 +153,12 @@ export async function installationUsage(actor: InstallationActor | UsageKeyActor
   if ("personId" in actor) await assertInstallationAdmin(actor);
   else if ((actor as { usageKey?: unknown }).usageKey !== true) throw new Forbidden();
   const { from, to } = usageRange(input);
+  return storedUsageDays(from, to);
+}
+
+/** The stored days with the small-number rule applied, without asking who: for installationUsage and for the nightly fill
+ * of Ziffr operations (usage-set-up.ts), which check that themselves. */
+export async function storedUsageDays(from: string, to: string): Promise<UsageDay[]> {
   const { data, error } = await db().from("installation_usage_daily").select("day, figures").gte("day", from).lte("day", to).order("day", { ascending: true }).limit(USAGE_MAX_DAYS);
   if (error) throw new Error("The figures could not be read.");
   return (data ?? []).map((r) => usageDayView(String(r.day), r.figures));

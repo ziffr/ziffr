@@ -6,7 +6,13 @@ The figures are counts. They never name a Workspace, a Metric or a person, and a
 
 The Usage Feed is a [Feed](feeds.md) that lives in this repository (`packages/feed-usage`, MIT like the other packages for programs). It is **off until you set two keys**, and it makes no request to any address you did not name.
 
-## Set it up, once
+## With one button
+
+An Installation Admin opens **Workspace → Usage** in the Workspace that should hold the numbers and presses **Set up Ziffr operations**. Ziffr installs the Starter Kit there, makes its Metrics and dashboard, fills the last 30 days from the totals it has counted and adds yesterday's every night, with the daily `usage-rollup` job. No Feed Key and no program. The second factor is asked where it is on. **Set up Workspace usage**, for Owners and Admins, does the same with that Workspace's own figures, as its Owner or Admin sees them; it starts with yesterday, because they are not stored by day.
+
+The Metrics are private to the person who pressed until they share them, and nothing is sent to anyone. Filling stops when that person no longer has the role (or, for Ziffr operations, is no longer an Installation Admin), is blocked, the Workspace's trial has ended, or the Feed "Ziffr operations" or "Workspace usage" is deleted under Connectors. Consider leaving that Workspace out of every figure (step 3 below). The steps below are for a Workspace on another Installation, or if you want to run the program yourself.
+
+## Set it up by hand
 
 The quickest way is the **Ziffr operations** Starter Kit: it brings a Metric for every figure below, with the right period, Aggregation and units, and a dashboard.
 
