@@ -13,6 +13,12 @@ Three things hold for every question on this page:
 - "Can't tell" and "Nothing stands out" are real answers. They mean the numbers you have do not show it, not that it is not there.
 - Every example sentence below is what Ziffr really answered for made-up numbers. Most are counted by the month. A Metric counted by the day or the week works the same way, in days or weeks.
 
+## Ziffr helps you judge. It does not judge for you
+
+No analysis is always right, whether it is Ziffr's or anyone else's. An answer depends strongly on the numbers put in: how many there are, how complete and how correct they are, and how much they swing. Even "quite sure" can be wrong. So check important figures against their source, and add what you know before you decide.
+
+Ziffr does not claim to tell you the truth, and it gives no business, financial, tax, legal or investment advice. The decisions are yours. If you use Ziffr at ziffr.net, section 11 of the [terms](https://ziffr.net/terms) says who is responsible for what.
+
 ## I want to know…
 
 | I want to know… | Ask this |
