@@ -14,7 +14,8 @@
       "limits": [
         "1 Workspace",
         "10 numbers",
-        "3 people"
+        "3 people",
+        "The 4 everyday analyses"
       ],
       "note": "Price includes VAT."
     },
@@ -24,9 +25,11 @@
       "pricePerYear": 90,
       "currency": "EUR",
       "limits": [
-        "1 Workspace",
+        "3 Workspaces",
         "50 numbers",
-        "5 people"
+        "5 people",
+        "The 4 everyday analyses",
+        "Write your own analyses"
       ],
       "note": "Price includes VAT."
     },
@@ -38,7 +41,9 @@
       "limits": [
         "10 Workspaces",
         "No limit on numbers or people",
-        "Release Lists, 25 recipients"
+        "Release Lists, 25 recipients",
+        "All 16 analyses",
+        "Write your own analyses"
       ],
       "note": "Price includes VAT."
     },
@@ -50,7 +55,9 @@
       "limits": [
         "Unlimited Workspaces",
         "No limit on numbers or people",
-        "Release Lists, 250 recipients"
+        "Release Lists, 250 recipients",
+        "All 16 analyses",
+        "Write your own analyses"
       ],
       "note": "Price includes VAT."
     }

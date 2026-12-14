@@ -58,5 +58,6 @@ describe("digest size", () => {
   });
   it("quotes the published prices", () => {
     expect(plans.plans.map((p) => [p.name, p.pricePerMonth, p.pricePerYear])).toEqual([["Free", 0, 0], ["Founder", 9, 90], ["Team", 19, 190], ["Business", 79, 790]]);
+    expect(plans.plans[1]?.limits[0]).toBe("3 Workspaces");
   });
 });
