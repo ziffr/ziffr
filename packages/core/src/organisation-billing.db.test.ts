@@ -132,8 +132,40 @@ describe("the Billing Owner of an Organisation", () => {
     expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
     await db().from("organisation_blocks").delete().eq("organisation_id", s.organisation).throwOnError();
     expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
-    // The suspended offer is still there and can be accepted once unblocked.
-    await acceptOrganisationBilling({ personId: s.member }, s.organisation);
-    expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.member);
+    // The offer ended with the block: unblocking revives nothing.
+    await expect(acceptOrganisationBilling({ personId: s.member }, s.organisation)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("an offer to a person who left, or made by one who lost the right to offer, cannot be accepted later", async () => {
+    const s = await setup();
+    await takeBillingAsFirstBuyer(s.me, s.organisation);
+    await offerOrganisationBilling(s.me, s.organisation, s.member);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.member).throwOnError();
+    expect((await s.stored())!.pending_billing_owner_id).toBeNull();
+    await db().from("memberships").insert({ workspace_id: s.w.id, user_id: s.member, role: "member" }).throwOnError();
+    await expect(acceptOrganisationBilling({ personId: s.member }, s.organisation)).rejects.toBeInstanceOf(Forbidden);
+    // The offerer (the holder) is replaced behind the offer's back: the offer must not carry on.
+    await offerOrganisationBilling(s.me, s.organisation, s.member);
+    await db().from("organisation_billing").update({ billing_owner_id: s.admin2 }).eq("organisation_id", s.organisation).throwOnError();
+    await expect(acceptOrganisationBilling({ personId: s.member }, s.organisation)).rejects.toBeInstanceOf(Forbidden);
+    // An offer made by an Admin while none was named, then the stored holder appears: the Admin may no longer offer.
+    await db().from("organisation_billing").update({ billing_owner_id: null, pending_billing_owner_id: s.member, offered_by: s.admin2 }).eq("organisation_id", s.organisation).throwOnError();
+    await db().from("organisation_admins").delete().eq("organisation_id", s.organisation).eq("person_id", s.admin2).throwOnError();
+    await expect(acceptOrganisationBilling({ personId: s.member }, s.organisation)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("clears the holder and the offer of a person whose only Workspace is deleted", async () => {
+    const s = await setup();
+    const other = await workspace("Other", { organisation: s.organisation }); cleanups.push(other.cleanup);
+    const solo = await other.person("member");
+    const solo2 = await other.person("member");
+    await db().from("organisation_billing").upsert({ organisation_id: s.organisation, billing_owner_id: solo, pending_billing_owner_id: solo2, offered_by: solo }).throwOnError();
+    expect(await effectiveBillingOwnerOf(s.organisation)).toBe(solo);
+    await other.cleanup();
+    const row = await s.stored();
+    expect(row!.billing_owner_id).toBeNull();
+    expect(row!.pending_billing_owner_id).toBeNull();
+    expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
+    expect(await s.log("Billing default changed")).toBe(1);
   });
 });
