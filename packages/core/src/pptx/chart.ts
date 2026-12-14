@@ -217,6 +217,10 @@ export function fillChart(parts: Parts, books: Books, chart: string, place: Char
 /** What a chart that can be filled holds now: its series by `c:idx` and, when its points can be renamed, their names.
  * A `date` category is the day number the file holds. */
 export type ChartData = {
+  /** The chart's own title, where it has one as text. */
+  title?: string;
+  /** What a person calls it: "Column chart", "Pie chart", "Combined chart". */
+  kind: string;
   series: { index: number; name: string; values: (number | null)[] }[];
   categories: { kind: "text" | "date"; names: string[] } | null;
   /** The names are grouped on several levels, so they are not offered. */
@@ -233,6 +237,27 @@ function cached(holder: Element | undefined, kind: "num" | "str" | "multiLvlStr"
   if (levels.length !== 1) return null;
   const found = new Map(children(levels[0], "c:pt").map((p) => [Number(p.attrs.idx), child(p, "c:v")?.text]));
   return Array.from({ length: count }, (_, i) => found.get(i));
+}
+
+const KIND_WORDS: Record<string, string> = {
+  bar: "Column chart", line: "Line chart", area: "Area chart", pie: "Pie chart", ofPie: "Pie chart", doughnut: "Doughnut chart",
+};
+
+/** The kind and title of a chart, in a person's words. */
+function described(root: Element): { kind: string; title?: string } {
+  const kinds = new Set(
+    groupsOf(root).map((g) => {
+      const key = g.name.replace(/^c:|(3D)?Chart$/g, "");
+      return key === "bar" && child(g, "c:barDir")?.attrs.val === "bar" ? "Bar chart" : (KIND_WORDS[key] ?? "Chart");
+    }),
+  );
+  const tx = path(root, "c:chart", "c:title", "c:tx");
+  const rich = child(tx, "c:rich");
+  const words = rich
+    ? children(rich, "a:p").map((p) => all(p, "a:t").map((t) => t.text).join("")).join(" ")
+    : (cached(tx, "str") ?? []).join(" ");
+  const title = words.replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, 200);
+  return { kind: kinds.size === 1 ? [...kinds][0] : "Combined chart", ...(title ? { title } : {}) };
 }
 
 /** Reads a chart and tries the same steps `fillChart` takes, writing nothing: the data of a chart that can be filled,
@@ -267,19 +292,20 @@ export function readChart(parts: Parts, books: Books, chart: string): ChartData 
     const reason = tried();
     if (reason) return { reason };
 
+    const about = described(root);
     const holder = child(every[0], "c:cat");
     const multi = child(holder, "c:multiLvlStrRef");
-    if (children(child(multi, "c:multiLvlStrCache"), "c:lvl").length > 1) return { series, categories: null, grouped: true };
+    if (children(child(multi, "c:multiLvlStrCache"), "c:lvl").length > 1) return { ...about, series, categories: null, grouped: true };
     const kind = multi || child(holder, "c:strRef") ? ("text" as const) : child(holder, "c:numRef") ? ("date" as const) : null;
     const points = kind && cached(holder, multi ? "multiLvlStr" : kind === "text" ? "str" : "num");
-    if (!kind || !points) return { series, categories: null };
+    if (!kind || !points) return { ...about, series, categories: null };
     const names = points.map((v) => (v ?? "").slice(0, 200));
     const day = { period: { start: "2000-01-01", span: "month", yearStart: 1 } };
     try {
-      return { series, categories: tried(names.map((n) => (kind === "text" ? n : day))) ? null : { kind, names } };
+      return { ...about, series, categories: tried(names.map((n) => (kind === "text" ? n : day))) ? null : { kind, names } };
     } catch (error) {
       if (!(error instanceof Left)) throw error;
-      return { series, categories: null };
+      return { ...about, series, categories: null };
     }
   } catch (error) {
     if (error instanceof Left) return { reason: error.reason };

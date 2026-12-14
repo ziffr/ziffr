@@ -18,10 +18,11 @@ import { all, child, children, parseXml, path, PptxRefused, type Element } from 
  * as the slides are not reordered and the old text is unchanged. */
 export type PlaceRef = Omit<TextPlace, "value"> | Omit<CellPlace, "value"> | { kind: "chart"; slide: number; shape: string };
 
-/** One fillable place. `name` is the shape's name in the file; `context` the text around it. */
+/** One fillable place. `name` says in plain words where it stands, such as "Text box 2" or "Table, row 2, column 3"
+ * (never the file's own shape names); `context` is the text around it, with the place itself starting at `at`. */
 export type ListedPlace = { name: string } & (
-  | { ref: Exclude<PlaceRef, { kind: "chart" }>; holds: "number"; value: number; format: NumberFormat; context: string }
-  | { ref: Exclude<PlaceRef, { kind: "chart" }>; holds: "period"; period: PeriodShape; context: string }
+  | { ref: Exclude<PlaceRef, { kind: "chart" }>; holds: "number"; value: number; format: NumberFormat; context: string; at: number }
+  | { ref: Exclude<PlaceRef, { kind: "chart" }>; holds: "period"; period: PeriodShape; context: string; at: number }
   | ({ ref: Extract<PlaceRef, { kind: "chart" }>; holds: "chart" } & ChartData)
 );
 
@@ -31,8 +32,8 @@ export type ListedReason = LeftReason | "speaker-notes" | "layout-text" | "not-a
 /** One thing left as it was; `old` is the text concerned, when it is one stretch of text. */
 export type ListedLeft = { reason: ListedReason; words: string; name?: string; old?: string };
 
-/** One slide, counted from 1 in the order shown. */
-export type ListedSlide = { slide: number; places: ListedPlace[]; left: ListedLeft[] };
+/** One slide, counted from 1 in the order shown, with the text of its title where it has one. */
+export type ListedSlide = { slide: number; title?: string; places: ListedPlace[]; left: ListedLeft[] };
 
 const WORDS: Record<ListedReason, string> = {
   "no-such-place": "Ziffr cannot tell this part of the slide apart, so it stays as it is.",
@@ -118,16 +119,21 @@ function listParagraph(listing: Listing, out: ListedSlide, at: { shape: string; 
 function textPlace(slide: number, at: { shape: string; name: string; row?: number; column?: number; index: number }, whole: string, found: Exclude<Found, { holds: "other" }>): ListedPlace {
   const stretch = { slide, shape: at.shape, paragraph: at.index, start: found.start, old: found.old };
   const ref = at.row === undefined ? { kind: "text" as const, ...stretch } : { kind: "cell" as const, ...stretch, row: at.row, column: at.column! };
-  const context = short(whole.slice(Math.max(0, found.start - CONTEXT), found.start + found.old.length + CONTEXT));
-  const common = { ref, name: short(at.name), context };
+  const from = Math.max(0, found.start - CONTEXT);
+  const to = found.start + found.old.length + CONTEXT;
+  // "…" says the text was cut there.
+  const lead = from > 0 ? "…" : "";
+  const context = short(lead + whole.slice(from, to) + (to < whole.length ? "…" : ""));
+  const name = at.row === undefined ? at.name : `${at.name}, row ${at.row + 1}, column ${at.column! + 1}`;
+  const common = { ref, name, context, at: lead.length + found.start - from };
   return found.holds === "number" ? { ...common, holds: "number", value: found.value, format: found.format } : { ...common, holds: "period", period: found.period };
 }
 
 /** A shape that holds no text of its own: a chart, or something left. */
-function listObject(listing: Listing, out: ListedSlide, rels: Map<string, Relation>, shape: { element: Element; fallback: boolean; id: string }, name: string): void {
+function listObject(listing: Listing, out: ListedSlide, rels: Map<string, Relation>, shape: { element: Element; fallback: boolean; id: string }, fileName: string, name: string): void {
   const reference = path(shape.element, "a:graphic", "a:graphicData", "c:chart");
   const no = (reason: ListedReason) => add(listing, out.left, leftOf(reason, name));
-  if (/^think-cell/i.test(name)) return no("think-cell");
+  if (/^think-cell/i.test(fileName)) return no("think-cell");
   if (!reference) {
     const reason = notText(shape.element);
     return no(reason === "no-such-place" ? "embedded-object" : reason);
@@ -142,8 +148,43 @@ function listObject(listing: Listing, out: ListedSlide, rels: Map<string, Relati
   const data = readChart(listing.parts, listing.books, chart);
   if ("reason" in data) return no(data.reason);
   const { grouped, ...drawn } = data;
-  add(listing, out.places, { ref: { kind: "chart", slide: out.slide, shape: shape.id }, name: short(name), holds: "chart", ...drawn });
+  add(listing, out.places, { ref: { kind: "chart", slide: out.slide, shape: shape.id }, name, holds: "chart", ...drawn });
   if (grouped) no("grouped-categories");
+}
+
+/** The kind of placeholder a shape is, where it is one. */
+const placeholder = (element: Element) => path(element, "p:nvSpPr", "p:nvPr", "p:ph")?.attrs.type;
+const isTitle = (element: Element) => /^(title|ctrTitle)$/.test(placeholder(element) ?? "");
+
+/** The slide's title as one line. */
+function titleOf(shapes: { element: Element; fallback: boolean }[]): string | undefined {
+  const found = shapes.find((s) => !s.fallback && isTitle(s.element));
+  if (!found) return undefined;
+  return short(paragraphs(found.element).map((p) => textOf(p.paragraph)).join(" ").replace(/[\s\p{Cc}]+/gu, " ").trim()) || undefined;
+}
+
+/** What a person would call each shape of a slide, counted by kind in the order of the file: "Title", "Text box 2",
+ * "Table", "Chart 2". Empty text boxes are not counted. */
+function plainNames(shapes: { element: Element }[]): Map<Element, string> {
+  const kinds = shapes.map(({ element }) => {
+    if (path(element, "a:graphic", "a:graphicData", "a:tbl")) return "Table";
+    if (path(element, "a:graphic", "a:graphicData", "c:chart")) return "Chart";
+    if (element.name === "p:pic") return "Picture";
+    if (element.name !== "p:sp") return "Object";
+    if (isTitle(element)) return "Title";
+    if (placeholder(element) === "subTitle") return "Subtitle";
+    return paragraphs(element).some((p) => textOf(p.paragraph).trim()) ? "Text box" : "Shape";
+  });
+  const total = new Map<string, number>();
+  for (const kind of kinds) total.set(kind, (total.get(kind) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return new Map(shapes.map(({ element }, i) => {
+    const kind = kinds[i];
+    const n = (seen.get(kind) ?? 0) + 1;
+    seen.set(kind, n);
+    // Text boxes are always numbered; other kinds only where a slide has more than one.
+    return [element, kind === "Text box" || total.get(kind)! > 1 ? `${kind} ${n}` : kind];
+  }));
 }
 
 /** The part a relationship of this kind points to. */
@@ -216,8 +257,13 @@ export function listPptx(bytes: Uint8Array, maxUnpacked?: number): ListedSlide[]
     const shapes = walkShapes(root);
     const uses = new Map<string, number>();
     for (const { id } of shapes) if (id !== undefined) uses.set(id, (uses.get(id) ?? 0) + 1);
+    const names = plainNames(shapes);
+    const title = titleOf(shapes);
+    if (title) out.title = title;
     for (const { element, fallback, id } of shapes) {
-      const name = (child(element.children.find((c) => child(c, "p:cNvPr")), "p:cNvPr")?.attrs.name ?? "");
+      const name = names.get(element)!;
+      // The file's own name for the shape is read only to know a think-cell object; it is never returned.
+      const fileName = child(element.children.find((c) => child(c, "p:cNvPr")), "p:cNvPr")?.attrs.name ?? "";
       // A place holds the id as it stands, so one too long to return is not offered.
       const usable = id !== undefined && id.length <= MAX_STRING;
       const table = path(element, "a:graphic", "a:graphicData", "a:tbl");
@@ -228,7 +274,7 @@ export function listPptx(bytes: Uint8Array, maxUnpacked?: number): ListedSlide[]
         if (!hasText || typedDigits(element)) add(listing, out.left, leftOf(usable ? "shared-id" : "no-such-place", name));
       } else if (hasText) {
         for (const { paragraph, ...at } of paragraphs(element)) listParagraph(listing, out, { shape: id, name, fallback, ...at }, paragraph);
-      } else listObject(listing, out, rels, { element, fallback, id }, name);
+      } else listObject(listing, out, rels, { element, fallback, id }, fileName, name);
     }
     listAround(listing, out, rels);
     return out;

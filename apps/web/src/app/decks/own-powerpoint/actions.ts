@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { Refused } from "@ziffr/core/actor";
-import { deleteOwnPowerpoint, saveFillSpots } from "@ziffr/ee-own-powerpoint";
+import { deleteOwnPowerpoint, previewFigures, saveFillSpots } from "@ziffr/ee-own-powerpoint";
 import { attempt } from "@/lib/action-result";
 import { ownPowerpointOn } from "@/lib/own-powerpoint-switch";
 import { currentActor } from "@/lib/viewer";
@@ -33,4 +33,9 @@ export async function keepSpots(id: string, spots: unknown) {
     await saveFillSpots(await acting(), id, spots);
     return { kept: true };
   });
+}
+
+/** The figures the person sees of the Metrics they chose, to show how each will be written. */
+export async function figuresOf(metricIds: unknown) {
+  return attempt(async () => previewFigures(await acting(), metricIds));
 }
