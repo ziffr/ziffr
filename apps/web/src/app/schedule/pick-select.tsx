@@ -4,6 +4,6 @@
 import { NativeSelect } from "@/components/ui/native-select";
 
 /** A select that submits its form as soon as the choice changes. */
-export function PickSelect({ id, name, defaultValue, className, children }: { id: string; name: string; defaultValue: string; className?: string; children: React.ReactNode }) {
-  return <NativeSelect id={id} name={name} defaultValue={defaultValue} className={className} onChange={(e) => e.currentTarget.form?.requestSubmit()}>{children}</NativeSelect>;
+export function PickSelect({ id, name, defaultValue, className, children, "aria-label": label }: { id: string; name: string; defaultValue: string; className?: string; children: React.ReactNode; "aria-label"?: string }) {
+  return <NativeSelect id={id} aria-label={label} name={name} defaultValue={defaultValue} className={className} onChange={(e) => e.currentTarget.form?.requestSubmit()}>{children}</NativeSelect>;
 }

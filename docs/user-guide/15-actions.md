@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/page.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/schedule/filters-sheet.tsx, apps/web/src/app/schedule/jump-sheet.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
+<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/page.tsx, apps/web/src/app/schedule/schedule-view.tsx, apps/web/src/app/schedule/groups.ts, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
 <!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts, packages/core/src/action-links.ts; terms: Action, Thread, Action link -->
 # Actions and Changes
 
@@ -18,7 +18,7 @@ A Workflow can have **checklist items to tick off** (see [Workflows](11-workflow
 
 ## Where Actions show up
 
-**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day, with the ones you asked under **Asked by me**. The old address of the Actions page, `/actions`, opens the Schedule with **Asked by me**. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
+**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them in its look-ahead. The old address of the Actions page, `/actions`, opens the Schedule. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
 
 ## Share Proposals: sharing an assistant prepared
 
@@ -72,17 +72,19 @@ A Checklist Task has no Metric to see, so a different rule decides who reads it:
 
 ## The Schedule
 
-The Schedule is one timeline: what is coming for you, what you asked of others and what happened, earliest first, grouped by day under day headings that stay at the top while you scroll. It shows only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
+The Schedule is a calm look-ahead: what is coming for you, what you asked of others and what happened. It shows only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
 
-It shows one calendar **quarter** at a time, such as Q4 2026. It opens on the current quarter starting today; the earlier days of it are behind **Earlier this quarter** at the top. What is late (values overdue, Approvals, Tasks and Questions waiting for you) is pinned above today under **Late**, whichever quarter you look at. A stretch of days with nothing says so in one line, such as "Nothing until 14 Dec". One row at the top has the arrows for the **previous** and **next quarter**, the quarter's name and the filters; on a computer it also has **Today**, and on a phone the quarter's name opens a sheet with the quarters and **Today**. **Next quarter** is also a quiet link below the last entry. The address carries the quarter, so you can link to it. Schedule entries reach back 90 days; for an older quarter you see the Questions, Tasks and events of that time.
+At the top is one headline, such as "2 things need you now", with one button, **Open them**. It counts what is yours to do and is late or due today (values overdue, Approvals, Tasks and Questions for you). The button opens those lines and brings the first to the top. When nothing needs you, the headline says so and there is no button. The Questions you asked that were answered wait under **Late** to be closed by you; they are not counted.
 
-**Show** has **Needs me** (values due, Approvals, Tasks and Questions for you, and the Share Proposals waiting for you), **Asked by me** (the Questions and Tasks you asked, with their status) and **Activity** (what happened: who was asked and reminded, values that came in, Approvals, publishing, locking and Snapshots, from the [Period Timelines](11-workflows.md) of your Workflows and from Questions and Tasks on Metrics no Workflow asks for). All three are on until you switch one off. **Workflow** and **Metric** narrow the lines further. On a phone the filters are one **Filters** button with a count, such as "Filters · 2"; it opens a sheet with **Apply** and **Clear all**, and each filter on shows as a chip to tap off.
+Below, the lines are grouped by time: **Late**, **This week**, **Next week**, **Later in** the current month and the next month, soonest first. Empty groups are left out. Each line is one plain line: the day, what it is, and a quiet note on the right (who you asked, or which Metric or Workflow). A line that needs you has a small dot and stronger text, and says "Needs you" to a screen reader; everything else is grey. A line without a date, such as a value with no Due Date, is under **Late**.
 
-Each line is one tap: a value due opens the form to send it, an Approval its screen, a Question or Task its page, a value that came in the Metric on that period, a Snapshot the Snapshot. A line has a chevron when it opens something; the page it opens has **Schedule** at the top to lead back to the same place in the timeline. A **Late** line says so in words; a line that needs attention, such as an Approval still waiting, says **Needs attention**, and a finished one has a tick. Lines about something you may not open are plain text.
+A line opens in place: tap it to see the longer words and **Open**, which goes to where it is done (the form to send a value, the Approval; for something you asked, **Open the question** or **Open the task**). An older address with `?show=asked` opens the lines of what you asked. The page it opens has **Schedule** at the top to lead back to the same place. **Fill in the value** is there when you may enter a value for someone. Lines about something you may not open are plain text.
 
-Asked by me lines show the status: **Open**, **Answered**, **Done** (for a Task) or **Closed**, and who you asked. Answered ones wait for you to close them, so they are pinned under **Late**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
+Three quiet controls sit under the headline. **Only mine** is on by default: it shows what needs you and what you asked of others. Switch it off to add what happens on the Workflows you may see, such as Prompts and publishing. **Show what happened** opens the past lines in place, newest first (values that came in, Approvals, publishing, locking and Snapshots, from the [Period Timelines](11-workflows.md) of your Workflows, and Questions and Tasks on Metrics no Workflow asks for); **Hide what happened** closes them. **Filter** shows the **Workflow** and **Metric** choices; the filters and **Only mine** are in the address, so you can link to the view. Schedule entries reach back 90 days.
 
-What is yours to do now is also on **Home**, under **Waiting for you**. The Schedule adds **Waiting for your confirmation**, the Share Proposals prepared for you, and at its bottom the folded **Add to your calendar** with your Calendar Link. The old views (`?view=asked`, `?view=timeline`) and the old Actions page, `/actions`, open the Schedule with **Show** set to what they showed.
+Asked by me lines say who you asked. Answered ones wait for you to close them, so they are under **Late**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
+
+What is yours to do now is also on **Home**, under **Waiting for you**. The Schedule adds **Waiting for your confirmation**, the Share Proposals prepared for you, and at its bottom the folded **Add to your calendar** with your Calendar Link. The old views (`?view=asked`, `?view=timeline`) and the old Actions page, `/actions`, open the Schedule.
 
 ## An Action and its Thread
 
