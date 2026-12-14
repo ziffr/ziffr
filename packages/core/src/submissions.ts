@@ -28,7 +28,7 @@ import { peopleOf, recogniseSender, type ContactRow } from "./people";
 import { tokenValid } from "./tokens";
 import { Forbidden, type Actor } from "./actor";
 import { deliver } from "./deliveries";
-import { onValue } from "./workflow-engine";
+import { markLeftOut, onValue, waitsForWorkflow } from "./workflow-engine";
 import { settlePrompts } from "./prompt-ways";
 import { audit } from "./audit-log";
 import { ownerFillStage, standInFillStage, standInLateRefusal, type Filled } from "./fill-in-check";
@@ -904,6 +904,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
   let heldFirst: unknown = null;
+  const leftOut = accept && (await waitsForWorkflow(act.metric_id, act.period_start));
   if (accept) {
     const place = { workspaceId: actor.workspaceId, metricId: act.metric_id, period: act.period_start };
     let written: WrittenCorrection;
@@ -929,7 +930,9 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   if (accept) {
     // With a range the period is held and judged here (a fitting value is released as "submitted"); an outside one stays held.
     if (heldFirst) await judgeCorrected(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
-    else await db().from("period_states").update({ state: "submitted", note: null, rejected: false }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
+    await markLeftOut(act.metric_id, act.period_start, leftOut);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }
