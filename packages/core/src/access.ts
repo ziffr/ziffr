@@ -69,6 +69,13 @@ function byMetric(rows: { metric_id: number; period_start: string; state: string
   return out;
 }
 
+/** Two lists of periods per Metric as one: a Metric in both keeps the periods of each. */
+function withAlso(periods: Record<number, string[]>, also: Record<number, string[]>): Record<number, string[]> {
+  const out = { ...periods };
+  for (const [id, more] of Object.entries(also)) out[Number(id)] = [...new Set([...(out[Number(id)] ?? []), ...more])];
+  return out;
+}
+
 /** Who may read a Thread (decided by the core): the people on it, anyone else only for a Metric they see
  * (`visible`, from visibleMetricIds for the same viewer), then everyone, or only its Group's members. */
 export function threadReader(viewer: string, groups: (Group & { workspace_id: string })[], metricOwner: (metricId: number) => string | undefined, ws: string, visible: ReadonlySet<number>, role?: Actor["role"]) {
@@ -377,7 +384,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // A Guest shares nothing (GLOSSARY: Workspace Role), so of the Groups they get only the ones they are in, and of
     // their members only themselves: never who else is in which (AGENTS.md rule 3).
     groups: guest ? groups.filter((g) => g.members.includes(viewer)).map((g) => ({ ...g, members: [viewer] })) : groups,
-    pending: { ...waiting, ...unapproved },
+    // A Total may wait for its own periods and for periods of its parts: both are kept.
+    pending: withAlso(waiting, unapproved),
     ...(Object.keys(soFar).length ? { soFar } : {}),
     locked: byMetric(states, "locked", ids),
     yearStart,

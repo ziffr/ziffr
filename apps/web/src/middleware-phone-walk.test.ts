@@ -15,7 +15,7 @@ const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537
 const UUID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 /** A real-looking address for a route: Pack Drafts and the import take a UUID, the rest a number or a word. */
-const address = (route: string) => route.replace(/\[id\]/, route.startsWith("/settings/starter-kits/drafts") || route.startsWith("/welcome/import") ? UUID : "12").replace(/\[[^\]]+\]/g, "abc");
+const address = (route: string) => route.replace(/\[id\]/, route.startsWith("/settings/starter-kits/drafts") || route.startsWith("/welcome/import") || route.startsWith("/decks/own-powerpoint") ? UUID : "12").replace(/\[[^\]]+\]/g, "abc");
 
 const ask = (path: string, userAgent: string, headers: Record<string, string> = {}) =>
   middleware(new NextRequest(`http://localhost:3000${path}`, { headers: { "user-agent": userAgent, ...headers } }));

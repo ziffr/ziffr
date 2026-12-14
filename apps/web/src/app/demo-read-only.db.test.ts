@@ -146,6 +146,8 @@ const CASES: Record<string, Case> = {
   "r/recipient-actions:makeSpreadsheetLink": { outside: "a Recipient of a real Owner makes a spreadsheet address; the demo has none" },
   "r/recipient-actions:stopSpreadsheetLink": { outside: "a Recipient of a real Owner stops a spreadsheet address; the demo has none" },
   // Release Lists (spec 0081): an Owner's numbers sent to people outside; the demo has none, and the screen offers nothing there.
+  "decks/own-powerpoint/actions:removeFile": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
+  "decks/own-powerpoint/actions:keepSpots": { blocked: () => ["00000000-0000-4000-8000-000000000001", []] },
   "settings/release-lists/actions:startDomain": { blocked: () => ["example.test"] },
   "settings/release-lists/actions:checkDomain": { blocked: () => [] },
   "settings/release-lists/actions:releaseDomain": { blocked: () => [] },

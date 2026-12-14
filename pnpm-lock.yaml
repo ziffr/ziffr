@@ -148,6 +148,9 @@ importers:
       '@ziffr/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@ziffr/ee-own-powerpoint':
+        specifier: workspace:*
+        version: link:../../ee/own-powerpoint
       '@ziffr/ee-peer-standing':
         specifier: workspace:*
         version: link:../../ee/peer-standing

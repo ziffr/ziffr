@@ -16,6 +16,8 @@ const PURE = new Set([
   "canvas-roles", "chart-stretch", "free-place", "note-widget", "method-picker-names", "polar-marks", "progress-bars", "bullet-bars", "stacked-marks", "pareto", "slope-chart", "running-total", "bump-marks", "heatmap-grid", "control-words", "funnel-figures", "funnel-words", "cohort-figures", "cohort-words", "methods/control-chart", "histogram-figures", "formula-tree", "breakdown-tree",
   "deck-drawing/chart", "deck-drawing/designs", "deck-drawing/draw-deck", "deck-drawing/fonts", "deck-drawing/measure", "deck-drawing/objects", "deck-drawing/slide-type", "deck-drawing/slides/index", "deck-drawing/theme",
   "deck-template-from-deck", "takeaways/standing-words", "offered-limits", "offered-overlay", "pinned-analysis", "offered-saved-analysis", "offered-labels",
+  // Writes a number as a slide showed it; imports only @ziffr/figures (spec 0118).
+  "pptx/places",
 ]);
 
 const files = [];

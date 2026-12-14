@@ -8,7 +8,7 @@ import { workspace } from "@ziffr/core/test/db-fixtures";
 import { barChart, chart, chartFrame, deck, paragraph, run, series, textBox } from "@ziffr/core/test/pptx-deck";
 import { reencryptionJob } from "@ziffr/core/workspace-key-job";
 import { forgetWorkspaceKey, isSealed } from "@ziffr/core/workspace-keys";
-import { getFillSpots, listOwnPowerpointPlaces, saveFillSpots, type FillSpot } from "./fill-spots";
+import { getFillSpots, listOwnPowerpointPlaces, mappingScreen, saveFillSpots, type FillSpot } from "./fill-spots";
 import { checkFilledCopy, downloadFilledCopy } from "./filled-copy";
 import { replaceOwnPowerpoint, uploadOwnPowerpoint } from "./own-powerpoint";
 
@@ -83,6 +83,12 @@ describe("a Filled Copy", () => {
     await w.unshare(metric.id, personId);
     const after = await getFillSpots(me, id);
     expect(after[0]).toMatchObject({ metric: null });
+    // The mapping screen is sent neither its id, its name nor the chart's figures.
+    const screen = await mappingScreen(me, id);
+    expect(screen.metrics).toEqual([]);
+    expect(screen.slides[0].places.map((x) => x.holds === "number" && x.spot?.metric)).toContain(null);
+    expect(JSON.stringify(screen)).not.toContain(`"metric":${metric.id}`);
+    expect(screen.slides[0].places.find((x) => x.holds === "chart")).not.toHaveProperty("categories");
     // Saving what was read keeps the places, and still shows and fills nothing.
     await saveFillSpots(me, id, after);
     const copy = await downloadFilledCopy(me, id, NOVEMBER);
@@ -96,7 +102,7 @@ describe("a Filled Copy", () => {
     const spots = await spotsFor(me, id, metric.id);
     await saveFillSpots(me, id, spots);
     const other = w.actor(await w.person("owner"), "owner");
-    for (const call of [() => listOwnPowerpointPlaces(other, id), () => getFillSpots(other, id), () => saveFillSpots(other, id, spots), () => checkFilledCopy(other, id, NOVEMBER), () => downloadFilledCopy(other, id, NOVEMBER)]) {
+    for (const call of [() => listOwnPowerpointPlaces(other, id), () => mappingScreen(other, id), () => getFillSpots(other, id), () => saveFillSpots(other, id, spots), () => checkFilledCopy(other, id, NOVEMBER), () => downloadFilledCopy(other, id, NOVEMBER)]) {
       await expect(call()).rejects.toThrow("not there");
     }
     const guest = w.actor(await w.person("guest"), "guest");
