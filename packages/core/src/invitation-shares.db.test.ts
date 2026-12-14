@@ -215,14 +215,14 @@ describe("invite and share", () => {
     expect(await shareOf(w.id, m.id, gil)).toBeNull();
   });
   const linesOf = async (wsId: string, kind: string) => ((await db().from("audit_events").select("id").eq("workspace_id", wsId).eq("kind", kind)).data ?? []).length;
-  it("writes share.granted and invitation.accepted on the retry of a first attempt that failed before its records, once", async () => {
+  it("writes invitation.accepted in the first attempt that failed in the Shares step, and only share.granted on the retry, once however often it is opened", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
     const to = address("gil");
     const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
     failsOnce();
     await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
     expect(await linesOf(w.id, "share.granted")).toBe(0);
-    expect(await linesOf(w.id, "invitation.accepted")).toBe(0);
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
     await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
     expect(await shareOf(w.id, m.id, gil)).toBe("viewer");
     expect(await linesOf(w.id, "share.granted")).toBe(1);
@@ -230,7 +230,7 @@ describe("invite and share", () => {
     await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("does not work any more");
     expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
   });
-  it("makes no Share and writes no acceptance on the retry of an invitation that has run out, however often it is opened", async () => {
+  it("makes no Share and writes no second acceptance on the retry of an invitation that has run out, however often it is opened", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
     const to = address("gil");
     const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
@@ -239,10 +239,11 @@ describe("invite and share", () => {
     await db().from("invitations").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("workspace_id", w.id);
     for (let i = 0; i < 3; i++) await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("does not work any more. Ask for a new one.");
     expect(await shareOf(w.id, m.id, gil)).toBeNull();
-    expect(await linesOf(w.id, "invitation.accepted")).toBe(0);
+    // The joining happened, and its one line was written by the first attempt.
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
     expect(await linesOf(w.id, "share.granted")).toBe(0);
   });
-  it("writes no acceptance on a retry that made no Share", async () => {
+  it("still has its one acceptance line when the retry made no Share", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
     const to = address("gil");
     const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
@@ -251,7 +252,31 @@ describe("invite and share", () => {
     guestAnswers.push(false);
     await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
     expect(await shareOf(w.id, m.id, gil)).toBeNull();
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
+    expect(await linesOf(w.id, "share.granted")).toBe(0);
+  });
+  it("does not hide the Shares error when the acceptance line cannot be written", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    failsOnce();
+    const real = db().from.bind(db());
+    vi.spyOn(db(), "from").mockImplementation(((t: string) => { if (t === "audit_events") throw new Error("no audit"); return real(t as never); }) as never);
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
+    vi.restoreAllMocks();
     expect(await linesOf(w.id, "invitation.accepted")).toBe(0);
+  });
+  it("logs a Member's viewer-to-editor raise with from_role viewer", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const nia = await newcomer(w); const m = await w.metric(sara);
+    await w.share(m.id, nia);
+    const to = address("nia");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "member", type: "metric", id: m.id, access: "editor" });
+    await acceptInvitation({ personId: nia, verifiedEmail: to }, token);
+    expect(await shareOf(w.id, m.id, nia)).toBe("editor");
+    // The details are sealed in the table; the Audit Log opens them for an Owner.
+    const lines = (await auditLog(w.actor(sara))).events.filter((e) => e.kind === "share.granted");
+    expect(lines).toHaveLength(1);
+    expect((lines[0].details as { from_role?: string | null }).from_role).toBe("viewer");
   });
   it("makes no Share on the retry of a Guest who is paused by an Organisation Block", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);

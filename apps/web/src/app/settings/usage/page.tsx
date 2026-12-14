@@ -7,7 +7,9 @@ import { retentionToParam, retentionWords } from "@ziffr/core/retention-words";
 import { FormPage, SettingsSection } from "@/components/page-templates";
 import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
+import { usageSetUpCards } from "@ziffr/core/usage-set-up";
 import { ArchiveSuggestions } from "./form";
+import { UsageSetUp } from "./set-up";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const rows = "divide-y divide-border text-sm";
@@ -41,6 +43,7 @@ export default async function UsagePage() {
     if (!(e instanceof Forbidden)) throw e;
     return (<FormPage title="Usage" sub={sub}><p className="text-sm text-muted-foreground">Owners and Admins see Usage.</p></FormPage>);
   }
+  const cards = await usageSetUpCards(actor);
   const metricHref = (i: { slug?: string }) => `/metrics/${i.slug}`;
   const counted = u.fillsInOn || !u.countingSince ? `Nothing is listed until ${u.unusedDays} days have been counted.` : null;
   return (
@@ -50,6 +53,8 @@ export default async function UsagePage() {
           Counting since {day(u.countingSince)}.{u.fillsInOn ? ` Ziffr suggests nothing before ${u.unusedDays} days of counting: the lists of what is not opened fill in on ${day(u.fillsInOn)}.` : ""}
         </p>
       ) : <p className="text-sm">Ziffr has not counted anything yet. The lists of what is not opened fill in {u.unusedDays} days after it starts.</p>}
+
+      {cards.map((c) => <UsageSetUp key={c.kind} card={c} />)}
 
       <List title={`Dashboards not opened for ${u.unusedDays} days`} empty={counted ?? "Every dashboard was opened."} items={u.notOpened.dashboards} href={(i) => `/dashboards/${i.id}`} />
       <List title={`Decks not opened for ${u.unusedDays} days`} empty={counted ?? "Every deck was opened."} items={u.notOpened.decks} href={(i) => `/decks/${i.id}`} />

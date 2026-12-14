@@ -239,6 +239,9 @@ export async function createFeedKey(actor: Actor, feedId: string, input: { name:
   assertManagesFeeds(actor);
   await assertKeysAllowed(actor.workspaceId);
   const feed = await liveFeed(actor.workspaceId, feedId);
+  const { data: kind, error } = await db().from("feeds").select("keyless").eq("workspace_id", actor.workspaceId).eq("person_id", feed.person_id).single();
+  if (error) throw new Error("The key could not be made. Try again in a moment.");
+  if (kind.keyless) throw new Forbidden("Ziffr fills this Feed itself. It takes no key.");
   const latest = new Date(Date.now() + 365 * DAY).toISOString().slice(0, 10);
   const expires = String(input?.expiresOn ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || expires <= today() || expires > latest) throw new Error("Pick an end date within a year.");
@@ -390,7 +393,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
     const breakdown = (Array.isArray(raw.breakdown) ? raw.breakdown : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
     const period = named ?? periodStart(day, target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
     const r = await submitValue({
-      source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
+      source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id) || undefined, import: true,
       text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
       value: { value, breakdown }, period: named ?? undefined,
     }, effects);

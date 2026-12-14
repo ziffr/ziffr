@@ -84,6 +84,12 @@ describe.each(["an ordinary Workspace", "a trial"])("every Pack Ziffr ships, in 
   const inTrial = where === "a trial";
   it.each(PACKS)("%s is made as declared, once, and nothing is sent", async (packId) => {
     const t = await space({ trial: inTrial });
+    // The kit about the Installation is for an Installation Admin only (#2348); the row goes with the person.
+    if (packId === "ziffr/ziffr-operations") {
+      await db().from("installation_admins").insert({ person_id: t.owner }).throwOnError();
+      // Taken away first: a row left behind would make later tests' last Installation Admin not the last one.
+      cleanups.unshift(async () => { await db().from("installation_admins").delete().eq("person_id", t.owner); });
+    }
     const options = await startOptions(t.by, { included: packId });
     const declared = options.declarations;
     if (inTrial && declared.metrics.length > 25) {

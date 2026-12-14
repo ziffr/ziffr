@@ -2,6 +2,7 @@
 // member and picks who takes over what they own. Nothing others built on is deleted; their Tokens, stand-in roles,
 // Shares, Group memberships and Access Keys end at once; the handover shows in each object's version history.
 import { db } from "./db";
+import { dropOperationsFigures } from "./operations-figures";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { unseenOnObjects } from "./reveal-consent";
 import { trimObject } from "./take-off";
@@ -110,6 +111,8 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   const { data: waiting } = await db().from("actions").select("id, metric_id, period_start").eq("workspace_id", ws).eq("assignee_id", personId).in("status", ["open", "answered"]);
   // Their open Totals, which the hand-over closes.
   const { data: open } = await db().from("metrics").select("id").eq("workspace_id", ws).eq("owner_id", personId).not("total_opened_at", "is", null);
+  // Ziffr operations figures do not pass to someone who is not an Installation Admin (#2348).
+  await dropOperationsFigures(ws, owned.metric, successorId);
   // The acting role goes along: the database checks it in the same step, so a promotion in between changes nothing.
   const { error } = await db().rpc("hand_over", { ws, leaving: personId, successor: successorId, actor_role: actor.role, actor_id: actor.personId });
   if (error) {

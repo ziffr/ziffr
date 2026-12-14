@@ -1,8 +1,9 @@
 // Consolidating a period by hand (GLOSSARY: Raw Record, Period Figure, In-period Aggregation, Undo; spec 0110, ticket 5): the preview
-// writes nothing, the confirmation folds and is audited, who may not is refused, a locked or waiting period, a reading that arrives
+// writes nothing, the confirmation folds and is audited, who may not is refused, a locked, waiting or rejected period, a reading that arrives
 // between preview and confirmation, and no Undo offer afterwards. Against the real database.
 import { afterAll, describe, expect, it } from "vitest";
 import "./workflow-engine";
+import type { Actor } from "./actor";
 import { submitObservation } from "./api-submissions";
 import { consolidatePeriod, consolidationPreview, canConsolidate } from "./consolidate-period";
 import { db } from "./db";
@@ -111,5 +112,35 @@ describe("consolidating the readings of a period", () => {
     const p = await consolidationPreview(s.ownerActor, s.m.id, period);
     if (!p.ok) throw new Error(p.why);
     expect(await consolidatePeriod(s.ownerActor, s.m.id, period, p.token)).toMatchObject({ ok: true, readings: 3, figure: 4 });
+  });
+
+  it("refuses a period whose value was rejected, also with a preview taken before", async () => {
+    const s = await setup("sum");
+    for (const v of [1, 2, 3]) await s.send(v);
+    const p = await consolidationPreview(s.ownerActor, s.m.id, period);
+    if (!p.ok) throw new Error(p.why);
+    expect((await db().from("period_states").upsert({ metric_id: s.m.id, period_start: period, state: "submitted", rejected: true })).error).toBeNull();
+    const refused = { ok: false, why: expect.stringMatching(/rejected/) };
+    expect(await consolidationPreview(s.ownerActor, s.m.id, period)).toEqual(refused);
+    expect(await consolidatePeriod(s.ownerActor, s.m.id, period, p.token)).toEqual(refused);
+    expect((await s.raw()).filter((r) => r.summary_part === null)).toHaveLength(3);
+  });
+
+  it("refuses a Guest, even one who owns the Metric, and an Access Key", async () => {
+    const s = await setup("sum");
+    for (const v of [1, 2, 3]) await s.send(v);
+    // The database gives a Guest no Metric to own, so the owner here is a member who acts with a Guest's role.
+    const guest = await s.w.person("member");
+    await s.w.share(s.m.id, guest);
+    expect((await db().from("metrics").update({ owner_id: guest }).eq("id", s.m.id)).error).toBeNull();
+    expect(await canConsolidate(s.w.actor(guest, "member"), s.m.id)).toBe(true);
+    const guestActor = s.w.actor(guest, "guest");
+    await expect(consolidationPreview(guestActor, s.m.id, period)).rejects.toThrow(/Only Owners/);
+    await expect(consolidatePeriod(guestActor, s.m.id, period, "3:1")).rejects.toThrow(/Only Owners/);
+    // A key's Actor is its own type, so no caller can pass one; the check holds all the same.
+    const keyActor = { ...s.ownerActor, key: {} } as unknown as Actor;
+    expect(await canConsolidate(keyActor, s.m.id)).toBe(false);
+    await expect(consolidatePeriod(keyActor, s.m.id, period, "3:1")).rejects.toThrow();
+    expect((await s.raw()).filter((r) => r.summary_part === null)).toHaveLength(3);
   });
 });

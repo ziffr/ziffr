@@ -249,6 +249,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:offerDashboardPacks",
     "pack-actions:installFromTheMarketplace",
     "pack-actions:installIncludedPackFile",
+    "settings/usage/actions:setUpUsageFigures",
     "pack-actions:installPack",
     "pack-actions:readFromMarketplace",
     "pack-actions:readIncludedPackFile",

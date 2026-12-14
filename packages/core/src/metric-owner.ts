@@ -10,6 +10,7 @@ import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
 import { deliverNotice } from "./deliveries";
 import { offersAfterHandOver } from "./offers";
+import { dropOperationsFigures } from "./operations-figures";
 import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { withheldDerived } from "./derived-owner";
@@ -42,6 +43,8 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   const keepOld = m.owner_taken_by !== m.owner_id;
   const names = new Map(((await db().from("profiles").select("id, name").in("id", [from, toId, actor.personId])).data ?? []).map((p) => [p.id as string, p.name as string]));
   const fromName = names.get(from) ?? "a former member", toName = names.get(toId) ?? "a member", byName = names.get(actor.personId) ?? "An Owner or Admin";
+  // Ziffr operations figures do not pass to someone who is not an Installation Admin (#2348).
+  await dropOperationsFigures(ws, [m.id as number], toId);
   // One step under a lock on the new owner's membership: the owner, the Shares and the open Questions of the owner.
   const { data: moved, error } = await db().rpc("hand_over_metric", { ws, metric: m.id, old_owner: from, new_owner: toId, keep_old: keepOld, drop_new: !tookIt, took: tookIt });
   if (error) throw new Error(/changed hands/.test(error.message) ? "The Metric changed hands meanwhile; look again." : /can own things|Guest/.test(error.message) ? "Pick another Member, not a Guest, to take it over." : "The hand-over did not work; nothing was changed.");

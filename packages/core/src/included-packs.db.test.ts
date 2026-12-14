@@ -12,11 +12,19 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const IDS = [...bundledPacks().keys()];
+/** The kit about the Installation is offered to Installation Admins only (#2348). */
+const OPS = "ziffr/ziffr-operations";
+async function asInstallationAdmin(personId: string) {
+  const { error } = await db().from("installation_admins").insert({ person_id: personId });
+  if (error) throw error;
+  cleanups.unshift(async () => { await db().from("installation_admins").delete().eq("person_id", personId); });
+}
 
 describe("Ziffr's own Packs in a Workspace", () => {
   it.each(IDS)("%s installs for an Owner as an included, signed Pack, makes no Metric and asks for nothing about the Marketplace", async (id) => {
     const w = await ws();
     const ann = await w.person("owner");
+    if (id === OPS) await asInstallationAdmin(ann);
     const installId = await installIncludedPack(w.actor(ann), id);
     const [one] = await listInstalledPacks(w.actor(ann));
     expect([one.id, one.packId, one.source, one.signed, one.version]).toEqual([installId, id, "included", true, bundledPacks().get(id)!.pack.version]);
@@ -29,12 +37,14 @@ describe("Ziffr's own Packs in a Workspace", () => {
   it("installs all fourteen into one Workspace, as an Admin where no Pack holds a Theme", async () => {
     const w = await ws();
     const ann = await w.person("owner");
+    await asInstallationAdmin(ann);
     for (const id of IDS) await installIncludedPack(w.actor(ann), id);
     expect((await listInstalledPacks(w.actor(ann))).map((p) => p.packId).sort()).toEqual([...IDS].sort());
     const w2 = await ws();
     const bob = await w2.person("admin");
     const needsOwner = new Set(IDS.filter((id) => (bundledPacks().get(id)!.pack.contents.themes?.length ?? 0) > 0));
     expect(needsOwner.size).toBeGreaterThan(0);
+    await asInstallationAdmin(bob);
     for (const id of IDS) {
       if (needsOwner.has(id)) await expect(installIncludedPack(w2.actor(bob, "admin"), id)).rejects.toBeInstanceOf(Forbidden);
       else await installIncludedPack(w2.actor(bob, "admin"), id);
@@ -56,7 +66,7 @@ describe("Ziffr's own Packs in a Workspace", () => {
     const w = await ws();
     const ann = await w.person("owner");
     const before = await listIncludedPacks(w.actor(ann));
-    expect(before.map((p) => p.id)).toEqual(IDS);
+    expect(before.map((p) => p.id)).toEqual(IDS.filter((id) => id !== OPS));
     expect(before.every((p) => p.installed === null && p.update === null && p.brings.length > 0)).toBe(true);
     const id = await installIncludedPack(w.actor(ann), "ziffr/sales");
     const after = await listIncludedPacks(w.actor(ann));

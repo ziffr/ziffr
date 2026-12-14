@@ -21,11 +21,12 @@ async function fresh() {
   const guest = w.actor(await w.person("guest"), "guest");
   return { w, owner, admin, member, guest };
 }
-const IDS = [...bundledPacks().keys()];
+// The kit about the Installation is ranked for Installation Admins only (#2348).
+const IDS = [...bundledPacks().keys()].filter((id) => id !== "ziffr/ziffr-operations");
 const top = (r: { id: string; suggested: boolean }[]) => r.filter((p) => p.suggested).map((p) => p.id);
 
 describe("recommendedPacks", () => {
-  it("lists all fourteen Packs in the fixed order for a Workspace that answered nothing, with none suggested", async () => {
+  it("lists every Pack but the Installation's in the fixed order for a Workspace that answered nothing, with none suggested", async () => {
     const { owner } = await fresh();
     const r = await recommendedPacks(owner);
     expect(r.map((p) => p.id)).toEqual(IDS);
@@ -87,7 +88,7 @@ describe("recommendedPacks", () => {
     const { owner } = await fresh();
     await installIncludedPack(owner, "ziffr/sales");
     const r = await recommendedPacks(owner);
-    expect(r).toHaveLength(14);
+    expect(r).toHaveLength(13);
     expect(r.find((p) => p.id === "ziffr/sales")?.installed).toBe(true);
     expect(r.filter((p) => p.installed)).toHaveLength(1);
   });

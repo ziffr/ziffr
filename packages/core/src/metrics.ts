@@ -323,8 +323,9 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
 
 /** Removes a Metric's values, Breakdowns and their history, while the Metric still exists. Deleting the Metric first
  * would cascade to them, and the history triggers, which find a row's workspace through its Metric, would then file
- * that history under the default workspace (the demo). Here every row is removed explicitly, in its own workspace. */
-async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
+ * that history under the default workspace (the demo). Here every row is removed explicitly, in its own workspace.
+ * Checks nobody: for the deletion and the operations figures (operations-figures.ts), which have. */
+export async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
   const live = await allRows<{ id: number }>((from, to) => db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).order("id").range(from, to));
   const replaced = await allRows<{ observation_id: number }>((from, to) => db().from("observation_history").select("observation_id").eq("workspace_id", ws).eq("metric_id", metricId).order("observation_id").range(from, to));
   const ids = [...new Set([...live.map((o) => o.id), ...replaced.map((o) => o.observation_id)])];

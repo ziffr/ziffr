@@ -60,8 +60,8 @@ export async function pendingShareNames(invitationId: number, workspaceId: strin
 
 /** The Shares that now STAND from what an accept made, to be recorded: type, id, current name (for the Audit Log, which seals the name like every other name in it, as for a direct Share) and
  * the level the person holds. Read from the Shares themselves, so one that was taken back or never made is not logged. */
-export async function grantedShares(workspaceId: string, personId: string, made: { type: ObjectType; id: number }[]): Promise<{ type: ObjectType; id: number; name: string; role: ShareRole }[]> {
-  const out: { type: ObjectType; id: number; name: string; role: ShareRole }[] = [];
+export async function grantedShares(workspaceId: string, personId: string, made: MadeShare[]): Promise<{ type: ObjectType; id: number; name: string; role: ShareRole; fromRole: ShareRole | null }[]> {
+  const out: { type: ObjectType; id: number; name: string; role: ShareRole; fromRole: ShareRole | null }[] = [];
   for (const r of made) {
     const table = TABLE[r.type];
     if (!table) continue;
@@ -69,7 +69,7 @@ export async function grantedShares(workspaceId: string, personId: string, made:
     if (!share) continue;
     const { data: obj } = await db().from(table).select("id, name").eq("id", r.id).eq("workspace_id", workspaceId).maybeSingle();
     const opened = r.type === "metric" ? await openOne("metrics", workspaceId, obj) : obj;
-    if (typeof opened?.name === "string") out.push({ type: r.type, id: r.id, name: opened.name, role: share.role as ShareRole });
+    if (typeof opened?.name === "string") out.push({ type: r.type, id: r.id, name: opened.name, role: share.role as ShareRole, fromRole: r.from_role === "viewer" ? "viewer" : null });
   }
   return out;
 }
@@ -82,20 +82,23 @@ export async function applicableShareIds(invitationId: number, workspaceId: stri
   return ids;
 }
 
+/** A Share an accept made or raised; `from_role` is set only when it raised a viewer to editor (older database answers have none). */
+export type MadeShare = { type: ObjectType; id: number; from_role?: "viewer" };
+
 /** What accepting an email invitation did, as the database function answers from inside its own transaction: the role the person holds, whether this
  * accept made them a member, and the Shares it created (never one they already had). */
-export type Accepted = { result: "gone" | "full" } | { result: "ok"; role: string; joined: boolean; made: { type: ObjectType; id: number }[] };
+export type Accepted = { result: "gone" | "full" } | { result: "ok"; role: string; joined: boolean; made: MadeShare[] };
 
 /** Makes the Shares an accepted invitation carries for a Guest, only those the Guest rule allows NOW (checked here, fail closed: a thing that cannot be checked gets no Share). The database
  * accept makes none for a Guest; `apply_invitation_shares` makes the checked ones in one step, so a Share a Guest may not have never exists, and a crash before this ran only delays
  * them (opening the invitation again finishes: `acceptInvitation`). Returns what was made (never a Share the person had). Throws only when the database step fails, and then nothing was made. */
-export async function finishGuestShares(workspaceId: string, personId: string, invitationId: number): Promise<{ type: ObjectType; id: number }[]> {
+export async function finishGuestShares(workspaceId: string, personId: string, invitationId: number): Promise<MadeShare[]> {
   const { data: rows } = await db().from("invitation_shares").select("id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).is("applied_at", null);
   const ids = await applicableShareIds(invitationId, workspaceId, true);
   if (!rows?.length) return [];
   const { data, error } = await db().rpc("apply_invitation_shares", { p_invitation: invitationId, p_person: personId, p_apply: ids });
   if (error || !Array.isArray(data)) throw new Error("A share could not be made.");
-  return data as { type: ObjectType; id: number }[];
+  return data as MadeShare[];
 }
 
 /** Housekeeping: drops the pending shares of this Workspace whose invitation has run out, so they do not wait for the next invite-and-share to be cleaned. Rows hold no content. */
