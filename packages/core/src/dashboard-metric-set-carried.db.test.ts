@@ -77,12 +77,12 @@ describe("the Metric Set in a Workspace Export", () => {
     cleanups.push(home.cleanup);
     const person = await home.person("owner", { email: to });
     const path = join(tmpdir(), `ziffr-set-${randomUUID()}`);
-    await writeFile(path, await writeWorkspaceExportAll(records.map((r) => (r.kind === "person" && r.email === email ? { ...r, email: to } : r))));
+    await writeFile(path, await writeWorkspaceExportAll(records.filter((r) => r.kind !== "end").map((r) => (r.kind === "person" && r.email === email ? { ...r, email: to } : r.kind === "header" ? { ...r, digest: undefined } : r))));
     const { id, done } = await startWorkspaceImport(person, path);
     await done;
     const status = (await importStatus(person, id))!;
     const made = status.workspaceId!;
-    expect(made).toBeTruthy();
+    expect(status, JSON.stringify(status)).toMatchObject({ workspaceId: expect.any(String) });
     cleanups.push(async () => {
       await db().from("observations").delete().eq("workspace_id", made);
       await db().from("workspaces").delete().eq("id", made);
