@@ -46,7 +46,7 @@ Ziffr needs at least 8 values to answer at all. From 8 to 11, a value inside the
 **Did it work?** compares what happened after a date with where the trend was pointing. It is reliable for a steady Metric, one that moves up and down around its trend. It is much weaker for a Metric that drifts, where each value builds on the one before (a customer count is a typical example):
 
 - When nothing really changed, a steady Metric is told it changed about 2 to 5 times in 100. A drifting one with two years of history is told so 7 to 19 times in 100. With three or four years it is 0 to 5.
-- The "likely between" range should be right 80 times in 100. For a drifting Metric it was right only about 33 to 55 times in 100, and **more history did not help**. With only one year of a seasonal Metric it was right about 26 times in 100.
+- The "likely between" range should be right 80 times in 100. For a drifting Metric it was right only about 33 to 55 times in 100, and more history did not help. With only one year of a seasonal Metric it was right about 26 times in 100.
 
 So for a drifting or seasonal Metric, read the range as narrower than it should be, and do not treat a claimed change as settled.
 
