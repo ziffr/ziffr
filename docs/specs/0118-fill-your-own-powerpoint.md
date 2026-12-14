@@ -65,6 +65,8 @@ A second throwaway script (Python standard library, editing the XML in place) fi
 - Newer chart kinds and embedded objects carry a fallback picture. Whoever fills them later must replace it.
 - In a large deck most numbers are not figures. The map screen starts with nothing mapped and needs to work slide by slide.
 
+**Opened by the owner, 2026-12-14.** All four filled copies sent (decks 1, 2, 3 and 6) looked right in Google Slides, which does not report file errors. Deck 3, with linked charts, opened in PowerPoint on the web without a problem, with the new numbers. Not yet seen: the other decks in PowerPoint, any deck in PowerPoint on Windows or Mac, and **Edit data** on a chart.
+
 ## The flow, in plain words
 
 1. **Upload** a `.pptx`. Ziffr checks it, then lists, slide by slide, every number it can fill and every thing it cannot (pictures, SmartArt, and so on).
