@@ -12,6 +12,7 @@
 import { Forbidden, SCOPE_LABEL, type Scope } from "./actor";
 import { readableActions, visibleDashboards, visibleMetricIdsStrict } from "./access";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { openNames, openRows, UNREADABLE_NAME, type OpenedTable } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -119,6 +120,9 @@ async function sightIn(ws: string, personId: string) {
   if (unread || error) throw new Error(FAILED);
   if (!member || !space || space.importing_at || space.closed_by_admin_at || space.deleting_at) return null;
   if ((await trialStatus(ws))?.ended) return null;
+  // An Organisation Block ends their sight here as a closed Workspace does: their own records stay in the file, but no current name
+  // of a Metric, Dashboard or Group they merely see (or were shared after the block). Throws when the block cannot be read.
+  if (await personBlockedIn(personId, ws)) return null;
   const metrics = await getMetrics(ws);
   const visible = await visibleMetricIdsStrict(ws, personId, metrics);
   const metricNames = new Map(metrics.filter((m) => visible.has(m.id)).map((m) => [m.id, m.name]));
@@ -251,7 +255,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   return {
     workspace: sight ? sight.name : label,
     youSeeIt: !!sight,
-    ...(sight ? { yourRole: sight.role, joined: sight.joined, yourGroups: groups } : { why: "You are no longer in this Workspace, or it is closed or has ended." }),
+    ...(sight ? { yourRole: sight.role, joined: sight.joined, yourGroups: groups } : { why: "You are no longer in this Workspace, or it is closed or has ended, or your access to it is paused." }),
     contactDetails: contacts.map((c) => ({ email: c.email, phone: c.phone, slackHandle: c.slack_handle, added: c.created_at })),
     connections: [
       ...slack.map((l) => ({ channel: "Slack", yourSlackId: l.slack_user_id, email: l.email, linked: l.linked_at })),
@@ -298,13 +302,13 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
 }
 
 /**
- * The person's own data as one JSON text. Checks who asks and when they signed in, records in the Installation's audit
- * that it happened (never what was in it), counts it against the hourly limit and only then reads. `sessionStartedAt` is
- * the start of the very session asking, so signing in on another device does not make an old one fresh.
+ * Who may ask for their own data, or a file of their own settings (Personal Data Download, Person Move): a signed-in
+ * person as themself, never a key, a Contact, a Feed, a made-up or Deleted person or the demo's people, and only after
+ * a sign-in from the last 10 minutes (the start of this very session too). Answers the person's profile row.
  */
-export async function downloadMyData(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }): Promise<{ filename: string; json: string }> {
+export async function assertOwnAccount(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }, tooOld: () => Error = () => new DataSignInTooOld()): Promise<{ personId: string; who: Row; now: Date }> {
   const personId = String(me?.personId ?? "");
-  if (!personId || personId.length > 64 || (me as { key?: unknown }).key) throw new Forbidden("Only you can download your data.");
+  if (!personId || personId.length > 64 || (me as { key?: unknown }).key || (me as { viaKey?: unknown }).viaKey) throw new Forbidden("Only you can download your data.");
   const { data: who, error } = await db().from("profiles").select("name, email, phone, slack_handle, color, appearance, auth_user_id, made_up_in, erased_at").eq("id", personId).maybeSingle();
   if (error) throw new Error(FAILED);
   const { data: demo, error: unread } = await db().from("memberships").select("user_id").eq("user_id", personId).eq("workspace_id", DEMO_WORKSPACE_ID).maybeSingle();
@@ -313,7 +317,17 @@ export async function downloadMyData(me: Myself, options: { sessionStartedAt: Da
   if (!who || !who.auth_user_id || who.made_up_in || who.erased_at || demo) throw new Forbidden("Only you can download your data.");
   const now = options.now ?? new Date();
   const recent = (at: Date | null) => !!at && now.getTime() - at.getTime() <= SIGN_IN_WINDOW_MS;
-  if (!recent(options.sessionStartedAt) || !recent(await lastSignIn(personId))) throw new DataSignInTooOld();
+  if (!recent(options.sessionStartedAt) || !recent(await lastSignIn(personId))) throw tooOld();
+  return { personId, who: who as Row, now };
+}
+
+/**
+ * The person's own data as one JSON text. Checks who asks and when they signed in, records in the Installation's audit
+ * that it happened (never what was in it), counts it against the hourly limit and only then reads. `sessionStartedAt` is
+ * the start of the very session asking, so signing in on another device does not make an old one fresh.
+ */
+export async function downloadMyData(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }): Promise<{ filename: string; json: string }> {
+  const { personId, who, now } = await assertOwnAccount(me, options);
   // Recorded before it is counted, so requests that arrive together count each other.
   await recordInstallationEventStrict(personId, AUDIT_KIND, personId);
   const { count, error: uncounted } = await db().from("installation_audit_events").select("id", { count: "exact", head: true })

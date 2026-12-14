@@ -31,7 +31,7 @@ const SITE = "https://ziffr.example.test";
 const NOW = periodStart(new Date(), "month", JANUARY);
 
 /** Ann is asked for three Metrics of Sara's in one message; a fourth is none of Ann's. */
-async function asked() {
+async function asked(visitsName = "Visits") {
   const w = await workspace(); cleanups.push(w.cleanup);
   const sara = await w.person("owner");
   // A test domain: nothing is ever sent from here, the one mail below goes to a test's own transport.
@@ -43,7 +43,7 @@ async function asked() {
   };
   const revenue = await made("Revenue", ann);
   const costs = await made("Costs", ann);
-  const visits = await made("Visits", ann);
+  const visits = await made(visitsName, ann);
   const secret = await made("Payroll secret", ben);
   await askForMissingValues(w.actor(sara));
   const [d] = (await rowsOf("deliveries", { workspace_id: w.id, recipient_id: ann })) as { id: number }[];
@@ -113,6 +113,16 @@ describe("the combined form's link", () => {
     expect(await combinedForm(s.code)).toBeNull();
     expect(await submitCombinedForm(s.code, [{ position: 1, value: "4" }])).toEqual({ rows: {}, refused: COMBINED_LINK_OVER });
     expect(await values(s.revenue.id)).toBe(0);
+  });
+
+  it("lets no Metric name spell the place of the link: a split, doubled or nested one leaves no extra link and keeps the line", async () => {
+    for (const name of ["Visits [the one pa[the one page for your numbers]ge for your numbers]", "Visits [the one page for your numbers][the one page for your numbers]", "[the one [the one page for your numbers]page for your numbers] Visits"]) {
+      const s = await asked(name);
+      expect(s.stored).not.toMatch(/\[the one page for your numbers\].*\[the one page for your numbers\]/s);
+      expect(s.text.match(/\/submit\/all\//g)).toHaveLength(1);
+      expect(s.text).toContain("Visits");
+      expect(s.text).not.toContain("[the one page");
+    }
   });
 
   it("gets no link once the message is more than 30 days old", async () => {

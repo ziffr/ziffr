@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as links from "@ziffr/core/view-links";
+import { RevealNeedsConfirm, revealAsk, type RevealAsk } from "@ziffr/core/reveal-consent";
+import type { ActionError } from "@/lib/action-error";
 import * as workspaceLinks from "@ziffr/core/workspace-view-links";
 import { listSnapshots } from "@ziffr/core/snapshots";
 import { fixTagLists, tagWidgetCount } from "@ziffr/core/tag-lists";
@@ -29,6 +31,11 @@ export async function emptyInLink(type: "dashboard" | "deck", id: number, snapsh
   return links.emptyInLink(await currentActor(), type === "deck" ? "deck" : "dashboard", Number(id), snapshotId === null ? null : Number(snapshotId));
 }
 
+/** How many Offered Metrics a dashboard or deck holds, for the notice before a link is made (spec 0100): a count only. */
+export async function offeredInLink(type: "dashboard" | "deck", id: number) {
+  return links.offeredInLink(await currentActor(), type === "deck" ? "deck" : "dashboard", Number(id));
+}
+
 /** The Metrics a link to this Snapshot leaves out because they were deleted since (spec 0065). */
 export async function deletedInLink(dashboardId: number, snapshotId: number) {
   return links.deletedInLink(await currentActor(), Number(dashboardId), Number(snapshotId));
@@ -49,11 +56,18 @@ export async function tagListsToFix(dashboardId: number): Promise<number> {
 }
 
 /** "Fix the list": replaces each Tag widget by the Metrics the owner sees now (spec 0038). */
-export async function fixListsForLink(dashboardId: number) {
+export async function fixListsForLink(dashboardId: number, confirmReveal?: boolean, expectedCount?: number): Promise<number | { reveal: RevealAsk } | ActionError> {
   return attempt(async () => {
-    const n = await fixTagLists(await currentActor(), Number(dashboardId));
-    revalidatePath("/", "layout");
-    return n;
+    const actor = await currentActor();
+    try {
+      const n = await fixTagLists(actor, Number(dashboardId), { confirmReveal: confirmReveal === true, ...(confirmReveal === true && Number.isSafeInteger(expectedCount) ? { expectedCount } : {}) });
+      revalidatePath("/", "layout");
+      return n;
+    } catch (e) {
+      // The fixed list shows these Metrics to everyone the dashboard is shown to: the person is asked first (#2949).
+      if (e instanceof RevealNeedsConfirm) return { reveal: await revealAsk(actor, e) };
+      throw e;
+    }
   });
 }
 

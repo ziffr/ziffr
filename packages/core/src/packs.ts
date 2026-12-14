@@ -24,6 +24,7 @@ import { helpOf, type PackHelp } from "./installed-pack-guides";
 import { keptOverview, type KeptOverview } from "@ziffr/pack/comes-from";
 import { cleanLogo, logoRatio, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
+import { packOtherNames } from "./pack-other-names";
 import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
@@ -34,7 +35,7 @@ import type { DashboardTemplateBody, DeckTemplateBody, Slot, ThemeSlides, ThemeT
 /** One item of a Pack as the Packs page lists it before installing, already in the form it would be stored in, so its
  * Preview draws exactly what installing adds (with Sample Data, never a Workspace's values). */
 export type PackPreviewItem =
-  | { kind: "metric"; key: string; name: string; description: string; /** How it is calculated, as the Pack says it. */ calculationNote: string; period: string; unit: string; derived: boolean; /** A Total, which is a Derived Metric that adds up one entry of every line of a Repeat. */ total?: boolean }
+  | { kind: "metric"; key: string; name: string; /** The short words the Pack's author gave it. */ otherNames: string[]; description: string; /** How it is calculated, as the Pack says it. */ calculationNote: string; period: string; unit: string; derived: boolean; /** A Total, which is a Derived Metric that adds up one entry of every line of a Repeat. */ total?: boolean }
   | { kind: "dashboard"; key: string; name: string; description: string; slots: Slot[]; body: DashboardTemplateBody }
   | { kind: "widget"; key: string; name: string; description: string; slots: Slot[]; view: WidgetTemplate["view"]; body: WidgetTemplate["body"]; w: number; h: number }
   | { kind: "deck"; key: string; name: string; description: string; slots: Slot[]; slides: number; /** Ziffr makes its slides, so it needs no slide editor (spec 0069). */ made: boolean }
@@ -79,7 +80,7 @@ export type PackRead = { ok: true; preview: PackPreview } | { ok: false; problem
 /** Refuses anyone but a person who is an Owner or Admin of a Workspace that is not the demo. */
 export function assertManages(actor: Actor) {
   if ((actor as { key?: unknown }).key) throw new Forbidden();
-  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins install Packs.");
+  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins install Starter Kits.");
   // The demo installs nothing; refused before a file is read or fetched, so an anonymous visitor makes no work.
   refuseInDemo(actor);
 }
@@ -105,7 +106,7 @@ export const itemHash = (stored: unknown) => createHash("sha256").update(canonic
 export function packLogoOf(pack: Pick<Pack, "logo">): string | null {
   if (pack.logo === undefined) return null;
   const clean = cleanLogo(pack.logo, PACK_LOGO_MAX_BYTES);
-  if (!clean) throw new Error("The Pack's logo is not a picture Ziffr keeps; nothing was added.");
+  if (!clean) throw new Error("The Starter Kit's logo is not a picture Ziffr keeps; nothing was added.");
   return clean;
 }
 
@@ -141,12 +142,17 @@ export function storedItems(pack: Pack) {
       format: m.valueFormat ?? "number", decimals: m.decimals ?? 0, period: m.period, submission_rule: m.submissionRule ?? "overwrite", polarity: m.polarity,
       target_min: m.targetMin ?? null, target_max: m.targetMax ?? null, sources: m.formula ? [] : (m.sources ?? ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]),
       aggregation: m.aggregation, industries: m.industries ?? null, segments: m.segments ?? null, formula: m.formula ?? null,
+      // An Allowed range is the author's suggestion (spec 0107): only an entry that suggests one has the fields, so no earlier
+      // hash changes. It lives on the entry; nothing turns it into a Metric's range while the range is off for people.
+      ...(m.allowedMin !== undefined || m.allowedMax !== undefined ? { allowed_min: m.allowedMin ?? null, allowed_max: m.allowedMax ?? null } : {}),
       // Only an entry that brings Tags has the field, so the hash of every entry installed before Tags existed stays what it was.
       ...(m.tags?.length ? { tags: tagNamesOf(m.tags, TAGS_PER_ENTRY) } : {}),
       // Likewise only a Total has this one. It takes no values, so it has no Sources either.
       ...(total ? { total: { of: total.of, targets: total.targets }, sources: [] } : {}),
       // The same for a Calculation Note (spec 0060): only an entry that brings one has the field.
       ...(m.calculationNote ? { calculation_note: m.calculationNote } : {}),
+      // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
+      ...(m.otherNames?.length ? { other_names: packOtherNames(m.otherNames, m.name) } : {}),
     };
     return { key, ...row, hash: itemHash(row) };
   });
@@ -166,7 +172,7 @@ export function storedItems(pack: Pack) {
     ...(c.widgets ?? []).map(({ key, template: t }) => {
       const made = widgetTemplateFromFile(t, designs);
       // The checks have held every design a widget names to this Pack.
-      if (!made) throw new Error(`The widget “${key}” names a View Design this Pack does not hold.`);
+      if (!made) throw new Error(`The widget “${key}” names a View Design this Starter Kit does not hold.`);
       return template("widget", key, t.name, t.description ?? "", made.slots, made.body, {}, { view: made.view, w: made.w, h: made.h });
     }),
   ];
@@ -184,7 +190,7 @@ export const PACK_CAPS = { installs: 25, entries: 1000, templates: 1000 } as con
 
 /** Why this actor cannot install this Pack in their Workspace, or null. */
 async function blockedFor(actor: Actor, pack: Pack): Promise<string | null> {
-  if ((pack.contents.themes?.length ?? 0) > 0 && actor.role !== "owner") return "This Pack holds Themes, and only Owners change Themes: an Owner installs it.";
+  if ((pack.contents.themes?.length ?? 0) > 0 && actor.role !== "owner") return "This Starter Kit holds Themes, and only Owners change Themes: an Owner installs it.";
   const { data } = await db().from("pack_installs").select("version").eq("workspace_id", actor.workspaceId).eq("pack_id", pack.id).maybeSingle();
   // A Workspace holds at most so many Packs and so many rows from them, so a taken-over Admin cannot fill the database.
   const [installs, entries, templates] = await Promise.all([
@@ -192,15 +198,15 @@ async function blockedFor(actor: Actor, pack: Pack): Promise<string | null> {
     db().from("catalog_metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
     db().from("team_templates").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
   ]);
-  if (!data && (installs.count ?? 0) >= PACK_CAPS.installs) return `A Workspace keeps at most ${PACK_CAPS.installs} Packs; uninstall one first.`;
+  if (!data && (installs.count ?? 0) >= PACK_CAPS.installs) return `A Workspace keeps at most ${PACK_CAPS.installs} Starter Kits; uninstall one first.`;
   const adds = (k: "metrics" | "dashboards" | "decks" | "workflows" | "widgets") => pack.contents[k]?.length ?? 0;
-  if ((entries.count ?? 0) + adds("metrics") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Packs; uninstall a Pack first.`;
+  if ((entries.count ?? 0) + adds("metrics") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Starter Kits; uninstall a Starter Kit first.`;
   if ((templates.count ?? 0) + adds("dashboards") + adds("decks") + adds("workflows") + adds("widgets") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; delete some first.`;
-  if (data) return `${pack.name} ${data.version} is installed already. Updating an installed Pack comes in a later version of Ziffr.`;
+  if (data) return `${pack.name} ${data.version} is installed already. Updating an installed Starter Kit comes in a later version of Ziffr.`;
   const views = (pack.contents.views?.length ?? 0) + (pack.contents.analyses?.length ?? 0);
   if (views) {
     const { count } = await db().from("view_designs").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
-    if ((count ?? 0) + views > MAX_WORKSPACE_DESIGNS) return `A Workspace keeps at most ${MAX_WORKSPACE_DESIGNS} View Designs; this Pack adds ${views}. Remove some first.`;
+    if ((count ?? 0) + views > MAX_WORKSPACE_DESIGNS) return `A Workspace keeps at most ${MAX_WORKSPACE_DESIGNS} View Designs; this Starter Kit adds ${views}. Remove some first.`;
   }
   return null;
 }
@@ -292,7 +298,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
   const by = <T extends { key: string }>(xs: T[]) => new Map(xs.map((x) => [x.key, x]));
   const [views, templates] = [by(stored.views), by(stored.templates)];
   const items: PackPreviewItem[] = [
-    ...(pack.contents.metrics ?? []).map(({ key, metric: m, total }): PackPreviewItem => ({ kind: "metric", key, name: m.name, description: m.description ?? "", calculationNote: m.calculationNote ?? "", period: m.period, unit: m.unit ?? "", derived: m.formula !== undefined || Boolean(total), ...(total ? { total: true } : {}) })),
+    ...(pack.contents.metrics ?? []).map(({ key, metric: m, total }): PackPreviewItem => ({ kind: "metric", key, name: m.name, otherNames: m.otherNames ?? [], description: m.description ?? "", calculationNote: m.calculationNote ?? "", period: m.period, unit: m.unit ?? "", derived: m.formula !== undefined || Boolean(total), ...(total ? { total: true } : {}) })),
     ...(pack.contents.dashboards ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "dashboard", key, name: t.name, description: t.description, slots: t.slots, body: t.body as DashboardTemplateBody }; }),
     ...(pack.contents.widgets ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key) as (typeof stored.templates)[number] & Pick<WidgetTemplate, "view" | "body" | "w" | "h">; return { kind: "widget", key, name: t.name, description: t.description, slots: t.slots, view: t.view, body: t.body, w: t.w, h: t.h }; }),
     ...(pack.contents.decks ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "deck", key, name: t.name, description: t.description, slots: t.slots, slides: deckSlideCount(t.body as DeckTemplateBody), made: Boolean((t.body as DeckTemplateBody).made) }; }),
@@ -316,7 +322,7 @@ export async function installPackFile(actor: Actor, text: string, confirmed: { u
 export async function installPack(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<number> {
   assertManages(actor);
   const res = checkPack(typeof text === "string" ? text : "");
-  if (!res.ok) throw new Error(`The Pack cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+  if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   const { pack } = res;
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
@@ -337,7 +343,7 @@ export async function installPack(actor: Actor, text: string, origin: PackOrigin
   if (error || data === null) {
     const twice = error?.code === "23505" && /pack_installs_workspace_id_pack_id_key/.test(error.message ?? "");
     const named = error?.code === "23505" && /catalog_metrics_workspace_name_key/.test(error.message ?? "");
-    throw new Error(twice ? `${pack.name} is installed already.` : named ? "This Workspace's Metric Catalog has an entry of the same name as one of this Pack's already; nothing was added." : "The Pack could not be installed; nothing was added.");
+    throw new Error(twice ? `${pack.name} is installed already.` : named ? "This Workspace's Metric Catalog has an entry of the same name as one of this Starter Kit's already; nothing was added." : "The Starter Kit could not be installed; nothing was added.");
   }
   const id = Number(data);
   await audit(actor, { kind: "pack.installed", object: { type: "pack", id, name: pack.name }, details: { pack: pack.id, version: pack.version, source: origin.source, signed: origin.signed, ...(pack.logo === undefined ? {} : { logo: true, themes_with_logo: stored.themes.filter((t) => t.slides.logo).length }) } });

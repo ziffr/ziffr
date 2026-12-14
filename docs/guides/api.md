@@ -106,6 +106,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics/revenue/target-series \
 
 - `PATCH /api/v1/metrics/{slug}` changes `polarity`, `target_min`, `target_max` and `attainment_method`; each left out stays, null clears an end of the Target Range. A lower end above the upper one answers 422. A Metric's name and description are changed only in Ziffr, since other people and their assistants read them. The Metric's history names the key.
 - `POST /api/v1/metrics/{slug}/target-series` and `/projections` take 1 to 500 items: a period's first day and a value, or null to remove that period. All or nothing: one refused item (not a period's first day, or a Projection for a period that is over) answers 422 and writes nothing, and setting and removing happen in one database step. Repeating a call is safe.
+- `allowed_min` and `allowed_max` on `PATCH` and `POST /api/v1/metrics` set a Metric's **Allowed range** (the lowest and highest value it can hold; a value outside it waits for an Approval). Only the Metric's owner sets them; null clears an end; a lower end above the upper one answers 422. A Metric's answer carries `allowed_range` with its `status` (`none` or `set`); `min` and `max` come only with the scope `metrics:read`, never to a key without it, and a Derived Metric has none.
 - `GET` on the same two addresses lists them with `metrics:read`, for any Metric the key's creator sees.
 - `GET /api/v1/metrics/{slug}/unusual-value-check` says what makes a value an **Unusual Value** in the Metric's Workflow (`change_pct`, `outside_target`), with the Workflow's name, whether the key's creator owns it and how many Metrics they see share it. `PATCH` on it changes that check: it changes the Workflow, so every Metric that shares it, and only the Workflow's owner may. A Metric without a Workflow, or a Workflow without a check step, answers 422; steps are added only in Ziffr.
 - Seen but not theirs to change answers 403 with the reason; a Guest has no keys, so a key stops working (401) when its creator becomes a Guest.
@@ -128,6 +129,23 @@ A Metric's **Sources** are the ways its values may arrive (`web_form`, `mail`, `
 | `GET /api/v1/dashboards/{id}/snapshots` | `dashboards:read` | The dashboard's Snapshots, newest period first. |
 | `GET /api/v1/snapshots/{id}` | `dashboards:read` | One Snapshot: its words, widgets and the latest 240 kept values of each Metric, with the values corrected since. |
 | `POST /api/v1/dashboards/{id}/snapshots` | `dashboards:write` | `{ "kind": "month", "start": "2026-10-01" }`; `422` with the reason when the period is not over or the Snapshot exists. |
+
+**Decks** that Ziffr made are read with `decks:read` ("Read decks", never ticked by default, never for a Guest). A key reads the decks its creator may open, with only what that person may see; no route makes or changes a deck.
+
+| Call | Scope | What it does |
+| --- | --- | --- |
+| `GET /api/v1/decks` | `decks:read` | The decks Ziffr made that the key's creator may open. |
+| `GET /api/v1/decks/{id}` | `decks:read` | One deck: the headline and words of each slide, with the numbers of now. |
+| `GET /api/v1/decks/{id}/file?format=powerpoint` | `decks:read` | The deck as PowerPoint, base64 in `data`. `format` has no default; `pdf` answers `422` until it exists. At most 5 MB, and 20 files a day for each person (`429`). |
+
+**Mailing a deck** needs `decks:send` ("Send decks") together with `decks:read`; neither is ticked by default, and a Guest has neither. Ziffr sends the mail; the key only prepares it.
+
+| Call | Scope | What it does |
+| --- | --- | --- |
+| `POST /api/v1/deck-mails` | `decks:send` | Prepares a mail of one deck to one address: `{ "deck": 12, "format": "powerpoint", "email": "chair@example.com" }`. Sends nothing. The answer says `approved` and gives the `url` of the Send screen. |
+| `POST /api/v1/deck-mails/{id}/send` | `decks:send` | Sends a mail this key prepared, only if its address is one the person approved. Call it only after they said yes to this deck, format and address. Otherwise `422`; they press Send in Ziffr. |
+
+A prepared mail is tried at most once and only within 24 hours: a file that cannot be made or a mail that cannot be handed over spends it. In 24 hours: 10 mails for a person, 50 for a Workspace, 5 to one address. No route presses the person's Send, approves an address or removes one. A trial Workspace cannot mail decks (`403`).
 
 **View Links** (create, list, revoke) have a scope of their own, "Manage View Links" (`view-links:write`), because a View Link publishes data to people outside the workspace. It is never ticked by default, only a program's Access Key can hold it (an assistant cannot be given it, the MCP Server's `list_view_links` and `revoke_view_link` work only with such a key, there is no tool that makes a link, and the remote server reaches only the list and the revoke), and a Guest cannot give it. A key makes View Links only to dashboards its creator owns, of Metrics they see, ending within 90 days, at most 20 a day. **The answer that makes a link is the only one with its `token` and `url`: keep it, it is not shown again** (lists carry the id, label, end and state only). Revoke with `DELETE /api/v1/view-links/{id}`.
 
@@ -229,6 +247,8 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `metrics:write` | Create metrics | keys and assistants | yes |
 | `metrics:edit` | Change metrics | keys and assistants | yes |
 | `dashboards:read` | Read dashboards | keys and assistants | no |
+| `decks:read` | Read decks | keys and assistants | no |
+| `decks:send` | Send decks | keys and assistants | yes |
 | `dashboards:write` | Build dashboards | keys and assistants | yes |
 | `alerts:write` | Manage alerts | keys and assistants | no |
 | `actions:read` | Read questions and tasks | keys and assistants | no |
@@ -256,7 +276,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | --- | --- |
 | `ZF0O1` | A Workspace never moves to another Organisation. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
-| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
+| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF429` | metrics_per_day |
 | `ZF430` | metrics_per_trial |
 | `ZF431` | access_keys_per_trial |
@@ -282,6 +302,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF452` | A Guest cannot fill in for someone.; A value is entered for someone else.; This Submission Rule combines several people's values. |
 | `ZF453` | people_allowance |
 | `ZF454` | guest_allowance |
+| `ZF455` | Calculated values are written by Ziffr only |
+| `ZF456` | The Workspace has reached its allowance of Raw Records. |
 | `ZF460` | A Breakdown row cannot be its own ancestor.; A Breakdown row cannot be its own parent.; A parent must be a row of the same Breakdown.; A parent must be a row of the same Workspace. |
 | `ZF461` | A Breakdown has at most 4 levels. |
 | `ZF462` | A Breakdown with parents has at most 200 rows. |
@@ -295,7 +317,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF475` | A Total adds up at most 50 Metrics |
 | `ZF476` | Only the owner changes what an open Total adds up; Only the owner opens a Total |
 | `ZF480` | A period keeps at most 50 notes |
-| `ZF490` | An Offer stays inside one Organisation; The demo takes no part in an Offer; This Workspace does not accept Offers |
+| `ZF481` | The allowed range changed while the targets were being saved |
+| `ZF490` | An Offer stays inside one Organisation; An Offer stays inside one Showcase; The demo takes no part in an Offer; This Workspace does not accept Offers |
 | `ZF491` | The Metric is not the source Workspace's |
 | `ZF492` | A withdrawn Offer does not change; An Offer is never moved to another Metric or Workspace; An Offer keeps the person who made it, or none |
 | `ZF493` | No live Offer of this Metric to this Workspace |
@@ -304,6 +327,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF496` | This Offer does not allow sending the Metric outside the Workspace members |
 | `ZF497` | A canvas row on an Offered Metric is never moved; No live Offer of this Metric to this Workspace; Only a member of the Workspace keeps an Offered Metric on a canvas; The demo takes no part in an Offer |
 | `ZF498` | A pair with an Offered Metric has one Metric of its own Workspace; A pair with an Offered Metric is never moved; No live Offer of this Metric to this Workspace |
+| `ZF499` | A published view does not change; withdraw it and publish a new one; A withdrawn view does not change; Not a view; Too few; Too often |
 | `ZF4A1` | installation_announcements_cap |
 | `ZF4A2` | workspace_announcements_cap |
 | `ZF4A3` | workspace_announcements_move |
@@ -318,6 +342,11 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_ways; practice_refused:profiles |
 | `ZF4Q1` | This person has the most Pack Drafts one may have |
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
+| `ZF4S0` | showcase_mark_is_fixed |
+| `ZF4S1` | invite_and_share: not allowed; showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_person_unknown; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
+| `ZF4S2` | showcase_build_quota; showcase_bundle_gone; showcase_expect_live; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_pin_limit; showcase_total_quota; showcase_upload_quota; showcase_version_gone; showcase_version_state; showcase_version_unpinnable |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
+| `ZFD01` | Too many Deck Mails waiting. |
+| `ZFD02` | Too many Deck Mails today. |
 <!-- /generated:refusal-codes -->

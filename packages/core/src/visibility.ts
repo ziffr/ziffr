@@ -112,13 +112,13 @@ export type MetricFacts = {
   tokens: readonly (TokenRow & InWorkspace)[];
   /** Shares already expanded per person (expandGroupShares). */
   shares: readonly (Share & InWorkspace)[];
-  /** Widgets on dashboards shared with the person (not owned by them). */
-  sharedDashboardWidgets: readonly ({ metric_ids: number[]; settings: WidgetSettings } & InWorkspace)[];
-  /** Documents of decks shared with the person (not owned by them). */
-  sharedDeckDocuments: readonly ({ document: unknown; made: unknown } & InWorkspace)[];
+  /** Widgets on the dashboards the person sees: owns, or has shared with them (#2949: an owner sees every Metric on their own dashboard). */
+  dashboardWidgets: readonly ({ metric_ids: number[]; settings: WidgetSettings } & InWorkspace)[];
+  /** Documents of the decks the person sees: owns, or has shared with them. */
+  deckDocuments: readonly ({ document: unknown; made: unknown } & InWorkspace)[];
 };
 
-/** The metrics a person sees: owned, submitted to (a stand-in only while valid), shared, shown on a dashboard or deck shared with them, and derived metrics they own whose inputs they all see. */
+/** The metrics a person sees: owned, submitted to (a stand-in only while valid), shared, shown on a dashboard or deck they own or that is shared with them (the one place that rule lives), and derived metrics they own whose inputs they all see. */
 export function visibleMetricIdsFrom(ws: string, person: string, f: MetricFacts): Set<number> {
   const metrics = mine(ws, f.metrics);
   const known = new Set(metrics.map((m) => m.id));
@@ -127,8 +127,8 @@ export function visibleMetricIdsFrom(ws: string, person: string, f: MetricFacts)
   for (const m of metrics) if (m.owner_id === person) ids.add(m.id);
   for (const t of tokens) if (t.submitter_id === person && tokenValid(t, tokens)) ids.add(t.metric_id);
   for (const s of mine(ws, f.shares)) if (s.object_type === "metric" && s.user_id === person) ids.add(s.object_id);
-  for (const w of mine(ws, f.sharedDashboardWidgets)) for (const id of widgetMetricIds(w.metric_ids, w.settings)) ids.add(id);
-  for (const d of mine(ws, f.sharedDeckDocuments)) for (const id of deckMetricIds(d.document, d.made)) ids.add(id);
+  for (const w of mine(ws, f.dashboardWidgets)) for (const id of widgetMetricIds(w.metric_ids, w.settings)) ids.add(id);
+  for (const d of mine(ws, f.deckDocuments)) for (const id of deckMetricIds(d.document, d.made)) ids.add(id);
   // PROTOTYPE: owners already see their own metrics above, so this only matters once derived metrics can be
   // shown to people who see all their inputs (decided with the metrics ticket, #12).
   const bySlug = new Map(metrics.map((m) => [m.slug, m.id] as const).reverse()); // the first Metric with a slug, as find() would

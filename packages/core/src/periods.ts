@@ -36,6 +36,12 @@ export const PERIOD_LABEL: Record<Period, string> = { day: "Daily", week: "Weekl
 /** How the period that is running now is called in a question: "What's the number for Revenue this quarter?" */
 export const CURRENT_PERIOD: Record<Period, string> = { day: "today", week: "this week", month: "this month", quarter: "this quarter", year: "this year" };
 
+/** Whether a span is longer than another. */
+export function isLonger(a: Span, b: Span): boolean {
+  const order: Span[] = ["day", "week", "month", "quarter", "half", "year"];
+  return order.indexOf(a) > order.indexOf(b);
+}
+
 // Months per span from a quarter up; a day, week or month is not counted in months.
 const MONTHS: Partial<Record<Span, number>> = { month: 1, quarter: 3, half: 6, year: 12 };
 
@@ -100,4 +106,34 @@ export function periodStartsIn(span: Span, from: string, to: string, yearStart: 
  * words come from @ziffr/figures, which the MCP views and the emails write with too. */
 export function periodLabel(start: string, span: Span, yearStart: YearStart, short = false): string {
   return writePeriod(start, span, yearStart, short);
+}
+
+/** The longer span (its first day) that a shorter period starting on `start` counts in (spec 0108): the one holding most of
+ * the period's days, and where they split evenly the one of its first day. Only a week can straddle two spans, and a week
+ * cannot split evenly, so the tie rule is for completeness. */
+export function owningStart(start: string, own: Span, span: Span, yearStart: YearStart): string {
+  const first = periodStart(start, span, yearStart);
+  const end = periodEnd(start, own);
+  const last = periodStart(end, span, yearStart);
+  // Within one span `last` is `first`, and no day of the period lies in an earlier one: that span.
+  const inFirst = differenceInCalendarDays(parseISO(last), parseISO(start));
+  const all = differenceInCalendarDays(parseISO(end), parseISO(start)) + 1;
+  // Stryker disable next-line EqualityOperator: a week (the only period that straddles two spans) has 7 days and cannot split evenly; the tie rule is the spec's.
+  return inFirst * 2 >= all ? first : last;
+}
+
+/** The day a period counts by when it is placed in a longer span (spec 0108 rule 7): a week by its fourth day, so it belongs
+ * to the span holding most of its days (the same as `owningStart`), any other period by its first. */
+export function countDay(start: string, own: Span): string {
+  return own === "week" ? shiftPeriod(start, "day", 3) : start;
+}
+
+/** The starts of the periods of length `own` that count in the longer span starting on `start`, oldest first. */
+export function ownedStarts(start: string, own: Span, span: Span, yearStart: YearStart): string[] {
+  const out: string[] = [];
+  const spanEnd = periodEnd(start, span);
+  for (let s = periodStart(start, own, yearStart); s <= spanEnd; s = shiftPeriod(s, own, 1)) {
+    if (owningStart(s, own, span, yearStart) === start) out.push(s);
+  }
+  return out;
 }

@@ -11,8 +11,9 @@ import { themeFor } from "./themes";
 import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
-import type { CanvasData, Theme } from "./types";
+import type { CanvasData, Metric, Theme } from "./types";
 import { offeredForDeck } from "./offered-copies";
+import { insideOnly } from "./outsider-cut";
 import { deckMetricIds } from "./visibility";
 import { getMetrics } from "./workspace-data";
 
@@ -25,9 +26,15 @@ export type ReadDeck = {
   /** `fontSet` is the deck's own pick, for the picker of whoever may change the deck: a Viewer is never told it. */
   deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; footer: string | null; description: DeckDescription };
   data: CanvasData;
+  /** The Offered Metrics the drawn slides list, kept apart from `data` (spec 0100 decision 3); only `drawMadeDeck` lays it over. */
+  offered?: { metrics: Metric[]; series: CanvasData["series"]; breakdowns: CanvasData["breakdowns"] };
   leftOut: number;
   /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
   offeredGone: number;
+  /** How many of the left-out slides list more Offered Metrics than a Deck may hold (20): a Deck saved over the cap before shows its first 20 and says so. */
+  tooMany: number;
+  /** By slide id, the names of the Workspaces whose Offered Metrics the slide shows now ("Alder, Birch"): for the "Offered by" line. Only slides that are drawn have an entry. */
+  offeredBy: Record<string, string>;
   /** By slide id, what each `snapshot` slide sent is drawn from: the kept numbers of its Metrics only. A `snapshot` slide
    * without an entry here is of a deleted Snapshot. The description itself never names a Metric of a Snapshot. */
   kept?: Record<string, KeptDrawn>;
@@ -76,25 +83,37 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
   };
 }
 
-/** The data with the Offered Metrics the slides list drawn like any Metric (their own slug, so none mixes with the Workspace's). */
-function withOffered(data: CanvasData, off: Awaited<ReturnType<typeof offeredForDeck>>, listed: ReadonlySet<number>): CanvasData {
-  const used = (off?.metrics ?? []).filter((m) => listed.has(m.id));
-  if (!off || !used.length) return data;
+/** The Offered Metrics the slides list, as their own block (spec 0100 decision 3): never merged into `data`, which stays the Workspace's
+ * own Metrics. Only the drawing lays it over. For a Guest (beyond members) the words meant for people inside are cut, as on every link. */
+function offeredBlock(off: Awaited<ReturnType<typeof offeredForDeck>>, listed: ReadonlySet<number>, beyond: boolean): ReadDeck["offered"] {
+  const used = (off?.metrics ?? []).filter((m) => listed.has(m.id)).map((m) => (beyond ? insideOnly(m) : m));
+  if (!off || !used.length) return undefined;
   return {
-    ...data, metrics: [...data.metrics, ...used],
-    series: { ...data.series, ...Object.fromEntries(used.map((m) => [m.slug, off.series[m.slug] ?? []])) },
-    breakdowns: { ...data.breakdowns, ...Object.fromEntries(used.map((m) => [m.id, off.breakdowns[m.id] ?? {}])) },
+    metrics: used,
+    series: Object.fromEntries(used.map((m) => [m.slug, off.series[m.slug] ?? []])),
+    breakdowns: Object.fromEntries(used.map((m) => [m.id, off.breakdowns[m.id] ?? {}])),
   };
 }
 
+/** What a deck read says when the database did not answer: an error to try again, never "there is no such deck" (#2240). */
+const UNREAD = "The deck could not be read.";
+
+/** The actor's role on a deck, or nothing. A failed read throws, for a deck that is there and one that is not alike, so
+ * the error tells nobody that a deck exists. */
+const roleOn = async (actor: Actor, id: number) => (await visibleDecks(actor.workspaceId, actor.personId, undefined, true)).find((d) => d.id === id)?.role;
+
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
- * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read. */
-export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
+ * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read.
+ * `forFile`: the answer a PDF or PowerPoint is made from. A file leaves Ziffr, so an Offered Metric is read as `beyond` (the Offer's
+ * beyond-members switch must be on), whoever asks, and carries only what an Offer carries: where it is off, a slide that lists it is
+ * left out whole and counted, exactly as for a View Link (owner decision 2026-12-10). The screen's own read never sets it. */
+export async function readDeck(actor: Actor, id: number, opts: { forFile?: boolean } = {}): Promise<ReadDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
-  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
+  const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
-  const { data: row } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row, error } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error(UNREAD);
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
@@ -105,12 +124,14 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
   // (or never reached this person) the slide is left out whole, as for a Metric they do not see.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
-  const off = await offeredForDeck(actor, listed, actor.role === "guest" ? "beyond" : "member");
+  const outward = actor.role === "guest" || opts.forFile === true;
+  const off = await offeredForDeck(actor, listed, outward ? "beyond" : "member");
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
   // A Snapshot Part is asked for by the rules of opening its Snapshot: the deck's role opens nothing of it (spec 0061).
   const parts = await readKeptSlides(actor, sent);
   const slides = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
   const kept = { ...description, slides };
+  const offered = offeredBlock(off, new Set(describedMetricIds(kept)), outward);
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
@@ -120,9 +141,17 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
     deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
-    data: inFontSet(withOffered(cutTo(full, new Set(describedMetricIds(kept)), themeId), off, new Set(describedMetricIds(kept))), fontPick, full.teamFontSet),
+    data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
+    ...(offered ? { offered } : {}),
     leftOut: sent.length - slides.length,
     offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
+    // Over the cap of 20 distinct Offered Metrics every slide that lists one is left out whole (all go dark, with this count), as one gone is.
+    tooMany: sent.filter((s) => !slides.includes(s) && !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
+    // A file never names the Workspace an offered number comes from (owner decision 2026-12-10): empty for a file read, whoever draws it.
+    offeredBy: opts.forFile === true ? {} : Object.fromEntries(slides.flatMap((s) => {
+      const names = [...new Set(s.metrics.flatMap((m) => { const t = off?.tiles[m]; return t?.state === "available" ? [t.metric.source_workspace_name] : []; }))];
+      return names.length ? [[s.id, names.join(", ")]] : [];
+    })),
   };
 }
 
@@ -145,9 +174,10 @@ export type OldDeck = { name: string; role: DeckAccess["role"]; slides: OldDeckS
  * owner and Editors, who could write on it. A made deck, or no role on it, is refused. */
 export async function readOldDeck(actor: Actor, id: number): Promise<OldDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
-  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
+  const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
-  const { data: row } = await db().from("decks").select("name, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row, error } = await db().from("decks").select("name, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error(UNREAD);
   if (!row || describedDeck(row.document, row.made) !== undefined) throw new Forbidden();
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   const { document, left } = oldSlidesFor(row.document as unknown, (m) => seen.has(m), role !== "viewer");

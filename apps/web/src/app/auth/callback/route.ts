@@ -1,6 +1,7 @@
 // Where a sign-in link or provider sends the browser back to (ADR 0003): turn the code into a session, then go on.
 import { NextResponse, type NextRequest } from "next/server";
 import { authClient, DEMO_COOKIE, demoOnly, personFor } from "@/lib/auth";
+import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { adminAddress, requestSide } from "@ziffr/core/admin-address";
 import { beginAdminSession } from "@ziffr/core/admin-session";
 import { recordSignIn } from "@ziffr/core/audit-log";
@@ -9,7 +10,7 @@ import { signInBase } from "@/lib/sign-in-base";
 
 export async function GET(req: NextRequest) {
   // A demo-only Ziffr takes no sign-in: a link asked of Supabase Auth directly must not make or link a person or write the Audit Log. No query string is carried.
-  if (demoOnly()) return NextResponse.redirect(`${SITE_URL}/login`);
+  if (demoOnly() || showcaseOnly()) return NextResponse.redirect(`${SITE_URL}/login`);
   // Back to the address that was signed in at: the session's cookies belong to it.
   const base = signInBase(req.headers);
   const code = req.nextUrl.searchParams.get("code");

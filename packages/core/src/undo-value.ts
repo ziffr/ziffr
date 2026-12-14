@@ -11,6 +11,7 @@ import { refuseInDemo } from "./demo";
 import { openRows } from "./sealed-columns";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { rejudgeRestored } from "./workflow-engine";
+import { holdRestoredIfOutside } from "./range-hold";
 import { getMetrics } from "./workspace-data";
 
 /** Why a value cannot be undone, by the code the database answers. */
@@ -25,6 +26,8 @@ export const UNDO_REFUSALS = {
   unchanged: "This value changed nothing, so there is nothing to undo.",
   archived: "This Metric is archived. Restore it first.",
   locked: "This period is locked. Propose a Correction instead.",
+  folded: "The readings of this value were folded into one figure. Propose a Correction instead.",
+  condensed: "That value can no longer be taken back: the older values it replaced were already condensed.",
   approved: "Someone else has approved this value. Propose a Correction instead.",
   being_decided: "This value is being decided right now. Try again in a moment.",
   corrected: "A Correction has been made for this period, so the value cannot be undone.",
@@ -43,7 +46,7 @@ export type Undone = { metric: string; period: string; empty?: boolean; value?: 
 type Answer = { refused?: UndoRefusal; empty?: boolean; rejudge?: boolean; closed?: { id: number; from: "open" | "answered" }[] };
 
 /** Refusals that tell what others did with the period. A key that may not read values gets one answer for all of them. */
-const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "being_decided", "corrected", "filled_in", "breakdown", "unchanged"]);
+const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "folded", "condensed", "being_decided", "corrected", "filled_in", "breakdown", "unchanged"]);
 
 /** Keeps the database's words in the log; the person is told in Ziffr's own. */
 function broke(words: string, cause: unknown): never {
@@ -109,6 +112,8 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
   // The restored total of an addition may be one its sender must not be told (#1524).
   if (answer.rejudge && typeof restored?.submitter_id === "string") {
     // The value is undone whatever happens here. The period stays held as not approved and a Workflow run looks again.
+    // Before the Workflow looks: a restored value outside the range is held again, and an error here is not swallowed.
+    if (await holdRestoredIfOutside(ws, metric.id, period, restored.submitter_id)) return reads ? { metric: slug, period, empty: false, value: typeof restored.value === "number" ? restored.value : null } : { metric: slug, period };
     await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" }).catch((e) => console.error("Undo: the restored value could not be checked yet:", e));
   }
   if (!reads) return { metric: slug, period };

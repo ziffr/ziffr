@@ -51,7 +51,7 @@ const ENDPOINTS: Endpoint[] = [
     errors: [
       { status: 403, description: "Or the key's creator's role may not create Metrics (Guests), or `submitters` without the scope metrics:edit. `workspace_limit`: the workspace holds as many Metrics as its Workspace Limit allows (after 14 days over it, or beyond 10 % more); the answer says how many it holds and its limit, and nothing was created." },
       { status: 422, description: "A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created." },
-      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
+      { status: 409, description: "`raw_allowance`: the Workspace has reached its allowance of Raw Records, so nothing was recorded or deleted; its Owner has been told, and sending the value again after the allowance is raised works. `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
     ],
   },
   {
@@ -274,7 +274,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "get", path: "/installation/usage", scope: "usage", query: S.usageQuery, ok: { status: 200, name: "InstallationUsage", schema: S.UsageResponse },
     summary: "Read the Installation's Usage",
-    description: "For a Usage Key only (spec 0031), made by an Installation Admin on the Installation Settings page: not an Access Key, and the job secret does not open it. One object per UTC day that has figures, oldest first, at most 400 days, the newest not later than yesterday: whole numbers of Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name or id, a person, a value or an address. Figures that split by kind or Source, and Packs, are left out where fewer than 3 Workspaces are behind them, and named in `withheld`. One Workspace may be left out of every figure by the Installation's settings. A Usage Key may call it 60 times an hour.",
+    description: "For a Usage Key only (spec 0031), made by an Installation Admin on the Installation Settings page: not an Access Key, and the job secret does not open it. One object per UTC day that has figures, oldest first, at most 400 days, the newest not later than yesterday: whole numbers of Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name or id, a person, a value or an address. Figures that split by kind or Source, and Starter Kits, are left out where fewer than 3 Workspaces are behind them, and named in `withheld`. One Workspace may be left out of every figure by the Installation's settings. A Usage Key may call it 60 times an hour.",
     errors: [
       { status: 404, description: "No key, a wrong or revoked one, an Access Key, a Feed Key or the job secret: all get 404 with an empty body, so the endpoint is not known to be there." },
     ],
@@ -629,6 +629,39 @@ const ENDPOINTS: Endpoint[] = [
     method: "get", path: "/dashboards/{id}", scope: "dashboards:read", ok: { status: 200, name: "Dashboard", schema: S.ApiDashboard },
     summary: "Describe a dashboard",
     description: "One dashboard with its introduction and its widgets (Findings with their words, note widgets with their text) in reading order. Metrics are named by slug; values are read per Metric.",
+  },
+  {
+    method: "get", path: "/decks", scope: "decks:read", query: S.pageQuery, ok: { status: 200, name: "DeckList", schema: S.DeckList },
+    summary: "List the decks", description: "The decks Ziffr made that the key's creator may open. Read only: no deck is made or changed through the API.",
+  },
+  {
+    method: "get", path: "/decks/{id}", scope: "decks:read", ok: { status: 200, name: "Deck", schema: S.ApiDeck },
+    summary: "Read a deck", description: "The words and current numbers of the slides, cut as the creator's own PowerPoint file is: a slide with a Metric they do not see, or one that may not leave Ziffr, is left out whole.",
+    errors: [{ status: 422, description: "A deck made with the old editor, or one with no slide the creator can be given." }],
+  },
+  {
+    method: "get", path: "/decks/{id}/file", scope: "decks:read", query: S.deckFileQuery, ok: { status: 200, name: "DeckFile", schema: S.ApiDeckFile },
+    summary: "Get a deck as a PowerPoint or PDF file",
+    description: "The PowerPoint or PDF file of the deck, base64 inside the answer; `format` names which and has no default. PDF is made only where this Ziffr has the PDF service. It holds what they may see and can be passed on. Recorded in the Audit Log with the key's name; 20 files per person a day, at most 5 MB each. This call sends nothing: see POST /deck-mails.",
+    errors: [
+      { status: 422, description: "`format=pdf` where PDF is not available or could not be made, a deck made with the old editor, no slide to give, or a file that is too large." },
+      { status: 429, description: "The day's deck files are used up, or another PDF is being made; see `retry-after`." },
+    ],
+  },
+  {
+    method: "post", path: "/deck-mails", scope: "decks:send", body: S.CreateDeckMail, ok: { status: 201, name: "DeckMail", schema: S.ApiDeckMail },
+    summary: "Prepare a mail of a deck",
+    description: "Prepares a mail of one deck's PowerPoint or PDF file from Ziffr to one address. The format is fixed then. It mails nothing. The key's creator opens `url` and presses Send with their own sign-in; only there can they approve an address for a spoken yes. Needs decks:read and decks:send. A prepared mail lasts 24 hours; at most 10 wait and 30 are prepared a day.",
+    errors: [{ status: 422, description: "`format: pdf` where PDF is not available, a bad address, a deck made with the old editor, or too many waiting; the message says which." }],
+  },
+  {
+    method: "post", path: "/deck-mails/{id}/send", scope: "decks:send", ok: { status: 200, name: "DeckMailSent", schema: S.ApiDeckMailSent },
+    summary: "Send a prepared deck mail to an approved address",
+    description: "Sends a mail this same key prepared, only when its creator approved that exact address in Ziffr: ask them first, naming deck, format and address, and send only on their yes. The file holds what they may see at that moment. The mail names them, replies go to them, its words are fixed, and they get a mail saying what went to whom. Sent once. Recorded in the Audit Log. At most 10 a day per person, 50 per Workspace and 5 to one address.",
+    errors: [
+      { status: 404, description: "A mail another key or person prepared." },
+      { status: 422, description: "An address that is not approved (the message has the page for the person), a mail already sent, declined or expired, an address that asked for no decks, a day's limit, mail not set up, or a PDF that could not be made now (the mail then still waits, up to three failed builds)." },
+    ],
   },
   {
     method: "patch", path: "/dashboards/{id}", scope: "dashboards:write", body: S.UpdateDashboard, ok: { status: 200, name: "Dashboard", schema: S.ApiDashboard },

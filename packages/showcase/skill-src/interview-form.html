@@ -1,0 +1,374 @@
+<!doctype html>
+<!-- Ziffr Interview Form (GLOSSARY: Interview Form): the rest of a Showcase interview, answered offline in a browser. One file, no
+     network. The skill or `showcase interview-form` fills only the data block below. Everything in that block is untrusted text: it is
+     shown with textContent only, and the Content Security Policy lets no other script run. Source: skill-src/interview-form.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{script-hash}}'; style-src '{{style-hash}}'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview form</title>
+<style>
+:root { color-scheme: light dark; --line: #8a8f98; --soft: #6b7079; }
+@media (prefers-color-scheme: dark) { :root { --soft: #a6abb3; } }
+* { box-sizing: border-box; }
+body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; margin: 0 auto; max-width: 46rem; padding: 1rem; overflow-wrap: anywhere; }
+h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+h2 { font-size: 1.2rem; margin: 2rem 0 .5rem; }
+h3 { font-size: 1.05rem; margin: 0 0 .25rem; }
+section.question { border-top: 1px solid var(--line); padding: 1rem 0; }
+.soft { color: var(--soft); }
+.item { margin: .75rem 0; }
+.marks { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+label.mark, label.choice { display: flex; align-items: center; gap: .4rem; min-height: 44px; }
+label.box { display: block; margin: .5rem 0; }
+textarea { display: block; width: 100%; font: inherit; padding: .4rem; border: 1px solid var(--line); border-radius: 4px; min-height: 3.4rem; resize: vertical; }
+textarea.big { min-height: 5.5rem; }
+.bar { position: sticky; bottom: 0; background: Canvas; border-top: 1px solid var(--line); padding: .5rem 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+button, label.file { font: inherit; min-height: 44px; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.bar label { max-width: 100%; min-width: 0; }
+input[type="file"] { font: inherit; width: 100%; min-height: 44px; }
+#status { flex-basis: 100%; margin: 0; }
+.bar[hidden], #copytext[hidden] { display: none; }
+@media (max-width: 40rem) { .bar { position: static; } }
+@media print {
+  body { max-width: none; padding: 0; }
+  .bar, #copytext, .noanswer { display: none !important; }
+  section.question, .item { break-inside: avoid; }
+  textarea { border-color: #999; overflow: hidden; }
+}
+</style>
+</head>
+<body>
+<h1 id="title">Interview form</h1>
+<p id="facts" class="soft"></p>
+<div id="howto">
+  <h2>How to fill this in</h2>
+  <ul>
+    <li>For each point we propose something. Mark it <b>Keep</b>, <b>Change</b> or <b>Remove</b>, and say what to change.</li>
+    <li>Add what is missing and answer the questions in the boxes, in your own words.</li>
+    <li>Leave blank what you do not know. A blank is not taken as agreement.</li>
+    <li>When you are done, or want to stop, press <b>Save my answers</b> and send that text file back into the chat. If no file appears, press <b>Copy my answers</b> and paste them into the chat.</li>
+    <li>To carry on later, open this form again and load your saved file.</li>
+    <li>You can also print this form and write on it. Send back a scan, or type the answers with their question numbers.</li>
+    <li>This page works without the internet. Nothing you type leaves your computer until you send it.</li>
+  </ul>
+</div>
+<main id="form"></main>
+<div class="bar">
+  <button type="button" id="save">Save my answers</button>
+  <button type="button" id="copy">Copy my answers</button>
+  <button type="button" id="print">Print</button>
+  <label>Load saved answers: <input type="file" id="load" accept=".txt,text/plain"></label>
+  <p id="status" role="status"></p>
+</div>
+<textarea id="copytext" class="big" readonly hidden aria-label="Your answers as text"></textarea>
+<script type="application/json" id="data">{}</script>
+<script>
+"use strict";
+(function () {
+  var NONE = "(not answered)";
+  var form = document.getElementById("form");
+  var status = document.getElementById("status");
+  var data = null;
+  var dirty = false;
+  var questions = [];
+  var general = null;
+
+  function list(v) { return Array.isArray(v) ? v : []; }
+  function text(v) { return typeof v === "string" || typeof v === "number" ? String(v) : ""; }
+  // One line, so no text from the data block can pose as a line of the saved file.
+  function line(v) { return text(v).replace(/[\s\u0085]+/g, " ").trim(); }
+  function el(tag, content, cls) {
+    var e = document.createElement(tag);
+    if (content) e.textContent = content;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) parent.appendChild(arguments[i]);
+    return parent;
+  }
+  function say(message) { status.textContent = message; }
+  function grow(area) {
+    area.style.height = "auto";
+    area.style.height = area.scrollHeight + 2 + "px";
+  }
+  function box(parent, label, big) {
+    var wrap = el("label", "", "box");
+    var area = el("textarea", "", big ? "big" : "");
+    add(wrap, el("span", label), area);
+    add(parent, wrap);
+    return area;
+  }
+  var groups = 0;
+  // A group of radio buttons; "Not answered" is chosen until the person picks something else.
+  function marks(parent, label, choices, cls) {
+    var group = el("div", "", "marks");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", label);
+    var name = "g" + ++groups;
+    var inputs = choices.concat([["", "Not answered"]]).map(function (c) {
+      var wrap = el("label", "", cls + (c[0] === "" ? " noanswer" : ""));
+      var input = el("input");
+      input.type = "radio";
+      input.name = name;
+      input.value = c[0];
+      input.checked = c[0] === "";
+      add(wrap, input, el("span", c[1]));
+      add(group, wrap);
+      return input;
+    });
+    add(parent, group);
+    return {
+      get: function () { var on = inputs.filter(function (i) { return i.checked; })[0]; return on ? on.value : ""; },
+      set: function (value) {
+        var hit = inputs.filter(function (i) { return i.value === value; })[0];
+        if (hit) hit.checked = true;
+        return !!hit;
+      }
+    };
+  }
+
+  function agreed() {
+    var rows = list(data.agreed);
+    if (!rows.length) return;
+    add(form, el("h2", "Agreed so far"), el("p", "Already confirmed. If something here is wrong, say so under Anything else.", "soft"));
+    rows.forEach(function (a) {
+      var block = el("section", "", "question");
+      add(block, el("h3", line(a.n) + ". " + line(a.title)));
+      var ul = el("ul");
+      list(a.lines).forEach(function (l) { add(ul, el("li", text(l))); });
+      add(form, add(block, ul));
+    });
+  }
+
+  function open() {
+    var rows = list(data.open);
+    var seen = {};
+    if (!rows.length) return;
+    add(form, el("h2", "Open"));
+    rows.forEach(function (o) {
+      var n = line(o.n);
+      if (!/^[0-9]{1,2}$/.test(n) || seen[n]) return;
+      seen[n] = true;
+      var block = el("section", "", "question");
+      add(form, block);
+      add(block, el("h3", n + ". " + line(o.title)));
+      if (o.why) add(block, el("p", "Why we ask: " + text(o.why), "soft"));
+      if (o.after) {
+        add(block, el("p", "This depends on question " + line(o.after) + ". It is asked in the next round; nothing to fill in now.", "soft"));
+        return;
+      }
+      if (o.question) add(block, el("p", text(o.question)));
+      var q = { n: n, title: line(o.title), items: [], options: list(o.options).map(line).filter(Boolean), choice: null };
+      list(o.items).forEach(function (it) {
+        var id = line(it.id);
+        if (!/^[0-9]{1,2}\.[0-9]{1,3}$/.test(id) || seen[id]) return;
+        seen[id] = true;
+        var item = el("div", "", "item");
+        add(block, item);
+        add(item, el("div", id + "  " + text(it.text)));
+        var mark = marks(item, "Question " + id, [["keep", "Keep"], ["change", "Change"], ["remove", "Remove"]], "mark");
+        q.items.push({ id: id, text: line(it.text), mark: mark, change: box(item, "What to change (" + id + ")") });
+      });
+      if (q.options.length) {
+        add(block, el("p", "Choose one:"));
+        q.choice = marks(block, "Question " + n + ", choose one", q.options.map(function (v) { return [v, v]; }), "choice");
+      }
+      q.add = box(block, "Anything to add (question " + n + ")");
+      q.answer = box(block, "Your answer (question " + n + ")", true);
+      questions.push(q);
+    });
+  }
+
+  function render() {
+    var company = line(data.company);
+    document.title = "Interview form" + (company ? ": " + company : "");
+    document.getElementById("title").textContent = document.title;
+    var facts = [["Industry", data.industry], ["Project", data.project], ["Date", data.date], ["Round", data.round]];
+    document.getElementById("facts").textContent = facts.filter(function (f) { return line(f[1]); }).map(function (f) { return f[0] + ": " + line(f[1]); }).join(" · ");
+    agreed();
+    open();
+    var block = el("section", "", "question");
+    add(block, el("h2", "Anything else"));
+    general = box(block, "Anything we did not ask, or something that is wrong", true);
+    add(form, block);
+  }
+
+  function answers() {
+    var out = [];
+    var blank = [];
+    function field(head, value) {
+      if (!value.trim()) return false;
+      out.push(head + ":");
+      value.replace(/\r\n?|\u2028|\u2029|\u0085/g, "\n").split("\n").forEach(function (l) { out.push("    " + l); });
+      return true;
+    }
+    questions.forEach(function (q) {
+      out.push("", "Question " + q.n + ": " + q.title);
+      var any = false;
+      q.items.forEach(function (it) {
+        var mark = it.mark.get();
+        out.push("Item " + it.id + ": " + it.text, "Mark " + it.id + ": " + (mark || NONE));
+        var changed = field("Change " + it.id, it.change.value);
+        if (mark || changed) any = true;
+        else blank.push(it.id);
+      });
+      if (q.choice) {
+        var choice = q.choice.get();
+        out.push("Choice " + q.n + ": " + (choice || NONE));
+        if (choice) any = true;
+        else blank.push(q.n + " (choice)");
+      }
+      if (field("Add " + q.n, q.add.value)) any = true;
+      if (field("Answer " + q.n, q.answer.value)) any = true;
+      if (!any && !q.items.length && !q.choice) blank.push(q.n);
+    });
+    out.push("", "Anything else");
+    field("Answer general", general.value);
+    var head = [
+      "Answers to the interview form",
+      "Company: " + line(data.company),
+      "Industry: " + line(data.industry),
+      "Project: " + line(data.project),
+      "Form date: " + line(data.date),
+      "Round: " + line(data.round),
+      "Not answered (a blank is not agreement): " + (blank.join(", ") || "nothing")
+    ];
+    return head.concat(out, ["", "End of answers", ""]).join("\n");
+  }
+
+  // Reads a saved answers file back into the form. It is only ever data for the fields.
+  function load(saved) {
+    var lines = saved.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+    if (lines[0].trim() !== "Answers to the interview form") return say("That file is not a saved answers file. Nothing was loaded.");
+    var company = lines.filter(function (l) { return l.indexOf("Company:") === 0; })[0];
+    if (!company || company.slice(8).trim() !== line(data.company)) return say("Those answers are for another company. Nothing was loaded.");
+    if (dirty && !window.confirm("Replace what you have typed with the saved answers?")) return;
+    var values = new Map();
+    var current = null;
+    var gap = 0;
+    lines.forEach(function (l) {
+      var m = /^(Item|Mark|Change|Choice|Add|Answer) (general|[0-9]{1,2}(?:\.[0-9]{1,3})?):(?: (.*))?$/.exec(l);
+      if (m) {
+        current = m[1] + " " + m[2];
+        values.set(current, m[3] || "");
+        gap = 0;
+      } else if (current && l.indexOf("    ") === 0) {
+        var before = values.get(current);
+        values.set(current, (before ? before + "\n".repeat(gap + 1) : "") + l.slice(4));
+        gap = 0;
+      } else if (current && l === "") {
+        gap++;
+      } else {
+        current = null;
+      }
+    });
+    var missed = new Set(values.keys());
+    var changed = [];
+    function take(key) { missed.delete(key); return values.get(key) || ""; }
+    questions.forEach(function (q) {
+      q.items.forEach(function (it) {
+        var item = values.has("Item " + it.id) ? take("Item " + it.id) : null;
+        var mark = take("Mark " + it.id);
+        var change = take("Change " + it.id);
+        // A mark given for another proposal is not a mark for this one.
+        var same = item === null || item === it.text;
+        it.mark.set("");
+        if (same && mark !== NONE) it.mark.set(mark);
+        it.change.value = same ? change : "";
+        if (!same && ((mark && mark !== NONE) || change)) changed.push(it.id);
+      });
+      var choice = take("Choice " + q.n);
+      if (q.choice) {
+        q.choice.set("");
+        if (choice && choice !== NONE && !q.choice.set(choice)) changed.push(q.n + " (choice)");
+      }
+      q.add.value = take("Add " + q.n);
+      q.answer.value = take("Answer " + q.n);
+    });
+    general.value = take("Answer general");
+    document.querySelectorAll("textarea:not([readonly])").forEach(grow);
+    dirty = false;
+    var notes = ["Your saved answers are loaded."];
+    if (changed.length) notes.push("The proposal changed, so please answer again: " + changed.join(", ") + ".");
+    var lost = Array.from(missed).filter(function (k) { return k.indexOf("Item ") !== 0 && values.get(k) && values.get(k) !== NONE; });
+    if (lost.length) notes.push("These answers match no question here and were not loaded: " + lost.join(", ") + ". Keep your saved file.");
+    say(notes.join(" "));
+  }
+
+  function fileName() {
+    var slug = line(data.company).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+    var round = line(data.round).replace(/[^0-9]/g, "").slice(0, 3);
+    return "interview-answers" + (slug ? "-" + slug : "") + (round ? "-round-" + round : "") + ".txt";
+  }
+
+  function save() {
+    var url = URL.createObjectURL(new Blob([answers()], { type: "text/plain;charset=utf-8" }));
+    var a = el("a");
+    a.href = url;
+    a.download = fileName();
+    add(document.body, a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    dirty = false;
+    say("Saved as " + a.download + ", usually in your Downloads folder. If no file is there, press Copy my answers.");
+  }
+
+  function copy() {
+    var all = answers();
+    var area = document.getElementById("copytext");
+    function byHand() {
+      area.hidden = false;
+      area.value = all;
+      grow(area);
+      area.focus();
+      area.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) { done = false; }
+      say(done ? "Copied. Paste it into the chat." : "Copying is blocked here. Your answers are selected below: copy them by hand.");
+    }
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return byHand();
+    navigator.clipboard.writeText(all).then(function () { say("Copied. Paste it into the chat."); }, byHand);
+  }
+
+  try {
+    data = JSON.parse(document.getElementById("data").textContent);
+  } catch (e) {
+    data = null;
+  }
+  if (!data || typeof data !== "object" || (!list(data.open).length && !list(data.agreed).length)) {
+    add(form, el("p", "This form holds no questions. Ask for it again."));
+    document.querySelector(".bar").hidden = true;
+    return;
+  }
+  render();
+  form.addEventListener("input", function (e) {
+    dirty = true;
+    if (e.target.tagName === "TEXTAREA") grow(e.target);
+  });
+  document.getElementById("save").addEventListener("click", save);
+  document.getElementById("copy").addEventListener("click", copy);
+  document.getElementById("print").addEventListener("click", function () { window.print(); });
+  document.getElementById("load").addEventListener("change", function (e) {
+    var input = e.target;
+    var file = input.files && input.files[0];
+    if (!file) return;
+    if (file.size > 500000) { say("That file is too large to be a saved answers file. Nothing was loaded."); input.value = ""; return; }
+    var reader = new FileReader();
+    reader.onload = function () { load(String(reader.result)); input.value = ""; };
+    reader.onerror = function () { say("The file could not be read."); };
+    reader.readAsText(file);
+  });
+  window.addEventListener("beforeprint", function () { document.querySelectorAll("textarea:not([hidden])").forEach(grow); });
+  window.addEventListener("beforeunload", function (e) {
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+})();
+</script>
+</body>
+</html>

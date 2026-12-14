@@ -3,7 +3,7 @@
 // queued, claimed in the database within limits, retried by the job. Only to the Slack user a member or Contact of
 // the Delivery's workspace was found as (slack-people.ts), never in the demo, and nothing without a connection.
 import { db } from "./db";
-import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
+import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
 import { heldBack, mayQueue, PRACTICE_HELD } from "./practice";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
@@ -35,8 +35,8 @@ export const SLACK_BUTTONS = { approve: "ziffr_approve", stop: "ziffr_stop" } as
 /** Whether a new Slack Delivery in this workspace is really sent: Slack is set up and the workspace connected. */
 export async function slackSends(workspaceId: string): Promise<boolean> {
   if (workspaceId === DEMO_WORKSPACE_ID || !(await slackOn())) return false;
-  const { data } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
-  return Boolean(data);
+  // A hosted Organisation's Workspace sends only once it switched Slack on, and then through the Organisation's install.
+  return Boolean(await slackBot(workspaceId));
 }
 
 /** A Prompt's or reminder's buttons, and an approval task's: what the recipient can do without opening Ziffr. */
@@ -52,13 +52,10 @@ async function buttons(d: { id: number; workspace_id: string; kind: string; acti
 
 /** Sends one queued Slack Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendSlackDelivery(id: number): Promise<SendResult> {
-  const maxAttempts = await sendingLimit("sendAttempts");
-  const d = await queuedChatDelivery(id, "slack", maxAttempts);
-  if (!d) return "skipped";
-  // What never goes out, whatever the limits: it is marked failed for good, if it is still queued.
+  const start = await startChatSend(id, "slack");
+  if ("done" in start) return start.done;
+  const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
-  const gone = await neverGoesOut(id, d);
-  if (gone) return gone;
   // From a Practice Workspace (spec 0063) only to its own person; which account it goes to is compared below.
   if (!(await mayQueue(d.workspace_id, "slack", d.recipient_id))) return keepInOutbox(id, PRACTICE_HELD);
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.

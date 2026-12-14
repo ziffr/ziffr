@@ -202,7 +202,7 @@ describe("a deck with kept numbers", () => {
     expect((await getCanvasData(w.id, dana.personId, { seriesOf: [rev.id, cost.id] })).series).toEqual({});
     expect(await readKeptNumbers(dana, keptRequests(document))).toEqual([{ snapshotId: snap, state: "unavailable" }]);
     // A live widget elsewhere opens its Metric as before, never the dashboard, so not the part.
-    await saveDeck(ann, deck, deckOf(...Object.values(document.store), frame("shape:live"), widget("shape:w", "shape:live", rev.id)));
+    await saveDeck(ann, deck, deckOf(...Object.values(document.store), frame("shape:live"), widget("shape:w", "shape:live", rev.id)), { confirmReveal: true });
     expect([...(await visibleMetricIds(w.id, dana.personId, await getMetrics(w.id)))]).toEqual([rev.id]);
     expect((await read(dana, snap, [revPart])).state).toBe("unavailable");
   });
@@ -236,7 +236,8 @@ describe("a deck with kept numbers", () => {
     await saveDeck(editor, deck, deckOf(...kept));
     const version = (await listVersions(editor, "deck", deck)).versions.find((v) => v.name === "With the pipeline")!;
     await expect(restoreVersion(editor, version.id)).rejects.toThrow(/not shared with you/);
-    await expect(restoreVersion(ann, version.id)).resolves.not.toThrow();
+    await expect(restoreVersion(ann, version.id)).rejects.toThrow(/would also see/);
+    await expect(restoreVersion(ann, version.id, undefined, { confirmReveal: true })).resolves.not.toThrow();
   });
 
   it("restores no Version with a Snapshot Part Ziffr cannot read", async () => {

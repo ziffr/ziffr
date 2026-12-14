@@ -3,6 +3,7 @@
 // the one rule (mayFillIn, through fillInVerdict) and keeps what that says, so a button is shown only to someone the
 // core would let fill in, or, before the Due Date, shown disabled with the reason. Rule 3: only people the viewer may
 // see by name are returned, with their names and nothing else; a Guest, an Access Key and the demo are offered nothing.
+import { isSeeingRole } from "./fill-in-rules";
 import type { Actor } from "./actor";
 import { peopleFor, visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -30,7 +31,7 @@ export const NOT_YET = /^(Filling in opens after the Due Date|Without a Workflow
 /** Who the viewer may fill in for, for this Metric and period; null when there is nobody and nothing to show. */
 export async function fillInOffer(actor: Actor, metricId: number, period: string): Promise<FillInOffer | null> {
   // Never an Access Key, a Guest or the demo (mayFillIn refuses them too: this only keeps a button from being drawn).
-  if (actor.key || !actor.personId || actor.role === "guest" || actor.workspaceId === DEMO_WORKSPACE_ID) return null;
+  if (actor.key || !actor.personId || !isSeeingRole(actor.role) || actor.workspaceId === DEMO_WORKSPACE_ID) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(period))) return null;
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
@@ -59,7 +60,7 @@ export async function fillInOffer(actor: Actor, metricId: number, period: string
  * in for someone, and is not chosen as a Stand-in any more; one chosen before keeps being asked and records their own value).
  * For the Metric's owner only, who sees the Stand-ins list: nobody else is told who stands in for whom. */
 export async function guestStandIns(actor: Actor, metricId: number): Promise<Record<string, string>> {
-  if (actor.key || !actor.personId || actor.role === "guest") return {};
+  if (actor.key || !actor.personId || !isSeeingRole(actor.role)) return {};
   const ws = actor.workspaceId;
   const metric = (await getMetrics(ws)).find((m) => m.id === metricId);
   if (!metric || metric.owner_id !== actor.personId) return {};
@@ -76,7 +77,7 @@ export async function guestStandIns(actor: Actor, metricId: number): Promise<Rec
  * as on the Metric's page (fillInOffer), so nothing is shown here that the core would refuse, and a Metric or submitter the
  * viewer may not see is never named: it is simply not in the list. Empty for a Guest, an Access Key and the demo. */
 export async function workflowFillIns(actor: Actor, workflowId: number): Promise<FillInOffer[]> {
-  if (actor.key || !actor.personId || actor.role === "guest" || actor.workspaceId === DEMO_WORKSPACE_ID) return [];
+  if (actor.key || !actor.personId || !isSeeingRole(actor.role) || actor.workspaceId === DEMO_WORKSPACE_ID) return [];
   const ws = actor.workspaceId;
   const metrics = (await getMetrics(ws)).filter((m) => !m.formula && (m as typeof m & { workflow_id?: number | null }).workflow_id === workflowId);
   if (!metrics.length) return [];

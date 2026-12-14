@@ -52,6 +52,8 @@ export type View = {
   previous: string | null;
   /** Whether the value waits for Approval or was sent back. */
   pending: boolean;
+  /** Whether the value waits for Approval or was sent back (spec 0107): only who may peek at such a value is told it. */
+  waiting?: boolean;
   /** Whether it is a running total that is not final yet (spec 0077); `pending` is then false. */
   soFar?: boolean;
   /** Whether the Workflow still checks or approves that running total: until it is final, a message carries it only to
@@ -102,7 +104,8 @@ export async function checkAlerts(metricId: number, opts: { imported?: boolean; 
     if (!(await db().from("alerts").select("id").eq("workspace_id", ws).limit(1)).data?.length) return;
     const metrics = await getMetrics(ws);
     const ctx: Ctx = { ws, metrics, style: await numberStyleOf(ws), method: await attainmentMethodOf(ws), seeing: new Map() };
-    const hit = reached(metrics, metricId).filter((m) => !m.archived_at);
+    // A calculation over offered numbers has no Alerts in version 1 (spec 0104 decision 5): an Alert it already holds does not fire.
+    const hit = reached(metrics, metricId).filter((m) => !m.archived_at && !m.uses_offered_inputs);
     if (!hit.length) return;
     let q = db().from("alerts").select(COLUMNS).eq("workspace_id", ws).in("metric_id", hit.map((m) => m.id)).eq("paused_by_person", false).neq("kind", "missing_after_due").or("paused.is.null,paused.eq.no_access");
     if (opts.only) q = q.in("id", opts.only);
@@ -164,12 +167,14 @@ export async function latestView(ctx: Ctx, m: Metric, person?: string): Promise<
   return finishView(ctx, m, latest, found.previous?.period === before ? found.previous.value : null, aims);
 }
 
-// A Metric's series as a message about it may use it. A number that rests on a Total is worked out for the one person it
+// A Metric's series as a message about it may use it. SECURITY (AGENTS.md rule 3, spec 0107): this read includes a period waiting for
+// approval, because an Alert that includes values not approved yet fires on it (spec 0107 "unchanged firing"); who is told is
+// decided below by `include_unapproved` and `mayPeekWaitingValue`, never by this read. A number that rests on a Total is worked out for the one person it
 // goes to, and for no one where none is named; `aims` are then the targets added up for them.
 async function seriesAsRead(ctx: Ctx, m: Metric, person: string | undefined) {
   const sight = restsOnTotal(m) && person !== undefined ? await seen(ctx, person) : null;
   const aims: Record<number, Point[]> = {};
-  const series = await getSeriesOf(ctx.ws, ctx.metrics, [m.id], {}, sight ? { sees: (id) => sight.has(id), aims } : undefined);
+  const series = await getSeriesOf(ctx.ws, ctx.metrics, [m.id], {}, sight ? { sees: (id) => sight.has(id), aims } : undefined, { withHeld: true });
   return { series: series[m.slug] ?? [], aims };
 }
 
@@ -216,18 +221,21 @@ async function mayHaveEarly(ws: string, a: Row, m: Metric, period: string): Prom
 async function finishView(ctx: Ctx, m: Metric, latest: { period: string; value: string | null }, previous: string | null, aims: Record<number, Point[]>): Promise<View> {
   // What it is worked out from, a Total's parts too.
   const inputs = withInputs(ctx.metrics, [m.id]);
-  const [{ data: states }, { targets }] = await Promise.all([
-    db().from("period_states").select("state, so_far").in("metric_id", inputs).eq("period_start", latest.period),
+  const [{ data: states, error: statesError }, { targets }] = await Promise.all([
+    db().from("period_states").select("state, so_far, rejected").in("metric_id", inputs).eq("period_start", latest.period),
     getSeriesValues(ctx.ws, [m.id]),
   ]);
+  // Fail closed: a state that cannot be read must not make a waiting value look approved.
+  if (statesError) throw new Error("The period states could not be read.", { cause: statesError });
   // Waiting for Approval, or sent back: the value is not approved yet. No state at all (a Metric without a Workflow) counts.
   const open = (states ?? []).filter((s) => !isFinalState(s.state));
   // A running total of the Metric itself is "so far"; what is worked out from one is not approved yet.
   const soFar = !m.formula && inputs.length === 1 && open.length > 0 && open.every((s) => s.state === "submitted" && s.so_far);
   const pending = !soFar && open.length > 0;
+  const waiting = (states ?? []).some((s) => s.state === "approval" || s.rejected === true);
   const held = soFar && (await checksOrApproves(ctx.ws, m));
   const t = targetFor(m, latest.period, m.total?.targets === "parts" ? aims[m.id] ?? [] : targets[m.id]);
-  return { period: latest.period, value: latest.value, previous, pending, ...(soFar ? { soFar, held } : {}), target: { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) } };
+  return { period: latest.period, value: latest.value, previous, pending, ...(waiting ? { waiting } : {}), ...(soFar ? { soFar, held } : {}), target: { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) } };
 }
 
 /** Whether the Metric's Workflow has a Check or Approve step still to come for a running total. A Workflow that cannot
@@ -266,6 +274,20 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   // A value that waits for Approval is not seen unless the person asked for it: nothing changes until it is approved.
   // A Total is read only once every Metric counted is final, whatever the Alert asks (spec 0058).
   if (view.value !== null && !valueCounts(view.pending ? "pending" : "published", a.include_unapproved && !restsOnTotal(m))) return;
+  // SECURITY (AGENTS.md rule 3, spec 0107): a value waiting for Approval or sent back is told only to who may peek at it
+  // (the Metric's Owner, its Approvers, whoever submitted it), as a Personal Webhook is. For anyone else the Alert acts as
+  // if the value were not there: the switch "include values not approved yet" alone is not enough.
+  // A Derived Metric is never told a waiting value of what it is worked out from: its owner does not own the input (as for a Webhook).
+  if (view.value !== null && view.waiting && (m.formula || !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, view.period)))) return;
+  // The same for the period before: its number is not printed ("Changed from X") to someone who may not peek at it.
+  if (view.previous !== null) {
+    const before = shiftPeriod(view.period, m.period, -1);
+    // Every Metric it is worked out from counts, not only the Metric itself (a Derived Metric's previous rests on its inputs).
+    const { data: priors, error } = await db().from("period_states").select("state, rejected").eq("workspace_id", ctx.ws).in("metric_id", withInputs(ctx.metrics, [m.id])).eq("period_start", before);
+    if (error) throw new Error("The period before could not be read.", { cause: error });
+    const heldBefore = (priors ?? []).some((r) => r.state === "approval" || r.rejected === true);
+    if (heldBefore && (m.formula || !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, before)))) view = { ...view, previous: null };
+  }
   const c = alertConditionOf(a)!;
   const holds = alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target, today: view.today, dueDate: view.due });
   const was = { state: a.state, firedPeriod: a.fired_period };
@@ -274,12 +296,16 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   // who may have it early. For anyone else nothing about the Alert's state changes, also not silently (after an Import,
   // or when sight comes back): it neither sends, fires nor arms again, so it is judged when the total is final.
   if (view.held && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
+  await settleAlert(ctx.ws, a, view.period, step, was, () => send(ctx, m, a, c, view));
+}
+
+/** Applies one Alert's step: a fire is claimed first (only the call that changed the row sends), otherwise a change of state is stored. */
+async function settleAlert(ws: string, a: Row, period: string, step: ReturnType<typeof alertStep>, was: { state: Row["state"]; firedPeriod: string | null }, send: () => Promise<void>): Promise<void> {
   if (step.fire) {
-    // Claimed before it is sent: only the call that changed the row sends.
-    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
-    if (claimed === true) await send(ctx, m, a, c, view);
+    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ws, p_period: period, p_per_period: isPerPeriod(a.kind) });
+    if (claimed === true) await send();
   } else if (step.next.state !== was.state || step.next.firedPeriod !== was.firedPeriod) {
-    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ctx.ws).eq("state", was.state);
+    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ws).eq("state", was.state);
   }
 }
 
@@ -362,7 +388,7 @@ async function checkOfferedAlerts(source: string, metricId: number, opts: { impo
     if (!(await offersAreOn())) return;
     // The common case first, cheaply: nobody holds an Alert on anything of this Workspace.
     if (!(await db().from("alerts").select("id").eq("source_workspace_id", source).limit(1)).data?.length) return;
-    const reachedIds = reached(await getMetrics(source), metricId).filter((m) => !m.archived_at).map((m) => m.id);
+    const reachedIds = reached(await getMetrics(source), metricId).filter((m) => !m.archived_at && !m.uses_offered_inputs).map((m) => m.id);
     if (!reachedIds.length) return;
     const data = await allRows<Record<string, unknown>>((from, to) => {
       let q = db().from("alerts").select(`${COLUMNS}, workspace_id`).eq("source_workspace_id", source).in("metric_id", reachedIds).eq("paused_by_person", false).is("paused", null).neq("kind", "missing_after_due").order("id");
@@ -422,12 +448,7 @@ async function handleOffered(ctx: OfferedCtx, a: OfferedRow, imported: boolean):
   const holds = alertHolds(c, { metric: wordsOf(o) as Metric, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target });
   const was = { state: a.state, firedPeriod: a.fired_period };
   const step = alertStep(a.kind, was, holds, view.period, imported);
-  if (step.fire) {
-    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
-    if (claimed === true) await sendOffered(ctx, a, c, view);
-  } else if (step.next.state !== was.state || step.next.firedPeriod !== was.firedPeriod) {
-    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ctx.ws).eq("state", was.state);
-  }
+  await settleAlert(ctx.ws, a, view.period, step, was, () => sendOffered(ctx, a, c, view));
 }
 
 /** Sends the message of a fired Alert on an Offered Metric: the Offer is asked again at this moment, then the target's daily

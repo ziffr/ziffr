@@ -5,6 +5,7 @@ import Link from "next/link";
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
 import { installationSettingsView } from "@ziffr/core/installation-settings";
 import { RelativeTime } from "@/components/relative-time";
+import { releaseNotesUrl } from "@/lib/release-link";
 import { panelPageActor, ziffrVersion } from "@/lib/installation";
 import { repliesStanding } from "@/lib/replies-standing";
 import { PanelBadge } from "../panel-list";
@@ -21,13 +22,14 @@ export default async function HealthPage() {
   const actor = await panelPageActor("/installation/health");
   const [health, view] = await Promise.all([installationHealth(actor), installationSettingsView(actor)]);
   const version = ziffrVersion();
+  const notes = releaseNotesUrl(version);
   const mailbox = view.sections.find((s) => s.id === "mailbox");
   return (
     <PanelShell current="health" title="Health" sub="Whether this Ziffr does its own work: counts and times from what it records, nothing of any Workspace. Only Installation Admins see this page.">
       <div className="max-w-2xl space-y-10 text-sm">
         <section aria-labelledby="release-heading" className="space-y-2">
           <h2 id="release-heading" className="text-lg font-medium">Release</h2>
-          <p>{version ? `This is Ziffr ${version}.` : "This build has no release number."}</p>
+          <p>{version ? `This is Ziffr ${version}.` : "This build has no release number."}{notes && <> <a href={notes} target="_blank" rel="noopener noreferrer" className={LINK}>Release notes</a></>}</p>
           <p className="text-muted-foreground">Ziffr does not look for newer releases, so none is known here. They are listed on <a href="https://github.com/ziffr/ziffr/releases" target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.</p>
         </section>
         <section aria-labelledby="messages-heading" className="space-y-3">

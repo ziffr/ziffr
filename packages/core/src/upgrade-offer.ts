@@ -5,7 +5,7 @@ import type { Actor } from "./actor";
 import { billingOwnerOf } from "./billing-owner";
 import { handoverOffered } from "./cloud-api";
 import { db } from "./db";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import { trialEndsAt } from "./trials";
 import { limitOf, metricCount } from "./workspace-limits";
@@ -25,7 +25,7 @@ export async function upgradeOffer(actor: Actor, env: Record<string, string | un
   const [own, workspace, practice] = await Promise.all([
     db().from("workspace_limits").select("workspace_id").eq("workspace_id", id).maybeSingle(),
     db().from("workspaces").select("organisation_id, closed_because, organisations(workspace_metrics_limit)").eq("id", id).maybeSingle(),
-    isPracticeWorkspace(id),
+    isPracticeOrShowcase(id),
   ]);
   if (own.error || workspace.error) throw new Error("The Workspace could not be read.");
   const w = workspace.data as unknown as { organisation_id: string; closed_because: string | null; organisations: { workspace_metrics_limit: number | null } | null } | null;

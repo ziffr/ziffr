@@ -104,7 +104,7 @@ describe("a fit's Takeaway (What moves B?)", () => {
     // Both shares are shown, each with its own label, so that "little" beside 100 % cannot be misread.
     expect(t.numbers.filter((n) => n.label.startsWith("Visits: Share")).map((n) => n.label)).toEqual(["Visits: Share of all the movement", "Visits: Share of what the line explains"]);
   });
-  it("says a driver whose link cannot be told from chance as that, and does not name it in the sentence", () => {
+  it("says a driver whose link cannot be told from these numbers as that, and does not name it in the sentence", () => {
     const row = t.rows.find((r) => r.name === "Support tickets")!;
     expect(row.strength).toBe("cant-tell");
     expect(row.sentence).toBe("Support tickets: it cannot be told whether Revenue goes up or down with it.");
@@ -122,7 +122,7 @@ describe("a fit's Takeaway (What moves B?)", () => {
   it("uses no forbidden word, anywhere", () => {
     for (const x of texts(t)) if (x !== FOOTER) expect(x).not.toMatch(FORBIDDEN);
   });
-  it("names one driver alone without 'the others', and none when none can be told from chance", () => {
+  it("names one driver alone without 'the others', and none when none can be told from these numbers", () => {
     const one = ok(fitOf(world(), [V]));
     expect(movesTakeaway(R, [V], one, ctx).sentence).toBe("Over 30 months, Visits moved with Revenue the most.");
     const d0 = one.drivers[0];
@@ -131,7 +131,7 @@ describe("a fit's Takeaway (What moves B?)", () => {
     const none = world(30, { visitsEffect: 0, priceEffect: 0, noise: 5000 });
     const nf = ok(fitOf(none, [T]));
     const nt = movesTakeaway(R, [T], nf, ctx);
-    expect(nt.sentence).toBe("Over 30 months, none of the other Metrics clearly moved with Revenue: can't tell from chance.");
+    expect(nt.sentence).toBe("Over 30 months, none of the other Metrics clearly moved with Revenue: can't tell from these numbers.");
     expect(nt.strength).toBe("cant-tell");
     expect(nt.range).toBeNull();
   });
@@ -264,7 +264,7 @@ describe("what a driver needs to be (What does B need?)", () => {
     expect(needsTakeaway(R, V, f, at.value, a, ctx, [V, P]).sentence).not.toContain("guess");
     expect(needsTakeaway(R, V, f, above.value, b, ctx, [V, P]).sentence).toContain("so treat it as a guess");
   });
-  it("says to treat it as a guess, without a range, where the driver's effect cannot be told from chance", () => {
+  it("says to treat it as a guess, without a range, where the driver's effect cannot be told from these numbers", () => {
     const flat = world(30, { visitsEffect: 0, priceEffect: -9000 });
     const ff = ok(fitOf(flat, [V, P]));
     // A goal read from the fit at the middle of what Visits has been: inside what was seen, with an effect that is not clear.
@@ -368,7 +368,7 @@ describe("what mutation testing asked for", () => {
     expect(t.cautions).toEqual(["The link looks curved, so a straight-line reading is rough."]);
     expect([t.strength, t.rows[0].strength]).toEqual(["moderate", "moderate"]);
   });
-  it("says nothing of an effect whose range stays on one side of 0 but that cannot be told from chance", () => {
+  it("says nothing of an effect whose range stays on one side of 0 but that cannot be told from these numbers", () => {
     let found = 0;
     for (let seed = 1; seed < 400 && found === 0; seed++) {
       const r = lcg(seed);
@@ -449,7 +449,7 @@ describe("what mutation testing asked for", () => {
     const g = needsTakeaway(R, V, f, 1200, { ok: true, value: 1200, lo: null, hi: null, current: 100, outside: [], verdict: none }, ctx, [V, P]);
     expect(g.sentence).toContain("around 1,200,");
   });
-  it("gives the second driver's own unit and strength where a value is outside what it has been, and a driver that cannot be told from chance as that", () => {
+  it("gives the second driver's own unit and strength where a value is outside what it has been, and a driver that cannot be told from these numbers as that", () => {
     const w = world(30, { ticketsEffect: 0 });
     const f = ok(fitOf(w, [V, P, T]));
     const low = f.drivers[1].low - 1;
@@ -920,10 +920,12 @@ describe("the Recipes", () => {
     expect(tooShort.refusal).toBe("Not enough months yet: 8 of 12 needed.");
   });
   it("puts drivers with exactly the same share in name order, whatever order they are listed in, and gives an effect of 0 a step", () => {
-    // Two orthogonal drivers of equal size and y their sum: exactly half each.
+    // Orthogonal drivers of equal size and y their sum. The months are put in a scrambled order (the same one for all three Metrics, which
+    // keeps them orthogonal) so that no Metric follows its own past and the months count in full as far as the chance rule goes.
     const blocks = [[1, 2], [3, 4], [5, 6], [7, 8]];
-    const x1 = blocks.flatMap(([a, b]) => [a, b, -a, -b]);
-    const x2 = blocks.flatMap(([a, b]) => [b, -a, -b, a]);
+    const scramble = <T,>(v: T[]) => v.map((_, i) => v[(i * 13 + 5) % v.length]);
+    const x1 = scramble(blocks.flatMap(([a, b]) => [a, b, -a, -b]).concat(blocks.flatMap(([a, b]) => [a + 2, b + 2, -a - 2, -b - 2])));
+    const x2 = scramble(blocks.flatMap(([a, b]) => [b, -a, -b, a]).concat(blocks.flatMap(([a, b]) => [b + 2, -a - 2, -b - 2, a + 2])));
     const y = x1.map((v, i) => v + x2[i]);
     const res = resolverFrom([R, V, P], { revenue: months("2024-01", y), visits: months("2024-01", x1), price: months("2024-01", x2) });
     const [a, b] = [whatMoves(R, [V, P], res, opts), whatMoves(R, [P, V], res, opts)];

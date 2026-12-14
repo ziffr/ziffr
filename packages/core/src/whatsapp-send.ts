@@ -7,9 +7,10 @@
 // and the Owners and Admins are told once a month. WhatsApp is never a fallback for another Connector that failed, and it
 // never goes out in the demo, in a Practice Workspace, where it is off, or to someone not linked.
 import type { Actor } from "./actor";
+import { whatsAppHolderOf } from "./whatsapp-organisation";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
+import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
@@ -22,7 +23,7 @@ import { callGraph, plainGraphError, WhatsAppError } from "./whatsapp-api";
 import { settingsInEffect } from "./settings-in-effect";
 import { siteOf, whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
 import { markOwedWhatsAppSent, owedWhatsAppMessages, whatsAppLinkOf, whatsAppWorkspaceName, type OwedWhatsApp } from "./whatsapp-people";
-import { refreshWhatsAppTemplates, sanitiseTemplateValue, templateFor, templateValues, type TemplateKind } from "./whatsapp-templates";
+import { NAMED_OF, refreshWhatsAppTemplates, sanitiseTemplateValue, templateFor, templateValues, workspaceNameForTemplate, type TemplateKind } from "./whatsapp-templates";
 
 /** WhatsApp messages one account may get in an hour; the rest wait. */
 export const WHATSAPP_PER_RECIPIENT_PER_HOUR = 20;
@@ -43,8 +44,7 @@ export async function whatsAppSends(workspaceId: string): Promise<boolean> {
   if (!whatsAppPreviewOn() || workspaceId === DEMO_WORKSPACE_ID) return false;
   // An ended (or closed) trial sends nothing, as for Telegram, Slack and Teams.
   if (await trialEnded(workspaceId)) return false;
-  const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle();
-  return Boolean(data);
+  return Boolean(await whatsAppHolderOf(workspaceId));
 }
 
 /** Whether WhatsApp may be offered as a way for Prompts: for the team's default when the Workspace really sends by it, for
@@ -77,7 +77,7 @@ type Connection = { phoneNumberId: string; token: string; cap: number; status: s
 async function connectionOf(workspaceId: string): Promise<Connection | null> {
   const creds = await whatsAppCredentials(workspaceId).catch(() => null);
   if (!creds) return null;
-  const { data } = await db().from("whatsapp_connections").select("monthly_cap, status, last_error, last_checked_at").eq("workspace_id", workspaceId).maybeSingle();
+  const { data } = await db().from("whatsapp_connections").select("monthly_cap, status, last_error, last_checked_at").eq("workspace_id", creds.holderId ?? workspaceId).maybeSingle();
   if (!data) return null;
   return { phoneNumberId: creds.phoneNumberId, token: creds.token, cap: Number(data.monthly_cap), status: String(data.status), lastError: data.last_error ? String(data.last_error) : null, checkedAt: data.last_checked_at ? Date.parse(data.last_checked_at) : null };
 }
@@ -91,14 +91,15 @@ const leftAlone = (c: Connection): boolean => c.status === "needs_attention" && 
 async function noteTrouble(workspaceId: string, t: WhatsAppTrouble): Promise<void> {
   const patch: Record<string, unknown> = { last_send_error: t.plain.slice(0, 400) };
   if (t.kind === "payment" || t.kind === "token") Object.assign(patch, { status: "needs_attention", last_error: t.plain.slice(0, 400), last_checked_at: new Date().toISOString() });
-  await db().from("whatsapp_connections").update(patch).eq("workspace_id", workspaceId);
+  await db().from("whatsapp_connections").update(patch).eq("workspace_id", (await whatsAppHolderOf(workspaceId)) ?? workspaceId);
 }
 
 /** Writes that a message went through: the time, no open complaint, and a connection Meta had refused is fine again. */
 async function noteSent(workspaceId: string): Promise<void> {
   const now = new Date().toISOString();
-  await db().from("whatsapp_connections").update({ last_sent_at: now, last_send_error: null }).eq("workspace_id", workspaceId);
-  await db().from("whatsapp_connections").update({ status: "connected", last_error: null, last_checked_at: now }).eq("workspace_id", workspaceId).eq("status", "needs_attention");
+  const holder = (await whatsAppHolderOf(workspaceId)) ?? workspaceId;
+  await db().from("whatsapp_connections").update({ last_sent_at: now, last_send_error: null }).eq("workspace_id", holder);
+  await db().from("whatsapp_connections").update({ status: "connected", last_error: null, last_checked_at: now }).eq("workspace_id", holder).eq("status", "needs_attention");
 }
 
 /** Tells the Owners and Admins, once a calendar month, that messages wait because the monthly cap is reached. */
@@ -190,12 +191,10 @@ function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site:
 
 /** Sends one queued WhatsApp Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
-  const maxAttempts = await sendingLimit("sendAttempts");
-  const d = await queuedChatDelivery(id, "whatsapp", maxAttempts);
-  if (!d) return "skipped";
+  const start = await startChatSend(id, "whatsapp");
+  if ("done" in start) return start.done;
+  const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
-  const gone = await neverGoesOut(id, d);
-  if (gone) return gone;
   // A Practice Workspace (spec 0063) sends nothing by WhatsApp; a trial reaches only people who accepted; nothing reaches a Blocked User.
   if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
   const held = await sendingHeldBack(d.workspace_id, d.recipient_id);
@@ -227,13 +226,19 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   else {
     // The reminder template asks for a number (question, Metric, period, form), so only a reminder about a Prompt takes it. A
     // task's reminder is news; its Delivery kind stays "reminder", so "Stop these" above still holds it back.
-    const kind: TemplateKind = d.kind === "prompt" ? "prompt" : d.kind === "reminder" && d.prompt_id ? "reminder" : "news";
+    const plain: "prompt" | "reminder" | "news" = d.kind === "prompt" ? "prompt" : d.kind === "reminder" && d.prompt_id ? "reminder" : "news";
+    // A person with several Workspaces behind this number gets the version that names the Workspace (spec 0112); anyone else
+    // keeps the plain one. The name comes from the database only, and only for a Workspace the person is a member of.
+    const named = await workspaceNameForTemplate(d.workspace_id, d.recipient_id);
+    const kind: TemplateKind = named ? NAMED_OF[plain] : plain;
     const choice = await templateFor(d.workspace_id, kind);
     if (!choice.usable) {
       if (Date.now() - Date.parse(String(d.created_at)) > TEMPLATE_WAIT_DAYS * 86_400_000) return never(`Not sent: no approved template within ${TEMPLATE_WAIT_DAYS} days (${choice.reason}).`);
+      // The state shown in the Outbox: it waits for the new template and goes by the person's other ways meanwhile.
+      if (named) return wait(`Waiting: needs the new template that names the Workspace; it is ${choice.reason}.`, 30);
       return wait(`Waiting: outside the 24-hour chat, only an approved template can be sent, and it is ${choice.reason}.`, 30);
     }
-    const { values } = templateValues(kind, valuesFor(kind, d.kind, text, site));
+    const { values } = templateValues(kind, named ? [named, ...valuesFor(plain, d.kind, text, site)] : valuesFor(plain, d.kind, text, site));
     message = { to: link.waId, type: "template", template: { name: choice.name, language: { code: choice.language }, components: [{ type: "body", parameters: values.map((v) => ({ type: "text", text: v })) }] } };
   }
   const trial = await claimTrialSend(id);

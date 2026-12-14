@@ -73,6 +73,12 @@ async function settings() {
   return { sections: cat.SETTINGS_SECTIONS.filter((s) => !unlisted.includes(s.id)), all: cat.INSTALLATION_SETTINGS.filter((s) => !unlisted.includes(s.section)) };
 }
 
+/** The field reference of the Showcase File guide, written from the JSON Schema that the types make. */
+async function showcaseFields() {
+  const { referenceMarkdown } = await import(pathToFileURL(path.join(ROOT, "packages/showcase/scripts/reference.mjs")).href);
+  return referenceMarkdown(JSON.parse(read("packages/showcase/schema/showcase.schema.json")));
+}
+
 /** Each block: where it goes, and how it is written. */
 export async function blocks() {
   const m = mcp();
@@ -109,6 +115,7 @@ export async function blocks() {
     { file: EXAMPLE_ENV, id: "installation-settings", text: envLines, hash: true },
     { file: "docs/guides/api.md", id: "scopes", text: scopeTable },
     { file: "docs/guides/api.md", id: "refusal-codes", text: codeTable },
+    { file: "docs/guides/showcases.md", id: "showcase-fields", text: await showcaseFields() },
   ];
 }
 

@@ -207,10 +207,10 @@ describe("who sets up", () => {
     expect((await setUpFromPack(w.actor(ada, "admin"), install, { metrics: ["orders"] })).metrics).toHaveLength(1);
   });
 
-  it("takes only keys of this Pack's entries and templates", async () => {
+  it("takes only keys of this Starter Kit's entries and templates", async () => {
     const { w, sara, install } = await withPack("online-shop");
     for (const metrics of [["mrr"], ["__proto__"], ["constructor"], ["Orders"], Array.from({ length: 51 }, () => "orders")]) {
-      await expect(setUpFromPack(w.actor(sara), install, { metrics })).rejects.toThrow(/Pick entries of this Pack/);
+      await expect(setUpFromPack(w.actor(sara), install, { metrics })).rejects.toThrow(/Pick entries of this Starter Kit's Metric Catalog/);
     }
     await expect(setUpFromPack(w.actor(sara), install, { metrics: [], dashboard: { key: "saas-monthly" } })).rejects.toThrow(/Dashboard Templates/);
     await expect(setUpFromPack(w.actor(sara), install, { metrics: [], workflow: { key: "constructor", approvers: [] } })).rejects.toThrow(/Workflow Templates/);
@@ -229,7 +229,7 @@ describe("a Feed as the Submitter", () => {
     const made = await setUpFromPack(w.actor(sara), install, { metrics: keys, feed, dashboard: { key: "ziffr-operations" } });
     expect(made.metrics).toHaveLength(keys.length);
     expect(made.dashboardId).not.toBeNull();
-    // The Usage Feed sends by slug, and packages/feed-usage checks the slugs of this Pack's names are its figures.
+    // The Usage Feed sends by slug, and packages/feed-usage checks the slugs of this Starter Kit's names are its figures.
     const rows = await metricsOf(w.id);
     expect(new Set(rows.map((m) => m.slug)).size).toBe(keys.length);
     expect(rows.every((m) => m.slug === m.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))).toBe(true);

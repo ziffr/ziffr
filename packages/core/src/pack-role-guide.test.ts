@@ -39,11 +39,11 @@ const MISTAKES: [string, () => string, string][] = [
   ["by in a /1 template", () => wrong("ziffr.workflow-template/2", "ziffr.workflow-template/1"), "contents.workflows[0].template.steps[0].by is not a field here"],
   ["positions in a /1 Pack", () => wrong("ziffr.pack/3", "ziffr.pack/1"), "positions is not a field here"],
   ["a question in a /2 Pack", () => wrong("ziffr.pack/3", "ziffr.pack/2"), "positions[0].question is not a field here"],
-  ["a key typed differently", () => wrong('"by": ["area-lead"]', '"by": ["area-leed"]'), "contents.workflows[0].template.steps[0].by[0] names “area-leed”, which is not a Position of this Pack."],
+  ["a key typed differently", () => wrong('"by": ["area-lead"]', '"by": ["area-leed"]'), "contents.workflows[0].template.steps[0].by[0] names “area-leed”, which is not a Position of this Starter Kit."],
   ["approvers and by", () => wrong('"approvers": 1', '"approvers": 2'), "contents.workflows[0].template.steps[0].by names 1 Position where “approvers” is 2: name one for each Approver, or none."],
   ["several people", () => wrong('"name": "Area lead", "people": "one"', '"name": "Area lead", "people": "several"'), "contents.workflows[0].template.steps[0].by[0] names “area-lead”, a Position for several people, where one person is needed."],
   ["a Repeat's Position", () => wrong('"by": ["area-lead"]', '"by": ["shop-manager"]'), "contents.workflows[0].template.steps[0].by[0] names “shop-manager”, a Position of the Repeat “shop”: outside that Repeat it means everyone in all its lines, and one person is needed here."],
-  ["per without a Repeat", () => wrong('"people": "one", "per": "shop"', '"people": "one", "per": "shops"'), "positions[1].per names “shops”, which is not a Repeat of this Pack."],
+  ["per without a Repeat", () => wrong('"people": "one", "per": "shop"', '"people": "one", "per": "shops"'), "positions[1].per names “shops”, which is not a Repeat of this Starter Kit."],
   ["people left out", () => wrong('"people": "one", "question"', '"question"'), "positions[0] needs the field “people”."],
   ["a trailing comma", () => wrong('have?" }', 'have?", }'), "Expected a field name in double quotes."],
   ["a dashboard outside the Repeat", () => withDashboard(), "contents.dashboards[0].template.slots[0].suggests names “takings”, made once per “shop”: a dashboard outside that Repeat takes it only in a Slot with “multiple”: true."],
@@ -79,10 +79,10 @@ describe("the guide “Add a role to a Pack file”", () => {
 
   it("lists what uploading each step adds and changes", () => {
     const listed = (from: string, to: string) => comparePackTexts(from, to).changes.map((c) => `${c.change} ${c.part}: ${c.name}`).sort();
-    expect(listed(before, approver)).toEqual(["added Position: Area lead", "changed About the Pack: Version", "changed Workflow Template: Weekly takings"]);
+    expect(listed(before, approver)).toEqual(["added Position: Area lead", "changed About the Starter Kit: Version", "changed Workflow Template: Weekly takings"]);
     expect(listed(approver, shops)).toEqual([
-      "added Position: Shop manager", "added Repeat: Shop", "changed About the Pack: File format", "changed About the Pack: Summary",
-      "changed About the Pack: Version", "changed About the Pack: Ziffr version it needs", "changed Metric: Takings", "changed Position: Area lead",
+      "added Position: Shop manager", "added Repeat: Shop", "changed About the Starter Kit: File format", "changed About the Starter Kit: Summary",
+      "changed About the Starter Kit: Version", "changed About the Starter Kit: Ziffr version it needs", "changed Metric: Takings", "changed Position: Area lead",
     ]);
   });
 });

@@ -72,6 +72,25 @@ export function fillNext(words: string, values: Partial<Record<PackNextPlacehold
   return words.replace(BRACES, (whole, name: string) => (KNOWN.has(name) && values[name as PackNextPlaceholder] !== undefined ? values[name as PackNextPlaceholder]! : whole));
 }
 
+// The endings a host written without a scheme is recognised by. Endings that are also common file or property names
+// (sh, py, md, at, in, me) are left out; a URL with a scheme is found whatever its ending.
+const ENDINGS = "com|net|org|io|dev|app|ai|co|de|uk|eu|fr|nl|ch|info|biz|xyz|cloud|site|online|tech|top|ru|cn|gg|ly";
+const WITH_SCHEME = /\b[a-z][a-z0-9+.-]*:\/\/([^\/\s"'`<>\\?#]+)/giu;
+const BARE = new RegExp(`(?<![\\p{L}\\p{N}_.-])(?:(?:[\\p{L}\\p{N}-]+\\.)+(?:${ENDINGS})|(?:\\d{1,3}\\.){3}\\d{1,3})(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, "giu");
+
+/** The hosts a `copy` block names, as the author wrote it (before {feedUrl} is filled), at most five: what a person
+ * should look at before copying, since the text comes from the Pack's author. A warning, not a check: an address can be
+ * built from parts this does not see. */
+export function otherHosts(copy: string): string[] {
+  const found = new Set<string>();
+  const add = (host: string) => { if (host) found.add(host.toLowerCase()); };
+  // Ziffr's own words are no host; a dot right after one goes too, so what is appended to it is still seen.
+  const own = copy.replace(/\{(?:feedUrl|workspaceName)\}\.?/g, " ");
+  for (const [, authority] of own.matchAll(WITH_SCHEME)) add(authority.slice(authority.lastIndexOf("@") + 1).replace(/:\d*$/, "").replace(/[.,;:)\]]+$/, ""));
+  for (const [host] of own.replace(WITH_SCHEME, " ").matchAll(BARE)) add(host);
+  return [...found].slice(0, 5);
+}
+
 /** What the schema cannot say of `setUp.next`: text that holds no words, a `copy` that holds nothing but space, and
  * Placeholders the Pack may not use (`{feedKey}`, which no Pack may use: the Feed Key is shown only by Ziffr, in a field of its own). The format and the `ziffr` minimum are held by schema /5
  * and `meaning()` like any other format's. */

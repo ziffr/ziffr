@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast: { error() {} } }));
 vi.mock("@/app/canvas-actions", () => ({ createDashboardNamed: calls.empty }));
 vi.mock("@/app/dashboard-template-actions", () => ({ createFromDashboardTemplate: calls.template }));
 vi.mock("@/app/pack-actions", () => ({ offerDashboardPacks: calls.offer, drawMarketplacePacks: calls.draw }));
-vi.mock("@/app/settings/packs/marketplace-card", () => ({ PackCardPicture: () => null }));
+vi.mock("@/app/settings/starter-kits/marketplace-card", () => ({ PackCardPicture: () => null }));
 vi.mock("./preview", () => ({ DashboardTemplatePreview: () => null }));
 vi.mock("./template-browser", () => ({ WhenVisible: () => null }));
 import { marketplaceSetUpPath, packSetUpPath } from "@/app/use-pack/paths";
@@ -94,7 +94,7 @@ describe("the New dashboard window", () => {
     await show();
     await choose("pack");
     expect(text()).toContain("Pack 1");
-    expect(box().querySelector('a[href="/settings/packs"]')!.textContent).toContain("All Packs");
+    expect(box().querySelector('a[href="/settings/starter-kits"]')!.textContent).toContain("All Starter Kits");
     expect(radios("template")).toHaveLength(0);
     expect(nameField()).toBeNull();
     expect(primary().textContent).toBe("Set it up");
@@ -147,17 +147,17 @@ describe("the New dashboard window", () => {
     await show();
     await choose("pack");
     expect(text()).toContain("The Marketplace cannot be reached just now. A template and Empty still work.");
-    expect(box().querySelector('a[href="/settings/packs"]')).not.toBeNull();
+    expect(box().querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
     await choose("template");
     expect(radios("template")).toHaveLength(1);
     await choose("pack");
     expect(calls.offer).toHaveBeenCalledTimes(2);
   });
 
-  it("points someone who sees no Metrics from the templates to From a Pack", async () => {
+  it("points someone who sees no Metrics from the templates to From a Starter Kit", async () => {
     await show({ metrics: [] });
     await choose("template");
-    expect(text()).toContain("You see no Metrics yet to fill a template with. To start with ready-made ones, choose From a Pack above.");
+    expect(text()).toContain("You see no Metrics yet to fill a template with. To start with ready-made ones, choose From a Starter Kit above.");
   });
 
   it("offers no Pack to someone who may not add one", async () => {
@@ -166,7 +166,7 @@ describe("the New dashboard window", () => {
     expect(document.activeElement).toBe(nameField());
     await choose("template");
     expect(text()).toContain("You see no Metrics yet to fill a template with.");
-    expect(text()).not.toContain("From a Pack");
+    expect(text()).not.toContain("From a Starter Kit");
     expect(calls.offer).not.toHaveBeenCalled();
   });
 });

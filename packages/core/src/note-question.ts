@@ -17,7 +17,7 @@ import { db } from "./db";
 import { noteFieldsOn } from "./form-submit";
 import { openRows } from "./sealed-columns";
 import { tokenValid, type TokenRow } from "./tokens";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { addReplyNote, cleanNote, noteEntries, noteThreads, isPast, replaceProposedNote, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { isAfterApprovalOrLock } from "./value-notes";
 import { unusualWarning } from "./workflow-engine";
@@ -209,7 +209,7 @@ type Question = {
 // person's, who is still in the Workspace; signed in, they are that person and still see the Metric.
 async function mayAnswerForm(q: Question, actor: Actor | null, metrics: Metric[]): Promise<boolean> {
   const ws = q.workspace_id;
-  if (await personBlocked(q.person_id)) return false;
+  if (await personBlockedIn(q.person_id, ws)) return false;
   if (q.token_id === null) return Boolean(actor) && !actor!.key && actor!.workspaceId === ws && actor!.personId === q.person_id && (await sees(ws, q.person_id, metrics, q.metric_id));
   const [{ data: tokens }, { data: member }, { data: contact }] = await Promise.all([
     db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).eq("metric_id", q.metric_id),

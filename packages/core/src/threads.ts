@@ -30,7 +30,9 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
   // a Correction decide a value only from the channels a person uses, never through a scope that cannot (ticket #427).
   if (commands && a.purpose === "approval" && a.assignee_id === authorId && a.status === "open" && correction === null) {
     const { approve, sendBack } = await import("./workflow-engine");
-    if (/^\s*approved?\b/i.test(body)) { await approve(ws, actionId, authorId, source); return; }
+    // "approved: the new price list explains it": the words after it are the reason, kept with a held value (one line).
+    const ok = body.match(/^\s*approved?\b[ \t]*[:,\-\u2013\u2014]?[ \t]*([^\n]*)/i);
+    if (ok) { await approve(ws, actionId, authorId, source, ok[1]!.trim()); return; }
     const back = body.match(/^\s*send back\s*:?\s*([\s\S]*)$/i);
     if (back) { await sendBack(ws, actionId, authorId, back[1].trim().slice(0, 1000), source); return; }
   }

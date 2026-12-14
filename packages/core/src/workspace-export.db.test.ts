@@ -27,6 +27,7 @@ import { auditRowsOf, workspace } from "./test/db-fixtures";
 import { saveTheme, setDefaultFontSet } from "./workspace-themes";
 import { saveWorkflow } from "./workflows";
 import { createWebhook } from "./webhooks";
+import { WorkspaceExportBusy } from "./workspace-export-file";
 import { exportWorkspace, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOld, WORKSPACE_EXPORTS_PER_HOUR, WorkspaceExportLimit, workspaceExportState } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { importStatus, startWorkspaceImport } from "./workspace-import";
@@ -303,8 +304,8 @@ describe("what is in the file and what is not", () => {
       ...JSON.stringify(wrapped).match(/w\d?\.[A-Za-z0-9_.-]{12,}/g) ?? [], ...profiles.flatMap((p) => [p.id, p.auth_user_id as string]), feed.id, hook.id,
     ];
     for (const secret of secrets.filter((x): x is string => Boolean(x))) expect(text, `the file holds ${secret.slice(0, 16)}…`).not.toContain(secret);
-    // Nothing sealed as the database holds it, no key names, and no id of a row as a field.
-    expect(text).not.toMatch(/"(?:workspace_id|metric_id|owner_id|submitter_id|id)":\s*(?:"?\d{1,12}"?)\b(?!,"kind")/);
+    // Nothing sealed as the database holds it, no key names, and no id of a row as a field (a whole-number id; a random uuid may start with digits).
+    expect(text).not.toMatch(/"(?:workspace_id|metric_id|owner_id|submitter_id|id)":\s*(?:\d{1,12}|"\d{1,12}")(?=[,}])(?!,"kind")/);
     expect(text).not.toMatch(/"(?:key|keys|secret|token|password|url|webhook|connector|slack|telegram)[A-Za-z]*":/i.source.replace("key", "keyx"));
     // The only fields called id are labels.
     for (const line of text.trim().split("\n")) {
@@ -401,16 +402,39 @@ describe("who may download, and after which sign-in", () => {
     await expect(exportWorkspace(s.as, { sessionStartedAt: new Date() })).resolves.toBeTruthy();
   });
 
-  it("counts requests that arrive together against the limit", async () => {
+  it("lets one export of a Workspace run at a time, however many arrive together", async () => {
     const s = await base();
-    const results = await Promise.allSettled(Array.from({ length: WORKSPACE_EXPORTS_PER_HOUR + 3 }, () => exportWorkspace(s.as)));
-    expect(results.filter((r) => r.status === "fulfilled").length).toBeLessThanOrEqual(WORKSPACE_EXPORTS_PER_HOUR);
-    expect(results.filter((r) => r.status === "rejected" && r.reason instanceof WorkspaceExportLimit).length).toBeGreaterThanOrEqual(3);
+    const files = await Promise.all(Array.from({ length: 4 }, () => exportWorkspace(s.as)));
+    const results = await Promise.allSettled(files.map((f) => f.stream.next()));
+    expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
+    expect(results.filter((r) => r.status === "rejected" && r.reason instanceof WorkspaceExportBusy).length).toBe(3);
+    for (const f of files) await f.stream.return(undefined);
+    expect((await auditRowsOf(s.id, "export.workspace")).filter((r) => r.kind === "export.workspace")).toHaveLength(1);
+  });
+
+  it("does not count a refusal for being busy against the hour", async () => {
+    const s = await base();
+    const running = await exportWorkspace(s.as);
+    await running.stream.next();
+    for (let i = 0; i < WORKSPACE_EXPORTS_PER_HOUR + 2; i++) {
+      const refused = await exportWorkspace(s.as);
+      await expect(refused.stream.next()).rejects.toBeInstanceOf(WorkspaceExportBusy);
+    }
+    await running.stream.return(undefined);
+    expect((await auditRowsOf(s.id, "export.workspace")).filter((r) => r.kind === "export.workspace")).toHaveLength(1);
+    await expect(download(s.as)).resolves.toBeTruthy();
+  });
+
+  it("counts a build cut off before its first chunk toward the hour", async () => {
+    const s = await base();
+    const first = await exportWorkspace(s.as, { signal: AbortSignal.abort() });
+    await expect(first.stream.next()).rejects.toThrow();
+    expect((await auditRowsOf(s.id, "export.workspace")).filter((r) => r.kind === "export.workspace")).toHaveLength(1);
   });
 
   it("is limited to a few downloads an hour", async () => {
     const s = await base();
-    for (let i = 0; i < WORKSPACE_EXPORTS_PER_HOUR; i++) await exportWorkspace(s.as);
+    for (let i = 0; i < WORKSPACE_EXPORTS_PER_HOUR; i++) await download(s.as);
     await expect(exportWorkspace(s.as)).rejects.toBeInstanceOf(WorkspaceExportLimit);
   });
 });

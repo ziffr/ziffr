@@ -10,7 +10,13 @@ const IGNORED_PATH = [
   /\.test\.(ts|tsx|mjs|js)$/,
   /(^|\/)(test|tests|__tests__|e2e|__fixtures__|fixtures)\//,
   /^apps\/web\/phone\/.*\.spec\.ts$/,
+  // The Sales Agent (spec 0099) is not released or deployed yet; remove this line when it goes live, so its changes get notes.
+  /^apps\/agent\//,
 ];
+
+// The lockfile needs no note on its own, but only when the rest of the change is exempt too (for example the Sales Agent's own
+// dependencies): a lockfile that rides along with a released package's change must not hide that change's missing note.
+const LOCKFILE = /^pnpm-lock\.yaml$/;
 
 /** True when a file needs no release note by its path alone: tests, fixtures, docs, specs, CI, agent settings. */
 export function ignoredByPath(file) {
@@ -33,7 +39,11 @@ export function onlyComments(file, diff) {
 
 /** The changed files that need a release note. `diffOf` gives one file's zero-context diff. */
 export function needingReleaseNote(files, diffOf) {
-  return files.filter((f) => !ignoredByPath(f) && !onlyComments(f, diffOf(f)));
+  const exempt = (f) => ignoredByPath(f) || onlyComments(f, diffOf(f));
+  const others = files.filter((f) => !LOCKFILE.test(f));
+  // The lockfile is exempt only when every other changed file is exempt as well (and a lockfile alone is not a released change).
+  const lockfileFree = others.every(exempt);
+  return files.filter((f) => (LOCKFILE.test(f) ? !lockfileFree : !exempt(f)));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

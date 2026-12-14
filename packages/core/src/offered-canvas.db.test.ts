@@ -5,9 +5,9 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
-import { Forbidden, type Actor, type KeyActor } from "./actor";
+import { creatorOf, Forbidden, type Actor, type KeyActor } from "./actor";
 import { listAnalysesWithKey } from "./api-analysis";
-import { listPicker, NOT_AVAILABLE, runPicker } from "./analysis-picker";
+import { listPicker, MOST_PICKED, NOT_AVAILABLE, NOT_AVAILABLE_SAVED, runPicker } from "./analysis-picker";
 import { canvasAdd, canvasExplain, canvasRemove, canvasSet, canvasState, createDashboard, placeWidget, saveToPool } from "./dashboards";
 import { db } from "./db";
 import { NO_LONGER_AVAILABLE, offeredCanvasView } from "./offered-canvas";
@@ -260,20 +260,21 @@ describe("saved Analysis widgets on an Offered Metric", () => {
   it("follow the dashboard rules: a member saves and places one, a Guest, a stranger and a gate that is off refuse, and an ended Offer refuses", async () => {
     const s = await live();
     const spec = { type: "spec" as const, template: "forecast" as const, metricIds: [s.metric.id] };
-    await saveToPool(s.mine, spec, "Forecast"); // the same call works for a member
+    const pool = { ...spec, template: "line" as const }; // a forecast is no longer saved over an offered id (spec 0100 decision 4), a line is
+    await saveToPool(s.mine, pool, "Line"); // the same call works for a member
     expect((await s.rows("widgets", s.target)).filter((w: Record<string, unknown>) => w.saved === true).length).toBe(1);
     const board = await createDashboard(s.mine, "Board");
     await placeWidget(s.mine, board, spec);
     const stranger = `t-${randomUUID()}`;
     await must(db().from("profiles").insert({ id: stranger, name: "Stranger", role: "", color: "#000" }));
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", stranger); });
-    await expect(saveToPool(s.actor(stranger), spec, "X")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveToPool(s.actor(stranger), pool, "X")).rejects.toBeInstanceOf(Forbidden);
     await expect(placeWidget(s.actor(await s.person("guest"), "guest"), board, spec)).rejects.toBeInstanceOf(Forbidden);
     await gate(false);
-    await expect(saveToPool(s.mine, spec, "Off")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveToPool(s.mine, pool, "Off")).rejects.toBeInstanceOf(Forbidden);
     await gate(true);
     await withdraw(s);
-    await expect(saveToPool(s.mine, spec, "Ended")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveToPool(s.mine, pool, "Ended")).rejects.toBeInstanceOf(Forbidden);
   });
 });
 
@@ -300,5 +301,104 @@ describe("the foreign keys of offered_canvas leave every other embed unambiguous
     expect(await s.rows("offered_canvas", s.target, s.member)).toHaveLength(1);
     await must(db().from("memberships").delete().eq("workspace_id", s.target).eq("user_id", s.member));
     expect(await s.rows("offered_canvas", s.target, s.member)).toHaveLength(0);
+  });
+});
+
+describe("analyses over an Offered Metric (spec 0100 ticket 6)", () => {
+  it("reads it through one adapter: named by its source, cut to 120 values with a note, what-if runs too, a Guest gets nothing", async () => {
+    const s = await live();
+    for (let i = 0; i < 130; i++) await s.src.value(s.metric.id, new Date(Date.UTC(2015, i, 1)).toISOString().slice(0, 10), 100 + i);
+    await canvasAdd(s.mine, [s.metric.id]);
+    const list = await listPicker(s.mine, [s.metric.id]);
+    expect(list.canvas[0].name).toContain(SECRET_NAME);
+    expect(list.canvas[0].name).toContain("Canvas source dept"); // whose number it is
+    expect(list.groups.flatMap((g) => g.entries).find((e) => e.id === "what-if")!.fit.ok).toBe(false);
+    const run = await runPicker(s.mine, { entry: "usual", slots: { metric: [s.metric.id] } });
+    expect(run.ok && run.takeaway.notes.join(" ")).toContain("latest 120 values only");
+    // What-if is no longer refused for an offered input (spec 0100 decision 4, amended 2026-12-10): it keeps its assumptions in the run.
+    const own = await s.ownMetric();
+    const whatIf = await runPicker(s.mine, { entry: "what-if", slots: { metric: [s.metric.id], others: [own.id] }, settings: { percent: 10 } });
+    expect(JSON.stringify(whatIf)).not.toContain("assumptions of its own");
+    // A Guest reads nothing offered, in the words for a Metric that does not exist.
+    const guest = s.actor(await s.person("guest"), "guest");
+    expect(await runPicker(guest, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
+  });
+
+  it("gives a pinned analysis to save for a run over an offered input, refuses a View that keeps assumptions by a crafted call, and treats a key's creator as nobody for offered numbers", async () => {
+    const s = await live();
+    await canvasAdd(s.mine, [s.metric.id]);
+    const run = await runPicker(s.mine, { entry: "forecast", slots: { metric: [s.metric.id] } });
+    expect(run.ok && run.widget?.template).toBe("analysis"); // the recipe, not a forecast View, over an offered input
+    const own = await s.ownMetric();
+    const pair = await runPicker(s.mine, { entry: "correlation", slots: { first: [s.metric.id], second: [own.id] } });
+    expect(pair.ok && pair.widget?.template).toBe("analysis");
+    await expect(saveToPool(s.mine, { type: "spec", template: "forecast", metricIds: [s.metric.id], settings: {} }, "Mine")).rejects.toThrow(/assumptions of its own/);
+    await expect(saveToPool(s.mine, { type: "spec", template: "correlation", metricIds: [own.id, s.metric.id], settings: {} }, "Mine")).rejects.toThrow(/needs more than an offer carries/);
+    // Control: an own Metric still saves, and so does an offered one in a View that may draw it.
+    await saveToPool(s.mine, { type: "spec", template: "forecast", metricIds: [own.id], settings: {} }, "Own forecast");
+    await saveToPool(s.mine, { type: "spec", template: "line", metricIds: [s.metric.id], settings: {} }, "Line");
+    // The creator of an Access Key is marked: the adapter reads nothing offered for it.
+    expect(await runPicker({ ...s.mine, viaKey: true }, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
+  });
+});
+
+describe("a saved analysis over Offered Metrics (spec 0100 ticket 7)", () => {
+  /** An own Metric to explain and two offered ones that might move it, all on the member's canvas. */
+  async function saved() {
+    const s = await live();
+    const second = await s.src.metric(s.owner, { name: "Second offered", formula: null });
+    await s.src.value(second.id, "2026-01-01", 5); await s.src.value(second.id, "2026-02-01", 7);
+    await s.offer(second.id);
+    const own = await s.ownMetric();
+    await canvasAdd(s.mine, [s.metric.id, second.id]);
+    const request = { entry: "moves", slots: { metric: [own.id], drivers: [s.metric.id, second.id] }, settings: {} };
+    const withdrawOne = (id: number) => must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", id));
+    return { s, second, own, request, withdrawOne };
+  }
+
+  it("runs on every input while the Offers live, and drops a withdrawn one with a count and no name", async () => {
+    const { s, request, withdrawOne } = await saved();
+    const all = await runPicker(s.mine, request, { saved: true });
+    expect(all.ok && all.takeaway.notes.some((n) => /inputs used/.test(n))).toBe(false); // nothing dropped, nothing said
+    await withdrawOne(s.metric.id);
+    const less = await runPicker(s.mine, request, { saved: true });
+    expect(less.ok).toBe(true);
+    if (!less.ok) return;
+    expect(less.takeaway.notes[0]).toBe("2 of 3 inputs used. The others are no longer available.");
+    expect(JSON.stringify(less)).not.toContain(SECRET_NAME); // the dropped one is named nowhere
+    expect(less.keepRefused).toMatch(/Pin the analysis as a Widget instead/); // a result over offered inputs is not kept as a Finding
+  });
+
+  it("reads Not available once too few remain, and says No longer available only for a run that is not a saved one", async () => {
+    const { s, request, second, withdrawOne } = await saved();
+    await withdrawOne(s.metric.id); await withdrawOne(second.id);
+    expect(await runPicker(s.mine, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
+    expect(await runPicker(s.mine, request)).toEqual({ ok: false, message: NO_LONGER_AVAILABLE });
+  });
+
+  it("never degrades for a Guest or a key's creator, and not for an own Metric that is gone: the whole run is refused", async () => {
+    const { s, request, own, withdrawOne } = await saved();
+    const guest = s.actor(await s.person("guest"), "guest");
+    for (const who of [guest, creatorOf(s.mine)]) expect(await runPicker(who, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
+    await withdrawOne(s.metric.id);
+    for (const who of [guest, creatorOf(s.mine)]) expect(await runPicker(who, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
+    await must(db().from("metrics").delete().eq("id", own.id));
+    expect(await runPicker(s.mine, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
+  });
+
+  it("looks at 50 Metrics and says so at 51", async () => {
+    const s = await live();
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => 900_000 + i);
+    expect((await listPicker(s.mine, ids(MOST_PICKED))).notice).toBeUndefined();
+    expect((await listPicker(s.mine, ids(MOST_PICKED + 1))).notice).toMatch(/at a time/);
+  });
+
+  it("gives a key's creator no offered number", async () => {
+    const s = await live();
+    await canvasAdd(s.mine, [s.metric.id]);
+    const key = creatorOf(s.mine);
+    expect(key.viaKey).toBe(true);
+    expect(await runPicker(key, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
+    expect(await offeredCanvasView(key)).toEqual({ onCanvas: [], addable: [] });
   });
 });

@@ -23,7 +23,7 @@ import { mayAnswer } from "./practice";
 import type { SubmissionEffects } from "./submissions";
 import { trialEnded } from "./trials";
 import { undoValue } from "./undo-value";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { getMetrics } from "./workspace-data";
 import { numberStyleOf, quickAddOf } from "./workspace-settings";
 
@@ -125,7 +125,7 @@ export const CAPTURE_FAILED = "Something went wrong. Check in Ziffr whether the 
 /** Why nothing is taken from this person now, if so: as for a reply, and silently. */
 export async function captureBarred(actor: Actor, chat: CaptureChat, destination: string): Promise<"expired" | "refused" | "ignored" | null> {
   if (await trialEnded(actor.workspaceId)) return "expired";
-  if (await personBlocked(actor.personId)) return "refused";
+  if (await personBlockedIn(actor.personId, actor.workspaceId)) return "refused";
   // Where no answer may go, nothing is recorded: its sender could not know of it.
   return (await mayAnswer(actor.workspaceId, chat, destination)) ? null : "ignored";
 }

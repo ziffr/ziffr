@@ -11,6 +11,7 @@ import { assertMembersIn } from "./sharing";
 import { endLinksOf } from "./action-links";
 import { assertSubmittersIn } from "./metrics";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import type { SentBackBatch } from "./range-hold";
 import { approve, closePeriod, confirmSelfCheck, correctSelfCheck, runWorkflows, sendBack, setLock } from "./workflow-engine";
 import { claimAskingDay, claimDay, runClaimedAskingDay, runClaimedDay, skipPassedAskingDay, type RunCounts } from "./scheduled-runs";
 import { cleanAsking } from "./asking-schedule";
@@ -32,7 +33,7 @@ import { mayManageWebhooks } from "./webhooks";
 import { mayTakeSnapshot } from "./snapshots";
 import { PLAIN, textPasses } from "./file-text";
 import { randomUUID } from "node:crypto";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const int = (v: unknown, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
@@ -116,7 +117,7 @@ async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<stri
     if (typeof who !== "string" || approvers.includes(who) || !roles.has(who) || roles.get(who) === "guest") continue;
     const { data: feed, error } = await db().from("feeds").select("person_id").eq("person_id", who).limit(1);
     if (error) throw new Error("Ziffr could not check this person. Try again in a moment.");
-    if (!feed?.length && !(await personBlocked(who)) && (on.saved?.[a] === who || (await seesAll(who)))) out.push([a, who]);
+    if (!feed?.length && !(await personBlockedIn(who, on.ws)) && (on.saved?.[a] === who || (await seesAll(who)))) out.push([a, who]);
   }
   return out.length ? Object.fromEntries(out) : null;
 }
@@ -480,8 +481,8 @@ export async function workflowAskingRun(actor: Actor, workflowId: number): Promi
 }
 
 /** The approver approves a value waiting for them. */
-export async function approveValue(actor: Actor, actionId: number, source: ChangeSource = FROM_APP): Promise<string> {
-  return approve(actor.workspaceId, Number(actionId), actor.personId, source);
+export async function approveValue(actor: Actor, actionId: number, source: ChangeSource = FROM_APP, reason = ""): Promise<string> {
+  return approve(actor.workspaceId, Number(actionId), actor.personId, source, reason);
 }
 
 /** The submitter confirms their own value in a Self-check (GLOSSARY: Self-check). */
@@ -495,8 +496,8 @@ export async function correctOwnValue(actor: Actor, actionId: number, value: num
 }
 
 /** The approver sends a value back with what to check. */
-export async function sendValueBack(actor: Actor, actionId: number, comment: string, source: ChangeSource = FROM_APP) {
-  await sendBack(actor.workspaceId, Number(actionId), actor.personId, comment, source);
+export async function sendValueBack(actor: Actor, actionId: number, comment: string, source: ChangeSource = FROM_APP, batch?: SentBackBatch) {
+  await sendBack(actor.workspaceId, Number(actionId), actor.personId, comment, source, batch);
 }
 
 /** The Metric owner locks or unlocks a period; unlocking needs a reason. */

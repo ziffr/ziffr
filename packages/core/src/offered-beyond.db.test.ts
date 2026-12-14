@@ -19,7 +19,7 @@ import { workspace } from "./test/db-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
 import { showSnapshot, snapshotForLink, takeSnapshot } from "./snapshots";
 import { readOfferedMetrics } from "./offered-metrics";
-import { createViewLink, openViewLink } from "./view-links";
+import { createViewLink, offeredInLink, openViewLink } from "./view-links";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -370,6 +370,25 @@ describe("a Deck owner with an offered slide makes a Deck link", () => {
   });
 });
 
+describe("the notice before a link is made (spec 0100 ticket 5)", () => {
+  it("counts the offered numbers on a Dashboard and a Deck for their owner only, names nothing, and says nothing with Offers off", async () => {
+    const s = await setup();
+    expect(await offeredInLink(s.mine, "dashboard", s.board)).toBe(1);
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    expect(await offeredInLink(s.mine, "deck", deck)).toBe(1);
+    // Whatever the switch says, the answer is a number.
+    expect((await s.flip(true)).changed).toBe(true);
+    expect(await offeredInLink(s.mine, "dashboard", s.board)).toBe(1);
+    // Not the owner: refused, in the one way.
+    const other = await s.person("member");
+    await expect(offeredInLink(s.actor(other), "dashboard", s.board)).rejects.toBeInstanceOf(Forbidden);
+    await expect(offeredInLink(s.actor(other), "deck", deck)).rejects.toBeInstanceOf(Forbidden);
+    // Offers off on the Installation: nothing to say.
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
+    expect(await offeredInLink(s.mine, "dashboard", s.board)).toBe(0);
+  });
+});
+
 describe("a Guest of the target, end to end", () => {
   it("gets no member read, and only what a copy made with the switch on kept", async () => {
     const s = await setup();
@@ -392,5 +411,25 @@ describe("a Guest of the target, end to end", () => {
     expect(await offeredKeptFor(guest, { [s.metric.id]: { state: "available", metric, beyond: true } }, new Date().toISOString())).toBeUndefined();
     const deck = await makeDeckFromDashboard(s.mine, s.board);
     await expect(readDeck(guest, deck)).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("a Deck read for a file (PDF, PowerPoint) is beyond members, like a View Link (spec 0100 decision 9, owner decision 2026-12-10)", () => {
+  it("leaves an offered slide out with a count while the switch is off, carries the number without a source name or an owner while it is on, and the screen's read is not changed", async () => {
+    const s = await setup();
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    // Off: the file holds nothing of the number; the slide goes, counted. The member's own screen read still has it.
+    const off = await readDeck(s.mine, deck, { forFile: true });
+    expect(JSON.stringify(off)).not.toContain(NAME);
+    expect(off.leftOut).toBeGreaterThan(0);
+    expect(JSON.stringify(await readDeck(s.mine, deck))).toContain(NAME);
+    // On: the number is in the file's read, with what an Offer carries and nothing inside-only.
+    await s.flip(true);
+    const on = await readDeck(s.mine, deck, { forFile: true });
+    carries(s, on, true);
+    expect(on.leftOut).toBe(0);
+    // Off again: gone.
+    await s.flip(false);
+    expect(JSON.stringify(await readDeck(s.mine, deck, { forFile: true }))).not.toContain(NAME);
   });
 });

@@ -78,8 +78,10 @@ async function makeAndSendLink(to: string, nonce: string, ctx: { base: string; t
   });
   if (error) throw new Error("The link could not be made.");
   // The code sits after the `#`, which a browser never sends, so no request address, Referer or log has it; the page posts it.
+  // It goes even to an address under a Mail Block: the person asked for it just now, and nothing on the page would say
+  // that it was not sent.
   await sendMail({
-    to, subject: "Your Ziffr sign-in link",
+    to, subject: "Your Ziffr sign-in link", evenIfBlocked: true,
     text: `Open this link in the same browser you asked from, within ${LINK_MINUTES} minutes. It works once.\n\n${ctx.base}/r/in#${code}\n\nIf you did not ask for it, ignore this message.`,
   }, anchor.workspace_id, ctx.transport);
 }

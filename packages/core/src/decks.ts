@@ -1,6 +1,7 @@
 // Decks (GLOSSARY: Deck, Share, Theme): a deck's owner and its Editors change it, Viewers only present it, only the
 // owner deletes it. Every function takes the Actor first and works only inside the actor's Workspace; a deck shows
 // its Metrics to everyone it is shared with, so only Metrics the saver sees can be added to it.
+import { assertRevealConfirmed } from "./reveal-consent";
 import { revokeViewLinksOf } from "./view-links";
 import { withoutNestedTagSources } from "./tag-source";
 import { db } from "./db";
@@ -19,6 +20,7 @@ import { fontSet } from "./font-sets";
 import { visitorDeckDocument } from "./demo-visitor-deck";
 import { visitorSharedStaysSeen } from "./demo-visitor-sharing";
 import { visitorOptionalText } from "./demo-visitor-words";
+import { assertSharedMayShow } from "./derived-offered";
 
 /** The largest deck document stored, so a browser cannot fill the database. */
 const MAX_DOCUMENT = 8_000_000;
@@ -73,7 +75,7 @@ export async function createDeck(actor: Actor, name: string, opts: { derived?: b
 }
 
 /** Saves a deck's slides. Metrics added since the last save, on any slide, must be ones the actor sees. */
-export async function saveDeck(actor: Actor, id: number, document: unknown) {
+export async function saveDeck(actor: Actor, id: number, document: unknown, opts: { confirmReveal?: boolean } = {}) {
   await assertCanEditDeck(actor, id);
   // In the demo a deck the seed made is kept as it is (the tour opens it), refused before anything is read or written.
   await refuseSeeded(actor, "decks", id);
@@ -98,8 +100,12 @@ export async function saveDeck(actor: Actor, id: number, document: unknown) {
   if (added.some((m) => !Number.isFinite(m))) throw new Error("A widget or text box on this deck names its metrics in a way Ziffr cannot read. Remove or recreate it, then save.");
   await assertSeesWhatGoesLive(actor, before?.document, document);
   await assertSeesMetrics(actor, added);
+  // Whoever sees the deck sees what is added to it: the person who adds says they know (#2949).
+  await assertRevealConfirmed(actor, { type: "deck", id }, added, opts.confirmReveal);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "deck", id, deckMetricIds(document, false));
+  // A Deck a Guest holds takes no calculated Metric over offered numbers that are for members only; only Metrics added now are asked (spec 0104 ticket 5, gate b).
+  await assertSharedMayShow(actor.workspaceId, { type: "deck", id }, added);
   await ensureBaseline("deck", id, actor.personId);
   await db().from("decks").update({ document, updated_at: touch() }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);

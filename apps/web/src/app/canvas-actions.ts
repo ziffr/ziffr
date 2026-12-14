@@ -6,6 +6,10 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { share as coreShare, shareWithGroup as coreShareWithGroup } from "@ziffr/core/sharing";
 import * as dash from "@ziffr/core/dashboards";
+import { Refused } from "@ziffr/core/actor";
+import { RevealNeedsConfirm, revealAsk, type RevealAsk } from "@ziffr/core/reveal-consent";
+import type { ActionError } from "@/lib/action-error";
+import { listOfferedForPicker } from "@ziffr/core/offered-picker";
 import * as questions from "@ziffr/core/questions";
 import type { DropSource } from "@ziffr/core/dashboards";
 import type { ConnectorId } from "@ziffr/core/connectors/index";
@@ -19,9 +23,16 @@ const done = () => revalidatePath("/", "layout");
 export type { DropSource } from "@ziffr/core/dashboards";
 
 /** Drops something onto a dashboard: always an independent copy (GLOSSARY: Widget). */
-export async function placeWidget(dashboardId: number, source: DropSource, pos?: { x: number; y: number }) {
+export async function placeWidget(dashboardId: number, source: DropSource, pos?: { x: number; y: number }, confirmReveal?: boolean, expectedCount?: number): Promise<void | { reveal: RevealAsk } | ActionError> {
   return attemptAsVisitor("canvas-actions:placeWidget", async () => {
-    await dash.placeWidget(await currentActor(), Number(dashboardId), source, pos);
+    const actor = await currentActor();
+    try {
+      await dash.placeWidget(actor, Number(dashboardId), source, pos, { confirmReveal: confirmReveal === true, ...(confirmReveal === true && Number.isSafeInteger(expectedCount) ? { expectedCount } : {}) });
+    } catch (e) {
+      // Someone would newly see the Metric: the core says so and the person confirms (#2949); the answer carries names only the editor may see.
+      if (e instanceof RevealNeedsConfirm) return { reveal: await revealAsk(actor, e) };
+      throw e;
+    }
     done();
   });
 }
@@ -44,7 +55,13 @@ export async function saveLayout(dashboardId: number, items: { i: string; x: num
 /** Changes a widget's template, settings, title or Metrics. */
 export async function updateWidget(id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }) {
   return attemptAsVisitor("canvas-actions:updateWidget", async () => {
-    await dash.updateWidget(await currentActor(), Number(id), patch ?? {});
+    try {
+      await dash.updateWidget(await currentActor(), Number(id), patch ?? {});
+    } catch (e) {
+      // Changing a Metric here would show it to people who cannot see it: adding it as a new widget asks first (#2949).
+      if (e instanceof RevealNeedsConfirm) throw new Refused(`${e.people.length} ${e.people.length === 1 ? "person" : "people"} would also see this Metric through this dashboard. Add it as a new widget instead: that asks you first.`);
+      throw e;
+    }
     done();
   });
 }
@@ -52,7 +69,13 @@ export async function updateWidget(id: number, patch: { template?: TemplateId; s
 /** Change view to a team template: the widget becomes the template, filled with these metrics. */
 export async function applyTemplate(id: number, templateId: number, fills: number[][]) {
   return attemptAsVisitor("canvas-actions:applyTemplate", async () => {
-    await dash.applyTemplate(await currentActor(), Number(id), Number(templateId), fills);
+    try {
+      await dash.applyTemplate(await currentActor(), Number(id), Number(templateId), fills);
+    } catch (e) {
+      // This path cannot ask: people would newly see a Metric (#2949), so the person adds the widget instead, which asks.
+      if (e instanceof RevealNeedsConfirm) throw new Refused(`${e.people.length} ${e.people.length === 1 ? "person" : "people"} would also see a Metric this template draws. Add it as a new widget instead: that asks you first.`);
+      throw e;
+    }
     done();
   });
 }
@@ -137,6 +160,12 @@ export async function canvasExplain(metricId: number) {
     await dash.canvasExplain(await currentActor(), Number(metricId));
     done();
   });
+}
+
+/** The Offered Metrics the person may place, for a picker: names and ids of what the core serves to them as a member, or null.
+ * The core decides who gets a list (not a Guest, not a key, only an owner or Editor of the Dashboard); nothing else is sent. */
+export async function offeredPick(dashboardId?: number) {
+  return listOfferedForPicker(await currentActor(), dashboardId === undefined ? {} : { dashboardId: Number(dashboardId) });
 }
 
 /** History popover: every Observation plus Actions for one metric. */

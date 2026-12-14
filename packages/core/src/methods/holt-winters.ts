@@ -45,7 +45,7 @@ const sum = (fs: Fraction[]) => fs.reduce(add, ZERO);
 
 /** What the method predicted for the value at `period` before it came, and the exact sum and count of the one-step misses up
  * to then: what a forecast made at that moment would have had (the track record reads these). */
-export type SeasonalStep = { period: string; predicted: Fraction; squares: Fraction; errors: number };
+export type SeasonalStep = { period: string; index: number; predicted: Fraction; squares: Fraction; errors: number; level: Fraction; trend: Fraction; ahead: Fraction[] };
 
 /** The method run over a series: its state after the last value, exact, and the prediction made before each value of the second season on. */
 export type SeasonalFit = {
@@ -63,6 +63,8 @@ export type SeasonalFit = {
   squares: Fraction;
   errors: number;
   steps: SeasonalStep[];
+  /** The values by place in the series (0 is `first`), none where a period has no value. */
+  cell: Map<number, Fraction>;
 };
 
 /** Why the method cannot run: the season is shorter than 2 periods (a yearly Metric has none), the series is shorter than two seasons, or a period in the first two seasons has no value. */
@@ -94,7 +96,7 @@ export function fitHoltWinters(points: Point[], span: Span, season: number): { o
   const steps: SeasonalStep[] = [];
   for (let t = m; t < n; t++) {
     const predicted = add(add(level, trend), s[t - m]);
-    steps.push({ period: shiftPeriod(first, span, t), predicted, squares, errors });
+    steps.push({ period: shiftPeriod(first, span, t), index: t, predicted, squares, errors, level, trend, ahead: s.slice(t - m, t) });
     const y = cell.get(t);
     if (y === undefined) {
       // No value: the level moves on by the trend, the pattern stays, and nothing is counted.
@@ -111,7 +113,7 @@ export function fitHoltWinters(points: Point[], span: Span, season: number): { o
     s[t] = add(mul(g, sub(y, before)), mul(sub(ONE, g), s[t - m]));
     level = next;
   }
-  return { ok: true, fit: { first, last, length: n, season, level, trend, pattern: s.slice(n - m), squares, errors, steps } };
+  return { ok: true, fit: { first, last, length: n, season, level, trend, pattern: s.slice(n - m), squares, errors, steps, cell } };
 }
 
 /** The value `h` periods after the last, exactly: level + h · trend + the pattern at the same position of the latest season. */
@@ -133,12 +135,18 @@ export function seasonalVariance(fit: SeasonalFit, h: number): Fraction {
 /** One period ahead: the value, its band (1.96 spreads each side, as Holt's) and the spread itself. */
 export type SeasonalPoint = ForecastPoint & { sd: number };
 
+/** A point with its range's spread as the Takeaway states it (`sd`: calibrated on the Method's own misses, range-calibration.ts) and the model's own spread beside it (`modelSd`). */
+export type CalibratedPoint = SeasonalPoint & { modelSd: number };
+
 /** The seasonal forecast `horizon` periods ahead (the default of the Metric's period), with the one-step spread `sd`, the
  * trend per period and how many misses the spread rests on; or why it cannot run. `season` is the length of a season in periods. */
 export function holtWinters(points: Point[], span: Span, season: number, horizon = HORIZON[span]) {
   const run = fitHoltWinters(points, span, season);
-  if (!run.ok) return run;
-  const { fit } = run;
+  return run.ok ? holtWintersOf(run.fit, span, horizon) : run;
+}
+
+/** What `holtWinters` returns for a fit already made (the choice of Method and the range's calibration read the same fit). */
+export function holtWintersOf(fit: SeasonalFit, span: Span, horizon = HORIZON[span]) {
   const out: SeasonalPoint[] = [];
   for (let h = 1; h <= horizon; h++) {
     const value = nearest(seasonalAhead(fit, h));
@@ -146,5 +154,5 @@ export function holtWinters(points: Point[], span: Span, season: number, horizon
     const spread = 1.96 * sd;
     out.push({ period: shiftPeriod(fit.last, span, h), value, lo: value - spread, hi: value + spread, sd });
   }
-  return { ok: true as const, points: out, trendPerPeriod: nearest(fit.trend), sd: Math.sqrt(nearest(over(fit.squares, f(fit.errors, 1)))), errors: fit.errors, season, first: fit.first };
+  return { ok: true as const, points: out, trendPerPeriod: nearest(fit.trend), sd: Math.sqrt(nearest(over(fit.squares, f(fit.errors, 1)))), errors: fit.errors, season: fit.season, first: fit.first };
 }

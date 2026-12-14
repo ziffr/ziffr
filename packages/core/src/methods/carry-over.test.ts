@@ -94,15 +94,9 @@ describe("what the check does for series that carry over (24 months, or 24 befor
     expect(r.found).toBeLessThanOrEqual(0.05);
     expect(r.flaggedAll).toBeLessThanOrEqual(0.02);
   });
-  it("phi 0.5: a change is found in a third of the series (the chance rule takes the misses as independent), and the caution marks more than half of those", () => {
-    const r = rates(0.5, 600, 11);
-    expect(r.found).toBeGreaterThan(0.2);
-    expect(r.flagged / r.found).toBeGreaterThan(0.5);
-  });
-  it("phi 0.8: a change is found in more than half of the series, and the caution marks more than three in four of those", () => {
-    const r = rates(0.8, 600, 13);
-    expect(r.found).toBeGreaterThan(0.5);
-    expect(r.flagged / r.found).toBeGreaterThan(0.75);
+  it("phi 0.5 and 0.8: the chance rule counts the periods as worth fewer (issue 2497), so a change is found in at most 6 % of the series, where the plain bar found a third and over half", () => {
+    expect(rates(0.5, 600, 11).found).toBeLessThanOrEqual(0.06);
+    expect(rates(0.8, 600, 13).found).toBeLessThanOrEqual(0.06);
   });
   it("before and after reads the misses of the line before the date: carry-over there is said, and a series without it is not", () => {
     const z = noise(17);

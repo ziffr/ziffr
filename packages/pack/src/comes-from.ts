@@ -23,7 +23,7 @@ export const COMES_FROM_BY = ["person", "system", "target"] as const;
 export type PackComesFrom = { by: (typeof COMES_FROM_BY)[number]; system?: string; note?: string };
 
 /** The n8n templates Ziffr ships, by id, as a person reads them (docs/automations/feed-templates.json). */
-export const FEED_TEMPLATE_LABELS: Record<string, string> = { "google-sheets": "Google Sheets", excel: "Microsoft Excel", stripe: "Stripe", hubspot: "HubSpot", bigquery: "BigQuery", snowflake: "Snowflake", "hubspot-forecast": "HubSpot forecast", "salesforce-forecast": "Salesforce forecast", "pipedrive-forecast": "Pipedrive forecast" };
+export const FEED_TEMPLATE_LABELS: Record<string, string> = { "google-sheets": "Google Sheets", excel: "Microsoft Excel", stripe: "Stripe", hubspot: "HubSpot", bigquery: "BigQuery", snowflake: "Snowflake", airtable: "Airtable", "hubspot-forecast": "HubSpot forecast", "salesforce-forecast": "Salesforce forecast", "pipedrive-forecast": "Pipedrive forecast", any: "Any system" };
 
 const L = COMES_FROM_LIMITS;
 const system = { ...plainText(L.system), minLength: 1 };
@@ -50,7 +50,7 @@ export function checkComesFrom(p: Pick<Pack, "contents">, at: (path: string, mes
     const c = m.comesFrom;
     if (!c) return;
     const here = `contents.metrics[${i}].comesFrom`;
-    if (m.metric.formula !== undefined || m.total !== undefined) return at(here, "is on a number Ziffr calculates: leave it out, the Pack's formula says where it comes from.");
+    if (m.metric.formula !== undefined || m.total !== undefined) return at(here, "is on a number Ziffr calculates: leave it out, the Starter Kit's formula says where it comes from.");
     if (c.by === "system" && c.system === undefined) at(here, "needs the field “system”: the kind of system that sends the number, such as “CRM”.");
     if (c.by !== "system" && c.system !== undefined) at(`${here}.system`, "is only for a number another system sends: leave it out, or set “by” to “system”.");
   });

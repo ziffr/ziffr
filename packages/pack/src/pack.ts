@@ -51,7 +51,7 @@ export const WIDGETS_SINCE = "0.22";
  * format's limits. */
 export const PACK_LIMITS = { bytes: 1_048_576, depth: 20, items: 200, perKind: 50, name: 80, summary: 300, author: 80, address: 200, logoBytes: PACK_LOGO_MAX_BYTES, feeds: 10, feedFills: 50, basedOn: 10 } as const;
 /** The Automation Templates for Feeds a Pack may name (spec 0043): ids of the list Ziffr ships in docs/automations/feed-templates.json, and only those, so that everything that ends up in someone's n8n was reviewed here. A test holds this list and that file to each other. */
-export const FEED_TEMPLATE_IDS = ["google-sheets", "excel", "stripe", "hubspot", "bigquery", "snowflake", "hubspot-forecast", "salesforce-forecast", "pipedrive-forecast"] as const;
+export const FEED_TEMPLATE_IDS = ["google-sheets", "excel", "stripe", "hubspot", "bigquery", "snowflake", "airtable", "hubspot-forecast", "salesforce-forecast", "pipedrive-forecast", "any"] as const;
 /** What Ziffr says of a Pack file from outside the Marketplace, in the spec's words. */
 export const UNSIGNED_WARNING = "Uploaded file. The Marketplace did not check it.";
 /** The licenses a Pack may carry: CC BY 4.0 or MIT for a free one, the Ziffr Pack License for a paid one. */
@@ -59,7 +59,7 @@ export const PACK_LICENSES = ["CC-BY-4.0", "MIT", "Ziffr-Pack-1.0"] as const;
 
 /** The kinds of things a Pack holds, each with the field its document is in and how that document is checked. */
 const KINDS = {
-  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1 or ziffr.metric/2", bytes: METRIC_FILE_LIMITS.bytes, check: checkMetricFileValue },
+  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3", bytes: METRIC_FILE_LIMITS.bytes, check: checkMetricFileValue },
   dashboards: { field: "template", what: "Dashboard Templates", format: "ziffr.dashboard-template/1", bytes: DASHBOARD_TEMPLATE_LIMITS.bytes, check: checkDashboardTemplateFileValue },
   views: { field: "design", what: "View Designs", format: "ziffr.view/1", bytes: VIEW_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<ViewDesign> => { const r = checkViewDesignValue(v, l); return r.ok ? { ok: true, value: r.design } : r; } },
   analyses: { field: "recipe", what: "Analysis Recipes", format: "ziffr.analysis/1 or ziffr.analysis/2", bytes: RECIPE_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<AnyAnalysisRecipe> => { const r = checkAnalysisRecipeValue(v, l); return r.ok ? { ok: true, value: r.recipe } : r; } },
@@ -340,13 +340,13 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
 /** What the schema cannot say: how many items, keys unique, each item by its own checks, references inside the Pack. */
 function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined, at: (path: string, message: string) => void) {
   if (ziffr && p.ziffr && versionBelow(ziffr, p.ziffr)) {
-    at("ziffr", `This Pack needs Ziffr ${p.ziffr.replace(/^>=/, "")} or later; this is Ziffr ${ziffr}.`);
+    at("ziffr", `This Starter Kit needs Ziffr ${p.ziffr.replace(/^>=/, "")} or later; this is Ziffr ${ziffr}.`);
     return;
   }
   if (p.audience !== undefined) checkAudience(p.audience, p.ziffr, at);
   if (p.tags !== undefined) {
     checkPackTags(p.tags, at);
-    if (p.ziffr === undefined || versionBelow(p.ziffr, TAGS_SINCE)) at(p.ziffr === undefined ? "tags" : "ziffr", `Pack Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”: an older Ziffr does not read them.`);
+    if (p.ziffr === undefined || versionBelow(p.ziffr, TAGS_SINCE)) at(p.ziffr === undefined ? "tags" : "ziffr", `Starter Kit Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”: an older Ziffr does not read them.`);
   }
   if (p.madeFor !== undefined) {
     checkMadeFor(p.madeFor, at);
@@ -361,7 +361,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   }
   const kinds = (Object.keys(KINDS) as PackKind[]).filter((k) => p.contents[k]);
   const total = kinds.reduce((n, k) => n + p.contents[k]!.length, 0);
-  if (total === 0) at("contents", "holds nothing: a Pack adds at least one thing.");
+  if (total === 0) at("contents", "holds nothing: a Starter Kit adds at least one thing.");
   if (total > PACK_LIMITS.items) at("contents", `holds ${total} items; at most ${PACK_LIMITS.items} are allowed.`);
   const seen = new Map<string, string>();
   // The items whose documents passed their own format's checks: only those are read for what they name, since a
@@ -382,7 +382,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
         ? checkThemeFileValue(doc, new Map(), p.logo === undefined ? "pack-without-logo" : "pack-with-logo")
         : (check as (v: unknown, l: Map<string, number>) => FormatCheck<unknown>)(doc, new Map());
       if (!r.ok) for (const x of r.problems) at(under(path, x).path, x.message);
-      else if (p.format === PACK_FORMAT && (doc as { format?: unknown }).format === WORKFLOW_TEMPLATE_FORMAT_2) at(`${path}.format`, `is ${WORKFLOW_TEMPLATE_FORMAT_2}, which a ${PACK_FORMAT} file does not hold: make the Pack “${PACK_FORMAT_2}”.`);
+      else if (p.format === PACK_FORMAT && (doc as { format?: unknown }).format === WORKFLOW_TEMPLATE_FORMAT_2) at(`${path}.format`, `is ${WORKFLOW_TEMPLATE_FORMAT_2}, which a ${PACK_FORMAT} file does not hold: make the Starter Kit “${PACK_FORMAT_2}”.`);
       else sound.add(it);
     });
   }
@@ -413,7 +413,7 @@ function credit(p: Pack, at: (path: string, message: string) => void) {
   });
   for (const k of Object.keys(p.contents) as PackKind[])
     p.contents[k]!.forEach((it, i) => {
-      if (it.from !== undefined && !ids.has(it.from)) at(`contents.${k}[${i}].from`, `names “${it.from}”, which is not a Pack listed in “basedOn”.`);
+      if (it.from !== undefined && !ids.has(it.from)) at(`contents.${k}[${i}].from`, `names “${it.from}”, which is not a Starter Kit listed in “basedOn”.`);
     });
 }
 
@@ -425,7 +425,7 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
   const what = { metrics: "a Metric Catalog entry", views: "a View Design", themes: "a Theme" };
   const named = (here: string, refs: Partial<Record<keyof typeof known, { path: string; key: string }[]>>) => {
     for (const k of Object.keys(refs) as (keyof typeof known)[])
-      for (const r of refs[k]!) if (!known[k].has(r.key)) at(`${here}.${r.path}`, `names “${r.key}”, which is not ${what[k]} of this Pack.`);
+      for (const r of refs[k]!) if (!known[k].has(r.key)) at(`${here}.${r.path}`, `names “${r.key}”, which is not ${what[k]} of this Starter Kit.`);
   };
   // A template may fill only entries of this Pack, and is named once, an entry once for it.
   const templates = new Set<string>();
@@ -434,7 +434,7 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
     templates.add(f.template);
     const once = new Set<string>();
     f.fills.forEach((k, j) => {
-      if (!known.metrics.has(k)) at(`feeds[${i}].fills[${j}]`, `names “${k}”, which is not ${what.metrics} of this Pack.`);
+      if (!known.metrics.has(k)) at(`feeds[${i}].fills[${j}]`, `names “${k}”, which is not ${what.metrics} of this Starter Kit.`);
       else if (metrics.some((m) => m.key === k && (m.metric.formula !== undefined || m.total !== undefined))) at(`feeds[${i}].fills[${j}]`, `names “${k}”, a Derived Metric: it is computed and takes no values, so a template cannot fill it.`);
       if (once.has(k)) at(`feeds[${i}].fills[${j}]`, `names “${k}” twice.`);
       once.add(k);
@@ -446,6 +446,8 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
   // A Derived Metric's formula names the Pack's other entries by key, held to every rule a formula in a Workspace is.
   const inputs: FormulaEntry[] = metrics.map((m) => ({ key: m.key, name: m.metric.name, period: m.metric.period, aggregation: m.metric.aggregation, derived: m.metric.formula !== undefined }));
   metrics.forEach((m, i) => {
+    // A Total is a Derived Metric too: nobody sends it values, so it has no Allowed range (spec 0107).
+    if (m.total !== undefined && (m.metric.allowedMin !== undefined || m.metric.allowedMax !== undefined)) at(`contents.metrics[${i}].metric.allowedMin`, "A Total is computed; nobody sends it values, so it has no allowed range.");
     if (typeof m.metric.formula !== "string") return;
     const why = checkPackFormula(m.metric.formula, inputs, { key: m.key, period: m.metric.period });
     if (why) at(`contents.metrics[${i}].metric.formula`, why);

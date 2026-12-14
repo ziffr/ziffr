@@ -47,7 +47,7 @@ describe("a dashboard's Front page", () => {
     for (const m of [sales, visits, late]) await placeWidget(as.sara, dashboard, { type: "metric", id: m.id });
     await share(as.sara, "dashboard", dashboard, mia, "viewer");
     await share(as.sara, "dashboard", dashboard, ben, "viewer");
-    await placeWidget(as.sara, dashboard, { type: "metric", id: hidden.id });
+    await placeWidget(as.sara, dashboard, { type: "metric", id: hidden.id }, undefined, { confirmReveal: true });
     expect((await db().from("shares").delete().eq("workspace_id", w.id).eq("object_type", "metric").eq("object_id", hidden.id)).error).toBeNull();
 
     await expect(frontPage(as.nobody, dashboard)).rejects.toBeInstanceOf(Forbidden);
@@ -68,11 +68,11 @@ describe("a dashboard's Front page", () => {
     const earlier = await frontPage(as.mia, dashboard, { period: page.older!.period });
     expect(earlier.newer).toMatchObject({ period: null });
 
-    // A value waiting for Approval is not scored, wears its mark and is drawn in no chart.
+    // A value waiting for Approval has no number (spec 0107): it is not scored and is drawn in no chart.
     expect((await db().from("period_states").insert({ workspace_id: w.id, metric_id: sales.id, period_start: LAST, state: "approval" })).error).toBeNull();
     const held = await frontPage(as.mia, dashboard);
-    const row = held.table.find((e) => e.metric === sales.id)!;
-    expect(row).toMatchObject({ headline: null, notScored: "Not scored: not approved yet", value: { waiting: "unapproved" } });
-    expect(row.points.map((p) => p.period)).not.toContain(LAST);
+    const row = held.table.find((e) => e.metric === sales.id);
+    expect(row?.headline ?? null).toBeNull();
+    expect((row?.points ?? []).map((p) => p.period)).not.toContain(LAST);
   }, 120_000);
 });

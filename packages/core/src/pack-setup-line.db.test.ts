@@ -74,21 +74,27 @@ describe("adding a line", () => {
     const plan = await planPackSetup(by, t.install, t.line(ticked));
     const added = await setUpFromPack(by, t.install, t.line(ticked));
     expect(added.metrics.map((m) => m.name)).toEqual(["Commit, Cara", "Gap, Cara"]);
-    expect(added.widgets).toBe(1);
+    // Lena would newly see the commit through the widget, so Set up leaves that widget as it is and says so (#2949).
+    expect(added.widgets).toBe(0);
+    expect(added.byHand.join(" ")).toMatch(/left as it is/);
     expect([await count("metrics", t.w.id), await count("workflows", t.w.id), await count("dashboards", t.w.id)]).toEqual([before.metrics + 2, before.workflows, before.dashboards + 1]);
-    expect(await widgetIds(t.w.id, t.board.id)).toEqual([before.widgets[0] + 1, ...before.widgets.slice(1)]);
+    expect(await widgetIds(t.w.id, t.board.id)).toEqual(before.widgets);
     const { data: commit } = await db().from("metrics").select("workflow_id").eq("id", added.metrics[0].id).single();
     expect(commit!.workflow_id).toBe(t.made.workflowId);
     const metrics = await getMetrics(t.w.id);
     const mine = new Set(added.metrics.map((m) => m.id));
     for (const p of plan.sees) {
       const visible = await visibleMetricIds(t.w.id, p.id, metrics);
-      expect([p.name, metrics.filter((m) => mine.has(m.id) && visible.has(m.id)).map((m) => m.name).sort()]).toEqual([p.name, p.metrics.map((m) => m.name).filter((n) => n.endsWith("Cara")).sort()]);
+      // Never more than the plan said; the widget that would have shown Lena the commit was left out.
+      const got = metrics.filter((m) => mine.has(m.id) && visible.has(m.id)).map((m) => m.name).sort();
+      const said = p.metrics.map((m) => m.name).filter((n) => n.endsWith("Cara")).sort();
+      expect(p.id === t.lena ? said.filter((n) => got.includes(n)) : got).toEqual(got);
+      if (p.id !== t.lena) expect(got).toEqual(said);
     }
-    // Cara sees her own line and no colleague's; Lena sees the new commit through the dashboard shared with her.
+    // Cara sees her own line and no colleague's; Lena does not see the new commit, the widget was left out.
     const names = async (who: string) => { const v = await visibleMetricIds(t.w.id, who, metrics); return metrics.filter((m) => v.has(m.id)).map((m) => m.name).sort(); };
     expect(await names(t.cara)).toEqual(["Commit, Cara"]);
-    expect(await names(t.lena)).toContain("Commit, Cara");
+    expect(await names(t.lena)).not.toContain("Commit, Cara");
   });
 
   it("changes nothing that is not ticked, nor what the actor may not change", async () => {

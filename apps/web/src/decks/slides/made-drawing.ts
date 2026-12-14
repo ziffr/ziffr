@@ -14,16 +14,16 @@ import { plainTheme } from "../file/plain";
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** What a drawing is made from: of readDeck's answer, the deck's own words and choices and its slides' data. */
-type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"]; kept?: ReadDeck["kept"] };
+type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"]; offered?: ReadDeck["offered"]; kept?: ReadDeck["kept"]; offeredBy?: ReadDeck["offeredBy"] };
 
 /** The latest period any Metric of the slides that are shown has a value for, written as the period of the first of
  * them. A hidden slide's Metric does not count: nothing of a hidden slide reaches the cover or a file. */
-function periodOf(read: Drawable): string {
+function periodOf(read: Drawable, data: ReadDeck["data"]): string {
   const shown = new Set(read.deck.description.slides.filter((s) => !s.hidden).flatMap((s) => s.metrics));
-  const metrics = read.data.metrics.filter((m) => shown.has(m.id));
+  const metrics = data.metrics.filter((m) => shown.has(m.id));
   const first = metrics[0];
-  const latest = metrics.flatMap((m) => (read.data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
-  if (first && latest) return periodLabel(latest, first.period, read.data.yearStart);
+  const latest = metrics.flatMap((m) => (data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
+  if (first && latest) return periodLabel(latest, first.period, data.yearStart);
   // A deck of Snapshot Parts only is of the first one's period.
   return read.deck.description.slides.filter((s) => !s.hidden).map((s) => read.kept?.[s.id]?.label).find(Boolean) ?? "";
 }
@@ -35,6 +35,9 @@ function periodOf(read: Drawable): string {
 export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink"> & { plain?: boolean } = {}): DeckDrawing | null {
   const theme = themeFor(read.data.themes, read.deck.themeId);
   if (!theme) return null;
+  // The one place the Offered Metrics are laid over the Workspace's own data (spec 0100 decision 3): for this drawing only, never stored or returned.
+  const o = read.offered;
+  const data: ReadDeck["data"] = o ? { ...read.data, metrics: [...read.data.metrics, ...o.metrics], series: { ...read.data.series, ...o.series }, breakdowns: { ...read.data.breakdowns, ...o.breakdowns } } : read.data;
   const { description } = read.deck;
   const look = { tokens: theme.tokens, slides: theme.slides };
   return drawDeck({
@@ -46,11 +49,13 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
     topic: description.topic,
     subtitle: description.subtitle,
     slides: description.slides,
-    data: read.data,
+    data,
+    ...(read.offeredBy ? { offeredBy: read.offeredBy } : {}),
+    ...(o ? { offeredIds: o.metrics.map((m) => m.id) } : {}),
     ...(read.kept ? { kept: Object.fromEntries(Object.entries(read.kept).map(([slideId, k]) => [slideId, { type: k.type, metrics: k.metrics, options: k.options, data: k.data, title: k.title, line: `Numbers as of ${formatDate(k.takenAt)} · ${k.name}, ${k.label}`, period: k.label }])) } : {}),
     theme: plain ? plainTheme(look) : look,
     footer: read.deck.footer,
-    period: periodOf(read),
+    period: periodOf(read, data),
     date: DAY.format(Date.parse(today)),
     today,
     ...file,
@@ -59,6 +64,13 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
 
 /** What a definitions slide says in place of words a View Link never carries. */
 const NOT_ON_A_LINK = "Not shown through a View Link.";
+
+/** The drawing of a deck as a file a member saves (PPTX, PDF): the same as the screen's, but no slide names the Workspace an offered number
+ * comes from (owner decision 2026-12-10: an Offer is internal, a file goes to outsiders). Nothing is marked here. Which offered numbers a file carries
+ * (and which slides are left out) is decided in the core's `forFile` read, never here. */
+export function drawMadeDeckFile(read: Drawable, today: string, file: Parameters<typeof drawMadeDeck>[2] = {}): DeckDrawing | null {
+  return drawMadeDeck({ ...read, offeredBy: {} }, today, file);
+}
 
 /** The drawing of the slides a View Link shows (spec 0069; GLOSSARY: View Link). `today` is the Workspace's day when
  * its numbers are from: the slides are dated that day, and a period that was running then is drawn as running.

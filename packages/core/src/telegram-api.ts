@@ -6,6 +6,7 @@
 import { createHmac } from "node:crypto";
 import { secretsKey } from "./secrets";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** Telegram's answer to one method call: `result` when it worked. */
 export type TelegramAnswer = { ok: boolean; result?: unknown; error_code?: number; parameters?: { retry_after?: number } };
@@ -61,6 +62,7 @@ export function telegramWebhookSecret(env: Settings): string | null {
  * checked before it is saved). Throws a TelegramError for `ok: false`, a 429 or a failed request; waits at most ten
  * seconds (more for long polling, `waitSeconds`). */
 export async function callTelegram<T = unknown>(method: string, params: Record<string, unknown> = {}, waitSeconds = 0, withToken?: string): Promise<T> {
+  refuseWayOutInShowcaseOnly();
   const token = withToken !== undefined ? (TOKEN.test(withToken) ? withToken : null) : telegramToken(await settingsInEffect());
   if (!token) throw new TelegramError("not_configured");
   if (!/^[a-zA-Z]+$/.test(method)) throw new TelegramError("bad_method");

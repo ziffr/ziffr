@@ -146,7 +146,8 @@ describe("a made-up sales forecast and its Workflow", () => {
       }
       const quotas = new Map<string, Set<number>>();
       for (const t of await targetsOf(`Commit, ${name}`)) {
-        const quarter = periodStart(String(t.period_start), "quarter", JANUARY);
+        // A week belongs to the quarter holding most of its days, that of its Thursday (spec 0108 rule 7): the week of Monday 31 March 2025 is in Q2, so its quota is the second quarter's.
+        const quarter = periodStart(shiftPeriod(String(t.period_start), "day", 3), "quarter", JANUARY);
         quotas.set(quarter, (quotas.get(quarter) ?? new Set()).add(t.value));
       }
       expect(quotas.size).toBeGreaterThanOrEqual(4);

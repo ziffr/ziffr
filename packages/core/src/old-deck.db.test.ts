@@ -38,14 +38,14 @@ async function setup() {
 }
 
 describe("the typed words of a deck made with the old editor", () => {
-  it("gives them to the owner, and leaves a whole slide out once its Metric is no longer seen", async () => {
+  // The owner sees every Metric on the deck (#2949), so losing the Share of a lent one leaves no slide out.
+  it("gives them to the owner, and keeps a whole slide whose lent Metric's Share was taken away", async () => {
     const t = await setup();
     expect((await readOldDeck(t.bens, t.deck)).slides).toEqual([{ title: "Visits", lines: ["Visits held"] }, { title: "Lent slide", lines: ["Lent words"] }]);
     await t.w.unshare(t.lent.id, t.ben);
     const read = await readOldDeck(t.bens, t.deck);
-    expect(read.left).toBe(1);
-    expect(read.slides).toEqual([{ title: "Visits", lines: ["Visits held"] }]);
-    expect(JSON.stringify(read)).not.toContain("Lent");
+    expect(read.left).toBe(0);
+    expect(read.slides).toEqual([{ title: "Visits", lines: ["Visits held"] }, { title: "Lent slide", lines: ["Lent words"] }]);
   });
 
   // A deck's Share opens the Metrics its slides name (as for every deck), so a Viewer is not cut by the Metric. A slide
@@ -65,37 +65,36 @@ describe("the typed words of a deck made with the old editor", () => {
     await expect(makeDeckAgain(t.w.actor(stranger, "member"), t.deck)).rejects.toThrow(Forbidden);
   });
 
-  it("sends a View Link, live or frozen, nothing of a slide whose Metric its maker does not see", async () => {
+  it("sends a View Link, live or frozen, the slides of the maker's own deck, a lost Share of a Metric on it included", async () => {
     const t = await setup();
     await t.w.unshare(t.lent.id, t.ben);
     for (const frozen of [false, true]) {
       const view = await openViewLink(await createViewLink(t.bens, "deck", t.deck, input(frozen)));
       const sent = JSON.stringify(view);
       expect(sent).toContain("Visits held");
-      expect(sent).not.toContain("Lent");
+      expect(sent).toContain("Lent words");
     }
   });
 });
 
 describe("making the slides of an old deck again", () => {
-  it("makes a new deck of the Metrics the person sees, copies no words and keeps the old deck", async () => {
+  it("makes a new deck of the Metrics on the person's own deck, copies no words and keeps the old deck", async () => {
     const t = await setup();
     await t.w.unshare(t.lent.id, t.ben);
     const made = await makeDeckAgain(t.bens, t.deck);
     const read = await readDeck(t.bens, made);
-    expect(read.data.metrics.map((m) => m.id)).toEqual([t.own.id]);
+    expect(read.data.metrics.map((m) => m.id).sort()).toEqual([t.own.id, t.lent.id].sort());
     expect(JSON.stringify(await t.stored(made))).not.toMatch(/Visits held|Lent words/);
     expect(await t.stored()).toEqual(t.document);
   });
 
-  it("is refused for a Guest, and where the person sees none of its Metrics", async () => {
+  it("is refused for a Guest, and for a deck with no Metric on it", async () => {
     const t = await setup();
     const guest = await t.w.person("guest");
     await share(t.bens, "deck", t.deck, guest, "viewer");
     await expect(makeDeckAgain(t.w.actor(guest, "guest"), t.deck)).rejects.toThrow(Forbidden);
-    const records = [frame("shape:b", 0, "Lent slide"), widget("shape:bw", "shape:b", t.lent.id)];
+    const records = [frame("shape:b", 0, "Words only")];
     await db().from("decks").update({ document: { store: Object.fromEntries(records.map((r) => [r.id, r])) } }).eq("id", t.deck);
-    await t.w.unshare(t.lent.id, t.ben);
     await expect(makeDeckAgain(t.bens, t.deck)).rejects.toThrow(Refused);
   });
 });

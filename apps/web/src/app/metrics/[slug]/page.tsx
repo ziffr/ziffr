@@ -1,6 +1,7 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
 import { BackLink } from "@/components/back-link";
+import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -17,6 +18,9 @@ import { MetricTabs } from "./metric-tabs";
 import { LatestNote, metricNotes } from "./metric-notes";
 import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
+import { StoppedCalculation } from "./stopped-calculation";
+import { UsesOffered } from "./uses-offered";
+import { calculationStopWords } from "@ziffr/core/calculated-stop";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
@@ -26,6 +30,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
+import { showOfferAnonymousSwitch } from "@ziffr/ee-peer-standing";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { listOfferTargets, listOffersOfMetric } from "@ziffr/core/offers";
 import { canEditMetric } from "@ziffr/core/metrics";
@@ -84,6 +89,7 @@ import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsOffered } from "@ziffr/core/teams-api";
 import { PhoneAwareLink } from "@/components/phone-menu";
+import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 
 // What the forecast and the analyses of a daily Metric work from.
 const DAILY_WINDOW = 90;
@@ -224,9 +230,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const offersOn = tab === "settings" && !demo ? await offersAreOn() : false;
   const offerList = tab === "settings" && !demo ? await listOffersOfMetric(actor, metric.id) : [];
   const offerTargets = offersOn ? await listOfferTargets(actor, metric.id) : [];
+  // The anonymous-view switch of an Offer shows only with the Portfolio grant, or where one is already on (so it can be turned off).
+  const anonymousSwitch = await showOfferAnonymousSwitch(actor, offerList);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
+  const range = await rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner);
+  // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
+  const calculationStopWordsShown = metric.uses_offered_inputs && actor.role !== "guest" ? await calculationStopWords(actor.workspaceId, metric.id) : null;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
@@ -281,7 +292,10 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     phoneAction: record ? <RecordValue offer={record} wide /> : undefined,
     above: (
       <>
-        <ArchivedNote archivedAt={metric.archived_at ?? null} /><MetricTagChips actor={actor} metricId={metric.id} />
+        <ArchivedNote archivedAt={metric.archived_at ?? null} />
+        <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
+        {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
+        <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
         {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
         {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-3" />}
@@ -340,7 +354,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <div className="space-y-5 text-sm">
               <SettingsGroup title="About" first>
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
@@ -356,14 +370,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
-                  <Row k="A second value">{RULE_LABEL[metric.submission_rule]}</Row>
+                  <Row k="How a period's value is made">{RULE_LABEL[metric.submission_rule]}</Row>
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}
+              <AllowedRangeGroup facts={range} isOwner={isOwner} />
               <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
             </div>
           </PageCard>
-          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} />}
+          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
           {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}
@@ -387,33 +402,6 @@ function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { 
     </SettingsGroup>
   );
 }
-
-/** The plain words for which way is good, on the Settings card; the rest of the screens keep the Polarity labels. */
-const BETTER_WHEN: Record<string, string> = { higher: "Higher", lower: "Lower", target: "Closer to target" };
-
-/** A titled block of the Settings card: a small header, and a rule above every block but the first. */
-function SettingsGroup({ title, first = false, children }: { title: string; first?: boolean; children: React.ReactNode }) {
-  return (
-    <section className={first ? "" : "border-t border-border pt-4"}>
-      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
-      <dl className="space-y-3">{children}</dl>
-    </section>
-  );
-}
-
-/** One label and its value: stacked on a phone, a label column of 12rem from sm up; help sits under the value. */
-function Row({ k, help, children }: { k: string; help?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-4">
-      <dt className="text-muted-foreground">{k}</dt>
-      <dd className="min-w-0">
-        {children}
-        {help && <p className="mt-1.5 max-w-prose text-xs text-muted-foreground">{help}</p>}
-      </dd>
-    </div>
-  );
-}
-
 
 /** The basis choice of a page's Correlation and the parameter that keeps it in a link. */
 function basisOf(byValue: boolean): ["values" | "auto", Record<string, string>] {

@@ -72,7 +72,7 @@ function lineWords(l: CombinedLine & { position: number }, parts: boolean, today
 }
 
 /** What a Combined Prompt's words are written from. */
-type WordsFor = { via: ConnectorId; firstName: string; lines: (CombinedLine & { position: number })[]; link: string | null; today: string; workspace?: string };
+type WordsFor = { via: ConnectorId; firstName: string; lines: (CombinedLine & { position: number })[]; link: string | null; today: string; workspace?: string; named?: boolean };
 
 /** The subject and text of a Combined Prompt. The lines come numbered and in order; `link` is the combined form's
  * address, left out while there is none. */
@@ -92,7 +92,8 @@ function wordsListing(i: WordsFor, most: number): { subject: string; body: strin
   const listed = lines.slice(0, most);
   // A reminder: everything still open was asked for before (spec 0080). It says so, and its subject says the earliest Due Date.
   const reminder = open.length > 0 && open.every((l) => l.stillMissing);
-  const out = [`Hi ${i.firstName},`];
+  // A person with several Workspaces is told which one this is for, in the first line (spec 0112, section e).
+  const out = [i.named && i.workspace ? `Hi ${i.firstName}, this is for ${i.workspace}:` : `Hi ${i.firstName},`];
   if (reminder) out.push("these are still open:");
   let heading: string | null = null;
   for (const l of listed) {

@@ -6,6 +6,7 @@
 // (notice-rules.ts: the budget; the daily cap per address counts notices from every Owner, one shared allowance); the Workspace's Sending Limit is not touched; a Trial Workspace's daily message limit counts them. Lapse: an Owner whose feature access lapsed or
 // whose Publisher Domain is no longer verified and live sends nothing and is told so. An address that asked not to be mailed
 // gets nothing, and the Owner sees only "held", the same as for a limit.
+import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { featureAccess } from "@ziffr/core/feature-access";
@@ -84,6 +85,7 @@ async function activeRecipients(actor: Actor, listId: string): Promise<{ email: 
  * the answer says why, when the feature access lapsed or the Publisher Domain is not verified and live in DNS. The Release
  * must not be withdrawn. `base` is the Installation's address; the one link in the mail is `<base>/r`. */
 export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: NoticeDeps): Promise<NoticeRun> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const release = await ownRelease(actor, releaseId);
   if (release.withdrawn) throw new Refused("This Release was withdrawn. Nobody is told of it.");
@@ -155,6 +157,7 @@ export async function getReleaseNoticeStatus(actor: Actor, releaseId: string): P
 /** Publishes a Release (publishRelease) and then tells the list's active Recipients, once each. The Release stands whatever
  * happens to the notices: they are tried again by calling sendReleaseNotices, and the Owner sees their status. Owner only. */
 export async function publishReleaseAndNotify(actor: Actor, listId: string, metricId: number, reason: string, deps: NoticeDeps): Promise<{ id: string; version: number; unchanged?: true; notices: NoticeRun | null }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   const release = await publishRelease(actor, listId, metricId, reason);
   // The same number again: nothing new was published, so nobody is told again (tell the others again is on the Release).
   if (release.unchanged) return { ...release, notices: null };

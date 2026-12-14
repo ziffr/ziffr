@@ -31,13 +31,24 @@ Someone stops everything from the bot with `/stop`, by blocking the bot, or with
 
 An answer counts only as a **reply** to a message from Ziffr (swipe it to the left, or press and hold it and choose Reply), from the Telegram account its recipient connected, within 30 days, at most twenty times per message. Then:
 
-- to a Prompt: the number is recorded with the Source "Telegram", as if typed in the form, with the Metric's Submission Rule, Locks and Approvals. A Metric that does not take values by Telegram answers with the form link instead.
+- to a Prompt: the number is recorded with the Source "Telegram", as if typed in the form, with the Metric's In-period Aggregation, Locks and Approvals. A Metric that does not take values by Telegram answers with the form link instead.
 - to a question or task: the text goes into the Thread; a line "Correction: 1234" proposes a Correction.
 - **Approve** under an approval task approves the value, only for the Approver it went to.
 
 A message that replies to nothing gets a hint: guessing which message it answers could record a number for the wrong Metric. The bot answers one account at most ten times a minute.
 
 Messages are plain text: nothing anyone writes in Ziffr becomes formatting or a hidden link in Telegram.
+
+### Say it instead of typing it
+
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
+
+1. Open your private chat with the Ziffr bot.
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
+3. **Do not use the hold-to-record voice message button in Telegram.** That sends a sound clip, and Ziffr does not read sound clips.
+4. Say the number as digits where you can, and read the text before you send it. Ziffr answers with what it recorded, so you see a mistake at once, and **Undo** takes it back.
+
+More on what Ziffr can read, such as decimals, currency words and several values in one message: [Say it instead of typing it](../user-guide/10-metrics.md#say-it-instead-of-typing-it).
 
 ### Stopping Prompts and reminders
 

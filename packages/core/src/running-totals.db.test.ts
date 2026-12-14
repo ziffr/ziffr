@@ -1,4 +1,4 @@
-// A running total becomes final after its Due Date (spec 0077; GLOSSARY: Submission Rule, Due Date): nothing is checked,
+// A running total becomes final after its Due Date (spec 0077; GLOSSARY: In-period Aggregation, Due Date): nothing is checked,
 // asked, published or locked before; the first Workflow run after it takes the total onward, and Close the period
 // finishes an ended one sooner.
 import { afterEach, describe, expect, it, vi } from "vitest";

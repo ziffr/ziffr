@@ -45,7 +45,7 @@ export async function savePackDraftMadeFor(actor: Actor, id: string, input: unkn
   const draft = await readPackDraft(actor, id);
   const { seen, sizes, looked } = (input && typeof input === "object" ? input : {}) as { seen?: unknown; sizes?: unknown; looked?: unknown };
   const known = knownMadeFor(sizes);
-  if (!Array.isArray(sizes) || !known.length || known.length !== sizes.length) throw new Refused("Say whether the Pack is made for desktop, phone or both.");
+  if (!Array.isArray(sizes) || !known.length || known.length !== sizes.length) throw new Refused("Say whether the Starter Kit is made for desktop, phone or both.");
   if (typeof looked !== "boolean") throw new Refused("Say whether you looked at these sizes.");
   if (seen !== draft.updatedAt) throw new Refused("This draft was saved elsewhere in the meantime. Nothing was saved: look again.");
   const doc = parsed(draft, "it cannot say what it is made for");

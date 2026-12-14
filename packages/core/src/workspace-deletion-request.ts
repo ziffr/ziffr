@@ -17,7 +17,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deliverEmailNotice } from "./deliveries";
 import { actingAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeWorkspace, isShowcaseWorkspace } from "./practice";
 import { ServerFault } from "./server-fault";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { deleteWorkspaceWith } from "./unused-workspaces";
@@ -53,12 +53,17 @@ async function holdsPaidPlan(workspaceId: string, waitingLeaves: boolean): Promi
 async function whyNot(workspaceId: string, { person = true, asking = false } = {}): Promise<string | null> {
   if (workspaceId === DEMO_WORKSPACE_ID) return "The demo cannot be deleted.";
   if (await isPracticeWorkspace(workspaceId)) return "A Practice Workspace is deleted with Start over, not here.";
+  // A Showcase is removed by its Runner (`pnpm showcase teardown`), never by a visitor acting as a made-up Owner.
+  if (await isShowcaseWorkspace(workspaceId)) return "A Showcase Workspace is removed with the Showcase command, not here.";
   const { data, error } = await db().from("workspace_limits").select("set_by").eq("workspace_id", workspaceId).maybeSingle();
   if (error) throw new ServerFault(FAILED);
   if (data?.set_by === "cloud") return "This Workspace has a paid plan. Cancel the plan first, then ask again.";
   if (person && (await holdsPaidPlan(workspaceId, asking))) return LAST_PAID_WORKSPACE;
   return null;
 }
+
+/** Why a Workspace may not be deleted for its Owner's sake (demo, Practice, Showcase, a paid plan of its own or the running plan of its Organisation when it is that plan's last Workspace), or null. For the account-and-Workspaces request, which never touches billing. */
+export const whyWorkspaceStays = (workspaceId: string): Promise<string | null> => whyNot(workspaceId);
 
 /** True when `typed` is exactly `name`: the same letters, case and accents (Unicode-normalised), ignoring spaces at the ends.
  * Local rather than the Installation's typed-name check, which is for Installation Admins only; an Owner asks here. */

@@ -3,6 +3,7 @@
 // ZIFFR_ANALYTICS_SALT are set, so a self-hosted Installation sends nothing and needs no switch. Only the events and
 // property keys in EVENTS leave the system, and their values are short enums, numbers or booleans: never a name, a value,
 // a note, a comment or an address. The person is a salted hash, the Workspace a group, no profile and no IP address.
+import { showcaseOnly } from "./showcase-switch";
 import { createHash, createHmac } from "node:crypto";
 import { settingsInEffectStrict } from "./settings-in-effect";
 import { INCLUDED_PACK_ORDER } from "./included-pack-order";
@@ -33,6 +34,8 @@ export const MCP_TOOLS = [
   "add_finding", "update_finding",
   "create_feed", "rename_feed", "delete_feed",
   "list_workflow_templates", "create_workflow_from_template", "run_workflow",
+  "list_decks", "get_deck", "get_deck_file",
+  "prepare_deck_mail", "send_prepared_deck_mail",
 ] as const;
 /** The tool of an MCP call as it may be sent: a name on the fixed list, else "other". */
 export const mcpToolWord = (name: unknown): string => (typeof name === "string" && (MCP_TOOLS as readonly string[]).includes(name) ? name : "other");
@@ -165,10 +168,14 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
     if (!key || !salt) return;
     const host = (env.ZIFFR_POSTHOG_HOST?.trim() || "https://eu.i.posthog.com").replace(/\/+$/, "");
     if (!host.startsWith("https://")) return;
+    // A Showcase-only Installation calls nothing outside (spec 0101 decision 30), not even to count.
+    if (showcaseOnly(env)) return;
     const body = captureBody(key, salt, who, event, props, opts.uuid);
     if (!body) return;
     void (async () => {
       try {
+        // A Showcase is made up: what a run of the Runner does in one is never counted.
+        if (who.workspaceId && (await import("./practice").then((m) => m.isShowcaseWorkspace(who.workspaceId!)).catch(() => false))) return;
         if (!(await (opts.on ?? productAnalyticsOn)())) return;
         await (opts.send ?? fetch)(`${host}/capture/`, {
           method: "POST",

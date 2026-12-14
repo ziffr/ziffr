@@ -32,7 +32,8 @@ function stored(table: Table, r: Record<string, unknown>, ownThemes: ReadonlySet
     const row = Object.fromEntries(CATALOG_FIELDS.map((f) => [f, f === "target_min" || f === "target_max" ? n(r[f]) : f === "decimals" ? Number(r[f]) : r[f] ?? null]));
     // As installing hashed it: these fields are there only for an entry that brings Tags or a Calculation Note, or is
     // a Total (packs.ts storedItems).
-    return { ...row, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}) };
+    const range = r.allowed_min != null || r.allowed_max != null ? { allowed_min: n(r.allowed_min), allowed_max: n(r.allowed_max) } : {};
+    return { ...row, ...range, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}), ...(Array.isArray(r.other_names) && r.other_names.length ? { other_names: r.other_names } : {}) };
   }
   if (table === "templates") {
     // A Deck Template's Theme is the installed Theme's id, which the hash leaves out: it was not known when hashed. Any
@@ -59,7 +60,7 @@ async function installOf(actor: Actor, installId: number) {
 /** Every copy still marked as from this install, with its hash as installed and now. */
 async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
   const cols: Record<Table, string> = {
-    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, ${CATALOG_FIELDS.join(", ")}`,
+    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, other_names, allowed_min, allowed_max, ${CATALOG_FIELDS.join(", ")}`,
     templates: "id, pack_key, pack_hash, pack_offer, updated_at, kind, name, description, view, slots, body, w, h",
     designs: "id, pack_key, pack_hash, pack_offer, name, body",
     themes: "id, pack_key, pack_hash, pack_offer, updated_at, name, tokens, slides",
@@ -73,7 +74,7 @@ async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
   // Themes first: whether a Deck Template still uses the Theme installed with it depends on them.
   for (const table of ["themes", "catalog", "templates", "designs"] as Table[]) {
     const { data, error } = await db().from(TABLE[table]).select(cols[table]).eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId);
-    if (error) throw new Error("The Pack's items could not be read.");
+    if (error) throw new Error("The Starter Kit's items could not be read.");
     for (const r of (data ?? []) as unknown as Record<string, unknown>[]) {
       if (table === "themes") ownThemes.add(Number(r.id));
       out.push({ table, id: Number(r.id), key: String(r.pack_key), kind: kindOf(table, r), name: String(r.name), installedHash: String(r.pack_hash), currentHash: itemHash(stored(table, r, ownThemes, packLogo)), offer: r.pack_offer ?? null, updatedAt: (r.updated_at as string | null) ?? null, holdsPackLogo: table === "themes" && packLogo !== null && (r.slides as { logo?: unknown } | null)?.logo === packLogo });
@@ -103,6 +104,10 @@ export type UpdateItem = {
   /** add: added; replace: the copy becomes the new version; offer: the copy stays, the new version waits beside it;
    * delete: removed with the Pack; unmark: kept, no longer from the Pack; skip: removed here, not added again; none. */
   outcome: "add" | "replace" | "offer" | "delete" | "unmark" | "skip" | "none";
+  /** A Metric entry whose new version suggests an Allowed range (spec 0107): the lowest and highest, either may be null.
+   * Only a suggestion kept on the Metric Catalog entry: no Metric is given a range by an update, and nothing applies one
+   * while the range is off for people. This plan is for Owners and Admins only (planUpdate). */
+  suggestedRange?: { min: number | null; max: number | null };
 };
 
 /** What updating to a file would do, before anything is written. */
@@ -135,7 +140,7 @@ async function overCaps(actor: Actor, ops: Ops): Promise<string | null> {
   ]);
   const grow = (t: Table) => ops[t].insert.length - ops[t].delete.length;
   const e = entries.count ?? 0, t = templates.count ?? 0;
-  if (grow("catalog") > 0 && e + grow("catalog") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Packs; this update would pass that.`;
+  if (grow("catalog") > 0 && e + grow("catalog") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Starter Kits; this update would pass that.`;
   if (grow("templates") > 0 && t + grow("templates") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; this update would pass that. Delete some first.`;
   return null;
 }
@@ -194,9 +199,15 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
     }
   }
   for (const c of copies) if (!nextKeys.has(c.key)) leave(c, "removed");
-  const blocked = pack.id !== install.pack_id ? `This file is the Pack “${pack.id}”, not “${install.pack_id}”.`
+  // Say which entries suggest a range, so the update page can show it beside the item.
+  for (const n of nextItems) {
+    if (n.table !== "catalog" || (n.row.allowed_min == null && n.row.allowed_max == null)) continue;
+    const item = items.find((i) => i.key === n.key && i.kind === "metric");
+    if (item && item.change !== "same") item.suggestedRange = { min: (n.row.allowed_min as number | null) ?? null, max: (n.row.allowed_max as number | null) ?? null };
+  }
+  const blocked = pack.id !== install.pack_id ? `This file is the Starter Kit “${pack.id}”, not “${install.pack_id}”.`
     : (!versionBelow(install.version, pack.version) ? `This file is version ${pack.version}; ${install.version} is installed. An update needs a higher version.`
-      : (copies.some((c) => c.table === "themes") || next.themes.length) && actor.role !== "owner" ? "This Pack holds Themes, and only Owners change Themes: an Owner updates it."
+      : (copies.some((c) => c.table === "themes") || next.themes.length) && actor.role !== "owner" ? "This Starter Kit holds Themes, and only Owners change Themes: an Owner updates it."
         : await overCaps(actor, ops));
   const was = oldLogo;
   const now = safeLogo(pack);
@@ -220,7 +231,7 @@ export async function updatePackFile(actor: Actor, installId: number, text: stri
 /** Updates an installed Pack from a newer file from `origin`: an unsigned one only after the person confirmed it. */
 export async function updatePack(actor: Actor, installId: number, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<UpdatePlan> {
   const res = await planUpdate(actor, Number(installId), text);
-  if (!res.ok) throw new Error(`The Pack cannot be updated: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+  if (!res.ok) throw new Error(`The Starter Kit cannot be updated: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   if (res.plan.blocked) throw new Forbidden(res.plan.blocked);
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.plan.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
@@ -234,11 +245,11 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
     p_install_row: { version: res.pack.version, license: res.pack.license, manifest: keptManifest(res.pack, origin, res.stored), item_keys: itemKeys(res.stored), source: origin.source, signed: origin.signed },
     p_ops: res.ops,
   });
-  if (error?.code === "40001") throw new Error("Something of this Pack changed meanwhile; choose the file again to see what an update does now.");
+  if (error?.code === "40001") throw new Error("Something of this Starter Kit changed meanwhile; choose the file again to see what an update does now.");
   // Only which constraint failed chooses the words; the database's own text never reaches a person.
   const sameName = error?.code === "23505" && /catalog_metrics_workspace_name_key/.test(error.message ?? "");
   if (sameName) throw new Error("This Workspace's Metric Catalog has an entry of the same name as one this version adds; nothing was changed.");
-  if (error) throw new Error("The Pack could not be updated; nothing was changed.");
+  if (error) throw new Error("The Starter Kit could not be updated; nothing was changed.");
   await audit(actor, { kind: "pack.updated", object: { type: "pack", id: Number(installId), name: res.pack.name }, details: { pack: res.pack.id, from: res.plan.from, version: res.plan.to, source: origin.source, ...(logoChange === "same" ? {} : { logo: logoChange }) } });
   return res.plan;
 }
@@ -266,7 +277,7 @@ async function planUninstall(actor: Actor, installId: number) {
     if (c.holdsPackLogo) logoThemes.push({ id: c.id, name: c.name });
   }
   if (logoThemes.length) plan.logo = { author: install.manifest.author.name, themes: logoThemes.map((t) => t.name) };
-  if (copies.some((c) => c.table === "themes") && actor.role !== "owner") plan.blocked = "This Pack holds Themes, and only Owners change Themes: an Owner uninstalls it.";
+  if (copies.some((c) => c.table === "themes") && actor.role !== "owner") plan.blocked = "This Starter Kit holds Themes, and only Owners change Themes: an Owner uninstalls it.";
   return { plan, del, install, logoThemes };
 }
 
@@ -282,7 +293,7 @@ export async function uninstallPack(actor: Actor, installId: number, opts: { rem
   const { plan, del, install, logoThemes } = await planUninstall(actor, Number(installId));
   if (plan.blocked) throw new Forbidden(plan.blocked);
   const { error } = await db().rpc("uninstall_pack", { p_workspace: actor.workspaceId, p_install: Number(installId), p_delete: del });
-  if (error) throw new Error(error.code === "40001" ? "Something of this Pack changed meanwhile; look at what uninstalling does again." : "The Pack could not be uninstalled; nothing was changed.");
+  if (error) throw new Error(error.code === "40001" ? "Something of this Starter Kit changed meanwhile; look at what uninstalling does again." : "The Starter Kit could not be uninstalled; nothing was changed.");
   let logoRemoved = 0;
   if (opts.removeLogo === true && logoThemes.length) {
     const packLogo = cleanLogo(install.manifest.logo, PACK_LOGO_MAX_BYTES);
@@ -295,7 +306,7 @@ export async function uninstallPack(actor: Actor, installId: number, opts: { rem
       try {
         await ensureBaseline("theme", t.id, actor.personId);
         const { data: done } = await db().from("themes").update({ slides: { ...slides, logo: null, logo_ratio: 3 }, updated_at: new Date().toISOString() }).eq("id", t.id).eq("workspace_id", actor.workspaceId).eq("updated_at", data.updated_at as string).select("id");
-        if (done?.length) { await recordVersion("theme", t.id, actor.personId, { message: "Removed the uninstalled Pack's logo" }); logoRemoved++; }
+        if (done?.length) { await recordVersion("theme", t.id, actor.personId, { message: "Removed the uninstalled Starter Kit's logo" }); logoRemoved++; }
       } catch { /* the Theme stays as it is */ }
     }
   }
@@ -333,7 +344,7 @@ export async function takeNewVersion(actor: Actor, table: "templates" | "themes"
   const row = data as { owner_id?: string; pack_install_id: number | null; pack_offer: unknown; slides?: { logo?: unknown; logo_ratio?: unknown } | null; updated_at?: string | null } | null;
   if (!row?.pack_offer || !row.pack_install_id) throw new Forbidden();
   // Only a template's creator changes it (or an Owner): an Admin does not overwrite someone else's edit.
-  if (table === "templates" && row.owner_id !== actor.personId && actor.role !== "owner") throw new Forbidden("Only whoever installed the Pack, or an Owner, takes a new version of its templates.");
+  if (table === "templates" && row.owner_id !== actor.personId && actor.role !== "owner") throw new Forbidden("Only whoever installed the Starter Kit, or an Owner, takes a new version of its templates.");
   const o = row.pack_offer as Record<string, unknown>;
   const type = table === "themes" ? "theme" : "template";
   await ensureBaseline(type, Number(id), actor.personId);
@@ -361,5 +372,5 @@ export async function takeNewVersion(actor: Actor, table: "templates" | "themes"
   if (table === "themes" && row.updated_at) q = q.eq("updated_at", row.updated_at);
   const { error, data: done } = await q.select("id");
   if (error || (table === "themes" && !done?.length)) throw new Error("The new version could not be taken.");
-  await recordVersion(type, Number(id), actor.personId, { message: "Took the Pack's new version" });
+  await recordVersion(type, Number(id), actor.personId, { message: "Took the Starter Kit's new version" });
 }

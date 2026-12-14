@@ -10,6 +10,7 @@ import { EffectsView } from "./effects";
 import { ForecastView } from "./forecast";
 import { GridView } from "./grid";
 import { LinesView } from "./lines";
+import { RankedView, rankedTitle } from "./ranked";
 import { PairView } from "./scatter";
 import { barsTitle, forecastTitle, linesTitle, scatterTitle } from "./words";
 
@@ -20,6 +21,7 @@ function titleOf(p: ChartPart): string {
     case "scatter": return scatterTitle(p);
     case "bars": return barsTitle(p);
     case "effects": return "What the change reaches, Metric by Metric (each on its own scale)";
+    case "ranked": return rankedTitle(p);
     default: return "How the Metrics move together, pair by pair";
   }
 }
@@ -31,6 +33,7 @@ function Part({ part, style, yearStart }: { part: ChartPart; style: NumberStyle;
     case "scatter": return <PairView chart={part} style={style} yearStart={yearStart} />;
     case "bars": return <BarsView chart={part} style={style} />;
     case "effects": return <EffectsView chart={part} style={style} />;
+    case "ranked": return <RankedView chart={part} style={style} />;
     default: return <GridView chart={part} style={style} />;
   }
 }

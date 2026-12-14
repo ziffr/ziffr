@@ -9,7 +9,7 @@ import type { Actor, WorkspaceRoleName } from "@ziffr/core/actor";
 import { touchWorkspace } from "@ziffr/core/unused-workspaces";
 import { closedWorkspacesOf } from "@ziffr/core/workspace-closed";
 import { db } from "./db";
-import { isDemo, personFor, sessionUser } from "./auth";
+import { isDemo, personFor, sessionUser, showcaseVisit } from "./auth";
 
 export const VIEWER_COOKIE = "ziffr-viewer";
 /** Which of their workspaces a signed-in person is looking at. */
@@ -26,6 +26,9 @@ export const viewerId = cache(async (): Promise<string> => {
     const { data } = await db.from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("user_id", wanted).maybeSingle();
     return data ? wanted : "sara";
   }
+  // A Showcase visit: the one made-up person of the session, never anyone else.
+  const visit = await showcaseVisit();
+  if (visit) return visit.personId;
   const user = await sessionUser();
   if (!user) redirect("/login");
   return personFor(user);
@@ -37,8 +40,13 @@ export const myWorkspaces = cache(async (personId: string) => {
   // The demo is visited, never joined: it is not one of anyone's own workspaces.
   // A Workspace still being filled by an import (spec 0040) is nobody's yet: its Owner reaches it when the job is done.
   // A Workspace an Installation Admin closed is none of theirs either, for as long as it is closed: nobody signs in to it.
-  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, importing_at, closed_by_admin_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
-  return (data ?? []).map((m) => ({ ...(m.workspaces as unknown as { id: string; name: string }), role: m.role as WorkspaceRoleName }));
+  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
+  // An Organisation Block (spec 0114) takes the Organisation's Workspaces out of this list: nothing else in the app can then open one.
+  const { data: paused, error: pausedError } = await db.rpc("organisation_blocks_of", { p_person: personId });
+  if (pausedError) throw new Error("Ziffr could not check this account. Try again in a moment."); // fail closed: an unread block never means "not blocked"
+  const pausedBy = new Set(((paused ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
+  return (data ?? []).filter((m) => !pausedBy.has((m.workspaces as unknown as { organisation_id: string }).organisation_id))
+    .map((m) => ({ ...(m.workspaces as unknown as { id: string; name: string }), role: m.role as WorkspaceRoleName }));
 });
 
 /** The workspace being looked at: the one chosen, if the person belongs to it, else their first. Someone with no
@@ -50,6 +58,10 @@ export const currentWorkspaceId = cache(async (): Promise<string> => {
     // Someone whose Workspaces are all closed is told so, with whom to ask, not sent to make a new one.
     const person = await viewerId();
     if ((await closedWorkspacesOf(person)).length) redirect("/closed");
+    // Someone paused by an Organisation is told so, with whom to ask (spec 0114).
+    const { data: paused, error: pausedError } = await db.rpc("organisation_blocks_of", { p_person: person });
+    if (pausedError) throw new Error("Ziffr could not check this account. Try again in a moment.");
+    if ((paused ?? []).length) redirect("/paused");
     redirect("/welcome");
   }
   const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value;
@@ -71,6 +83,7 @@ export async function actorIn(workspaceId: string): Promise<Actor> {
  * link), so it never sends anyone to sign in. */
 export async function optionalActor(): Promise<Actor | null> {
   if (!(await isDemo())) {
+    if (await showcaseVisit()) return currentActor();
     const user = await sessionUser();
     if (!user || !(await myWorkspaces(await personFor(user))).length) return null;
   }

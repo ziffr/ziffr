@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The mutation score per calculation module and how long the run took, from Stryker's JSON report, as a Markdown
-// table for the job summary (spec 0022: measure the time and report it). Usage: mutation-summary.mjs <report> <seconds>
+// table for the job summary (spec 0022: measure the time and report it). Usage: mutation-summary.mjs <report> [seconds]
 import { readFileSync } from "node:fs";
 
 const [file, seconds] = process.argv.slice(2);
@@ -16,7 +16,8 @@ for (const [path, f] of Object.entries(report.files)) {
   [detected, counted] = [detected + d, counted + c];
   rows.push(`| ${path} | ${c ? ((100 * d) / c).toFixed(2) : "–"} % | ${d} | ${c - d} | ${ignored} |`);
 }
-const minutes = Math.floor(Number(seconds) / 60);
-console.log(`### Mutation testing\n\nScore **${counted ? ((100 * detected) / counted).toFixed(2) : "–"} %** (at least 95 % required), ${detected} of ${counted} mutants detected, in ${minutes} min ${Number(seconds) % 60} s.\n`);
+// The time is left out where jobs ran side by side (mutation-merge.mjs).
+const time = seconds === undefined ? "" : `, in ${Math.floor(Number(seconds) / 60)} min ${Number(seconds) % 60} s`;
+console.log(`### Mutation testing\n\nScore **${counted ? ((100 * detected) / counted).toFixed(2) : "–"} %** (at least 95 % required), ${detected} of ${counted} mutants detected${time}.\n`);
 console.log("| Module | Score | Detected | Survived | Left out (static code, or equivalent as the Calculation Catalogue says) |\n|---|---|---|---|---|");
 console.log(rows.join("\n"));

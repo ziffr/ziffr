@@ -21,6 +21,7 @@
 // Every refusal is the same `null`, whatever its reason (never offered, withdrawn, target not accepting, ended, refused), so
 // a member cannot tell which ids were once offered. The reason is not returned; nothing keyed to the source reaches the caller
 // (no slug, formula, input, Finding, Note, Share, Submitter, Workflow or Workspace Key).
+import { carriedRange } from "./allowed-range-carry";
 import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -51,6 +52,9 @@ export type OfferedMetric = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The source Metric's Allowed range, read-only (the receiver cannot change it): present only for `member` and only when the Metric has one; never for `beyond`, a Derived Metric or a Total (spec 0107). */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   /** The name of the source Workspace. */
   source_workspace_name: string;
   /** The Metric Owner's name for `member`; null for `beyond` (outsiders read "Someone" unless a link shows names). */
@@ -68,10 +72,21 @@ const READ_FAILED = "Offered Metrics could not be read. Try again in a moment.";
 /** The Metrics of the source Workspaces this person may read as Offered Metrics in the actor's Workspace, by the id asked
  * for: the offered data, or null (one answer for every kind of refusal). Throws Forbidden only for a malformed request. */
 export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, audience: OfferAudience): Promise<Record<number, OfferedMetric | null>> {
+  return readServed(actor, ids, audience, carry);
+}
+
+/** Only the names (and source Workspace names) of the Offered Metrics this person may read, as `member`: decided exactly as
+ * `readOfferedMetrics` decides (one set of checks), without reading a value. For lists to pick from, drawn on every pick (#2838). */
+export async function readOfferedNames(actor: Actor, ids: unknown): Promise<Record<number, { name: string; source: string } | null>> {
+  return readServed(actor, ids, "member", async (_id, source, _all, served) => new Map(served.map((m) => [m.id, { name: m.name, source }])));
+}
+
+/** The checks of an Offer, with `open` to say what is taken from the Metrics that pass them. */
+async function readServed<T>(actor: Actor | KeyActor, ids: unknown, audience: OfferAudience, open: (sourceId: string, sourceName: string, all: Metric[], served: Metric[], withOwner: boolean) => Promise<Map<number, T>>): Promise<Record<number, T | null>> {
   if (!Array.isArray(ids) || ids.length > MAX_OFFERED_METRICS || !ids.every(isId)) throw new Forbidden("Ask for at most 200 Metrics by id.");
   if (audience !== "member" && audience !== "beyond") throw new Forbidden("Say who is asking.");
   const wanted = [...new Set(ids as number[])];
-  const out: Record<number, OfferedMetric | null> = Object.fromEntries(wanted.map((id) => [id, null]));
+  const out: Record<number, T | null> = Object.fromEntries(wanted.map((id) => [id, null]));
   if (!wanted.length) return out;
   // A Feed, a Webhook or a Recipient is nobody here, whatever the type says (they have no person).
   const who = actor as unknown as Record<string, unknown>;
@@ -124,7 +139,7 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
       if (await standsBehind(m, o.created_by as string | null, members, sees)) served.push(m);
     }
     if (!served.length) continue;
-    const opened = await carry(sourceId, sources.get(sourceId)!.name as string, metrics, served, !beyond);
+    const opened = await open(sourceId, sources.get(sourceId)!.name as string, metrics, served, !beyond);
     for (const [id, data] of opened) out[id] = data;
   }
   return out;
@@ -134,7 +149,8 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
 async function workspaceRow(id: string): Promise<Row | null> {
   return (await workspaceRows([id])).get(id) ?? null;
 }
-async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
+/** The Workspace columns that decide, as stored, for several ids at once. */
+export async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
   const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").in("id", ids);
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((w) => [w.id as string, w as Row]));
@@ -162,8 +178,10 @@ export async function memberRoles(ws: string, people: (string | null)[]): Promis
 /** Whether a Metric's numbers can be carried by an Offer at all: not a Total (its numbers depend on who reads), not a Derived Metric
  * that reads a Total or shows no values because its owner may no longer share an input. Archived is separate: an archived Metric's
  * Offer only pauses. One rule for the read function and for making an Offer (offers.ts). */
-export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld">): boolean {
-  return !(m.total || m.reads_total || m.inputs_withheld);
+export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld"> & { uses_offered_inputs?: boolean | null }): boolean {
+  // Spec 0104 D3, no chains: a calculated Metric over offered inputs is never offered on (the column arrives with ticket 2; an Offered
+  // Metric itself is not a Metric of the target at all, so `offerable` never finds one). Checked here on every read and at making.
+  return !(m.total || m.reads_total || m.inputs_withheld || m.uses_offered_inputs);
 }
 
 /** Who may offer a Metric: a Workspace Owner, or its current Metric Owner (an Admin only for a Metric they own). Pure; exported for tests. */
@@ -196,6 +214,8 @@ async function carry(sourceId: string, sourceName: string, all: Metric[], served
     const data: OfferedMetric = {
       id: m.id, name: m.name, description: m.description ?? "", unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals,
       period: m.period, polarity: m.polarity, target_min: m.target_min, target_max: m.target_max,
+      // The range is for people inside the receiving Workspace only (AGENTS rule 3): outsiders (`beyond`, no owner name) get none.
+      ...(withOwner ? carriedRange(m) : {}),
       source_workspace_name: sourceName,
       owner_name: withOwner ? names.get(m.owner_id) ?? null : null,
       series: (series[m.slug] ?? []).filter((p) => final(p.period)).map((p) => ({ period: p.period, value: p.value })),

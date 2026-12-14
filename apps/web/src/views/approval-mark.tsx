@@ -9,7 +9,7 @@ export function NotApprovedMark({ short }: { short?: boolean }) {
   return <span title="Not approved yet" className="rounded-[var(--radius-control)] border border-dashed border-[var(--ring)] widget-text-xs px-[0.334em] leading-[1.334] text-[var(--ring)]">{short ? "unapproved" : "not approved yet"}</span>;
 }
 
-/** The mark on a running total that is not final before its Due Date (GLOSSARY: Submission Rule). */
+/** The mark on a running total that is not final before its Due Date (GLOSSARY: In-period Aggregation). */
 export function SoFarMark() {
   return <span title="A total so far: not final yet" className="rounded-[var(--radius-control)] border border-dashed border-[var(--ring)] widget-text-xs px-[0.334em] leading-[1.334] whitespace-nowrap text-[var(--ring)]">so far</span>;
 }

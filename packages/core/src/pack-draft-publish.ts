@@ -20,6 +20,7 @@ import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
 import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
 import type { PackDraftStatus } from "./pack-draft-status";
 import { previewPackDraft } from "./pack-draft-steps";
+import { assertDraftOffersStay } from "./pack-draft-offered";
 import { assertMayHaveDrafts, mayHavePackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { assertMayLeave, heldBack } from "./practice";
 
@@ -107,6 +108,7 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   // its own checks refuse a version it already holds.
   await askStatus(actor, id, "request").catch((e) => { if (!(e instanceof MarketplaceUnavailable)) throw e; });
   const draft = await readPackDraft(actor, id);
+  await assertDraftOffersStay(actor, draft);
   const previewed = await previewPackDraft(actor, id);
   if (previewed.problems.length) throw new Refused(`This draft cannot be published while it has problems. ${previewed.problems[0].message}`);
   // The file is made of the text the checks and the creator's tick were about: a save in between stops it.
@@ -116,7 +118,7 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   const { file, id: packId, version } = preparedPackFile(doc, publishing.published);
   const checked = checkPack(file);
   if (!checked.ok) throw new Refused(`This draft cannot be published as it is. ${checked.problems[0].path}: ${checked.problems[0].message}`);
-  if (Buffer.byteLength(file, "utf8") > HAND_OVER_LIMITS.fileBytes) throw new Refused("This Pack is larger than the Marketplace takes.");
+  if (Buffer.byteLength(file, "utf8") > HAND_OVER_LIMITS.fileBytes) throw new Refused("This Starter Kit is larger than the Marketplace takes.");
   await auditOrRefuse(actor, { kind: "pack.handed_over", object: { type: "pack", id: packId, name: doc.name }, details: { version, marketplace: address.origin } });
   const nonce = newToken();
   await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, pending: { nonce, file } } }));
@@ -199,7 +201,7 @@ async function askStatus(actor: Actor, id: string, why: "request" | "open"): Pro
   let heard: { value: HandOverStatus; file: string } | null = null;
   if (text !== null) {
     const read = checkHandOverStatus(text, sent.file);
-    if (!read.ok) throw new MarketplaceUnavailable("The Marketplace's answer about this Pack could not be read.");
+    if (!read.ok) throw new MarketplaceUnavailable("The Marketplace's answer about this Starter Kit could not be read.");
     heard = read;
   }
   let published: PackPublished | null = null;

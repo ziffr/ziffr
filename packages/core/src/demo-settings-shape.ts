@@ -6,6 +6,7 @@
 // The words among the strings are then cleaned by `visitorSettings` (demo-visitor-words.ts).
 import { COMPARE_LABEL } from "./compare";
 import { isDisplayPeriod } from "./display-periods";
+import { readRecipe } from "./pinned-analysis";
 import { checkedElement } from "./slide-element";
 import type { Panel, WidgetSettings } from "./types";
 import { SLOPE_CHOICES } from "./view-design";
@@ -79,6 +80,8 @@ const SETTINGS: Record<Exclude<keyof WidgetSettings, "tagView">, Check> = {
   // A View Design is only ever one the Workspace holds, by its id: a dashboard's goes through `allowedDesign` (view-designs.ts), a deck's
   // and a slide layout's through `heldDesignOnly` (demo-visitor-deck.ts). This only says it is an object; a visitor's own is refused there.
   design: (v) => (isObj(v) ? v : BAD),
+  // A pinned analysis is only a recipe (Method, ids, numbers): it is rebuilt by the one reader, so nothing else can be carried in it.
+  analysis: (v) => readRecipe(v) ?? BAD,
   tagSource: shape({ id: text(64) }),
 };
 

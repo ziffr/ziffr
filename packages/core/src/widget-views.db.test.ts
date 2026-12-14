@@ -28,7 +28,9 @@ describe("every built-in View", () => {
     await expect(placeWidget(w.actor(sara), dash, { type: "spec", template: "canvas", metricIds: [] })).rejects.toThrow("no longer draws free layouts");
     await expect(placeWidget(w.actor(sara), dash, { type: "spec", template: "slide", metricIds: [m.id] })).rejects.toThrow();
     for (const template of all) {
-      const settings = template === "design" ? { design: { id: added.id, body: BUILT_IN_DESIGNS.line } } : undefined;
+      // A pinned analysis keeps a recipe, so it is placed with one (the pinned-analysis test covers it in depth).
+      const settings = template === "design" ? { design: { id: added.id, body: BUILT_IN_DESIGNS.line } }
+        : template === "analysis" ? { analysis: { entry: "usual" as const, slots: { metric: [m.id] }, settings: {} } } : undefined;
       const metricIds = TEMPLATES[template].slots.length ? [m.id] : [];
       // The template's name in the message says which View the database refused.
       await expect(placeWidget(w.actor(sara), dash, { type: "spec", template, metricIds, settings }), template).resolves.toEqual(expect.any(Number));

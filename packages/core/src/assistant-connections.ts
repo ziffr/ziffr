@@ -9,8 +9,10 @@
 // RFC 8252), a code works once for ten minutes, and a refresh token or code presented twice ends the connection.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
+import { assertNotMadeUp } from "./made-up-person";
 import { ASSISTANT_SCOPES, Forbidden, KEY_ONLY_SCOPES, type Actor, type KeyActor, type Scope } from "./actor";
-import { actorOfKey, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
+import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { audit, recordAudit } from "./audit-log";
 import { trialLimitMessage } from "./trials";
@@ -201,6 +203,7 @@ const keyParts = () => ({ prefix: randomBytes(6).toString("hex"), secret_hash: h
  * must be the person's, at most ten, and the default one of them. Answers where to send the browser. */
 export async function approveConnection(actor: Actor, params: Record<string, unknown>, choice: ConnectionChoice): Promise<{ redirect: string; keyId: number; connectionId: string; keyIds: Record<string, number> }> {
   if (actor.key) throw new Forbidden("A key cannot connect assistants.");
+  await assertNotMadeUp(actor, "connect an assistant");
   const req = await checkAuthorizationRequest(params);
   const asked = "workspaces" in choice ? choice.workspaces : [{ id: actor.workspaceId, scopes: choice.scopes }];
   const defaultId = "workspaces" in choice ? String(choice.defaultId ?? "") : actor.workspaceId;
@@ -210,6 +213,7 @@ export async function approveConnection(actor: Actor, params: Record<string, unk
   if (ids.includes(DEMO_WORKSPACE_ID)) throw new Error("The demo has no assistants: connect one to your own workspace.");
   if (!ids.includes(defaultId)) throw new Error("Pick one of the ticked workspaces as the default.");
   const mine = await personsWorkspaces(actor.personId, ids);
+  for (const id of ids) await assertKeysAllowed(id);
   let expires = "";
   const rows = asked.map((r, i) => {
     const m = mine.get(ids[i]);
@@ -626,10 +630,13 @@ export async function upgradeLegacyConnection(actor: Actor, keyId: number): Prom
  * in the added Workspace's Audit Log only. Answers the new key's id. */
 export async function addWorkspaceToConnection(actor: Actor, to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: unknown): Promise<number> {
   if (actor.key) throw new Forbidden("A key cannot connect assistants.");
+  await assertNotMadeUp(actor, "connect an assistant");
   const ws = String(workspaceId ?? "");
   const m = UUID.test(ws) ? (await personsWorkspaces(actor.personId, [ws])).get(ws) : undefined;
   if (!m) throw new Error("Pick one of your own workspaces.");
+  if (await personBlockedIn(actor.personId, ws)) throw new Error("Your access to that workspace is paused. An Organisation Admin can lift the pause.");
   const inThere: Actor = { personId: actor.personId, workspaceId: ws, role: m.role };
+  await assertKeysAllowed(ws);
   // The end date is the connection's; only the scopes are checked here (any valid date passes).
   const checked = checkKeyRequest(inThere, scopes, tomorrow(), { assistant: true });
   const connectionId = "keyId" in to ? await upgradeLegacyConnection(actor, to.keyId) : (await ownConnection(actor, to.connectionId)).id;

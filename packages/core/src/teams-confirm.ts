@@ -14,13 +14,13 @@ import { tellDisconnected } from "./connection-notices";
 import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
-import { addressIn, headerSafe, mailOn } from "./mail";
+import { headerSafe, mailOn } from "./mail";
 import { heldBack } from "./practice";
+import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 import { openNames } from "./sealed-columns";
 import { secretsKey } from "./secrets";
 import { settingsInEffect } from "./settings-in-effect";
 import { sendTeamsActivity, teamsAppNow, teamsOn } from "./teams-api";
-import { trialHoldsBack } from "./trials";
 import { workspaceCipher } from "./workspace-keys";
 
 /** How long the confirmation link in the email works. */
@@ -71,11 +71,7 @@ async function numberMark(token: string, digits: string): Promise<string | null>
 export async function teamsConfirmationAddress(workspaceId: string, personId: string): Promise<{ address: string } | { help: string }> {
   const cannot = "Teams cannot be connected from this page";
   if (!(await mailOn()) || !secretsKey(await settingsInEffect())) return { help: `${cannot}: Ziffr cannot send the email that confirms it. Whoever runs this Ziffr can set up email.` };
-  if (await heldBack(workspaceId, "teams", { recipientId: personId })) return { help: `${cannot}: nothing is sent from a Practice Workspace.` };
-  // A trial sends nothing to a Contact (ADR 0015).
-  if (await trialHoldsBack(workspaceId, personId)) return { help: `${cannot}: this trial workspace sends nothing to Contacts.` };
-  const address = await addressIn(workspaceId, personId);
-  return address ? { address } : { help: `${cannot}: Ziffr has no email address for you to confirm it with. Ask an Owner or Admin of the workspace, or the person who asks you for these numbers, for help.` };
+  return confirmationAddressOrHelp(workspaceId, personId, "teams", cannot);
 }
 
 /** What a Contact's code led to: an email to confirm with (`sent` says whether it has left; else it is tried again)
@@ -139,11 +135,11 @@ export async function askTeamsContactToConfirm(workspaceId: string, personId: st
       link: `/api/confirm-teams/${token}`,
     });
     // What became of it is read back, so the chat is never told of an email that did not leave.
-    if (delivery) state = (await db().from("deliveries").select("mail_state").eq("id", delivery).eq("workspace_id", workspaceId).maybeSingle()).data?.mail_state;
+    if (delivery) state = await mailStateOf(workspaceId, delivery);
   } catch {
     // Nothing left: the request ends below.
   }
-  if (state !== "sent" && state !== "sending" && state !== "queued") {
+  if (!mailOnItsWay(state)) {
     await db().from("teams_link_codes").delete().eq("code_hash", sha(token));
     return { why: "no_email" };
   }

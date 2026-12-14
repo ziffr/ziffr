@@ -87,13 +87,12 @@ describe("a dashboard's Edition", () => {
   it("scores no value that is not approved yet, nor one calculated from it", async () => {
     const t = await setup();
     const double = await t.metric(t.sara, { name: "Double", formula: `{${t.sales.slug}} * 2` });
-    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: double.id });
+    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: double.id }, undefined, { confirmReveal: true });
     await t.approval(t.sales.id, LAST);
     const { edition } = await dashboardEdition(t.as.mia, t.dashboard);
-    expect(edition.table).toMatchObject([
-      { metric: t.sales.id, score: null, notScored: { reason: "notApproved" } },
-      { metric: double.id, score: null, notScored: { reason: "notApproved" } },
-    ]);
+    // A held period has no number (spec 0107), so nothing is scored for it, nor for what is calculated from it.
+    expect(edition.table.filter((e) => e.score !== null)).toEqual([]);
+    expect(edition.table.map((e) => e.metric)).not.toContain(t.sales.id);
     expect([edition.lead, ...edition.stories, ...edition.briefs].filter(Boolean).map((e) => e!.metric)).toEqual([t.visits.id]);
   }, 120_000);
 
@@ -108,7 +107,7 @@ describe("a dashboard's Edition", () => {
     const rows = parts.map(([part_id, first_period, last_period]) => ({ total_id: total.id, part_id, workspace_id: t.id, first_period, last_period }));
     expect((await db().from("total_parts").insert(rows)).error).toBeNull();
     const rest = await t.metric(t.sara, { name: "Rest", formula: `{${total.slug}} - 1`, sources: [], inputs_checked: true });
-    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: rest.id });
+    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: rest.id }, undefined, { confirmReveal: true });
     const ofRest = async () => {
       const { edition, data } = await dashboardEdition(t.as.mia, t.dashboard);
       const entry = [edition.lead, ...edition.stories, ...edition.briefs, ...edition.table].find((e) => e?.metric === rest.id);
@@ -117,14 +116,14 @@ describe("a dashboard's Edition", () => {
 
     // First the Total is not hers, only the calculation reading it; then it is on the dashboard too.
     for (const sent of [false, true]) {
-      if (sent) await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: total.id });
+      if (sent) await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: total.id }, undefined, { confirmReveal: true });
       const before = await ofRest();
       expect(before.sent).toBe(sent);
       expect(before.entry?.score).not.toBeNull();
       await t.approval(former.id, LAST);
       expect((await ofRest()).edition).toEqual(before.edition);
       await t.approval(t.sales.id, LAST);
-      expect((await ofRest()).entry).toMatchObject({ score: null, notScored: { reason: "notApproved" } });
+      expect((await ofRest()).entry?.score ?? null).toBeNull();
       expect((await db().from("period_states").delete().eq("workspace_id", t.id)).error).toBeNull();
     }
   }, 120_000);

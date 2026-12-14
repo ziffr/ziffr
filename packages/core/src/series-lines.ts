@@ -6,7 +6,7 @@ import { readNumber } from "./numbers";
 import type { Period } from "./types";
 import { periodStart, type YearStart } from "./periods";
 
-const VALUE = String.raw`([+\-−]?\d[\d.,'’ \u00a0\u202f]*[kM]?)`;
+const VALUE = String.raw`([+\-−]?\d[\d.,'’ \u00a0\u202f]*(?:[kM]|bn)?)`;
 const ISO_LINE = new RegExp(String.raw`^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?[\s;,\t]+${VALUE}$`);
 const MONTH_LINE = new RegExp(String.raw`^(\d{1,2})\/(\d{4})[\s;,\t]+${VALUE}$`);
 

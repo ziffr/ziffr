@@ -3,6 +3,7 @@
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
 // Metrics the person adding it sees. Every function takes the Actor first.
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
+import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
@@ -25,6 +26,9 @@ import { visitorOptionalText } from "./demo-visitor-words";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { deckWithout } from "./metric-delete-rules";
 import { assertSeesForCopy, COPY_REFUSED } from "./offered-copies";
+import { notOwn } from "./offered-dashboards";
+import { assertDeckOfferedCap, offeredFillSources, slotsRefusingOffered } from "./offered-deck";
+import { DECK_OFFERED_REFUSED } from "./offered-limits";
 import { recordedWidgets } from "./tag-widgets";
 import { assertSeesMetrics } from "./sharing";
 import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
@@ -70,8 +74,13 @@ async function writableDeck(actor: Actor, id: number) {
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
-async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string) {
+async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean, expectedCount?: number) {
+  // Slides that draw a Metric the deck did not draw before are shown to everyone the deck is shared with: asked first (#2949).
+  const had = new Set(before.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
+  await assertRevealConfirmed(actor, { type: "deck", id }, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)).filter((m) => !had.has(m)), confirmReveal, expectedCount);
   await chargeVisitorDeckGrowth(actor, after, before);
+  // At most 20 offered Metrics: a Deck saved over it before may still change, but not gain one (spec 0100 decision 6).
+  await assertDeckOfferedCap(actor.workspaceId, after, before);
   await ensureBaseline("deck", id, actor.personId);
   await db().from("decks").update({ document: after, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId, { message });
@@ -79,11 +88,11 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
 
 /** Saves a form's change to a made deck: design, show or hide, own headlines and answers. Only slides whose every
  * Metric the actor sees are changed. `change` comes from a browser and is checked whole before anything is written. */
-export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange): Promise<void> {
+export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange, opts: { confirmReveal?: boolean } = {}): Promise<void> {
   const { description, sees } = await writableDeck(actor, id);
   const words = (text: string) => String(visitorOptionalText(actor, text, "message"));
   const next = changedDescription(description, change, { sees, words, today: await workspaceToday(actor.workspaceId) });
-  await store(actor, id, description, next);
+  await store(actor, id, description, next, undefined, opts.confirmReveal);
 }
 
 /** Clear answers: empties the answers on the slides the actor is sent, for the next meeting. The message gives the
@@ -122,7 +131,7 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
     if (err instanceof Forbidden) throw new Refused(err.message === COPY_REFUSED ? COPY_REFUSED : "This dashboard shows a Metric you cannot see, so no slides are made from it.");
     throw err;
   }
-  const document = describedFrom(ids);
+  const document = describedFrom(ids, new Set(await notOwn(actor.workspaceId, ids)));
   // A typed name goes through the demo's text rules; the dashboard's was checked when it was written.
   const name = opts.name === undefined ? deckName(actor, dashboard.name, true) : deckName(actor, opts.name);
   return insertMadeDeck(actor, name, document);
@@ -184,16 +193,18 @@ export async function makeMadeDeckFromSnapshot(actor: Actor, snapshotId: number)
 /** Adds a Widget as a new slide at the end of a made deck (spec 0069). Owner and Editors only; never a deck the demo came
  * with. Everyone the deck is shared with then sees the slide's Metrics, as with any slide; a View Link made before keeps
  * to the slides it had. */
-export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number): Promise<void> {
+export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number, opts: { confirmReveal?: boolean; expectedCount?: number } = {}): Promise<void> {
   assertCan(actor, "create");
   const { description } = await writableDeck(actor, id);
   // A random id: that of a slide removed earlier may still be on a View Link's list, which must not show this one.
   const { slide } = await slideFromWidget(actor, widgetId, freshId());
+  // The deck's owner and everyone it is shared with see the slide's Metrics: the person who adds it says they know (#2949).
+  await assertRevealConfirmed(actor, { type: "deck", id }, slide.metrics, opts.confirmReveal, opts.expectedCount);
   const next = descriptionWithSlide(description, slide);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "deck", id, slide.metrics);
   // The message gives the slide a Version of its own.
-  await store(actor, id, description, next, "Added a slide");
+  await store(actor, id, description, next, "Added a slide", opts.confirmReveal, opts.expectedCount);
 }
 
 /** Makes a new deck, owned by the actor, holding one Widget as its slide, named after the Widget: its title, or without
@@ -212,6 +223,7 @@ export async function makeDeckFromWidget(actor: Actor, widgetId: number): Promis
  * behind. The only place a deck is marked as made by Ziffr. */
 async function insertMadeDeck(actor: Actor, name: string, document: DeckDescription): Promise<number> {
   await chargeVisitorDeckGrowth(actor, document, null);
+  await assertDeckOfferedCap(actor.workspaceId, document);
   const { data, error } = await db().from("decks").insert({ name, document, made: true, owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The deck could not be created.");
   return data.id;
@@ -261,9 +273,15 @@ export async function makeDeckFromTemplate(actor: Actor, input: { template: numb
   if (fills.length !== slots.length || !fillsComplete(slots, fills)) throw new Forbidden();
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  if (!fills.every((f) => f.every((m) => seen.has(m)))) throw new Forbidden();
+  // An Offered Metric may fill a Slot only where every slide that reads the Slot can draw one (spec 0100 decision 4): refused in words that name nothing.
+  const others = [...new Set(fills.flat())].filter((m) => !seen.has(m));
+  // The visibility check comes first (a Metric they may not see is the same Forbidden as ever); only then the slide-type refusal.
+  const offered = others.length ? await offeredFillSources(actor, others) : [];
+  if (others.length && fills.some((f, i) => slotsRefusingOffered(file ? file.value : null, slots.length)[i] && f.some((m) => others.includes(m)))) throw new Refused(DECK_OFFERED_REFUSED);
+  const sees = (m: number) => seen.has(m) || offered.some((o) => o.id === m);
+  if (!fills.every((f) => f.every(sees))) throw new Forbidden();
   if (!file && !fills.some((f) => f.length)) throw new NothingInTemplate();
-  const { document, notes } = file ? describeFromTemplate(file.value, fills, metrics, (m) => seen.has(m)) : { document: describedFrom(fills.flat().slice(0, MAX_DECK_METRICS)), notes: [] };
+  const { document, notes } = file ? describeFromTemplate(file.value, fills, [...metrics, ...offered], sees) : { document: describedFrom(fills.flat().slice(0, MAX_DECK_METRICS)), notes: [] };
   const given = String(input.name ?? "").trim();
   // The template's own name was checked when it was installed; a name typed here is a visitor's words.
   const id = await insertMadeDeck(actor, deckName(actor, given || String(row.name), !given), document);

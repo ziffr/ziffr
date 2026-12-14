@@ -12,6 +12,7 @@
 import { readParts } from "./total-parts";
 import { can, Forbidden, type Actor } from "./actor";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { audit, auditOrRefuse } from "./audit-log";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { ZIFFR_VERSION } from "./ziffr-version";
@@ -30,8 +31,12 @@ import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
+import { afterRecords, AFTER_LINE_BUDGET } from "./workspace-export-after";
+import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
-import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
+import { carriedRange } from "./allowed-range-carry";
+import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -101,6 +106,8 @@ const fitsLabel = (s: unknown, max: number): string | null => {
 
 /** Checks the person may export: the Workspace's Owner, a person (not a key), not in the demo, and still its Owner. */
 async function assertOwner(actor: Actor): Promise<void> {
+  // A made-up person of a Showcase may be an Owner of its Workspace; a Workspace Export is never theirs to take (spec 0101 decision 36).
+  await assertNotMadeUp(actor, "download a Workspace Export");
   if ((actor as { key?: unknown }).key || actor.role !== "owner" || !can(actor, "billing") || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");
   // The role in the actor is what the caller believed a moment ago; the membership is what holds now.
   const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
@@ -132,6 +139,8 @@ export async function workspaceExportState(actor: Actor, options: { sessionStart
 /** The plan of a file: its records up to the shares, what stays out, and what is needed to stream the numbers. */
 type Plan = {
   records: WorkspaceExportRecord[];
+  /** The records of version 4 (what lives inside the Workspace besides its numbers): written after the numbers, as the format orders them, read as they are written and never held all at once. `any` says whether there is a first one. */
+  after: { any: boolean; records: AsyncGenerator<WorkspaceExportRecord> };
   leftOut: LeftOut[];
   workspaceName: string;
   yearStart: number;
@@ -252,6 +261,13 @@ async function groupsThemesPeople(c: Ctx): Promise<void> {
 
 }
 
+/** The range of a Metric as a record carries it (spec 0107): its own ends, only where it has a range and takes values; the Metric is one the
+ * Owner sees (the caller's filter), so nothing travels about a Metric they may not read. Values are exported as they are, whatever the range. */
+function exportedRange(m: Metric): { allowedMin?: number; allowedMax?: number } {
+  const r = carriedRange(m);
+  return { ...(r.allowed_min != null ? { allowedMin: r.allowed_min } : {}), ...(r.allowed_max != null ? { allowedMax: r.allowed_max } : {}) };
+}
+
 /** The Metrics the actor sees, with their documents, Tags, owners and Submitters. */
 async function metricRecords(c: Ctx): Promise<void> {
   const { actor, ws, records, skip, fit, over, allMetrics, personLabel, metricLabel, metrics } = c;
@@ -275,23 +291,36 @@ async function metricRecords(c: Ctx): Promise<void> {
   }
   const bySlug = new Map(candidates.map((m) => [m.slug, m] as const));
   const files = new Map<number, MetricFile>();
+  // A Metric calculated from offered numbers is exported as a plain Metric (spec 0104 decision 12): no formula, because its inputs are not in the
+  // file and a restore elsewhere has no such Offer, and a note that says where its numbers came from (the source's name, never an id).
+  const offeredFrom = await calculationSources(actor, candidates);
   for (const m of candidates) {
     over.length = 0;
     const name = fit.plain(m.name, 120);
     const description = fit.plain(m.description, WORKSPACE_EXPORT_LIMITS.metricDescription);
-    const note = fit.plain(m.calculation_note, WORKSPACE_EXPORT_LIMITS.metricCalculationNote);
+    const fromOffered = m.uses_offered_inputs === true;
+    const limit = WORKSPACE_EXPORT_LIMITS.metricCalculationNote;
+    const offeredNote = fromOffered ? exportedCalculationNote(offeredFrom.get(m.id) ?? []) : "";
+    let note = fit.plain(fromOffered ? [m.calculation_note, offeredNote].filter(Boolean).join(" ") : m.calculation_note, limit);
+    if (note === null && fromOffered) {
+      // The Owner's own note does not fit or is not plain text: carry the source sentence alone and say the note was left out. The reason of the
+      // first try is dropped from `over` so a later "Left out" for this Metric cannot quote it.
+      const why = over.splice(0).find(Boolean) ?? "it does not fit";
+      note = fit.plain(offeredNote, limit);
+      if (m.calculation_note) skip("Metric", fit.plain(m.name, 120) || m.name || "(unnamed)", `Its Calculation Note was left out: ${why}.`);
+    }
     const unit = fit.plain(m.unit, 20);
     if (!name || description === null || note === null || unit === null) { skip("Metric", m.name || "(unnamed)", `Left out: ${over[0] ?? "it has no name"}.`); continue; }
     let formula: string | undefined;
     // A Total's formula only names its parts for the core's own rules: its list goes in a record of its own.
-    if (m.formula && !m.total) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
+    if (m.formula && !m.total && !fromOffered) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
     const file: MetricFile = {
       // The newer format only for a Metric that has a Calculation Note, so an older Ziffr reads every other (spec 0060).
       format: note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
       ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: m.submission_rule,
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}), ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method } : {}),
-      ...(formula ? { formula } : m.total ? {} : { sources: (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),
+      ...(formula ? { formula } : m.total ? {} : { sources: fromOffered ? [] : (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),
     };
     const problem = exportDocumentProblem("metric", file);
     if (problem) { skip("Metric", name, `Left out: ${problem}`); continue; }
@@ -325,7 +354,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     if (!file) continue;
     const label = `m${metricLabel.size + 1}`;
     metricLabel.set(m.id, label);
-    metrics.push({ label, id: m.id, period: m.period, polarity: m.polarity, derived: m.formula !== null, name: file.name, ...(m.total?.targets === "parts" ? { noTargets: true } : {}) });
+    metrics.push({ label, id: m.id, period: m.period, polarity: m.polarity, derived: m.formula !== null && !m.uses_offered_inputs, name: file.name, ...(m.total?.targets === "parts" ? { noTargets: true } : {}) });
     const seenTag = new Set<string>();
     const names = (tags.get(m.id) ?? []).filter((t) => {
       const key = t.toLowerCase();
@@ -340,7 +369,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     contactSubmitters += subs.filter((p) => !personLabel.has(p)).length;
     const owner = personLabel.get(m.owner_id);
     const others = otherNames.get(m.id) ?? [];
-    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}) };
+    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m) };
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.
@@ -349,7 +378,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     const parts = (lists[m.id] ?? []).map((p) => ({ metric: metricLabel.get(p.part)!, first: p.first, ...(p.last ? { last: p.last } : {}) }));
     records.push({ kind: "total", metric: metricLabel.get(m.id)!, targets: m.total.targets, open: m.total.open, parts } satisfies TotalRecord);
   }
-  if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact's details never travel, and a person without an address cannot be invited.");
+  if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact travels as a contact record with a name and an email address, and a person without an address cannot be invited.");
 
 }
 
@@ -467,11 +496,11 @@ async function workflowRecords(c: Ctx): Promise<void> {
     const doc: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", name, dueWorkingDays: body.dueWorkingDays, steps: body.steps as WorkflowTemplateFile["steps"] };
     const why = !asked.length ? "no Metric of the file uses it" : exportDocumentProblem("workflow", doc);
     if (why) { skip("Workflow", name, `Left out: ${why}`); continue; }
-    const lost = [config.steps.some((s) => s.type === "tell") && "its Tell steps", config.steps.some((s) => s.type === "approve") && "who approves", config.steps.some((s) => s.type === "checklist" && s.readGroup !== undefined) && "the Group a checklist item is kept to (its words come along)", config.steps.some((s) => s.type === "checklist") && "who its checklist items go to", config.steps.some((s) => s.type === "send_snapshot") && "the dashboard and the people its Send Snapshot step sends to", hidden > 0 && `${hidden} checklist item${hidden === 1 ? "" : "s"} you may not read`, config.asking && "its own asking days and hour", config.lockSummary && "its lock summary"].filter(Boolean);
+    const lost = [config.steps.some((s) => s.type === "tell") && "its Tell steps", config.steps.some((s) => s.type === "approve") && "who approves", config.steps.some((s) => s.type === "checklist" && s.readGroup !== undefined) && "the Group a checklist item is kept to (its words come along)", config.steps.some((s) => s.type === "checklist") && "who its checklist items go to", config.steps.some((s) => s.type === "send_snapshot") && "the dashboard and the people its Send Snapshot step sends to", hidden > 0 && `${hidden} checklist item${hidden === 1 ? "" : "s"} you may not read`, config.lockSummary && "its lock summary"].filter(Boolean);
     if (lost.length) skip("Workflow", name, `Stays behind: ${lost.join(", ")}. The file holds how many Approvers there are, never who.`);
     const label = `w${labelOf.workflow.size + 1}`;
     labelOf.workflow.set(w.id as number, label);
-    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked });
+    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked, ...(config.asking && !c.everything ? { asking: config.asking } : {}) });
   }
 
 }
@@ -501,7 +530,7 @@ async function shareRecords(c: Ctx): Promise<void> {
 /** The records of Set ups from Packs stay behind, and the Owner is told: the file holds no Positions (spec 0058). */
 async function setUpRecordsStay(c: Ctx) {
   const { count } = await db().from("pack_setups").select("id", { count: "exact", head: true }).eq("workspace_id", c.ws);
-  if (count) c.skip("Set ups from Packs", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
+  if (count) c.skip("Set ups from Starter Kits", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
 }
 
 /** Reads everything but the numbers into records, as the actor, and says what does not fit. */
@@ -553,6 +582,12 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   await shareRecords(c);
   records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
+  // Version 4 (spec 0111): never read for the demo, whose people are made up and whose copy is made from the records above.
+  const slugLabel = new Map(allMetrics.flatMap((m) => (metricLabel.has(m.id) ? [[m.slug, metricLabel.get(m.id)!] as const] : [])));
+  const afterGen: AsyncGenerator<WorkspaceExportRecord> = everything ? emptyRecords() : afterRecords({ actor, metricLabel, personLabel: c.personLabel, dashboardLabel: c.labelOf.dashboard, slugLabel, skip });
+  // Only the first record is read now, to know whether the file is a version 4; the rest is read while it is written (the caps of the kinds are kept there).
+  const firstAfter = await afterGen.next();
+  const after = { any: !firstAfter.done, records: firstAfter.done ? afterGen : prepend(firstAfter.value, afterGen) };
   // More of a kind than the format holds is refused now, before a byte goes out, not found by the writer half way.
   const kinds = new Map<string, number>();
   for (const r of records) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
@@ -561,8 +596,10 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   if (records.some((r) => r.kind === "total")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_TOTALS_FORMAT;
   // One that holds an Offer is newer still (spec 0088).
   if (records.some((r) => r.kind === "offer")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_OFFERS_FORMAT;
+  // One that holds anything of version 4, or a Workflow's asking schedule, is the newest: an older Ziffr refuses it by name.
+  if (after.any || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
-  return { records, leftOut, workspaceName: headerName, yearStart, metrics, labels };
+  return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels };
 }
 
 /**
@@ -673,7 +710,27 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
   };
   // Labels are compared by JavaScript code units, the order the format wants for its Target Series and Projections.
   for (const m of [...p.metrics].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))) yield* numbersOf(actor, m, p.yearStart, names, tally);
+  // What lives inside the Workspace comes last, so a Lock is read after the values it locks.
+  // The records of version 4 are held to the caps of the format here, where they are written: more of a kind than it holds,
+  // or one line longer than a line may be, is left out with a notice, never a refused file.
+  const counts = new Map<string, number>();
+  for (const r of p.records) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+  const cut = new Map<string, number>();
+  let long = 0;
+  for await (const r of p.after.records) {
+    const max = (WORKSPACE_EXPORT_LIMITS.perKind as Record<string, number>)[r.kind];
+    if (Buffer.byteLength(JSON.stringify(r), "utf8") > AFTER_LINE_BUDGET) { long++; continue; }
+    const n = (counts.get(r.kind) ?? 0) + 1;
+    if (max !== undefined && n > max) { cut.set(r.kind, (cut.get(r.kind) ?? 0) + 1); continue; }
+    counts.set(r.kind, n);
+    yield r;
+  }
+  for (const [kind, n] of cut) p.leftOut.push({ what: "Workspace", name: `${n.toLocaleString("en")} ${kind} record${n === 1 ? "" : "s"}`, why: `Left out: a Workspace Export holds at most ${((WORKSPACE_EXPORT_LIMITS.perKind as Record<string, number>)[kind]).toLocaleString("en")} of them.` });
+  if (long) p.leftOut.push({ what: "Workspace", name: `${long.toLocaleString("en")} record${long === 1 ? "" : "s"}`, why: "Left out: a line of the file is limited in size and these were longer." });
 }
+
+async function* emptyRecords(): AsyncGenerator<never> {}
+async function* prepend<T>(first: T, rest: AsyncGenerator<T>): AsyncGenerator<T> { yield first; yield* rest; }
 
 // -----------------------------------------------------------------------------------------------------------------------
 // The download.
@@ -682,37 +739,43 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
 export type WorkspaceExportDownload = { filename: string; stream: AsyncGenerator<Uint8Array>; leftOut: LeftOut[] };
 
 /**
- * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it started,
+ * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it began,
  * and hands back the stream of the file (gzipped), built while it is read and never stored. The caller sends the stream
  * as it is and, if it throws, ends the response with an error rather than a short file. When the stream ends, or is cut,
  * the Audit Log records how many bytes and values it held and whether it was complete. `now` is for tests.
  */
-export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null } = {}): Promise<WorkspaceExportDownload> {
+export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<WorkspaceExportDownload> {
   await assertOwner(actor);
   const now = options.now ?? new Date();
   const recent = (at: Date | null | undefined) => Boolean(at) && now.getTime() - at!.getTime() <= SIGN_IN_WINDOW_MS;
   // The account's last sign-in, and, when the caller knows it, the start of this very session: a session that was
   // signed in long ago does not become fresh because the Owner signed in on another device a moment ago.
   if (!recent(await lastSignIn(actor.personId)) || (options.sessionStartedAt !== undefined && !recent(options.sessionStartedAt))) throw new SignInTooOld();
-  // The start is recorded before the limit is counted, so requests that arrive together count each other.
-  await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip: options.gzip !== false } });
+  // The hour is counted from exports that got a place, so a refusal for being busy does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
   const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("kind", "export.workspace").gte("at", new Date(now.getTime() - 3_600_000).toISOString());
-  if ((count ?? 0) > WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
+  if ((count ?? 0) >= WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
   const p = await plan(actor);
   const gzip = options.gzip !== false;
   const tally = { values: 0, leftOut: 0 };
   let bytes = 0;
   let complete = false;
+  let started = false;
+  // Recorded as soon as the export has a place, before anything is built: an attempt that is cut off, times out or is
+  // refused as too big still counts toward the hour; only the refusal for being busy (no place taken) does not.
+  const onStart = async () => {
+    started = true;
+    await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip } });
+  };
   async function* counted() {
     try {
-      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip })) {
+      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true, signal: options.signal, owner: actor.workspaceId, onStart })) {
         bytes += chunk.byteLength;
         yield chunk;
       }
       complete = true;
     } finally {
-      // However it ended: finished, failed or cut off by the person closing the download.
-      await audit(actor, { kind: "export.workspace_finished", object: { type: "workspace", id: actor.workspaceId }, details: { complete, bytes, values: tally.values, numbers_left_out: tally.leftOut, left_out: p.leftOut.length } }).catch(() => {});
+      // However it ended: finished, failed or cut off by the person closing the download (nothing when it never started).
+      if (started) await audit(actor, { kind: "export.workspace_finished", object: { type: "workspace", id: actor.workspaceId }, details: { complete, bytes, values: tally.values, numbers_left_out: tally.leftOut, left_out: p.leftOut.length } }).catch(() => {});
     }
   }
   return { filename: `ziffr-workspace-${new Date().toISOString().slice(0, 10)}.jsonl${gzip ? ".gz" : ""}`, stream: counted(), leftOut: p.leftOut };

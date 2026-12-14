@@ -9,6 +9,7 @@ import * as admins from "@ziffr/core/installation-admins";
 import * as settings from "@ziffr/core/installation-settings";
 import * as replies from "@ziffr/core/installation-replies";
 import * as mailboxTest from "@ziffr/core/mailbox-test";
+import * as sesFeedback from "@ziffr/core/ses-feedback";
 import * as telegramTest from "@ziffr/core/installation-telegram-test";
 import * as limits from "@ziffr/core/workspace-limits-admin";
 import * as keyChange from "@ziffr/core/workspace-key-change";
@@ -18,6 +19,7 @@ import * as users from "@ziffr/core/installation-users";
 import { signOutEverywhere as endAllOwnSessions } from "@ziffr/core/admin-session";
 import * as workspaces from "@ziffr/core/installation-workspaces";
 import * as accountDeletion from "@ziffr/core/installation-account-deletion";
+import * as accountRequest from "@ziffr/core/installation-account-deletion-request";
 import * as deletions from "@ziffr/core/installation-deletions";
 import * as closing from "@ziffr/core/installation-workspace-closing";
 import { atAdminAddress, installationActor, signedInActor } from "@/lib/installation";
@@ -40,13 +42,20 @@ function unforeseen(e: unknown): string {
 type Result = { error: string } | { ok: true; message?: string; warning?: string };
 
 async function run(f: (actor: admins.InstallationActor) => Promise<string | void | { notice: string | null; warning: string | null }>): Promise<Result> {
-  const actor = await installationActor();
-  if (!actor) return { error: "Sign in first." };
-  try {
+  return withInstallationActor(async (actor) => {
     const said = await f(actor);
     revalidatePath("/installation", "layout");
     if (said && typeof said === "object") return { ok: true, ...(said.notice ? { message: said.notice } : {}), ...(said.warning ? { warning: said.warning } : {}) };
     return said ? { ok: true, message: said } : { ok: true };
+  });
+}
+
+/** Runs `f` as the signed-in Installation Admin and answers the page's words when it is refused or fails. */
+async function withInstallationActor<T extends object>(f: (actor: admins.InstallationActor) => Promise<T>): Promise<T | { error: string }> {
+  const actor = await installationActor();
+  if (!actor) return { error: "Sign in first." };
+  try {
+    return await f(actor);
   } catch (e) {
     // A code older than 10 minutes (an Installation Admin already): say what to do, not "Not found" (spec 0084 B5).
     if (e instanceof admins.StaleSecondFactor) return { error: e.message };
@@ -94,6 +103,11 @@ export async function sendTestEmail(): Promise<Result> {
   return run(async (a) => `Sent to ${(await settings.sendTestEmail(a)).to}. Look in that inbox.`);
 }
 
+/** Lets Ziffr mail an address again that bounced or reported a mail as spam. */
+export async function liftMailBlock(address: string): Promise<Result> {
+  return run(async (a) => ((await sesFeedback.liftMailBlock(a, String(address ?? "").slice(0, 400))) ? "Lifted. Ziffr mails this address again." : "Ziffr was not holding back mail to this address."));
+}
+
 /** Sends the mailbox a message with a plus address, reads it back over IMAP, and says what worked or failed. */
 export async function receiveTestEmail(): Promise<Result> {
   return run(async (a) => {
@@ -132,17 +146,11 @@ export async function telegramTestStatus(): Promise<telegramTest.TelegramTestSta
 
 /** Runs an action that answers a secret this once: the secret, or what went wrong in the page's words. */
 async function secretOnce(make: (a: admins.InstallationActor) => Promise<{ secret: string }>): Promise<{ error: string } | { secret: string }> {
-  const actor = await installationActor();
-  if (!actor) return { error: "Sign in first." };
-  try {
+  return withInstallationActor(async (actor) => {
     const r = await make(actor);
     revalidatePath("/installation", "layout");
     return r;
-  } catch (e) {
-    if (e instanceof admins.StaleSecondFactor) return { error: e.message };
-    if (e instanceof Forbidden) return { error: "Not found." };
-    return { error: forPeople(e) ?? unforeseen(e) };
-  }
+  });
 }
 
 /** Makes a new signing secret for replies by email and answers it this once, for the inbound provider's forwarder. */
@@ -284,6 +292,15 @@ export async function closeWorkspace(workspaceId: string, contact: string): Prom
 /** Deletes a User's account after their typed address matches; refused while they belong to a Workspace. */
 export async function deleteUserAccount(userId: string, typedAddress: string): Promise<Result> {
   return run(async (a) => { await accountDeletion.deleteUserAccount(a, String(userId ?? ""), String(typedAddress ?? "")); return "The account is deleted."; });
+}
+
+/** Asks to delete a User's account after seven days (spec 0071), with or without the Workspaces only they own (issue #2946).
+ * The core checks the Installation Admin, the second factor, the typed address, the reason and the plan. */
+export async function requestAccountDeletion(userId: string, typedAddress: string, mode: string, reason: string, workspacesChecked: boolean): Promise<Result> {
+  return run(async (a) => {
+    const r = await accountRequest.requestUserAccountDeletion(a, String(userId ?? ""), String(typedAddress ?? ""), undefined, { mode: String(mode ?? ""), reason: String(reason ?? ""), workspacesChecked: workspacesChecked === true });
+    return r.workspaces ? `The account and ${r.workspaces} Workspace${r.workspaces === 1 ? "" : "s"} will be deleted in seven days. Everyone in them was told.` : "The account will be deleted in seven days. The person was told.";
+  });
 }
 
 /** Cancels one waiting deletion request (of a person's account or of a Workspace); the core checks the Installation Admin. */

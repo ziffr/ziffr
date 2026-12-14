@@ -152,12 +152,12 @@ describe("reference combining", () => {
     expect(r.ok && r.spans.map((s) => [s.period, text(s), s.through])).toEqual([["2026-01-01", "15", "2026-01-15"], ["2026-02-01", "15", "2026-02-15"]]);
   });
 
-  it("puts a week into the month its Monday is in, and keeps the latest of a period given twice", () => {
-    // Mondays 23 and 30 March 2026; the week of 30 March ends in April.
+  it("puts a week into the month most of its days are in, and keeps the latest of a period given twice", () => {
+    // Mondays 23 and 30 March 2026; the week of 30 March has its Thursday on 2 April, so it counts in April.
     const weeks = [p("2026-03-30", 5), p("2026-03-23", 1), p("2026-03-02", 2), p("2026-03-09", 3), p("2026-03-30", 4)];
     const r = referenceSeries(weeks, "week", "month", "sum", { yearStart: ys, today: "2026-06-01" });
-    // 2 + 3 + 1 + 4 (the second value of 30 March): 4 of March's 5 weeks.
-    expect(r.ok && r.spans.map((s) => [s.period, text(s), s.held, s.length])).toEqual([["2026-03-01", "10", 4, 5]]);
+    // March counts the weeks of 2, 9, 16 and 23 March: 2 + 3 + 1, three of its four weeks (the 16th has no value). April holds one week of four, too few to count.
+    expect(r.ok && r.spans.map((s) => [s.period, text(s), s.held, s.length])).toEqual([["2026-03-01", "6", 3, 4]]);
   });
 
   it("refuses none and shorter periods, keeps the own period, and is empty without values", () => {

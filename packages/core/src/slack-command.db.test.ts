@@ -1,0 +1,112 @@
+// The /workspace slash command of Slack (spec 0112, ticket 4), against the database: what it tells, who it tells it to,
+// and that it never names a Workspace the person is not a member of.
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { currentChatWorkspace } from "./chat-current-workspace";
+import { receiveSlackCommand, slackCommandReply } from "./slack-command";
+import { fakeSlack } from "./test/fake-slack";
+import { hostedInstallation } from "./test/db-fixtures";
+import { slackCommandFixture } from "./test/slack-command-fixture";
+
+let unhost: () => Promise<void>;
+let slack: Awaited<ReturnType<typeof fakeSlack>>;
+// Slack is on for the tests: the command answers nothing where it is off.
+beforeAll(async () => { unhost = await hostedInstallation(); slack = await fakeSlack(); });
+afterAll(async () => { await slack.stop(); await unhost(); });
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+const id = (p: string) => `${p}${randomUUID().replace(/[^0-9a-f]/g, "").slice(0, 9).toUpperCase()}`;
+const setup = (names: string[], of: number[]) => slackCommandFixture(names, of, cleanups);
+
+describe("/workspace", () => {
+  it("alone names the current Workspace, lists the others by number and never one the person is not in", async () => {
+    const s = await setup(["Club", "Shop", "Garage", "Secret Vault"], [0, 1, 2]);
+    const a = await receiveSlackCommand(s.form(""));
+    expect(a.outcome).toBe("listed");
+    expect(a.text).toContain("You are sending to Club.");
+    expect(a.text).toContain("2. Shop");
+    expect(a.text).toContain("3. Garage");
+    expect(a.text).toContain("/workspace");
+    expect(a.text).not.toContain("Secret Vault");
+    expect(a.text).not.toContain("1. Club");
+  });
+
+  it("switches by number and by name in any case, confirms, and holds until changed", async () => {
+    const s = await setup(["Club", "Shop", "Garage"], [0, 1, 2]);
+    const byNumber = await receiveSlackCommand(s.form("3"));
+    expect(byNumber).toMatchObject({ outcome: "switched" });
+    expect(byNumber.text).toContain("Now using Garage.");
+    expect((await currentChatWorkspace({ personId: s.ann, workspaceId: "", role: "member" }, { app: "slack", teamKey: s.team }))?.workspace.name).toBe("Garage");
+    expect((await receiveSlackCommand(s.form(""))).text).toContain("You are sending to Garage.");
+    expect((await receiveSlackCommand(s.form("  sHoP "))).text).toContain("Now using Shop.");
+    expect((await receiveSlackCommand(s.form(""))).text).toContain("You are sending to Shop.");
+  });
+
+  it("gives the same answer for a Workspace the person may not use, one that does not exist and a bad number", async () => {
+    const s = await setup(["Club", "Shop", "Secret Vault"], [0, 1]);
+    const never = await receiveSlackCommand(s.form("Secret Vault"));
+    const none = await receiveSlackCommand(s.form("Nowhere At All"));
+    const bad = await receiveSlackCommand(s.form("9"));
+    for (const r of [never, none, bad]) { expect(r.outcome).toBe("refused"); expect(r.text).not.toContain("Secret Vault"); expect(r.text).toContain("2. Shop"); }
+    expect(never.text).toBe(none.text);
+    expect(never.text).toBe(bad.text);
+    // Nothing changed.
+    expect((await receiveSlackCommand(s.form(""))).text).toContain("You are sending to Club.");
+  });
+
+  it("refuses two Workspaces with the same name, naming their numbers", async () => {
+    const s = await setup(["Club", "Shop", "shop"], [0, 1, 2]);
+    const r = await receiveSlackCommand(s.form("Shop"));
+    expect(r.outcome).toBe("ambiguous");
+    expect(r.text).toContain("2. Shop");
+    expect(r.text).toContain("3. shop");
+    expect((await receiveSlackCommand(s.form("3"))).outcome).toBe("switched");
+  });
+
+  it("tells a person with one Workspace so, and a person with none that nothing is open to them", async () => {
+    const one = await setup(["Club", "Other"], [0]);
+    expect((await receiveSlackCommand(one.form(""))).text).toBe("You only have one Workspace, Club.");
+    expect((await receiveSlackCommand(one.form("Other"))).text).not.toContain("Other\n");
+    await db().from("memberships").delete().eq("user_id", one.ann);
+    const gone = await receiveSlackCommand(one.form(""));
+    expect(gone.outcome).toBe("refused");
+    expect(gone.text).not.toContain("Club");
+  });
+
+  it("drops a Workspace from the list at once when the person leaves it or Slack is off there", async () => {
+    const s = await setup(["Club", "Shop"], [0, 1]);
+    await receiveSlackCommand(s.form("Shop"));
+    await db().from("memberships").delete().eq("workspace_id", s.ids[1]).eq("user_id", s.ann);
+    expect((await receiveSlackCommand(s.form(""))).text).toBe("You only have one Workspace, Club.");
+  });
+
+  it("says nothing for an unknown Slack team, another app, an unknown or stale Slack user, a channel or another command", async () => {
+    const s = await setup(["Club", "Shop"], [0, 1]);
+    expect(await receiveSlackCommand(s.form("", { team_id: id("T") }))).toMatchObject({ outcome: "unknown_team" });
+    expect((await receiveSlackCommand(s.form("", { api_app_id: "A0OTHER" }))).outcome).toBe("unknown_team");
+    const stranger = await receiveSlackCommand(s.form("", { user_id: id("U") }));
+    expect(stranger.outcome).toBe("not_linked");
+    expect(stranger.text).not.toMatch(/Club|Shop/);
+    for (const channel of ["C0123456789", "G0123456789"]) {
+      const r = await receiveSlackCommand(s.form("Shop", { channel_id: channel }));
+      expect(r.outcome).toBe("not_private");
+      expect(r.text).not.toMatch(/Club|Shop/);
+    }
+    // The channel did not switch anything.
+    expect((await receiveSlackCommand(s.form(""))).text).toContain("You are sending to Club.");
+    expect((await receiveSlackCommand(s.form("", { command: "/other" }))).outcome).toBe("ignored");
+    expect((await receiveSlackCommand(s.form("", { user_id: "bad id" }))).outcome).toBe("ignored");
+    // A revoked install answers nothing about the team.
+    await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("team_id", s.team);
+    expect((await receiveSlackCommand(s.form(""))).outcome).toBe("unknown_team");
+  });
+
+  it("formats nothing: a Workspace's name cannot mention anyone", async () => {
+    const s = await setup(["Club", "<!channel> *Loud*"], [0, 1]);
+    const r = slackCommandReply(await receiveSlackCommand(s.form("")));
+    expect(r.response_type).toBe("ephemeral");
+    expect(r.text).toContain("&lt;!channel&gt;");
+    expect(r.blocks[0].text.type).toBe("plain_text");
+  });
+});

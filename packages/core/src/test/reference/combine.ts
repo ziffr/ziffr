@@ -1,7 +1,7 @@
 // The reference for combining a Metric's periods into a longer one (spec 0022, Testing Decisions; GLOSSARY:
 // Aggregation, Display Period, Target Series, Comparison, Snapshot). It applies the rules as the spec and the glossary
 // write them, by walking every calendar day, with exact numbers, and shares nothing with display-periods.ts but types:
-// - a Metric period belongs to the span its first day falls in (a week to the month its Monday is in);
+// - a Metric period belongs to the span its first day falls in (a week to the month most of its days are in, spec 0108);
 // - a period given more than once counts once, with the value given last (the latest value of a period wins);
 // - a span is shown once it holds at least one value and at least half of the Metric periods it counts;
 // - the span `today` falls in is to date: it counts up to its latest value. With a Comparison's cut (`alignTo`), every
@@ -10,7 +10,7 @@
 //   Aggregation none never combines, and a span never splits into shorter periods.
 import type { Span, YearStart } from "../../periods";
 import type { Aggregation, Point, Polarity } from "../../types";
-import { dayOf, samePoint, spanEnd, spanStart, startsSpan, textOf, type Day } from "./calendar";
+import { countedDay, dayOf, periodsCountedIn, samePoint, spanEnd, spanStart, startsSpan, textOf, type Day } from "./calendar";
 import { dividedBy, exactOf, sumOf, type Exact } from "./exact";
 
 const RANK: Record<Span, number> = { day: 0, week: 1, month: 2, quarter: 3, half: 4, year: 5 };
@@ -54,19 +54,18 @@ export function referenceSeries(points: readonly Point[], own: Span, display: Sp
   // Walk every day from the first value's span to the last one's: note where each span starts, and in which span
   // each Metric period starts.
   const spans: { start: Day; periods: Day[] }[] = [];
-  const first = spanStart(values[0].day, display, ys);
-  const last = spanEnd(spanStart(latest, display, ys), display, ys);
+  const first = spanStart(countedDay(values[0].day, own), display, ys);
+  const last = spanEnd(spanStart(countedDay(latest, own), display, ys), display, ys);
   for (let day = first; day <= last; day++) {
-    if (startsSpan(day, display, ys)) spans.push({ start: day, periods: [] });
-    if (startsSpan(day, own, ys)) spans[spans.length - 1].periods.push(day);
+    if (startsSpan(day, display, ys)) spans.push({ start: day, periods: periodsCountedIn(day, spanEnd(day, display, ys), own, ys) });
   }
   const out: ReferenceSpan[] = [];
   for (const { start, periods } of spans) {
     const end = spanEnd(start, display, ys);
     if (!periods.some((d) => valueAt.has(d))) continue;
     const toDate = start <= today && today <= end;
-    const cut = opts.alignTo ? samePoint(dayOf(opts.alignTo), start, display, ys) : toDate ? Math.min(end, latest) : end;
-    const counted = periods.filter((d) => d <= cut);
+    const cut = opts.alignTo ? samePoint(countedDay(dayOf(opts.alignTo), own), start, display, ys) : toDate ? Math.min(end, countedDay(latest, own)) : end;
+    const counted = periods.filter((d) => countedDay(d, own) <= cut);
     const held = counted.filter((d) => valueAt.has(d)).map((d) => valueAt.get(d)!);
     if (!held.length || 2 * held.length < counted.length) continue;
     out.push({ period: textOf(start), value: combine(aggregation, held)!, held: held.length, length: periods.length, toDate, through: textOf(cut) });
@@ -76,8 +75,8 @@ export function referenceSeries(points: readonly Point[], own: Span, display: Sp
 
 /** The value of a Metric over the Metric periods starting from `from` through `to`, counted when at least half of
  * the `expected` ones have a value: what a Comparison of one period reads. */
-export function referenceValueOver(points: readonly Point[], aggregation: Aggregation, from: string, to: string, expected: number): Exact | null {
-  const held = latestOfEach(points).filter((v) => v.day >= dayOf(from) && v.day <= dayOf(to));
+export function referenceValueOver(points: readonly Point[], aggregation: Aggregation, from: string, to: string, expected: number, own: Span = "day"): Exact | null {
+  const held = latestOfEach(points).filter((v) => countedDay(v.day, own) >= dayOf(from) && countedDay(v.day, own) <= dayOf(to));
   if (!held.length || 2 * held.length < expected) return null;
   if (held.length === 1) return held[0].value;
   return combine(aggregation, held.map((v) => v.value));
@@ -99,8 +98,7 @@ export function referenceTargets(
   const at: Record<string, ReferenceTarget> = {};
   const line: { period: string; value: Exact }[] = [];
   for (const s of spans) {
-    const periods: Day[] = [];
-    for (let day = dayOf(s.period); day <= dayOf(s.through); day++) if (startsSpan(day, metric.period, yearStart)) periods.push(day);
+    const periods = periodsCountedIn(dayOf(s.period), dayOf(s.through), metric.period, yearStart);
     const value = periods.every((d) => byDay.has(d)) ? combine(metric.aggregation, periods.map((d) => byDay.get(d)!)) : null;
     if (value) {
       at[s.period] = metric.polarity === "lower" ? { min: null, max: value } : { min: value, max: null };

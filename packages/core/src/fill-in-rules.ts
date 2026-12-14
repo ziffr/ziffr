@@ -10,6 +10,12 @@ export type FillInRole = "stand_in" | "metric_owner" | "workflow_owner";
 /** Who is entering: a person's Workspace Role (a Contact has none), or an Access Key, which never fills in. */
 export type Enterer = { id: string; role: "owner" | "admin" | "member" | "guest" | "contact"; viaKey: boolean };
 
+/** Whether a role is positively an Owner, Admin or member: the only ones who read names and fill in for someone. Fails closed
+ * (as guestMayNotSeeEarlier does): a Guest, a Contact, a missing, new or misspelled role is not. */
+export function isSeeingRole(role: string | null | undefined): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
 /** Everything the rule needs to know, read by the core. */
 export type FillInFacts = {
   by: Enterer;
@@ -48,6 +54,7 @@ export function mayFillIn(f: FillInFacts): FillInVerdict {
   // Never an Access Key: the API and the MCP Server do not fill in for anyone.
   if (f.by.viaKey) return no("Values for someone else are entered in the app or by answering the Prompt.");
   if (f.by.role === "guest") return no("A Guest cannot fill in for someone.");
+  if (f.by.role !== "contact" && !isSeeingRole(f.by.role)) return no("Only a member of the Workspace can fill in for someone.");
   if (f.by.id === f.submitterId) return no("A person's own value is recorded as their own: record it as yours.");
   if (f.submitterIsFeed) return no("A Feed's missing value is for the Metric's owner to fix: check that the Feed still runs.");
   if (f.metric.derived) return no("A Derived Metric is computed, never filled in.");

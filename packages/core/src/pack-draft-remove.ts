@@ -10,7 +10,7 @@ import { widgetTemplateReferences, type WidgetTemplateFile } from "@ziffr/pack/w
 import { Refused, type Actor } from "./actor";
 import { checkPack } from "./pack";
 import { parsed, written, type Doc } from "./pack-draft-items";
-import { readPackDraft, replacePackDraft } from "./pack-drafts";
+import { offeredKept, readPackDraft, replacePackDraft } from "./pack-drafts";
 
 /** What removing one item takes out: its name and the names of what goes with it. `stamp` goes back with the save, so
  * only what was shown is saved. */
@@ -57,7 +57,7 @@ async function removed(actor: Actor, draftId: string, key: string) {
   const doc = parsed(draft, "nothing can be removed from it");
   const all = new Map<string, Listed>(Object.entries(doc.contents).flatMap(([list, entries]) => (entries ?? []).map((entry) => [`${list}/${entry.key}`, { list, entry }] as const)));
   const target = [...all].find(([, x]) => x.entry.key === key);
-  if (!target) throw new Refused("It is not in the Pack any more. Load the page again.");
+  if (!target) throw new Refused("It is not in the Starter Kit any more. Load the page again.");
   const [id, item] = target;
   const name = nameOf(item.entry);
   const users = [...all].filter(([other, x]) => other !== id && needs(x).includes(id)).map(([, x]) => called(x));
@@ -68,7 +68,7 @@ async function removed(actor: Actor, draftId: string, key: string) {
   const others = [...all.keys()].filter((x) => x !== id && !along.includes(x));
   const kept = reached([...others, ...(doc.feeds ?? []).flatMap((f) => f.fills.map((k) => `metrics/${k}`))], all);
   const gone = new Set([id, ...along.filter((x) => !kept.has(x))]);
-  if (gone.size === all.size) throw new Refused(`“${name}” is all the Pack holds, and a Pack holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Packs.`);
+  if (gone.size === all.size) throw new Refused(`“${name}” is all the Starter Kit holds, and a Starter Kit holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Starter Kits.`);
 
   for (const [list, entries] of Object.entries(doc.contents)) {
     const rest = (entries ?? []).filter((e) => !gone.has(`${list}/${e.key}`));
@@ -86,12 +86,13 @@ async function removed(actor: Actor, draftId: string, key: string) {
   }
   const keys = new Set(Object.values(doc.contents).flatMap((entries) => (entries ?? []).map((e) => e.key)));
   const takenFrom = Object.fromEntries(Object.entries(draft.takenFrom).filter(([k]) => keys.has(k)));
+  const offered = offeredKept(draft.offered, keys);
   const result: PackDraftRemoval = {
     name,
     alsoGoes: [...gone].filter((x) => x !== id).map((x) => nameOf(all.get(x)!.entry)),
     stamp: createHash("sha256").update(draft.document).update("\0").update(text).digest("hex"),
   };
-  return { draft, text, takenFrom, result };
+  return { draft, text, takenFrom, offered, result };
 }
 
 /** What removing one item of the actor's draft would take out. Refused, with why, when it cannot go; nothing is stored
@@ -103,8 +104,8 @@ export async function previewPackDraftRemoval(actor: Actor, draftId: string, key
 /** Removes one item from the actor's draft, with what only it needed. The `stamp` of the preview comes back: when the
  * draft changed since, nothing is saved. */
 export async function removePackDraftItem(actor: Actor, draftId: string, key: string, stamp: string): Promise<PackDraftRemoval> {
-  const { draft, text, takenFrom, result } = await removed(actor, draftId, key);
+  const { draft, text, takenFrom, offered, result } = await removed(actor, draftId, key);
   if (stamp !== result.stamp) throw new Refused("The draft changed since you looked. Nothing was removed: look again.");
-  await replacePackDraft(actor, draft.id, text, { takenFrom, ifUpdatedAt: draft.updatedAt });
+  await replacePackDraft(actor, draft.id, text, { takenFrom, offered, ifUpdatedAt: draft.updatedAt });
   return result;
 }

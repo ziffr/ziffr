@@ -50,8 +50,8 @@ export function StartScreen({ choices }: { choices: StartChoices }) {
         </li>
         {choices.pack && (
           <li>
-            <PhoneAwareLink plain href="/settings/packs" className={CHOICE}>
-              <Words icon={<Package />} title="Install a Pack">Ready-made Metrics, Dashboards and Workflows for your kind of work.</Words>
+            <PhoneAwareLink plain href="/settings/starter-kits" className={CHOICE}>
+              <Words icon={<Package />} title="Install a Starter Kit">Ready-made Metrics, Dashboards and Workflows for your kind of work.</Words>
             </PhoneAwareLink>
           </li>
         )}

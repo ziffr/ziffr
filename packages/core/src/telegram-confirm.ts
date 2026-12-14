@@ -17,14 +17,13 @@ import { tellDisconnected } from "./connection-notices";
 import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
-import { addressIn, headerSafe, mailOn } from "./mail";
+import { headerSafe, mailOn } from "./mail";
 import { openNames } from "./sealed-columns";
 import { secretsKey } from "./secrets";
 import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
-import { trialHoldsBack } from "./trials";
-import { heldBack } from "./practice";
+import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 
 /** How long the confirmation link in the email works. */
 export const TELEGRAM_CONFIRM_MINUTES = 30;
@@ -66,11 +65,7 @@ export async function confirmationAddress(workspaceId: string, personId: string)
   const cannot = "Telegram cannot be connected from this page";
   if (!(await mailOn())) return { help: `${cannot}: Ziffr cannot send the email that confirms it. Whoever runs this Ziffr can set up email.` };
   // A confirmation goes to a Contact's address: never from a Practice Workspace, whose person links by their own code.
-  if (await heldBack(workspaceId, "telegram", { recipientId: personId })) return { help: `${cannot}: nothing is sent from a Practice Workspace.` };
-  // A trial sends nothing to a Contact (ADR 0015).
-  if (await trialHoldsBack(workspaceId, personId)) return { help: `${cannot}: this trial workspace sends nothing to Contacts.` };
-  const address = await addressIn(workspaceId, personId);
-  return address ? { address } : { help: `${cannot}: Ziffr has no email address for you to confirm it with. Ask an Owner or Admin of the workspace, or the person who asks you for these numbers, for help.` };
+  return confirmationAddressOrHelp(workspaceId, personId, "telegram", cannot);
 }
 
 /** What a Contact's Start led to: an email to confirm with (`sent` says whether it has left; else it is tried again)
@@ -127,11 +122,11 @@ export async function askContactToConfirm(workspaceId: string, personId: string,
       link: `/api/confirm-telegram/${token}`,
     });
     // What became of it is read back, so the chat is never told of an email that did not leave.
-    if (delivery) state = (await db().from("deliveries").select("mail_state").eq("id", delivery).eq("workspace_id", workspaceId).maybeSingle()).data?.mail_state;
+    if (delivery) state = await mailStateOf(workspaceId, delivery);
   } catch {
     // Nothing left: the request ends below.
   }
-  if (state !== "sent" && state !== "sending" && state !== "queued") {
+  if (!mailOnItsWay(state)) {
     await db().from("telegram_link_codes").delete().eq("code_hash", hashAfter(token, 0));
     return { linked: false, why: "no_email" };
   }

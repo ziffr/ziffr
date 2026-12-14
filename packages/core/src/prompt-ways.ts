@@ -44,13 +44,7 @@ export async function closePrompt(ws: string, promptId: number, source: SourceId
     // The Delivery the answer came on is told in the reply itself.
     if (CONNECTORS[d.connector as keyof typeof CONNECTORS].sourceId === source || d.mail_state !== "sent") continue;
     // An edit that fails changes nothing about the answer: the old message stays, and the form says it is answered.
-    try {
-      if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
-      else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
-      else if (d.connector === "teams") await replaceTeamsCard(ws, d as SentTeamsCard, text);
-    } catch {
-      // Nothing more to do here.
-    }
+    await editSentMessage(ws, d, text);
   }
   for (const l of await combinedListing(ws, [promptId])) await markCombined(ws, l.deliveryId, (_, own) => source !== own);
   return true;
@@ -100,8 +94,9 @@ async function editTelegram(ws: string, chatId: number, messageId: number, text:
 
 /** A value that came without naming a Prompt (typed on the form link, which belongs to no message) answers the
  * Submitter's open Prompts for that Metric and period too, so the first answer by any way counts. */
-export async function closeOpenPrompts(ws: string, metricId: number, personId: string, period: string, source: SourceId, said: string): Promise<void> {
-  const { data: open } = await db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("submitter_id", personId).eq("period_start", period).is("answered_at", null);
+export async function closeOpenPrompts(ws: string, metricId: number, personId: string | null, period: string, source: SourceId, said: string): Promise<void> {
+  const query = db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).is("answered_at", null);
+  const { data: open } = await (personId ? query.eq("submitter_id", personId) : query);
   for (const p of open ?? []) await closePrompt(ws, p.id as number, source, said);
 }
 
@@ -111,13 +106,30 @@ export async function closeOpenPrompts(ws: string, metricId: number, personId: s
  * value typed on the form link names no Prompt and answers the Submitter's open ones for that Metric and period, and so
  * does one sent without being asked (`captured`, spec 0077), by whichever way: only the sender's own are closed. */
 export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; captured?: boolean; period: string; said: string }): Promise<string> {
+  let note = "";
   if (i.prompt) {
-    if (await closePrompt(i.ws, i.prompt.id, i.source, i.said)) return "";
-    const where = i.prompt.answered_source && i.prompt.answered_source in SOURCE_LABEL ? ` on ${SOURCE_LABEL[i.prompt.answered_source as SourceId]}` : "";
-    return ` The request was already answered${where}; the Metric’s rule decided what this value did.`;
+    if (!(await closePrompt(i.ws, i.prompt.id, i.source, i.said))) {
+      const where = i.prompt.answered_source && i.prompt.answered_source in SOURCE_LABEL ? ` on ${SOURCE_LABEL[i.prompt.answered_source as SourceId]}` : "";
+      note = ` The request was already answered${where}; the Metric’s rule decided what this value did.`;
+    }
+  } else if (i.senderId && (i.source === "web_form" || i.captured)) await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
+  // A number is in, from anyone (a Feed's included): nobody is asked for it any more, so every Prompt still open for this Metric
+  // and period closes, a Stand-in's too. Their words say only that it is in, never the number (they may not see it).
+  await closeOpenPrompts(i.ws, i.metricId, null, i.period, i.source, "the number is already in.");
+  return note;
+}
+
+type SentDelivery = { connector: string; slack_channel: string | null; slack_ts: string | null; telegram_chat_id: number | string | null; telegram_message_id: number | string | null };
+
+/** Edits the message of one sent Delivery to `text`, on its own chat. An edit that fails changes nothing: the old message stays. */
+async function editSentMessage(ws: string, d: SentDelivery, text: string): Promise<void> {
+  try {
+    if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
+    else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
+    else if (d.connector === "teams") await replaceTeamsCard(ws, d as unknown as SentTeamsCard, text);
+  } catch {
+    // Nothing more to do here.
   }
-  if (i.senderId && (i.source === "web_form" || i.captured)) await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
-  return "";
 }
 
 /** A message sent after its Prompt was answered on another way (it waited for quiet hours or a retry, and the answer came
@@ -130,11 +142,5 @@ export async function tellIfAnswered(ws: string, deliveryId: number): Promise<vo
   const { data: p } = await db().from("prompts").select("answered_source").eq("id", d.prompt_id).eq("workspace_id", ws).not("answered_at", "is", null).maybeSingle();
   if (!p?.answered_source || CONNECTORS[d.connector as keyof typeof CONNECTORS].sourceId === p.answered_source) return;
   const text = `Answered on ${SOURCE_LABEL[p.answered_source as SourceId] ?? "another way"}.`;
-  try {
-    if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
-    else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
-    else if (d.connector === "teams") await replaceTeamsCard(ws, d as SentTeamsCard, text);
-  } catch {
-    // The message stays as it was.
-  }
+  await editSentMessage(ws, d, text);
 }

@@ -10,6 +10,7 @@ vi.mock("@/app/canvas-actions", () => ({}));
 vi.mock("./template-menu", () => ({ TemplateMenu: () => null }));
 vi.mock("./template-browser", () => ({ BROWSE_TEMPLATES: {}, TemplateBrowser: () => null }));
 vi.mock("./preview", () => ({ TemplatePreview: () => null, Preview: () => null }));
+vi.mock("@/app/metric-about-actions", () => ({ metricAboutAction: vi.fn() }));
 import { MetricPreview } from "./pool";
 
 const sample = sampleCanvasData("v", "1.234,5");

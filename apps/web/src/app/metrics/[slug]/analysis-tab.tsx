@@ -44,6 +44,8 @@ export function AnalysisTab({ metric, ready, points, forecast, numberStyle, year
 
           <section aria-label={`What moves with ${metric.name}`} className="stock rounded-[var(--radius-card)] p-5">
             <h2 className="text-base font-medium">What moves with {metric.name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Which of your other numbers moved most like this one? It is a list of places to look. It cannot tell you what made {metric.name} move.</p>
+            {partner && <p className="mt-1 text-xs text-muted-foreground">The figure at the end of a row is the link number, from &minus;1 to 1. The further from 0, the closer the two moved together. With many Metrics, some can look linked by accident.</p>}
             {partner ? (
               <>
                 <ul className="mt-3 divide-y divide-[var(--border)]">

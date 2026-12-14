@@ -5,7 +5,7 @@
 // as the API lists Tags by name; the Tag is found only among those its creator sees, so a Tag that exists only on Metrics
 // they cannot see is not found, the same as one that does not exist. The answer names only Tags the creator sees. Deleting
 // a Tag has no function here: it stays on the Tags page.
-import { assertScope, Forbidden, Refused, type KeyActor } from "./actor";
+import { assertScope, creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { db } from "./db";
 import { mergeTags, renameTag } from "./tags";
 import { normaliseTagName, tagKey } from "./tag-names";
@@ -34,7 +34,7 @@ function find(tags: VisibleTag[], words: unknown): VisibleTag {
  * refused (merge instead); the new name is checked as typed in the app. Answers the name the Tag has now. */
 export async function renameTagWithKey(actor: KeyActor, name: unknown, newName: unknown): Promise<{ name: string }> {
   await assertMay(actor);
-  const creator = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
+  const creator = creatorOf(actor);
   const tag = find((await tagSight(creator)).tags, name);
   if (typeof newName !== "string" || newName.length > MAX_WORD) throw new Refused("Send the new words, at most 100 characters.");
   return renameTag(creator, tag.id, newName);
@@ -44,7 +44,7 @@ export async function renameTagWithKey(actor: KeyActor, name: unknown, newName: 
  * they see. Answers the two names and how many Metrics they saw on the first Tag: nothing about Metrics they cannot see. */
 export async function mergeTagsWithKey(actor: KeyActor, from: unknown, into: unknown): Promise<{ from: string; into: string; metrics: number }> {
   await assertMay(actor);
-  const creator = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
+  const creator = creatorOf(actor);
   const seen = (await tagSight(creator)).tags;
   const a = find(seen, from);
   const b = find(seen, into);

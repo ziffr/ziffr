@@ -2,6 +2,7 @@
 // Admin downloads the Teams app file for their Teams administrator, makes a one-time code and sends `connect <code>`
 // to the bot; the organisation the message names is then stored for the Workspace. One organisation may be connected
 // to several Workspaces. The pages learn who connected and when, never the organisation's id.
+import { assertNotMadeUp } from "./made-up-person";
 import { createHash, randomBytes } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -16,7 +17,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { teamsApp, teamsAppNow, teamsChatLink, teamsId, teamsOn, type TeamsApp } from "./teams-api";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { zipFile } from "./zip";
 
 /** How long a code to connect works. */
@@ -54,6 +55,7 @@ export async function teamsConnection(actor: Actor): Promise<TeamsConnectionView
 /** Makes a one-time code for an Owner or Admin to send the bot. 16 characters of 32 kinds are 80 random bits; only the
  * hash is kept, and a new code ends the person's last one in this Workspace. */
 export async function startTeamsConnect(actor: Actor): Promise<{ code: string; minutes: number; open: string }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   const app = await teamsAppNow();
   if (!app) throw new Forbidden("Microsoft Teams is not set up here.");
@@ -93,7 +95,7 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
   const workspaceId = c.workspace_id as string;
   const personId = c.person_id as string;
   if (Date.now() - new Date(c.created_at as string).getTime() > TEAMS_CODE_MINUTES * 60_000) return refused(workspaceId);
-  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams")) || (await trialEnded(workspaceId)) || (await personBlocked(personId))) return refused(workspaceId);
+  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams")) || (await trialEnded(workspaceId)) || (await personBlockedIn(personId, workspaceId))) return refused(workspaceId);
   const member = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (member.error) throw new Error("The membership could not be read.");
   const role = member.data?.role;
@@ -115,6 +117,7 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
 /** Disconnects the Workspace's Teams organisation for an Owner or Admin, and ends the codes waiting there. It works
  * also while Teams is switched off for the Installation. */
 export async function disconnectTeams(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   if (await endTeamsConnection(actor.workspaceId)) await audit(actor, { kind: "teams.disconnected", object: { type: "workspace", id: actor.workspaceId } });
 }

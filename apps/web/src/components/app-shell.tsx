@@ -24,6 +24,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, Si
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/app/auth-actions";
 import { setViewer } from "@/app/actions";
+import { switchShowcaseViewer } from "@/app/showcase/actions";
 import type { Profile } from "@ziffr/core/types";
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/team": <Users aria-hidden />,
   "/connectors": <Plug aria-hidden />,
   "/workflows": <Workflow aria-hidden />,
-  "/settings/packs": <Package aria-hidden />,
+  "/settings/starter-kits": <Package aria-hidden />,
   "/changes": <Activity aria-hidden />,
   "/settings/usage": <BarChart3 aria-hidden />,
   "/settings/plan": <CreditCard aria-hidden />,
@@ -54,7 +55,7 @@ const ICONS: Record<string, React.ReactNode> = {
 /** The pages of Your settings: what everyone has, Connected assistants, and Access Keys and Webhooks (specs 0037 and 0095:
  * Owners, Admins and Members, not Guests). The demo has only the first part (#528): the rest connects to real Workspaces only. */
 const yourPages = (account: Account | null): NavItem[] =>
-  account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/keys", label: "Access Keys" }, { href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
+  account?.showcase ? [] : account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/keys", label: "Access Keys" }, { href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
 
 /** Plan and billing (GLOSSARY: Plan, Billing Owner) is the person's, not the Workspace's: for an Owner or Admin. */
 const PLAN: NavItem = { href: "/settings/plan", label: "Plan and billing" };
@@ -102,7 +103,7 @@ export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBloc
   return <PhoneMenuProvider on={phoneBlock.on} serverPhone={phoneBlock.phone}><Shell {...rest} /></PhoneMenuProvider>;
 }
 
-function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
+function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, brand = null, children }: { brand?: { name: string; logo: string | null } | null; workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
   const path = usePathname();
   const home = useIsHome();
   const { on, go } = usePressed(path);
@@ -122,7 +123,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
         <Sidebar aria-label="Sidebar">
           <SidebarHeader>
             <SidebarBrand />
-            <WorkspaceSwitcher account={account} />
+            <WorkspaceSwitcher account={account} logo={brand?.logo ?? null} />
             <SidebarItem icon={<Search aria-hidden />} label="Search" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-keyshortcuts="Control+K Meta+K" className="border border-sidebar-border" hintOnly badge={<kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>} />
           </SidebarHeader>
           <SidebarContent>
@@ -151,6 +152,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <header className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 px-4 max-md:border-b max-md:border-border md:min-h-12 md:px-3">
             <SidebarTrigger className="hidden md:flex" />
             <Link href="/" className="inline-flex min-h-11 min-w-11 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"><Wordmark /></Link>
+            {brand?.logo && <WorkspaceLogo src={brand.logo} name={brand.name} className="h-8 max-w-[9rem] md:hidden" />}
             {/* The demo's controls live in the sidebar footer like the signed-in menu; phones have no sidebar, so they keep this row. */}
             {demo && <div className="ml-auto flex items-center md:hidden">{demo}</div>}
             {/* Help opens in the side panel: for this screen from here, at the list of chapters from the sidebar's Help entry. */}
@@ -233,13 +235,21 @@ function SidebarBrand() {
   );
 }
 
+/** The Workspace's logo: always an image from the cacheable logo address, never markup; it is scaled down to fit and keeps
+ * its proportions. An empty `name` is for where the Workspace's name stands next to it. */
+function WorkspaceLogo({ src, name, className }: { src: string; name: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a small picture at its own address, served with a year's cache
+  return <img src={src} alt={name} data-workspace-logo="" className={cn("shrink-0 object-contain", className)} />;
+}
+
 /** Under the wordmark: which Workspace this is, and the way to switch; in the demo only its name. */
-function WorkspaceSwitcher({ account }: { account: Account | null }) {
+function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: string | null }) {
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const current = account?.workspaces.find((w) => w.id === account.current);
   const name = account ? (current?.name ?? "Workspace") : "Northwind Goods";
-  const tile = <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
+  // The Workspace's own logo, where its default Theme has one, in place of the initial (spec 0098 decision 18).
+  const tile = logo ? <WorkspaceLogo src={logo} name="" className="size-7 rounded-md bg-card p-0.5" /> : <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
   const label = (
     <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
       <span className="block truncate text-[13px] font-medium">{name}</span>
@@ -257,7 +267,7 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
       <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-60">
         <WorkspaceChoices account={account} start={start} />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>
+          {!account.showcase && <DropdownMenuItem render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -267,6 +277,40 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
 /** The bottom of the sidebar: the signed-in person and their menu (Your settings, Plan and billing, Send feedback, Installation
  * settings, sign out). The Setup Guide is in Help. */
 function UserMenu({ account }: { account: Account }) {
+  if (account.showcase) return <ShowcaseMenu account={account} />;
+  return <SignedInMenu account={account} />;
+}
+
+/** A Showcase visit's person menu: switch to another person of the same Showcase, or leave. No settings, no sign-out. */
+function ShowcaseMenu({ account }: { account: Account }) {
+  const { collapsed } = useSidebar();
+  const [pending, start] = useTransition();
+  const showcase = account.showcase!;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger disabled={pending} title={account.name} className={cn("flex h-10 w-full items-center gap-2 rounded-md px-1.5 text-[13px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center px-0")}>
+        <span aria-hidden className="stock flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{account.name[0]}</span>
+        <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
+          <span className="block truncate font-medium">{account.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">Showcase</span>
+        </span>
+        {!collapsed && <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side={collapsed ? "right" : "top"} className="w-72">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Sign in to {showcase.name} as</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={showcase.current} onValueChange={(id) => { if (id !== showcase.current) start(() => switchShowcaseViewer(String(id))); }}>
+            {showcase.people.map((p) => <DropdownMenuRadioItem key={p.id} value={p.id}>{p.name}<span className="ml-auto text-xs text-muted-foreground">{p.role}, {p.workspace}</span></DropdownMenuRadioItem>)}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup><DropdownMenuItem render={<a href="/showcase/leave" />}><LogOut aria-hidden /> Leave the Showcase</DropdownMenuItem></DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SignedInMenu({ account }: { account: Account }) {
   const phone = usePhoneMenu();
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
@@ -437,7 +481,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
           <ul>
             {yours}
             {others.map((l) => link(l, ICONS[l.href]))}
-            <PhoneSignOut />
+            <PhoneSignOut showcase={account.showcase} />
           </ul>
         </>
       )}

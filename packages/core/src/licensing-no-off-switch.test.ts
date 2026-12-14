@@ -5,8 +5,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
-const root = join(__dirname, "..", "..", "..");
+const root = findRepoRoot(__dirname);
 // "process" + ".env" is built here so this file does not match its own scan.
 const ENV = ["process", "env"].join(".");
 

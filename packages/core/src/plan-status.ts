@@ -8,7 +8,7 @@ import { db } from "./db";
 import { resolveGuestAllowance } from "./guest-allowance";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { managingWorkspaceName, planDayStillComing, planManagedElsewhere } from "./paid-plan";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { limitOf } from "./workspace-limits";
@@ -54,7 +54,7 @@ export type BoughtPlan = {
  * Workspaces goes to the Billing Owner alone. */
 export async function organisationBoughtPlan(actor: Actor, now = new Date()): Promise<BoughtPlan | null> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
-  if (!cloudEnabled() || actor.workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(actor.workspaceId))) return null;
+  if (!cloudEnabled() || actor.workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(actor.workspaceId))) return null;
   const status = await organisationPlanStatus(actor, now);
   const id = (await payerOf(actor)).id;
   const [org, pool] = await Promise.all([
@@ -82,7 +82,7 @@ export async function organisationBoughtPlan(actor: Actor, now = new Date()): Pr
  * is in it. Null where it is managed here, by anyone's rule as before. Owners and Admins only. */
 export async function planManagedIn(actor: Actor): Promise<string | null> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
-  if (!cloudEnabled() || actor.workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(actor.workspaceId))) return null;
+  if (!cloudEnabled() || actor.workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(actor.workspaceId))) return null;
   const elsewhere = await planManagedElsewhere(actor.workspaceId);
   return elsewhere ? managingWorkspaceName(elsewhere, actor.personId) : null;
 }

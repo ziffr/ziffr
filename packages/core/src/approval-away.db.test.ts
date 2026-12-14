@@ -203,7 +203,7 @@ describe("an Away Approver", () => {
     expect(await s.toldTo(s.ada)).toBe(told);
     const lines = (await periodTimeline(s.w.actor(s.sara), s.workflowId, month())).events.map((e) => e.text);
     expect(lines.join("\n")).toMatch(/is Away and nobody else may take the approval of Revenue/);
-    expect(lines.find((l) => l.includes("Away"))).not.toContain("987");
+    expect(lines.find((l) => l.includes("Away"))).not.toMatch(/\b987\b|987[,.\s]?654/); // the value in any form; not a bare "987", which a random member name such as "member 9872" can hold
   });
 
   it("counts only when set by themselves or by an Owner or Admin of this Workspace", async () => {

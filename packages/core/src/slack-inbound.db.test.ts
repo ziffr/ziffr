@@ -2,6 +2,7 @@
 // in the thread of a sent Delivery records a value, answers in the Thread, proposes a Correction; buttons approve and
 // stop; a link code links. Another Slack user, another Slack workspace or app, an unknown thread, an old Delivery and
 // a repeated event change nothing.
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -73,6 +74,17 @@ describe("Slack's signature", () => {
 });
 
 describe("answers by Slack", () => {
+  it("refuses a reply from a person their Organisation has blocked", async () => {
+    const { w, sara, bot, ann, annSlack, m } = await setup();
+    await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });
+    const d = await sent(w.id, ann);
+    const undo = await blockInOrganisationOf(w.id, ann);
+    try {
+      expect(await receiveSlackEvent(message(bot, annSlack, d.slack_channel, d.slack_ts, "17"))).toEqual({ outcome: "refused" });
+      expect(await valuesOf(m.id)).toEqual([]);
+    } finally { await undo(); }
+  });
+
   it("records the value from a reply in a Prompt's thread, once per event, and says so in the thread", async () => {
     const { w, sara, bot, ann, annSlack, m } = await setup();
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });
@@ -187,14 +199,17 @@ describe("answers by Slack", () => {
     // The period is still running, so the locking Publish step locks it only after its end (spec 0077).
     expect(state).toEqual({ state: "published", lock_waits: true });
     expect(await receiveSlackInteraction(press(bot, benSlack, task, "ziffr_approve"))).toBe("refused");
-    // Stop: Ann's Prompts on Slack end, and the Metric's owner is told.
-    await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });
+    // Stop: Ann's Prompts on Slack end, and the Metric's owner is told. A Metric of its own: the number of "Field visits" is in by now,
+    // and nobody is asked for a number that is in.
+    const other = await w.metric(sara, { name: "Other visits", sources: ["web_form", "slack"] });
+    await w.token(other.id, ann);
+    await deliverPrompt({ metricId: other.id, submitterId: ann, senderId: sara, via: "slack" });
     const prompt = await sent(w.id, ann);
     expect(await receiveSlackInteraction(press(bot, annSlack, prompt, "ziffr_stop"))).toBe("stopped");
     expect((await db().from("slack_opt_outs").select("person_id").eq("workspace_id", w.id)).data).toEqual([{ person_id: ann }]);
     const notice = await opened("deliveries", w.id, (await db().from("deliveries").select("id, subject").eq("workspace_id", w.id).eq("recipient_id", sara).eq("kind", "notice")).data, { dropId: true });
     expect(notice?.[0]?.subject).toMatch(/is no longer asked for numbers on Slack$/);
-    await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });
+    await deliverPrompt({ metricId: other.id, submitterId: ann, senderId: sara, via: "slack" });
     expect((await sent(w.id, ann)).mail_state).toBe("failed");
   });
 

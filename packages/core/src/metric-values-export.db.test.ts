@@ -41,6 +41,15 @@ describe("exportMetricValues", () => {
     expect(csv).not.toContain("Ben's secret");
   });
 
+  it("writes an imported value's source as import, as the Workspace Export does", async () => {
+    const { w, sara, revenue } = await base();
+    await db().from("observations").update({ imported: true }).eq("metric_id", revenue.id).eq("period_start", "2026-09-01");
+    const { csv } = await exportMetricValues(w.actor(sara, "member"), [revenue.slug]);
+    const sources = csv.split("\r\n").filter((l) => l.includes("2026-")).map((l) => l.split(",")[6]);
+    expect(sources[0]).toBe('"import"');
+    expect(sources[1]).not.toBe('"import"');
+  });
+
   it("answers a Metric that is unknown and one the person may not see in the same words", async () => {
     const { w, sara, secret } = await base();
     const unseen = await exportMetricValues(w.actor(sara, "member"), [secret.slug]).catch((e: Error) => e.message);

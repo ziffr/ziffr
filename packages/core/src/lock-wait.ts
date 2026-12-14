@@ -15,7 +15,7 @@ export async function stopWaiting(metricIds: number[], period?: string): Promise
   if (error) throw new Error("The waiting periods could not be released.", { cause: error });
 }
 
-/** Ends the wait of these Metrics' running totals, or of one period's (GLOSSARY: Submission Rule), where no Workflow
+/** Ends the wait of these Metrics' running totals, or of one period's (GLOSSARY: In-period Aggregation), where no Workflow
  * follows them any more: a value of a Metric with no Workflow is published as it comes. Internal to the core: its
  * caller has checked that the Metrics are of its Workspace. */
 export async function releaseRunningTotals(metricIds: number[], period?: string): Promise<void> {

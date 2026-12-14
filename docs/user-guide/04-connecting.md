@@ -12,7 +12,7 @@ Ziffr is only as good as the numbers that reach it. This chapter shows the ways 
 - **Coming in**: replies from people, form links, [Feeds](#feeds-numbers-from-other-systems) and sending from a program.
 - **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data. Release Lists are for Owners; Webhooks, Access Keys and links for Owners and Admins.
 
-You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
+You see only what you may use. [Ways in and out](../guides/ways-in-and-out.md) lists every way on one page, each with its own guide. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
 
 ## How numbers come in
 
@@ -29,13 +29,13 @@ Each Metric says which **Sources** it accepts. You can turn on several for the s
 | **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. [Connectors → Coming in → Send from a program](app:/connectors/coming-in/send) has the call to copy for each of your Metrics |
 | **An AI assistant** | People who already work with an assistant such as Claude | Asks the assistant to look up or send in a number |
 
-Every value goes through the same checks, whichever way it came: the Submission Rule, Approval of Unusual Values and Locks.
+Every value goes through the same checks, whichever way it came: how the Metric makes a period's value (its **In-period Aggregation**), Approval of Unusual Values and Locks.
 
 ### How Ziffr reads a number you send
 
 Ziffr reads every number the same way, whichever way it came in: a reply, the form link, a pasted Breakdown or a Target Series.
 
-- **Either way of writing works.** `1,5` and `1.5` are both one and a half; `1.234,5`, `1,234.5`, `1 234,5` and `1'234.5` are all the same number. You may add a sign (`-5`, `+5`) or `k` and `M` (`2,5k` is 2,500).
+- **Either way of writing works.** `1,5` and `1.5` are both one and a half; `1.234,5`, `1,234.5`, `1 234,5` and `1'234.5` are all the same number. You may add a sign (`-5`, `+5`) or `k`, `M` and `bn` (`2,5k` is 2,500, `1,5 bn` is 1,500,000,000).
 - **One case depends on your Workspace.** A single dot or comma followed by exactly three digits, such as `1.500`, could be either. Ziffr reads it the way your Workspace writes numbers (its Number Style, see [Workspace settings](16-workspace-settings.md)): fifteen hundred where you write `1.234,5`, one and a half where you write `1,234.5`.
 
 You can answer in a sentence. Ziffr first takes out the words that name a period and reads them as the period, never as the value: "today", "yesterday", "last week", "this month", "October", "Q3", "week 46", "KW 46", "2026", "FY 2026/27", and dates such as "12.11.", "12/11" or "2026-11-12". Ziffr understands the words of your Workspace's Answer Languages: English, German, French, Spanish, Italian or Dutch ([Workspace settings](16-workspace-settings.md#answer-languages)). Then exactly one number must be left, and that is the value.
@@ -68,7 +68,15 @@ A **Feed** is a small program that reads a number from another system and sends 
 
 Only Owners and Admins create Feeds. Your technical colleague, or whoever looks after your systems, runs the Feed where you like: on a server, in a scheduled job or in an automation tool. Ziffr comes with two ready-made kinds: one for people who write a little code, and one that only needs a database query per Metric, which suits a data warehouse.
 
+**How a Feed updates.** A ready-made automation for a Feed (an n8n workflow) can read the other system on a schedule, which is how every one of them is shipped. Where the other system can tell it when something changes, you may choose instead “When something changes”, or “Both”: it then also reads everything once a day, so a missed message is caught. Switching only turns the starting points on or off; which numbers are read and how they are mapped never changes, and a number that arrives twice is not counted twice. Airtable is the first source that can do this, with two limits you should know. Airtable ends a change webhook after 7 days without a refresh, so the automation asks Airtable to keep it alive every day; if you switch the automation off for more than a week, make the webhook again. And Airtable's free plan has no outgoing webhooks, so on the free plan only “On a schedule” is possible.
+
+**What a call means, and how the period's figure is made.** Every number a Feed sends is kept as a **Raw Record** of its period, and the Metric's **How a period's value is made** decides the period's figure (see [Two different questions](10-metrics.md#two-different-questions)). A new Feed is in **State** mode: a call is the full set for each period it names, and the Feed's newest set replaces its own earlier one, so the nightly resend of the same numbers changes nothing. The Feeds page then says **last call: unchanged** (nothing differed) or **changed** (something was recorded), or **refused**. A Feed that already ran before keeps **Events** mode: every value it sends stays. How periods add up into a quarter or a year is a separate choice on the Metric, **How periods add up**; with Average, a quarter is the plain average of its months, not weighted.
+
 When a Feed is connected for the first time, it can bring in the history of past periods, such as the last two years. These values are an **Import**: they are marked as imported and are not checked as Unusual Values, so a first import does not flood anyone with Approvals.
+
+A Workspace may hold only so many stored values at once (its **allowance on Raw Records**, 100,000 unless your plan or your Installation Admin sets another). It is a safeguard against a Feed that sends far more than it should, not a limit on what you may track. When it is reached, the next value is refused with the code `raw_allowance` (HTTP 409, so a program or an n8n template can read it and wait), the Workspace's Owners are told once, and nothing is deleted or changed. Raising the allowance lets values through again.
+
+**When a person and a Feed disagree.** Each Feed has a switch, "Feed wins over other channels", under Feeds in the Workspace settings (Owners and Admins). It is on by default. While it is on, a changed set from the Feed replaces what people entered by hand for that period (values from other programs stay), and the Owners are told which Feed did it. Undoing the Feed's write brings the hand-entered value back. While it is off, the value entered by hand stays, the Feed's changed set is refused and the Owners are told once. If the period already holds a rolled-up summary of earlier values, the Feed's changed set is refused and the Owners are told, because the summary cannot be split. A set the Feed already sent is never counted twice in either case, and a locked period is not changed.
 
 A Feed is never sent Prompts. If a Feed's value is missing after the Due Date, the Workflow tells the Metric Owner, so a broken Feed gets noticed.
 
@@ -81,10 +89,34 @@ The **MCP Server** lets an AI assistant read the Metrics you may see, send in va
 A **Connector** links Ziffr to an outside service people already use. Through it, Ziffr sends Prompts, reminders, questions, tasks and replies, and brings the answers back.
 
 - **Email** sends real messages in the look of your team default Theme: its logo (a PNG or JPEG; otherwise the Workspace's name), accent colour and footer, readable in light and dark mode, with the same words as plain text beside it. Links are buttons or a few words, not long addresses. Replies record the number, answer in a Thread or propose a Correction. See [Decks and Themes](14-decks-and-themes.md#outside-the-app).
-- **Slack** is connected once per Workspace by an Owner or Admin. Ziffr then sends direct messages with a side bar in the Theme's accent colour; people answer in the message's thread or press a button: to approve an Unusual Value, to enter all the numbers of one message (**Enter all**), or to answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**). Slack's bot name and icon are set with the Slack app. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
+- **Slack** is connected once for your Organisation, by an Organisation Admin (on a self-hosted Ziffr, by an Owner or Admin of the Workspace). Each Workspace then switches Slack on for itself: an Owner or Admin taps **Use Slack in this Workspace** under **Connectors**, and if another Workspace of the Organisation connected the same Slack workspace, "Add to Slack" does the same and says Slack is switched on here. Your channels names the Slack workspace, the Organisation that connected it and how many of its Workspaces use it. Ziffr then sends direct messages with a side bar in the Theme's accent colour; people answer in the message's thread or press a button: to approve an Unusual Value, to enter all the numbers of one message (**Enter all**), or to answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**). Slack's bot name and icon are set with the Slack app. One Slack workspace belongs to one Organisation: if "Add to Slack" says it is already connected to another Ziffr organisation, ask an Organisation Admin there, or your Slack admin. Disconnecting is for an Organisation Admin and ends Slack in every Workspace of the Organisation. You can switch Workspace at the top of the menu. The Organisation's Slack connection and each person's Slack link belong to the Organisation and the person, so neither is in a Workspace Export, and erasing a person removes both. If you use Slack in more than one Workspace, type `/workspace` in your direct message with Ziffr: it tells you which Workspace the next number you send goes to and lists your others; `/workspace 2` or `/workspace` and a Workspace's name switches, and Ziffr confirms it. The choice stays until you change it, and only Workspaces you are a member of are ever named. Slack must be added to Slack again once for the command to appear; the Slack panel says so. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
 - **Telegram** reaches only people who linked their own account. It is turned on per Workspace.
+- **Several Workspaces in Telegram or Teams.** If you linked the same account in more than one Workspace, a number you send without replying to a message needs to know where it goes. Send `/workspace` (in Teams `/workspace` or just `workspace`): Ziffr says which Workspace you are sending to, lists your others by number, and tells you how to switch. `/workspace 2` or `/workspace` and the Workspace's name switches and confirms; the choice holds until you change it, and every answer to a number sent this way starts with the Workspace's name. Until you choose, Ziffr records nothing and tells you to send `/workspace`. A reply to a message from Ziffr always goes to the Workspace that sent it, whatever you chose. Only your own Workspaces that use the app are ever named; a name or number that is none of them gets the same answer whatever the reason. In Telegram the command also shows in the bot's command menu.
 - **Microsoft Teams** is offered only where whoever runs this Ziffr set up a Teams bot, and an Owner or Admin connects it to a Workspace once ([Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
-- **WhatsApp** is a preview, offered only where whoever runs this Ziffr switched it on. An Owner or Admin connects the Workspace's own Meta account ([WhatsApp](16-workspace-settings.md#whatsapp)), and people link their own WhatsApp. Meta charges your WhatsApp Business account; Ziffr adds nothing. Steps at Meta: the [WhatsApp guide](../guides/whatsapp.md). Without a connection WhatsApp only fills the Outbox.
+- **WhatsApp** is a preview, offered only where whoever runs this Ziffr switched it on. An Owner or Admin connects the Workspace's own Meta account ([WhatsApp](16-workspace-settings.md#whatsapp)); where your Organisation has several Workspaces, an Organisation Admin connects one app and one number for all of them and the Owner or Admin of each Workspace switches it on. People link their own WhatsApp; if you are in several Workspaces, reply "workspace" to see them and "switch 2" to change where your numbers go. Meta charges your WhatsApp Business account; Ziffr adds nothing. Steps at Meta: the [WhatsApp guide](../guides/whatsapp.md). Without a connection WhatsApp only fills the Outbox.
+
+### Chat apps when you are in several Workspaces
+
+One chat app connection serves all your Workspaces. Who sets it up: an Organisation Admin connects Slack, and WhatsApp's Meta app and number, once for the Organisation; the Owner or Admin of each Workspace then switches it on for that Workspace ("Use Slack in this Workspace", "Use WhatsApp in this Workspace"). Telegram and Teams are switched on in each Workspace.
+
+To say which Workspace a number goes to, use the same word in every app:
+
+| App | What you send | What happens |
+| --- | --- | --- |
+| **Slack** | `/workspace` in your direct message with Ziffr | Shows your **Current Workspace** and lists the others; `/workspace 2` or `/workspace` and a name switches it. |
+| **Telegram** | `/workspace` | The same. |
+| **Microsoft Teams** | `/workspace` or `workspace` | The same. |
+| **WhatsApp** | `workspace`, then `switch 2` | Lists your Workspaces; `switch 2` changes the Current Workspace. |
+
+The rules are the same everywhere:
+
+- A number you send without being asked goes to your Current Workspace, and the answer names it.
+- If you are in several Workspaces and have not chosen one, Ziffr refuses the number, records nothing, and tells you to send `workspace` (or `/workspace`) to choose. Send the number again afterwards.
+- A reply to a message from Ziffr always goes to the Workspace that sent the question, whatever your Current Workspace is.
+- A Combined Prompt names its Workspace in its first line when you belong to more than one.
+- Only Workspaces you belong to, and that use the app, are ever named.
+- Slack added before `/workspace` existed must be added to Slack again once, by an Owner or Admin (an Organisation Admin on Ziffr Cloud), so the command appears; the Slack panel says so.
+- WhatsApp messages sent more than 24 hours after you last wrote name the Workspace when you are in several. They use new message templates that Meta must approve first; until then those messages wait in the Outbox.
 
 Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 

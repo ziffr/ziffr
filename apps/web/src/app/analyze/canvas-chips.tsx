@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 /** The role control of one chip: pressed on the one to explain, a button to make it so on the others. */
-function RoleButton({ m, explained, onExplain, disabled }: { m: Metric; explained: boolean; onExplain: () => void; disabled: boolean }) {
+function RoleButton({ m, explained, onExplain }: { m: Metric; explained: boolean; onExplain: () => void }) {
   return (
     <Button
       type="button"
@@ -18,7 +18,6 @@ function RoleButton({ m, explained, onExplain, disabled }: { m: Metric; explaine
       size="xs"
       aria-pressed={explained}
       aria-label={explained ? `${m.name} is the one to explain` : `Make ${m.name} the one to explain`}
-      disabled={disabled}
       onClick={() => { if (!explained) onExplain(); }}
       className={cn("max-sm:h-8", !explained && "text-muted-foreground")}
     >
@@ -28,7 +27,7 @@ function RoleButton({ m, explained, onExplain, disabled }: { m: Metric; explaine
 }
 
 /** The chips of the canvas. With one Metric it is the one to explain and needs no control. */
-export function CanvasChips({ ms, explainedId, onExplain, onRemove, disabled }: { ms: Metric[]; explainedId: number | null; onExplain: (id: number) => void; onRemove: (id: number) => void; disabled: boolean }) {
+export function CanvasChips({ ms, explainedId, onExplain, onRemove }: { ms: Metric[]; explainedId: number | null; onExplain: (id: number) => void; onRemove: (id: number) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
       {ms.map((m) => {
@@ -41,7 +40,7 @@ export function CanvasChips({ ms, explainedId, onExplain, onRemove, disabled }: 
               <Button type="button" variant="ghost" size="icon-xs" onClick={() => onRemove(m.id)} aria-label={`Take ${m.name} off the canvas`} className="text-muted-foreground"><X aria-hidden /></Button>
             </span>
             {ms.length > 1
-              ? <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{!explained && "Compared with"}<RoleButton m={m} explained={explained} onExplain={() => onExplain(m.id)} disabled={disabled} /></span>
+              ? <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{!explained && "Compared with"}<RoleButton m={m} explained={explained} onExplain={() => onExplain(m.id)} /></span>
               : <span className="text-xs font-medium">The one to explain</span>}
           </span>
         );

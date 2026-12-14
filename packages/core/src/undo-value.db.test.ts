@@ -1,4 +1,4 @@
-// Undo against the real database (ticket #1521; GLOSSARY: Undo, Submission Rule, Approval, Lock): what each Submission
+// Undo against the real database (ticket #1521; GLOSSARY: Undo, In-period Aggregation, Approval, Lock): what each Submission
 // Rule restores, and what is refused.
 import { afterEach, describe, expect, it, vi } from "vitest";
 // Imported first: "./access" and "./deliveries" import the engine in a circle, and an engine loaded from inside the
@@ -56,7 +56,7 @@ async function setup(rule: SubmissionRule = "overwrite") {
   return { w, owner, ann, ann_, m, send, undo, values, latest };
 }
 
-describe("Undo under each Submission Rule", () => {
+describe("Undo under each In-period Aggregation", () => {
   it("empties a period again after its only value, and the value can be sent anew", async () => {
     const t = await setup("reject");
     await t.send(10);
@@ -110,6 +110,19 @@ describe("Undo under each Submission Rule", () => {
 });
 
 describe("Undo is refused", () => {
+  it("for a value that changed nothing, sealed or not (#2724)", async () => {
+    for (const rule of ["overwrite", "add"] as const) {
+      const t = await setup(rule);
+      await t.send(10);
+      await t.send(rule === "add" ? 0 : 10);
+      await expect(t.undo()).rejects.toThrow(UNDO_REFUSALS.unchanged);
+      expect(await t.values()).toEqual([10]);
+      // A real change is still stored anew and can be undone.
+      await t.send(rule === "add" ? 5 : 20);
+      expect(await t.undo()).toMatchObject({ value: 10 });
+    }
+  });
+
   it("for another person, another Workspace and a key that did not send the value", async () => {
     const t = await setup();
     await t.send(10);

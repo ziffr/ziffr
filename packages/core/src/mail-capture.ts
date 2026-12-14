@@ -15,12 +15,12 @@ import type { InboundEmail, InboundOutcome } from "./inbound-email";
 import { addressIn, brandedParts, mailOn, sendMail, type MailTransport } from "./mail";
 import { captureSecretHash, wordsOf, type UnaskedMail } from "./mail-capture-read";
 import { takeCapture } from "./mail-capture-take";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { openNames } from "./sealed-columns";
 import type { SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { answerReadingOf, quickAddOf } from "./workspace-settings";
 
 /** How long a taken mail is remembered: far past the hours in which it could be taken. */
@@ -38,7 +38,7 @@ export async function takeUnaskedEmail(
   if (error) throw new Error("The address could not be read.");
   if (!row) return "unknown_token";
   const id = row.id as number, workspaceId = row.workspace_id as string, personId = row.person_id as string;
-  if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(workspaceId))) return "unknown_token";
+  if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(workspaceId))) return "unknown_token";
   if (await trialEnded(workspaceId)) return "expired";
   const address = await addressIn(workspaceId, personId);
   if (!address || !email.from || email.from !== address.toLowerCase()) return "wrong_sender";
@@ -46,7 +46,7 @@ export async function takeUnaskedEmail(
   if (!email.verified && email.failed) return "unverified";
   const membership = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (membership.error) throw new Error("The membership could not be read.");
-  if (!membership.data || (await personBlocked(personId))) return "refused";
+  if (!membership.data || (await personBlockedIn(personId, workspaceId))) return "refused";
   // Where no answer may go, nothing is taken: its sender could not know of it.
   if (!(await mailOn())) return "refused";
   // An old or undated message may be one sent again by somebody who kept it.

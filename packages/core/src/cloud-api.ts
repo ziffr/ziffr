@@ -21,7 +21,7 @@ import { forgetStoredSettings, settingSources, settingsInEffectStrict } from "./
 import { TRIAL_LIMITS, trialLimitNumberProblem, trialLimitOf, trialLimitProblem, trialLimitsFrom, type TrialLimitKey } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { LABEL_MAX, LIMIT_MAX, limitLabel, limitOf, metricCount, roomOf, syncDefaultLimit } from "./workspace-limits";
-import { assertMayLeave, isPracticeWorkspace } from "./practice";
+import { assertMayLeave, isPracticeOrShowcase } from "./practice";
 
 /** The header a call carries: `t=<unix time>, v1=<hex HMAC-SHA256>`. */
 export const CLOUD_SIGNATURE_HEADER = "ziffr-cloud-signature";
@@ -131,7 +131,7 @@ export async function cloudWorkspace(_caller: CloudCaller, workspaceId: string):
     db().from("workspace_limits").select("set_by, next_label, next_on").eq("workspace_id", id).maybeSingle(),
   ]);
   // Ziffr Cloud is told of no Practice Workspace (spec 0063).
-  if (!w || (await isPracticeWorkspace(id))) return none;
+  if (!w || (await isPracticeOrShowcase(id))) return none;
   const [metrics, limit] = await Promise.all([metricCount(id), limitOf(id)]);
   return {
     id, exists: true, metrics, limit: limit?.metrics ?? null, label: limit?.label ?? null, room: limit ? roomOf(limit.metrics) : null,

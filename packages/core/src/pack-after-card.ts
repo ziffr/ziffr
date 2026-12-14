@@ -63,7 +63,7 @@ export async function packCards(actor: Actor): Promise<PackCard[]> {
   const installs = [...new Set((data ?? []).map((r) => Number(r.install_id)))];
   const seen = new Set((await visibleDashboards(actor.workspaceId, actor.personId)).map((d) => Number(d.id)));
   return Promise.all(installs.map((id) => cardOf(actor, id, seen).catch((e: unknown): PackCard => {
-    console.error("The ways after a Pack's set-up could not be read:", e);
+    console.error("The ways after a Starter Kit's set-up could not be read:", e);
     return { installId: id, setUp: true, dashboard: null, finish: null, providers: 0, numbers: null, approver: false, invite: 0, check: false };
   })));
 }

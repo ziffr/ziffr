@@ -33,6 +33,15 @@ export function packDraftsOn(env: Record<string, string | undefined> = process.e
 /** Which Workspace thing each item of a draft's document was copied from, by the item's key: ids only. */
 export type PackDraftSources = Record<string, number | string>;
 
+/** The Offers each item of a draft was made from, by the item's key: ids only, kept on the server when the item is taken, never written into the Pack file.
+ * What a draft may hand out is asked of these again (spec 0100), not of what the item was taken from, which may have changed or gone since. */
+export type PackDraftOffered = Record<string, number[]>;
+
+/** The record of Offers for the items that are still in a draft: an entry of an item no longer there goes, any other stays whatever else changed. */
+export function offeredKept(offered: PackDraftOffered, keys: ReadonlySet<string>): PackDraftOffered {
+  return Object.fromEntries(Object.entries(offered).filter(([key, ids]) => keys.has(key) && ids.length > 0));
+}
+
 /** A draft as My Packs lists it: no more of the document than its name and version, either null when it cannot be read,
  * whether it can be checked on GitHub (the address itself stays on the server), whether a version of it was ever
  * published, and where its publishing stands (null for one never handed over; the Status Key stays on the server). */
@@ -40,7 +49,7 @@ export type PackDraftSummary = { id: string; name: string | null; version: strin
 
 /** A whole draft, for its creator only: the document is exactly the text last saved, `githubAddress` the file it was
  * imported from, or null. */
-export type PackDraft = { id: string; document: string; takenFrom: PackDraftSources; githubAddress: string | null; updatedAt: string };
+export type PackDraft = { id: string; document: string; takenFrom: PackDraftSources; offered: PackDraftOffered; githubAddress: string | null; updatedAt: string };
 
 /** Whether the actor may have Pack Drafts at all: an Owner, Admin or Member in person, on an Installation that has them. */
 export function mayHavePackDrafts(actor: Actor): boolean {
@@ -62,10 +71,10 @@ function draftId(id: unknown): string {
 /** Why a text can be no draft whatever it says, or null: it is no text, too large, or not made of whole characters. The
  * size is looked at before anything reads the text. */
 export function draftTextFault(document: unknown): string | null {
-  if (typeof document !== "string") return "A Pack Draft takes the text of a Pack file.";
+  if (typeof document !== "string") return "A Starter Kit Draft takes the text of a Starter Kit file.";
   // Never more bytes than characters, so a far too long text is refused before its bytes are counted.
   if (document.length > PACK_DRAFT_LIMITS.bytes || Buffer.byteLength(document, "utf8") > PACK_DRAFT_LIMITS.bytes) {
-    return "A Pack Draft holds at most 1 MiB.";
+    return "A Starter Kit Draft holds at most 1 MiB.";
   }
   // Half of a surrogate pair would not come back as it went in.
   if (/\p{Cs}/u.test(document)) return "This file holds characters that are no text.";
@@ -81,7 +90,7 @@ export function checkedDraftDocument(input: unknown): { document: string; name: 
   const checked = checkPack(document);
   if (!checked.ok) {
     const first = checked.problems[0];
-    throw new Refused(`This is no Pack Ziffr can keep. ${first.path ? `${first.path}: ` : ""}${first.message}`);
+    throw new Refused(`This is no Starter Kit Ziffr can keep. ${first.path ? `${first.path}: ` : ""}${first.message}`);
   }
   return { document, name: checked.pack.name, version: checked.pack.version };
 }
@@ -115,31 +124,37 @@ export async function listPackDrafts(actor: Actor): Promise<PackDraftSummary[]> 
 /** One of the actor's own drafts, whole. Anyone else's is Forbidden, as one that does not exist. */
 export async function readPackDraft(actor: Actor, id: string): Promise<PackDraft> {
   assertMayHaveDrafts(actor);
-  const { data, error } = await db().from("pack_drafts").select("id, document, taken_from, github_address, updated_at")
+  const { data, error } = await db().from("pack_drafts").select("id, document, taken_from, offered_ids, github_address, updated_at")
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", draftId(id));
   if (error) throw error;
   const [row] = await openRows("pack_drafts", actor.workspaceId, data);
   if (!row) throw new Forbidden();
-  if (typeof row.document !== "string") throw new Refused("This Pack Draft cannot be read.");
+  if (typeof row.document !== "string") throw new Refused("This Starter Kit Draft cannot be read.");
   return {
-    id: row.id as string, document: row.document, takenFrom: row.taken_from as PackDraftSources,
+    id: row.id as string, document: row.document, takenFrom: row.taken_from as PackDraftSources, offered: cleanOffered(row.offered_ids),
     githubAddress: row.github_address as string | null, updatedAt: row.updated_at as string,
   };
+}
+
+/** The stored record of Offers, held to its shape: an object of lists of whole numbers. */
+function cleanOffered(value: unknown): PackDraftOffered {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter((n): n is number => Number.isSafeInteger(n))] as const).filter(([, ids]) => ids.length));
 }
 
 /** Makes a draft of the actor's own from the text of a Pack file, checked here on the server. `takenFrom` is written by
  * the core for items copied from the Workspace (spec 0073, ticket 3), never from what a browser sends. `githubAddress`
  * is the file on GitHub it was imported from, held to the same rules as a typed one. */
-export async function createPackDraft(actor: Actor, document: string, takenFrom: PackDraftSources = {}, githubAddress?: string): Promise<{ id: string }> {
+export async function createPackDraft(actor: Actor, document: string, takenFrom: PackDraftSources = {}, githubAddress?: string, offered: PackDraftOffered = {}): Promise<{ id: string }> {
   assertMayHaveDrafts(actor);
   const checked = checkedDraftDocument(document);
   const address = githubAddress === undefined ? null : parseGithubFileAddress(githubAddress)?.address;
   if (address === undefined) throw new Refused(GITHUB_ADDRESS_WORDS);
   const id = randomUUID();
-  const row = await sealRow("pack_drafts", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, taken_from: takenFrom, ...checked, github_address: address });
+  const row = await sealRow("pack_drafts", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, taken_from: takenFrom, offered_ids: offered, ...checked, github_address: address });
   const { error } = await db().from("pack_drafts").insert(row);
   if (error?.code === TOO_MANY_CODE) {
-    throw new Refused(`You have ${PACK_DRAFT_LIMITS.perPerson} Pack Drafts, the most one person may have. Delete one first.`);
+    throw new Refused(`You have ${PACK_DRAFT_LIMITS.perPerson} Starter Kit Drafts, the most one person may have. Delete one first.`);
   }
   // Removed from the Workspace, or made a Guest, since the request began.
   if (error?.code === NO_MEMBER_CODE) throw new Forbidden();
@@ -148,15 +163,15 @@ export async function createPackDraft(actor: Actor, document: string, takenFrom:
 }
 
 /** Replaces the document of one of the actor's own drafts with another text of a Pack file, checked as a new one.
- * `takenFrom`, when given, replaces the record of where its items came from. With `ifUpdatedAt`, the draft's
+ * `takenFrom`, when given, replaces the record of where its items came from, `offered` the record of the Offers they were made from. With `ifUpdatedAt`, the draft's
  * `updatedAt` as the new text was made from it, only a draft unchanged since then is replaced; `changed` is what is said
  * otherwise. */
-export async function replacePackDraft(actor: Actor, id: string, document: string, also: { takenFrom?: PackDraftSources; ifUpdatedAt?: string; changed?: string } = {}): Promise<void> {
+export async function replacePackDraft(actor: Actor, id: string, document: string, also: { takenFrom?: PackDraftSources; offered?: PackDraftOffered; ifUpdatedAt?: string; changed?: string } = {}): Promise<void> {
   assertMayHaveDrafts(actor);
   const key = draftId(id);
   const checked = checkedDraftDocument(document);
   const { document: text, name, version } = await sealRow("pack_drafts", actor.workspaceId, { id: key, ...checked });
-  let update = db().from("pack_drafts").update({ document: text, name, version, updated_at: new Date().toISOString(), ...(also.takenFrom ? { taken_from: also.takenFrom } : {}) })
+  let update = db().from("pack_drafts").update({ document: text, name, version, updated_at: new Date().toISOString(), ...(also.takenFrom ? { taken_from: also.takenFrom } : {}), ...(also.offered ? { offered_ids: also.offered } : {}) })
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", key);
   // In the same statement, so that nothing saved in between is written over.
   if (also.ifUpdatedAt !== undefined) update = update.eq("updated_at", also.ifUpdatedAt);

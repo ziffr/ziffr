@@ -26,7 +26,7 @@ A new thing gets its word in the Glossary first, in the same change that brings 
 
 ## Say no more than the numbers show
 
-When Ziffr tells what it noticed in numbers, it writes a **Takeaway**: a sentence in the Metrics' own words and units, with what it is based on and, where it applies, how strong it is. Ziffr does not present what has gone together as a cause, or a forecast as a promise. "Can't tell from chance" is an answer too. See [Reading a Takeaway](../guides/reading-a-takeaway.md).
+When Ziffr tells what it noticed in numbers, it writes a **Takeaway**: a sentence in the Metrics' own words and units, with what it is based on and, where it applies, how strong it is. Ziffr does not present what has gone together as a cause, or a forecast as a promise. "Can't tell from these numbers" is an answer too. See [Reading a Takeaway](../guides/reading-a-takeaway.md).
 
 ## Errors
 

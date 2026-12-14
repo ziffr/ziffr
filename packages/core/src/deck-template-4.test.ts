@@ -1,5 +1,5 @@
 // The Deck Template format that lists Slide Types, ziffr.deck-template/4 (GLOSSARY: Deck Template, Slot, Slide Type,
-// Pack; spec 0069): its limits and the words it refuses, the Ziffr version a Pack holding one must state, that a Pack
+// Pack; spec 0069): its limits and the words it refuses, the Ziffr version a Starter Kit holding one must state, that a Pack
 // keeps such templates, and leaves them aside while decks Ziffr makes are switched off, and that slides the Metrics
 // cannot carry are not made.
 import { beforeEach, describe, expect, it, vi } from "vitest";

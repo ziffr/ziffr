@@ -138,10 +138,10 @@ describe("the Takeaway of a rank correlation", () => {
     expect(take(a, a.map((v) => -v)).sentence).toBe("Visits and Revenue tend to move in opposite directions over 24 months (strong).");
     expect(take(a, a, "changes").basis).toBe("compared by rank of change, growth removed, over 24 months");
   });
-  it("says it cannot tell from chance for a weak rank link", () => {
+  it("says it cannot tell from these numbers for a weak rank link", () => {
     const t = take(wavy(24, 7), wavy(24, 11));
     expect(t.strength).toBe("cant-tell");
-    expect(t.sentence).toMatch(/^Over 24 months, Visits and Revenue do not clearly move together: can't tell from chance\.$/);
+    expect(t.sentence).toMatch(/^Over 24 months, Visits and Revenue do not clearly move together: can't tell from these numbers\.$/);
   });
   it("refuses with fewer pairs than the Method's 6, and for series that hardly change, with no number", () => {
     const few = take([1, 2, 3, 4, 5], [5, 4, 3, 2, 1]);
@@ -178,7 +178,7 @@ describe("the Takeaway of a rank correlation", () => {
 });
 
 describe("the far-off caution reads the rank bar, not Pearson's", () => {
-  it("says 'without them' by the chance rule of a rank correlation: a rho that Pearson's bar would pass is not told from chance", () => {
+  it("says 'without them' by the chance rule of a rank correlation: a rho that Pearson's bar would pass is not told from these numbers", () => {
     const x = [1000, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => v * 10)];
     const y = [-1000, ...[5, 4, 2, 3, 6, 1, 10, 7, 8, 9].map((v) => v * 10)];
     const without = spearman(series(x).slice(1), series(y).slice(1))!;
@@ -186,7 +186,7 @@ describe("the far-off caution reads the rank bar, not Pearson's", () => {
     expect(strengthOf(without.rho, without.n)).not.toBe("cant-tell");
     expect(rankStrength(without.rho, without.n)).toBe("cant-tell");
     const t = spearmanTakeaway("A", "B", series(x), series(y), "month", "values", ctx);
-    expect(t.cautions[0]).toBe("This result is pulled by 1 month far from the rest; without them it reads can't tell from chance.");
+    expect(t.cautions[0]).toBe("This result is pulled by 1 month far from the rest; without them it reads can't tell from these numbers.");
   });
   it("and the link that changed is judged on ranks too: a rise that is steady in rank but not in size is not called weaker", () => {
     const x = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -215,7 +215,7 @@ describe("the changed-link check on ranks", () => {
 });
 
 describe("the changed-link check judges by ranks, in size and in words", () => {
-  it("calls a link flipped when the halves have opposite rank correlations, and names the latest half by the rank bar: 0.58 over 12 pairs is moderate by Pearson's bar and not told from chance by the rank bar", () => {
+  it("calls a link flipped when the halves have opposite rank correlations, and names the latest half by the rank bar: 0.58 over 12 pairs is moderate by Pearson's bar and not told from these numbers by the rank bar", () => {
     const first = Array.from({ length: 12 }, (_, i) => 12 - i);
     const last = [6, 1, 3, 4, 8, 2, 10, 7, 12, 9, 11, 5].map((v) => v + 12);
     const x = Array.from({ length: 24 }, (_, i) => i + 1);

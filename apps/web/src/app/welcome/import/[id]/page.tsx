@@ -18,12 +18,12 @@ export default async function ImportProgress({ params }: { params: Promise<{ id:
   if (!user) redirect("/login");
   const job = await importStatus(await personFor(user), (await params).id);
   if (!job) notFound();
-  const running = job.status !== "done" && job.status !== "failed";
+  const running = job.status !== "done" && job.status !== "failed" && job.status !== "stopped";
   const shown = COUNTS.filter(([k]) => Number((job.counts as Record<string, number>)[k] ?? 0) > 0);
   return (
     <AuthShell>
       {running && <Refresh />}
-      <AuthHeading title={job.status === "done" ? "Your Workspace is ready" : job.status === "failed" ? "The import did not work" : "Importing a Workspace"}>
+      <AuthHeading title={job.status === "done" ? "Your Workspace is ready" : job.status === "failed" ? "The import did not work" : job.status === "stopped" ? "The import stopped" : "Importing a Workspace"}>
         {job.status === "failed" ? "Nothing was kept: no Workspace and no key were left behind." : job.status === "done" ? "Everything the file holds is in a new Workspace, sealed under its own key." : `${job.status === "uploading" ? "Receiving the file" : job.status === "checking" ? "Checking the whole file first" : "Writing the Workspace"}. You can leave this page open or come back to it.`}
       </AuthHeading>
       <DesktopOnly path={`/welcome/import/${job.id}`} />
@@ -35,11 +35,13 @@ export default async function ImportProgress({ params }: { params: Promise<{ id:
           <p className="text-muted-foreground">{job.recordsDone.toLocaleString("en")}{job.recordsTotal ? ` of ${job.recordsTotal.toLocaleString("en")}` : ""} lines read</p>
         </div>
       )}
-      {job.status === "failed" && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 p-3 text-sm">{job.problem}</p>}
+      {(job.status === "failed" || job.status === "stopped") && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 p-3 text-sm">{job.problem}</p>}
       {job.status === "done" && (
         <div className="space-y-3 text-sm">
           <ul className="space-y-1">{shown.map(([k, label]) => <li key={k}>{Number((job.counts as Record<string, number>)[k]).toLocaleString("en")} {label}</li>)}</ul>
           {(job.counts.derivedValuesSkipped ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.derivedValuesSkipped} values of computed Metrics were not imported: Ziffr computes them again.</p>}
+          {(job.counts.valuesOutsideRange ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.valuesOutsideRange} restored values lie outside the allowed range of their Metric. They were put back as they were.</p>}
+          {(job.counts.rangesLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.rangesLeftOut} allowed {job.counts.rangesLeftOut === 1 ? "range was" : "ranges were"} left off: a Total takes none, or the range did not fit the Metric&apos;s own targets. You can set them again on the Metrics.</p>}
           {(job.counts.tagsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.tagsLeftOut} Tags did not fit a limit and were left off.</p>}
           <p className="text-muted-foreground">The people of the file are on the Team page as invitations that have not been sent. Metrics are yours; they pass to the people who owned them when those join. Decks are laid out when you first open them.</p>
           <form action={openImported}><input type="hidden" name="id" value={job.id} /><Button type="submit" className="w-full">Open the Workspace</Button></form>

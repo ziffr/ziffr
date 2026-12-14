@@ -28,11 +28,12 @@ import { themeFor } from "@ziffr/core/themes";
 import type { Theme } from "@ziffr/core/types";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import type { ComponentProps } from "react";
+import { MAX_OFFERED_PER_DECK } from "@ziffr/core/offered-limits";
 import { DeleteDeckDialog } from "../delete-deck";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null };
 /** What saving the deck as a Deck Template needs; sent to its owner only. */
 type AsTemplate = Pick<ComponentProps<typeof SaveMadeDeckDialog>, "metrics" | "existing">;
 
@@ -44,7 +45,7 @@ const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--
 const SELECT = "mt-1 w-full";
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, sharing = null, asTemplate = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null }: Props) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -136,7 +137,8 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
       </div>
 
       {offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{offeredGone === 1 ? "1 slide shows" : `${offeredGone} slides show`} a Metric that is no longer available.</p>}
-      {leftOut - offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone === 1 ? "1 slide is left out" : `${leftOut - offeredGone} slides are left out`}: it shows a Metric or a Snapshot you cannot see.</p>}
+      {tooMany > 0 && <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{tooMany === 1 ? "1 slide is" : `${tooMany} slides are`} not shown: this deck holds more than {MAX_OFFERED_PER_DECK} offered Metrics. Take some out to see them again.</p>}
+      {leftOut - offeredGone - tooMany > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone - tooMany === 1 ? "1 slide is left out" : `${leftOut - offeredGone - tooMany} slides are left out`}: it shows a Metric or a Snapshot you cannot see.</p>}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">

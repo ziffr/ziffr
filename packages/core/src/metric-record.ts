@@ -137,7 +137,7 @@ async function definitionFile(s: Shared, m: Metric & Row): Promise<RecordFile> {
     ["name", word(m.name)], ["short name", word(m.slug)], ["description", word(m.description)], ["how it is calculated", word(m.calculation_note)], ["other names", otherNamesFrom(m.other_names).join("; ")],
     ["owner", name(m.owner_id)], ["period", word(m.period)], ["unit", word(m.unit)], ["unit stands", word(m.unit_position)], ["format", word(m.format)], ["decimals", word(m.decimals)],
     ["submission rule", word(m.submission_rule)], ["good direction", word(m.polarity)], ["aggregation", word(m.aggregation)],
-    ["target from", value(m.target_min)], ["target to", value(m.target_max)], ["attainment", word(m.attainment_method ?? "as the Workspace computes it")], ["ask for a note", word(m.formula || m.total_targets ? "" : ASK_NOTE_LABEL[isAskNote(m.ask_note) ? m.ask_note : ASK_NOTE_DEFAULT])],
+    ["target from", value(m.target_min)], ["target to", value(m.target_max)], ["lowest allowed", value(m.allowed_min)], ["highest allowed", value(m.allowed_max)], ["attainment", word(m.attainment_method ?? "as the Workspace computes it")], ["ask for a note", word(m.formula || m.total_targets ? "" : ASK_NOTE_LABEL[isAskNote(m.ask_note) ? m.ask_note : ASK_NOTE_DEFAULT])],
     ["sources", (m.sources ?? []).join(", ")], ["tags", [...(s.tags.get(m.id) ?? [])].sort().join(", ")],
     ["workflow", word((workflow as { name?: string } | null)?.name)], ["retention", retentionWords(m.retention)], ["archived on", word(m.archived_at)],
   ];

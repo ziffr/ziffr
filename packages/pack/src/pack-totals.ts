@@ -47,7 +47,7 @@ export function checkTotals(p: Pack, at: At): void {
     if (m.total.targets === "parts" && (m.metric.targetMin !== undefined || m.metric.targetMax !== undefined)) at(`${here}.total.targets`, "is “parts”: the target is the parts' targets added up, so the entry has no Target Range of its own.");
     const part = entries.get(m.total.of);
     const refuse = (why: string) => at(`${here}.total.of`, `names “${m.total!.of}”, ${why}`);
-    if (!part) return refuse("which is not a Metric Catalog entry of this Pack.");
+    if (!part) return refuse("which is not a Metric Catalog entry of this Starter Kit.");
     if (part.per === undefined) return refuse("which is in no Repeat: a Total adds up the Metrics made once for each line of one.");
     if (part.total || part.metric.formula !== undefined) return refuse("a Derived Metric: the parts of a Total take values.");
     if (part.metric.aggregation === "none") return refuse("whose Aggregation is none: a Total cannot add it up over longer periods.");

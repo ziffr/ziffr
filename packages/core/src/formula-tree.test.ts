@@ -570,3 +570,15 @@ describe("the tree from what the widget was given", () => {
     expect(refusal(treeFromData(PROFIT, d))).toContain("Condensed Values");
   });
 });
+
+describe("a week Derived Metric over days, shown by a month (spec 0108)", () => {
+  it("draws the input over the days of the weeks counted in the month, as the widget shows the month", () => {
+    const rev = metric({ id: 1, slug: "rev", name: "Revenue", period: "day", aggregation: "sum", decimals: 0 });
+    const net = metric({ id: 2, slug: "net", name: "Net", period: "week", formula: "{rev}", aggregation: "none", decimals: 0 });
+    // One per day from 23 February 2026, today Sunday 10 May: April counts the five weeks of 30 March to 27 April, 35 days.
+    const days = Array.from({ length: 77 }, (_, i) => { const d = new Date(Date.UTC(2026, 1, 23 + i)); return ob(rev, d.toISOString().slice(0, 10), 1, i + 1); });
+    const data = canvas([rev, net], buildSeries([rev, net], days, undefined, undefined, 1, "2026-05-10"), { today: "2026-05-10" });
+    const m = ok(treeFromData(net, data, { display: "month" }));
+    expect(m.boxes.map((b) => [b.label, b.value])).toEqual([["Net", 35], ["Revenue", 35]]);
+  });
+});

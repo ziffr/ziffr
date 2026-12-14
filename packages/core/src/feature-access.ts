@@ -34,8 +34,14 @@ export const FREE_CATALOGUE_VERSION = 1;
 
 /** The registry. A key that is not here cannot be read, set or pushed. Prices and plans are data, never code. */
 export const FEATURES = {
+  // The Organisation Admin screens (spec 0114): who works in the Organisation, Block, Requests. Hosted Team and Business only, and
+  // The Organisation Admin Installation Setting must be on as well; see organisation-gate.ts, the one place both are read.
+  organisation_admin: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Organisation Admin screens: see who works in the Organisation's Workspaces, and ask for people to be added or removed." },
   release_lists: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Release Lists: publish a number to named Recipients, who confirm a change." },
   release_list_recipients: { kind: "number", combine: "override_replaces_size", tier: "paid", default: 0, description: "The distinct Recipients an Owner may tell across all their lists; pending invitations count." },
+  // The paid Analysis "Where does each stand?" (spec 0097, ee/peer-standing): the most peers one standing may use. The free 3 is a
+  // taste, so `free` with a default of 3 (a License never lowers it); a grant gives more, up to 50; 0 switches the Analysis off.
+  peer_standing_peers: { kind: "number", combine: "override_replaces_size", tier: "free", default: 3, description: "Peer standing: the most peers one standing (\"Where does each stand?\") may use; the free 3 is a taste." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },

@@ -8,13 +8,14 @@
 // foreign or hidden; the per-person hand-over reads nothing about the items and answers only counts. No answer, Version
 // or Audit Log line carries the name of an item, so a private item is never named.
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { ServerFault } from "./server-fault";
 import { refuseInDemo } from "./demo";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
 import { deliverNotice } from "./deliveries";
 import { visibleDashboards, visibleDecks } from "./access";
+import { handoverReveals, unseenOnObjects } from "./reveal-consent";
 
 /** The most ticked items one call takes. */
 export const CONTENT_HANDOVER_MAX = 50;
@@ -52,6 +53,8 @@ async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: strin
   // As `removeMember`: only an Owner takes an Owner's things. Checked again here, right before the write, so a Member promoted
   // to Owner since the first check is not moved by an Admin. A failed lookup throws and the item is not moved.
   if (actor.role !== "owner" && from !== actor.personId && (await ownersAmong(ws, [from])).has(from)) return false;
+  // The owner sees every Metric on it (#2949): never move it to someone who cannot see them all; Metrics are shared first.
+  if ((await unseenOnObjects(ws, to, [{ type: kind, id }])).size) throw new Refused(handoverReveals(toName));
   const { data: moved, error } = await db().from(TABLE[kind]).update({ owner_id: to }).eq("id", id).eq("workspace_id", ws).eq("owner_id", from).select("id");
   if (error || !moved?.length) return false;
   // From here the owner column has moved: a failure is reported as moved, with an incomplete record, never as not handed over.
@@ -78,10 +81,12 @@ async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: strin
 }
 
 /** Hands over the ticked Dashboards and Decks (`items`, at most 50) or everything one person owns (`fromPersonId`) to a
- * current member who can own things. Only an Owner or Admin, as a person, and never in the demo. */
+ * current member who can own things. Only an Owner or Admin, as a person, and never in the demo. `notify: false` sends the
+ * new owner no notice: for a build that hands things to made-up people (the Showcase Runner), never set from a request. */
 export async function handOverContent(
   actor: Actor,
   input: { items?: unknown; fromPersonId?: unknown; toPersonId: unknown; keepEditor?: unknown },
+  options: { notify?: boolean } = {},
 ): Promise<ContentHandoverAnswer> {
   refuseInDemo(actor);
   if (actor.key || !actor.personId || !actor.workspaceId) throw new Forbidden();
@@ -132,8 +137,8 @@ export async function handOverContent(
       try {
         const moved = await moveOne(actor, w.kind, w.id, from, to, names.get(from)!, toName, keepEditor);
         results.push({ ...w, ok: moved !== false, message: moved === "moved" ? "Handed over." : moved === "incomplete" ? "Handed over, but its record is incomplete." : "It changed hands meanwhile; look again." });
-      } catch {
-        results.push({ ...w, ok: false, message: "Could not be handed over. Try again." });
+      } catch (e) {
+        results.push({ ...w, ok: false, message: e instanceof Refused ? e.message : "Could not be handed over. Try again." });
       }
     }
     const done = results.filter((r) => r.ok).length;
@@ -166,7 +171,7 @@ export async function handOverContent(
   }
 
   // One notice for the lot, naming no item: the new owner finds them in Content.
-  if (answer.done > 0) {
+  if (answer.done > 0 && options.notify !== false) {
     const by = await nameOf(actor.personId);
     const n = answer.done;
     await deliverNotice(ws, { recipientId: to, senderId: actor.personId, subject: `You now own ${n} ${n === 1 ? "item" : "items"}`, text: `${by} handed ${n} ${n === 1 ? "Dashboard or Deck" : "Dashboards and Decks"} over to you. You decide who sees ${n === 1 ? "it" : "them"}. Find ${n === 1 ? "it" : "them"} under Content.`, link: "/content", quiet: true }).catch(() => {});

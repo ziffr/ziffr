@@ -27,6 +27,10 @@ export type DeckDrawingInput = {
   data: CanvasData;
   /** By slide id, what a `snapshot` slide is drawn from instead of `data`: the numbers its Snapshot kept (spec 0061). */
   kept?: Record<string, KeptNumbers>;
+  /** By slide id, whose Offered Metrics the slide shows ("Alder"): its source line then ends "Offered by Alder" (spec 0100 ticket 4). */
+  offeredBy?: Record<string, string>;
+  /** The ids of Metrics laid over from other Workspaces: "About these slides" never lists them (their names and links stay out of a copy). */
+  offeredIds?: number[];
   theme: { tokens: ThemeTokens; slides: ThemeSlides };
   /** The deck's own footer words; absent or null: the Theme's. */
   footer?: string | null;
@@ -128,6 +132,11 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     return { source, kept, type: Object.hasOwn(types, source.type) ? types[source.type]! : unknown(source.type) };
   });
   const held = new Set(input.data.metrics.map((m) => m.id));
+  const offeredIds = new Set(input.offeredIds ?? []);
+  const offeredNoteOf = (slideId: string): string | undefined => {
+    const by = input.offeredBy?.[slideId];
+    return by ? `Offered by ${by}` : undefined;
+  };
   const facts: DeckFacts = {
     name: input.name,
     period: input.period,
@@ -136,7 +145,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     footer: input.footer ?? theme.footer,
     agenda: [],
     // Kept numbers are not what "About these slides" is about: each of those slides says what it is as of.
-    listed: [...new Set(shown.flatMap(({ source, kept }) => (kept ? [] : source.metrics.filter((id) => held.has(id)))))],
+    listed: [...new Set(shown.flatMap(({ source, kept }) => (kept ? [] : source.metrics.filter((id) => held.has(id) && !offeredIds.has(id)))))],
     address: input.viewLink ? null : ownAddress(input.address),
     viewLink: input.viewLink === true,
     dense: design.dense === true && input.viewLink !== true,
@@ -148,7 +157,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     const { kept } = s;
     const asked = kept ? s.type.fill(s.source, kept.data, { ...facts, period: kept.period, today: kept.data.today ?? facts.today }) : s.type.fill(s.source, input.data, facts);
     // Under a Snapshot Part stands what its numbers are as of, in place of the live source line.
-    const filled = kept ? { ...asked, source: kept.line } : asked;
+    const by = input.offeredBy?.[s.source.id];
+    const filled = kept ? { ...asked, source: kept.line } : by && !("cannot" in asked) ? { ...asked, source: [asked.source, `Offered by ${by}`].filter(Boolean).join(" · ") } : asked;
     // A template's worded headline reads only the slide's own listed Metrics, and none where one of them is not there.
     const listed = s.source.says && !("cannot" in filled) ? listedData(s.source, input.data) : null;
     const said = listed ? worded(s.source.says!, listed.metrics, listed.data) : null;
@@ -206,7 +216,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         headline,
         sections,
         section: type.section,
-        source: design.id === "kicker" && filled.source && !kept ? `Ziffr · ${facts.period}` : filled.source,
+        // A kicker design shows its own line; the offered note must stay in it, first so that a long line never cuts it.
+        source: design.id === "kicker" && filled.source && !kept ? [offeredNoteOf(source.id), `Ziffr · ${facts.period}`].filter(Boolean).join(" · ") : filled.source,
         topic: input.topic,
         kicker: `${source.kicker ?? type.section} · ${kept?.period ?? facts.period}`,
         note: "cannot" in filled ? undefined : filled.note,

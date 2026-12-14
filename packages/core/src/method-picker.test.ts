@@ -31,6 +31,8 @@ import type { Metric, Point } from "./types";
 const ctx: TakeawayContext = { style: "1,234.5" };
 const FORBIDDEN = /cause|because|significan|p-value|regression|r²|\br2\b|coefficient|confiden/i;
 const AVOID = /\bseries\b|\bmodel\b|\bgoal\b|variance|outlier|insight|\banswer\b/i;
+/** Words of statistics a person who knows none would have to look up. */
+const TRADE = /correlat|regress|significan|p-value|variance|residual|\blag(s|ged)?\b|\brank|\bpartial|outlier|confiden|distribution|coefficient|standard deviation|\btrend|seasonal|\bmedian|\bpopulation\b|\bskew|\bfit(s|ted)?\b|typical miss|\bsample\b/i;
 const UNIT = { unit: "€", unit_position: "after" as const, decimals: 0 };
 const month = (i: number) => `${2020 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
 const at = (vs: number[]): Point[] => vs.map((value, i) => ({ period: month(i), value }));
@@ -56,10 +58,10 @@ describe("the registry is whole", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(Object.keys(RUNNERS).sort()).toEqual([...ids].sort());
     for (const e of ENTRIES) {
-      const { useWhen, dontUseWhen } = textsOf(e);
-      for (const s of [e.name, e.sentence, useWhen]) expect(s.trim().length, `${e.id} has a text`).toBeGreaterThan(10);
+      const { example, notWhen, cannot, wrong } = textsOf(e);
+      for (const s of [e.name, e.sentence, example, cannot, wrong]) expect(s.trim().length, `${e.id} has a text`).toBeGreaterThan(10);
       expect(e.technical.trim().length, `${e.id} has a technical name`).toBeGreaterThan(3);
-      expect(dontUseWhen.length, `${e.id} says when not to use it`).toBeGreaterThan(0);
+      expect(notWhen.length, `${e.id} says when not to use it`).toBeGreaterThan(0);
       expect(WANTS.map((w) => w.id), e.id).toContain(e.want);
       expect(["forecast", "correlation", null]).toContain(e.widget);
       expect([null, "what-moves", "what-needs", "what-if", "reach-target", "did-it-work"]).toContain(e.recipe);
@@ -68,8 +70,8 @@ describe("the registry is whole", () => {
 
   it("shows no forbidden word and no word the GLOSSARY says to avoid", () => {
     for (const e of ENTRIES) {
-      const { useWhen, dontUseWhen } = textsOf(e);
-      const all = [e.name, e.sentence, e.technical, useWhen, ...dontUseWhen, ...e.slots.map((s) => s.question), ...e.settings.flatMap((s) => [s.question, s.hint])];
+      const { example, notWhen, cannot, wrong } = textsOf(e);
+      const all = [e.name, e.sentence, e.technical, example, ...notWhen, cannot, wrong, ...e.slots.map((s) => s.question), ...e.settings.flatMap((s) => [s.question, s.hint])];
       for (const s of all) {
         expect(s, `${e.id}: ${s}`).not.toMatch(FORBIDDEN);
         expect(s, `${e.id}: ${s}`).not.toMatch(AVOID);
@@ -78,17 +80,30 @@ describe("the registry is whole", () => {
     for (const w of WANTS) expect(w.question).not.toMatch(FORBIDDEN);
   });
 
+  it("speaks to a person who knows no statistics: no word of the trade, and short sentences (#2506)", () => {
+    const guide = readFileSync(repoFile("docs/guides/methods.md"), "utf8");
+    // The technical name in small type is the one place for these words; everywhere else a person reads plain ones.
+    const blocks = [...guide.matchAll(/\*\*In everyday words\.\*\*\n\n([\s\S]*?)\n\n/g)].map((m) => m[1].replace(/\*\*/g, ""));
+    const shown = ENTRIES.flatMap((e) => {
+      const { example, notWhen, cannot, wrong } = textsOf(e);
+      return [e.name, e.sentence, example, ...notWhen, cannot, wrong, ...e.slots.map((s) => s.question), ...e.settings.flatMap((s) => [s.question, s.hint])];
+    });
+    for (const s of [...shown, ...blocks.flatMap((b) => b.split("\n"))]) expect(s).not.toMatch(TRADE);
+    for (const s of shown) for (const sentence of s.split(/(?<=[.?!:]) /)) expect(sentence.split(/\s+/).length, sentence).toBeLessThanOrEqual(25);
+  });
+
   it("agrees with the Methods guide: the texts are its words, and every Method of the guide is offered or said not to be", async () => {
     const { generate } = (await import(/* @vite-ignore */ repoFile("scripts/method-picker-texts.mjs").href)) as { generate: () => string };
     expect(readFileSync(new URL("./method-picker-texts.json", import.meta.url), "utf8"), "run node scripts/method-picker-texts.mjs").toBe(generate());
     const guide = readFileSync(repoFile("docs/guides/methods.md"), "utf8");
     for (const e of ENTRIES) expect(guide, `${e.id}'s entry`).toContain(`\n## ${e.catalogue}\n`);
     // A section with its Use it when and Don't use it when is a Method: offered by an entry, or one of the few that are not picked.
-    const NOT_PICKED = ["Drivers", "Importance", "Predict", "Track record", "Reach chance", "Heads-ups: moving together and stopped moving together", "Heads-ups about one Metric: change of direction, Target out of reach, unusual for the season"];
+    const NOT_PICKED = ["Where does each stand? (Peer standing)", "Drivers", "Importance", "Predict", "Track record", "Heads-ups: moving together and stopped moving together", "Heads-ups about one Metric: change of direction, Target out of reach, unusual for the season"];
     const sections = [...guide.matchAll(/^## (.+)\n[\s\S]*?(?=^## |$(?![\s\S]))/gm)].filter((m) => m[0].includes("**Use it when.**")).map((m) => m[1]);
     const offered = new Set(ENTRIES.map((e) => e.catalogue as string));
     expect(sections.filter((s) => !offered.has(s) && !NOT_PICKED.includes(s)), "a Method of the guide the picker neither offers nor excuses").toEqual([]);
     expect([...offered].filter((s) => !sections.includes(s)), "an entry whose guide section has no Use it when").toEqual([]);
+    for (const s of sections) expect(guide, `${s} opens with its everyday words`).toContain(`\n## ${s}\n\n**In everyday words.**`);
   });
 
   it("covers every Method the suitability checks know, or says why not", () => {

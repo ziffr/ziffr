@@ -248,9 +248,11 @@
               "hubspot",
               "bigquery",
               "snowflake",
+              "airtable",
               "hubspot-forecast",
               "salesforce-forecast",
-              "pipedrive-forecast"
+              "pipedrive-forecast",
+              "any"
             ],
             "description": "the id of one of the templates Ziffr ships, such as “google-sheets”"
           },
@@ -279,7 +281,7 @@
         "metrics": {
           "type": "array",
           "maxItems": 50,
-          "description": "Metric Catalog entries, each a ziffr.metric/1 or ziffr.metric/2 document under “metric”.",
+          "description": "Metric Catalog entries, each a ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document under “metric”.",
           "items": {
             "type": "object",
             "properties": {
@@ -290,7 +292,7 @@
               },
               "metric": {
                 "type": "object",
-                "description": "A ziffr.metric/1 or ziffr.metric/2 document, checked by its own schema."
+                "description": "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its own schema."
               }
             },
             "required": [

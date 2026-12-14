@@ -308,7 +308,9 @@ const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings"
 function feedFlow(s, reads) {
   const when = s.schedule ?? DAILY;
   const w = new WF(`${s.key}-feed`, `${s.label} to Ziffr (values)`);
-  w.note(`${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.extraNote ? 420 : 340);
+  const readMe = w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.extraNote ? 420 : 340);
+  // The Read me sits above the row of notes below, clear of every node and of those notes.
+  readMe.position = [-60, -80 - readMe.parameters.height];
   w.add(when.name, "n8n-nodes-base.scheduleTrigger", { rule: when.rule }, 0, 300, 1.2);
   w.timezone = "UTC"; // "at 9" and "the month that has just ended" are both read in UTC, whatever zone the n8n server is set to
   w.settings(s.settings, 220, 300);
@@ -333,6 +335,14 @@ function feedFlow(s, reads) {
   asked.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 30000 };
   asked.onError = "continueRegularOutput";
   w.add("Wait to try again", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, x + 880, 500, 1.1);
+  // One yellow note over each part, so a person sees what each node is for. They hold no Feed Key and no address.
+  const note = (name, text, nx, width, height = 190, ny = 80) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, nx, ny);
+  note("Settings", "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.", 210, 210);
+  note("What is filled", "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.", 430, 210);
+  note(s.readNoteTitle ?? "What it reads", s.readNoteText ?? `What it reads\n\n${s.reads}\n\nCredential: ${s.credLabel ?? s.label}.`, 650, 220 * (names.length + 1) - 10);
+  note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
+  note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.", x + 430, 660);
+  note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
   const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "What now", "Route"];
   for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
   w.link("Route", "Check the answers", 0);
@@ -370,6 +380,50 @@ const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures")
   }, x, y, 2.2, { credentials: { microsoftExcelOAuth2Api: { name: "Microsoft Excel account" } } });
   return ["Read the table"];
 });
+
+/** How it updates (spec 0110), the part Airtable can push: three nodes that start a run are in the file, and which of them are on is the whole choice.
+ * On a schedule = only "Every day" on (as shipped). When something changes = "Airtable pings" and "Keep the webhook alive" on, "Every day" off.
+ * Both = all three on (the daily read is the full read that catches anything a ping missed). The mapping nodes are the same ones in every case, and
+ * nothing here counts or compares: a ping only starts the same read, and Ziffr decides what an identical set or a repeated key means. */
+function airtableChanges(w) {
+  const API = "https://api.airtable.com/v0/bases/";
+  w.add("Airtable pings", "n8n-nodes-base.webhook", { httpMethod: "POST", path: "REPLACE-WITH-A-LONG-RANDOM-STRING", responseMode: "onReceived", options: { rawBody: true } }, 0, 900, 2, { webhookId: nid(w.key, "pings-webhook"), disabled: true });
+  w.add("Keep the webhook alive", "n8n-nodes-base.scheduleTrigger", { rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: 3 }] } }, 0, 1100, 1.2, { disabled: true });
+  w.add("Webhook settings", "n8n-nodes-base.set", { assignments: { assignments: [["baseId", "REPLACE-WITH-THE-BASE-ID"], ["webhookId", "REPLACE-WITH-THE-AIRTABLE-WEBHOOK-ID"], ["macSecret", "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET"]].map(([name, value]) => ({ id: nid(w.key, "set" + name + "hook"), name, value, type: "string" })) }, includeOtherFields: true, options: { includeBinary: true } }, 220, 1000, 3.4);
+  w.code("Check the ping", code("airtable-ping"), 440, 900);
+  w.http("Read what changed", "GET", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/payloads?limit=50' + ($json.cursor ? '&cursor=' + $json.cursor : '') }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 900);
+  w.code("Keep the cursor", code("airtable-cursor"), 880, 900);
+  w.code("Only on the daily visit", code("airtable-alive"), 440, 1100);
+  w.http("Refresh the webhook", "POST", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/refresh' }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 1100);
+  const note = (name, text, x, y, width, height) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, x, y);
+  note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day is on (as shipped).\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off Every day.\nBoth: switch all three on; Every day is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
+  note("Check the ping", "Check the ping\n\nOnly a ping signed with this webhook's MAC secret goes on; a forged, unsigned or foreign ping stops here and nothing happens. Fill in Webhook settings and give Airtable pings a long random path.", 430, 1180, 440, 130);
+  w.link("Airtable pings", "Webhook settings");
+  w.link("Keep the webhook alive", "Webhook settings");
+  w.link("Webhook settings", "Check the ping");
+  w.link("Webhook settings", "Only on the daily visit");
+  w.link("Check the ping", "Read what changed");
+  w.link("Read what changed", "Keep the cursor");
+  w.link("Keep the cursor", "Settings");
+  w.link("Only on the daily visit", "Refresh the webhook");
+  return w;
+}
+const AIRTABLE = {
+  key: "airtable", id: "airtable", system: "airtable", label: "Airtable", file: "airtable-feed.json", guide: "airtable-feed.md",
+  reads: "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
+  needs: "An Airtable personal access token with only the scope data.records:read and access to that one base, stored as an n8n credential.",
+};
+const airtableFeed = () => airtableChanges(feedFlow({ ...AIRTABLE, figures: fill(code("airtable-figures"), { LABEL: AIRTABLE.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseId", "REPLACE-WITH-THE-BASE-ID"], ["tableId", "REPLACE-WITH-THE-TABLE-ID"], ["Metric field", ""], ["Value field", ""], ["Period field", ""], ["Period unit", ""], ["Metric map", ""]], fillIn: "which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional)", readNames: ["Read the table"] }, (w, x, y) => {
+  // Search with no formula lists every record, paged by n8n through Airtable's API; "Figures" keeps the first 500. Read only.
+  w.add("Read the table", "n8n-nodes-base.airtable", {
+    authentication: "airtableTokenApi", resource: "record", operation: "search",
+    base: { __rl: true, value: "={{ $('Settings').first().json.baseId }}", mode: "id" },
+    table: { __rl: true, value: "={{ $('Settings').first().json.tableId }}", mode: "id" },
+    returnAll: true, options: {},
+    // alwaysOutputData: an empty table still reaches the check, which fails the run in words instead of ending it quietly (tried in n8n).
+}, x, y, 2.1, { credentials: { airtableTokenApi: { name: "Airtable account" } }, alwaysOutputData: true });
+  return ["Read the table"];
+}));
 
 const STRIPE = {
   key: "stripe", id: "stripe", system: "stripe", label: "Stripe", file: "stripe-feed.json", guide: "stripe-feed.md",
@@ -577,7 +631,36 @@ const pipedriveForecast = () => crmFeed(PIPEDRIVE_FORECAST, (w, x, y) => {
   return ["Read won deals", "Read open deals"];
 });
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, STRIPE, HUBSPOT, BIGQUERY, SNOWFLAKE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST];
+// ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----
+const ANY = {
+  key: "any", id: "any", system: "any", label: "Any system", file: "any-feed.json", guide: "any-feed.md",
+  reads: "Whatever you put in: read your own system with its n8n node and hand over plain rows, a metric (the Metric's slug), a value and, if you like, the period's first day. Everything on the Ziffr side is done for you.",
+  needs: "An n8n node or credential that can read your system, read only.",
+};
+const ANY_READ_ME = `Any system to Ziffr: values
+
+What it does: on a schedule it asks Ziffr which periods already hold a value, takes the rows your system hands over, checks them, sends them to a Feed with a stable key, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused.
+
+Four things to do:
+1. Fill in the Settings node.
+2. Put your system in: replace the node "Put your system here" with your own nodes, ending in plain rows.
+3. Add a Header Auth credential for the Feed Key on What is filled and Send to Ziffr.
+4. Press Execute workflow once, then turn on the schedule.
+
+What it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).`;
+const anyFeed = () => {
+  const w = feedFlow({
+    ...ANY, readMe: ANY_READ_ME, readNoteTitle: "Put your system here", readNoteText: "Put your system here\n\nReplace this node with your own nodes. Read only, and keep your system's login in an n8n credential, never in a node.\nThe node Figures after them must hand over plain rows: metric (the Metric's slug), value (a number) and, if you like, period (the period's first day, YYYY-MM-DD; without it the row is for the current period). At most 500 rows. Nothing else is sent.", fillIn: "the Metric slug",
+    settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["metric", "REPLACE-WITH-THE-METRIC-SLUG"]],
+    figures: code("any-figures"),
+  }, (w, x, y) => {
+    w.add("Put your system here", "n8n-nodes-base.noOp", {}, x, y, 1);
+    return ["Put your system here"];
+  });
+  return w;
+};
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, STRIPE, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -589,7 +672,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "stripe-feed.json": stripeFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "stripe-feed.json": stripeFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),

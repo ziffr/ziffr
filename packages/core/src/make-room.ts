@@ -38,7 +38,7 @@ export async function makeRoomPlan(actor: Actor, to: number): Promise<RoomPlan> 
   const seen = await visibleMetricIds(ws, actor.personId, all);
   const visible = all.filter((m) => seen.has(m.id));
   const latest = new Map<number, string>();
-  if (visible.length) for (const o of await getRecentObservations(ws, 1, visible.map((m) => m.id))) {
+  if (visible.length) for (const o of await getRecentObservations(ws, 1, visible.map((m) => m.id), { withHeld: true })) {
     const was = latest.get(o.metric_id);
     if (!was || o.period_start > was) latest.set(o.metric_id, o.period_start);
   }

@@ -19,13 +19,18 @@ import { StatusBadge } from "@/components/status";
 import { periodRecordUrl } from "@/lib/period-record-url";
 import type { PeriodStateName } from "@ziffr/core/types";
 import { FillIn } from "../fill-in";
+import { ConsolidateReadings, type ConsolidateWords } from "../consolidate-readings";
+import { consolidationPreview } from "@ziffr/core/consolidate-period";
+import type { InPeriodAggregation } from "@ziffr/core/period-aggregation";
+
+const KIND_WORD: Record<InPeriodAggregation, string> = { last: "latest", first: "first", sum: "sum", average: "average", min: "lowest", max: "highest" };
 
 const STATE: Record<PeriodStateName, string> = { asked: "Asked, waiting for the value", submitted: "In, not approved yet", approval: "Waiting for Approval", published: "Published", locked: "Locked" };
 
 /** One step in the words of the history list; the value is struck through where a later step replaced it. */
 function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => string }) {
   const words: Record<PeriodStep["kind"], string> = {
-    submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
+    submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", changed: "Changed to", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
     approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked", undone: "Undone",
   };
   return (
@@ -62,6 +67,14 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
   // The button shows only to those who may move the waiting Approval; the core decides (approval-hand-over.ts).
   const handOver = await handOverOffer(actor, m.id, record.period);
   const write = (v: number | null) => formatValue(m, v, numberStyle);
+  // Offered only to who may change the Metric, and only where readings can be folded without changing the figure; the core decides.
+  const preview = await consolidationPreview(actor, m.id, record.period).catch(() => null);
+  const label = periodLabel(record.period, m.period, yearStart);
+  const consolidate: ConsolidateWords | null = preview?.ok ? {
+    headline: `${preview.readings} reading${preview.readings === 1 ? "" : "s"} in ${label} become 1 figure: ${KIND_WORD[preview.kind]} ${write(preview.figure)}${preview.alreadyFolded ? ` (with ${preview.alreadyFolded} already folded)` : ""}`,
+    stays: `What stays readable: first ${write(preview.stays.first)}, last ${write(preview.stays.last)}, lowest ${write(preview.stays.min)}, highest ${write(preview.stays.max)}, ${preview.stays.count} readings in all, sum ${write(preview.stays.sum)}.`,
+    warning: preview.open ? "This period is not over yet. Readings that arrive later start counting again from this figure." : null,
+  } : null;
   return (
     <div className="mx-auto max-w-3xl">
       {safeBack(back) ? <BackLink back={back} /> : <Link href={`/metrics/${m.slug}?tab=history`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> {m.name}</Link>}
@@ -84,6 +97,8 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
           </div>
         )}
       </section>
+
+      {preview?.ok && consolidate && <ConsolidateReadings metricId={m.id} period={record.period} token={preview.token} words={consolidate} periodLabel={label} />}
 
       {notes && (
         <div id="notes" className="scroll-mt-20">

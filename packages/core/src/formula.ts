@@ -4,12 +4,24 @@
 // one's (ticket #619). target({commit}) reads a Metric's target for the period (spec 0062). A formula is read
 // whole or refused (spec 0022): anything it cannot read gives no value, never a number from the part it could read.
 import { bitLength, fractionOf, fractionOfText, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "./exact";
+import { derivedPeriodProblem } from "@ziffr/pack/derived-period";
 import type { Metric, Point } from "./types";
 import { spendOn, widthOf } from "./work-bound";
 
-/** The slugs of the metrics a Derived Metric's formula reads, each once. */
+/** The slugs of the metrics a Derived Metric's formula reads, each once. An offered input is written {offered:12}, the Metric's id in
+ * the Workspace that offered it (spec 0104): no slug has a colon, so it never names a Metric of this Workspace. */
 export function formulaInputs(formula: string): string[] {
-  return [...new Set([...formula.matchAll(/\{([a-z0-9-]+)\}/g)].map((m) => m[1]))];
+  return [...new Set([...formula.matchAll(/\{([a-z0-9-]+|offered:[1-9][0-9]{0,15})\}/g)].map((m) => m[1]))];
+}
+
+/** The ids, in their source, of the offered inputs a formula reads ({offered:12}), each once, in the order written. Pure. */
+export function offeredInputIds(formula: string): number[] {
+  // formulaInputs has already fixed the shape; no slug has a colon, so only an offered input has something after it.
+  return formulaInputs(formula).flatMap((s) => {
+    // A slug has no colon, so nothing follows it: Number(undefined) is NaN, which is not a safe integer.
+    const id = Number(s.split(":")[1]);
+    return Number.isSafeInteger(id) ? [id] : [];
+  });
 }
 
 /** Whether a formula reaches back to the previous period (prev or change): such a Derived Metric has a value for a
@@ -94,7 +106,7 @@ function parse(formula: string): { ok: true; node: Node } | { ok: false; reason:
   if (formula.length > FORMULA_MAX_LENGTH) return { ok: false, reason: `The formula is longer than ${FORMULA_MAX_LENGTH} characters.` };
   const tokens: Token[] = [];
   // Stryker disable next-line Regex: white space is read one character or a run at a time, and left out either way
-  const re = /\s+|(?:prev|change|target)\s*\(\s*\{[a-z0-9-]+\}\s*\)|\{[a-z0-9-]+\}|\d+(?:\.\d+)?|[()+\-*/]/y;
+  const re = /\s+|(?:prev|change|target)\s*\(\s*\{[a-z0-9-]+\}\s*\)|\{(?:[a-z0-9-]+|offered:[1-9][0-9]{0,15})\}|\d+(?:\.\d+)?|[()+\-*/]/y;
   for (let at = 0; at < formula.length; ) {
     re.lastIndex = at;
     const m = re.exec(formula);
@@ -302,12 +314,12 @@ export function inputsProblem(metric: Pick<Metric, "formula" | "period" | "input
   // the exception: its parts take values, so it is worked out first and a formula may read it (spec 0058).
   const derived = used.filter((m) => m.formula && !m.total).map((m) => m.name);
   if (derived.length) return `${derived.join(" and ")} ${derived.length === 1 ? "is a Derived Metric itself" : "are Derived Metrics themselves"}: compute from the Metrics ${derived.length === 1 ? "it is" : "they are"} made of.`;
-  const periods = new Set(used.map((m) => m.period));
-  if (periods.size > 1) return "Its inputs are counted by different periods, so no period has a value of each. Give them the same period.";
-  const [p] = periods;
-  if (p && p !== metric.period) return `Its inputs are counted by ${p}, it by ${metric.period}. Give it the period of its inputs.`;
-  return null;
+  // One period rule for the form, the core and the starter kit check (packages/pack/src/derived-period.ts). The
+  // same-period Aggregation check belongs to checkFormula, so it is left out here.
+  return derivedPeriodProblem(metric.period, used.map(asPeriodInput), usesPrevious(metric.formula), "Metric", false);
 }
+
+const asPeriodInput = (m: FormulaInput) => ({ name: m.name, period: m.period, aggregation: m.aggregation });
 
 /** The inputs of a formula set to Aggregation none, by name; they have no quarter of months. */
 function notCombining(formula: string, inputs: FormulaInput[]): string[] {
@@ -347,7 +359,5 @@ export function checkFormula(formula: string, inputs: FormulaInput[], metric?: P
   const own = metric?.period ?? bySlug.get(slugs[0])!.period;
   const periods = inputsProblem({ formula, period: own }, inputs);
   if (periods) return periods;
-  // A formula that reaches back is never combined into longer periods, so an input without an Aggregation is fine.
-  const none = usesPrevious(formula) ? [] : notCombining(formula, inputs);
-  return none.length ? `${noneWords(none)}: set ${none.length === 1 ? "it" : "them"} to sum, average or last value, so this Metric can be combined into longer periods.` : null;
+  return derivedPeriodProblem(own, known(formula, inputs).map(asPeriodInput), usesPrevious(formula));
 }

@@ -100,8 +100,14 @@ export type GridChart = {
   cells: { row: number; col: number; r: number | null; word: string | null }[];
 };
 
+/** One peer in a ranked chart: its name, its value and its place (1 is best; peers of the same value share a place). A peer without a value is not drawn. Never an id. */
+export type RankedRow = { label: string; value: number; place: number };
+
+/** Peers in order of place, best first, with a line at the middle and, where the Method gives one, the middle half shaded (Peer standing, spec 0097). It carries only names, values and places the person may see. */
+export type RankedChart = { kind: "ranked"; unit: ChartUnit; rows: RankedRow[]; middle: number; half: { lo: number; hi: number } | null };
+
 /** One picture of a result. */
-export type ChartPart = LinesChart | ForecastChart | ScatterChart | BarsChart | EffectsChart | GridChart;
+export type ChartPart = LinesChart | ForecastChart | ScatterChart | BarsChart | EffectsChart | GridChart | RankedChart;
 /** The pictures of a result, top to bottom. */
 export type ResultChart = ChartPart[];
 

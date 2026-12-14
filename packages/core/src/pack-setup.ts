@@ -13,7 +13,8 @@
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
 import { db } from "./db";
 import { packWord, track } from "./analytics";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
+import { RevealNeedsConfirm } from "./reveal-consent";
 import { audit } from "./audit-log";
 import { feedChoices, addFeedToMetric } from "./feeds";
 import { addSubmitters, createMetric, deleteMetric, metricEffects, MetricKept, SUBMITTERS_PER_CHANGE, type MetricEffects } from "./metrics";
@@ -89,7 +90,9 @@ export type PackSetupResult = { metrics: { id: number; slug: string; name: strin
   /** The Metrics made whose targets someone sets next, since a formula of the Pack reads them, such as a quota. */
   targetsToSet: { slug: string; name: string }[];
   /** The Tags of an entry that a limit kept off its Metric (the Metric is made either way), by Metric: the page says so. */
-  tagsLeftOut: { metric: string; tags: string[] }[] };
+  tagsLeftOut: { metric: string; tags: string[] }[];
+  /** The Other Names an entry brings that another Metric of the Workspace answers to already (left out, never taken over), by Metric. */
+  otherNamesLeftOut: { metric: string; names: string[]; hidden: number }[] };
 
 /** An error's words when they are Ziffr's own, written for people: a plain Error, a refusal or a limit. */
 export const wordsForPeople = (e: unknown): string | null =>
@@ -136,9 +139,12 @@ export type Progress = {
   dashboards: Map<number, { id: number; name: string }>;
   shares: number;
   widgets: number;
+  /** Widgets left as they are because the new Metrics would show to people who cannot see them (#2949); said on the page. */
+  widgetsKept: number;
   totals: number;
   messages: number;
   tagsLeftOut: PackSetupResult["tagsLeftOut"];
+  otherNamesLeftOut: PackSetupResult["otherNamesLeftOut"];
 };
 
 /** Of the Metrics made, those whose targets the Pack's formulas read. For a Total that adds its parts' targets up they
@@ -176,6 +182,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     });
     // The entry's Tags were put on it by createMetric, as this person; a limit leaves words out, never the Metric.
     if (m.tagsLeftOut.length) done.tagsLeftOut.push({ metric: planned.name, tags: m.tagsLeftOut });
+    if (m.otherNamesLeftOut.length || m.otherNamesHidden) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut, hidden: m.otherNamesHidden });
     // Its inputs are made before it, in its own line or outside every Repeat, so the formula names them by their slugs.
     if (e.formula) {
       const slug = (key: string) => [...done.metrics.values()].find((x) => x.key === key && (x.line === planned.line?.name || x.line === null))?.slug ?? b.given.get(key)!;
@@ -237,8 +244,15 @@ async function makeDashboards(actor: Actor, b: Blueprint, theme: number | null, 
   for (const w of b.additions.widgets) {
     // Read again as it is now, and changed as by hand: only someone who may edit it gets this far.
     const now = await editableWidget(actor, w.id);
-    await updateWidget(actor, w.id, { metricIds: [...now.metric_ids, ...w.add.map((plan) => done.metrics.get(plan)!.id)] });
-    done.widgets++;
+    try {
+      await updateWidget(actor, w.id, { metricIds: [...now.metric_ids, ...w.add.map((plan) => done.metrics.get(plan)!.id)] });
+      done.widgets++;
+    } catch (e) {
+      // A shared dashboard would show the new Metrics to people who cannot see them yet, and a Set up cannot ask: it keeps the widget
+      // as it is, goes on, and says so; the person adds the Metrics by hand, which asks (#2949).
+      if (!(e instanceof RevealNeedsConfirm)) throw e;
+      done.widgetsKept++;
+    }
   }
   for (const t of b.additions.totals) {
     // `open` is what the tick said: a Total opened since is refused by the same check as by hand.
@@ -288,7 +302,7 @@ async function takeUp(actor: Actor, b: Blueprint, made: MadeThing[], done: Progr
  * else (a database's or a provider's text) goes to the log. */
 export function stoppedWords(e: unknown, done: Progress, earlier: number): Error {
   const so = [...[...done.metrics.values()].map((m) => m.name), ...[...done.workflows.keys()].map((w) => `the Workflow ${w.name}`), ...[...done.dashboards.values()].map((d) => `the dashboard ${d.name}`)];
-  if (!wordsForPeople(e)) console.error("Set up from a Pack stopped:", e);
+  if (!wordsForPeople(e)) console.error("Set up from a Starter Kit stopped:", e);
   const why = wordsForPeople(e) ?? "Setting up stopped on something unexpected.";
   const made = so.length ? so.join(", ") : earlier ? `${earlier} things in earlier steps` : "";
   return new Error(`${why}${made ? ` Made before it stopped: ${made}.` : ""}`);
@@ -300,7 +314,7 @@ export const SETUP_STEP_METRICS = 20;
 export type SetupRun = { id: number; step: number };
 /** What one step did: the whole Set up, or how far it is. */
 export type PackSetupStep =
-  | { done: false; run: SetupRun; made: number; of: number; tagsLeftOut: PackSetupResult["tagsLeftOut"] }
+  | { done: false; run: SetupRun; made: number; of: number; tagsLeftOut: PackSetupResult["tagsLeftOut"]; otherNamesLeftOut: PackSetupResult["otherNamesLeftOut"] }
   | { done: true; result: PackSetupResult };
 
 /** What the guided set-up (pack-start.ts) brings to a step: its record, taken up already, which stays open when the
@@ -324,7 +338,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   let record: SetupRecord | null = resumed?.record ?? null;
   // Made in order: Workflows, then Metric by Metric (inputs first) with their Submitters and Stand-ins, then
   // dashboards, Shares and the Send Snapshot step. All of it was checked; only what changed meanwhile can still refuse.
-  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [] };
+  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
   try {
     b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null);
@@ -345,7 +359,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     await guided?.record.staffed(staffing.map((m) => done.metrics.get(m.plan)!.id));
     if (done.metrics.size < b.metrics.length) {
       await record!.keep(done.messages);
-      return { done: false, run: { id: record!.id, step: record!.step }, made: done.metrics.size, of: b.metrics.length, tagsLeftOut: done.tagsLeftOut };
+      return { done: false, run: { id: record!.id, step: record!.step }, made: done.metrics.size, of: b.metrics.length, tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut };
     }
     await makeDashboards(actor, b, p.theme, tickedShares(b, input?.shares), record!, done);
     await guided?.after(b, done.metrics);
@@ -367,7 +381,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const known = await db().from("pack_installs").select("pack_id, signed, source").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
   track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed, known?.source), steps_done: metrics.length });
   const stoppedNote = await unsubscribedNote(actor, b);
-  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: b.additions.byHand, targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut } };
+  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: [...b.additions.byHand, ...(done.widgetsKept ? [`${done.widgetsKept} widget${done.widgetsKept === 1 ? " was" : "s were"} left as ${done.widgetsKept === 1 ? "it is" : "they are"}: adding the new Metrics would show them to people who cannot see them yet. Add them by hand; that asks you first.`] : [])], targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
 }
 
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a
@@ -391,7 +405,7 @@ export async function writeFormula(actor: Actor, m: { id: number; name: string }
   const { error } = why ? { error: null } : await db().from("metrics").update({ formula, sources: [] }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (why || error) {
     if (self) await deleteMetric(actor, m.id, self.name).catch(() => undefined);
-    throw new Error(`“${m.name}” could not be made${why ? `: ${why}` : "."}`);
+    throw new Refused(`“${m.name}” could not be made${why ? `: ${why}` : "."}`);
   }
-  await recordVersion("metric", m.id, actor.personId, { message: "Made a Derived Metric from its Pack's entry" });
+  await recordVersion("metric", m.id, actor.personId, { message: "Made a Derived Metric from its Starter Kit's entry" });
 }

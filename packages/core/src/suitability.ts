@@ -394,12 +394,30 @@ function aboutLine(xs: Fraction[], ys: Fraction[]): Fraction[] {
   return ys.map((y, i) => sub(sub(y, my), mul(slope, dx[i])));
 }
 
+/** The place value of the last digit the values are written to, as a fraction: 1 for whole numbers, 1/10 for one decimal, and so on. */
+function lastDigit(values: readonly number[]): Fraction {
+  let places = 0;
+  for (const v of values) {
+    let d = 0;
+    while (
+      d < 12 &&
+      Math.abs(Math.round(v * 10 ** d) - v * 10 ** d) > 1e-9 * Math.max(1, Math.abs(v) * 10 ** d)
+    )
+      d++;
+    places = Math.max(places, d);
+  }
+  return div(whole(1), whole(10 ** places));
+}
+
 /** The most likely step in level of a series that has a straight-line trend: for each split with at least 4 values each side,
  * y = a + b·position + c·(1 from the split on) is fitted exactly (the step and the values both taken about the straight
  * line, so c = Σ s·y ÷ Σ s² on what is left), and the split with the smallest sum of squared misses wins (the earliest on a
  * tie). `big` says the step is `SUITABILITY.shift.misses` typical misses or more, decided exactly as (n − 3) · c² ≥ 9 · SSE
- * (the typical miss is s = √(SSE ÷ (n − 3))); `misses` is the step in typical misses. Null for fewer than 8 values or a best
- * split with no step (c = 0). */
+ * (the typical miss is s = √(SSE ÷ (n − 3))); `misses` is the step in typical misses. A step no larger than the last digit the
+ * values are written to is not `big` where the line moves at least two digits over the series: it is what rounding does to a straight
+ * line (whole numbers falling from 40 to 6 repeat a value now and then, so a line and a step of 1 fit them exactly, which would count the
+ * misses as none at all). A flat count that goes from 1 to 2 has no such line and stays `big`. Null for fewer than 8
+ * values or a best split with no step (c = 0). */
 export function levelShift(points: Point[], span: Span): { index: number; period: string; step: number; misses: number; big: boolean } | null {
   const rows = read(points);
   const n = rows.length;
@@ -418,7 +436,16 @@ export function levelShift(points: Point[], span: Span): { index: number; period
   const best = fits.reduce((a, b) => (cmp(b.sse, a.sse) < 0 ? b : a));
   if (best.c.num === ZERO) return null;
   const [c2, sse] = [mul(best.c, best.c), best.sse];
-  const big = cmp(mul(whole(n - 3), c2), mul(whole(SUITABILITY.shift.misses ** 2), sse)) >= 0;
+  const digit = lastDigit(rows.map((r) => nearest(r.value)));
+  // Rounding only where the step is no larger than the last digit and the straight line moves at least two digits over the series
+  // (|slope| · span ≥ 2 digits): there the values repeat and jump by a digit now and then. A flat count that goes from 1 to 2 is a real step.
+  const [mx, my] = [div(total(xs), whole(n)), div(total(rows.map((r) => r.value)), whole(n))];
+  const dx = xs.map((x) => sub(x, mx));
+  const drift = mul(div(total(dx.map((d, i) => mul(d, sub(rows[i].value, my)))), total(dx.map((d) => mul(d, d)))), sub(xs[n - 1], xs[0]));
+  const stepIsDigit = cmp(c2, mul(digit, digit)) <= 0;
+  const lineMoves = cmp(mul(drift, drift), mul(whole(4), mul(digit, digit))) >= 0;
+  const onlyRounding = stepIsDigit && lineMoves;
+  const big = cmp(mul(whole(n - 3), c2), mul(whole(SUITABILITY.shift.misses ** 2), sse)) >= 0 && !onlyRounding;
   // The typical miss is 0 for a perfect step on a line: the step is then beyond any count of misses.
   const misses = sse.num === ZERO ? Infinity : Math.sqrt(nearest(div(mul(whole(n - 3), c2), sse)));
   return { index: best.index, period: rows[best.index].period, step: nearest(best.c), misses, big };

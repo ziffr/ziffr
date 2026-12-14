@@ -23,6 +23,7 @@ import { whatMoves, whatNeeds } from "./takeaways/fit-takeaway";
 import { whatIfRecipe } from "./takeaways/what-if-takeaway";
 import { correlationTakeaway, refusalTakeaway, sayIn, type Takeaway, type TakeawayContext } from "./takeaways/takeaway";
 import type { CaseKey } from "./takeaways/wording";
+import { outsideRangeNotes, withOutsideRangeNotes } from "./takeaways/outside-range-note";
 import { matrixTakeaway } from "./takeaways/matrix-takeaway";
 import type { BreakdownRow, Metric, Point } from "./types";
 import type { YearStart } from "./periods";
@@ -178,7 +179,9 @@ export const RUNNERS: Record<EntryId, Runner> = {
 
 /** Runs an entry on what the person picked, through its Takeaway rule. */
 export function runEntry(entry: PickerEntry, w: PickWorld, picked: Picked): Takeaway {
-  return RUNNERS[entry.id](w, picked);
+  const t = RUNNERS[entry.id](w, picked);
+  // An approved value outside a Metric's allowed range counts like any other; the Takeaway only says it is part of the numbers (spec 0107, #2615).
+  return withOutsideRangeNotes(t, outsideRangeNotes(Object.values(picked.slots).flat(), (m) => ownPoints(w, m), w.ctx));
 }
 
 // ---- Reading what a browser sent --------------------------------------------------------------------------------------------

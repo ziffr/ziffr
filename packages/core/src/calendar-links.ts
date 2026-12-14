@@ -8,11 +8,12 @@ import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { audit } from "./audit-log";
 import { calendarFile } from "./calendar-ics";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { calendarEntries } from "./schedule";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { refuseInDemo } from "./demo";
 import { assertMayLeave } from "./practice";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 
 /** Most fetches of one link in an hour; more are refused (429) until the hour is over. */
 export const CALENDAR_FETCHES_PER_HOUR = 60;
@@ -44,6 +45,7 @@ export async function myCalendarLink(actor: Actor): Promise<CalendarLinkInfo | n
  * `/cal/<secret>.ics`, shown this once. The "no names" choice carries over unless given. */
 export async function makeCalendarLink(actor: Actor, opts: { noNames?: boolean } = {}): Promise<{ secret: string }> {
   assertMayHaveLink(actor);
+  await assertNotMadeUp(actor, "make a Calendar Link");
   await assertMayLeave(actor.workspaceId, "calendar_link");
   const secret = randomBytes(32).toString("base64url");
   const before = await myCalendarLink(actor);
@@ -108,7 +110,7 @@ export async function fetchCalendar(secret: unknown, origin: string, now = new D
   ]);
   if (!member || !ws || link.workspace_id === DEMO_WORKSPACE_ID) return { status: "not_found" };
   // A Blocked User's Calendar Link shows nothing (spec 0066).
-  if (await personBlocked(link.person_id)) return { status: "not_found" };
+  if (await personBlockedIn(link.person_id, link.workspace_id)) return { status: "not_found" };
   // An ended trial shows nothing more, as its keys do not work either.
   if ((ws.trial_ends_at && new Date(String(ws.trial_ends_at)) <= now) || ws.closed_by_admin_at) return { status: "not_found" };
   if (!link.allowed) return { status: "rate_limited" };

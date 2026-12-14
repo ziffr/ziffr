@@ -37,9 +37,10 @@ describe("a Total as each person is given it", () => {
   it("shows its sums to someone who sees every part, and to no one else until it is open", async () => {
     const { w, sara, ben, eva, total, rest, open } = await setup();
     const owners = await getCanvasData(w.id, sara);
-    expect(owners.series[total.slug]).toEqual([{ period: "2026-01-01", value: 17 }, { period: "2026-02-01", value: 19 }]);
-    expect(owners.series[rest.slug]).toEqual([{ period: "2026-01-01", value: 7 }, { period: "2026-02-01", value: 8 }]);
-    expect(owners.pending[total.id]).toEqual(["2026-02-01"]);
+    // Eva's February waits for Approval, so it has no number and the Total has none for that period (spec 0107).
+    expect(owners.series[total.slug]).toEqual([{ period: "2026-01-01", value: 17 }]);
+    expect(owners.series[rest.slug]).toEqual([{ period: "2026-01-01", value: 7 }]);
+    expect(owners.pending[total.id]).toBeUndefined(); // the held period has no number to mark as waiting
 
     const closed = await getCanvasData(w.id, ben);
     expect(closed.series[total.slug]).toEqual([]);
@@ -61,12 +62,12 @@ describe("a Total as each person is given it", () => {
     const { w, sara, ben, total, rest, open } = await setup();
     const keyOf = async (person: string) => (await actorForKey((await createAccessKey(w.actor(person), { name: "Script", scopes: ["metrics:read"], expiresOn: inDays(30) })).secret))!;
     const [owner, other] = [await keyOf(sara), await keyOf(ben)];
-    expect((await listObservations(owner, total.slug, { limit: 10 })).items.map((i) => [i.value, i.state])).toEqual([[17, "recorded"], [19, "awaiting_approval"]]);
+    expect((await listObservations(owner, total.slug, { limit: 10 })).items.map((i) => [i.value, i.state])).toEqual([[17, "recorded"]]);
     expect((await listObservations(other, total.slug, { limit: 10 })).items).toEqual([]);
     expect((await listObservations(other, rest.slug, { limit: 10 })).items).toEqual([]);
     expect((await getMetric(owner, total.slug)).formula).toBeNull();
     await open();
-    expect((await listObservations(other, total.slug, { limit: 10 })).items.map((i) => i.value)).toEqual([17, 19]);
+    expect((await listObservations(other, total.slug, { limit: 10 })).items.map((i) => i.value)).toEqual([17]);
   });
 
   it("goes out with no view that does not say who may have it", async () => {

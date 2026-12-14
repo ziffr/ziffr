@@ -8,7 +8,7 @@ import * as feeds from "@ziffr/core/feeds";
 /** Creates a Feed (Owners and Admins). */
 export async function createFeed(name: string) {
   return attempt(async () => {
-    await feeds.createFeed(await currentActor(), String(name ?? ""));
+    await feeds.createFeed(await currentActor(), String(name ?? ""), "state");
     revalidatePath("/connectors/coming-in/feeds");
   });
 }
@@ -17,6 +17,14 @@ export async function createFeed(name: string) {
 export async function renameFeed(feedId: string, name: string) {
   return attempt(async () => {
     await feeds.renameFeed(await currentActor(), String(feedId), String(name ?? ""));
+    revalidatePath("/connectors/coming-in/feeds");
+  });
+}
+
+/** Turns "Feed wins over other channels" on or off for a Feed (Owners and Admins). */
+export async function setFeedWinsOverPeople(feedId: string, on: boolean) {
+  return attempt(async () => {
+    await feeds.setFeedWinsOverPeople(await currentActor(), String(feedId), on === true);
     revalidatePath("/connectors/coming-in/feeds");
   });
 }

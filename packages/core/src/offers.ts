@@ -13,7 +13,8 @@
 // database cannot: Practice and Trial Workspaces (open question 5), the Metric's own eligibility (`carriesInOffer`, the rule
 // the read function applies), and who may.
 //
-// An Offer is made with `beyond_members` false, always: the switch is `setOfferBeyondMembers` below (ticket 7).
+// An Offer is made with `beyond_members` and `allow_calculations` false, always: the switches are `setOfferBeyondMembers` and
+// `setOfferAllowCalculations` below (spec 0088 ticket 7, spec 0104 ticket 1).
 //
 // The Audit Log, in both Workspaces. Two writes in the order Offer, then entry (no migration in this ticket, so no SQL function
 // that does both): the source's entry is required, and when it cannot be written the Offer just made is removed again, so an
@@ -29,9 +30,11 @@ import { Forbidden, type Actor } from "./actor";
 import { recordAudit, sealedAuditRowIn } from "./audit-log";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
+import { calculatedMetricsByOffer, keptValuesByOffer, recordCalculationsStopped } from "./calculated-stop";
 import { refuseInDemo } from "./demo";
 import { carriesInOffer, isOrdinaryWorkspace, memberRoles, mayOffer, offerHolds, standsBehind } from "./offered-metrics";
 import { offersAreOn } from "./accepts-offers";
+import { describedDeck, describedMetricIds } from "./deck-form";
 import { openRows } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
 import { widgetMetricIds } from "./widget-metrics";
@@ -55,9 +58,21 @@ export type OfferOfMetric = {
   endedBecause: string | null;
   /** Whether the Offer's beyond-members switch is on (spec 0088 D1, D6): View Links, Guests, Decks shared by link, Access Keys. */
   beyond: boolean;
+  /** Whether the Offer's "Allow use in calculated Metrics" switch is on (spec 0104 D1): the target may keep a copy of the numbers inside a calculation. */
+  allowCalculations: boolean;
+  /** Whether the Offer's "May count in the fund's anonymous view" switch is on (spec 0097 Part B, rule 1): the target may count this Metric among peers in a view it publishes to its companies. */
+  anonymousStanding: boolean;
   /** D8: how many Dashboards of the target show it ("used on 3 Dashboards"): a count only, no person, no Dashboard named.
    * Null for an Offer that ended (nothing is counted any more). */
   usedOn: number | null;
+  /** Spec 0100 ticket 4: how many Decks of the target list it, as a count only (no person, no Deck named). Null for an ended Offer.
+   * Snapshots are not counted: they keep their own copy of the number, so a withdrawn Offer does not reach them. */
+  usedOnDecks: number | null;
+  /** Spec 0104 decision 9: how many calculated Metrics of the target are built on it and still take values ("used in 2 calculated Metrics"): a count only,
+   * never a name, a formula, a value, a person or a place. Null for an Offer that ended. */
+  usedInCalculations: number | null;
+  /** Spec 0104 decision 2: after the Offer ended, how many calculated values the target kept (a count only: no Metric, no value, no name). Null while it stands. */
+  keptValues: number | null;
 };
 
 /** How many Dashboards of each target Workspace have a Widget that names this Metric (its list, story panels or free layout):
@@ -75,6 +90,20 @@ async function dashboardsShowing(targetWorkspaceIds: string[], metricId: number)
     on.set(ws, (on.get(ws) ?? new Set<number>()).add(w.dashboard_id as number));
   }
   for (const [ws, set] of on) counts.set(ws, set.size);
+  return counts;
+}
+
+/** How many made Decks of each target Workspace list this Metric on a slide: one read of the targets' Decks, counted here. A count per
+ * target and nothing else leaves (D8). A deck whose slides Ziffr does not read counts for nothing. */
+async function decksShowing(targetWorkspaceIds: string[], metricId: number): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!targetWorkspaceIds.length) return counts;
+  const { data, error } = await db().from("decks").select("workspace_id, document, made").in("workspace_id", targetWorkspaceIds).eq("made", true);
+  if (error) throw new Error(READ_FAILED);
+  for (const d of data ?? []) {
+    const description = describedDeck(d.document, d.made);
+    if (description && describedMetricIds(description).includes(metricId)) counts.set(d.workspace_id as string, (counts.get(d.workspace_id as string) ?? 0) + 1);
+  }
   return counts;
 }
 
@@ -145,7 +174,7 @@ export async function makeOffer(actor: Actor, input: { metricId: unknown; target
   const { metric } = await offerable(actor, input?.metricId);
   const targetId = input?.targetWorkspaceId;
   if (typeof targetId !== "string" || !UUID.test(targetId)) throw new Error(NO_TARGET);
-  if (!carriesInOffer(metric)) throw new Error("This Metric cannot be offered: it adds up other Metrics or is calculated from one that does, so its numbers depend on who reads them.");
+  if (!carriesInOffer(metric)) throw new Error("This Metric cannot be offered: it adds up other Metrics, is calculated from one that does, or is calculated from numbers offered by another Workspace (an offered number is never offered on).");
   if (metric.archived_at) throw new Error("An archived Metric cannot be offered. Bring it back first.");
   const rows = await workspaceRows([actor.workspaceId, targetId.toLowerCase()]);
   const src = rows.get(actor.workspaceId), target = rows.get(targetId.toLowerCase());
@@ -156,7 +185,7 @@ export async function makeOffer(actor: Actor, input: { metricId: unknown; target
   const existing = await db().from("offers").select("id").eq("metric_id", metric.id).eq("target_workspace_id", tid).is("withdrawn_at", null).maybeSingle();
   if (existing.error) throw new Error(READ_FAILED);
   if (existing.data) return { status: "already", offerId: existing.data.id as string };
-  const made = await db().from("offers").insert({ source_workspace_id: actor.workspaceId, target_workspace_id: tid, metric_id: metric.id, created_by: actor.personId, beyond_members: false }).select("id").single();
+  const made = await db().from("offers").insert({ source_workspace_id: actor.workspaceId, target_workspace_id: tid, metric_id: metric.id, created_by: actor.personId, beyond_members: false, allow_calculations: false, anonymous_standing: false }).select("id").single();
   if (made.error || !made.data) {
     const code = (made.error as { code?: string } | null)?.code;
     if (code === "23505") { // two at once: the other one stands
@@ -202,6 +231,7 @@ export async function withdrawOffer(actor: Actor, offerId: unknown): Promise<{ w
 
 /** Sets withdrawn_at on a live Offer (once: the update only touches a row not yet withdrawn) and records it in both logs. */
 async function endOffer(sourceId: string, by: string | null, offerId: string, kind: "offer.withdrawn" | "offer.ended"): Promise<boolean> {
+  const began = Date.now() - 5000;
   const { data, error } = await db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", offerId).eq("source_workspace_id", sourceId).is("withdrawn_at", null).select("metric_id, target_workspace_id");
   if (error) throw new Error("The Offer could not be ended. Nothing was changed.");
   const row = data?.[0];
@@ -211,6 +241,8 @@ async function endOffer(sourceId: string, by: string | null, offerId: string, ki
   const tname = String(ws.get(row.target_workspace_id as string)?.name ?? "");
   // Best effort, as every Audit Log entry: the Offer has ended either way.
   await recordAudit(sourceId, by, { kind, object: { type: "metric", id: row.metric_id as number, name: metricName }, details: { offer: offerId, to: tname } });
+  // The database stopped the calculated Metrics resting on it in the same transaction as the ending; the source's log gets the count (spec 0104 decision 8).
+  await recordCalculationsStopped(sourceId, by, { id: offerId, metricId: row.metric_id as number, metricName, targetName: tname, targetId: row.target_workspace_id as string }, began);
   await recordAudit(row.target_workspace_id as string, null, { kind: "offer.received_ended", object: { type: "workspace", id: row.target_workspace_id as string, name: tname }, details: { metric: metricName, from: String(ws.get(sourceId)?.name ?? "") } }, "Another Workspace of your Organisation");
   return true;
 }
@@ -266,7 +298,7 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
   if (all_ || (await makerOfAny(actor, metric.id))) {
     try { await endLostOffers(actor.workspaceId, metric.id); } catch { console.error("Offers: the sweep of ended Offers failed"); }
   }
-  let q = db().from("offers").select("id, target_workspace_id, created_by, created_at, withdrawn_at, beyond_members").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metric.id).order("created_at", { ascending: false });
+  let q = db().from("offers").select("id, target_workspace_id, created_by, created_at, withdrawn_at, beyond_members, allow_calculations, anonymous_standing").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metric.id).order("created_at", { ascending: false });
   if (!all_) q = q.eq("created_by", actor.personId);
   const { data, error } = await q;
   if (error) throw new Error(READ_FAILED);
@@ -284,17 +316,24 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
     }
   }
   // Only with Offers on: with the switch off nothing counts, and the Offers list stays as it was.
-  const shown = (await offersAreOn()) ? await dashboardsShowing([...new Set(data.filter((o) => o.withdrawn_at === null).map((o) => o.target_workspace_id as string))], metric.id) : new Map<string, number>();
+  const standing = [...new Set(data.filter((o) => o.withdrawn_at === null).map((o) => o.target_workspace_id as string))];
+  const on = await offersAreOn();
+  const shown = on ? await dashboardsShowing(standing, metric.id) : new Map<string, number>();
+  const shownDecks = on ? await decksShowing(standing, metric.id) : new Map<string, number>();
   const used = new Map<string, number>();
   for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, shown.get(o.target_workspace_id as string) ?? 0);
+  // Calculated Metrics resting on a live Offer: one count per Offer, nothing else (decision 9).
+  const calculating = on ? await calculatedMetricsByOffer(data.filter((o) => o.withdrawn_at === null && o.allow_calculations === true).map((o) => ({ id: o.id as string, metricId: metric.id, targetId: o.target_workspace_id as string }))) : new Map<string, number>();
+  // Only for what ended: the count of values the targets kept, which the source cannot remove (nothing here writes to a target's Metric).
+  const kept = ended.length ? await keptValuesByOffer(ended.filter((o) => o.withdrawn_at).map((o) => ({ id: o.id as string, endedAt: String(o.withdrawn_at) }))) : new Map<string, number>();
   return data.map((o): OfferOfMetric => {
     const target = targets.get(o.target_workspace_id as string);
-    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, beyond: o.withdrawn_at === null && o.beyond_members === true };
-    if (o.withdrawn_at === null) return { ...base, usedOn: used.get(o.id as string) ?? 0, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
+    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, usedOnDecks: null, usedInCalculations: null, keptValues: null, beyond: o.withdrawn_at === null && o.beyond_members === true, allowCalculations: o.withdrawn_at === null && o.allow_calculations === true, anonymousStanding: o.withdrawn_at === null && o.anonymous_standing === true };
+    if (o.withdrawn_at === null) return { ...base, usedOn: used.get(o.id as string) ?? 0, usedOnDecks: shownDecks.get(o.target_workspace_id as string) ?? 0, usedInCalculations: o.allow_calculations === true ? calculating.get(o.id as string) ?? 0 : null, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
     const kind = how.get(o.id as string);
     // No entry (the log is kept for a limited time): switching Accepts Offers off is the one way that ends Offers without one.
     const reason: OfferEndedReason = kind === "offer.ended" ? "maker_lost_right" : kind === "offer.withdrawn" ? "withdrawn" : target?.accepts_offers === true ? "withdrawn" : "target_stopped_accepting";
-    return { ...base, state: "ended", endedAt: String(o.withdrawn_at), endedBecause: OFFER_ENDED_WORDS[reason] };
+    return { ...base, state: "ended", endedAt: String(o.withdrawn_at), endedBecause: OFFER_ENDED_WORDS[reason], keptValues: kept.get(o.id as string) ?? 0 };
   });
 }
 
@@ -310,16 +349,11 @@ export async function offersAfterHandOver(workspaceId: string, metric: { id: num
   }
 }
 
-/** The beyond-members switch of one Offer (spec 0088 D1, D3, D6; GLOSSARY: Offer): whether the offered number may also reach people the
- * target's members do not make up: View Links of every kind, Decks shared by link, Guests of the target, Access Keys, API and MCP.
- * OFF by default (`makeOffer` always makes it off). Who may: turning it ON needs the right to offer this Metric (`offerable`: the
- * Metric Owner or a Workspace Owner who sees it, an Admin only for a Metric they own) and a Metric an Offer can carry, not archived;
- * turning it OFF only takes access away, so the Offer's maker, the Metric Owner and the Workspace Owners may. Never a Guest or a key.
- * A withdrawn Offer never changes. The switch and its Audit Log entries, in the source and in the target, are written by one database
- * function in one transaction, so the switch never changes without its record and the record never stands without the change. The
- * target's entry names the Metric and the source Workspace and never the person (they are not a member of the target). Already as asked:
- * nothing is written. Answers whether it changed. One answer for every refusal. */
-export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+/** What both switches of an Offer check first (one answer for every refusal): a live Offer of the actor's Workspace, a member who may
+ * change it (turning ON needs the right to offer the Metric and a Metric an Offer can carry; turning OFF only takes access away, so
+ * the maker, the Metric Owner and the Workspace Owners may), and, when `ordinaryOnly`, both Workspaces ordinary (never the demo, a
+ * Practice or a Trial Workspace). Returns the Offer's id, the Metric and the two Workspace rows. */
+async function switchPreflight(actor: Actor, offerId: unknown, on: unknown, ordinaryOnly: boolean): Promise<{ id: string; metric: Metric; src: Row; target: Row }> {
   refuseInDemo(actor);
   const refused = new Forbidden("You may not change this Offer.");
   if (typeof offerId !== "string" || !UUID.test(offerId) || typeof on !== "boolean") throw refused;
@@ -330,12 +364,9 @@ export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: 
   if (!offer || offer.withdrawn_at !== null) throw refused;
   let metric: Metric;
   if (on) {
-    // Turning ON is judged here, not left to the caller; turning OFF always works (it only takes access away).
+    // Turning ON is judged here, not left to the caller.
     if (!(await offersAreOn())) throw refused;
-    try {
-      const o = await offerable(actor, offer.metric_id);
-      metric = o.metric;
-    } catch (e) { if (e instanceof Forbidden) throw refused; throw e; }
+    try { metric = (await offerable(actor, offer.metric_id)).metric; } catch (e) { if (e instanceof Forbidden) throw refused; throw e; }
     if (!carriesInOffer(metric) || metric.archived_at) throw refused;
   } else {
     const all = await getMetrics(actor.workspaceId);
@@ -345,16 +376,75 @@ export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: 
   }
   const rows = await workspaceRows([actor.workspaceId, offer.target_workspace_id as string]);
   const [src, target] = [rows.get(actor.workspaceId), rows.get(offer.target_workspace_id as string)];
-  if (!src || !target) throw refused;
+  if (!src || !target || (ordinaryOnly && on && (!isOrdinaryWorkspace(src) || !isOrdinaryWorkspace(target)))) throw refused;
+  return { id: offerId.toLowerCase(), metric, src, target };
+}
+
+/** The beyond-members switch of one Offer (spec 0088 D1, D3, D6; GLOSSARY: Offer): whether the offered number may also reach people the
+ * target's members do not make up: View Links of every kind, Decks shared by link, Guests of the target, Access Keys, API and MCP.
+ * OFF by default (`makeOffer` always makes it off). Who may: turning it ON needs the right to offer this Metric (`offerable`: the
+ * Metric Owner or a Workspace Owner who sees it, an Admin only for a Metric they own) and a Metric an Offer can carry, not archived;
+ * turning it OFF only takes access away, so the Offer's maker, the Metric Owner and the Workspace Owners may. Never a Guest or a key.
+ * A withdrawn Offer never changes. The switch and its Audit Log entries, in the source and in the target, are written by one database
+ * function in one transaction, so the switch never changes without its record and the record never stands without the change. The
+ * target's entry names the Metric and the source Workspace and never the person (they are not a member of the target). Already as asked:
+ * nothing is written. Answers whether it changed. One answer for every refusal. */
+export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+  const { id, metric, src, target } = await switchPreflight(actor, offerId, on, false);
   const beyond = on ? "on" : "off";
   let sourceEvent: Record<string, unknown>, targetEvent: Record<string, unknown>;
   try {
-    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.beyond_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: offerId.toLowerCase(), to: String(target.name), beyond } });
+    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.beyond_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: id, to: String(target.name), beyond } });
     targetEvent = await sealedAuditRowIn(target.id as string, null, { kind: "offer.received_beyond_changed", object: { type: "workspace", id: target.id as string, name: String(target.name) }, details: { metric: metric.name, from: String(src.name), beyond } }, "Another Workspace of your Organisation");
   } catch {
     throw new Error("This could not be recorded in the Audit Log, so nothing was changed. Try again in a moment.");
   }
-  const { data, error: failed } = await db().rpc("set_offer_beyond_members", { p_offer: offerId.toLowerCase(), p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent, p_target_event: targetEvent });
+  const { data, error: failed } = await db().rpc("set_offer_beyond_members", { p_offer: id, p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent, p_target_event: targetEvent });
+  if (failed) throw new Error("The switch could not be changed. Nothing was changed.");
+  return { changed: data === true };
+}
+
+/** The "Allow use in calculated Metrics" switch of one Offer (spec 0104 D1, D3, D8, Owner question 3; GLOSSARY: Offer, Offered Metric): whether
+ * the target may keep a copy of the offered numbers inside a calculation. OFF by default (`makeOffer` always makes it off). Who may,
+ * exactly as for the beyond-members switch: turning it ON needs the right to offer this Metric (`offerable`) and a Metric an Offer
+ * can carry, not archived, with both Workspaces ordinary (never the demo, a Practice or a Trial Workspace); turning it OFF only stops
+ * the future, so the Offer's maker, the Metric Owner and the Workspace Owners may. Never a Guest or a key. A withdrawn Offer never
+ * changes. It stays changeable after a calculation exists: off stops new values only. The switch and its entry in the SOURCE's Audit
+ * Log are written by one database function in one transaction. The log names the Offer, the target and the switch, never a number.
+ * Already as asked: nothing is written. Answers whether it changed. One answer for every refusal. */
+export async function setOfferAllowCalculations(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+  const { id, metric, target } = await switchPreflight(actor, offerId, on, true);
+  let sourceEvent: Record<string, unknown>;
+  try {
+    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.calculations_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: id, to: String(target.name), calculations: on ? "on" : "off" } });
+  } catch {
+    throw new Error("This could not be recorded in the Audit Log, so nothing was changed. Try again in a moment.");
+  }
+  const began = Date.now() - 5000;
+  const { data, error: failed } = await db().rpc("set_offer_allow_calculations", { p_offer: id, p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent });
+  if (failed) throw new Error("The switch could not be changed. Nothing was changed.");
+  // Switching off stops what rests on it, in the same transaction; the log gets the count (decision 8).
+  if (data === true && !on) await recordCalculationsStopped(actor.workspaceId, actor.personId, { id, metricId: metric.id, metricName: metric.name, targetName: String(target.name), targetId: String(target.id) }, began);
+  return { changed: data === true };
+}
+
+/** The "May count in the fund's anonymous view" switch of one Offer (spec 0097 Part B, rule 1; GLOSSARY: Offer, Peer standing): whether the
+ * target may count this Metric among the peers of an anonymous view it publishes to its companies. OFF by default (`makeOffer` always makes
+ * it off). Who may, exactly as for the other switches: turning it ON needs the right to offer this Metric (`offerable`), a Metric an Offer
+ * can carry, not archived, both Workspaces ordinary; turning it OFF only takes the Metric out of views, so the maker, the Metric Owner and
+ * the Workspace Owners may. Never a Guest or a key. A withdrawn Offer never changes. The switch and its entries in both Audit Logs are
+ * written by one database function in one transaction; the target's entry names this Workspace only. Switching off takes effect at the
+ * next read of every view (the read judges the live Offer and the switch, never a stored copy). Answers whether it changed. */
+export async function setOfferAnonymousStanding(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+  const { id, metric, src, target } = await switchPreflight(actor, offerId, on, true);
+  let sourceEvent: Record<string, unknown>, targetEvent: Record<string, unknown>;
+  try {
+    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.anonymous_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: id, to: String(target.name), anonymous: on ? "on" : "off" } });
+    targetEvent = await sealedAuditRowIn(target.id as string, null, { kind: "offer.received_anonymous_changed", object: { type: "workspace", id: target.id as string, name: String(target.name) }, details: { from: String(src.name), anonymous: on ? "on" : "off" } }, "Another Workspace of your Organisation");
+  } catch {
+    throw new Error("This could not be recorded in the Audit Log, so nothing was changed. Try again in a moment.");
+  }
+  const { data, error: failed } = await db().rpc("set_offer_anonymous_standing", { p_offer: id, p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent, p_target_event: targetEvent });
   if (failed) throw new Error("The switch could not be changed. Nothing was changed.");
   return { changed: data === true };
 }

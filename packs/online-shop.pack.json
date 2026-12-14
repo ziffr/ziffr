@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/online-shop",
   "name": "Online shop",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard, a weekly trading review deck and a Workflow that asks for the week's numbers on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
+  "ziffr": ">=0.35",
   "audience": {
     "industries": [
       "ecommerce",
@@ -150,7 +150,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Conversion rate",
           "description": "Share of website visitors who placed an order.",
           "calculationNote": "Orders placed in the week divided by visits to the shop in the same week, in percent. A person who visits twice counts as two visits.",
@@ -173,7 +173,9 @@
             "slack",
             "telegram",
             "api"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {
@@ -182,7 +184,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Return rate",
           "description": "Items returned as a share of items sold, by the week of sale.",
           "calculationNote": "Items sent back divided by items sold, in percent, counted in the week the item was sold. The figure of a recent week can still rise.",
@@ -205,7 +207,9 @@
             "slack",
             "telegram",
             "api"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {

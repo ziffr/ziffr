@@ -6,10 +6,11 @@
 // What a forecast Takeaway does not say: a strength word (nothing here is a link between Metrics), and any promise: it says what it
 // assumes. The chance is the share of a normal curve around the forecast that lies within the Target's ends, with the spread the
 // Method showed on the past; the track record says how well such ranges held. The percentage shown is never 0 or 100: a forecast is not certain. "Likely between" is the 80 % range (1.2816 spreads).
+import { rangeOf } from "../allowed-range";
 import { readSeries } from "../basis";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { HORIZON } from "../forecast";
-import { bestForecast, LATEST_PERIODS } from "../methods/forecast-choice";
+import { bestForecast, LATEST_PERIODS, rangeCrossings } from "../methods/forecast-choice";
 import { SMOOTHING, type SeasonalPoint } from "../methods/holt-winters";
 import { Z80 } from "../methods/normal-curve";
 import { reachChance, type TargetEnds } from "../methods/reach-chance";
@@ -19,6 +20,7 @@ import { periodsBetween, type Span } from "../periods";
 import { checkSuitability, minimumPeriods, SEASON_LENGTH, type Finding, type Rerun, type SuitabilityInputs } from "../suitability";
 import type { Metric, Point } from "../types";
 import { withWork } from "../work-bound";
+import { forecastSureness } from "./judging";
 import { answerTakeaway, refusalTakeaway, type Takeaway, type TakeawayContext } from "./takeaway";
 import { say, type CaseKey, type Slots } from "./wording";
 
@@ -50,7 +52,7 @@ export const maxAhead = (span: Span): number => Math.max(HORIZON[span], SEASON_L
 export type ForecastAsk = { ends?: TargetEnds; by?: string; /** The work allowance to run under instead of the usual (work-bound.ts), for tests of what happens when it is spent. */ allowance?: number };
 
 /** What a forecast reads of a Metric: its name, its period and its unit. */
-export type ForecastMetric = Pick<Metric, "name" | "period"> & ValueUnit;
+export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "format" | "allowed_min" | "allowed_max">> & ValueUnit;
 
 // The wording of a Metric's forecast: each case in the Metric's period, numbers in its unit and the Workspace's Number Style.
 const wordsFor = (metric: ForecastMetric, ctx: TakeawayContext) => (key: CaseKey, slots: Slots = {}) => say(key, { span: metric.period, ...slots }, { style: ctx.style, language: ctx.language, yearStart: ctx.yearStart, result: (v) => formatValue(metric, v, ctx.style) });
@@ -109,6 +111,23 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
     const why = best.choice.why === "holt-only" ? "fc-note-start-gap" : best.choice.why === "too-few" ? "fc-note-too-few" : "fc-note-holt-better";
     notes.push(text(why, { pattern }));
   }
+  // Where the range goes past 0 (or 100 %) and no recorded value ever did, say so; the range itself is not cut, as "never was" is not "cannot".
+  const range = { lo: target.value - Z80 * target.sd, hi: target.value + Z80 * target.sd };
+  const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
+  if (crossings.below) notes.push(text("fc-range-below", { name: metric.name, bound: { value: 0, unit: metric } }));
+  if (crossings.above) notes.push(text("fc-range-above", { name: metric.name, bound: { value: 100, unit: metric } }));
+  // Where the forecast, or an end of its range, lies outside the Metric's allowed range, say so. Nothing is cut: the allowed range checks what is entered,
+  // an approved value outside it counts like any other, and a forecast says where the numbers are heading. Judged on the numbers as printed, like the note above.
+  const allowed = rangeOf(metric);
+  const printed = (v: number) => Number(v.toFixed(Math.max(0, metric.decimals)));
+  const [value, lo, hi] = [target.value, range.lo, range.hi].map(printed);
+  // The allowed ends are rounded the same way, so a forecast shown as 90.2 is never said to be above an end shown as 90.2.
+  const max = allowed.max === null ? null : printed(allowed.max);
+  const min = allowed.min === null ? null : printed(allowed.min);
+  if (max !== null && value > max) notes.push(text("fc-allowed-above", { bound: { value: max, unit: metric } }));
+  else if (max !== null && hi > max) notes.push(text("fc-allowed-end-above", { bound: { value: max, unit: metric } }));
+  if (min !== null && value < min) notes.push(text("fc-allowed-below", { bound: { value: min, unit: metric } }));
+  else if (min !== null && lo < min) notes.push(text("fc-allowed-end-below", { bound: { value: min, unit: metric } }));
   return { rows, season, ahead, best, method, target, cautions, notes };
 }
 
@@ -162,6 +181,10 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
   }
 
   const record = backtest(rows, span, season, method, TRACK_PERIODS);
+  // Too few periods for the yearly (weekly) pattern to be checked: say how many it needs and when to look again, in the person's own periods.
+  // Only where at least 3 periods could be tested: a series shorter than that keeps exactly the notes it had, so the allowed-range notes are unchanged there.
+  const need = minimumPeriods("seasonal", { seasonLength: season });
+  const help = record && record.tested >= 3 && season > 1 && rows.length < need ? [text("fc-help-pattern", { n: rows.length, need, more: need - rows.length, pattern: text(span === "day" ? "pattern-weekly" : "pattern-yearly") })] : [];
   // The two records are there together, or neither.
   const third = best.choice.seasonal ? best.choice : null;
   const numbers = [
@@ -180,7 +203,9 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
     basis: text("fc-basis", { method: text(method === "holt" ? "fc-method-holt" : span === "day" ? "fc-method-holt-winters-weekly" : "fc-method-holt-winters"), n: rows.length }),
     assumptions: [text("fc-assumes")],
     cautions,
-    notes,
+    notes: [...notes, ...help],
+    // How sure: read from the track record of its own range; no state, as a forecast is not a claim.
+    sureness: forecastSureness(record, cautions.length > 0),
     track: record ? text("fc-track", { tested: record.tested, inside: record.inBand }) : text("fc-track-none"),
     footer: text("footer-forecast"),
     figures,

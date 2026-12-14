@@ -38,7 +38,7 @@ export function otherNameProblem(name: string): string | null {
 
 /** What two names that read the same have in common: capital letters, width forms and joining marks aside. */
 export function otherNameKey(name: string): string {
-  return normaliseOtherName(name.normalize("NFKC").replace(JOINERS, "")).toLowerCase();
+  return normaliseOtherName(name.normalize("NFKC").replace(JOINERS, "")).toLowerCase().replace(/ς/g, "σ");
 }
 
 /** The Other Names to keep from untrusted input (a list of texts), in the order given, or why they are refused. Blank
@@ -89,4 +89,15 @@ export function storedOtherNames(names: readonly string[]): string | null {
 /** The names a form's text field holds, one per line. */
 export function otherNamesFromLines(text: string): string[] {
   return text.split(/\r\n|\r|\n/).filter((line) => line.trim() !== "");
+}
+
+/** The sentence for words a Pack's entry could not give (#2507). Words are named only for a clash with a Metric the
+ * person sees; the rest are only counted, so the sentence never says that a hidden Metric answers to a word. */
+export function otherNamesLeftOutText(left: { metric: string; names: string[]; hidden: number }[]): string {
+  const named = left.filter((l) => l.names.length);
+  const hidden = left.reduce((n, l) => n + l.hidden, 0);
+  const parts: string[] = [];
+  if (named.length) parts.push(`Some other names were left out because they are already used in this Workspace: ${named.map((l) => `${l.metric}: ${l.names.join(", ")}`).join("; ")}.`);
+  if (hidden) parts.push(`${hidden} other ${hidden === 1 ? "name was" : "names were"} left out because ${hidden === 1 ? "it is" : "they are"} already in use.`);
+  return parts.join(" ");
 }

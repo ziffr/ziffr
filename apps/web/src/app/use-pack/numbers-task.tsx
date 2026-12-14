@@ -25,7 +25,7 @@ export function NumbersTask({ view, style, save, done }: Props) {
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Packs</a>;
+  const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Starter Kits</a>;
   const label = view.spans.find((s) => s.span === span)?.label ?? "";
 
   if (saved) {
@@ -39,7 +39,7 @@ export function NumbersTask({ view, style, save, done }: Props) {
   if (!view.asks.length) {
     return (
       <>
-        <ScreenHeading title="Nothing to set">This Pack asks no number you may change here.</ScreenHeading>
+        <ScreenHeading title="Nothing to set">This Starter Kit asks no number you may change here.</ScreenHeading>
         {back}
       </>
     );

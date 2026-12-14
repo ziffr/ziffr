@@ -1,4 +1,4 @@
-// Submitting values (GLOSSARY: Observation, Submission Rule, Token, Lock, Correction, Contact, Feed, Import). Values arrive
+// Submitting values (GLOSSARY: Observation, In-period Aggregation, Token, Lock, Correction, Contact, Feed, Import). Values arrive
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
@@ -10,6 +10,7 @@ import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
+import { afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
 import { otherNamesFrom } from "./other-names";
@@ -32,9 +33,11 @@ import { settlePrompts } from "./prompt-ways";
 import { audit } from "./audit-log";
 import { ownerFillStage, standInFillStage, standInLateRefusal, type Filled } from "./fill-in-check";
 import { enteredByWords, settleFilled } from "./fill-in-tell";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
+import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED, writeRefusal, type ValuePlace } from "./replace-value";
+import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } from "./raw-allowance";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
 import type { Action, Metric, Profile, SourceId, Token } from "./types";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
@@ -117,13 +120,22 @@ export type SubmissionEffects = {
   afterValue: (metricId: number, period: string, submitterId: string, opts?: { imported?: boolean; withoutDetails?: boolean }) => Promise<string[]>;
 };
 
-/** Takes a value that arrived by Slack, mail or a personal form link (GLOSSARY: Submission Rule, Token, Lock).
+/** Takes a value that arrived by Slack, mail or a personal form link (GLOSSARY: In-period Aggregation, Token, Lock).
  * There is no signed-in Actor: the sender is known by their Token or their identity on the Source, which may be a
  * Contact without a login. Everything is looked up in one workspace only: the Token's, or the one given for Slack
  * and mail. `provenSenderId` is for a Connector that proved who wrote (Slack signs it, spec 0007): the sender is then
  * that person of the workspace, not whoever `sender` names. It is never taken from what a browser sends. */
 export function submitValue(input: SubmissionInput, effects: SubmissionEffects = submissionEffects, provenSenderId?: string): Promise<SubmissionResult> {
   return takeValue(input, effects, provenSenderId, false, recordObservation);
+}
+
+/** The recordings of Feed State sets: a set that meets a Lock is never proposed as a Correction (it is no value of a person's), see takeValue. */
+const stateRecordings = new WeakSet<Recording>();
+
+/** Takes a Feed's State set as one value of its period (spec 0110, ticket 7; feed-state.ts): everything submitValue checks (the Feed's Token, the Metric's Sources, Locks, Workflow, limits, the intake log) applies; only the recording is the Feed's own. */
+export function submitFeedSet(input: SubmissionInput, record: Recording, effects: SubmissionEffects = submissionEffects): Promise<SubmissionResult> {
+  stateRecordings.add(record);
+  return takeValue(input, effects, undefined, false, record);
 }
 
 /** What the capture operation settles before it records, and what the intake tells it back. Built by the core only,
@@ -137,7 +149,7 @@ type Captured = {
 
 /** Takes a value its sender sent without being asked (spec 0077; capture.ts), as submitValue does, for the Metric the
  * capture operation settled on. Value and period come read already (`input.value`, `input.period`); everything else
- * applies unchanged: the sender's own Token, the Metric's Sources, its Submission Rule, Locks, Workflow, limits and
+ * applies unchanged: the sender's own Token, the Metric's Sources, its In-period Aggregation, Locks, Workflow, limits and
  * the intake log. `provenSenderId` is as for submitValue. */
 export async function submitCaptured(input: SubmissionInput, metricId: number, effects: SubmissionEffects = submissionEffects, provenSenderId?: string): Promise<{ result: SubmissionResult; standIn: boolean; recorded: Recorded | null }> {
   const captured: Captured = { metricId };
@@ -221,7 +233,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const { sender, feed, candidates } = found;
   const senderId: string = sender.id;
   // A Blocked User records nothing, by any way in (spec 0066). A value someone else enters for them is that person's act.
-  if (!feed && !input.filledIn && (await personBlocked(senderId))) return log({ ok: false, senderId, outcome: "rejected_no_token", detail: "This account is blocked, so nothing was recorded." });
+  if (!feed && !input.filledIn && (await personBlockedIn(senderId, workspaceId))) return log({ ok: false, senderId, outcome: "rejected_no_token", detail: "This account is blocked, so nothing was recorded." });
   if (candidates.length === 0) return log({ ok: false, senderId, outcome: "rejected_no_token", detail: `${sender?.name} has no Token for any metric, so nothing can be recorded.` });
 
   // 2. Which metric? Prompt reply > metric named in the message (among the sender's own Tokens) > the only Token.
@@ -294,7 +306,8 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (condensedDay) return log({ ...base, ok: false, outcome: "rejected_period_condensed", detail: condensedRefusal(condensedDay) });
 
   // A locked period takes no more values: a late one becomes a proposal for the metric owner (GLOSSARY: Lock).
-  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
+  // A State set that meets a Lock (one that landed after the Feed's own check) is only answered: no proposal, no notification, nothing written.
+  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ stateSet: stateRecordings.has(record), ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
 
   // A Stand-in's answer to a Prompt sent in someone's place is the submitter's value, entered by the Stand-in; asked after
   // the Lock, so a late one is still proposed as a Correction, as any late value is.
@@ -302,7 +315,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (standFill && "refused" in standFill) return log({ ...base, ok: false, outcome: "rejected_fill_in", detail: standFill.refused });
   filled = standFill?.filled ?? filled;
 
-  // 4. Submission Rule, applied in one call to the database with the breakdown's rows (spec 0022, #111 and #126):
+  // 4. In-period Aggregation, applied in one call to the database with the breakdown's rows (spec 0022, #111 and #126):
   // two values arriving together wait for each other there, so both count under "add", the second is rejected under
   // "reject" and replaces the first under "overwrite", and no Breakdown row is lost or mixed with another value's.
   const submitterId = filled ? filled.forId : senderId;
@@ -315,11 +328,14 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const historyAllowed = pasted?.import ? await mayRecordHistory(workspaceId, senderId, metric) : false;
   // A Filled-in Value is never an Import, so it never skips the Unusual Value check (spec 0046).
   const mayImport = !filled && importable(wantsImport(input.import, feed, historyAllowed), period, current, metric.period);
-  // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and Submission Rule
+  // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and In-period Aggregation
   // checks, so a value refused for another reason uses up no count. A Feed's and a paste's values keep their own limits
   // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
   const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
   if (limited) return log({ ...base, ok: false, ...limited });
+  // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
+  // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
+  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -332,11 +348,14 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     throw new Error("The value could not be recorded. Try again in a moment.");
   }
   const imported = mayImport && data.outcome === "recorded";
+  // A value outside the Allowed range waits for Approval, with no Workflow needed (range-hold.ts); a fitting one ends such a hold.
+  const heldNote = await afterRecording(workspaceId, metric.id, period, data, { sender: senderId, enteredBy: row.entered_by, preview });
   const before = data.before === null ? null : Number(data.before);
   // A Filled-in Value the submitter replaces with their own says so: who had entered it (a Guest is told "a colleague").
   const replacedBy = data.replacedFilledIn ? await enteredByWords(workspaceId, submitterId, data.replacedFilledIn, profiles) : null;
-  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink });
+  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink, hideEarlier });
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
+  if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
   if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
   // The one place every way in ends (Slack, mail, form, API, MCP, Feeds, Prompt replies): counted once per accepted value, never its words or number.
@@ -421,11 +440,34 @@ async function tokenFor(captured: Captured | undefined, ...rest: Parameters<type
   return { token, prompt: null, how: "metric named in the message" };
 }
 
+/** Whether the sender may not be shown the number there: not positively an Owner, Admin or member, and the period holds a value waiting for approval or rejected: then the reply must not
+ * name the value there. Asks the Guest question only when the period is held. */
+export async function guestMayNotSeeEarlier(ws: string, metricId: number, period: string, who: [{ by: string } | null | undefined, string | null | undefined] | string | null): Promise<boolean> {
+  // The reply goes to whoever typed the value: the one who filled it in, else the sender.
+  const personId = Array.isArray(who) ? who[0]?.by ?? who[1] : who;
+  // Fails closed: a read that fails, a sender with no id, a Contact or anyone without a membership row is told no number.
+  if (!personId) return true;
+  const { data: held, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
+  if (error) return true;
+  if (!held?.length) return false;
+  const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
+  return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
+}
+
 /** What a recording answers the sender, in words (the intake's reply). */
-function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean }): SubmissionResult {
+function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean }): SubmissionResult {
   const { metric, when, value, before, fv } = c;
   // An earlier period taken from a form link has its own words, should it be answered in the meantime (form-link-rules.ts).
   if (c.earlierByLink && before !== null) return answeredMeanwhile(data.outcome, `${fv(value)} recorded for ${metric.name}, ${when}.`);
+  // The earlier value of a held period is not named: the outcome stays, the number goes.
+  if (c.hideEarlier && before !== null) {
+    switch (data.outcome) {
+      case "added": return { ok: true, outcome: "added", detail: `${fv(value)} added to the value there for ${metric.name}, ${when}.`, imported: false };
+      case "overwritten": return { ok: true, outcome: "overwritten", detail: `${fv(value)} recorded for ${metric.name}, ${when}, in place of the value there.` };
+      case "kept_both": break;
+      default: return { ok: false, outcome: "rejected_duplicate", detail: `${metric.name} already has a value for ${when}, and its rule rejects a second value.` };
+    }
+  }
   switch (data.outcome) {
     case "recorded": return { ok: true, outcome: "recorded", detail: `${fv(value)} ${c.imported ? "imported" : "recorded"} for ${metric.name}, ${when} (via ${c.how}).`, imported: c.imported };
     case "added": return { ok: true, outcome: "added", detail: `${fv(before!)} + ${fv(value)} = ${fv(Number(data.after))} for ${metric.name}, ${when}.`, imported: false };
@@ -528,7 +570,8 @@ async function notesOfRecorded(ws: string, input: SubmissionInput, v: { result: 
 
 /** A value for a locked period (GLOSSARY: Lock, Correction): it changes nothing; it becomes a proposal for the Metric's owner,
  * or, in a preview, says that it would. Returns the intake's outcome and words. */
-async function proposeLate(i: { ws: string; metric: Metric; period: string; value: number; /** The Breakdown rows sent with the value, checked already. */ rows?: BreakdownInput[]; senderName: string | undefined; senderId: string | null; note?: NoteArriving; /** Whether a note may be asked for (mayAskNote). */ mayAsk: boolean; preview: boolean; fv: (v: number) => string; when: string; notify: SubmissionEffects["notifyCorrection"] }): Promise<{ ok: false; outcome: string; detail: string; valueNote?: NoteSaved; numberOnly?: NumberOnly }> {
+async function proposeLate(i: { /** A Feed's State set: it is answered, never proposed. */ stateSet?: boolean; ws: string; metric: Metric; period: string; value: number; /** The Breakdown rows sent with the value, checked already. */ rows?: BreakdownInput[]; senderName: string | undefined; senderId: string | null; note?: NoteArriving; /** Whether a note may be asked for (mayAskNote). */ mayAsk: boolean; preview: boolean; fv: (v: number) => string; when: string; notify: SubmissionEffects["notifyCorrection"] }): Promise<{ ok: false; outcome: string; detail: string; valueNote?: NoteSaved; numberOnly?: NumberOnly }> {
+  if (i.stateSet) return { ok: false, outcome: "proposed_locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   let valueNote: NoteSaved | undefined;
   let numberOnly: NumberOnly | undefined;
   const { ws, metric, period, value, senderId, fv, when } = i;
@@ -579,7 +622,12 @@ async function refusedByDatabase(error: { code?: string; message?: string } | nu
   if (error?.code === BREAKDOWN_REFUSED) return { outcome: "rejected_breakdown", detail: error.message ?? GENERIC_BREAKDOWN };
   if (error?.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(error?.code ?? "")) return { outcome: "rejected_breakdown", detail: GENERIC_BREAKDOWN };
   if (error?.code === ARCHIVED_CODE) return { outcome: "rejected_archived", detail: ARCHIVED_REFUSAL };
+  if (error?.code === CALCULATED_CODE) return { outcome: "rejected_derived", detail: CALCULATED_REFUSAL };
   if (error?.code === CONDENSED_CODE) return { outcome: "rejected_period_condensed", detail: await condensedWords(ws, metricId, period) };
+  if (error?.code === RAW_ALLOWANCE_CODE) {
+    await tellOwnersAllowanceReached(ws);
+    return { outcome: "rejected_raw_allowance", detail: RAW_ALLOWANCE_WORDS };
+  }
   return null;
 }
 
@@ -638,7 +686,7 @@ function closedTo(metric: Metric, source: SourceId): { outcome: string; detail: 
   return null;
 }
 
-/** What recording would answer for a value under its Metric's Submission Rule, read without writing (the rules of
+/** What recording would answer for a value under its Metric's In-period Aggregation, read without writing (the rules of
  * record-value.ts). For the demo, which saves nothing. */
 const previewObservation: Recording = async (workspaceId, metric, period, value) => {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false });
@@ -855,13 +903,18 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // Decided once only: the status changes first and only if it was still proposed, so a second click does nothing.
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
+  let heldFirst: unknown = null;
   if (accept) {
     const place = { workspaceId: actor.workspaceId, metricId: act.metric_id, period: act.period_start };
     let written: WrittenCorrection;
+    // Where the Metric has a range, the period is held BEFORE the number is written and judged after: an outside value never
+    // counts, not even for a moment, and if the hold cannot be taken the Correction is not written (it stays proposed).
     try {
+      heldFirst = await holdBeforeCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id);
       written = await writeCorrection(place, msg as ProposedCorrection, { apply, target, beside });
     } catch (e) {
-      // Nothing was written (it changed, went or was refused in the meantime): the Correction stays proposed.
+      // Nothing was written (it changed, went or was refused in the meantime): the hold is lifted again, the Correction stays proposed.
+      await releaseAfterRefusedCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
       const { error } = await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
       if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
       throw e;
@@ -874,7 +927,9 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // A declined proposal takes its note with it: it never was a Value Note.
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);
   if (accept) {
-    await db().from("period_states").update({ state: "submitted" }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    // With a range the period is held and judged here (a fitting value is released as "submitted"); an outside one stays held.
+    if (heldFirst) await judgeCorrected(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
+    else await db().from("period_states").update({ state: "submitted", note: null, rejected: false }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }

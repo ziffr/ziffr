@@ -85,13 +85,15 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
   if (type === "theme") return loaded((await db().from("themes").select("workspace_id, name, tokens, slides").eq("id", id).single()).data);
   if (type === "template") return loaded((await db().from("team_templates").select("workspace_id, kind, name, description, view, slots, body, w, h").eq("id", id).single()).data);
   if (type !== "metric") throw new Error(`Unknown version type: ${String(type)}`);
-  const { data } = await db().from("metrics").select("id, workspace_id, name, description, calculation_note, other_names, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, target_min_sealed, target_max_sealed, attainment_method, ask_note, sources, aggregation, formula").eq("id", id).single();
+  const { data } = await db().from("metrics").select("id, workspace_id, name, description, calculation_note, other_names, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, target_min_sealed, target_max_sealed, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, attainment_method, ask_note, sources, aggregation, formula").eq("id", id).single();
   const row = data ? (await openRows("metrics", String(data.workspace_id), [data]))[0] : null;
   // A Metric without a Calculation Note keeps no empty one, so Versions from before the field existed read the same (spec 0060).
   // Nor does one that asks for a note as every Metric does keep that setting, for the same reason (spec 0064).
   // Other Names are kept as the list they are, and only where there are some, for the same reason (spec 0077).
   const otherNames = otherNamesFrom(row?.other_names);
-  const metric = await loaded(row, ["id", "other_names", ...(row?.calculation_note ? [] : ["calculation_note"]), ...(!row || row.ask_note === ASK_NOTE_DEFAULT ? ["ask_note"] : [])]);
+  const metric = await loaded(row, ["id", "other_names", ...(row?.calculation_note ? [] : ["calculation_note"]), ...(!row || row.ask_note === ASK_NOTE_DEFAULT ? ["ask_note"] : []),
+    // Nor does one with no allowed range keep two empty ends (spec 0107), so Versions from before the field existed read the same.
+    ...(row?.allowed_min == null ? ["allowed_min"] : []), ...(row?.allowed_max == null ? ["allowed_max"] : [])]);
   // A Metric's Tags are part of its description (spec 0038): a Version keeps their names as they were then.
   return metric && { ...metric, snapshot: { ...metric.snapshot, ...(otherNames.length ? { other_names: otherNames } : {}), tags: await tagNamesOfMetric(metric.ws, id) } };
 }
@@ -123,7 +125,7 @@ export async function openVersionSnapshot(ws: string, type: VersionType, id: num
 
 /** Records the object's current state. Edits by the same person within ten minutes merge into one version. A hand-over
  * gives the ids of its two people, so that its message can be rewritten when one of them is erased. */
-export async function recordVersion(type: VersionType, id: number, author: string, given: { message?: string; name?: string; always?: boolean; handover?: { from: string; to: string } } = {}) {
+export async function recordVersion(type: VersionType, id: number, author: string | null, given: { message?: string; name?: string; always?: boolean; handover?: { from: string; to: string } } = {}) {
   const noted = note.getStore();
   const opts = noted ? { ...given, message: given.message ? `${given.message}; ${noted.charAt(0).toLowerCase()}${noted.slice(1)}` : noted } : given;
   const loaded = await loadSnapshot(type, id);
@@ -168,7 +170,7 @@ export async function recordVersion(type: VersionType, id: number, author: strin
 }
 
 /** Before the first tracked change, keep the state as it was, so there is always something to go back to. */
-export async function ensureBaseline(type: VersionType, id: number, author: string) {
+export async function ensureBaseline(type: VersionType, id: number, author: string | null) {
   const { count } = await db().from("versions").select("*", { count: "exact", head: true }).eq("object_type", type).eq("object_id", id);
   if (count) return;
   const loaded = await loadSnapshot(type, id);

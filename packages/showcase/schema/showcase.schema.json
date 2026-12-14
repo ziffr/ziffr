@@ -1,0 +1,2620 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "ziffr.showcase/1",
+      "description": "Always ziffr.showcase/1."
+    },
+    "meta": {
+      "description": "Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "What this file is called, for people.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "version": {
+          "description": "Your own version of the file, such as 1.2. Any scheme; only a label.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "label": {
+          "description": "A short name for this state of the file, such as Orion fund, second round. Shown next to the commit; changes nothing that is built.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "author": {
+          "description": "Who wrote it: a person or a firm.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "licence": {
+          "description": "The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "note": {
+          "description": "A word to whoever opens the file.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "tour": {
+          "description": "The guided tour of the handover document: 5 to 8 steps written for the customer. Printed by `showcase handover`; never put sales intent in it.",
+          "minItems": 5,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The step's heading, such as Open the Group dashboard."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "description": "What to do and what to notice, in plain words."
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "brief": {
+      "description": "The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this block; 1."
+        },
+        "requirements": {
+          "description": "The numbered requirements the person confirmed.",
+          "maxItems": 150,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^R[1-9][0-9]{0,2}$",
+                "description": "R1, R2, ...: its number in the brief, never reused."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "description": "What must be so, in one plain sentence the person confirmed."
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "must",
+                  "should",
+                  "nice"
+                ],
+                "description": "must, should or nice."
+              },
+              "topic": {
+                "description": "The brief topic it came from, such as arrival or alerts.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "openQuestions": {
+          "description": "The numbered open questions, each with the guess used meanwhile.",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^O[1-9][0-9]{0,2}$",
+                "description": "O1, O2, ...: its number in the brief, never reused."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "description": "The question that is still open."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "unclear",
+                  "postponed",
+                  "waiting-on-someone",
+                  "decided-later"
+                ],
+                "description": "Why it is open: unclear, postponed, waiting-on-someone or decided-later."
+              },
+              "owner": {
+                "description": "Who must answer it, a person or a role.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "date": {
+                "description": "By when it is to be answered.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "assumption": {
+                "description": "The guess the file uses until it is answered. A guess, never a fact.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280
+              },
+              "topic": {
+                "description": "The brief topic it came from.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "coverage": {
+          "description": "The coverage map: every requirement has a line with results or a named gap; an open question has one naming its assumption.",
+          "maxItems": 250,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[RO][1-9][0-9]{0,2}$",
+                "description": "The requirement (R1) or open question (O1) this line covers."
+              },
+              "results": {
+                "description": "Where in the file it is built: places such as workspaces[0].metrics[2]. Each must exist.",
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^[a-z][A-Za-z0-9]{0,39}(\\[[0-9]{1,4}\\]|\\.[a-z][A-Za-z0-9]{0,39})*$"
+                }
+              },
+              "gap": {
+                "description": "Instead of results: what the format cannot express yet, and why. Named, never hidden.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280
+              }
+            },
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "proposal": {
+      "description": "The key numbers the interview proposed, each with a number. The handover document never prints it.",
+      "type": "object",
+      "properties": {
+        "industry": {
+          "type": "string",
+          "enum": [
+            "saas",
+            "ecommerce",
+            "retail",
+            "wholesale",
+            "manufacturing",
+            "construction",
+            "real_estate",
+            "professional_services",
+            "agency",
+            "financial_services",
+            "healthcare",
+            "education",
+            "hospitality",
+            "logistics",
+            "energy",
+            "media",
+            "agriculture",
+            "other"
+          ],
+          "description": "The industry the proposal was made for."
+        },
+        "useType": {
+          "type": "string",
+          "enum": [
+            "company-dashboard",
+            "team-monitoring",
+            "project",
+            "personal",
+            "portfolio",
+            "other"
+          ],
+          "description": "What the Showcase is for."
+        },
+        "kpis": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999,
+                "description": "The reference number; never reused. A Metric built from it names it in `proposed`."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The name as proposed, without company or people names."
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "number",
+                  "currency",
+                  "percent",
+                  "days",
+                  "months",
+                  "hours",
+                  "multiple",
+                  "people"
+                ],
+                "description": "The unit as proposed."
+              },
+              "polarity": {
+                "type": "string",
+                "enum": [
+                  "higher",
+                  "lower",
+                  "target"
+                ],
+                "description": "Whether higher, lower or a target is good."
+              }
+            },
+            "required": [
+              "n",
+              "name",
+              "unit",
+              "polarity"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The key numbers you proposed, including those the person dropped or changed."
+        }
+      },
+      "required": [
+        "industry",
+        "useType",
+        "kpis"
+      ],
+      "additionalProperties": false
+    },
+    "mode": {
+      "description": "Only showcase (made-up people and numbers) exists for now.",
+      "type": "string",
+      "const": "showcase"
+    },
+    "organisation": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The made-up Organisation's name."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "The one Organisation whose Workspaces the file makes."
+    },
+    "themes": {
+      "description": "Looks that Workspaces may use.",
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The Theme's name; a Workspace's `theme` refers to it."
+          },
+          "base": {
+            "description": "A Theme Ziffr delivers to start from. Default ziffr-light.",
+            "type": "string",
+            "enum": [
+              "ziffr-light",
+              "ziffr-dark",
+              "tokyo",
+              "paris",
+              "oslo",
+              "print",
+              "survey"
+            ]
+          },
+          "colors": {
+            "description": "Colours as six hex digits. Any you leave out come from `base`.",
+            "type": "object",
+            "properties": {
+              "accent": {
+                "description": "The main colour: buttons, links, the first data colour.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "canvas": {
+                "description": "The page background.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "surface": {
+                "description": "Cards and panels.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "ink": {
+                "description": "Text.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "muted": {
+                "description": "Quieter text and lines.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "good": {
+                "description": "A number moving the right way.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "bad": {
+                "description": "A number moving the wrong way.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "fontSet": {
+            "description": "Three fonts at once. Not with `fonts`.",
+            "type": "string",
+            "enum": [
+              "plex",
+              "franklin",
+              "inter",
+              "editorial",
+              "office",
+              "classic",
+              "survey",
+              "front-page"
+            ]
+          },
+          "fonts": {
+            "description": "Three fonts, one by one. Not with `fontSet`.",
+            "type": "object",
+            "properties": {
+              "heading": {
+                "type": "string",
+                "enum": [
+                  "general-sans",
+                  "inter",
+                  "ibm-plex-sans",
+                  "libre-franklin",
+                  "source-serif",
+                  "playfair",
+                  "georgia",
+                  "arial",
+                  "geist-mono",
+                  "ibm-plex-mono",
+                  "geologica",
+                  "geologica-sharp",
+                  "bricolage-grotesque",
+                  "bricolage-condensed",
+                  "newsreader"
+                ],
+                "description": "The font of headings."
+              },
+              "body": {
+                "type": "string",
+                "enum": [
+                  "general-sans",
+                  "inter",
+                  "ibm-plex-sans",
+                  "libre-franklin",
+                  "source-serif",
+                  "playfair",
+                  "georgia",
+                  "arial",
+                  "geist-mono",
+                  "ibm-plex-mono",
+                  "geologica",
+                  "geologica-sharp",
+                  "bricolage-grotesque",
+                  "bricolage-condensed",
+                  "newsreader"
+                ],
+                "description": "The font of text."
+              },
+              "figures": {
+                "type": "string",
+                "enum": [
+                  "general-sans",
+                  "inter",
+                  "ibm-plex-sans",
+                  "libre-franklin",
+                  "source-serif",
+                  "playfair",
+                  "georgia",
+                  "arial",
+                  "geist-mono",
+                  "ibm-plex-mono",
+                  "geologica",
+                  "geologica-sharp",
+                  "bricolage-grotesque",
+                  "bricolage-condensed",
+                  "newsreader"
+                ],
+                "description": "The font of numbers."
+              }
+            },
+            "required": [
+              "heading",
+              "body",
+              "figures"
+            ],
+            "additionalProperties": false
+          },
+          "logo": {
+            "description": "A PNG or JPEG of at most 150 KB.",
+            "type": "string",
+            "pattern": "^logo\\/[a-z0-9][a-z0-9._-]{0,60}\\.(png|jpe?g)$"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "workspaces": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                "description": "The Workspace's short name in the file; Offers and Shares refer to it."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The Workspace's name."
+              },
+              "industry": {
+                "description": "Default other.",
+                "type": "string",
+                "enum": [
+                  "saas",
+                  "ecommerce",
+                  "retail",
+                  "wholesale",
+                  "manufacturing",
+                  "construction",
+                  "real_estate",
+                  "professional_services",
+                  "agency",
+                  "financial_services",
+                  "healthcare",
+                  "education",
+                  "hospitality",
+                  "logistics",
+                  "energy",
+                  "media",
+                  "agriculture",
+                  "other"
+                ]
+              },
+              "country": {
+                "description": "Default US.",
+                "type": "string",
+                "enum": [
+                  "AD",
+                  "AE",
+                  "AF",
+                  "AG",
+                  "AI",
+                  "AL",
+                  "AM",
+                  "AO",
+                  "AQ",
+                  "AR",
+                  "AS",
+                  "AT",
+                  "AU",
+                  "AW",
+                  "AX",
+                  "AZ",
+                  "BA",
+                  "BB",
+                  "BD",
+                  "BE",
+                  "BF",
+                  "BG",
+                  "BH",
+                  "BI",
+                  "BJ",
+                  "BL",
+                  "BM",
+                  "BN",
+                  "BO",
+                  "BQ",
+                  "BR",
+                  "BS",
+                  "BT",
+                  "BV",
+                  "BW",
+                  "BY",
+                  "BZ",
+                  "CA",
+                  "CC",
+                  "CD",
+                  "CF",
+                  "CG",
+                  "CH",
+                  "CI",
+                  "CK",
+                  "CL",
+                  "CM",
+                  "CN",
+                  "CO",
+                  "CR",
+                  "CU",
+                  "CV",
+                  "CW",
+                  "CX",
+                  "CY",
+                  "CZ",
+                  "DE",
+                  "DJ",
+                  "DK",
+                  "DM",
+                  "DO",
+                  "DZ",
+                  "EC",
+                  "EE",
+                  "EG",
+                  "EH",
+                  "ER",
+                  "ES",
+                  "ET",
+                  "FI",
+                  "FJ",
+                  "FK",
+                  "FM",
+                  "FO",
+                  "FR",
+                  "GA",
+                  "GB",
+                  "GD",
+                  "GE",
+                  "GF",
+                  "GG",
+                  "GH",
+                  "GI",
+                  "GL",
+                  "GM",
+                  "GN",
+                  "GP",
+                  "GQ",
+                  "GR",
+                  "GS",
+                  "GT",
+                  "GU",
+                  "GW",
+                  "GY",
+                  "HK",
+                  "HM",
+                  "HN",
+                  "HR",
+                  "HT",
+                  "HU",
+                  "ID",
+                  "IE",
+                  "IL",
+                  "IM",
+                  "IN",
+                  "IO",
+                  "IQ",
+                  "IR",
+                  "IS",
+                  "IT",
+                  "JE",
+                  "JM",
+                  "JO",
+                  "JP",
+                  "KE",
+                  "KG",
+                  "KH",
+                  "KI",
+                  "KM",
+                  "KN",
+                  "KP",
+                  "KR",
+                  "KW",
+                  "KY",
+                  "KZ",
+                  "LA",
+                  "LB",
+                  "LC",
+                  "LI",
+                  "LK",
+                  "LR",
+                  "LS",
+                  "LT",
+                  "LU",
+                  "LV",
+                  "LY",
+                  "MA",
+                  "MC",
+                  "MD",
+                  "ME",
+                  "MF",
+                  "MG",
+                  "MH",
+                  "MK",
+                  "ML",
+                  "MM",
+                  "MN",
+                  "MO",
+                  "MP",
+                  "MQ",
+                  "MR",
+                  "MS",
+                  "MT",
+                  "MU",
+                  "MV",
+                  "MW",
+                  "MX",
+                  "MY",
+                  "MZ",
+                  "NA",
+                  "NC",
+                  "NE",
+                  "NF",
+                  "NG",
+                  "NI",
+                  "NL",
+                  "NO",
+                  "NP",
+                  "NR",
+                  "NU",
+                  "NZ",
+                  "OM",
+                  "PA",
+                  "PE",
+                  "PF",
+                  "PG",
+                  "PH",
+                  "PK",
+                  "PL",
+                  "PM",
+                  "PN",
+                  "PR",
+                  "PS",
+                  "PT",
+                  "PW",
+                  "PY",
+                  "QA",
+                  "RE",
+                  "RO",
+                  "RS",
+                  "RU",
+                  "RW",
+                  "SA",
+                  "SB",
+                  "SC",
+                  "SD",
+                  "SE",
+                  "SG",
+                  "SH",
+                  "SI",
+                  "SJ",
+                  "SK",
+                  "SL",
+                  "SM",
+                  "SN",
+                  "SO",
+                  "SR",
+                  "SS",
+                  "ST",
+                  "SV",
+                  "SX",
+                  "SY",
+                  "SZ",
+                  "TC",
+                  "TD",
+                  "TF",
+                  "TG",
+                  "TH",
+                  "TJ",
+                  "TK",
+                  "TL",
+                  "TM",
+                  "TN",
+                  "TO",
+                  "TR",
+                  "TT",
+                  "TV",
+                  "TW",
+                  "TZ",
+                  "UA",
+                  "UG",
+                  "UM",
+                  "US",
+                  "UY",
+                  "UZ",
+                  "VA",
+                  "VC",
+                  "VE",
+                  "VG",
+                  "VI",
+                  "VN",
+                  "VU",
+                  "WF",
+                  "WS",
+                  "YE",
+                  "YT",
+                  "ZA",
+                  "ZM",
+                  "ZW"
+                ]
+              },
+              "currency": {
+                "description": "Default USD.",
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "CHF",
+                  "SEK",
+                  "NOK",
+                  "DKK",
+                  "PLN",
+                  "CZK",
+                  "CAD",
+                  "AUD",
+                  "NZD",
+                  "JPY",
+                  "SGD",
+                  "HKD",
+                  "AED",
+                  "ZAR",
+                  "BRL",
+                  "MXN",
+                  "INR"
+                ]
+              },
+              "numberStyle": {
+                "description": "Default 1,234.5.",
+                "type": "string",
+                "enum": [
+                  "1,234.5",
+                  "1.234,5",
+                  "1 234,5",
+                  "1'234.5"
+                ]
+              },
+              "timeZone": {
+                "description": "An IANA time zone such as Europe/Berlin. Default UTC.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "yearStart": {
+                "description": "The month the year starts in. Default 1.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "theme": {
+                "description": "The name of one of this file's Themes, or a standard Theme. Default ziffr-light.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "people": {
+                "description": "Default: a generated cast with plain role names.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "Your own short name for the person, used by Groups."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "The person's made-up name."
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^[a-z0-9._+-]+@[a-z0-9.-]+\\.invalid$",
+                      "description": "A made-up address that ends in .invalid, which can never be routed."
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "admin",
+                        "member",
+                        "guest"
+                      ],
+                      "description": "The Workspace Role in this Workspace."
+                    },
+                    "source": {
+                      "description": "The channel this person's values arrive by. Default: the Metric's `source`, else web_form.",
+                      "type": "string",
+                      "enum": [
+                        "slack",
+                        "mail",
+                        "web_form",
+                        "api",
+                        "telegram",
+                        "teams",
+                        "import"
+                      ]
+                    },
+                    "mix": {
+                      "description": "A mix of channels for this person's generated values, such as 70% mail and 30% slack; the percents add up to 100. Drawn from the seed, so the same file gives the same mix.",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "slack",
+                              "mail",
+                              "web_form",
+                              "api",
+                              "telegram",
+                              "teams",
+                              "import"
+                            ],
+                            "description": "A channel."
+                          },
+                          "percent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "Its share of this person's values, in percent."
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "percent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "role"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "groups": {
+                "description": "Groups of people that Shares may name.",
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "The Group's name; Shares refer to it."
+                    },
+                    "members": {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "People ids."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "members"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "Your own short name for the Metric in this Workspace; offers, dashboards and connectors refer to it."
+                    },
+                    "key": {
+                      "description": "A Metric Catalog key. Leave it out to declare the Metric yourself with a name.",
+                      "type": "string",
+                      "enum": [
+                        "absence-rate",
+                        "active-contributors",
+                        "aov",
+                        "api-calls",
+                        "arpa",
+                        "arr",
+                        "attendance",
+                        "attrition-rate",
+                        "average-deal",
+                        "backlog",
+                        "best-case",
+                        "billable-hours",
+                        "cac",
+                        "cac-payback",
+                        "cash",
+                        "churned-mrr",
+                        "clones",
+                        "closed-quarter",
+                        "code-languages",
+                        "cogs",
+                        "commit",
+                        "commit-gap",
+                        "commit-share",
+                        "commits",
+                        "community-health",
+                        "conversion",
+                        "coverage",
+                        "csat",
+                        "customers",
+                        "dashboards",
+                        "deals-lost",
+                        "deals-won",
+                        "decks",
+                        "defect-rate",
+                        "deployments",
+                        "downloads",
+                        "downtime",
+                        "emails-sent",
+                        "engagement",
+                        "expansion-mrr",
+                        "failed-run-share",
+                        "feed-calls",
+                        "feeds",
+                        "fees",
+                        "first-response",
+                        "forks",
+                        "gross-margin",
+                        "headcount",
+                        "hires",
+                        "hourly-rate",
+                        "issues-close-hours",
+                        "issues-closed",
+                        "issues-first-answer-hours",
+                        "issues-open",
+                        "issues-opened",
+                        "joiners",
+                        "leavers",
+                        "lines-added",
+                        "lines-removed",
+                        "logo-churn",
+                        "mcp-calls",
+                        "members",
+                        "metrics",
+                        "metrics-archived",
+                        "mrr",
+                        "net-result",
+                        "new-leads",
+                        "new-mrr",
+                        "nrr",
+                        "old-tickets",
+                        "on-time",
+                        "open-invoices",
+                        "open-roles",
+                        "open-tickets",
+                        "operating-costs",
+                        "orders",
+                        "orders-shipped",
+                        "output",
+                        "overdue-invoices",
+                        "packs-installed",
+                        "people",
+                        "people-active-7d",
+                        "pipeline",
+                        "pipeline-value",
+                        "prs-first-review-hours",
+                        "prs-merge-hours",
+                        "prs-merged",
+                        "prs-open",
+                        "prs-opened",
+                        "qualified-leads",
+                        "quota",
+                        "releases-published",
+                        "reopen-rate",
+                        "resolution-time",
+                        "return-rate",
+                        "revenue",
+                        "runway",
+                        "sales-cycle",
+                        "sessions",
+                        "signups",
+                        "sizes-booked",
+                        "stars",
+                        "stock-outs",
+                        "stock-value",
+                        "team-best-case",
+                        "team-closed",
+                        "team-commit",
+                        "team-pipeline",
+                        "tickets-closed",
+                        "tickets-opened",
+                        "time-to-hire",
+                        "top-pages",
+                        "top-referrers",
+                        "trials-closed",
+                        "trials-kept",
+                        "trials-started",
+                        "unique-cloners",
+                        "unique-visitors",
+                        "utilisation",
+                        "values-api",
+                        "values-email",
+                        "values-feed",
+                        "values-mcp",
+                        "values-slack",
+                        "values-telegram",
+                        "values-web",
+                        "views",
+                        "views-dashboards",
+                        "views-decks",
+                        "views-metrics",
+                        "volunteer-hours",
+                        "watchers",
+                        "widgets",
+                        "win-rate",
+                        "won-value",
+                        "workflow-median-minutes",
+                        "workflow-runs",
+                        "workflows",
+                        "workspace-archive-suggestions",
+                        "workspace-dashboards-not-opened",
+                        "workspace-decks-not-opened",
+                        "workspace-metrics",
+                        "workspace-metrics-not-opened",
+                        "workspace-metrics-without-values",
+                        "workspace-submitters-without-values",
+                        "workspace-values",
+                        "workspace-values-api",
+                        "workspace-values-email",
+                        "workspace-values-feed",
+                        "workspace-values-mcp",
+                        "workspace-values-slack",
+                        "workspace-values-telegram",
+                        "workspace-values-web",
+                        "workspace-views-dashboards",
+                        "workspace-views-decks",
+                        "workspace-views-metrics",
+                        "workspaces",
+                        "workspaces-active-7d",
+                        "workspaces-created",
+                        "workspaces-deleted",
+                        "workspaces-free",
+                        "workspaces-paid",
+                        "workspaces-trial"
+                      ]
+                    },
+                    "pack": {
+                      "description": "The Pack whose Catalog entry `key` names, when several Packs have that key.",
+                      "type": "string",
+                      "enum": [
+                        "ziffr/agency",
+                        "ziffr/board-meeting",
+                        "ziffr/customer-support",
+                        "ziffr/finance",
+                        "ziffr/fulfilment",
+                        "ziffr/github-repository",
+                        "ziffr/online-shop",
+                        "ziffr/people",
+                        "ziffr/saas-metrics",
+                        "ziffr/sales-forecast",
+                        "ziffr/sales",
+                        "ziffr/sports-club",
+                        "ziffr/workspace-usage",
+                        "ziffr/ziffr-operations"
+                      ]
+                    },
+                    "name": {
+                      "description": "Required for a declared Metric; for a Catalog Metric it replaces the Catalog's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "unit": {
+                      "description": "Declared Metrics only. Default number.",
+                      "type": "string",
+                      "enum": [
+                        "number",
+                        "currency",
+                        "percent",
+                        "days",
+                        "months",
+                        "hours",
+                        "multiple",
+                        "people"
+                      ]
+                    },
+                    "period": {
+                      "description": "Declared Metrics only. Default month.",
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week",
+                        "month",
+                        "quarter",
+                        "year"
+                      ]
+                    },
+                    "polarity": {
+                      "description": "Declared Metrics only. Default higher.",
+                      "type": "string",
+                      "enum": [
+                        "higher",
+                        "lower",
+                        "target"
+                      ]
+                    },
+                    "aggregation": {
+                      "description": "Declared Metrics only. Default last.",
+                      "type": "string",
+                      "enum": [
+                        "sum",
+                        "average",
+                        "last",
+                        "none"
+                      ]
+                    },
+                    "formula": {
+                      "description": "Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. It names Metrics of this Workspace as `{id}`; a number another Workspace offers to this one, with `allowCalculations` on its Offer, as `{<workspace-slug>/<metric-id>}`. Such a calculated Metric takes no values, targets, tags or people of its own, and is not drawn or shared in the file yet.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    },
+                    "shape": {
+                      "description": "How the made-up numbers move. Default steady-growth. Not with `values`.",
+                      "type": "string",
+                      "enum": [
+                        "steady-growth",
+                        "fast-growth",
+                        "seasonal",
+                        "volatile",
+                        "flat",
+                        "declining",
+                        "recovering"
+                      ]
+                    },
+                    "level": {
+                      "description": "About where the numbers sit. Not with `from` and `to`.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "from": {
+                      "description": "Where the numbers start. With `to`.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "to": {
+                      "description": "Where the numbers end up. With `from`.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "periods": {
+                      "description": "How many periods of numbers, the newest being today's. Default 24.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 120
+                    },
+                    "seed": {
+                      "description": "Changes the made-up numbers; the same file with the same seed gives the same numbers every time.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "values": {
+                      "description": "Literal values, oldest first, the last being the newest period. Instead of `shape`.",
+                      "minItems": 1,
+                      "maxItems": 120,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -1000000000000,
+                        "maximum": 1000000000000
+                      }
+                    },
+                    "owner": {
+                      "description": "The id of the person who owns it. Default: the first Owner or Admin of `people`.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "source": {
+                      "description": "The channel this Metric's values arrive by. Default web_form.",
+                      "type": "string",
+                      "enum": [
+                        "slack",
+                        "mail",
+                        "web_form",
+                        "api",
+                        "telegram",
+                        "teams",
+                        "import"
+                      ]
+                    },
+                    "submittedBy": {
+                      "description": "Who sent the values: a person's id, or a name from outside the Workspace.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "enteredBy": {
+                      "description": "The id of a person who entered the values for the submitter. Must differ from the submitter.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "late": {
+                      "description": "The percent of values recorded late, a week or two after the period ended. Default 0.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "points": {
+                      "description": "Changes to single values: a corrected number, another channel, another submitter, a recording date or a note.",
+                      "maxItems": 120,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 119,
+                            "description": "The position of the period: 0 is the oldest."
+                          },
+                          "value": {
+                            "description": "A corrected number for this period.",
+                            "type": "number",
+                            "minimum": -1000000000000,
+                            "maximum": 1000000000000
+                          },
+                          "source": {
+                            "description": "The channel this value arrived by.",
+                            "type": "string",
+                            "enum": [
+                              "slack",
+                              "mail",
+                              "web_form",
+                              "api",
+                              "telegram",
+                              "teams",
+                              "import"
+                            ]
+                          },
+                          "submittedBy": {
+                            "description": "Who sent this value: a person's id, or a name from outside the Workspace.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "enteredBy": {
+                            "description": "The id of a person who entered this value for the submitter.",
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                          },
+                          "recordedAt": {
+                            "description": "The day it was recorded.",
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "note": {
+                            "description": "A note on this value.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 280
+                          }
+                        },
+                        "required": [
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "targets": {
+                      "description": "A target for the period at that position (0 is the oldest period).",
+                      "maxItems": 120,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 119,
+                            "description": "The position of the period: 0 is the oldest."
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -1000000000000,
+                            "maximum": 1000000000000,
+                            "description": "The target."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "projections": {
+                      "description": "A projection for the period at that position; may lie after the newest value.",
+                      "maxItems": 120,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 144,
+                            "description": "The position of the period: 0 is the oldest."
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -1000000000000,
+                            "maximum": 1000000000000,
+                            "description": "The projected number."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "tags": {
+                      "description": "Tags, such as Region or Stage.",
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 30
+                      }
+                    },
+                    "otherNames": {
+                      "description": "Other Names the Metric is known by.",
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      }
+                    },
+                    "allowedMin": {
+                      "description": "The lowest value the Metric can hold (its allowed range). Leave it out when you do not know it. Not above `allowedMax`. A Total or a Derived Metric takes no range: it is left out when the Showcase is built, and so is one the Metric's own `targets` lie outside of.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "allowedMax": {
+                      "description": "The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "totalOf": {
+                      "description": "Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own.",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "submitters": {
+                      "description": "People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started.",
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "proposed": {
+                      "description": "The number `n` of the key number in the file's `proposal` that this Metric was built from. Keep it when the person renames or changes the Metric; leave it out for one they added.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999
+                    },
+                    "workflow": {
+                      "description": "The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The Workspace's Metrics."
+              },
+              "dashboards": {
+                "description": "Dashboards.",
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "The Dashboard's name; Shares refer to it."
+                    },
+                    "template": {
+                      "description": "A Dashboard Template name. Either this or `widgets`.",
+                      "type": "string",
+                      "enum": [
+                        "agency-monthly",
+                        "finance-monthly",
+                        "forecast-weekly",
+                        "github-builds-health",
+                        "github-code-issues-pull-requests",
+                        "github-overview",
+                        "github-popularity-traffic-releases",
+                        "operations-weekly",
+                        "people-monthly",
+                        "saas-monthly",
+                        "sales-monthly",
+                        "season-overview",
+                        "shop-weekly",
+                        "support-weekly",
+                        "workspace-usage",
+                        "ziffr-operations"
+                      ]
+                    },
+                    "widgets": {
+                      "description": "The widgets of a declared Dashboard, each showing one Metric.",
+                      "minItems": 1,
+                      "maxItems": 24,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "metric": {
+                            "description": "A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                              }
+                            ]
+                          },
+                          "metrics": {
+                            "description": "Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`.",
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                                }
+                              ]
+                            }
+                          },
+                          "view": {
+                            "description": "Default number. A widget with an offered reference must use a view that can draw an offered Metric.",
+                            "type": "string",
+                            "enum": [
+                              "number",
+                              "line",
+                              "bars",
+                              "gauge",
+                              "table",
+                              "forecast",
+                              "correlation",
+                              "matrix",
+                              "drivers",
+                              "scoreboard",
+                              "progress",
+                              "stacked",
+                              "pareto",
+                              "slope",
+                              "running-total",
+                              "bump",
+                              "heatmap",
+                              "ranked",
+                              "share",
+                              "pictogram",
+                              "story",
+                              "story-line"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "owner": {
+                      "description": "The id of the person who owns it. Without one, the Workspace's Owner does. An owner who is a member or guest must see the Metrics on it.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "decks": {
+                "description": "Decks.",
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "The Deck's name; Shares refer to it."
+                    },
+                    "template": {
+                      "description": "A Deck Template name. Either this or `widgets`.",
+                      "type": "string",
+                      "enum": [
+                        "board-meeting-slides",
+                        "forecast-meeting-deck",
+                        "forecast-meeting-slides",
+                        "month-end-report",
+                        "monthly-business-review",
+                        "monthly-people-report",
+                        "monthly-report",
+                        "monthly-sales-review",
+                        "quarterly-board",
+                        "repository-review",
+                        "season-report",
+                        "weekly-operations-review",
+                        "weekly-service-review",
+                        "weekly-trading-review"
+                      ]
+                    },
+                    "widgets": {
+                      "description": "The widgets of a declared Deck, each showing one Metric.",
+                      "minItems": 1,
+                      "maxItems": 24,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "metric": {
+                            "description": "A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                              }
+                            ]
+                          },
+                          "metrics": {
+                            "description": "Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`.",
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                                }
+                              ]
+                            }
+                          },
+                          "view": {
+                            "description": "Default number. A widget with an offered reference must use a view that can draw an offered Metric.",
+                            "type": "string",
+                            "enum": [
+                              "number",
+                              "line",
+                              "bars",
+                              "gauge",
+                              "table",
+                              "forecast",
+                              "correlation",
+                              "matrix",
+                              "drivers",
+                              "scoreboard",
+                              "progress",
+                              "stacked",
+                              "pareto",
+                              "slope",
+                              "running-total",
+                              "bump",
+                              "heatmap",
+                              "ranked",
+                              "share",
+                              "pictogram",
+                              "story",
+                              "story-line"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "owner": {
+                      "description": "The id of the person who owns it. Without one, the Workspace's Owner does.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "shares": {
+                "description": "Who sees what. Leave it out and everything is shared as viewer with every person of `people` except its owner; write `[]` to share nothing.",
+                "maxItems": 5000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "description": "A Metric id of this Workspace.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "dashboard": {
+                      "description": "A Dashboard's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "deck": {
+                      "description": "A Deck's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "person": {
+                      "description": "A person's id.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "group": {
+                      "description": "A Group's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "role": {
+                      "description": "Default viewer.",
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "editor"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "offers": {
+                "description": "Metrics this Workspace offers to others of the Organisation.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metrics": {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "Metric ids of this Workspace."
+                    },
+                    "to": {
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "Workspace slugs; each must accept Offers."
+                    },
+                    "allowCalculations": {
+                      "description": "Whether the receiving Workspaces may keep a copy of these numbers inside a calculated Metric (the switch \"Allow use in calculated Metrics\", spec 0104). Default false. A calculated Metric of a Workspace names the number as `{<workspace-slug>/<metric-id>}` in its `formula`, and only where this is true.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "metrics",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "acceptsOffers": {
+                "description": "Whether this Workspace takes Offers from the others. Default false.",
+                "type": "boolean"
+              },
+              "connectors": {
+                "description": "Connections a person must make by hand afterwards. Intent only: nothing is built or connected.",
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "email",
+                        "slack",
+                        "teams",
+                        "spreadsheet-link",
+                        "crm-feed"
+                      ],
+                      "description": "What sort of connection it stands for."
+                    },
+                    "note": {
+                      "description": "What it is for, in a sentence.",
+                      "type": "string",
+                      "maxLength": 280
+                    },
+                    "schedule": {
+                      "description": "How often it would run.",
+                      "type": "string",
+                      "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly",
+                        "quarterly"
+                      ]
+                    },
+                    "metrics": {
+                      "description": "Metric ids it carries.",
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "program": {
+                      "description": "For a crm-feed: the name of the program on the other side, such as an n8n flow.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "guide": {
+                      "description": "A link to the program's set-up guide.",
+                      "type": "string",
+                      "pattern": "^https:\\/\\/[^\\s]{1,200}$"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "packs": {
+                "description": "Packs of Ziffr's own to install, as a person would from the Packs page.",
+                "maxItems": 5,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pack": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 100,
+                      "description": "The id of a Pack that comes with Ziffr, such as ziffr/saas-metrics. A paid Pack or one from the Marketplace is refused."
+                    }
+                  },
+                  "required": [
+                    "pack"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "feeds": {
+                "description": "Simulated Feeds: configured, with no key; nothing can post to them.",
+                "maxItems": 5,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "The Feed's name."
+                    },
+                    "system": {
+                      "description": "The system it stands for, in a sentence, such as a CRM.",
+                      "type": "string",
+                      "maxLength": 280
+                    },
+                    "metrics": {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "Metric ids it is the Submitter of. Their values are the file's own."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "metrics"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "workflows": {
+                "description": "Workflows made-up people follow. Nothing is started: no Approval, no message.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "Your own short name for the Workflow; Metrics refer to it."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "The Workflow's name."
+                    },
+                    "template": {
+                      "description": "A ready-made set of steps. Either this or `steps`.",
+                      "type": "string",
+                      "enum": [
+                        "reminders",
+                        "approval",
+                        "monthly-close"
+                      ]
+                    },
+                    "approvers": {
+                      "description": "With a template that approves: the people who approve, by id. Default: the first Owner or Admin.",
+                      "minItems": 1,
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "steps": {
+                      "description": "Declared steps, in order: remind, escalate, check, approve, publish. Either this or `template`.",
+                      "minItems": 1,
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "remind",
+                                "description": "Remind the submitter."
+                              },
+                              "daysBefore": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 30,
+                                "description": "Days before the due date."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "daysBefore"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "escalate",
+                                "description": "Hand a late value on."
+                              },
+                              "to": {
+                                "type": "string",
+                                "enum": [
+                                  "stand-in",
+                                  "owner"
+                                ],
+                                "description": "Whom it goes to."
+                              },
+                              "daysAfter": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 30,
+                                "description": "Days after the due date."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "to",
+                              "daysAfter"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "check",
+                                "description": "Check a value for an Unusual Value."
+                              },
+                              "changePct": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "A change of at least this many percent is unusual."
+                              },
+                              "outsideTarget": {
+                                "description": "Also unusual when the value lies outside its target.",
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "changePct"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "approve",
+                                "description": "Ask people to approve."
+                              },
+                              "approvers": {
+                                "minItems": 1,
+                                "maxItems": 3,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                },
+                                "description": "People ids, in the order they are asked."
+                              },
+                              "values": {
+                                "description": "Which values need approval. Default unusual.",
+                                "type": "string",
+                                "enum": [
+                                  "unusual",
+                                  "every"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "approvers"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "publish",
+                                "description": "Publish the value."
+                              },
+                              "lock": {
+                                "description": "Lock the period afterwards.",
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "dueWorkingDays": {
+                      "description": "Working days after a period ends that values are due. Default 3.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "asking": {
+                      "description": "When it would ask on its own. Intent only: stored, never started in a Showcase.",
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "string",
+                          "enum": [
+                            "every-day",
+                            "weekdays",
+                            "monday",
+                            "friday",
+                            "month-end"
+                          ],
+                          "description": "Which days."
+                        },
+                        "hour": {
+                          "description": "The hour of the day, 0 to 23.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        }
+                      },
+                      "required": [
+                        "days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "standIns": {
+                "description": "Stand-ins covering a submitter who is away.",
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "A Metric id of this Workspace."
+                    },
+                    "submitter": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "The person who fills the Metric in (one of its `submitters`)."
+                    },
+                    "standIn": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "The person who covers for them."
+                    },
+                    "awayFromDay": {
+                      "description": "The first day the submitter is away, as days from today (negative is in the past).",
+                      "type": "integer",
+                      "minimum": -400,
+                      "maximum": 400
+                    },
+                    "awayToDay": {
+                      "description": "The last day away, as days from today.",
+                      "type": "integer",
+                      "minimum": -400,
+                      "maximum": 400
+                    }
+                  },
+                  "required": [
+                    "metric",
+                    "submitter",
+                    "standIn"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "alerts": {
+                "description": "Alerts on Metrics. Anything they would send stays in the Outbox.",
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "A Metric id of this Workspace."
+                    },
+                    "by": {
+                      "description": "The person who made it and is told. Default: the Metric's owner.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "at_or_above",
+                        "below",
+                        "share_of_target",
+                        "changed_more",
+                        "missing_after_due"
+                      ],
+                      "description": "When it fires."
+                    },
+                    "value": {
+                      "description": "The level, for at_or_above and below.",
+                      "type": "number"
+                    },
+                    "share": {
+                      "description": "The share in percent, for share_of_target and changed_more.",
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    "delivery": {
+                      "description": "Default usual.",
+                      "type": "string",
+                      "enum": [
+                        "usual",
+                        "email",
+                        "slack",
+                        "teams",
+                        "telegram"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "metric",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "history": {
+                "description": "What happened before, as records.",
+                "type": "object",
+                "properties": {
+                  "prompts": {
+                    "description": "Prompts asked and answered.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "A Metric id of this Workspace."
+                        },
+                        "person": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "Who was asked."
+                        },
+                        "periodsAgo": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 119,
+                          "description": "Which period: 0 is the newest, 1 the one before."
+                        },
+                        "askedDaysAfterEnd": {
+                          "description": "Days after the period ended that it was asked. Default 1.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "answeredAfterDays": {
+                          "description": "Days after it was asked that it was answered. Leave it out for a Prompt still waiting.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "source": {
+                          "description": "The channel it was answered by. Default web_form.",
+                          "type": "string",
+                          "enum": [
+                            "slack",
+                            "mail",
+                            "web_form",
+                            "api",
+                            "telegram",
+                            "teams"
+                          ]
+                        },
+                        "reminders": {
+                          "description": "Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent.",
+                          "maxItems": 5,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "afterDays": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 400,
+                                "description": "Days after the Prompt."
+                              },
+                              "state": {
+                                "description": "Default sent.",
+                                "type": "string",
+                                "enum": [
+                                  "sent",
+                                  "skipped"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "afterDays"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "person",
+                        "periodsAgo"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "approvals": {
+                    "description": "Approvals asked and decided.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "A Metric id of this Workspace."
+                        },
+                        "periodsAgo": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 119,
+                          "description": "Which period: 0 is the newest."
+                        },
+                        "approver": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "The person who was asked."
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "sent-back",
+                            "waiting"
+                          ],
+                          "description": "approved or sent-back are closed; waiting is an Approval that is still stuck."
+                        },
+                        "askedDaysAfterEnd": {
+                          "description": "Days after the period ended that it was asked.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "decidedAfterDays": {
+                          "description": "Days after it was asked. Ignored for waiting.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "comment": {
+                          "description": "Why it was sent back, or a word on the approval.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 280
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "periodsAgo",
+                        "approver",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "threads": {
+                    "description": "Questions and To-dos with their replies.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "A Metric id of this Workspace."
+                        },
+                        "periodsAgo": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 119,
+                          "description": "Which period: 0 is the newest."
+                        },
+                        "kind": {
+                          "description": "A question about the value (default) or a To-do.",
+                          "type": "string",
+                          "enum": [
+                            "question",
+                            "todo"
+                          ]
+                        },
+                        "by": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "Who asked or made it."
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "Who it is for."
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 280,
+                          "description": "What was written."
+                        },
+                        "daysAfterEnd": {
+                          "description": "Days after the period ended that it was made. Default 2.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "dueInDays": {
+                          "description": "A To-do's Due Date, in days after it was made.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "replies": {
+                          "description": "Replies, oldest first.",
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "by": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                                "description": "Who replied."
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 280,
+                                "description": "The reply."
+                              },
+                              "afterDays": {
+                                "description": "Days after the thread was made.",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 400
+                              }
+                            },
+                            "required": [
+                              "by",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "done": {
+                          "description": "Closed (a To-do done, a question settled). Default false: still open.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "periodsAgo",
+                        "by",
+                        "to",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "metrics"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "forEach": {
+                "type": "object",
+                "properties": {
+                  "as": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                    "description": "The word the template uses for one entry, as in {company.name}."
+                  },
+                  "in": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 2,
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "The new Workspace's slug, usable as {as.slug}."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "The new Workspace's name, usable as {as.name}."
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name"
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "description": "One entry per Workspace. Traits (text, numbers, true or false, or objects of those) are free."
+                  }
+                },
+                "required": [
+                  "as",
+                  "in"
+                ],
+                "additionalProperties": false
+              },
+              "workspace": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "description": "A Workspace (see Workspace) whose text may hold {as.trait} placeholders; checked after the list is applied."
+              }
+            },
+            "required": [
+              "forEach",
+              "workspace"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "description": "The Workspaces, each written out or made by a loop."
+    }
+  },
+  "required": [
+    "format",
+    "organisation",
+    "workspaces"
+  ],
+  "additionalProperties": false,
+  "$id": "https://ziffr.net/schema/showcase-1.json",
+  "title": "Ziffr Showcase File (ziffr.showcase/1)"
+}

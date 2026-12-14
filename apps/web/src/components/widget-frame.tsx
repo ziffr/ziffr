@@ -32,11 +32,13 @@ import { openQuickLook, QuickLookButton } from "@/components/metric-quick-look";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
 import { resolverFrom } from "@ziffr/core/compare";
-import { applyTemplate, assignInPlace, getHistory, placeWidget, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
+import { applyTemplate, assignInPlace, getHistory, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
 import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
+import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
@@ -119,6 +121,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const [pending, start] = useTransition();
   const ms = widgetMetrics(widget, data);
   const m = ms[0];
+  const offeredPages = widgetMetricIds(widget.metric_ids, widget.settings).flatMap((id) => { const t = data.offered?.[id]; return t?.state === "available" && t.page ? [{ id, name: t.metric.name }] : []; });
   // A Note Widget is words, written in its own card.
   const isNote = widget.template === "note";
   const [writing, setWriting] = useState(false);
@@ -292,7 +295,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         saved={!!widget.id}
         canSaveTemplate={!isLayout && !isNote}
         hasDesign={!!ownDesign}
-        onAddToDashboard={(d) => start(async () => { if (told(await placeWidget(d.id, source), "Not added")) return; toast.success(`Added to ${d.name}`); })}
+        onAddToDashboard={(d) => start(async () => { if (told(await placeWidgetAsking(d.id, source), "Not added")) return; toast.success(`Added to ${d.name}`); })}
         onAddToDeck={() => setTimeout(() => setDeckOpen(true), 0)}
         onSaveWidget={() => {
           const name = window.prompt("Save to your widgets as:", isNote ? called : title ?? "My widget");
@@ -302,6 +305,8 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         onSaveDesign={() => ownDesign && downloadDesign(duplicateAsDesign(widget, ownDesign))}
         onDownloadDesign={() => ownDesign && downloadDesign(ownDesign)}
       />}
+      {/* An Offered Metric's page (read-only) holds this Workspace's own notes and questions about it; only a live tile read as `member` has a page. */}
+      {offeredPages.map((o) => <K.Item key={`o${o.id}`} onClick={() => router.push(`/metrics/offered/${o.id}#notes`)}><MessageCircleQuestion /> Notes and questions{offeredPages.length > 1 ? ` on ${o.name}` : ""}…</K.Item>)}
       {ms.map((x) => <K.Item key={`q${x.id}`} onClick={() => openQuickLook(x.slug)}><PanelRightOpen /> Quick look{ms.length > 1 ? ` at ${x.name}` : ""}</K.Item>)}
       {ms.map((x) => <K.Item key={x.id} onClick={() => router.push(`/metrics/${x.slug}`)}><ExternalLink /> Open {ms.length > 1 ? x.name : "metric"}</K.Item>)}
       {editable && widget.id && (
@@ -350,7 +355,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-4 pb-3">
             {/* A size container: values and story words scale with the card, from phone to wall screen. */}
             <div className="@container min-h-0 flex-1">
-            {unwritten && mayWriteNote ? <NoteStart onClick={() => setWriting(true)} /> : <WidgetBody lazy={lazy} widget={widget} data={data} onPointContext={(_, p) => setPeriod(p)} onRowContext={(_, label, p) => { setPeriod(p); setRow(label); }} />}
+            {unwritten && mayWriteNote ? <NoteStart onClick={() => setWriting(true)} /> : <WidgetBody lazy={lazy} forPerson widget={widget} data={data} onPointContext={(_, p) => setPeriod(p)} onRowContext={(_, label, p) => { setPeriod(p); setRow(label); }} />}
             </div>
             {/* "All Metrics tagged X": what it follows and, when the viewer sees more than it draws, where to see them all. */}
             {widget.settings.tagView?.name && (

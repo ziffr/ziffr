@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { cannotChangeSlides, scope } from "./ci-scope.mjs";
+import { applyShort, cannotChangeSlides, gate, hasFullChecks, scope } from "./ci-scope.mjs";
 
 const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
 const all = { slides: true, pictures: true, database: true, numbers: true };
@@ -27,6 +27,10 @@ test("one other file among documents runs everything it could touch, and an unkn
     assert.equal(needs.slides, file !== "docs/new-folder.txt", file);
     assert.equal(needs.pictures, false, file);
   }
+});
+
+test("the Showcase package cannot change a slide, but the core and its database tests import it", () => {
+  assert.deepEqual(pull(["packages/showcase/src/compile.ts"]), { slides: false, pictures: false, database: true, numbers: false });
 });
 
 test("drawing code saves pictures", () => {
@@ -71,4 +75,39 @@ test("nothing the slide check imports counts as unable to change slides", async 
   const files = Object.keys(metafile.inputs).filter((file) => !file.includes("node_modules"));
   assert.ok(files.some((file) => file.startsWith("packages/core/src/deck-drawing/")), "the drawing is among the imports");
   assert.deepEqual(files.filter(cannotChangeSlides), []);
+});
+
+test("the label full-checks: a code pull request without it is unlabelled, documents need none, other events run all", () => {
+  const code = pull(["packages/core/src/format.ts"]);
+  assert.deepEqual(gate(code, { event: "pull_request", labelled: false }), { slides: false, pictures: false, database: false, numbers: false, unit: false, code: true, unlabelled: true });
+  assert.equal(gate(code, { event: "pull_request", labelled: true }).database, true);
+  assert.equal(gate(code, { event: "pull_request", labelled: true }).unit, true);
+  const specs = ["docs/specs/0001-hardening.md", "docs/adr/0001-x.md"];
+  const only = gate(pull(specs), { event: "pull_request", labelled: false, files: specs });
+  assert.deepEqual([only.code, only.unit, only.unlabelled], [false, false, false]);
+  // Documents that unit tests read still run them, with no label needed; code needs the label for them too.
+  for (const file of [".changeset/x.md", "docs/api-coverage.md", "CONTRIBUTING.md", "docs/reference/a.md"]) {
+    const g = gate(pull([file]), { event: "pull_request", labelled: false, files: [file] });
+    assert.deepEqual([g.code, g.unit, g.unlabelled], [false, true, false], file);
+  }
+  assert.equal(gate(pull(specs), { event: "pull_request", labelled: false, files: [...specs, ".changeset/x.md"] }).unit, true);
+  const mixed = gate(code, { event: "pull_request", labelled: false, files: ["docs/specs/a.md", "packages/core/src/format.ts"] });
+  assert.deepEqual([mixed.unit, mixed.unlabelled], [false, true]);
+  for (const event of ["push", "merge_group"]) assert.deepEqual([gate(code, { event, labelled: false }).unit, gate(code, { event, labelled: false }).unlabelled], [true, false]);
+  assert.deepEqual([hasFullChecks('["a","full-checks"]'), hasFullChecks("[]"), hasFullChecks("nonsense"), hasFullChecks(undefined)], [true, false, false, false]);
+});
+
+test("the short path: only a pull request, no calculation path, a yes from the script; then no label and no heavy parts", () => {
+  const yes = { short: true, reason: "x" };
+  const files = ["GLOSSARY.md", "docs/user-guide/16-workspace-settings.md"];
+  const labelled = (extra) => gate(applyShort(pull(files), { event: "pull_request", calculates: false, ...extra }), { event: "pull_request", labelled: false, files });
+  // Without the short path a glossary change needs the label (the database tests read it).
+  assert.equal(labelled({ short: { short: false } }).unlabelled, true);
+  const fast = labelled({ short: yes });
+  assert.deepEqual([fast.slides, fast.database, fast.numbers, fast.unlabelled, fast.unit], [false, false, false, false, true]);
+  // Never for a push to main or the merge queue, never when a calculation path changed, never without a yes.
+  for (const extra of [{ event: "push" }, { event: "merge_group" }, { calculates: true }, { calculates: undefined }, { short: undefined }, { short: { short: "true" } }]) {
+    const r = applyShort(scope({ event: extra.event ?? "pull_request", files, calculates: false }), { event: "pull_request", calculates: false, short: yes, ...extra });
+    assert.equal(r.database, true, JSON.stringify(extra));
+  }
 });

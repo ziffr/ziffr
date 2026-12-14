@@ -1,6 +1,7 @@
 // Assistants connected by OAuth (spec 0023, ticket #140), end to end against the database: registration, the
 // consent, the code traded once with the right PKCE verifier, refresh tokens that rotate, revocation, and every
 // refusal the spec names. A connection is an Access Key, so the rules of keys are proven to hold for it unchanged.
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -306,6 +307,15 @@ describe("one connection for several Workspaces", () => {
   }
   const both = (s: Awaited<ReturnType<typeof setup>>, w2: { id: string }, scopes2 = ["metrics:read", "values:submit"]) =>
     approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }, { id: w2.id, scopes: scopes2 }], defaultId: s.w.id, endsOn: inDays(30) });
+
+  it("adds no Workspace whose Organisation has blocked the person", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }], defaultId: s.w.id, endsOn: inDays(30) });
+    const undo = await blockInOrganisationOf(w2.id, s.ben);
+    try {
+      await expect(addWorkspaceToConnection(s.actor, { connectionId: made.connectionId }, w2.id, ["metrics:read"])).rejects.toThrow(/paused/);
+    } finally { await undo(); }
+  });
 
   it("makes one key per Workspace under one connection, with scopes checked per Workspace and audit lines in each", async () => {
     const { s, w2 } = await two("owner");

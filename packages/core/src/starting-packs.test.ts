@@ -16,6 +16,9 @@ import type { Observation } from "./types";
 export const STARTING_PACKS = readdirSync(repoFile("packs/")).filter((f) => f.endsWith(".pack.json")).sort();
 /** A starting Pack's text. */
 export const startingPack = (file: string) => readFileSync(repoFile(`packs/${file}`), "utf8");
+/** The Packs that suggest an Allowed range for a share (ziffr.metric/3, spec 0107), which 0.35 is the first release to read. */
+const SUGGEST_RANGE = ["customer-support.pack.json", "fulfilment.pack.json", "online-shop.pack.json", "people.pack.json", "saas-metrics.pack.json", "github-repository.pack.json"];
+
 /** The Packs that bring a Deck Template listing Slide Types (spec 0069), which 0.23 is the first release to read. */
 const LIST_SLIDE_TYPES = ["board-meeting.pack.json", "sales-forecast.pack.json", "sales.pack.json", "finance.pack.json", "customer-support.pack.json", "fulfilment.pack.json", "online-shop.pack.json", "people.pack.json", "agency.pack.json", "sports-club.pack.json", "saas-metrics.pack.json"];
 /** A Deck Template with drawn slides; one that lists Slide Types has none to look at. */
@@ -87,10 +90,10 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
     // The GitHub repository Pack is ziffr.pack/5, which 0.34 is the first release to read.
-    const since = file === "github-repository.pack.json" ? "0.34" : LIST_SLIDE_TYPES.includes(file) ? "0.23" : "0.21";
+    const since = SUGGEST_RANGE.includes(file) ? "0.35" : file === "github-repository.pack.json" ? "0.34" : LIST_SLIDE_TYPES.includes(file) ? "0.23" : "0.21";
     expect(res.pack.ziffr).toBe(`>=${since}`);
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
-    expect(checkPack(startingPack(file), since === "0.34" ? "0.33.0" : since === "0.23" ? "0.22.0" : "0.20.0").ok).toBe(false);
+    expect(checkPack(startingPack(file), since === "0.35" ? "0.34.0" : since === "0.34" ? "0.33.0" : since === "0.23" ? "0.22.0" : "0.20.0").ok).toBe(false);
   });
 
   it("Sales forecast takes what is closed and in the pipeline from a CRM, whose templates leave the calls to people", () => {
@@ -123,7 +126,7 @@ describe("the starting Packs", () => {
       if (!res.ok) throw new Error(`${file} does not pass`);
       for (const e of res.pack.contents.metrics ?? []) {
         const note = e.metric.calculationNote ?? "";
-        expect(e.metric.format, `${file} ${e.key}`).toBe("ziffr.metric/2");
+        expect(e.metric.format, `${file} ${e.key}`).toBe(SUGGEST_RANGE.includes(file) && e.metric.allowedMax !== undefined ? "ziffr.metric/3" : "ziffr.metric/2");
         expect(note, `${file} ${e.key}`).toMatch(/^\p{Lu}.{20,}\.$/u);
         expect(note.split(/\.(?= \p{Lu})/u).length, `${file} ${e.key}`).toBeLessThanOrEqual(3);
       }
@@ -183,7 +186,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack("saas-metrics.pack.json"));
     if (!res.ok) throw new Error("does not pass");
     const c = res.pack.contents;
-    expect(res.pack.version).toBe("2.7.0");
+    expect(res.pack.version).toBe("2.8.0");
     expect(res.pack.logo).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(c.metrics!.every((e) => (e.metric.tags ?? []).length > 0)).toBe(true);
     expect(c.decks!.map((d) => d.key)).toEqual(["monthly-report", "quarterly-board"]);

@@ -12,6 +12,7 @@ import { restsOnTotal } from "./totals";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { deliverHeadsUp } from "./deliveries";
 import { headsUpMessage, WEEKLY_CAP } from "./heads-up-message";
 import { myHeadsUps, settingsOf } from "./heads-up-state";
@@ -32,6 +33,7 @@ export async function deliverHeadsUpsTo(ws: string, personId: string, opts: { no
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
   // Only a member is told: a Contact or someone who left is not.
   if (!member) return 0;
+  if (await personBlockedIn(personId, ws)) return 0; // an Organisation Block holds the person: nothing is built or sent as them
   const settings = await settingsOf(ws, personId);
   if (!settings.show || !settings.byMessage) return 0;
   const actor: Actor = { personId, workspaceId: ws, role: member.role as WorkspaceRoleName };
@@ -45,9 +47,10 @@ export async function deliverHeadsUpsTo(ws: string, personId: string, opts: { no
   const seen = await visibleMetricIds(ws, personId, metrics);
   let made = 0;
   for (const h of items) {
+    // None is written about a calculated Metric over offered numbers either: a message cannot say which Offer it leans on, and the Offer may be for members only.
     // None is written about a Total, or a formula that reads one: a Heads-up looks back over many periods, and a message
     // cannot be judged again by each of them when it leaves. It stands in the app, worked out as it is read.
-    if (!h.metrics.every((id) => seen.has(id) && metrics.some((m) => m.id === id && !m.archived_at && !m.inputs_withheld && !restsOnTotal(m)))) continue;
+    if (!h.metrics.every((id) => seen.has(id) && metrics.some((m) => m.id === id && !m.archived_at && !m.inputs_withheld && !m.uses_offered_inputs && !restsOnTotal(m)))) continue;
     const message = headsUpMessage(h, h.named.map((m) => m.name));
     if (!message) continue;
     const { data: claim, error } = await db().rpc("claim_heads_up_message", { p_ws: ws, p_person: personId, p_key: h.key, p_cap: WEEKLY_CAP, p_now: now.toISOString() });

@@ -21,7 +21,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
 
-const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote"]);
+const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
 const TRIGGERS = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"]);
 
 describe("every template in docs/automations: generated", () => {
@@ -84,7 +84,9 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+/** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
+const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -106,8 +108,10 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       for (const [from, out] of Object.entries(wf.connections)) { expect(names.has(from)).toBe(true); for (const l of out.main.flat()) expect(names.has(l.node)).toBe(true); }
       for (const n of wf.nodes) expect(FEED_ALLOWED.has(n.type), `${n.name}: ${n.type}`).toBe(true);
       const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type));
-      expect(triggers.map((n) => n.type)).toEqual(["n8n-nodes-base.scheduleTrigger"]);
-      const reached = new Set([triggers[0].name]);
+      // Airtable can push (spec 0110): its change path adds a webhook and a daily visit, both shipped switched off.
+      expect(triggers.map((n) => n.type)).toEqual(file in CHANGE_PATH ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"] : ["n8n-nodes-base.scheduleTrigger"]);
+      if (file in CHANGE_PATH) expect(triggers.map((n) => (n as { disabled?: boolean }).disabled === true)).toEqual([false, true, true]);
+      const reached = new Set(triggers.map((n) => n.name));
       for (let grew = true; grew; ) { grew = false; for (const [from, out] of Object.entries(wf.connections)) if (reached.has(from)) for (const l of out.main.flat()) if (!reached.has(l.node)) { reached.add(l.node); grew = true; } }
       for (const n of wf.nodes) if (n.type !== "n8n-nodes-base.stickyNote") expect(reached.has(n.name), n.name).toBe(true);
     });
@@ -115,7 +119,11 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       const text = JSON.stringify(wf);
       expect(text).not.toMatch(/whsec_[A-Za-z0-9]{8,}|zk_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9]{10,}|Bearer [A-Za-z0-9]|eyJ[A-Za-z0-9]{10,}/);
       const settings = wf.nodes.find((n) => n.name === "Settings")!;
-      for (const a of (settings.parameters.assignments as { assignments: { value: string }[] }).assignments) expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
+      for (const a of (settings.parameters.assignments as { assignments: { name: string; value: string }[] }).assignments) {
+        // The optional settings of a template (Airtable's field names, map and unit) ship empty, which means "as before".
+        if (a.value === "" && ["Metric field", "Value field", "Period field", "Period unit", "Metric map"].includes(a.name)) continue;
+        expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
+      }
       const send = wf.nodes.find((n) => n.name === "Send to Ziffr")!;
       expect(String(send.parameters.url)).toContain("/api/v1/feed/observations");
       expect(send.parameters).toMatchObject({ method: "POST", authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" });
@@ -351,6 +359,104 @@ describe("excel-feed.json: from the rows of an Excel table to plain rows", () =>
   });
 });
 
+describe("airtable-feed.json: from the records of an Airtable table to plain rows", () => {
+  const wf = load("airtable-feed.json");
+  const figures = (records: Param[]) => runNode(wf, "Figures", { items: records.map((json) => ({ json })) }).then((x) => x[0].json as { rows: Param[] });
+  it("only reads: one search of one table, the token in n8n's credential", () => {
+    const read = wf.nodes.filter((n) => n.type === "n8n-nodes-base.airtable");
+    expect(read.map((n) => n.name)).toEqual(["Read the table"]);
+    expect(read[0].parameters).toMatchObject({ resource: "record", operation: "search", authentication: "airtableTokenApi" });
+    expect(JSON.stringify(read[0])).toContain("airtableTokenApi");
+    expect(JSON.stringify(wf)).not.toMatch(/pat[A-Za-z0-9]{10,}\.[a-f0-9]{20,}/);
+  });
+  it("reads field names without regard to capitals, whether the fields sit under fields or flat, and copies nothing else", async () => {
+    const out = await figures([
+      { id: "rec1", fields: { " Metric ": "headcount", VALUE: 42, Period: "2025-10-01T00:00:00.000Z", Notes: "left out" } },
+      { id: "rec2", metric: "cost", value: 7 },
+    ]);
+    expect(out.rows).toEqual([{ row: 1, metric: "headcount", value: 42, period: "2025-10-01" }, { row: 2, metric: "cost", value: 7, period: undefined }]);
+    expect(JSON.stringify(out)).not.toMatch(/left out/);
+  });
+  it("leaves text, lists and empty values empty, so Ziffr's checks refuse the row with its number", async () => {
+    const out = await figures([{ fields: { metric: "a", value: "5" } }, { fields: { metric: "b", value: [5] } }, { fields: {} }]);
+    expect(out.rows.map((r) => r.value)).toEqual([undefined, undefined, undefined]);
+  });
+  it("reads the first 500 records only", async () => {
+    const out = await figures(Array.from({ length: 501 }, () => ({ fields: { metric: "a", value: 1 } })));
+    expect(out.rows).toHaveLength(500);
+  });
+
+  describe("settings for a table that already exists", () => {
+    const set = (s: Param) => ({ Settings: [{ json: s }] });
+    const run = (s: Param, records: Param[]) => runNode(wf, "Figures", { items: records.map((json) => ({ json })), nodes: set(s) }).then((x) => x[0].json as { rows: Param[]; skipped: { row: number; why: string }[]; none: string });
+    const old = [{ id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01T10:00:00.000Z" } }, { fields: { metric: "m-b", value: "2" } }, { fields: { metric: "m-c", value: 3, period: "2025-10-17" } }];
+    it("all settings empty gives exactly the output of no Settings node at all", async () => {
+      const plain = await figures(old);
+      const empty = await run({ "Metric field": "", "Value field": " ", "Period field": "", "Period unit": "", "Metric map": "" }, old);
+      expect(empty.rows).toEqual(plain.rows);
+      expect(empty.skipped).toEqual([]);
+    });
+    it("reads the fields named in the settings, without regard to capitals or spaces", async () => {
+      const out = await run({ "Metric field": " Phase ", "Value field": "WERT", "Period field": "Erwarteter Abschluss" }, [{ fields: { phase: "m-a", Wert: 5.5, "Erwarteter Abschluss ": "2025-10-01", metric: "other", value: 9 } }]);
+      expect(out.rows).toEqual([{ row: 1, metric: "m-a", value: 5.5, period: "2025-10-01" }]);
+    });
+    it("maps the words of the Metric field to slugs, uses an unmapped word that is a slug, and skips the rest naming row and word only", async () => {
+      const out = await run({ "Metric map": '{"Lead":"zt-lead","Erstgespräch":"zt-erstgespraech"}' }, [
+        { fields: { metric: "Lead", value: 1 } }, { fields: { metric: " Erstgespräch ", value: 2 } }, { fields: { metric: "already-a-slug", value: 3 } },
+        { fields: { metric: "Won Deal", value: 4, secret: "left out" } },
+      ]);
+      expect(out.rows.map((r) => r.metric)).toEqual(["zt-lead", "zt-erstgespraech", "already-a-slug"]);
+      expect(out.skipped).toHaveLength(1);
+      expect(out.skipped[0].row).toBe(4);
+      expect(out.skipped[0].why).toContain("Won Deal");
+      expect(JSON.stringify(out)).not.toMatch(/left out/);
+    });
+    it("says why when every row was skipped", async () => {
+      const out = await run({ "Metric map": '{"Lead":"zt-lead"}' }, [{ fields: { metric: "Other Thing", value: 1 } }]);
+      expect(out.rows).toEqual([]);
+      expect(out.none).toMatch(/Row 1: .*Other Thing/);
+    });
+    it("fails in plain words for invalid JSON, a map that is not an object, a bad slug in it, an unknown unit or a long field name", async () => {
+      await expect(run({ "Metric map": "{Lead:" }, old)).rejects.toThrow(/Metric map is not valid JSON/);
+      await expect(run({ "Metric map": '["a"]' }, old)).rejects.toThrow(/Metric map must be one JSON object/);
+      await expect(run({ "Metric map": '{"Lead":"Not A Slug"}' }, old)).rejects.toThrow(/not a Metric slug/);
+      await expect(run({ "Period unit": "fortnight" }, old)).rejects.toThrow(/Period unit "fortnight" is not one of day, week, month, quarter, year/);
+      await expect(run({ "Value field": "x".repeat(101) }, old)).rejects.toThrow(/Value field is too long/);
+    });
+    it("snaps the date to the first day of its unit, in UTC, from the first ten characters", async () => {
+      const at = async (unit: string, d: string) => (await run({ "Period unit": unit }, [{ fields: { metric: "a", value: 1, period: d } }])).rows[0].period;
+      expect(await at("day", "2024-02-29")).toBe("2024-02-29");
+      expect(await at("month", "2024-02-29")).toBe("2024-02-01");
+      expect(await at("month", "2025-12-31")).toBe("2025-12-01");
+      expect(await at("month", "2026-01-01")).toBe("2026-01-01");
+      expect(await at("month", "2025-10-17T23:59:59.000Z")).toBe("2025-10-01");
+      expect(await at("week", "2026-12-11")).toBe("2026-12-07"); // a Friday
+      expect(await at("week", "2026-12-07")).toBe("2026-12-07"); // a Monday
+      expect(await at("week", "2026-12-13")).toBe("2026-12-07"); // a Sunday
+      expect(await at("week", "2026-01-01")).toBe("2025-12-29"); // across the year
+      expect(await at("week", "2024-03-01")).toBe("2024-02-26"); // across a leap day
+      expect(await at("quarter", "2026-03-31")).toBe("2026-01-01");
+      expect(await at("quarter", "2026-04-01")).toBe("2026-04-01");
+      expect(await at("quarter", "2026-09-30")).toBe("2026-07-01");
+      expect(await at("quarter", "2025-12-31")).toBe("2025-10-01");
+      expect(await at("year", "2024-12-31")).toBe("2024-01-01");
+      expect(await at("year", "2024-02-29")).toBe("2024-01-01");
+      expect(await at(" MONTH ", "2025-11-15")).toBe("2025-11-01");
+    });
+    it("leaves an empty or impossible date as it is, for Ziffr's checks to refuse", async () => {
+      const at = async (d: unknown) => (await run({ "Period unit": "month" }, [{ fields: { metric: "a", value: 1, period: d } }])).rows[0].period;
+      expect(await at(undefined)).toBeUndefined();
+      expect(await at("")).toBeUndefined();
+      expect(await at("2025-02-30")).toBe("2025-02-30");
+      expect(await at("next week")).toBe("next week");
+    });
+    it("lists the new settings in the Settings node, each empty", () => {
+      const names = (wf.nodes.find((n) => n.name === "Settings")!.parameters as { assignments: { assignments: { name: string; value: string }[] } }).assignments.assignments;
+      for (const n of ["Metric field", "Value field", "Period field", "Period unit", "Metric map"]) expect(names.find((a) => a.name === n)?.value).toBe("");
+    });
+  });
+});
+
 describe("bigquery-feed.json and snowflake-feed.json: the rows of one query", () => {
   const SETUP = { bigquery: ["n8n-nodes-base.googleBigQuery", "sqlQuery", "googleBigQueryOAuth2Api"], snowflake: ["n8n-nodes-base.snowflake", "query", "snowflake"] } as const;
   for (const [id, [type, field, cred]] of Object.entries(SETUP)) {
@@ -530,7 +636,9 @@ describe("every Feed template meets the same contract", () => {
   });
   /** For each template, what its source hands over for two Metrics, `m-a` (a past period) and `m-b`. */
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
+    any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
     excel: { items: [{ json: { metric: "m-a", value: 1, period: 45931 } }, { json: { Metric: "m-b", Value: 2 } }], past: "2025-10-01" },
+    airtable: { items: [{ json: { id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01" } } }, { json: { id: "rec2", fields: { metric: "m-b", value: 2 } } }], past: "2025-10-01" },
     "google-sheets": { items: [{ json: { metric: "m-a", value: "1", period: "2025-10-01" } }, { json: { metric: "m-b", value: "2" } }], past: "2025-10-01" },
     stripe: {
       nodes: {
@@ -601,7 +709,7 @@ describe("every Feed template meets the same contract", () => {
         expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
         expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(seen.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote").length);
+        expect(seen.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
       });
       it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();
@@ -1115,5 +1223,154 @@ describe.skipIf(!files.includes("planner-to-ziffr.json"))("planner: a title and 
     expect(await run("")).toEqual([]);
     const [t] = await runNode(wf, "Tasks with a Ziffr ref", { items: [{ json: { value: [{ id: "x", title: "[ZIF-1] [ZIF-2] a", percentComplete: 100 }, { id: "y", title: "no ref", percentComplete: 0 }, { id: "z", title: "[ZIF-3]no space", percentComplete: 0 }] } }] });
     expect(t.json).toMatchObject({ id: "x", ref: "ZIF-1", done: true });
+  });
+});
+
+// ---- How a Feed updates: Airtable's change path (spec 0110) ----
+// No network and no Airtable token: the pings are signed here the way Airtable signs them (HMAC-SHA256 of the raw body with the
+// base64-decoded MAC secret, in the header X-Airtable-Content-MAC as "hmac-sha256=<hex>"), and Airtable's answers are recorded shapes.
+describe("airtable-feed.json: how it updates (spec 0110)", () => {
+  const wf = load("airtable-feed.json");
+  const BASE = "appAbCdEf01234567";
+  const HOOK = "achAbCdEf01234567";
+  const MAC_SECRET = Buffer.from("a test secret for the Airtable webhook").toString("base64");
+  const body = JSON.stringify({ base: { id: BASE }, webhook: { id: HOOK }, timestamp: "2026-12-13T08:00:00.000Z" });
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mac = (raw: string, secret = MAC_SECRET) => "hmac-sha256=" + require("node:crypto").createHmac("sha256", Buffer.from(secret, "base64")).update(raw, "utf8").digest("hex");
+  const ping = (over: { raw?: string; headers?: Param; settings?: Param; state?: Param } = {}) => {
+    const raw = over.raw ?? body;
+    const state = over.state ?? {};
+    return runNode(wf, "Check the ping", { items: [{ json: { headers: { "X-Airtable-Content-MAC": mac(raw), "content-type": "application/json" }, baseId: BASE, webhookId: HOOK, macSecret: MAC_SECRET, ...over.settings, ...(over.headers ? { headers: over.headers } : {}) } }], raw, state }).then((r) => ({ r, state }));
+  };
+
+  it("is shipped as it was: the daily read on, the change path off, no key or secret in the file", () => {
+    const starts = wf.nodes.filter((n) => TRIGGERS.has(n.type));
+    expect(starts.map((n) => [n.name, (n as { disabled?: boolean }).disabled === true])).toEqual([["Every day at 9", false], ["Airtable pings", true], ["Keep the webhook alive", true]]);
+    expect(JSON.stringify(wf)).not.toMatch(/hmac-sha256=[0-9a-f]{20}/);
+    const hook = wf.nodes.find((n) => n.name === "Airtable pings")!;
+    expect(hook.parameters).toMatchObject({ httpMethod: "POST", responseMode: "onReceived", options: { rawBody: true } });
+    expect(String(hook.parameters.path)).toMatch(/REPLACE/);
+    const values = ((wf.nodes.find((n) => n.name === "Webhook settings")!.parameters.assignments as { assignments: { value: string }[] }).assignments).map((a) => a.value);
+    for (const v of values) expect(v).toMatch(/^REPLACE-WITH-/);
+  });
+
+  describe("a ping is checked by its signature before anything else", () => {
+    it("lets a signed ping of our webhook through, with the cursor to read from (none the first time)", async () => {
+      expect((await ping()).r).toEqual([{ json: { baseId: BASE, webhookId: HOOK, cursor: undefined } }]);
+      expect((await ping({ state: { airtableCursor: 7 } })).r[0].json.cursor).toBe(7);
+      expect((await ping({ state: { airtableCursor: "7; drop" } })).r[0].json.cursor).toBeUndefined();
+    });
+    it("ignores a forged, unsigned, malformed, re-signed or foreign ping: nothing goes on and the cursor is not touched", async () => {
+      const state = { airtableCursor: 5 };
+      const forged = [
+        { headers: { "x-airtable-content-mac": mac(body, Buffer.from("another secret").toString("base64")) } },
+        { headers: { "x-airtable-content-mac": "hmac-sha256=" + "0".repeat(64) } },
+        { headers: {} },
+        { headers: { "x-airtable-content-mac": "hmac-sha256=abc" } },
+        { headers: { "x-airtable-content-mac": mac(body).replace("hmac-sha256=", "") } },
+        { headers: { "x-airtable-content-mac": mac(body) + "00" } },
+        { headers: { "x-airtable-content-mac": mac("{}") } },
+      ];
+      for (const f of forged) expect((await ping({ ...f, state })).r, JSON.stringify(f)).toEqual([]);
+      // The body changed after it was signed.
+      expect((await ping({ headers: { "x-airtable-content-mac": mac(body) }, raw: body.replace(BASE, "appZZZZZZZZZZZZZZ") })).r).toEqual([]);
+      expect(state).toEqual({ airtableCursor: 5 });
+    });
+    it("ignores a signed body that is not one of ours: another webhook or base, bad ids, not JSON, too big, placeholder or empty secret, the daily visit", async () => {
+      const signed = (raw: string, settings: Param = {}) => ping({ raw, headers: { "x-airtable-content-mac": mac(raw) }, settings });
+      expect((await signed(body.replace(HOOK, "achZZZZZZZZZZZZZZ"))).r).toEqual([]);
+      expect((await signed(body.replace(BASE, "appZZZZZZZZZZZZZZ"))).r).toEqual([]);
+      expect((await signed(JSON.stringify({ base: { id: "../../x" }, webhook: { id: HOOK } }), { baseId: "../../x" })).r).toEqual([]);
+      expect((await signed("not json")).r).toEqual([]);
+      expect((await signed(JSON.stringify({ base: { id: BASE }, webhook: { id: HOOK }, pad: "x".repeat(20001) }))).r).toEqual([]);
+      expect((await signed(body, { macSecret: "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET" })).r).toEqual([]);
+      expect((await signed(body, { macSecret: "" })).r).toEqual([]);
+      const visit = await runNode(wf, "Check the ping", { items: [{ json: { baseId: BASE, webhookId: HOOK, macSecret: MAC_SECRET } }], raw: "" });
+      expect(visit).toEqual([]);
+    });
+    it("is answered the same way whatever the ping was: the webhook answers on receipt, with no data of ours", () => {
+      expect(wf.nodes.find((n) => n.name === "Airtable pings")!.parameters.responseMode).toBe("onReceived");
+      expect(wf.nodes.some((n) => n.type === "n8n-nodes-base.respondToWebhook")).toBe(false);
+    });
+  });
+
+  describe("the cursor makes repeats free", () => {
+    const cursor = (answer: Param, state: Param = {}) => runNode(wf, "Keep the cursor", { items: [{ json: answer }], state }).then((r) => ({ r, state }));
+    it("goes on when something is new and remembers where it read to", async () => {
+      const { r, state } = await cursor({ payloads: [{ timestamp: "t" }, { timestamp: "t" }], cursor: 9, mightHaveMore: false });
+      expect(r).toEqual([{ json: { changes: 2, mightHaveMore: false } }]);
+      expect(state.airtableCursor).toBe(9);
+    });
+    it("stops when there is nothing new: the same ping twice reads the table once", async () => {
+      const state: Param = {};
+      expect((await cursor({ payloads: [{}], cursor: 4, mightHaveMore: false }, state)).r).toHaveLength(1);
+      // The second ping reads from cursor 4 and Airtable has nothing after it.
+      expect((await ping({ state })).r[0].json.cursor).toBe(4);
+      expect((await cursor({ payloads: [], cursor: 4, mightHaveMore: false }, state)).r).toEqual([]);
+      expect(state.airtableCursor).toBe(4);
+    });
+    it("reads from the cursor, asks for 50 at most, and builds the address only from checked ids and an integer", () => {
+      const read = wf.nodes.find((n) => n.name === "Read what changed")!;
+      expect(read.parameters).toMatchObject({ method: "GET", authentication: "predefinedCredentialType", nodeCredentialType: "airtableTokenApi" });
+      const url = String(read.parameters.url);
+      expect(url).toContain("/webhooks/");
+      expect(url).toContain("/payloads?limit=50");
+      expect(url).toContain("cursor=");
+    });
+    it("fails in words when Airtable does not answer with a list of changes", async () => {
+      await expect(cursor({ message: "denied" })).rejects.toThrow(/webhook:manage/);
+      await expect(cursor({ payloads: [], cursor: "9" })).rejects.toThrow(/list of changes/);
+    });
+    it("hands on nothing from a payload: the run that follows reads the table, it never reads the changes", async () => {
+      const out = await cursor({ payloads: [{ changedTablesById: { tbl1: { changedRecordsById: { rec1: { current: { cellValuesByFieldId: { fld1: "secret figure" } } } } } } }], cursor: 2 });
+      expect(JSON.stringify(out.r)).not.toMatch(/secret figure|rec1|fld1/);
+    });
+  });
+
+  describe("the webhook is kept alive within 7 days", () => {
+    const visit = (json: Param) => runNode(wf, "Only on the daily visit", { items: [{ json }] });
+    it("asks Airtable to refresh it every day, only on the daily visit and only with checked ids", async () => {
+      const refresh = wf.nodes.find((n) => n.name === "Refresh the webhook")!;
+      expect(refresh.parameters).toMatchObject({ method: "POST", nodeCredentialType: "airtableTokenApi" });
+      expect(String(refresh.parameters.url)).toMatch(/\/webhooks\/' \+ \$json\.webhookId \+ '\/refresh/);
+      const daily = wf.nodes.find((n) => n.name === "Keep the webhook alive")!;
+      expect(daily.parameters).toEqual({ rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: 3 }] } });
+      expect(await visit({ baseId: BASE, webhookId: HOOK })).toEqual([{ json: { baseId: BASE, webhookId: HOOK } }]);
+      expect(await visit({ headers: {}, baseId: BASE, webhookId: HOOK })).toEqual([]);
+    });
+    it("fails in words when the ids are not filled in, instead of calling Airtable with them", async () => {
+      await expect(visit({ baseId: "REPLACE-WITH-THE-BASE-ID", webhookId: HOOK })).rejects.toThrow(/Webhook settings: fill in the base id/);
+      await expect(visit({ baseId: BASE, webhookId: "ach/../x" })).rejects.toThrow(/webhook id/);
+    });
+  });
+
+  describe("all three choices end in the same mapping, and send the same", () => {
+    const below = (start: string) => {
+      const seen = new Set([start]);
+      for (let grew = true; grew; ) { grew = false; for (const [from, out] of Object.entries(wf.connections)) if (seen.has(from)) for (const l of out.main.flat()) if (!seen.has(l.node)) { seen.add(l.node); grew = true; } }
+      return seen;
+    };
+    it("On a schedule, When something changes and Both: every way in that reads goes through the one Figures, Shape values and Send to Ziffr", () => {
+      for (const start of ["Every day at 9", "Airtable pings"]) for (const n of ["Read the table", "Figures", "Shape values", "Send to Ziffr"]) expect(below(start).has(n), `${start} reaches ${n}`).toBe(true);
+    });
+    it("the daily visit's own branch never reads the table and never sends: it only refreshes the webhook (the ping branch ignores the visit, tested above)", () => {
+      expect([...below("Only on the daily visit")].sort()).toEqual(["Only on the daily visit", "Refresh the webhook"]);
+    });
+    it("the nightly full read twice, and a ping's read after it, make the same items and the same key, so a repeat changes nothing", async () => {
+      const records = [{ json: { id: "rec1", fields: { metric: "m-a", value: 1, period: "2025-10-01" } } }, { json: { id: "rec2", fields: { metric: "m-b", value: 2 } } }];
+      const filled = [{ slug: "m-a", period: "month", current: "2025-11-01", filled: ["2025-10-01"] }, { slug: "m-b", period: "month", current: "2025-11-01", filled: [] }];
+      const first = await shaped(wf, { items: records }, filled);
+      const second = await shaped(wf, { items: records }, filled);
+      expect(second).toEqual(first);
+      expect(String(first[0].json.key).length).toBeGreaterThan(0);
+      // A past period Ziffr already holds is not sent again at all.
+      expect((first[0].json.items as Param[]).some((i) => i.metric === "m-a")).toBe(false);
+    });
+    it("holds no rule about the numbers: no sum, no difference, no counting in the change path", () => {
+      for (const name of ["Check the ping", "Keep the cursor", "Only on the daily visit"]) {
+        const js = String(wf.nodes.find((n) => n.name === name)!.parameters.jsCode);
+        expect(js, name).not.toMatch(/\.reduce\(|\bsum\b|total\b|value\s*[-+]/i);
+      }
+    });
   });
 });

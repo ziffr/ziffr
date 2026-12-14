@@ -6,8 +6,9 @@ import type { Metric, Theme } from "@ziffr/core/types";
 import type { ViewPayload } from "@ziffr/core/view-links";
 
 import { Presenter } from "@/app/decks/[id]/present/presenter";
-import { DECK, slideOf, THEMES } from "./check/samples";
-import { drawLinkDeck, drawMadeDeck } from "./made-drawing";
+import { DECK_DESIGNS } from "@ziffr/core/deck-drawing/designs";
+import { DECK, SAMPLES, slideOf, THEMES } from "./check/samples";
+import { drawLinkDeck, drawMadeDeck, drawMadeDeckFile } from "./made-drawing";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -18,6 +19,8 @@ const read = (themes: Theme[], hidden = false): ReadDeck => ({
   data: { ...DECK.data, themes },
   leftOut: 0,
   offeredGone: 0,
+  tooMany: 0,
+  offeredBy: {},
 });
 
 describe("a deck Ziffr made, drawn for the screen", () => {
@@ -60,6 +63,41 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     expect(JSON.stringify(drawMadeDeck(shown, "2026-11-30"))).toContain("downloaded");
     const view = { type: "deck", id: 1, name: "Review", themeId: null, data: shown.data, footer: null, asOf: "2026-11-30T08:00:00Z", document: shown.deck.description } as ViewPayload;
     expect(JSON.stringify(drawLinkDeck(view, "2026-11-30"))).not.toContain("downloaded");
+  });
+
+  it("a member's saved file keeps the live offered numbers but marks nothing and names no source Workspace; the screen still says whose they are (owner decision 2026-12-10)", () => {
+    const sample = SAMPLES.summary![0]!;
+    const own = { ...slideOf("summary", { id: "sl_own" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
+    const offeredSlide = { ...slideOf("summary", { ...sample.slide, id: "sl_off" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
+    const about = { ...slideOf("about", { id: "sl_about" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
+    const base = read([theme]);
+    const slideMetrics = (offeredSlide as { metrics: number[] }).metrics;
+    const offeredMetrics = ((sample.data as { metrics: Metric[] }).metrics).filter((m) => slideMetrics.includes(m.id));
+    const withoutOffered = ((sample.data as { metrics: Metric[] }).metrics).filter((m) => !slideMetrics.includes(m.id));
+    const sourceName = "Alder Holdings";
+    for (const design of Object.keys(DECK_DESIGNS)) {
+      const shown: ReadDeck = {
+        ...base,
+        deck: { ...base.deck, description: { ...base.deck.description, design, slides: [slide("cover"), own, offeredSlide, about] } as ReadDeck["deck"]["description"] },
+        data: { ...base.data, ...(sample.data as object), metrics: withoutOffered, themes: [theme] } as ReadDeck["data"],
+        offered: { metrics: offeredMetrics, series: {}, breakdowns: {} },
+        offeredBy: { sl_off: sourceName },
+      };
+      const file = JSON.stringify(drawMadeDeckFile(shown, "2026-11-30"));
+      expect(file, design).not.toMatch(/Offered by|Includes numbers offered|may be withdrawn|Alder/);
+      // The live offered numbers are still drawn: the slide is there, not left out.
+      expect(drawMadeDeckFile(shown, "2026-11-30")!.slides.map((x) => x.id), design).toContain("sl_off");
+      // The screen is not a file: it still says whose numbers they are.
+      expect(JSON.stringify(drawMadeDeck(shown, "2026-11-30")), design).toContain(`Offered by ${sourceName}`);
+      // About these slides never lists an offered Metric by name.
+      const aboutSlide = JSON.stringify(drawMadeDeckFile(shown, "2026-11-30")!.slides.find((x) => x.id === "sl_about"));
+      for (const m of offeredMetrics) expect(aboutSlide, design).not.toContain(m.name);
+    }
+  });
+
+  it("a View Link render names no source Workspace and carries no offered slide: it is given none (the core reads Not available, tested in offered-dashboards.db.test.ts)", () => {
+    const view = { type: "deck", id: 1, name: "Review", themeId: null, data: read([theme]).data, footer: null, asOf: "2026-11-30T08:00:00Z", document: read([theme]).deck.description } as ViewPayload;
+    expect(JSON.stringify(drawLinkDeck(view, "2026-11-30"))).not.toMatch(/Offered by|may be withdrawn/);
   });
 
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {

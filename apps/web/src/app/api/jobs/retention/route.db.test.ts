@@ -3,8 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const counts = { started: 0, reminded: 0, metrics: 0, claimedElsewhere: 0, stopped: 0, needConfirmation: 0, condensed: 0, periods: 0, values: 0, mismatches: 0, heldBack: 0, failed: 0 };
+vi.mock("@ziffr/core/showcase-visit", () => ({ purgeVisitLog: vi.fn(async () => undefined) }));
 vi.mock("@ziffr/core/retention-job", () => ({ retentionJob: vi.fn(async () => counts) }));
 import { retentionJob } from "@ziffr/core/retention-job";
+import { purgeVisitLog } from "@ziffr/core/showcase-visit";
 import { POST } from "./route";
 
 const SECRET = "s".repeat(40);
@@ -22,7 +24,16 @@ describe("POST /api/jobs/retention", () => {
     const res = await call(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual(counts);
+    expect(await res.json()).toEqual({ ...counts, visitLogPurgeFailed: 0 });
     expect(retentionJob).toHaveBeenCalledOnce();
+  });
+  it("still runs the job, says so and logs it in plain words when the visit log purge fails", async () => {
+    vi.mocked(purgeVisitLog).mockRejectedValueOnce(new Error("The visit log could not be purged."));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await call(`Bearer ${SECRET}`);
+    expect(await res.json()).toEqual({ ...counts, visitLogPurgeFailed: 1 });
+    expect(retentionJob).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain("visit log could not be cleared");
+    log.mockRestore();
   });
 });

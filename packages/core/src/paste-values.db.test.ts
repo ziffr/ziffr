@@ -1,4 +1,4 @@
-// Paste values against the real database (spec 0026, Testing Decisions; GLOSSARY: Token, Submission Rule, Lock,
+// Paste values against the real database (spec 0026, Testing Decisions; GLOSSARY: Token, In-period Aggregation, Lock,
 // Unusual Value, Approval, Import, Stand-in): the preview writes nothing and gives the outcome the recording gets;
 // only Metrics the person submits for are recorded, one they cannot see is never named; Record as history is an
 // Import only for the Metric Owner or an Owner or Admin who submits for it, and only for empty past periods.
@@ -143,7 +143,7 @@ describe("the Metric's rules", () => {
     expect(await written(w.id)).toEqual(before);
   });
 
-  it("gives each Submission Rule's outcome, with the value there, and records it so", async () => {
+  it("gives each In-period Aggregation's outcome, with the value there, and records it so", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const rules = ["reject", "overwrite", "add", "keep_both"] as const;
     const ms = await Promise.all(rules.map((rule) => w.metric(sara, { name: `M ${rule}`, submission_rule: rule })));

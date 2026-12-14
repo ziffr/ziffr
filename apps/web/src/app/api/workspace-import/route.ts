@@ -5,14 +5,11 @@
 // Security: the upload is untrusted. The size is counted as the bytes arrive and the stream is stopped at the limit,
 // never after; the file is made readable by this process only and is deleted when the job ends or the upload fails.
 // A browser of another site cannot send this request: it carries a header that makes a cross-site request ask first,
-// and the session cookie is SameSite=Lax. Nothing of the file's content is looked at here.
-import { randomUUID } from "node:crypto";
+// and the session cookie is SameSite=Lax. With `x-ziffr-import-mode: check` it only reads the file and answers with the dry-run report. Nothing of the file's content is looked at here.
 import { createWriteStream } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { beginImport, claimUpload, dropUpload, importLimits, importOffered, sweepUploads, touchUpload } from "@ziffr/core/workspace-import";
+import { beginImport, claimUpload, dropUpload, importLimits, importOffered, previewWorkspaceImport, sweepUploads, touchUpload, uploadPathFor } from "@ziffr/core/workspace-import";
 import { forPeople } from "@/lib/action-result";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 
@@ -44,7 +41,7 @@ export async function POST(req: Request) {
     return say(forPeople(e) ?? "The import could not be started.", 400);
   }
   await sweepUploads().catch(() => undefined);
-  const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+  const path = uploadPathFor(person);
   let size = 0;
   let beat = 0;
   const stop = new AbortController();
@@ -70,8 +67,19 @@ export async function POST(req: Request) {
   } finally {
     clearTimeout(idle);
   }
+  // The dry run (header `x-ziffr-import-mode: check`): the file is read and checked, nothing is written, and the report
+  // comes back to be shown. The file is deleted; sending it again with the report's confirmation starts the import.
+  if (req.headers.get("x-ziffr-import-mode") === "check") {
+    try {
+      return Response.json({ report: await previewWorkspaceImport(person, job, path) }, { headers: { "cache-control": "no-store" } });
+    } catch (e) {
+      return say(forPeople(e) ?? "The file could not be checked.", 400);
+    }
+  }
+  // The confirmation is the digest of the report the person saw; the core compares it with the file's own report, and a file of version 4 without it starts nothing.
+  const confirmation = req.headers.get("x-ziffr-import-confirm")?.slice(0, 64) || undefined;
   try {
-    const { id } = await beginImport(person, job, path);
+    const { id } = await beginImport(person, job, path, { confirmation });
     return Response.json({ id }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return say(forPeople(e) ?? "The import could not be started.", 400);

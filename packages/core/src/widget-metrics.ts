@@ -27,9 +27,11 @@ export function widgetMetricIds(ids: number[], settings?: WidgetSettings, depth 
   if (depth > MAX_DEPTH) return [MALFORMED];
   const s = settings as (WidgetSettings & Record<string, unknown>) | undefined;
   const panels = Array.isArray(s?.panels) ? s!.panels.flatMap((p) => listOf((p as { metricIds?: unknown })?.metricIds)) : s?.panels === undefined ? [] : [MALFORMED];
+  // A pinned analysis names its Metrics in its Slots: they are checked like any other Metric the widget draws.
+  const pinned = s?.analysis === undefined ? [] : s.analysis && typeof s.analysis === "object" && s.analysis.slots && typeof s.analysis.slots === "object" && !Array.isArray(s.analysis.slots) ? Object.values(s.analysis.slots).flatMap(listOf) : [MALFORMED];
   const seed = s?.canvasSeed ? widgetMetricIds(listOf(s.canvasSeed.metric_ids), settingsOf(s.canvasSeed.settings), depth + 1) : [];
   const store = (s?.canvas?.document as { store?: Record<string, { type?: string; props?: { metricIds?: unknown; settings?: unknown } }> } | undefined)?.store ?? {};
   const inLayout = Object.values(store).flatMap((r) => (r?.type === "ziffr-widget" ? widgetMetricIds(listOf(r.props?.metricIds), settingsOf(r.props?.settings), depth + 1) : []));
-  const all = [...listOf(ids), ...panels, ...seed, ...inLayout];
+  const all = [...listOf(ids), ...panels, ...pinned, ...seed, ...inLayout];
   return [...new Set(all.map(Number))];
 }

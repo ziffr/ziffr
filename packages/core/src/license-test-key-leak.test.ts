@@ -4,8 +4,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TEST_PUBLIC_KEY } from "./test-support/license-test-key";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
-const root = join(__dirname, "..", "..", "..");
+const root = findRepoRoot(__dirname);
 const seed = readFileSync(join(__dirname, "test-support", "license-test-key.ts"), "utf8").match(/TEST_SEED = "([^"]+)"/)![1];
 const raw = Buffer.from(TEST_PUBLIC_KEY, "base64url");
 const needles = [TEST_PUBLIC_KEY, raw.toString("base64"), raw.toString("hex"), seed, Buffer.from(seed, "base64url").toString("base64")];

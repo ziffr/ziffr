@@ -9,6 +9,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { actionsAskedByMe } from "./actions-overview";
 import { approvalQuestionForWeb } from "./approval-question";
+import { groupHeldRows, type HeldGroup } from "./held-approvals";
 import { schedule, type Schedule, type ScheduleEntry } from "./schedule";
 import { calendarSpan } from "./schedule-calendar";
 import { localTime, workspaceClock } from "./workspace-clock";
@@ -42,6 +43,8 @@ export type WaitingRow = {
   button: string;
   /** Where the work is done: a path inside Ziffr. */
   path: string;
+  /** Set on an Approval row that stands for two or more values of one Metric held outside its Allowed range (held-approvals.ts). */
+  held?: HeldGroup;
 };
 
 /** Home's Waiting for you: the rows, and the count of things (not of rows). */
@@ -102,6 +105,6 @@ export async function waitingForYou(actor: Actor, now = new Date(), sharedSchedu
     title: words(a.isApproval ? approvalQuestionForWeb(a.question) : a.question) || `${a.metricName}, ${a.periodLabel}`,
     button: "Close or reply", path: `/actions/${a.id}`,
   }));
-  const rows = [...together(entries), ...answered];
+  const rows = [...(await groupHeldRows(actor, together(entries))), ...answered];
   return { today: s.today, count: rows.reduce((n, r) => n + r.items, 0), rows };
 }

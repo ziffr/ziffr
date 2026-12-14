@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { BookmarkPlus } from "lucide-react";
 import { saveToPool } from "@/app/canvas-actions";
 import { told } from "@/lib/action-toast";
+import type { PinnableWidget } from "@ziffr/core/analysis-picker";
 import { TEMPLATES } from "@/views/templates";
 import { Button } from "@/components/ui/button";
 
@@ -21,4 +22,11 @@ export function SaveWidget({ template, metricIds, showTarget, name }: { template
     });
   };
   return <Button type="button" variant="outline" disabled={pending} onClick={save}><BookmarkPlus aria-hidden /> Save as widget</Button>;
+}
+
+/** Keeps a result's widget (its picks and settings, never the result) in the person's My Widgets under a name, and says so. */
+export async function keepAsWidget(widget: PinnableWidget, name: string): Promise<void> {
+  const settings = { ...TEMPLATES[widget.template].settings, ...(widget.showTarget ? { showTarget: true } : {}), ...(widget.analysis ? { analysis: widget.analysis } : {}) };
+  const res = await saveToPool({ type: "spec", template: widget.template, metricIds: widget.metricIds, settings }, name);
+  if (!told(res, "Not saved")) toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." });
 }

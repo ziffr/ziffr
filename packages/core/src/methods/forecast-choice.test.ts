@@ -24,7 +24,7 @@ describe("the forecast of the Method the rule chooses", () => {
     // Holt's own model: the one-step variance times 1 + Σ c(j)², with c(j) = α(1 + jβ), not √h (at 12 ahead 5.0 one-step spreads, not 3.46).
     const ref = referenceHoltRun(pts.map((p) => exactOf(p.value)));
     const msq = over(ref.squares, fraction(BigInt(pts.length - 1), 1n));
-    expect(best.points.map((p) => p.sd)).toEqual(holt.points.map((_, i) => Math.sqrt(nearestDoubleOf(times(msq, referenceHoltFactor(i + 1))))));
+    expect(best.points.map((p) => p.modelSd)).toEqual(holt.points.map((_, i) => Math.sqrt(nearestDoubleOf(times(msq, referenceHoltFactor(i + 1))))));
     // Twelve ahead the model is wider than √12 one-step spreads.
     expect(bestForecast(pts, "month", 12, { horizon: 12 })!.points[11].sd).toBeGreaterThan(holt.sd * Math.sqrt(12));
     expect(best.trendPerPeriod).toBe(holt.trendPerPeriod);
@@ -36,7 +36,8 @@ describe("the forecast of the Method the rule chooses", () => {
     const hw = holtWinters(pts, "month", 4);
     expect(best.method).toBe("holtWinters");
     expect(best.choice.why).toBe("better");
-    expect(hw.ok && best.points).toEqual(hw.ok && hw.points);
+    // The values and the model's own spreads are the seasonal Method's; the range's spread is read from its misses (range-calibration.ts).
+    expect(best.points.map((p) => ({ period: p.period, value: p.value, lo: p.lo, hi: p.hi, sd: p.modelSd }))).toEqual(hw.ok && hw.points);
     expect(best.points).toHaveLength(HORIZON.month);
     expect(hw.ok && best.sd).toBe(hw.ok && hw.sd);
   });

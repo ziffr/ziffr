@@ -35,7 +35,8 @@ import { checkSuitability, SEASON_LENGTH, SUITABILITY, verdictOutcome } from "..
 import { decimalsApart, decimalsFor, plainValue, signedText, sizeText, valueText } from "../takeaways/sizes";
 import { HORIZON } from "../forecast";
 import { chanceCase, endsOf, reachOf } from "../takeaways/forecast";
-import { answerTakeaway, sayIn, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { headsUpJudgement } from "../takeaways/judging";
+import { answerTakeaway, sayIn, stamp, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { TargetEnds } from "./reach-chance";
 import type { Metric, Point } from "../types";
 import { checkedChangePoint, moving, type ChangePoint } from "./change-point";
@@ -279,7 +280,7 @@ function lookedRows(looked: number, adjusted: number, ctx: SingleContext) {
 // The shared tail of a Heads-up about one Metric.
 function made(look: SingleLook, kind: Test["kind"], through: string, takeaway: Takeaway, key: string, adjusted: number): MetricHeadsUp {
   // The stronger (the smaller its chance after the correction), the higher; kept to 12 digits like the pairs' rank.
-  return { key, kind, metrics: [look.metric.id], span: look.metric.period, through, rank: Number(Math.min(300, -Math.log10(Math.max(adjusted, 1e-300))).toPrecision(12)), takeaway };
+  return { key, kind, metrics: [look.metric.id], span: look.metric.period, through, rank: Number(Math.min(300, -Math.log10(Math.max(adjusted, 1e-300))).toPrecision(12)), takeaway: { ...takeaway, ...stamp(headsUpJudgement(adjusted)) } };
 }
 
 function directionTest(look: SingleLook, ctx: SingleContext): Test | null {

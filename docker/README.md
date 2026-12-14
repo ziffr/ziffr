@@ -1,6 +1,6 @@
 # Ziffr with Docker
 
-Ziffr is source-available: you can run it yourself, on a laptop to try it or on a server for your team. This folder holds everything for that with Docker Compose ([spec 0015](../docs/specs/0015-docker-self-hosting.md)). [Running Ziffr yourself](../docs/guides/self-hosting.md) covers the same ground in more depth, and the other way: your own Supabase project.
+Ziffr is source-available: you can run it yourself, on a laptop to try it or on a server for your team. This folder holds everything for that with Docker Compose ([spec 0015](../docs/specs/0015-docker-self-hosting.md)). [Running Ziffr yourself](../docs/guides/self-hosting.md) covers the same ground in more depth, and the other way: your own Supabase project. The license (Business Source License 1.1: run it for your own organisation, do not offer it to others as a service) is explained in [The license](../docs/guides/self-hosting.md#the-license).
 
 ## Start
 
@@ -39,7 +39,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 | `rest` | PostgREST, which Ziffr's core reads and writes through | inside only |
 | `init` | Makes the keys on the first start, then on every start writes each service a settings file only that service can read, then stops | — |
 | `migrate` | Applies new migrations on every start and fills in the demo the first time, then stops | — |
-| `clock` | Calls the jobs: Workflows every hour, emails due every five minutes, the demo's seed nightly (every 15 minutes where visitors may change it); with the two Usage Feed keys set, also starts the Usage Feed daily at 05:00 UTC | — |
+| `clock` | Calls the jobs: Workflows every hour, emails due every five minutes, the demo's seed nightly (every 15 minutes where visitors may change it), the Showcase jobs every 15 seconds where `ZIFFR_SHOWCASES` is on (a bare 404, and no log line, where it is not); with the two Usage Feed keys set, also starts the Usage Feed daily at 05:00 UTC | — |
 | `mail` | Mailpit: catches every email while no mail server is set. Anyone with a shell on the machine can read it, so on a server set a mail server before anyone else signs in | 127.0.0.1:8025 |
 
 ## Settings
@@ -56,6 +56,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_DEMO` | Whether visitors can try the demo without an account. On at `http://localhost`, off on a domain unless `ZIFFR_DEMO=1` |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` or `false`: whether signed-in people are asked now and then if they like Ziffr, with a link to the repository on GitHub. Empty: off here (on only for hosted Ziffr) |
 | `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: the login page offers only the demo, nobody can sign in or make an account, and the demo starts fresh every night at 03:30 UTC. With `ZIFFR_DEMO_CHANGES=1` as well, visitors may change the demo (see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change)) |
+| `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial and no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox), and no call to any address outside, not even a name lookup. Set it on a Showcase Installation of its own, never beside real Workspaces; auth must send no mail either: with this on, `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set |
 | `ZIFFR_DEMO_CHANGES`, `ZIFFR_DEMO_ADDRESS_KEY` | Only with `ZIFFR_DEMO_ONLY=1`: `1` lets visitors change the demo, which starts fresh every 15 minutes after a change; the key (at least 32 characters, `openssl rand -hex 32`) is what their changes are counted under. The init step passes them to the clock |
 | `ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY` | Turn on the Usage Feed (spec 0031): the Installation's daily totals, sent into a Workspace of your own. A Usage Key from the Installation Settings page and a Feed Key from that Workspace; both are needed, and with one missing nothing runs and nothing is sent. Only the clock reads them. `ZIFFR_USAGE_SOURCE_URL` and `ZIFFR_USAGE_FEED_URL` name another Installation to read or to send to. See [Usage](../docs/guides/usage.md) |
 | `ZIFFR_ONE_DEFAULT_PER_PERSON` | `1`: each person may own only one Workspace on the default Workspace Limit |
@@ -96,6 +97,8 @@ services:
 
 **The client address behind two proxies.** Caddy believes an `X-Forwarded-For` header only from proxies it is told to trust; from any other it replaces the header with the address it sees, which is your proxy's. Until Caddy trusts your proxy, `ZIFFR_PROXY_HOPS=2` finds no client address (the header has one entry) and every limit that counts by address (sign-in links, and the demo's limits) either skips it or refuses. Tell Caddy which proxy to trust by adding `servers { trusted_proxies static <your proxy's address or range> }` to the global block at the top of the Caddyfile (in `compose.yml`, under `configs: caddyfile`; keep it in a `compose.override.yml` that replaces that config, so it survives an upgrade), for example `trusted_proxies static 172.19.0.0/16` for a proxy in a Docker network, or `127.0.0.1/32` for one on this machine. Then Caddy keeps your proxy's header and adds its own entry, and `ZIFFR_PROXY_HOPS=2` is right. Do not use a range wider than your proxy: whoever it covers can claim any address. A public demo (`ZIFFR_DEMO_ONLY=1`) also needs `ZIFFR_DEMO_ADDRESS_KEY`, a secret of at least 32 characters (`openssl rand -hex 32`); where visitors may change the demo and no client address can be found, the server log says once every 15 minutes, `demo: no trusted client address: check ZIFFR_PROXY_HOPS`, and visitors' changes are refused as "The demo is busy".
 
+**The scheme behind a proxy.** The Showcase API refuses a key over plain HTTP, and it reads the scheme from the last entry of `X-Forwarded-Proto`. Your outer proxy must overwrite that header, not pass through what the caller sent, for example nginx `proxy_set_header X-Forwarded-Proto $scheme;`.
+
 Your proxy then forwards to `http://127.0.0.1:8930` (or `http://172.19.0.1:8930`). Do not put Caddy on your proxy's Docker network instead: Caddy finds the app, Auth and PostgREST by their short names (`app`, `auth`, `rest`), and a container of the same name on that network (Nginx Proxy Manager's is called `app`) would receive Ziffr's requests.
 
 ## Running a public demo that visitors may change
@@ -107,7 +110,23 @@ A demo-only Ziffr (`ZIFFR_DEMO_ONLY=1`) can let visitors try the everyday work: 
 
 - After `docker compose up -d`, call the reset job once by hand so the database opens (`curl -fsS -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" https://<your domain>/api/jobs/demo-reset`); and to go back, remove `ZIFFR_DEMO_CHANGES` from both places, start again and call it once more.
 
+## PDF files made on the server (optional)
+
+A small second service can turn a deck into a PDF on the server. It is off unless you switch it on, and you do not need it to print a deck or save it as PDF from the browser. Ziffr does not yet offer these files to anyone: assistants and Deck Mails will use the service in a later release.
+
+To switch it on, add `COMPOSE_PROFILES=pdf` to your settings file and run `docker compose up -d`. Starting with `--profile pdf` alone is not enough, because Ziffr must be told as well.
+
+- It runs `mcr.microsoft.com/playwright`, Microsoft's public image with a browser in it: about 1 GB to download, and up to 1 GB of memory while it makes a file.
+- It has no access to the database and publishes no port. It sits on a network of its own with the app and no way out, and knows one secret that Ziffr makes and shares with it.
+- It makes one PDF at a time, of at most 100 pages and 10 MB, and gives up after 45 seconds.
+- The browser inside runs without Chromium's own sandbox, because the container has no rights to set one up. The container itself has no extra rights, a read-only file system and no way out, and only ever opens pages Ziffr draws itself. Still, one exploit of that browser would take over the whole service. Give it a network with no way out, as the bundled compose file does (`internal: true`), also where you run it another way.
+- It can use only the fonts Ziffr serves itself. A deck in a Google font is set in a similar one, so a line may break differently than on screen.
+
+To switch it off, remove the line, run `docker compose up -d --remove-orphans` and, if you like, delete the `pdf` volume.
+
 ## Upgrading
+
+The newest release is named on [docs.ziffr.net](https://docs.ziffr.net) and in its small file [version.json](https://docs.ziffr.net/version.json) (number, day and link to the notes), and is the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you about it: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`, to hear about each one, and read "For self-hosters" in its notes before you upgrade.
 
 Read the notes of every release between your version and the new one on the [Releases page](https://github.com/ziffr/ziffr/releases) (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); notes for you are under "For self-hosters". The Installation settings page says which release runs. Then download the new version's `compose.yml` (each release has it attached) and start again:
 

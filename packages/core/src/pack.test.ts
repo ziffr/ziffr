@@ -6,7 +6,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
 import { aimsAtAssistant } from "./assistant-words";
-import { METRIC_FILE_2_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
+import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
 import { THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA } from "./theme-file";
 import { EXAMPLE as VIEW, WITH_RECIPE } from "./view-design.test";
@@ -73,7 +73,7 @@ const HOSTILE: [string, string, string, Where][] = [
   ["a version that is not three numbers", text({ ...PACK, version: "1.2" }), "three numbers", '"version"'],
   ["a version with a leading zero", text({ ...PACK, version: "01.2.0" }), "three numbers", '"version"'],
   ["a license not on the list", text({ ...PACK, license: "GPL-3.0" }), "must be one of “CC-BY-4.0”, “MIT”, “Ziffr-Pack-1.0”", '"license"'],
-  ["a newer Ziffr", text({ ...PACK, ziffr: ">=99.0" }), "This Pack needs Ziffr 99.0 or later", '"ziffr"'],
+  ["a newer Ziffr", text({ ...PACK, ziffr: ">=99.0" }), "This Starter Kit needs Ziffr 99.0 or later", '"ziffr"'],
   ["a Ziffr range it cannot read", text({ ...PACK, ziffr: "^0.12 || *" }), "the oldest Ziffr that can install it", '"ziffr"'],
   ["no author", text({ ...PACK, author: undefined }), "needs the field “author”", "{"],
   ["an author with an address", text({ ...PACK, author: { name: "Evil", email: "x@evil.example" } }), "is not a field here", '"email"'],
@@ -98,22 +98,26 @@ const HOSTILE: [string, string, string, Where][] = [
   ["a View Design larger than a design may be", withContents({ views: [{ key: "v", design: { ...VIEW, description: "x".repeat(70_000) } }] }), "at most 65,536 are allowed for one of View Designs", '"design"'],
   ["a later version of an item's format", withContents({ views: [{ key: "v", design: { ...VIEW, format: "ziffr.view/9" } }] }), "format ziffr.view/9; this Ziffr reads ziffr.view/1", '"ziffr.view/9"'],
   ["an item of another kind's format", withContents({ themes: [{ key: "t", theme: VIEW }] }), "must be “ziffr.theme/1”", '"ziffr.view/1"'],
-  ["a Slot suggesting an entry not in the Pack", withContents({ dashboards: [{ key: "d", template: { ...DASHBOARD, slots: [{ label: "MRR", suggests: "revenue" }, ...DASHBOARD.slots.slice(1)] } }] }), "“revenue”, which is not a Metric Catalog entry of this Pack", '"revenue"'],
-  ["a widget using a design not in the Pack", withContents({ dashboards: [{ key: "d", template: { ...DASHBOARD, widgets: [{ view: "design", slots: [0], x: 0, y: 0, w: 6, h: 6, settings: { design: "elsewhere" } }] } }] }), "“elsewhere”, which is not a View Design of this Pack", '"elsewhere"'],
-  ["a deck naming a Theme not in the Pack", withContents({ decks: [{ key: "d", template: { ...DECK, theme: "dark" } }] }), "“dark”, which is not a Theme of this Pack", '"dark"'],
-  ["a deck widget using a design not in the Pack", withContents({ decks: [{ key: "d", template: { ...DECK, slides: [{ shapes: [{ shape: "widget", view: "design", slots: [0], x: 0, y: 0, w: 100, h: 100, settings: { design: "nope" } }] }] } }] }), "“nope”, which is not a View Design of this Pack", '"nope"'],
+  ["a Slot suggesting an entry not in the Pack", withContents({ dashboards: [{ key: "d", template: { ...DASHBOARD, slots: [{ label: "MRR", suggests: "revenue" }, ...DASHBOARD.slots.slice(1)] } }] }), "“revenue”, which is not a Metric Catalog entry of this Starter Kit", '"revenue"'],
+  ["a widget using a design not in the Pack", withContents({ dashboards: [{ key: "d", template: { ...DASHBOARD, widgets: [{ view: "design", slots: [0], x: 0, y: 0, w: 6, h: 6, settings: { design: "elsewhere" } }] } }] }), "“elsewhere”, which is not a View Design of this Starter Kit", '"elsewhere"'],
+  ["a deck naming a Theme not in the Pack", withContents({ decks: [{ key: "d", template: { ...DECK, theme: "dark" } }] }), "“dark”, which is not a Theme of this Starter Kit", '"dark"'],
+  ["a deck widget using a design not in the Pack", withContents({ decks: [{ key: "d", template: { ...DECK, slides: [{ shapes: [{ shape: "widget", view: "design", slots: [0], x: 0, y: 0, w: 100, h: 100, settings: { design: "nope" } }] }] } }] }), "“nope”, which is not a View Design of this Starter Kit", '"nope"'],
   ["a Workflow Template naming a person", withContents({ workflows: [{ key: "w", template: { ...WORKFLOW, steps: [{ type: "approve", approvers: ["user-1"] }] } }] }), "must be a whole number, not a list", '"approvers"'],
   ["a reference by number", withContents({ dashboards: [{ key: "d", template: { ...DASHBOARD, slots: [{ label: "MRR", suggests: 12 }] } }] }), "must be a text, not a whole number", "12"],
-  ["a formula naming an entry not in the Pack", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{revenue} / 2" } }] }), "{revenue} is not a Metric Catalog entry of this Pack", '"formula"'],
+  ["a formula naming an entry not in the Pack", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{revenue} / 2" } }] }), "{revenue} is not a Metric Catalog entry of this Starter Kit", '"formula"'],
   ["a formula naming itself", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{arpa} + 1" } }] }), "{arpa} is this entry itself", '"formula"'],
   ["a formula of a Derived Metric", withContents({ metrics: [{ key: "a", metric: METRIC }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }, { key: "c", metric: { ...METRIC, formula: "{b} * 2" } }] }), "is a Derived Metric itself", '"formula": "{b} * 2"'],
-  ["a formula over another period", withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] }), "Its inputs are counted by week, it by month", '"formula"'],
+  ["a formula over a shorter period than its inputs", withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "quarter" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] }), "Its inputs are counted by quarter, it by month. An entry cannot be split into shorter periods", '"formula"'],
 ];
 
 /** The line a `Where` names: the line of the first place the text is found. */
 const lineOf = (file: string, where: Where) => (where === null ? null : file.slice(0, file.indexOf(where)).split("\n").length);
 
 describe("the Pack format", () => {
+  it("accepts a formula over a shorter period of its inputs, as the new-Metric form does (spec 0108)", () => {
+    const res = checkPack(text(withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] })));
+    expect(res.ok ? [] : res.problems.map((p) => p.message)).not.toContainEqual(expect.stringContaining("counted by"));
+  });
   it("passes a Pack with an item of every kind, naming each other", () => {
     const res = checkPack(text(PACK));
     expect(res.ok ? [] : res.problems).toEqual([]);
@@ -250,6 +254,7 @@ describe("the published schemas", () => {
     ["docs/reference/widget-template.schema.json", WIDGET_TEMPLATE_SCHEMA],
     ["docs/reference/metric.schema.json", METRIC_FILE_SCHEMA],
     ["docs/reference/metric-2.schema.json", METRIC_FILE_2_SCHEMA],
+    ["docs/reference/metric-3.schema.json", METRIC_FILE_3_SCHEMA],
     ["docs/reference/dashboard-template.schema.json", DASHBOARD_TEMPLATE_SCHEMA],
     ["docs/reference/theme.schema.json", THEME_FILE_SCHEMA],
     ["docs/reference/theme-2.schema.json", THEME_FILE_2_SCHEMA],

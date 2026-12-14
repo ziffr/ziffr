@@ -8,7 +8,7 @@ import type { AttainmentMethod } from "./attainment-method";
 export type Period = "day" | "week" | "month" | "quarter" | "year";
 /** The month a workspace's Fiscal Year starts in, 1 (January) to 12 (December); periods.ts works with it. */
 export type YearStart = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
-/** What a second value for the same period does (GLOSSARY: Submission Rule). */
+/** What a second value for the same period does (GLOSSARY: In-period Aggregation). */
 export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both";
 /** Whether higher, lower or a range of values is good. */
 export type Polarity = "higher" | "lower" | "target";
@@ -62,6 +62,9 @@ export type MetricDescription = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The lowest and the highest value it can hold (GLOSSARY: Allowed range; spec 0107); null for no end. A Derived Metric has none. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   sources: SourceId[];
   /** How its Attainment is computed (GLOSSARY: Attainment); null follows the Workspace's default. */
   attainment_method: AttainmentMethod | null;
@@ -90,6 +93,12 @@ export type Metric = MetricDescription & {
   /** As stored: made through createDerivedMetric, so calculated only from Metrics its owner may share. The loader
    * reads it and `normalizeMetric` drops it. */
   inputs_checked?: boolean;
+  /** As stored (spec 0104): a Derived Metric that reads numbers offered by another Workspace. Never offered on (`carriesInOffer`). */
+  uses_offered_inputs?: boolean;
+  /** As stored (spec 0104 decision 2): since when a calculated Metric over offered inputs takes no new values because its Offer ended. Read on its own, never sent on. */
+  calculation_stopped_at?: string | null;
+  /** As stored: which offered inputs and Offers it rests on, `{ metric, offer }` each; the loader reads it, the application alone writes it. */
+  offered_inputs?: { metric: number; offer: string }[];
 };
 
 /** A predefined metric description to copy from (GLOSSARY: Metric Catalog). */
@@ -220,7 +229,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide";
+export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -263,6 +272,8 @@ export type Panel = {
 
 /** Everything a widget can be set to; each view uses the parts it needs. */
 export type WidgetSettings = {
+  /** A pinned analysis (GLOSSARY: Pinned Analysis; spec 0100 ticket 7b): only the recipe, never a result; the view "analysis" recomputes it on every read. */
+  analysis?: import("./pinned-analysis").PinnedRecipe;
   /** What a slide's Slide Element draws (GLOSSARY: Slide Element; spec 0057): only on the view "slide". */
   element?: import("@ziffr/pack/slide-element").SlideElement;
   /** How many periods it shows: of its Display Period when it has one. */
@@ -382,7 +393,7 @@ export type CanvasData = {
   /** Periods per metric id whose value waits for Approval, and periods that are locked (GLOSSARY: Approval, Lock). */
   pending: Record<number, string[]>;
   locked: Record<number, string[]>;
-  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: Submission Rule):
+  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: In-period Aggregation):
    * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
   soFar?: Record<number, string[]>;
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
@@ -583,4 +594,4 @@ export type Workflow = { id: number; owner_id: string; name: string; config: Wor
 /** Where a metric's period is in its Workflow. */
 export type PeriodStateName = "asked" | "submitted" | "approval" | "published" | "locked";
 /** A metric's period in its Workflow, with the steps done and the current approval. */
-export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean };
+export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean; /** With "submitted": sent back or rejected, so left out of every number until a new value (spec 0107). */ rejected?: boolean };

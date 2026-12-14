@@ -11,9 +11,10 @@ import { SEASON_LENGTH, SUITABILITY, checkSuitability, driversAllowed, levelShif
 import { fractionOf } from "./exact";
 import { metric } from "./test/fixtures";
 import { referencePearson } from "./test/reference/analyses";
+import { referenceRoundingOnly } from "./test/reference/forecast";
 import { dayOf, monthsLater, textOf } from "./test/reference/calendar";
 import { runs } from "./test/reference/check";
-import { compareExact, exactOf, fraction, type Exact } from "./test/reference/exact";
+import { compareExact, exactOf, fraction, placesOf, type Exact } from "./test/reference/exact";
 import { referenceFarOff, referenceGaps, referenceMad, referenceMedian, referenceRuns, referenceRunsTail, referenceSeasonDifference, referenceSkewSquared, referenceSpearman, referenceStep, referenceTooFlat } from "./test/reference/suitability";
 import type { Point } from "./types";
 
@@ -646,11 +647,70 @@ describe("level shifts", () => {
           expect(found!.index).toBe(best.k);
           nearestTo(found!.step, best.f.c);
           const lhs = timesExact(fraction(BigInt(vs.length - 3), 1n), timesExact(best.f.c, best.f.c));
-          expect(found!.big).toBe(compareExact(lhs, timesExact(fraction(9n, 1n), best.f.sse)) >= 0);
+          // Big: the step is 3 typical misses or more, unless it is only rounding: no larger than the last digit the values are written
+          // to (read from the values) while the line moves two digits or more over the series (the reference's rule, written apart).
+          const bySize = compareExact(lhs, timesExact(fraction(9n, 1n), best.f.sse)) >= 0;
+          const places = Math.max(...vs.map((v) => placesOf(exactOf(v)) ?? 0));
+          const [n, mx, my] = [vs.length, (vs.length - 1) / 2, vs.reduce((a, b) => a + b, 0) / vs.length];
+          const [sxy, sxx] = [vs.reduce((a, v, i) => a + (i - mx) * (v - my), 0), vs.reduce((a, _v, i) => a + (i - mx) ** 2, 0)];
+          const drift = (sxy / sxx) * (n - 1);
+          const stepSq = Number(best.f.c.num * best.f.c.num) / Number(best.f.c.den * best.f.c.den);
+          expect(found!.big).toBe(bySize && !referenceRoundingOnly(Math.sqrt(stepSq), drift, places));
         }
       }),
       { numRuns, seed },
     );
+  });
+  it("does not call a step of the last digit big: a straight line written in whole numbers (issue #2489)", () => {
+    // 40 falling to 6 in n steps, each value rounded: some values repeat, a line plus a step of 1 fits exactly, and the misses were counted as none.
+    for (const n of [12, 14, 34, 36]) {
+      const line = Array.from({ length: n }, (_, i) => Math.round(40 - (34 * i) / (n - 1)));
+      const found = levelShift(at(line), "month")!;
+      expect(Math.abs(found.step), `n=${n}`).toBeLessThanOrEqual(1);
+      expect(found.big, `n=${n}`).toBe(false);
+    }
+    // The same line to one decimal has a last digit of 0.1: a step of 1 is then large, and still found.
+    expect(levelShift(at([...Array.from({ length: 8 }, (_, i) => 10 + 0.1 * (i % 2)), ...Array.from({ length: 8 }, (_, i) => 11 + 0.1 * (i % 2))]), "month")!.big).toBe(true);
+    // A real step in a small count is not rounding: six months of 1, then six of 2, nothing else on it, is big (the line has no slope to make rounding).
+    expect(levelShift(at([...Array(6).fill(1), ...Array(6).fill(2)]), "month")).toMatchObject({ step: 1, big: true, misses: Infinity });
+    // A step of 5 in whole numbers is larger than the last digit and big against the scatter.
+    expect(levelShift(at([0, 1, 0, 1, 0, 1, 0, 1, 5, 6, 5, 6, 5, 6, 5, 6]), "month")!.big).toBe(true);
+  });
+  it("counts a line that moves exactly two digits as moving at least two (a series with missing months, where `>=` and `>` differ)", () => {
+    // Positions are month numbers; whole numbers, a step of 1 or less. The line moves exactly 2 over the series, which is "at least two digits": only rounding, not big.
+    // (With `>` in place of `>=` the first reads as a step of -0.70 that misses 3.21 typical misses, big.)
+    const first = levelShift(at([0, 0, 0, 0, -1, -1, -1, -2], [0, 1, 2, 3, 4, 5, 10, 15]), "month")!;
+    expect(first.big).toBe(false);
+    const second = levelShift(at([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 2, 2], [0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 14, 16]), "month")!;
+    expect(second.big).toBe(false);
+  });
+  it("reads a difference of exactly 1e-9 from a whole number as rounding noise, so a last value of 0.000000001 among whole numbers is still a whole-number series", () => {
+    for (const n of [14, 20, 24, 36]) {
+      const line = Array.from({ length: n }, (_, i) => Math.round(34 - (34 * i) / (n - 1)));
+      // The last value 0 written as 0.000000001: its distance from 0 is exactly the tolerance, which is not more than it
+      // (with `>=` the last digit would be 1e-9, the step of 1 large and the line's fall of 34 a step of the series).
+      expect(levelShift(at([...line.slice(0, n - 1), 1e-9]), "month")!.big, `n=${n}`).toBe(false);
+    }
+  });
+  it("takes the last digit from the decimals the values are written to, small or large, so rounding is judged in that digit", () => {
+    const whole = Array.from({ length: 12 }, (_, i) => Math.round(40 - (34 * i) / 11));
+    // The line of whole numbers, written in tenths (4.0 falling to 0.6) and with a billion added to each: the same rounding, in a last digit of 0.1.
+    for (const offset of [0, 1000, 1e9]) {
+      const found = levelShift(at(whole.map((v) => offset + v / 10)), "month")!;
+      expect(Math.abs(found.step), `offset ${offset}`).toBeLessThanOrEqual(0.1 + 1e-6);
+      expect(found.big, `offset ${offset}`).toBe(false);
+    }
+    // The same line at the edges of what a number can carry: a hundred million (where the last digit is read as 0.1 and not finer), a
+    // quarter above a billion (read as whole numbers), and a number so small that more than 12 places would be needed (read as 12, the most).
+    const edges: [string, number[]][] = [
+      ["a hundred million, steps of 0.05", whole.map((v) => 1e8 + v * 0.05)],
+      ["a quarter above a billion, steps of 1", whole.map((v) => 1e9 + 0.25 + v)],
+      ["a ten millionth, steps of 5e-13", whole.map((v) => 1.2345678901234e-7 + v * 5e-13)],
+    ];
+    for (const [name, values] of edges) expect(levelShift(at(values), "month")!.big, name).toBe(false);
+    // 20 falling by 1 a month in tenths, and 0.6 lower from the eleventh on: a step of six digits that the falling line does not explain, found.
+    const real = Array.from({ length: 20 }, (_, i) => Math.round((20 - i - (i >= 10 ? 0.6 : 0)) * 10) / 10);
+    expect(levelShift(at(real), "month")).toMatchObject({ index: 10, step: -0.6, big: true });
   });
   it("reads positions, so a missing period leaves a gap in the line, and is the same for a series given unsorted", () => {
     const pts = at([10, 11, 12, 13, 24, 25, 26, 27], [0, 1, 2, 3, 6, 7, 8, 9]);

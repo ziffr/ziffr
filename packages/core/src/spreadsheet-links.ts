@@ -10,13 +10,14 @@ import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { textCell, valueCell } from "./csv-cells";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { refuseInDemo } from "./demo";
 import { isSecret, newSecret, secretHash } from "./link-secret";
 import { assertMayLeave } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { unapprovedTotals } from "./total-parts";
 import type { Metric } from "./types";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { NOT_FINAL_STATES, valueStateWords } from "./value-state";
 import { allRows, getMetrics, getSeriesOf, mustRead } from "./workspace-data";
 
@@ -57,6 +58,7 @@ async function endUnused(workspaceId: string): Promise<void> {
 export async function makeSpreadsheetLink(actor: Actor, name: unknown, metricIds: unknown): Promise<{ id: string; secret: string }> {
   assertSignedIn(actor);
   refuseInDemo(actor);
+  await assertNotMadeUp(actor, "make a Spreadsheet Link");
   await assertMayLeave(actor.workspaceId, "spreadsheet_link");
   const called = typeof name === "string" ? name.trim() : "";
   if (!called || called.length > 80) throw new Refused("Give the link a name of up to 80 characters.");
@@ -158,7 +160,7 @@ async function mayUse(workspaceId: string, personId: string): Promise<boolean> {
     db().from("workspaces").select("trial_ends_at, closed_by_admin_at, spreadsheet_links_off").eq("id", workspaceId).maybeSingle(),
     db().from("account_deletions").select("person_id").eq("person_id", personId).not("confirmed_at", "is", null).limit(1),
     db().from("workspace_deletions").select("workspace_id").eq("workspace_id", workspaceId).limit(1),
-    personBlocked(personId),
+    personBlockedIn(personId, workspaceId),
   ]);
   if (member.error || workspace.error || account.error || deletion.error) throw new Error(UNREAD);
   const w = workspace.data;

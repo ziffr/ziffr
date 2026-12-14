@@ -13,7 +13,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { auditRowsOf, rowsOf, valuesOf, workspace } from "./test/db-fixtures";
 import { createTotal } from "./total-changes";
 import { correctValueNote, deleteValueNoteForGood, periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
-import { NOTE_MAX, NOTE_TOO_LONG, NOTES_FULL, NOTES_PER_PERIOD } from "./value-note-store";
+import { addEntry, addReplyNote, noteEntries, notesAfterValue, NOTE_MAX, NOTE_TOO_LONG, NOTES_FULL, NOTES_PER_PERIOD } from "./value-note-store";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -103,6 +103,51 @@ describe("writing, correcting and removing", () => {
     expect((await s.send(46, "Waits with the proposal.")).valueNote).toEqual({ saved: true, cut: false });
     for (let i = 0; i < 50; i += 1) await writeValueNote(s.as(s.sara), { metricId: s.m.id, period: P, words: `Note ${i}` });
     expect((await s.read())!.current).toHaveLength(50);
+  });
+});
+
+describe("the number a note was said of", () => {
+  it("is stored for neither writer when the period is held at write time", async () => {
+    const s = await setup();
+    await s.send(45);
+    const obs = Number((await rowsOf("observations", { metric_id: s.m.id }))[0]!.id);
+    await db().from("period_states").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: P, state: "approval" });
+    // A note that comes with a value into a period that waits for approval keeps no number.
+    expect(await notesAfterValue(s.w.id, { metricId: s.m.id, period: P, observationId: obs, before: 45, after: 45, replaces: false }, { words: "Waits.", authorId: s.ann, source: "api", tooLong: "cut" })).toMatchObject({ saved: true });
+    // A note written on a value whose period waits for approval keeps none either.
+    await writeValueNote(s.as(s.ann), { metricId: s.m.id, period: P, words: "Written while held." });
+    // Read through the store, which opens the sealed columns: a raw row holds ciphertext where a key is set (as in CI).
+    const stored = (await noteEntries(s.w.id, s.m.id)).filter((e) => e.words === "Waits." || e.words === "Written while held.");
+    expect(stored.map((e) => e.said_of)).toEqual([null, null]);
+  });
+
+  it("is kept for a value that was held, and told later only for a value that stands, except to the owner", async () => {
+    const s = await setup();
+    const guest = await s.w.person("guest");
+    await s.w.share(s.m.id, guest);
+    await s.send(45);
+    const obs = Number((await rowsOf("observations", { metric_id: s.m.id }))[0]!.id);
+    const at = { metricId: s.m.id, period: P, observationId: obs, saidOf: 9, replaced: false, addedLater: false };
+    // A reply's note on a value that waits for approval keeps no number; the words are saved as ever.
+    await db().from("period_states").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: P, state: "approval" });
+    expect(await addReplyNote(s.w.id, { ...at, authorId: s.ann, source: "mail" }, "Launch week.")).toMatchObject({ saved: true, inPlace: false });
+    expect(await addReplyNote(s.w.id, { ...at, authorId: s.ann, source: "mail" }, "Launch week.")).toMatchObject({ saved: true, inPlace: false });
+    // Once the period is no longer held, nobody is told a number for it, the owner included; the words show.
+    await db().from("period_states").delete().eq("workspace_id", s.w.id).eq("metric_id", s.m.id).eq("period_start", P);
+    for (const who of [s.sara, s.ann]) expect((await s.read(who))!.history.map((e) => [e.words, e.saidOf])).toEqual([["Launch week.", null]]);
+    expect((await s.words(s.ben))).toEqual(["Launch week."]);
+    // A note on a value that is not held keeps its number, and a note on a value that is gone (an older row) is told to its owner alone.
+    const mine = await writeValueNote(s.as(s.ann), { metricId: s.m.id, period: P, words: "Two fairs." });
+    await addEntry(s.w.id, { metric_id: s.m.id, period_start: P, note_id: null, kind: "written", observation_id: obs + 1000, words: "Older.", said_of: 9, author_id: s.ann, source: "mail", added_later: false });
+    const told = async (p: string) => (await s.read(p))!.history.map((e) => [e.words, e.saidOf]);
+    expect(await told(s.sara)).toContainEqual(["Older.", 9]);
+    expect(await told(s.sara)).toContainEqual(["Two fairs.", 45]);
+    for (const who of [s.ben, guest]) {
+      const seen = await told(who);
+      expect(seen).toContainEqual(["Older.", null]);
+      expect(seen).toContainEqual(["Two fairs.", 45]);
+    }
+    expect(mine.id).toBeGreaterThan(0);
   });
 });
 

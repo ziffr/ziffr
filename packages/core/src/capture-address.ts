@@ -10,7 +10,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { addressIn, forwardOn, mailOn } from "./mail";
 import { captureEmailAddress, captureSecretHash } from "./mail-capture-read";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { settingsInEffect } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
@@ -39,7 +39,7 @@ async function assertMember(actor: Actor) {
   if (!data) throw new Forbidden();
 }
 
-const shut = async (workspaceId: string) => workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(workspaceId));
+const shut = async (workspaceId: string) => workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(workspaceId));
 const NOT_HERE = "Sending a value by email is not available in this workspace.";
 
 /** Why this person cannot make an address now, or "". */
@@ -67,7 +67,7 @@ export async function captureAddressState(actor: Actor): Promise<CaptureAddressS
 export async function createCaptureAddress(actor: Actor): Promise<{ address: string }> {
   refuseInDemo(actor);
   await assertMember(actor);
-  if (await isPracticeWorkspace(actor.workspaceId)) throw new Refused(NOT_HERE);
+  if (await isPracticeOrShowcase(actor.workspaceId)) throw new Refused(NOT_HERE);
   const why = await whyNot(actor);
   if (why) throw new Refused(why);
   const domain = String((await settingsInEffect()).ZIFFR_INBOUND_DOMAIN ?? "");
@@ -86,7 +86,7 @@ export async function createCaptureAddress(actor: Actor): Promise<{ address: str
 export async function removeCaptureAddress(actor: Actor): Promise<void> {
   refuseInDemo(actor);
   await assertMember(actor);
-  if (await isPracticeWorkspace(actor.workspaceId)) throw new Refused(NOT_HERE);
+  if (await isPracticeOrShowcase(actor.workspaceId)) throw new Refused(NOT_HERE);
   const { data, error } = await db().from("capture_addresses").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).select("id");
   if (error) throw new Error("Your address could not be removed.");
   if (data?.length) await recordAudit(actor.workspaceId, actor.personId, { kind: "quick_add_address.removed" });

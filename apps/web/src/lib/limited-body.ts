@@ -3,11 +3,11 @@
 // Content-Length over the ceiling is refused at once; otherwise the stream is read counting bytes and cancelled as
 // soon as it passes the ceiling, chunked bodies included.
 
-/** The body as text, or null when it is larger than `max` bytes. */
-export async function readLimited(req: Request, max: number): Promise<string | null> {
+/** The body as bytes, or null when it is larger than `max` bytes. */
+export async function readBytesLimited(req: Request, max: number): Promise<Uint8Array | null> {
   const declared = req.headers.get("content-length");
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > max)) return null;
-  if (!req.body) return "";
+  if (!req.body) return new Uint8Array(0);
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -24,5 +24,11 @@ export async function readLimited(req: Request, max: number): Promise<string | n
   const all = new Uint8Array(size);
   let at = 0;
   for (const c of chunks) { all.set(c, at); at += c.byteLength; }
-  return new TextDecoder().decode(all);
+  return all;
+}
+
+/** The body as text, or null when it is larger than `max` bytes. */
+export async function readLimited(req: Request, max: number): Promise<string | null> {
+  const bytes = await readBytesLimited(req, max);
+  return bytes === null ? null : new TextDecoder().decode(bytes);
 }

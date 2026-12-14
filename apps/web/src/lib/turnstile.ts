@@ -4,6 +4,7 @@
 // taken. Only Cloudflare's own address is called, never one from a request.
 import "server-only";
 import { settingsInEffect, storedSettings } from "@ziffr/core/settings-in-effect";
+import { showcaseOnly } from "@ziffr/core/showcase-switch";
 
 const VERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -16,6 +17,8 @@ export function turnstileSiteKey(env: Record<string, string | undefined>): strin
 /** Whether the check's answer from the form is good: true when no check is set up; false for a missing, wrong, used
  * or late answer, or when Cloudflare cannot be asked (a closed door, never an open one). */
 export async function turnstilePassed(answer: unknown, ip: string | null, given?: Record<string, string | undefined>): Promise<boolean> {
+  // A Showcase-only Installation calls nothing outside: the check is closed, never open (spec 0101 decision 30).
+  if (showcaseOnly()) return false;
   const env = given ?? (await settingsInEffect());
   // A secret saved on the page that no longer opens (ZIFFR_SECRETS_KEY changed) closes the door until it is saved
   // again, rather than turning the check off.

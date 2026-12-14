@@ -8,6 +8,7 @@
 // It writes one file per service (/keys/<service>.env, read by docker/entrypoint.sh, and /keys/postgrest.conf, since
 // PostgREST's image has no shell), each with only what that service needs and readable only by its user. It runs as
 // root to hand each file to its user; the keys themselves (/keys/keys.json) only root reads.
+import { showcaseOnlyOn, showcaseOnlyProblem } from "./showcase-only.mjs";
 import { createHmac, randomBytes } from "node:crypto";
 import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { demoSettingsForClock } from "./clock-schedule.mjs";
@@ -54,6 +55,8 @@ keep("secretsKey", () => randomBytes(32).toString("base64"));
 // Signs Auth's calls to Ziffr's Send Email Hook (spec 0025, #198): Ziffr sends sign-in links itself, through the mail
 // server in effect, also one saved on the Installation settings page.
 keep("authHookSecret", () => `v1,whsec_${randomBytes(32).toString("base64")}`);
+// The secret the app and the optional PDF service share (ADR 0022).
+const pdfSecret = set(env.ZIFFR_PDF_SECRET) ? env.ZIFFR_PDF_SECRET : keep("pdfSecret", () => random(32));
 
 writeAtomic(keptFile, JSON.stringify(kept, null, 2), 0o600);
 chownSync(keptFile, 0, 0);
@@ -128,7 +131,10 @@ if (providerEnv.GOTRUE_EXTERNAL_AZURE_ENABLED) providerEnv.GOTRUE_EXTERNAL_AZURE
 // The users are set in docker/compose.yml; a service whose code is broken into finds its own settings and no others.
 // Caddy, the one part reachable from outside, gets nothing here: its address comes straight from compose.yml.
 
-const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 1004 };
+const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 1004, pdf: 1005 };
+// The optional PDF service (ADR 0022), on when compose was started with the `pdf` profile. Its secret is shared with the
+// app alone and is all that service knows.
+const pdfOn = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("pdf");
 const jobSecret = set(env.ZIFFR_JOB_SECRET) ? env.ZIFFR_JOB_SECRET : kept.jobSecret;
 const authHookSecret = set(env.ZIFFR_AUTH_HOOK_SECRET) ? env.ZIFFR_AUTH_HOOK_SECRET : kept.authHookSecret;
 // The demo is offered on a laptop; on a domain only when asked for (ZIFFR_DEMO=1), as an Installation for a team
@@ -136,6 +142,10 @@ const authHookSecret = set(env.ZIFFR_AUTH_HOOK_SECRET) ? env.ZIFFR_AUTH_HOOK_SEC
 // A public demo and nothing else (ZIFFR_DEMO_ONLY=1): the demo is on, Auth makes no accounts, and the clock resets the
 // demo every night.
 const demoOnly = env.ZIFFR_DEMO_ONLY === "1";
+// Showcases only (spec 0101 decision 30): no sign-up in Auth, and no mail server, provider or Usage Feed to be set.
+const showcaseOnly = showcaseOnlyOn(env);
+const showcaseProblem = showcaseOnlyProblem(env);
+if (showcaseProblem) fail(showcaseProblem);
 const demo = demoOnly ? "1" : set(env.ZIFFR_DEMO) ? env.ZIFFR_DEMO : domain ? "0" : "1";
 // Given in the settings file (or a demo-only Ziffr), the demo setting is the server's. So is "off" on a domain: the
 // middleware reads only the environment, so a demo off there keeps the demo's cookie from passing it at all, as
@@ -144,7 +154,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 
 // The app's own settings from .env (Slack, replies by email, providers offered, the user guide…): every ZIFFR_*
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
-const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME"]);
+const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL"]);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -153,6 +163,7 @@ const appOwn = Object.fromEntries(Object.entries(env).filter(([k, v]) => k.start
 const files = {
   app: {
     ...appOwn,
+    ...(pdfOn ? { ZIFFR_PDF_RENDER_URL: "http://pdf:3100", ZIFFR_PDF_SECRET: pdfSecret } : {}),
     SUPABASE_URL: "http://proxy:8000",
     SUPABASE_PUBLIC_URL: siteUrl,
     SUPABASE_ANON_KEY: kept.anonKey,
@@ -193,8 +204,8 @@ const files = {
   // PostgREST sign in as. Read by the image's entrypoint, which starts as root.
   db: { POSTGRES_PASSWORD: dbPassword, PGPASSWORD: dbPassword, ZIFFR_AUTH_DB_PASSWORD: authPassword, ZIFFR_REST_DB_PASSWORD: restPassword },
   auth: {
-    // Sign-in links make the account (ADR 0003), except in a public demo, where nobody gets one.
-    GOTRUE_DISABLE_SIGNUP: demoOnly ? "true" : "false",
+    // Sign-in links make the account (ADR 0003), except in a public demo or a Showcase-only Ziffr, where nobody gets one.
+    GOTRUE_DISABLE_SIGNUP: demoOnly || showcaseOnly ? "true" : "false",
     // Authenticator apps (TOTP) for the second factor of Installation Admins (spec 0084 B3). Always on, so an admin can set
     // one up before ZIFFR_ADMIN_MFA=required makes it a must; nobody is asked for a code unless that is set.
     GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true",
@@ -245,6 +256,14 @@ const conf = {
   "server-port": "3000",
 };
 writeOwn(`${DIR}/postgrest.conf`, Object.entries(conf).map(([k, v]) => `${k} = "${String(v).replace(/["\\]/g, "\\$&")}"`).join("\n") + "\n", UID.rest);
+
+// What the PDF service needs, in a volume of its own: its script (it runs in an image that does not hold Ziffr) and its
+// secret, readable by its user alone.
+if (pdfOn) {
+  const PDF_DIR = env.ZIFFR_PDF_DIR || "/pdf";
+  writeAtomic(`${PDF_DIR}/pdf-render.mjs`, readFileSync(new URL("./pdf-render.mjs", import.meta.url), "utf8"), 0o444);
+  writeOwn(`${PDF_DIR}/secret`, pdfSecret, UID.pdf);
+}
 
 // Where `migrate` notes that the demo was filled in.
 mkdirSync(`${DIR}/state`, { recursive: true });

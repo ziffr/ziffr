@@ -13,7 +13,6 @@ export const FORM_SENDS_AT_ONCE = 2;
 /** Seconds a person is told to wait when too many of their sends are under way: the longest one is about that. */
 const BUSY_RETRY_SECONDS = 2;
 
-type Pace = { recent: number[]; underway: number };
 const people = new Map<string, Pace>();
 
 /** The sentence that says to wait, the same wherever a send is held back. */
@@ -26,21 +25,38 @@ export async function admitFormSend(actor: Actor, now: () => number = Date.now):
   // The demo has its own charge per visit, and every visitor acts as the same made-up people: one shared pace would let one visitor hold the others back.
   if (actor.workspaceId === DEMO_WORKSPACE_ID) return { ok: true, done: () => {} };
   const limit = await sendingLimit("formValuesPerPerson");
-  const t = now();
-  const pace = people.get(actor.personId) ?? { recent: [], underway: 0 };
-  pace.recent = pace.recent.filter((at) => at > t - 60_000);
-  const refuse = (retryAfter: number) => ({ ok: false as const, retryAfter, message: slowDown(retryAfter) });
-  if (pace.underway >= FORM_SENDS_AT_ONCE) return refuse(BUSY_RETRY_SECONDS);
-  if (pace.recent.length >= limit) return refuse(Math.max(1, Math.ceil((pace.recent[0] + 60_000 - t) / 1000)));
-  pace.recent.push(t);
-  pace.underway++;
-  people.set(actor.personId, pace);
-  if (people.size > 10_000) forgetIdle(t);
-  let ended = false;
-  return { ok: true, done: () => { if (ended) return; ended = true; pace.underway = Math.max(0, pace.underway - 1); } };
+  return admitPaced(people, [{ key: actor.personId, atOnce: FORM_SENDS_AT_ONCE, perMinute: limit, busyRetry: BUSY_RETRY_SECONDS }], now());
 }
 
-/** Drops people with nothing under way and no send in the last minute, so the map never grows with the people seen. */
-function forgetIdle(t: number): void {
-  for (const [id, p] of people) if (p.underway === 0 && !p.recent.some((at) => at > t - 60_000)) people.delete(id);
+/** What one key has under way and has begun in the last minute. */
+export type Pace = { recent: number[]; underway: number };
+/** A key with how many of its calls may be under way at once, how many may begin in a minute, and the seconds to wait when busy. */
+export type PaceLimit = { key: string; atOnce: number; perMinute: number; busyRetry: number };
+
+/** Lets one call begin only if every key it counts against has room, and counts it for all of them; a refused call counts
+ * for none. It does not wait in between, so two calls cannot both take the last place. */
+export function admitPaced(paces: Map<string, Pace>, limits: PaceLimit[], t: number): { ok: true; done: () => void } | { ok: false; retryAfter: number; message: string } {
+  const found = limits.map((limit) => {
+    const pace = paces.get(limit.key) ?? { recent: [], underway: 0 };
+    pace.recent = pace.recent.filter((at) => at > t - 60_000);
+    return { limit, pace };
+  });
+  const refuse = (retryAfter: number) => ({ ok: false as const, retryAfter, message: slowDown(retryAfter) });
+  for (const { limit, pace } of found) {
+    if (pace.underway >= limit.atOnce) return refuse(limit.busyRetry);
+    if (pace.recent.length >= limit.perMinute) return refuse(Math.max(1, Math.ceil((pace.recent[0] + 60_000 - t) / 1000)));
+  }
+  for (const { limit, pace } of found) {
+    pace.recent.push(t);
+    pace.underway++;
+    paces.set(limit.key, pace);
+  }
+  if (paces.size > 10_000) forgetIdle(paces, t);
+  let ended = false;
+  return { ok: true, done: () => { if (ended) return; ended = true; for (const { pace } of found) pace.underway = Math.max(0, pace.underway - 1); } };
+}
+
+/** Drops keys with nothing under way and nothing begun in the last minute, so a map never grows with the keys seen. */
+function forgetIdle(paces: Map<string, Pace>, t: number): void {
+  for (const [key, p] of paces) if (p.underway === 0 && !p.recent.some((at) => at > t - 60_000)) paces.delete(key);
 }

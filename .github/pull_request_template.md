@@ -16,6 +16,10 @@
 - [ ] Tests added or changed; typecheck and lint pass
 - [ ] Migrations are new files only; nothing merged was edited
 
+## Heavy checks
+
+<!-- Open without the label `full-checks`. Add it when you would merge now (pre-push list clean, review done): `scripts/ready-to-merge.sh <pr-number>`. A fix after the heavy run means a new heavy run, so batch fixes. -->
+
 ## Security impact
 
 <!-- Answer each, "no" is a fine answer. -->

@@ -5,8 +5,8 @@
 // to exact places, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
-import { assertCan, assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
-import { visibleDashboards, visibleMetricIds } from "./access";
+import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
+import { visibleDashboards, visibleToPrograms } from "./access";
 import { audit } from "./audit-log";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
 import { createDashboard, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, updateWidget } from "./dashboards";
@@ -31,7 +31,7 @@ export class Unusable extends Error {
 
 /** Built-in views a key may place: not a Free Layout (a drawing), not a Note Widget (a key reads one, and people write
  * them), not a composed Finding (its panels need the editor); Findings are added with addFindingWithKey instead. */
-export const KEY_VIEWS = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => !["layout", "note", "slide"].includes(TEMPLATES[id].kind) && id !== "story" && id !== "design");
+export const KEY_VIEWS = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => !["layout", "note", "slide"].includes(TEMPLATES[id].kind) && id !== "story" && id !== "design" && id !== "analysis"); // a pinned analysis is made from a result in the app, never by a key (a key reads no Offered Metric)
 
 /** The few settings a key may set; anything else a widget can hold stays with the editor. */
 export type KeySettings = { window?: number; showTarget?: boolean; showForecast?: boolean; rows?: number; display?: DisplayPeriod | null };
@@ -63,7 +63,6 @@ export type ApiDashboard = ApiDashboardSummary & { intro: string; widgets: ApiWi
  * and the Metrics suggested for each (only those the creator sees). */
 export type ApiTemplate = { id: string | number; kind: "view" | "widget" | "dashboard"; name: string; description: string; slots: { label: string; multiple: boolean; suggested: string[] }[] };
 
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 const pathOf = (d: { id: number }) => `/dashboards/${d.id}`;
 
@@ -84,7 +83,7 @@ async function asKey<T>(actor: KeyActor, fn: (creator: Actor) => Promise<T>): Pr
 /** The Metrics the creator sees, by slug and by id. */
 async function seenMetrics(actor: Pick<Actor, "workspaceId" | "personId">) {
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const visible = metrics.filter((m) => seen.has(m.id));
   return { bySlug: new Map(visible.map((m) => [m.slug, m])), byId: new Map(visible.map((m) => [m.id, m])) };
 }
@@ -217,7 +216,7 @@ export async function createDashboardFromTemplateWithKey(actor: KeyActor, input:
 }
 
 /** What a key adds to a dashboard: a built-in view with Metrics, or a team Widget Template with its Slots filled. */
-export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: string[]; fills?: string[][]; title?: string | null; settings?: KeySettings };
+export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: string[]; fills?: string[][]; title?: string | null; settings?: KeySettings; confirmReveal?: boolean };
 
 /** Adds a widget to a dashboard the creator may change, in the first free place (scope dashboards:write). Answers
  * the widget as programs see it. */
@@ -231,13 +230,13 @@ export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, inp
       if (!t || t.kind !== "widget") throw new Unusable("No such Widget Template; see GET /templates?kind=widget.");
       const fills = (input.fills ?? []).map((f) => idsFor(bySlug, f));
       if (t.slots.length !== fills.length || t.slots.some((s, i) => !fills[i].length || (!s.multiple && fills[i].length !== 1))) throw new Unusable(`Fill each of the template's ${t.slots.length} Slots in order.`);
-      return placeWidget(creator, d.id, { type: "template", id: t.id, fills });
+      return placeWidget(creator, d.id, { type: "template", id: t.id, fills }, undefined, { confirmReveal: input.confirmReveal === true });
     }
     const view = input.view ?? "number";
     if (!KEY_VIEWS.includes(view)) throw new Unusable(`A key may place these views: ${KEY_VIEWS.join(", ")}.`);
     const metricIds = idsFor(bySlug, input.metrics);
     if (!metricIds.length) throw new Unusable("Name at least one Metric.");
-    return placeWidget(creator, d.id, { type: "spec", template: view, metricIds, settings: { ...TEMPLATES[view].settings, ...keySettings(input.settings) }, ...(input.title ? { title: input.title } : {}) });
+    return placeWidget(creator, d.id, { type: "spec", template: view, metricIds, settings: { ...TEMPLATES[view].settings, ...keySettings(input.settings) }, ...(input.title ? { title: input.title } : {}) }, undefined, { confirmReveal: input.confirmReveal === true });
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === widgetId)!;
 }
@@ -260,7 +259,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
       ...(settings ? { settings } : {}),
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(metricIds ? { metricIds } : {}),
-    });
+    }, { confirmReveal: input.confirmReveal === true });
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === Number(widgetId))!;
 }

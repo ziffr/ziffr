@@ -3,6 +3,7 @@
 // only while its recipient is still asked for it by a Token that counts and the Metric is in use (AGENTS.md rule 3): the
 // words are written when the message is made, again when it is sent, and when a chat message is edited. The link to the
 // combined form is put in only then and never stored: the database keeps the hash of its code.
+import { workspaceNameValue, withoutLinkPlace } from "../workspace-name-value";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "../db";
 import { openNames, openRows, sealedPatch } from "../sealed-columns";
@@ -15,6 +16,7 @@ import { slackEscape } from "../connectors/slack";
 import type { ConnectorId } from "../connectors/index";
 import type { Period } from "../types";
 import { workspaceToday } from "../workspace-clock";
+import { DEMO_WORKSPACE_ID } from "../team";
 
 /** Stands in a Combined Prompt's stored words for the link to its form, so the Outbox never holds the link. */
 const LINK_PLACE = "[the one page for your numbers]";
@@ -111,9 +113,21 @@ const firstName = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0] ?
 
 /** The Workspace's name on one line, as a reminder's subject names it; the recipient is a member or asked in it. A name must
  * not carry the link's place. */
-async function workspaceLabel(ws: string): Promise<string> {
+export async function workspaceLabel(ws: string): Promise<string> {
   const { data } = await db().from("workspaces").select("name").eq("id", ws).maybeSingle();
-  return String(data?.name ?? "").replace(/\s+/g, " ").split(LINK_PLACE).join("").trim().slice(0, 80);
+  // Cleaned like the name in a WhatsApp template: Ziffr's shared identity must not carry a link, domain or hidden
+  // character an owner put in a Workspace name into every message of a person in several Workspaces.
+  // Cleaned first and the place taken out last, repeatedly, so pieces cannot join up again after the cleaning.
+  let name = workspaceNameValue(data?.name);
+  while (name.includes(LINK_PLACE)) name = name.split(LINK_PLACE).join("");
+  return name.trim() || "your workspace";
+}
+
+/** Whether the person belongs to more than one Workspace (the demo aside): then a Combined Prompt names its Workspace in
+ * its first line, so a reply is never taken for another one's. Read from memberships only; fails to "named" when unreadable. */
+async function hasSeveralWorkspaces(personId: string): Promise<boolean> {
+  const { data, error } = await db().from("memberships").select("workspace_id").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).limit(2);
+  return error ? true : (data?.length ?? 0) > 1;
 }
 
 /** The figures a Combined Prompt lists, as they stand now, in the order they were collected in. */
@@ -129,7 +143,7 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
   const metrics = await openRows("metrics", ws, sealed);
   const people = [recipientId, ...(prompts ?? []).map((p) => p.stands_in_for as string | null).filter((x): x is string => Boolean(x))];
   const names = await openNames(ws, (await db().from("profiles").select("id, name").in("id", [...new Set(people)])).data);
-  const nameOf = (id: string) => firstName(names.find((p) => p.id === id)?.name);
+  const nameOf = (id: string) => withoutLinkPlace(firstName(names.find((p) => p.id === id)?.name), LINK_PLACE);
   // A Guest, and a Contact who is no member, read no other person's name.
   const readsNames = Boolean(member) && member?.role !== "guest";
   const figures: CombinedFigure[] = [];
@@ -146,8 +160,9 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
       promptId: p.id as number, position: r.position as number | null, answered: Boolean(p.answered_at), answeredOn: p.answered_source as string | null,
       allowed: asked && !m.formula && !m.archived_at && (replyHere || form), answerSource: r.answer_source as string,
       line: {
-        // No name may stand where the link goes.
-        metric: String(m.name).replace(/\s+/g, " ").split(LINK_PLACE).join(""), period: periodLabel(p.period_start as string, m.period as Period, await yearStartFor(ws, m.period as Period)),
+        // No name may stand where the link goes: brackets go and the place is removed until none is left (a split, doubled or
+        // nested place cannot re-form).
+        metric: withoutLinkPlace(m.name, LINK_PLACE), period: periodLabel(p.period_start as string, m.period as Period, await yearStartFor(ws, m.period as Period)),
         due: r.due_date as string | null, stillMissing: Boolean(r.still_missing), replyHere, form,
         forName: p.stands_in_for ? (readsNames && nameOf(p.stands_in_for as string)) || "a colleague" : null,
       },
@@ -157,8 +172,8 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
 }
 
 /** The words of these numbered lines, by this way, before any escaping. */
-function wordsOf(via: ConnectorId, hello: string, lines: (CombinedLine & { position: number })[], today: string, workspace: string): { subject: string; body: string } {
-  const words = combinedWords({ via, firstName: hello, lines, link: LINK_PLACE, today, workspace });
+function wordsOf(via: ConnectorId, hello: string, lines: (CombinedLine & { position: number })[], today: string, workspace: string, named = false): { subject: string; body: string } {
+  const words = combinedWords({ via, firstName: hello, lines, link: LINK_PLACE, today, workspace, named });
   // A Metric's name must not pass for the link an email's button is read from (mail-links.ts).
   const site = (process.env.ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
   return { subject: words.subject, body: appendedLink(words.body, [site]) ? unlinked(words.body) : words.body };
@@ -205,7 +220,7 @@ export async function storeCombinedWords(ws: string, deliveryId: number, fix = f
     const { error } = await db().from("deliveries").update({ figures_numbered: Math.max(...list.map((f) => f.position), ...figures.map((f) => f.position ?? 0)) }).eq("id", deliveryId).eq("workspace_id", ws).is("figures_numbered", null);
     if (error) throw new Error("A message's numbers could not be recorded.");
   }
-  const plain = wordsOf(of.via, hello, list.map((f) => ({ ...f.line, position: f.position })), await workspaceToday(ws), await workspaceLabel(ws));
+  const plain = wordsOf(of.via, hello, list.map((f) => ({ ...f.line, position: f.position })), await workspaceToday(ws), await workspaceLabel(ws), await hasSeveralWorkspaces(of.recipientId));
   const words = { subject: plain.subject, body: of.via === "slack" ? slackEscape(plain.body) : plain.body };
   const { error } = await db().from("deliveries").update(await sealedPatch("deliveries", ws, deliveryId, words)).eq("id", deliveryId).eq("workspace_id", ws);
   if (error) throw new Error("A message's words could not be kept.");
@@ -235,6 +250,6 @@ export async function combinedAsItStands(ws: string, deliveryId: number, source:
   const text = wordsOf(of.via, hello, sent.map((f) => ({
     ...f.line, position: f.position,
     closed: !f.allowed ? { words: "No longer asked", named: false } : f.answered ? { words: `Answered on ${source(f.answeredOn)}`, named: true } : undefined,
-  })), await workspaceToday(ws), await workspaceLabel(ws)).body;
+  })), await workspaceToday(ws), await workspaceLabel(ws), await hasSeveralWorkspaces(of.recipientId)).body;
   return { text, allAnswered: figures.every((f) => f.answered), answeredOn: sent.filter((f) => f.answered).map((f) => f.answeredOn) };
 }

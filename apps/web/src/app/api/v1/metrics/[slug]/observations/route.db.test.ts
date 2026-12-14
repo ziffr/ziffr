@@ -2,7 +2,8 @@
 // Idempotency-Key and what lands in the Access Log. The rules themselves are proven in api-submissions.db.test.ts.
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
-import { accessLogOf, changeRows, workspace } from "@ziffr/core/test/db-fixtures";
+import { setRawAllowance } from "@ziffr/core/raw-allowance";
+import { accessLogOf, changeRows, installationAdmin, workspace } from "@ziffr/core/test/db-fixtures";
 import { POST } from "./route";
 import { JANUARY, periodStart, shiftPeriod } from "@ziffr/core/periods";
 import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
@@ -23,6 +24,20 @@ async function setup(scopes: ("metrics:read" | "values:submit")[] = ["metrics:re
 }
 
 describe("POST /api/v1/metrics/{slug}/observations", () => {
+  it("does not keep a refusal by the allowance under the Idempotency-Key: after it is raised, the same key is taken", async () => {
+    const { w, post } = await setup();
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    await setRawAllowance(admin.actor, w.id, 10);
+    for (let i = 0; i < 10; i++) expect((await post({ value: 1, period: shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", -i - 1) })).status).toBe(201);
+    const late = { value: 3, period: shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", -11) };
+    const refused = await post(late, { "idempotency-key": "feed-1" });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error.code).toBe("raw_allowance");
+    await setRawAllowance(admin.actor, w.id, 20);
+    const retry = await post(late, { "idempotency-key": "feed-1" });
+    expect(retry.status).toBe(201);
+  });
+
   it("answers 201 with the outcome, logs the submitted value, and replays a repeated Idempotency-Key", async () => {
     const { id, post } = await setup();
     const res = await post({ value: 5 }, { "idempotency-key": "run-1" });

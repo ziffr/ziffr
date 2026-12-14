@@ -1,6 +1,6 @@
-// Record a value from the Metric's own page (GLOSSARY: Submitter, Token, Submission Rule, Lock, Approval, Breakdown).
+// Record a value from the Metric's own page (GLOSSARY: Submitter, Token, In-period Aggregation, Lock, Approval, Breakdown).
 // A signed-in person who submits a Metric on the web form types its value for the current or an earlier period. It goes
-// through submitValue with their own Token, exactly as their form link or a paste does, so the Submission Rule, Locks,
+// through submitValue with their own Token, exactly as their form link or a paste does, so the In-period Aggregation, Locks,
 // the Metric's Workflow (checks and Approvals), Retention's refusals and the intake log all apply and the answer is the
 // one in plain words. Who may: only someone who holds a valid Token for the Metric (their own, or a Stand-in's while
 // they stand in) and sees it; an Owner or Admin who does not submit it does not record it here either. Nothing is
@@ -100,7 +100,8 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
   });
   // One read of the values for all: from the oldest period offered to the newest, then each Metric takes its own.
   const all = spans.flatMap((s) => s.starts).sort();
-  const found = await getLatestObservations(ws, { metricIds: submits.map((m) => m.id), from: all[0], to: all[all.length - 1] });
+  // SECURITY: a value waiting for approval or rejected is shown to the person recording, never to a Guest (ticket #2595).
+  const found = await getLatestObservations(ws, { metricIds: submits.map((m) => m.id), from: all[0], to: all[all.length - 1], withHeld: actor.role !== "guest" });
   const values = new Map(spans.map(({ metric }) => [metric.id, new Map(found.filter((o) => o.metric_id === metric.id).map((o) => [o.period_start, Number(o.value)]))]));
   const asked = await oldestAsked(ws, person, spans.map(({ metric, starts }) => ({ metric, token: mine.get(metric.id)!, starts, has: values.get(metric.id)! })));
   const offers: Record<number, RecordingOffer> = {};

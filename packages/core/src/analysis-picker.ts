@@ -8,7 +8,8 @@ import type { Actor } from "./actor";
 import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
-import { NO_LONGER_AVAILABLE, offeredForPicker, offeredOnMyCanvas } from "./offered-canvas";
+import { FINDING_OFFERED_REFUSED, NOT_AVAILABLE_SAVED, findingRefusal, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
+import { NO_LONGER_AVAILABLE, OFFERED_INPUT_REFUSED, cutOffered, isOfferedInput, offeredForPicker, offeredOnMyCanvas, offeredRefusal, windowNotes } from "./offered-canvas";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
 import { entryOf, textsOf, type EntryId, type PickerEntry, type SettingDef, type SlotDef } from "./method-picker";
@@ -17,6 +18,7 @@ import { exampleRun, type Example } from "./method-picker-example";
 import { shortWords, type History } from "./method-picker-short";
 import { readSettings, readSlotIds, recipeFileOf, runEntry, type PickWorld } from "./method-picker-run";
 import { pasteMetrics } from "./paste-values";
+import type { PinnedRecipe } from "./pinned-analysis";
 import { endsOf } from "./takeaways/forecast";
 import type { AnalysisRecipe2 } from "./analysis-recipe";
 import { seriesBy, type Resolver } from "./display-periods";
@@ -35,6 +37,8 @@ export const MOST_POINTS = 1000;
 /** What a person is told for an id that is not theirs to use: the same words whether the Metric is hidden or does not exist. */
 export const NOT_AVAILABLE = "One of those Metrics is not available to you.";
 
+export { NOT_AVAILABLE_SAVED };
+
 /** A Metric on the canvas as the list shows it: its name and period, nothing else. */
 export type CanvasMetric = { id: number; name: string; period: Span };
 
@@ -47,8 +51,10 @@ export type EntryView = {
   generic: string;
   sentence: string;
   technical: string;
-  useWhen: string;
-  dontUseWhen: string[];
+  example: string;
+  notWhen: string[];
+  cannot: string;
+  wrong: string;
   slots: SlotDef[];
   settings: SettingDef[];
   /** How many Metrics it needs on the canvas, in words. */
@@ -70,9 +76,14 @@ export type ShortView = { words: string; metric: { id: number; name: string; slu
 /** The list: the canvas Metrics the person sees, and the groups of entries. */
 export type PickerList = { canvas: CanvasMetric[]; /** Why there is no list, in words, where there is a reason. */ notice?: string; groups: { want: string; question: string; entries: EntryView[] }[] };
 
+/** The Widget that keeps a result: the forecast or correlation View where one draws the very same Takeaway over own Metrics, else a pinned
+ * analysis (spec 0100 ticket 7b), which stores only the recipe and works the result out again on every read, for any Method and any
+ * Metric, own or offered. `analysis` is present for the second kind. */
+export type PinnableWidget = { template: "forecast" | "correlation" | "analysis"; metricIds: number[]; showTarget: boolean; analysis?: PinnedRecipe; /** True when an input is an Offered Metric: the screen then names the widget by the generic question, never by a Metric's name. */ offered?: true };
+
 /** The result of running an entry: a Takeaway, or why it could not be asked for. */
 export type PickerRun =
-  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: { template: "forecast" | "correlation"; metricIds: number[]; showTarget: boolean } | null }
+  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: PinnableWidget | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string }
   | { ok: false; message: string };
 
 // The ids a browser sent for a canvas: whole positive numbers, at most MOST_PICKED, each once, in the order sent.
@@ -81,7 +92,7 @@ function readIds(raw: unknown): number[] | null {
   return [...new Set(raw as number[])];
 }
 
-type Loaded = { world: PickWorld; visible: Map<number, Metric> };
+type Loaded = { world: PickWorld; visible: Map<number, Metric>; /** How long each Offered Metric's history was before it was cut to the window, by key. */ lengths: Record<string, number> };
 
 // What the picker reads for these Metrics: the ones the actor sees among them, with their values and Breakdowns, and nothing of any other.
 async function load(actor: Actor, ids: number[]): Promise<Loaded> {
@@ -98,10 +109,10 @@ async function load(actor: Actor, ids: number[]): Promise<Loaded> {
   const offered = await offeredForPicker(actor, ids.filter((i) => !visible.has(i)));
   for (const m of offered.metrics) {
     visible.set(m.id, m);
-    series[m.slug] = offered.series[m.slug].length > MOST_POINTS ? offered.series[m.slug].slice(-MOST_POINTS) : offered.series[m.slug];
+    series[m.slug] = offered.series[m.slug];
   }
   const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: { ...data.breakdowns, ...offered.breakdowns }, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed, today };
-  return { world, visible };
+  return { world, visible, lengths: offered.lengths };
 }
 
 // A Metric's whole periods with a value, by its own period.
@@ -180,6 +191,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const canvas = ids.flatMap((i) => visible.get(i) ?? []);
   const facts = canvas.map((m) => factOf(world, m, canvas));
   const on = canvas.map((m) => m.id);
+  const hasOffered = canvas.some(isOfferedInput);
   const names = new Map(canvas.map((m) => [m.id, m.name]));
   const today = world.today!;
   const shorts = new Map(fitList(facts).flatMap((f) => {
@@ -190,7 +202,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const pasteable = new Set(shorts.size && actor.personId && !actor.key ? (await pasteMetrics(actor)).map((m) => m.id) : []);
   return {
     canvas: canvas.map((m) => ({ id: m.id, name: m.name, period: m.period as Span })),
-    groups: ranked(groupsFor(facts)).map((g) => ({
+    groups: ranked(groupsFor(facts).map((g) => ({ ...g, entries: g.entries.map((e) => (hasOffered && OFFERED_INPUT_REFUSED[e.id] ? { ...e, fit: { entry: e.id, ok: false as const, reason: OFFERED_INPUT_REFUSED[e.id] } } : e)) }))).map((g) => ({
       want: g.want,
       question: g.question,
       entries: g.entries.map((e): EntryView => {
@@ -207,7 +219,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
 }
 
 /** Runs the entry a person picked, with the Metrics they chose for its Slots and its settings, through its Takeaway rule. Anything that is not theirs to use is refused in the same words. */
-export async function runPicker(actor: Actor, request: unknown): Promise<PickerRun> {
+export async function runPicker(actor: Actor, request: unknown, opts: { /** A saved analysis run again (spec 0100 decision 14): a person for themselves gets the result without the offered inputs that are gone, said in words. */ saved?: boolean } = {}): Promise<PickerRun> {
   const r = (typeof request === "object" && request !== null && !Array.isArray(request) ? request : {}) as { entry?: unknown; slots?: unknown; settings?: unknown };
   const entry = entryOf(r.entry);
   if (!entry) return { ok: false, message: "Ziffr does not know that Method." };
@@ -215,29 +227,51 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   if (!slotIds.ok) return slotIds;
   const settings = readSettings(entry, r.settings);
   if (!settings.ok) return settings;
-  const all = Object.values(slotIds.ids).flat();
-  const { world, visible } = await load(actor, all);
+  let ids = slotIds.ids;
+  const all = Object.values(ids).flat();
+  const { world, visible, lengths } = await load(actor, all);
   const missing = all.filter((i) => !visible.has(i));
+  let usedNotes: string[] = [];
   if (missing.length) {
     // An offered Metric the person has on their own canvas whose Offer has ended says so; anything else is the one plain refusal.
     const mine = await offeredOnMyCanvas(actor, missing);
-    return { ok: false, message: missing.every((i) => mine.has(i)) ? NO_LONGER_AVAILABLE : NOT_AVAILABLE };
+    if (!missing.every((i) => mine.has(i))) return { ok: false, message: opts.saved ? NOT_AVAILABLE_SAVED : NOT_AVAILABLE };
+    // A saved analysis degrades (reduceSlots, the one reduced result): only offered rows of the person's own canvas may drop out, never an own Metric.
+    const own = opts.saved ? new Set((await getMetrics(actor.workspaceId)).map((m) => m.id)) : null;
+    const reduced = own && !missing.some((i) => own.has(i)) ? reduceSlots(entry.slots, ids, new Set(missing)) : null;
+    if (!reduced) return { ok: false, message: opts.saved ? NOT_AVAILABLE_SAVED : NO_LONGER_AVAILABLE };
+    ids = reduced;
+    usedNotes = [inputsUsedNote(all.length - missing.length, all.length)];
   }
-  const slots = Object.fromEntries(Object.entries(slotIds.ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
+  const slots = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
+  const used = Object.values(slots).flat();
+  const refused = offeredRefusal(entry.id, used);
+  if (refused) return { ok: false, message: refused };
   const early = beside(entry, slots);
   if (early) return { ok: false, message: early };
   // The picker asks for the picture of the result (result-chart.ts): drawn from the very numbers of the sentence, of the Metrics the person chose and sees.
   const takeaway = runEntry(entry, { ...world, ctx: { ...world.ctx, charts: true } }, { slots, settings: settings.settings });
-  const main = all.slice(0, entry.widget === "correlation" ? 2 : 1);
+  const main = Object.values(ids).flat().slice(0, entry.widget === "correlation" ? 2 : 1);
   // A question asked of the Analysis Canvas and answered: the Method is not sent, only that a Takeaway was opened.
   track(actor, "takeaway_opened");
   return {
     ok: true,
     entry: entry.id,
-    takeaway,
+    takeaway: { ...takeaway, notes: [...usedNotes, ...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
-    widget: entry.widget && settings.settings.ahead === undefined ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
+    // Judged on the inputs picked, not only on those left after a reduction: a result that dropped an offered input is no less offered.
+    ...(usedNotes.length > 0 || findingRefusal(used.map((m) => ({ offered: isOfferedInput(m) }))) ? { keepRefused: FINDING_OFFERED_REFUSED } : {}),
+    widget: pinnable(entry, slotIds.ids, settings.settings, main, used.some(isOfferedInput)),
   };
+}
+
+// The Widget that keeps this result. The built-in forecast and correlation Views keep their own for a run over own Metrics with nothing
+// they cannot show; every other run, and every run over an Offered Metric, is a pinned analysis. The recipe is what was picked, not what
+// a saved run reduced it to.
+function pinnable(entry: PickerEntry, slots: Record<string, number[]>, settings: Record<string, number | string>, main: number[], offered: boolean): PinnableWidget {
+  if (entry.widget && settings.ahead === undefined && !offered) return { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" };
+  const ids = [...new Set(Object.values(slots).flat())];
+  return { template: "analysis", metricIds: ids, showTarget: false, analysis: { entry: entry.id, slots, settings }, ...(offered ? { offered: true as const } : {}) };
 }
 
 /** An example of one question, or why there is none. */

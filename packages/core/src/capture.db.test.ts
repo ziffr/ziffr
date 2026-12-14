@@ -138,7 +138,7 @@ describe("captureValue", () => {
     expect(await s.values(s.calories.id)).toBe(1);
   });
 
-  it("asks a Stand-in which period by their own Prompts only, whatever others filled in", async () => {
+  it("asks a Stand-in which period by their own Prompts only, and no longer once that period's number is in", async () => {
     const s = await setup();
     const standIn = await standInFor(s);
     await s.ask(standIn, s.yesterday, { stands_in_for: s.sender });
@@ -147,7 +147,9 @@ describe("captureValue", () => {
     expect(before).toMatchObject(question);
     expect(await s.values(s.calories.id)).toBe(0);
     await s.say("Calories 777 yesterday");
-    expect(await s.sayAs(standIn, "Calories 5")).toEqual(before);
+    // Yesterday's number is in now (whoever filled it): the Stand-in's Prompt for it is closed and nobody asks them again.
+    expect(await s.sayAs(standIn, "Calories 5")).toMatchObject({ kind: "refused" });
+    expect(await s.values(s.calories.id)).toBe(1);
   });
 
   it("does not ask a Stand-in about a period only the submitter was asked for", async () => {
@@ -162,7 +164,7 @@ describe("captureValue", () => {
   it("answers a sender who may not read with plain recorded, whatever became of an earlier value", async () => {
     const s = await setup();
     await s.say("Calories 777");
-    // A Guest who stands in records their own value, so the Submission Rule meets the value already there.
+    // A Guest who stands in records their own value, so the In-period Aggregation meets the value already there.
     const guest = await standInFor(s, "guest");
     const answer = await s.sayAs(guest, "Calories 5");
     expect(answer).toMatchObject({ kind: "recorded", status: "recorded", period: { period: s.today }, total: null, undo: null, detail: "Recorded." });

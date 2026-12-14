@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("next/navigation", () => ({ unstable_rethrow() {}, useSearchParams: () => new URLSearchParams(), usePathname: () => "/first-steps" }));
 vi.mock("./actions", () => ({ readSet: async () => ({}), readSets: async () => ({}) }));
 vi.mock("@/app/pack-actions", () => ({}));
-import { PackPreviewView } from "@/app/settings/packs/preview-view";
+import { PackPreviewView } from "@/app/settings/starter-kits/preview-view";
 import { packRefOf, packSetUpPath } from "@/app/use-pack/paths";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { bundledPacks, INCLUDED_PACK_ORDER } from "@ziffr/core/included-packs";
@@ -53,7 +53,7 @@ describe("Choose a ready-made set", () => {
 const preview: PackPreview = {
   manifest: { format: "ziffr.pack/3", id: "ziffr/sales", version: "1.0.0", name: "Sales", summary: "Sales numbers.", license: "MIT", author: { name: "Ziffr" } } as PackPreview["manifest"],
   items: [
-    ...["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((name, i) => ({ kind: "metric" as const, key: `m${i}`, name, description: "", calculationNote: "", period: "month" as const, unit: "", derived: false })),
+    ...["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((name, i) => ({ kind: "metric" as const, key: `m${i}`, name, otherNames: [], description: "", calculationNote: "", period: "month" as const, unit: "", derived: false })),
     { kind: "dashboard", key: "board", name: "Sales board", description: "", slots: [], body: { widgets: [] } },
   ],
   overview: keptOverview(bundledPacks().get("ziffr/sales")!.pack), sample: { pack: "ziffr/sales", metrics: [] }, people: null, logo: null,

@@ -13,6 +13,7 @@ import { useBoxSize } from "@/views/use-box-size";
 import { Preview } from "./preview";
 import { SlideOverWindow } from "./slide-over-window";
 import { SlotFills } from "./slot-fills";
+import { useOfferedPick } from "./offered-pick";
 import type { FrameWidget } from "./read-only-frame";
 
 /** What the dialog asks for: a team template, or a built-in one by id. */
@@ -31,7 +32,7 @@ function made(a: Asked, fills: number[][]): { widget: FrameWidget; size: { w: nu
 }
 
 /** Returns a window to render (it opens the side panel) and ask(): the fills for a template, or null when cancelled. */
-export function useSlotFill(data: CanvasData) {
+export function useSlotFill(data: CanvasData, dashboard?: { id: number } | null) {
   const [state, setState] = useState<Ask | null>(null);
   const asks = useRef(0);
 
@@ -74,7 +75,7 @@ export function useSlotFill(data: CanvasData) {
       description={(state.asked.kind === "team" ? state.asked.t.description : builtin(state.asked).blurb) || undefined}
       onClose={() => finish(state, null)}
     >
-      <SlotForm asked={state.asked} initial={state.fills} data={data} onDone={(f) => finish(state, f)} />
+      <SlotForm asked={state.asked} initial={state.fills} data={data} dashboardId={dashboard?.id} onDone={(f) => finish(state, f)} />
     </SlideOverWindow>
   );
 
@@ -82,14 +83,19 @@ export function useSlotFill(data: CanvasData) {
 }
 
 /** The questions in the panel: which Metrics fill each Slot, and the Preview once all are filled. Holds the choices itself, as the panel reads its content once. */
-function SlotForm({ asked, initial, data, onDone }: { asked: Asked; initial: number[][]; data: CanvasData; onDone: (f: number[][] | null) => void }) {
+function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked; initial: number[][]; data: CanvasData; dashboardId?: number; onDone: (f: number[][] | null) => void }) {
   const [fills, setFills] = useState(initial);
   const slots = slotsOf(asked);
   const ready = fillsComplete(slots, fills);
+  // Offered Metrics beside the Workspace's own, only where a Dashboard is being edited: the core lists them for its owner and Editors alone.
+  const pick = useOfferedPick(dashboardId, dashboardId !== undefined);
+  const view = asked.kind === "team" ? asked.t.view : asked.id;
+  const withOffered = fills.flat().some((id) => !data.metrics.some((m) => m.id === id));
   // Only names of metrics this viewer can see.
   const example = (ids?: number[]) => (ids ?? []).map((id) => data.metrics.find((m) => m.id === id)?.name).filter(Boolean).join(", ");
   // The Preview draws metrics the viewer picked from those the page has: nothing they could not place anyway.
-  const preview = ready ? made(asked, fills) : null;
+  // An Offered Metric is drawn once the widget is placed: the page holds no numbers of it for a Preview.
+  const preview = ready && !withOffered ? made(asked, fills) : null;
   return (
     <form
       className="min-w-0 space-y-3"
@@ -98,7 +104,8 @@ function SlotForm({ asked, initial, data, onDone }: { asked: Asked; initial: num
         if (ready) onDone(fills);
       }}
     >
-      <SlotFills slots={slots} metrics={inUse(data.metrics)} fills={fills} onChange={setFills} original={(i) => example(slots[i].exampleIds)} />
+      <SlotFills slots={slots} metrics={inUse(data.metrics)} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />
+      {ready && withOffered && <p className="text-xs text-muted-foreground">The preview is left out while an offered Metric is picked. It is drawn once the widget is added.</p>}
       {preview && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Preview</p>

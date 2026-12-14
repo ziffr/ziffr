@@ -11,8 +11,8 @@ export const CALCULATION_MODULES: string[] = JSON.parse(readFileSync(new URL("./
 export default defineConfig({
   test: {
     globals: true,
-    include: ["src/**/*.test.ts"],
-    exclude: ["src/**/*.db.test.ts", "node_modules/**"],
+    include: ["src/**/*.test.ts", "../../ee/peer-standing/src/**/*.test.ts"],
+    exclude: ["src/**/*.db.test.ts", "../../ee/**/*.db.test.ts", "node_modules/**"],
     // CI's shards are made by time, not by file count, and start their slowest files first (src/test/shard-by-time.ts).
     // The `numbers` job's full size has times of its own: there the simulations dominate.
     sequence: { sequencer: shardByTime(Number(process.env.NUMBERS_RUNS) >= 1000 ? "full" : "unit", { slowFirst: true }) },

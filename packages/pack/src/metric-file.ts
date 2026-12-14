@@ -2,6 +2,7 @@
 // written as a file, without owner, Submitters or values, as a Metric Catalog entry in a Pack. The schema below is the
 // only definition, checked wherever such a file is read, and docs/reference is generated from it.
 // Format /2 (spec 0060) adds the Calculation Note; /1 is read for ever and means what it always meant.
+// Format /3 (spec 0107) adds the Allowed range as a suggestion; /1 and /2 read as "no range".
 // Security: a file holds no person, no value and no web address; a Derived Metric's formula is only read, never run.
 import { checkFormat, parseJson, type FormatCheck, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
@@ -13,8 +14,10 @@ import { ATTAINMENT_METHODS, type Aggregation, type AttainmentMethod, type Forma
 export const METRIC_FILE_FORMAT = "ziffr.metric/1";
 /** The format with the Calculation Note (spec 0060). */
 export const METRIC_FILE_FORMAT_2 = "ziffr.metric/2";
+/** The format with the Allowed range (spec 0107). */
+export const METRIC_FILE_FORMAT_3 = "ziffr.metric/3";
 /** Every Metric file format Ziffr ever published, oldest first. */
-export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2] as const;
+export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3] as const;
 /** The exact limits a Metric file is held to; name, unit and decimals as the Metric form keeps them. */
 export const METRIC_FILE_LIMITS = { bytes: 16_384, depth: 4, name: 120, description: 1000, calculationNote: 1000, unit: 20, category: 60, tags: 12, tag: 30, entryTags: TAGS_PER_ENTRY, magnitude: 1e15 } as const;
 
@@ -26,6 +29,8 @@ export type MetricFile = {
   description?: string;
   /** Format /2: how it is calculated (GLOSSARY: Calculation Note). */
   calculationNote?: string;
+  /** Format /2: short words the Metric answers to (GLOSSARY: Other Name), written by the Pack's author. */
+  otherNames?: string[];
   category?: string;
   industries?: string[];
   segments?: string[];
@@ -40,6 +45,9 @@ export type MetricFile = {
   submissionRule?: SubmissionRule;
   targetMin?: number;
   targetMax?: number;
+  /** Format /3: the lowest and highest value it can hold, a suggestion of the Pack's author (GLOSSARY: Allowed range). */
+  allowedMin?: number;
+  allowedMax?: number;
   attainmentMethod?: AttainmentMethod;
   sources?: SourceId[];
   formula?: string;
@@ -64,7 +72,7 @@ export const METRIC_FILE_SCHEMA: Schema = {
     industries: tags("business, such as “saas” or “retail”"),
     segments: tags("customers, such as “b2b” or “b2c”"),
     tags: { type: "array", maxItems: METRIC_FILE_LIMITS.entryTags, items: { ...plainText(TAG_NAME_MAX * 4), minLength: 1 }, description: `Up to ${METRIC_FILE_LIMITS.entryTags} Tags a Metric made from this entry gets: free words of at most ${TAG_NAME_MAX} characters, plain text, without commas. Not the industry and segment keys above.` },
-    period: { enum: ["day", "week", "month", "quarter", "year"], description: "How often it has a value." },
+    period: { enum: ["day", "week", "month", "quarter", "year"], description: "How often it has a value. A Derived Metric (one with a formula) may have a longer period than the entries it reads, such as a week from daily entries, each combined by its own aggregation; never a shorter one." },
     aggregation: { enum: ["sum", "average", "last", "none"], description: "How its values combine over longer periods." },
     polarity: { enum: ["higher", "lower", "target"], description: "Whether higher, lower or a range of values is good." },
     unit: plainText(METRIC_FILE_LIMITS.unit, "plain text, without markup or web addresses, such as “€” or “hours”"),
@@ -101,22 +109,76 @@ export function metricFileSchema2(note: Schema = plainText(METRIC_FILE_LIMITS.ca
   };
 }
 
-/** The JSON Schema of ziffr.metric/2. */
-export const METRIC_FILE_2_SCHEMA: Schema = metricFileSchema2();
+const allowedEnd = (what: string): Schema => ({ type: "number", minimum: -METRIC_FILE_LIMITS.magnitude, maximum: METRIC_FILE_LIMITS.magnitude, description: `The ${what} value the Metric can hold: a suggestion of the Pack's author, which the Workspace may change. A Derived Metric has none.` });
 
-/** The schemas a Metric file is checked against, by its format. */
-export type MetricFileSchemas = { v1: Schema; v2: Schema };
+/** The most Other Names an entry brings, and the most characters of one: the limits of a Metric in the app (other-names.ts in the core). */
+export const METRIC_FILE_OTHER_NAMES = { count: 10, chars: 60 } as const;
+
+const OTHER_NAMES: Schema = {
+  type: "array",
+  maxItems: METRIC_FILE_OTHER_NAMES.count,
+  items: { ...plainText(METRIC_FILE_OTHER_NAMES.chars, "plain text, without markup or web addresses, such as “flowers”"), minLength: 1 },
+  description: `Up to ${METRIC_FILE_OTHER_NAMES.count} short words the Metric answers to, in any language, of at most ${METRIC_FILE_OTHER_NAMES.chars} characters each: Quick add and assistants find the Metric by them. The Pack's author writes them for everyone; a Metric of a Workspace keeps its own to itself.`,
+};
+
+/** The JSON Schema of ziffr.metric/2: with the Calculation Note and the Other Names a Pack's author writes. */
+export const METRIC_FILE_2_SCHEMA: Schema = (() => {
+  const base = metricFileSchema2();
+  const { calculationNote, ...rest } = base.properties!;
+  return { ...base, properties: { calculationNote, otherNames: OTHER_NAMES, ...rest } };
+})();
+
+/** The JSON Schema of ziffr.metric/3: as /2, with the Allowed range as a suggestion (spec 0107). */
+export const METRIC_FILE_3_SCHEMA: Schema = metricFileSchema3(METRIC_FILE_2_SCHEMA);
+
+/** Schema /3 made from schema /2: the same file, with the two ends of an Allowed range. */
+export function metricFileSchema3(base: Schema): Schema {
+  const { format, targetMax, ...rest } = base.properties!;
+  void format;
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.metric-3.json",
+    title: "Ziffr Metric Description (ziffr.metric/3)",
+    description: "A Metric Description written as a file, as ziffr.metric/2, with an Allowed range a Pack's author suggests: the lowest and highest value the Metric can hold, such as 0 to 100 for a share. It holds no code.",
+    properties: { format: { const: METRIC_FILE_FORMAT_3, description: "The format and its version." }, ...rest, targetMax, allowedMin: allowedEnd("lowest"), allowedMax: allowedEnd("highest") },
+  };
+}
+
+/** The schemas a Metric file is checked against, by its format; /3 is the newest and left out, it is the Metric file's own. */
+export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema };
 
 const FORMAT = {
   family: "ziffr.metric",
   meaning(m: MetricFile, at: (path: string, message: string) => void) {
     if (m.targetMin !== undefined && m.targetMax !== undefined && m.targetMin > m.targetMax) at("targetMin", "is above targetMax: the lower end of a Target Range comes first.");
+    // The Allowed range (spec 0107): the same rules as the Metric form and the core (cleanAllowedRange, allowed-range.ts in
+    // the core; a test there keeps both in step). Only /3 has the fields, the schema refuses them elsewhere.
+    if (m.allowedMin !== undefined && m.allowedMax !== undefined && m.allowedMin > m.allowedMax) at("allowedMin", "is above allowedMax: the lowest allowed comes first.");
+    if (m.allowedMin !== undefined || m.allowedMax !== undefined) {
+      if (m.formula !== undefined) at("allowedMin", "A Derived Metric is computed; nobody sends it values, so it has no allowed range.");
+      for (const k of ["targetMin", "targetMax"] as const) {
+        const v = m[k];
+        if (v !== undefined && ((m.allowedMin !== undefined && v < m.allowedMin) || (m.allowedMax !== undefined && v > m.allowedMax))) at(k, "lies outside the allowed range: widen the range or change the Target Range.");
+      }
+    }
     if (m.sources && new Set(m.sources).size !== m.sources.length) at("sources", "names a Source twice.");
     if (m.tags) {
       // The same rules as a Tag typed in the app (spec 0038): normalised, 1 to 32 characters, plain, each Tag once.
       m.tags.forEach((t, i) => { const one = cleanTagNames([t], 1); if ("error" in one) at(`tags[${i}]`, one.error); });
       const names = m.tags.map((t) => cleanTagNames([t], 1)).flatMap((r) => ("names" in r ? r.names : []));
       if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) at("tags", "names a Tag twice.");
+    }
+    if (m.otherNames) {
+      // The same folding as the app's matcher (other-names.ts in the core): capitals and width forms do not make a name another.
+      const fold = (t: string) => t.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
+      const seen = new Set<string>([fold(m.name)]);
+      m.otherNames.forEach((n, i) => {
+        const at_ = `otherNames[${i}]`;
+        if (n !== n.normalize("NFC").replace(/\s+/gu, " ").trim()) at(at_, "has extra spaces or line breaks, or is not in normal Unicode form.");
+        else if (!/[\p{L}\p{N}\p{S}]/u.test(n)) at(at_, "has no letter, number or sign.");
+        else if (seen.has(fold(n))) at(at_, "repeats the Metric's name or another Other Name.");
+        seen.add(fold(n));
+      });
     }
     for (const k of ["industries", "segments"] as const) if (m[k] && new Set(m[k]).size !== m[k]!.length) at(k, "names a kind twice.");
     if (m.formula !== undefined) {
@@ -138,7 +200,8 @@ export function checkMetricFile(textIn: string): FormatCheck<MetricFile> {
 /** Checks a Metric file already read from JSON (`lines` names where each path starts, when known). `schemas` are the
  * Workspace Export's looser variants; every other check is the same. */
 export function checkMetricFileValue(value: unknown, lines: Map<string, number> = new Map(), schemas: MetricFileSchemas = { v1: METRIC_FILE_SCHEMA, v2: METRIC_FILE_2_SCHEMA }): FormatCheck<MetricFile> {
-  const schema = (value as { format?: unknown } | null)?.format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
+  const format = (value as { format?: unknown } | null)?.format;
+  const schema = format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
   return checkFormat({ ...FORMAT, reads: METRIC_FILE_FORMATS, schema }, value, lines);
 }
 

@@ -21,6 +21,7 @@ step "Changes people use or run come with a release note" .github/scripts/releas
 step "Migrations are only added, never changed" .github/scripts/migrations-add-only.sh
 step "Migration versions are unique" .github/scripts/migrations-unique-version.sh
 step "New names in the UI are in the glossary" node scripts/glossary-names.mjs
+step "No new \"Pack\" in text people read (Starter Kit)" node scripts/pack-word.mjs
 step "Bookkeeping tests (api coverage, lists, generated files, demo table)" bash scripts/bookkeeping-tests.sh
 step "Docs audit" node scripts/docs-audit.mjs
 if command -v vale >/dev/null 2>&1; then

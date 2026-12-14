@@ -140,7 +140,7 @@ function UsageTable({ days }: { days: UsageDay[] }) {
           </Table>
         </div>
       ) : <p className="text-sm">No figures yet. The first day is counted at 04:40 UTC, for the day before.</p>}
-      {withheld.length > 0 && <p className="max-w-[62ch] text-xs text-muted-foreground">With fewer than 3 Workspaces, nothing is split by kind, Source or Pack; only totals are shown.</p>}
+      {withheld.length > 0 && <p className="max-w-[62ch] text-xs text-muted-foreground">With fewer than 3 Workspaces, nothing is split by kind, Source or Starter Kit; only totals are shown.</p>}
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 Ziffr is only useful if its numbers are right. So every calculation on values is held to an independent reference, not to a few examples (spec 0022, "Verification is the first requirement"). The [Calculation Catalogue](../reference/calculations.md) lists each calculation with its rule, its code, its reference and its tests. This guide says how the parts fit together, what to do when a test fails or a mutant survives, and how to add a case or a calculation.
 
+For what is checked each night beyond the references, and what is not, see [How we know the numbers are right](how-we-know-the-numbers-are-right.md).
+
 ## The parts
 
 - **The references** in `packages/core/src/test/reference/` work a result out a second way, as plainly as possible. They share nothing with the code they check except types:
@@ -32,17 +34,17 @@ Ziffr is only useful if its numbers are right. So every calculation on values is
 
 - `pnpm test`, everything above except mutation testing, with a fixed seed (115) and 200 generated cases per combination. It runs in CI's `check` job on every pull request, merge-queue group and push, in `pnpm ci:local`, and in the hook before an agent finishes; about a minute on a laptop.
 - `pnpm --filter @ziffr/core test:numbers`, the full-strength run: 1,000 cases per combination with a new seed each run, a few minutes on a laptop.
-- `pnpm --filter @ziffr/core test:mutation`, mutation testing of every calculation module. It mutates about 3,000 times, and takes about 45 minutes on an 8-core laptop and a few hours on a CI runner.
+- `pnpm --filter @ziffr/core test:mutation`, mutation testing of every calculation module. It takes hours: there are some 18,000 mutants, so the nightly run gives each module a job of its own.
 
 Where each run happens:
 
 | Where | Full strength | Mutation testing |
 |---|---|---|
 | CI's `numbers` job, on a pull request or a push to `main` that touches a **calculation path**, beside `check` and `core-db` | 250 cases per combination with a new seed on a pull request, 1,000 on a push to `main` | the calculation modules the change touches, incrementally from the nightly run's results; when that does not finish in 20 minutes the step warns and the pull request is not held (the author's per-file results are in the pull request) |
-| Every night (`.github/workflows/numbers.yml`, on GitHub's servers: no computer of ours needs to be on) | yes, 1,000 with a new seed | every module; a failed night opens an issue "The nightly Numbers run failed" |
+| Every night (`.github/workflows/numbers.yml`, on GitHub's servers: no computer of ours needs to be on) | yes, 1,000 with a new seed | every module, one job each; a night that fails or does not finish opens an issue "The nightly Numbers run failed" |
 | `pnpm ci:local` | when a calculation path changed against `origin/main` | the touched modules, from an earlier local run's results when there are any (`--incremental`), except with `--quick` |
 
-The nightly run keeps its results in the Actions cache (`reports/stryker-incremental.json`) for pull requests to start from. A change under the arithmetic every calculation builds on (`exact.ts`) makes thousands of mutants run again whatever the baseline, more than a pull request should wait for: the author runs Stryker on every changed file, one file at a time, before opening the pull request and puts the per-file result (survivors open or justified) in the pull request; the nightly run is the full check afterwards. `NUMBERS_RUNS` and `NUMBERS_SEED` set the count and the seed for any of these runs: `NUMBERS_RUNS=5000 pnpm --filter @ziffr/core test:numbers`. Mutation testing runs with 30 generated cases per combination, because the hand-made cases and the references kill most mutants, and every mutant runs the tests again.
+The pass mark of 95 % holds for all modules together: the nightly run's `score` job puts the modules' results together (`.github/scripts/mutation-merge.mjs`), and fails below it and when a module has no results. It keeps the results in the Actions cache (`reports/stryker-incremental.json`) for pull requests to start from. A change under the arithmetic every calculation builds on (`exact.ts`) makes thousands of mutants run again whatever the baseline, more than a pull request should wait for: the author runs Stryker on every changed file, one file at a time, before opening the pull request and puts the per-file result (survivors open or justified) in the pull request; the nightly run is the full check afterwards. `NUMBERS_RUNS` and `NUMBERS_SEED` set the count and the seed for any of these runs: `NUMBERS_RUNS=5000 pnpm --filter @ziffr/core test:numbers`. Mutation testing runs with 30 generated cases per combination, because the hand-made cases and the references kill most mutants, and every mutant runs the tests again.
 
 ## The calculation paths
 

@@ -344,7 +344,7 @@ describe("a Derived Metric", () => {
     const cases: [Metric[], RegExp][] = [
       [[m("a"), m("bb", { aggregation: "none" })], /BB is set to Aggregation none, so it cannot be combined into longer periods/],
       [[m("a"), m("bb", { period: "week" })], /counted by different periods/],
-      [[m("a", { period: "week" }), m("bb", { period: "week" })], /counted by week, it by month/],
+      [[m("a", { period: "quarter" }), m("bb", { period: "quarter" })], /counted by quarter, it by month. A Metric cannot be split/],
       [[m("a"), m("bb", { formula: "{a} * 2" })], /BB is a Derived Metric itself/],
     ];
     for (const [ins, why] of cases) {

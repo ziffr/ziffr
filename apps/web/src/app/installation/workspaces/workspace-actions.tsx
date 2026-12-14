@@ -40,25 +40,29 @@ export function WorkspaceActions({ workspace: w, pinned, maxDays }: { workspace:
   );
 }
 
+/** The submit of a form on this page: runs the action, says what came of it, closes the form and refreshes the page. */
+function useFormAction(run: () => Promise<{ error: string } | { message?: string }>, onDone: () => void) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    start(async () => {
+      const r = await run();
+      if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
+      toast.success(r.message ?? "Done.");
+      onDone();
+      router.refresh();
+    });
+  };
+  return { pending, onSubmit };
+}
+
 /** Closing a Workspace: whom its members are told to ask. Their data is kept, and it can be reopened at any time. */
 function CloseForm({ workspace: w, onDone }: { workspace: InstallationWorkspace; onDone: () => void }) {
   const [contact, setContact] = useState("");
-  const [pending, start] = useTransition();
-  const router = useRouter();
+  const { pending, onSubmit } = useFormAction(() => closeWorkspace(w.workspaceId, contact), onDone);
   return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(async () => {
-          const r = await closeWorkspace(w.workspaceId, contact);
-          if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
-          toast.success(r.message ?? "Done.");
-          onDone();
-          router.refresh();
-        });
-      }}
-    >
+    <form className="space-y-2" onSubmit={onSubmit}>
       <label className="block text-xs">
         <span className="mb-1 block">Members are told to ask</span>
         <Input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="Name or address" className="max-w-sm" />
@@ -72,22 +76,9 @@ function CloseForm({ workspace: w, onDone }: { workspace: InstallationWorkspace;
 /** Days to add to a running trial. */
 function ExtendForm({ workspace: w, maxDays, onDone }: { workspace: InstallationWorkspace; maxDays: number; onDone: () => void }) {
   const [days, setDays] = useState("7");
-  const [pending, start] = useTransition();
-  const router = useRouter();
+  const { pending, onSubmit } = useFormAction(() => extendTrial(w.workspaceId, days), onDone);
   return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(async () => {
-          const r = await extendTrial(w.workspaceId, days);
-          if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
-          toast.success(r.message ?? "Done.");
-          onDone();
-          router.refresh();
-        });
-      }}
-    >
+    <form className="space-y-2" onSubmit={onSubmit}>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs">
           <span className="mb-1 block">Days to add</span>

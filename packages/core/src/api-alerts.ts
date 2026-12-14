@@ -5,8 +5,8 @@
 // Everything a person must be able to read stays in words they can act on; a Metric the creator cannot see is answered
 // like one that does not exist (Forbidden, so the API says 404), and the key's own Alerts of a Metric it lost sight of
 // are not listed.
-import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
-import { visibleMetricIds } from "./access";
+import { assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
+import { visibleToPrograms } from "./access";
 import type { AlertCondition } from "./alert-rules";
 import { AlertRefused, createAlert, deleteAlert, listMyAlerts, updateAlert, type AlertChange, type AlertDelivery, type MyAlert } from "./alerts";
 import { getMetrics } from "./workspace-data";
@@ -34,14 +34,13 @@ function assertWriting(actor: KeyActor): void {
 }
 
 /** The key's creator: Alerts are always theirs, whatever the key. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 export { AlertRefused };
 
 /** The Metric's id for a slug the creator sees; any other slug is "not found", the same whether it exists or not. */
 async function metricIdOf(actor: Actor, slug: unknown): Promise<number> {
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const m = metrics.find((x) => x.slug === slug);
   if (!m || !seen.has(m.id)) throw new Forbidden("That Metric was not found.");
   return m.id;

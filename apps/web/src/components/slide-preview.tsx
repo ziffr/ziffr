@@ -3,14 +3,13 @@
 // Sample Data, without the slide editor: its words, boxes and widgets where they stand on a 1280 by 720 slide. Like
 // every Preview it shows none of the Workspace's numbers, calls nothing and takes no pointer or keyboard.
 import { useMemo } from "react";
-import type { packSample } from "@ziffr/core/pack-sample";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { filledRichText, richRuns } from "@ziffr/core/slide-text";
 import { fromDeckTemplate } from "@ziffr/core/team-templates";
 import type { CanvasData, DeckTemplate, SlideShape, TemplateId, WidgetSettings } from "@ziffr/core/types";
 import { useBoxSize } from "@/views/use-box-size";
-import { withPackSample } from "./preview";
+import { withPackSample, type KitSample } from "./preview";
 import { ReadOnlyFrame } from "./read-only-frame";
 
 const SLIDE = { w: 1280, h: 720 };
@@ -46,7 +45,7 @@ function Shape({ shape, data }: { shape: SlideShape; data: CanvasData }) {
 }
 
 /** The first `most` slides of a Deck Template, one below the other, at the width they are given. */
-export function SlidesPreview({ deck, pack, viewer, numberStyle, most = 3 }: { deck: Pick<DeckTemplate, "slots" | "body">; pack: ReturnType<typeof packSample>; viewer: string; numberStyle: NumberStyle; most?: number }) {
+export function SlidesPreview({ deck, pack, viewer, numberStyle, most = 3 }: { deck: Pick<DeckTemplate, "slots" | "body">; pack: KitSample; viewer: string; numberStyle: NumberStyle; most?: number }) {
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   const data = useMemo(() => withPackSample(sampleCanvasData(viewer, numberStyle), pack), [viewer, numberStyle, pack]);
   const slides = useMemo(() => fromDeckTemplate(deck.body, pack.fills(deck.slots)).slice(0, most), [deck, pack, most]);

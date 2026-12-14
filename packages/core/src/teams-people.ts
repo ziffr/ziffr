@@ -9,6 +9,7 @@
 // proof of who a person is. Microsoft is asked about every account before anything is made of it, only at the fixed
 // Bot Connector host, and its answer must name the same account and the connected organisation. No page is told an
 // organisation's id or a Teams id; only the Connectors page names a Teams account, and only the viewer's own.
+import { assertNotMadeUp } from "./made-up-person";
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { teamsAccountName } from "./connection-notice-words";
@@ -23,7 +24,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { teamsAppNow, teamsChatLink, teamsId, teamsMember, type TeamsApp, type TeamsMember } from "./teams-api";
 import { askTeamsContactToConfirm, TEAMS_CONFIRM_MINUTES, teamsAddressMarks, teamsConfirmationAddress, teamsTenantOf, type TeamsAccount, type TeamsConfirmRequest } from "./teams-confirm";
 import { trialEnded } from "./trials";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { quickAddOf } from "./workspace-settings";
 
 /** How long a code to link an account works. */
@@ -38,6 +39,7 @@ export async function teamsOptedOut(actor: Actor): Promise<boolean> {
 /** The actor gets requests for numbers and reminders in Teams again in their Workspace. Only they can: it was their
  * choice. */
 export async function teamsOptBackIn(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.key) throw new Forbidden();
   await db().from("teams_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
@@ -207,6 +209,7 @@ async function codeFor(workspaceId: string, personId: string, kind: "member" | "
 /** A one-time code the actor sends the bot as `link <code>` to link their own Teams account, valid ten minutes.
  * Members only, and only for themselves. */
 export async function startTeamsLink(actor: Actor): Promise<{ code: string; minutes: number; open: string }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   refuseInDemo(actor);
   await assertMayLeave(actor.workspaceId, "teams");
   if (!(await isMember(actor.workspaceId, actor.personId))) throw new Forbidden("Only members can link their account here.");
@@ -242,6 +245,7 @@ export async function myTeamsLink(actor: Actor): Promise<MyTeamsLink | null> {
 
 /** The actor forgets their own Teams link and any code waiting for them in this Workspace. */
 export async function unlinkTeams(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   refuseInDemo(actor);
   for (const table of ["teams_link_codes", "teams_links"] as const) {
     const { error } = await db().from(table).delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
@@ -319,7 +323,7 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
     if (!(await isContact(workspaceId, personId))) return no();
     return { outcome: "contact", workspaceId, personId, ...(await askTeamsContactToConfirm(workspaceId, personId, { ...account, name: confirmed.name })) };
   }
-  if (!(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return no();
+  if (!(await isMember(workspaceId, personId)) || (await personBlockedIn(personId, workspaceId))) return no();
   const linked = await linkMember(workspaceId, personId, account, confirmed.name);
   return linked ? { outcome: "linked", workspaceId, personId, ...linked } : no();
 }
@@ -373,7 +377,7 @@ export async function linkTeamsConnector(workspaceId: string, personId: string, 
   const tenantId = from.tenantId.toLowerCase();
   const app = await teamsAppNow();
   if (!app || (await teamsTenantOf(workspaceId)) !== tenantId) return null;
-  if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return null;
+  if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlockedIn(personId, workspaceId))) return null;
   const address = (await verifiedSignInAddress(personId))?.trim().toLowerCase();
   if (!address) return null;
   const confirmed = await teamsMember(app, from);

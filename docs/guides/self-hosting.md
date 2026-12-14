@@ -7,6 +7,18 @@ Ziffr is source-available: you can run it yourself, for your team, on your own m
 
 Both end with the same [checklist](#before-you-invite-anyone). The [scheduled jobs](jobs.md) and [email](email.md) guides cover those two parts in more depth.
 
+## The license
+
+Ziffr is under the [Business Source License 1.1](../../LICENSE), which makes the code source-available, not open source. In short:
+
+- **You may** run it yourself, change it, and use it in production for your own organisation, also commercially.
+- **You may not** offer it to others as a hosted or managed service. A consultant may set it up and support it for a client who uses it for its own business, but may not run or manage it for the client on an ongoing basis ([ADR 0009](../adr/0009-no-managed-service-by-others.md)).
+- **Each version becomes AGPL-3.0** three years after its release.
+- **The paid features in [`ee/`](../../ee/README.md)** have a license of their own, whose text is still to be written. Until then it grants no right beyond reading that code.
+- The SDK, the MCP server and the other packages for programs are MIT, but the license does not cover the Ziffr name or mark.
+
+The license text decides; this is only the short version. Questions about a use that is not clear: ask before you set it up.
+
 ## With Docker
 
 You need Docker with Compose 2.24 or newer, and about 1 GB of free memory.
@@ -99,8 +111,10 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_AUTH_PROVIDERS` | Sign-in providers besides the email link, if any |
 | `ZIFFR_DEMO` | `0` to offer no demo, `1` to offer it; or choose on the Installation settings page |
 | `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: nobody signs in or makes an account, and the sign-in page offers only the demo |
+| `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial and no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox), and no call to any address outside, not even a name lookup. Set it on a Showcase Installation of its own, never beside real Workspaces; auth must send no mail either: with this on, `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set |
 | `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters (`openssl rand -hex 32`) under which changes are counted per network address. See [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change) |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
+| `ZIFFR_ORGANISATION_ADMIN` | `true` to switch on the Organisation Admin screens; meant for hosted Ziffr, off unless set, and a License cannot switch it on; or choose on the Installation settings page |
 | `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
 | `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel); or choose on the Installation settings page |
 | `ZIFFR_TRIAL_SUMMARY` | hosted Ziffr only: `true` to email the Installation Admins a daily summary of new trials; off unless set; or choose on the Installation settings page |
@@ -119,6 +133,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_INBOUND_DOMAIN`, `ZIFFR_INBOUND_SECRET`, `ZIFFR_INBOUND_AUTHSERV_ID` | Replies by email by the signed forward, the advanced option ([email](email.md#with-a-signed-forward-advanced)). Without `ZIFFR_INBOUND_AUTHSERV_ID`, no provider vouches for senders, so each reply is held until the person confirms it with a one-time link emailed to the address on file (a forged sender never sees the link); the Installation Settings page says so while it is empty |
 | `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. The Docker setup turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under Authentication > Hooks, or both rules hold only on Ziffr's own pages |
 | `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, not per address: set it so a client that guesses codes is also stopped by its address. A public demo that visitors may change needs it, and `ZIFFR_DEMO_ADDRESS_KEY` beside it: see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change). Also lets the Webhook inbound gate count failed requests per address and remember real senders: without it a flood of failed requests past 600 a minute locks out the real sender until it stops |
+| `ZIFFR_PDF_RENDER_URL`, `ZIFFR_PDF_SECRET` | The optional service that makes PDF files of Decks on the server: its address and a secret of at least 32 characters shared with it. The Docker setup sets both when `COMPOSE_PROFILES=pdf` is set ([PDF files made on the server](https://github.com/ziffr/ziffr/blob/main/docker/README.md#pdf-files-made-on-the-server-optional)). The service itself reads the secret from `ZIFFR_PDF_SECRET` or the file in `ZIFFR_PDF_SECRET_FILE`, finds its browser or takes `ZIFFR_PDF_BROWSER`, listens on `ZIFFR_PDF_PORT` (`3100`), and gets its files from the `init` step in `ZIFFR_PDF_DIR` |
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
 | `ZIFFR_TELEGRAM_BOT_TOKEN` (with `ZIFFR_SECRETS_KEY`) | Telegram, optional ([Telegram](telegram.md)); Telegram sends answers to `ZIFFR_SITE_URL`, which must be https |
 | `ZIFFR_SLACK_CLIENT_ID`, `ZIFFR_SLACK_CLIENT_SECRET`, `ZIFFR_SLACK_SIGNING_SECRET`, `ZIFFR_SECRETS_KEY` | Slack, optional ([Slack](slack.md)); or set the three Slack values on the [Installation settings](#installation-settings) page, which also makes the app from its manifest; back up `ZIFFR_SECRETS_KEY`, which seals the stored bot tokens; `ZIFFR_SECRETS_KEY_PREVIOUS` while changing it ([Slack](slack.md)) |
@@ -239,6 +254,9 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_SMTP_URL` | Mail server | secret | The SMTP server, with its user and password: smtps:// for port 465, smtp:// for 587 or 25. |
 | `ZIFFR_MAIL_FROM` | Sender | `Ziffr <ziffr@example.com>` | The address emails come from, with a name if you like. Your mail server must be allowed to send as it. |
+| `ZIFFR_DECK_MAIL_FROM` | Sender of mailed decks | `Ziffr <decks@send.example.com>` | An address only for decks mailed to people outside, best on a subdomain of its own. Your mail server must be allowed to send as it. Empty: hosted Ziffr mails no deck; a self-hosted one uses the usual sender. |
+| `ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET` | Amazon SES configuration set for mailed decks | `ziffr-deck-mail` | Only with Amazon SES: the configuration set mailed decks are sent under. Empty: none. |
+| `ZIFFR_SES_SNS_TOPIC_ARN` | Amazon SNS topic for bounces and reports | `arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback` | Only with Amazon SES: the topic SES tells about mail that bounced or was reported as spam. Ziffr then stops mailing those addresses. Empty: Ziffr learns nothing about them. |
 
 **Replies by email**
 
@@ -342,7 +360,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Packs can always be installed from a file. |
+| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file. |
 | `ZIFFR_MARKETPLACE_URL` | Marketplace address | `https://marketplace.ziffr.net` | Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network. |
 
 **Check against bots**
@@ -395,6 +413,12 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_TIPS_DEFAULT_FOR_TRIALS` | Tips on by default in trials | `true`, `false` | Meant for hosted Ziffr, and only while Tips are offered. On by default: Owners, Admins and Members of a running trial get Tips unless they said no or stopped Ziffr's emails; the sign-in and joining pages say so. Check what your law asks first. Empty: only after a yes. |
 | `ZIFFR_TIPS_MAIL_FROM` | Sender of Tips | `Ziffr Tips <tips@example.com>` | An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender. |
 | `ZIFFR_WELCOME_MAIL` | Welcome email | `true`, `false` | Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. Empty: off. |
+
+**Organisations**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_ORGANISATION_ADMIN` | Organisation Admin screens | `true`, `false` | Meant for hosted Ziffr, and only for an Organisation that holds the feature. On: its Organisation Admins see who works in its Workspaces and can make or step down Admins. A License on a self-hosted Ziffr cannot switch it on. Empty: off. |
 
 **Demo**
 
@@ -593,6 +617,10 @@ These variables are read by the Docker files, the installer and the scheduler ra
 | `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` when it measures a demo (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
 
 ## Upgrading
+
+<!-- current-release -->
+
+To hear about each release, watch the repository's releases on GitHub (Watch, then Custom, then Releases) or subscribe to the Atom feed, `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you, so this is how you find out. A script or monitor of your own can read the newest release number from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else). Read "For self-hosters" in the notes before you upgrade.
 
 With Docker: [docker/README.md](../../docker/README.md#upgrading). With your own Supabase project:
 

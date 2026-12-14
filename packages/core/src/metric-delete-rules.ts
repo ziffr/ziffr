@@ -3,6 +3,7 @@
 // lets go of one. No database and nothing about who asks, so the browser may read the confirm words.
 import { BUILT_IN_DESIGNS } from "./built-in-designs";
 import { describedDeck } from "./deck-form";
+import { keptShapes } from "./snapshot-parts";
 import { TEXT_SHAPE_TYPES, textList, textMetricIds } from "./slide-text";
 import { tagSourceId } from "./tag-source";
 import type { Widget, WidgetSettings } from "./types";
@@ -78,9 +79,10 @@ function shapeSettings(raw: unknown): WidgetSettings {
   }
 }
 
-/** A deck's document without these Metrics, on every slide, those that keep a Snapshot's numbers included. Snapshot
- * Parts name no Metric and stay. */
-export function deckWithout(document: unknown, gone: ReadonlySet<number>, made: unknown): DeckWithout {
+/** A deck's document without these Metrics, on every slide. Snapshot Parts name no Metric and stay. A slide that keeps a
+ * Snapshot's numbers loses nothing when `leaveKept` (trimming for sight: what such a slide draws is the Snapshot's own copy
+ * and opens no Metric, so there is no visibility reason to change it); deleting a Metric passes false and takes them too. */
+export function deckWithout(document: unknown, gone: ReadonlySet<number>, made: unknown, leaveKept = false): DeckWithout {
   const doc = document as { store?: Record<string, Shape> } | null;
   const out: DeckWithout = { document, slides: 0, removed: 0, trimmed: 0, emptied: 0 };
   const description = describedDeck(document, made);
@@ -92,7 +94,9 @@ export function deckWithout(document: unknown, gone: ReadonlySet<number>, made: 
   }
   if (!doc?.store) return out;
   const dropped = new Set<string>();
+  const kept = leaveKept ? new Set(keptShapes(document).map((k) => k.id)) : new Set<string>();
   const entries = Object.entries(doc.store).flatMap(([key, shape]): [string, Shape][] => {
+    if (kept.has(String(shape?.id ?? key))) return [[key, shape]];
     if (shape?.type === "ziffr-widget") {
       const settings = shapeSettings(shape.props?.settings);
       const ids = Array.isArray(shape.props?.metricIds) ? (shape.props.metricIds as unknown[]).map(Number) : [];
@@ -116,7 +120,7 @@ export function deckWithout(document: unknown, gone: ReadonlySet<number>, made: 
   });
   if (!out.removed && !out.trimmed && !out.emptied) return out;
   // An arrow bound to a shape that went goes loose with it.
-  const kept = entries.filter(([, r]) => r?.typeName !== "binding" || !(dropped.has(String(r.fromId)) || dropped.has(String(r.toId))));
-  out.document = { ...doc, store: Object.fromEntries(kept) };
+  const rest = entries.filter(([, r]) => r?.typeName !== "binding" || !(dropped.has(String(r.fromId)) || dropped.has(String(r.toId))));
+  out.document = { ...doc, store: Object.fromEntries(rest) };
   return out;
 }

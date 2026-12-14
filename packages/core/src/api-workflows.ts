@@ -15,8 +15,8 @@
 // The Asking Schedule (spec 0035, when the Workflow asks: an hour and the days) is a field of the Workflow like the
 // others and is checked by the same function as in the editor; it names nobody, so it needs no scope of its own.
 import { openWorkflowRow } from "./workflow-rows";
-import { assertCan, assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
-import { visibleMetricIds } from "./access";
+import { assertCan, assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
+import { visibleToPrograms } from "./access";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";
 import { auditedAsKey } from "./audit-log";
@@ -87,7 +87,6 @@ const fromStep = (s: WorkflowStep): ApiWorkflowStep | null => {
 const MAX_OWN_WORKFLOWS = 100;
 
 /** The key's creator as the Actor every core function takes: Workflows are always theirs, whatever the key holds. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 /** Whether this key may choose who approves and who is told: the scope, and a program's key (also in the database). */
 async function mayNamePeople(actor: KeyActor): Promise<boolean> {
@@ -119,7 +118,7 @@ async function detail(actor: KeyActor, id: number): Promise<ApiWorkflowDetail> {
   // Only the Metrics the creator sees are counted, so a program learns nothing of hidden ones.
   const { data: users } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", id);
   const all = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, all);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, all);
   const mine = (users ?? []).filter((u) => seen.has(u.id as number)).map((u) => all.find((m) => m.id === u.id)).filter((m) => m !== undefined);
   return { id: w.id, name: w.name, due_working_days: w.config.dueWorkingDays, lock_summary: w.config.lockSummary === true, steps: w.config.steps.flatMap((x) => { const step = fromStep(x); return step ? [step] : []; }), asking: w.config.asking ?? null, metrics: mine.length, used_by: mine.slice(0, 50).map((m) => ({ slug: m.slug, name: m.name })), updated_at: w.updated_at };
 }

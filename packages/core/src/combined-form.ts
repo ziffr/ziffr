@@ -23,7 +23,7 @@ import { standingInWords } from "./stand-in-words";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { tokenValid } from "./tokens";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import type { Metric, SourceId, Token } from "./types";
 import { workspaceLook } from "./workspace-look";
 import { numberStyleOf } from "./workspace-settings";
@@ -53,7 +53,7 @@ export type CombinedOpenRow = {
   periodLabel: string;
   /** The value the period already holds, said only for the running period, as a form link does. */
   has: string | null;
-  /** The Metric's Submission Rule in words. */
+  /** The Metric's In-period Aggregation in words. */
   rule: string;
   placeholder: string;
   /** Whose value a Stand-in records here, in words, or null. */
@@ -90,7 +90,7 @@ async function messageOf(code: unknown): Promise<Message | null> {
   const [{ data: member }, { data: contact }, blocked] = await Promise.all([
     db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", person).maybeSingle(),
     db().from("contacts").select("person_id").eq("workspace_id", ws).eq("person_id", person).maybeSingle(),
-    personBlocked(person),
+    personBlockedIn(person, ws),
   ]);
   return (member || contact) && !blocked ? { ws, deliveryId: link.delivery_id as number, recipientId: person } : null;
 }
@@ -237,7 +237,7 @@ export async function submitCombinedForm(code: unknown, entries: unknown, effect
   if (!room.ok) return { rows: {}, refused: room.detail };
   const figures = await figuresOf(m);
   const rows: Record<number, CombinedRowResult> = {};
-  // One after the other: two rows of one Metric and period would otherwise race each other's Submission Rule.
+  // One after the other: two rows of one Metric and period would otherwise race each other's In-period Aggregation.
   for (const entry of filled) rows[entry.position] = await submitRow(figures.find((f) => f.position === entry.position), entry, effects);
   return { rows };
 }

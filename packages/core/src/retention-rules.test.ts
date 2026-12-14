@@ -145,9 +145,16 @@ describe("which periods are affected", () => {
     // Into a month, the same days are all condensed once the month is over.
     expect(retentionPlan(keep(13, "month"), m("day"), days("2025-09-15", 7), today, 1).condense).toHaveLength(1);
   });
-  it("condenses weeks into months by the month their Monday is in", () => {
-    const plan = retentionPlan(keep(13, "month"), m("week"), ["2025-09-01", "2025-09-08", "2025-09-15", "2025-09-22", "2025-09-29"].map((period) => ({ period })), today, 1);
-    expect(plan.condense).toEqual([{ period: "2025-09-01", periods: ["2025-09-01", "2025-09-08", "2025-09-15", "2025-09-22", "2025-09-29"], locked: false }]);
+  it("condenses weeks into months by the month most of their days are in, and only where that is the weeks that start in it", () => {
+    // September 2025 has Thursdays on the 4th to the 25th: the Mondays 1 to 22 September.
+    const weeks = (...days: string[]) => days.map((period) => ({ period }));
+    const plan = retentionPlan(keep(13, "month"), m("week"), weeks("2025-09-01", "2025-09-08", "2025-09-15", "2025-09-22", "2025-09-29"), today, 1);
+    // The week of 29 September starts in September but its Thursday is in October.
+    expect(plan.condense).toEqual([]);
+    expect(plan.uneven).toContain("2025-09-01");
+    // August 2025: the weeks starting in it are the ones counted in it.
+    const even = retentionPlan(keep(13, "month"), m("week"), weeks("2025-08-04", "2025-08-11", "2025-08-18", "2025-08-25"), today, 1);
+    expect(even.condense).toEqual([{ period: "2025-08-01", periods: ["2025-08-04", "2025-08-11", "2025-08-18", "2025-08-25"], locked: false }]);
   });
   it("refuses a setting that does not fit, and never touches a period inside the keep time", () => {
     expect(() => retentionPlan(keep(13, "month"), m("day", "none"), [], today, 1)).toThrow(CANNOT_CONDENSE);

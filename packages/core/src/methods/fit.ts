@@ -21,6 +21,7 @@
 // `needs` is `predict` turned round: the goal's range is the set of driver values whose predicted range holds the goal,
 // which is a quadratic in the driver value, and it is bounded only where the effect is clear (b² > t²·σ²·(Sxx⁻¹)_jj).
 import { basisFor, changes, readSeries, type Basis } from "../basis";
+import { chanceCount } from "../effective-count";
 import { fractionOf, lowestTerms, minus, nearest, over, plus, scaled, times, type Fraction } from "../exact";
 import { shiftPeriod, type Span } from "../periods";
 import { checkSuitability, SUITABILITY, type Finding, type SuitabilityInputs, type Verdict } from "../suitability";
@@ -32,6 +33,23 @@ import { tQuantile } from "./distributions";
 /** How many periods a driver's partial link is judged on: the periods less the drivers held fixed (n − (k − 1)), so that the
  * Fisher z of the link has n − k − 2 degrees. */
 export const partialPeriods = (n: number, k: number): number => n - k + 1;
+
+/** How many periods the link of one driver is judged on: the periods its own and the target's following their own past leave (the one
+ * chance count of effective-count.ts, as plain correlation reads it), less the drivers held fixed as `partialPeriods` does. `x` is the
+ * driver's value in each row, `y` the target's; the rows are in order, oldest first. */
+export const driverPeriods = (y: readonly number[], x: readonly number[], k: number): number => partialPeriods(chanceCount(unitSize(x), unitSize(y)), k);
+
+// A list divided by its largest size: how a series follows its own past does not depend on its units, and a series of values too large to square
+// (the fit works them out exactly, and a link handed over may carry any finite number) keeps the count it has in smaller units.
+const unitSize = (v: readonly number[]): readonly number[] => {
+  const top = v.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  // A list of zeros has no size (1 leaves it as it is) and a list with an infinite value would be wiped out by dividing by it (1 leaves it as it is, too).
+  const size = Number.isFinite(top) ? top || 1 : 1;
+  return v.map((x) => x / size);
+};
+
+/** The same count for driver `j` of a fit, from the rows the fit kept. */
+export const fitDriverPeriods = (f: Pick<Fit, "rows" | "drivers">, j: number): number => driverPeriods(f.rows.map((r) => r.y), f.rows.map((r) => r.x[j]), f.drivers.length);
 
 /** The most periods a fit uses: the latest ones (spec 0041, "Limits"). */
 export const MOST_PERIODS = 120;
@@ -481,7 +499,7 @@ export function fitNumbers(rows: FitRow[], names: string[], k: number, ranks: nu
       partial,
       // The Fisher z of a partial correlation holds the other drivers fixed: n − (k − 1) − 3 degrees.
       // Never strong for a crowded driver: its effect is less certain, and whoever reads the fit reads that here.
-      strength: strengthOf(partial, partialPeriods(n, cols.length), crowded.includes(names[c])),
+      strength: strengthOf(partial, driverPeriods(rows.map((r) => r.y), xs, cols.length), crowded.includes(names[c])),
       inflation: dbl(mul(sol.m[i][i], mo.sxx[i][i])),
       low: Math.min(...xs),
       high: Math.max(...xs),

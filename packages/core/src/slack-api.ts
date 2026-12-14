@@ -5,6 +5,7 @@
 // Installation Admin saved on the Installation Settings page.
 import { secretsKey } from "./secrets";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** Slack's answer to one method call, as JSON. */
 export type SlackAnswer = { ok: boolean; error?: string } & Record<string, unknown>;
@@ -50,6 +51,7 @@ export const slackOn = async (): Promise<boolean> => slackEnabled(await settings
 /** Calls one Web API method with form fields (objects are sent as JSON, as Slack takes `blocks`), with the bot token
  * when given. Throws a SlackError for `ok: false`, a 429 or a failed request; waits at most ten seconds. */
 export async function callSlack(method: string, params: Record<string, unknown>, token?: string): Promise<SlackAnswer> {
+  refuseWayOutInShowcaseOnly();
   if (!/^[a-z]+(\.[a-zA-Z0-9]+)+$/.test(method)) throw new SlackError("bad_method");
   const body = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
