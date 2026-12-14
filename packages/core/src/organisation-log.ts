@@ -3,7 +3,7 @@
 import { db } from "./db";
 
 /** The kinds the log knows; a new kind is added here, so a typo never writes a line nobody can read. */
-export const ORGANISATION_LOG_KINDS = ["Admin added", "Admin left", "Person blocked", "Person unblocked", "Add request filed", "Add request approved", "Add request declined", "Add request withdrawn", "Adding without asking on", "Adding without asking off", "Removal request filed", "Removal request withdrawn", "Removal request answered", "Removed now"] as const;
+export const ORGANISATION_LOG_KINDS = ["Admin added", "Admin left", "Person blocked", "Person unblocked", "Add request filed", "Add request approved", "Add request declined", "Add request withdrawn", "Adding without asking on", "Adding without asking off", "Removal request filed", "Removal request withdrawn", "Removal request answered", "Removed now", "Billing offered", "Billing accepted", "Billing declined", "Billing offer withdrawn", "Billing default changed", "Billing taken by first buyer"] as const;
 /** One kind of line in the Organisation Log. */
 export type OrganisationLogKind = (typeof ORGANISATION_LOG_KINDS)[number];
 
