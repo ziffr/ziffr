@@ -40,7 +40,7 @@ export async function assertRecipesAllowed(actor: Actor): Promise<void> {
  * widget's own Metric ids, passed too so none is left out. Nothing is made when this throws. */
 export async function assertPinAllowed(actor: Actor, recipe: PinnedRecipe, alsoNamed: readonly number[] = []): Promise<void> {
   const all = [...new Set([...recipeMetricIds(recipe), ...alsoNamed])];
-  // An Offered Metric belongs to another Workspace: its sight is the Offer's own check (offered-metrics), made where the widget is
+  // An Offered Metric belongs to another Workspace: its sight is the Offer's own check, made where the widget is
   // placed. Every Metric of this Workspace goes to the gate, so a hidden one answers "not available" before any plan sentence.
   const own = new Set((await getMetrics(actor.workspaceId)).map((m) => m.id));
   const ids = all.filter((i) => own.has(i));
