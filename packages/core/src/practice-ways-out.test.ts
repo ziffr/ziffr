@@ -13,6 +13,7 @@ const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|sendTeams|
 const KEPT_BY: Record<string, string> = {
   // Email.
   "packages/core/src/mail.ts": "sendMail is refused for a Practice Workspace; sendDelivery asks heldBack with the very address it sends to; the SMTP transport takes no .invalid address",
+  "packages/core/src/organisation-billing-mail.ts": "the emails go to Organisation Admins of an Organisation that holds a Plan, nobody's Workspace (sendMail gets null), and only while the Installation switch is on; a .invalid address is refused by sendMail",
   "packages/core/src/account-deletion-mail.ts": "the emails go to the account's own address, nobody's Workspace (sendMail gets null), and only for a confirmed deletion the core has already refused in the demo; a .invalid address is refused by sendMail",
   "packages/core/src/tips-send.ts": "a Tip goes to the person's own sign-in address, nobody's Workspace (sendMail gets null); the demo and made-up people get none (nextTip), and a .invalid address is skipped and refused by sendMail",
   "packages/core/src/welcome-mail.ts": "the Welcome Email goes to the person's own sign-in address, nobody's Workspace (sendMail gets null); welcome_mail_due leaves out Practice Workspaces (practice_for), the demo and made-up people, and a .invalid address is skipped",
