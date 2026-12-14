@@ -350,7 +350,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   const { data: inv } = await db().from("invitations").select("*").eq("token_hash", hashToken(t)).maybeSingle();
   // A held invitation (a person of an imported file) works only once the new Owner has pressed "Invite everyone".
   // The person who accepted it opens it again: a Guest's Shares that waited for their check (a crash, a failed step) are finished now; nothing else changes.
-  if (inv && inv.email && inv.accepted_at && inv.accepted_by === who.personId && !inv.revoked_at && inv.email === who.verifiedEmail?.toLowerCase()) {
+  if (inv && inv.email && inv.accepted_at && inv.accepted_by === who.personId && !inv.revoked_at && inv.expires_at > new Date().toISOString() && inv.email === who.verifiedEmail?.toLowerCase()) {
     const { data: m } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     // Only while something waits: an invitation with nothing left to finish is used up, as before.
     const { count } = await db().from("invitation_shares").select("id", { count: "exact", head: true }).eq("invitation_id", inv.id).is("applied_at", null);
@@ -366,7 +366,8 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
         for (const sh of await grantedShares(inv.workspace_id as string, who.personId, made)) {
           await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: null, by: "invitation" } });
         }
-        await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: "guest", already_member: false } });
+        // Only when this attempt made a Share: a concurrent attempt (another tab) that made none writes no second acceptance.
+        if (made.length > 0) await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: "guest", already_member: false } });
       } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
       return inv.workspace_id as string;
     }

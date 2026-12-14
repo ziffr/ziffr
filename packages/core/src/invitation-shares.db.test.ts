@@ -230,6 +230,29 @@ describe("invite and share", () => {
     await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("does not work any more");
     expect(await linesOf(w.id, "invitation.accepted")).toBe(1);
   });
+  it("makes no Share and writes no acceptance on the retry of an invitation that has run out, however often it is opened", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    failsOnce();
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
+    await db().from("invitations").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("workspace_id", w.id);
+    for (let i = 0; i < 3; i++) await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("does not work any more. Ask for a new one.");
+    expect(await shareOf(w.id, m.id, gil)).toBeNull();
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(0);
+    expect(await linesOf(w.id, "share.granted")).toBe(0);
+  });
+  it("writes no acceptance on a retry that made no Share", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
+    const to = address("gil");
+    const { token } = await inviteAndShare(w.actor(sara), { email: to, role: "guest", type: "metric", id: m.id, access: "viewer" });
+    failsOnce();
+    await expect(acceptInvitation({ personId: gil, verifiedEmail: to }, token)).rejects.toThrow("could not be set up");
+    guestAnswers.push(false);
+    await acceptInvitation({ personId: gil, verifiedEmail: to }, token);
+    expect(await shareOf(w.id, m.id, gil)).toBeNull();
+    expect(await linesOf(w.id, "invitation.accepted")).toBe(0);
+  });
   it("makes no Share on the retry of a Guest who is paused by an Organisation Block", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gil = await newcomer(w); const m = await w.metric(sara);
     const to = address("gil");
