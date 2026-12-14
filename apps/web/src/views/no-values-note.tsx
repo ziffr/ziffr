@@ -17,6 +17,9 @@ export type RecordAction = (metrics: Drawn[]) => ReactNode;
 /** Set only by a page where recording belongs (a dashboard's grid): a Read view, Present, a View Link and a deck set none. */
 export const RecordActionContext = createContext<RecordAction | null>(null);
 
+/** The ids of the Metrics that wait for the first value from a Pack's Feed (pack-waiting.ts decides who is told). */
+export const WaitingContext = createContext<ReadonlySet<number>>(new Set());
+
 /** Whether none of these Metrics has a value in the data sent for drawing, Condensed Values included. */
 export const hasNoValues = (metrics: Metric[], data: Pick<CanvasData, "series" | "condensed">) =>
   metrics.every((m) => !data.series[m.slug]?.length && !data.condensed?.[m.id]?.length);
@@ -25,11 +28,13 @@ export const hasNoValues = (metrics: Metric[], data: Pick<CanvasData, "series" |
 export function NoValuesNote({ metrics, template, past }: { metrics: Drawn[]; template: string; past?: boolean }) {
   const offer = useContext(RecordActionContext);
   const action = past ? null : offer?.(metrics);
+  const waiting = useContext(WaitingContext);
+  const waits = !past && metrics.some((m) => m.id !== undefined && waiting.has(m.id));
   // A Total, and a formula that reads one, says why instead.
   const total = metrics.find((m) => m.total || m.reads_total);
   return (
     <div className="widget-text-xs flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-muted-foreground">
-      <p>{total ? noValuesWords(total) : action ? firstValueWords(template) : NOTHING_TO_SHOW}</p>
+      <p>{total ? noValuesWords(total) : waits ? "Waiting for the first run" : action ? firstValueWords(template) : NOTHING_TO_SHOW}</p>
       {action}
     </div>
   );

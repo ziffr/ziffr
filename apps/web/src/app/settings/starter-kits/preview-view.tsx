@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { hasPackGuide, PackGuideView } from "@/components/pack-guide";
 import { PackNumbersView } from "@/components/pack-numbers";
 import { setsUp } from "@/app/use-pack/paths";
+import { PackStepsPreview } from "@/app/use-pack/next-steps";
 import { DashboardTemplatePreview, PackWidgetPreview, Preview } from "@/components/preview";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useBoxSize } from "@/views/use-box-size";
@@ -153,6 +154,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
           {preview.report && <ReportLink href={preview.report} name={manifest.name} />}
         </p>
       </div>
+      {manifest.setUp?.next?.length ? <PackStepsPreview steps={manifest.setUp.next} closed={Boolean(use) && !draft} /> : null}
       {manifest.guide && hasPackGuide(manifest.guide) && (
         <details className="break-words">
           <summary className="cursor-pointer py-3 font-medium">How it works</summary>

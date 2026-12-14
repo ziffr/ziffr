@@ -19,6 +19,7 @@ import { visibleTags } from "@ziffr/core/tag-sight";
 import { isTagWidget } from "@ziffr/core/tag-widgets";
 import { exampleNote, startChoices } from "@ziffr/core/trial-example";
 import { recordingOffers } from "@ziffr/core/record-own-value";
+import { waitingForFirstFeed } from "@ziffr/core/pack-waiting";
 import { frontPage } from "@ziffr/core/front-page";
 import { frontPageOffered } from "@ziffr/core/front-page-on";
 
@@ -73,8 +74,10 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
     const m = loaded.metrics.find((x) => x.id === id);
     return m && !loaded.series[m.slug]?.length;
   }) : [];
-  const [offers, reveals, dashboardTemplates] = await Promise.all([
+  const [offers, waiting, reveals, dashboardTemplates] = await Promise.all([
     recordingOffers(actor, empty),
+    // Told to Owners and Admins only: which of the empty ones wait for a Pack's Feed (spec 0068).
+    waitingForFirstFeed(actor, empty),
     // Only the owner shares, so only they need to know what a share would also show. A Tag widget's Metrics are no one's through the Share (spec 0038).
     current?.role === "owner" ? revealedBy([...new Set(ws.filter((w) => !isTagWidget(w)).flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))], current.owner_id) : {},
     // Only someone who may create starts a dashboard, so only they get the templates.
@@ -93,6 +96,6 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
-    <DashboardScreen data={data} today={today} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} start={start} example={example} />
+    <DashboardScreen data={data} today={today} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
   </>;
 }
