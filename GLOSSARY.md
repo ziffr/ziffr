@@ -65,6 +65,10 @@ _Avoid_: Forecast value, estimate, prediction
 Which direction is good for a metric: higher is better, lower is better, or closer to target is better.
 _Avoid_: Direction, trend preference
 
+**Bullet chart**:
+The View "Against the Target": one row per Metric (at most 12) with its latest value as a bar from 0, its Target Range as a lighter band behind it (a short line for a one-sided target) and the end of its forecast as a diamond with its period and value written. Added beside the Progress against target View, which stays the usual choice. Without a Target Range it draws the bar alone and says "No Target Range"; without enough values it says why there is no forecast. Colour says only on or off target and the words say it too.
+_Avoid_: Gauge row, thermometer
+
 **Target Range**:
 The band of values a metric should stay within.
 _Avoid_: Threshold, goal, limits, expected range

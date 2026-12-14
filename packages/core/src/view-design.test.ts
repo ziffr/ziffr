@@ -94,6 +94,8 @@ const HOSTILE: [string, string, string, Where][] = [
   ["an unknown mark", withPart({ mark: "iframe", src: "x" }), "must be one of “text”, “group”, “plot”, “gauge”, “rows”, “polar”, “radar”, “progress”", '"iframe"'],
   ["a progress mark of something else", withPart({ mark: "progress", show: "values" }), "must be “latest”", '"values"'],
   ["a progress mark with a style field", withPart({ mark: "progress", show: "latest", color: "red" }), "is not a field here", '"color"'],
+  ["a bullet mark of something else", withPart({ mark: "bullet", show: "values" }), "must be “latest”", '"values"'],
+  ["a bullet mark of 13 Metrics", withPart({ mark: "bullet", show: "latest" }, { slots: [{ label: "A", metrics: "several", min: 12 }, { label: "B", metrics: "one" }] }), "A bullet mark draws 12 rows at most", { after: '"parts": [' }],
   ["a progress mark of 13 Metrics", withPart({ mark: "progress", show: "latest" }, { slots: [{ label: "A", metrics: "several", min: 12 }, { label: "B", metrics: "one" }] }), "A progress mark draws 12 bars at most", { after: '"parts": [' }],
   ["a slope mark of something else", withPart({ mark: "slope", show: "values" }), "must be “latest”", '"values"'],
   ["a slope mark with a style field", withPart({ mark: "slope", show: "latest", color: "red" }), "is not a field here", '"color"'],

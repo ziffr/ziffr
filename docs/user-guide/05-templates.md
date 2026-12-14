@@ -33,7 +33,8 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | Correlation | Whether two Metrics move together |
 | | Correlation matrix | Every pair of several Metrics at once |
 | | Drivers | Which Metrics move most with this one |
-| | Progress against target | Each Metric's latest value against its target, one compact bar each |
+| | Progress against target | Each Metric's latest value against its target, one compact bar each (the usual choice for a list of Metrics) |
+| | Against the Target | A bullet chart: each Metric a row with its latest value as a bar, its Target Range as a band behind it and the end of its forecast as a diamond with its period and value written. A Metric without a Target Range shows the bar alone and says "No Target Range"; one with fewer than 4 values says it has no forecast. Choose it instead of Progress against target when the forecast matters; Progress stays the default |
 | | Scoreboard | Several Metrics in one table: latest value, change, status against the target for that value’s period (the **Target Series**, else the **Target Range**) and a small trend |
 | | Slope chart | Two moments side by side: who rose and who fell between them |
 | | Against target | A Metric against its target: added up over the year where it adds up, else the latest value |

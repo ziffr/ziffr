@@ -8,4 +8,4 @@ export const COUNTRIES: readonly string[] = ["AD","AE","AF","AG","AI","AL","AM",
 /** The fonts Ziffr ships. */
 export const FONT_IDS: readonly string[] = ["general-sans","inter","ibm-plex-sans","libre-franklin","source-serif","playfair","georgia","arial","geist-mono","ibm-plex-mono","geologica","geologica-sharp","bricolage-grotesque","bricolage-condensed","newsreader"];
 /** The Views a Widget may use. */
-export const TEMPLATE_VIEWS: readonly string[] = ["number","line","bars","gauge","table","forecast","correlation","matrix","drivers","scoreboard","progress","stacked","pareto","slope","running-total","bump","heatmap","ranked","share","pictogram","story","design","story-line"];
+export const TEMPLATE_VIEWS: readonly string[] = ["number","line","bars","gauge","table","forecast","correlation","matrix","drivers","scoreboard","progress","bullet","stacked","pareto","slope","running-total","bump","heatmap","ranked","share","pictogram","story","design","story-line"];
