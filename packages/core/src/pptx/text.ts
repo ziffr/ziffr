@@ -1,6 +1,7 @@
 // Putting a value into a stretch of slide text (spec 0118, ticket 1), also when PowerPoint split the number over several
 // runs. Only the characters of the runs concerned change; their formatting, and everything else, stays.
 
+import { wholeNumber } from "./missing";
 import { left, writeValue, type CellPlace, type FillWarning, type Outcome, type TextPlace } from "./places";
 import { paragraphsOf, type Shape } from "./slides";
 import { child, escapeXml, path, setInner, type Element, type Splice } from "./xml";
@@ -74,8 +75,23 @@ export function runSplices(source: string, edits: RunEdit[]): Splice[] {
   });
 }
 
-/** What a text or cell place becomes: the changes to the slide's runs, and what to report. */
-export function fillText(source: string, shape: Shape, place: TextPlace | CellPlace): { edits: RunEdit[]; outcome: Outcome } {
+/** A stretch of a paragraph's text, `from` up to `to`. */
+export type Span = { from: number; to: number };
+
+/** The stretch a missing number takes: the place and what belongs to it, short of fields, line breaks and places
+ * already filled. */
+function missingSpan(pieces: Piece[], place: Span, taken: Span[], value: TextPlace["value"]): Span {
+  if (!("number" in value)) return place;
+  const fixed = [...pieces.filter((p) => p.kind !== "a:r").map((p) => ({ from: p.at, to: p.at + p.text.length })), ...taken];
+  const low = Math.max(0, ...fixed.filter((s) => s.to <= place.from).map((s) => s.to));
+  const high = Math.min(...fixed.filter((s) => s.from >= place.to).map((s) => s.from), Infinity);
+  const [from, to] = wholeNumber(pieces.map((p) => p.text).join(""), place.from, place.to, low, high, value.format);
+  return { from, to };
+}
+
+/** What a text or cell place becomes: the changes to the slide's runs, the stretch they replace, and what to report.
+ * `taken` are the stretches of the same paragraph filled before. */
+export function fillText(source: string, shape: Shape, place: TextPlace | CellPlace, taken: Span[]): { edits: RunEdit[]; span?: Span; outcome: Outcome } {
   const no = (outcome: Outcome) => ({ edits: [], outcome });
   if (shape.fallback) return no(left("fallback-copy"));
   if (place.kind === "text" && !child(shape.element, "p:txBody")) return no(left(notText(shape.element)));
@@ -89,14 +105,17 @@ export function fillText(source: string, shape: Shape, place: TextPlace | CellPl
   if (inside.some((p) => p.kind === "a:fld")) return no(left("automatic-field"));
   if (inside.some((p) => p.kind === "a:br")) return no(left("line-break"));
   const next = writeValue(place.value).replace(/[\r\n]+/g, " ");
-  const { head, tail } = sameEnds(place.old, next);
-  const edits = rewrite(pieces, place.start + head, end - tail, next.slice(head, next.length - tail));
+  const missing = "number" in place.value && next === "n/a";
+  const asked = { from: place.start, to: end };
+  const span = missing ? missingSpan(pieces, asked, taken, place.value) : asked;
+  const { head, tail } = missing ? { head: 0, tail: 0 } : sameEnds(place.old, next);
+  const edits = rewrite(pieces, span.from + head, span.to - tail, next.slice(head, next.length - tail));
   if (edits.some((e) => e.kind !== "a:r")) return no(left("automatic-field"));
   const warnings: FillWarning[] = [];
   if (next.length > place.old.length) warnings.push("longer");
   const digits = inside.filter((p) => /\d/.test(p.text.slice(Math.max(place.start - p.at, 0), end - p.at)));
   if (new Set(digits.map((p) => formatting(source, p.run))).size > 1) warnings.push("mixed-format");
-  return { edits, outcome: { filled: true, warnings } };
+  return { edits, span, outcome: { filled: true, warnings } };
 }
 
 /** Why a shape without text of its own cannot take any: what it is instead. */

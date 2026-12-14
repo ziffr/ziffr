@@ -51,10 +51,11 @@ function textOutcome(slide: Slide, shape: Shape, place: TextPlace | CellPlace): 
   const cell = place.kind === "cell" ? `${place.row}.${place.column}` : "";
   const paragraph = `${place.shape}/${cell}/${place.paragraph}`;
   const [from, to] = [place.start, place.start + place.old.length];
-  if (slide.taken.some((t) => t.paragraph === paragraph && from < t.to && to > t.from)) return left("already-filled");
-  const { edits, outcome } = fillText(slide.source, shape, place);
+  const taken = slide.taken.filter((t) => t.paragraph === paragraph);
+  if (taken.some((t) => from < t.to && to > t.from)) return left("already-filled");
+  const { edits, span, outcome } = fillText(slide.source, shape, place, taken);
   slide.edits.push(...edits);
-  if (outcome.filled) slide.taken.push({ paragraph, from, to });
+  if (span) slide.taken.push({ paragraph, ...span });
   return outcome;
 }
 

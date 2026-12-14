@@ -39,6 +39,31 @@ describe("text and table places", () => {
     expect(outcomes[0]).toEqual({ filled: true, warnings: ["mixed-format"] });
   });
 
+  it("writes a missing number as n/a alone, taking its sign, arrow, currency and unit across runs", () => {
+    const cases: [string[], string, string][] = [
+      [["+", "12", "%"], "12", "n/a"],
+      [["\u2191 ", "12", " %*"], "12", "n/a*"],
+      [["Cost (\u20ac ", "4.2", "m) now"], "4.2", "Cost (n/a) now"],
+      [["EUR ", "7", " million \u25b2 in 3 months"], "7", "n/a in 3 months"],
+      [["-", "5", " pp, was 8"], "5", "n/a, was 8"],
+      [["Plan 10 \u2192 ", "12", " months"], "12", "Plan 10 \u2192 n/a months"],
+      [["2024-", "25", " days"], "25", "2024-n/a days"],
+      [["Q3 \u2191", "9", "k\u20ac"], "9", "Q3 n/a"],
+    ];
+    for (const [runs, old, expected] of cases) {
+      const file = deck(textBox(2, paragraph(...runs.map((r) => run(r)))));
+      const { file: out } = fillPptx(file, [text("2", runs.join("").indexOf(old), old, money(null))]);
+      expect(texts(slide(out)).join("")).toBe(expected);
+    }
+  });
+
+  it("removes a unit the number's shape names, and leaves a neighbour filled before", () => {
+    const file = deck(textBox(2, paragraph(run("41 days, 3% \u2192 4%"))));
+    const days: TextValue = { number: null, format: { decimals: 0, style: "1,234.5", after: " days" } };
+    const { file: out } = fillPptx(file, [text("2", 0, "41", days), text("2", 9, "3", plain(5)), text("2", 14, "4", plain(null))]);
+    expect(texts(slide(out))).toEqual(["n/a, 5% \u2192 n/a"]);
+  });
+
   it("fills a table cell and a shape inside two groups, writes a period, and changes nothing else", () => {
     const file = deck(table(3, [["Month", "October 2026"], ["Sales", "41"]]) + group(4, group(5, textBox(6, paragraph(run("17 & <up>".replace("&", "&amp;").replace("<up>", "&lt;up&gt;")))))));
     const { file: out } = fillPptx(file, [
@@ -115,6 +140,40 @@ describe("chart places", () => {
     expect(read(out, "ppt/charts/chart1.xml")).toContain('<c:pt idx="1"><c:v>2</c:v></c:pt>');
     expect(sheet(out)).toContain('<row r="2"><c r="B2"><v>7</v></c><c r="C2"><v>1</v></c><c r="D2"><v>9</v></c></row>');
     expect(sheet(out)).toContain('<row r="4"><c r="B4"><v>9</v></c><c r="C4"><v>3</v></c></row>');
+  });
+
+  it("clears a pie or stacked chart with a part missing, and says n/a on it", () => {
+    const two = series(0, "B", [1, 2, 3]) + series(1, "C", [4, 5, 6]);
+    const stacked = (grouping: string) => `<c:barChart><c:barDir val="col"/><c:grouping val="${grouping}"/>${two}</c:barChart>`;
+    const title = `<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr algn="l"/>${run("Share")}</a:p></c:rich></c:tx></c:title><c:autoTitleDeleted val="0"/>`;
+    const pies = ["pieChart", "doughnutChart", "ofPieChart"].map((kind) => `<c:${kind}>${two}</c:${kind}>`);
+    for (const [i, plot] of [...pies, stacked("stacked"), stacked("percentStacked")].entries()) {
+      const xml = i ? chart(plot) : chart(plot).replace("<c:chart>", `<c:chart>${title}`);
+      const file = deck(chartFrame(2, "c1"), { charts: [{ xml }] });
+      // The second series is not asked for; its old figures go too.
+      const { file: out, outcomes } = fillPptx(file, [place("2", [values(0, [7, null, 9])])]);
+      expect(outcomes).toEqual([{ filled: true, warnings: ["chart-cleared"] }]);
+      const filled = read(out, "ppt/charts/chart1.xml");
+      expect(filled.split("<c:val>").slice(1).map((part) => part.split("</c:val>")[0]).join("")).not.toContain("<c:pt ");
+      expect(filled).toContain("<c:title><c:tx><c:rich");
+      expect(filled).toContain("<a:t>n/a</a:t>");
+      if (!i) expect(filled).toContain('<a:t>Share</a:t></a:r></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr algn="l"/>');
+      for (const ref of ["B2", "B3", "B4", "C2", "C3", "C4"]) expect(sheet(out)).toContain(`<c r="${ref}" s="1"/>`);
+    }
+  });
+
+  it("keeps the gap in a clustered chart, and a whole pie as it is filled", () => {
+    const plots: [string, (number | null)[]][] = [
+      [barChart(series(0, "B", [1, 2, 3])), [7, null, 9]],
+      [`<c:pieChart>${series(0, "B", [1, 2, 3])}</c:pieChart>`, [7, 8, 9]],
+    ];
+    for (const [plot, list] of plots) {
+      const file = deck(chartFrame(2, "c1"), { charts: [{ xml: chart(plot) }] });
+      const { file: out, outcomes } = fillPptx(file, [place("2", [values(0, list)])]);
+      expect(outcomes).toEqual([{ filled: true, warnings: [] }]);
+      expect(read(out, "ppt/charts/chart1.xml")).toContain("<c:v>9</c:v>");
+      expect(read(out, "ppt/charts/chart1.xml")).not.toContain("n/a");
+    }
   });
 
   it("replaces typed and cell-read labels with automatic ones and drops the pivot link", () => {
