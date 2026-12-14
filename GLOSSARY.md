@@ -137,6 +137,10 @@ _Avoid_: Integration, way (in a heading or a list of them)
 A Connector used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
 _Avoid_: Input, integration
 
+**Metric File**:
+A CSV file an Owner or Admin uses to create many Metrics at once, one row per Metric, checked and shown in a preview before anything is made (spec 0115). Each Metric is made the way the New metric form makes one, so every limit and rule still applies; a Metric whose name exists is skipped, and a row with no Member as Metric Owner is owned by the person who uploaded it. It names no Workflow, Approver or Share and sends no invitation or message.
+_Avoid_: Metric Import (Import means a Feed's history), bulk upload
+
 **Submitter**:
 A person allowed to record observations for a given metric: a Member, a Guest, a Contact without a login, or a Feed. A person who submits a Metric sees it, so its owner adds anyone, and an Editor adds only people who see it already.
 _Avoid_: Reporter, contributor
@@ -712,6 +716,7 @@ _Avoid_: Size (the word screens used before; code, the Cloud API and the databas
 
 **Billing Owner**:
 The one Owner whose account pays for a Workspace's Feature Access. It is recorded, starts as the person who created the Workspace (for an older Workspace, its earliest Owner) and moves only by consent: the Billing Owner offers it to another Owner, who accepts. Transferring ownership or changing a role never moves it. When the Billing Owner is no longer an Owner, features that need Feature Access are off until an Owner takes billing over the same way. A bought plan is changed, cancelled and billed only by the Billing Owner of the Workspace that bought it. Not an organisation: a shared pool of several Workspaces is a later spec.
+Planned (spec 0114a, draft): the Billing Owner becomes one person per Organisation, an Organisation Admin by default (for an individual account, the person), changed only by consent; when they leave, the first Organisation Admin holds it.
 _Avoid_: Payer, billing contact
 
 **Feature Access**:

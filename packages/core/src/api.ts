@@ -6,7 +6,7 @@ import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms, withoutHeldFigures } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { restsOnTotal } from "./totals";
@@ -20,7 +20,7 @@ import { openRows } from "./sealed-columns";
 import { workflowFacts, type ApiMetricWorkflow, type ApiNextAsked, type ApiNextDue } from "./api-metric-workflow";
 import { linkTo } from "./deliveries";
 import { recordView } from "./usage";
-import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInputs, formulaTargets } from "./workspace-data";
+import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInputs, formulaTargets, heldPeriods } from "./workspace-data";
 import { listRows, type ListedRow } from "./breakdown-parts";
 import type { Action, BreakdownRow, Metric } from "./types";
 import { otherNamesFrom } from "./other-names";
@@ -329,11 +329,13 @@ export async function getThreads(actor: Actor | KeyActor, slug: string, period: 
     period = worded.period;
   }
   if (!isDay(period)) return { metric: metric.slug, period: String(period), threads: [] };
-  const actions = (await readableThreads(actor, metric, [period])).slice(0, MAX_THREADS);
+  const actions = await withoutHeldFigures(ws, actor.personId, actor.role, (await readableThreads(actor, metric, [period])).slice(0, MAX_THREADS));
   if (!actions.length) return { metric: metric.slug, period, threads: [] };
   const { data } = await db().from("thread_messages").select("*").eq("workspace_id", ws).in("action_id", actions.map((a) => a.id)).order("created_at").order("id");
   const messages = await openRows("thread_messages", ws, data as { action_id: number; author_id: string; body: string; created_at: string; correction_value: number | null; correction_status: "proposed" | "accepted" | "declined" | null }[] | null);
   const hideSystem = await systemTextFor(actor);
+  // A Guest is told no proposed figure of a period waiting for approval or rejected, as on the period's page (rule 3).
+  const hideValues = actor.role === "guest" && (await heldPeriods(ws, metric.id)).has(period);
   const names = await namesOf(actor, [...actions.map((a) => a.asker_id), ...messages.map((m) => m.author_id)]);
   return {
     metric: metric.slug, period,
@@ -342,7 +344,7 @@ export async function getThreads(actor: Actor | KeyActor, slug: string, period: 
       const shown = all.slice(-MAX_THREAD_MESSAGES);
       return {
         kind: a.kind, status: a.status, asked_by: a.asker_id, asked_by_name: names.get(a.asker_id) ?? null, asked_at: a.created_at, question: hideSystem(a.question, Boolean(a.purpose)),
-        messages: shown.map((m) => ({ author: m.author_id, author_name: names.get(m.author_id) ?? null, sent_at: m.created_at, words: m.body, correction: m.correction_status && m.correction_value !== null ? { value: Number(m.correction_value), status: m.correction_status } : null })),
+        messages: shown.map((m) => ({ author: m.author_id, author_name: names.get(m.author_id) ?? null, sent_at: m.created_at, words: m.body, correction: !hideValues && m.correction_status && m.correction_value !== null ? { value: Number(m.correction_value), status: m.correction_status } : null })),
         truncated: shown.length < all.length,
       };
     }),

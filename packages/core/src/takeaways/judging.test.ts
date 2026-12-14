@@ -240,14 +240,16 @@ describe("forecast and what-if sureness (spec 0109 ticket 8)", () => {
 describe("usualRangeJudgement (every branch)", () => {
   it("outside is found, how sure follows the count, and a caution never gives the top step", () => {
     expect(usualRangeJudgement({ outside: true, n: 11, caution: false })).toEqual({ state: "found", sureness: 1 });
-    expect(usualRangeJudgement({ outside: true, n: 12, caution: false })).toEqual({ state: "found", sureness: 2 });
+    expect(usualRangeJudgement({ outside: true, n: 20, caution: false })).toEqual({ state: "found", sureness: 1 });
+    expect(usualRangeJudgement({ outside: true, n: 21, caution: false })).toEqual({ state: "found", sureness: 2 });
     expect(usualRangeJudgement({ outside: true, n: 24, caution: false })).toEqual({ state: "found", sureness: 3 });
     expect(usualRangeJudgement({ outside: true, n: 24, caution: true })).toEqual({ state: "found", sureness: 2 });
-    expect(usualRangeJudgement({ outside: true, n: 12, caution: true })).toEqual({ state: "found", sureness: 2 });
+    expect(usualRangeJudgement({ outside: true, n: 21, caution: true })).toEqual({ state: "found", sureness: 2 });
   });
-  it("inside is nothing standing out from the fairly step, and too early below it", () => {
+  it("inside is nothing standing out from 12 values, and too early below", () => {
     expect(usualRangeJudgement({ outside: false, n: 11, caution: false })).toEqual({ state: "too-early", sureness: 1 });
-    expect(usualRangeJudgement({ outside: false, n: 12, caution: false })).toEqual({ state: "nothing", sureness: 2 });
+    expect(usualRangeJudgement({ outside: false, n: 12, caution: false })).toEqual({ state: "nothing", sureness: 1 });
+    expect(usualRangeJudgement({ outside: false, n: 21, caution: false })).toEqual({ state: "nothing", sureness: 2 });
     expect(usualRangeJudgement({ outside: false, n: 30, caution: false })).toEqual({ state: "nothing", sureness: 3 });
     expect(usualRangeJudgement({ outside: false, n: 30, caution: true })).toEqual({ state: "nothing", sureness: 2 });
   });
