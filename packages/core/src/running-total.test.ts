@@ -149,7 +149,7 @@ describe("againstTarget", () => {
 
   it("shows any other Metric's latest value beside its target, and both over time", () => {
     const m = see(rate({ target_min: 100 }), months("2026-01-01", 80, null, 0, 83));
-    expect(m.head).toEqual({ value: "83", when: "Apr 26", target: "Target at least 100", standing: "17 % below target" });
+    expect(m.head).toEqual({ value: "83", period: "2026-04-01", when: "Apr 26", target: "Target at least 100", standing: "17 % below target" });
     expect(m.status).toBe("off");
     // 0 is a value; the month without one is a gap that keeps its place.
     expect(m.lines.find((l) => l.key === "now")!.points).toEqual([{ at: 0, total: 80 }, { at: 2, total: 0 }, { at: 3, total: 83 }]);

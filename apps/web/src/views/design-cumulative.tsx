@@ -11,6 +11,7 @@
 import { format } from "date-fns";
 import { formatValue, longUnit, tickUnit } from "@ziffr/core/format";
 import { againstTarget } from "@ziffr/core/running-total";
+import { ApprovalMark } from "./approval-mark";
 import type { DesignValues } from "./design-view";
 import { useBoxSize } from "./use-box-size";
 import { useWidgetScale } from "./widget-scale";
@@ -29,6 +30,7 @@ export function CumulativeMark({ v }: { v: DesignValues }) {
       {head && (
         <div className="flex flex-wrap items-baseline gap-x-[0.6em] gap-y-0.5">
           <span className="fig text-[length:clamp(var(--text-2xl),10cqw,calc(4rem*var(--widget-scale,1)))] leading-none font-semibold tracking-[-0.03em]">{head.value}</span>
+          {head.period && <ApprovalMark data={data} metricId={m.id} period={head.period} />}
           <span className="widget-text-xs text-muted-foreground">{[head.when, head.target, head.standing].filter(Boolean).join(" · ")}</span>
         </div>
       )}

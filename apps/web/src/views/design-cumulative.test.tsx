@@ -40,6 +40,14 @@ describe("the running total drawn", () => {
     expect(html).not.toContain("adds up over the year");
   });
 
+  it("marks a latest value so far as the other widgets do, and does not judge it against the target", () => {
+    const period = data.series[churn.slug].at(-1)!.period;
+    const held = { [churn.id]: [period] };
+    const html = renderToStaticMarkup(<DesignView design={BUILT_IN_DESIGNS["running-total"]} widget={{ metric_ids: [churn.id], settings: { showTarget: true } }} metrics={[churn]} data={{ ...data, projections: {}, pending: held, soFar: held }} />);
+    expect(html).toContain("A total so far: not final yet");
+    expect(html).not.toMatch(/(above|below|on|within) target/);
+  });
+
   it("draws Projections as a dashed line named Expected, and says how they stand", () => {
     const projections = { [churn.id]: [{ period: "2027-01-01", value: 1 }] };
     const html = renderToStaticMarkup(<DesignView design={BUILT_IN_DESIGNS["running-total"]} widget={{ metric_ids: [churn.id], settings: { showTarget: true } }} metrics={[churn]} data={{ ...data, projections }} />);

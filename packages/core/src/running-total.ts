@@ -29,7 +29,7 @@ export type RunningPoint = { at: number; total: number };
 export type RunningLine = { key: "now" | "plan" | "low" | "last" | "expected"; name: string; points: RunningPoint[]; end: string; words: string | null };
 
 /** The latest value in words, above the chart of a Metric that is not added up. */
-export type LatestHead = { value: string; when: string | null; target: string | null; standing: string | null };
+export type LatestHead = { value: string; period: string | null; when: string | null; target: string | null; standing: string | null };
 
 /** What the mark draws, or why it draws nothing. `status` is the value (or running total) against the target: "on" or "off", null without one. `expected` says how the Projections stand against the target. */
 export type RunningModel =
@@ -151,7 +151,9 @@ function latestAgainstTarget(input: Parameters<typeof runningTotal>[0]): Extract
   const inEffect = targetAt(now);
   const withPlan = input.plan !== false;
   const target = withPlan ? targetWords(metric, inEffect, style) : null;
-  const stand = latest && withPlan ? against(metric, Number(latest.value), inEffect, style) : null;
+  // A value so far is not final: nothing is said of it as met or missed.
+  const soFar = !!latest && !!input.soFar?.includes(latest.period);
+  const stand = latest && withPlan && !soFar ? against(metric, Number(latest.value), inEffect, style) : null;
 
   const lines: RunningLine[] = [];
   const point = (p: Point) => ({ at: at(p.period), total: Number(p.value) });
@@ -170,10 +172,10 @@ function latestAgainstTarget(input: Parameters<typeof runningTotal>[0]): Extract
   const far = withPlan ? coming.map((p) => ({ p, stand: against(metric, Number(p.value), targetAt(p.period), style) })).filter((x) => x.stand).at(-1) : undefined;
   const expected = far ? `Expected in ${label(far.p.period)}: ${far.stand!.words}.` : null;
   const notes = withPlan && !lines.some((l) => l.key === "plan") ? [NO_PLAN] : [];
-  const head: LatestHead = { value: latest ? write(Number(latest.value)) : "No value yet", when: latest ? label(latest.period) : null, target: target && `Target ${target}`, standing: stand?.words ?? null };
+  const head: LatestHead = { value: latest ? write(Number(latest.value)) : "No value yet", period: latest?.period ?? null, when: latest ? label(latest.period) : null, target: target && `Target ${target}`, standing: stand?.words ?? null };
   const step = Math.max(1, Math.ceil(starts.length / 6));
   const ticks = Array.from({ length: Math.ceil(starts.length / step) }, (_, k) => k * step).map((i) => ({ at: i, label: label(starts[i]) }));
-  const alt = [`${metric.name} against its target.`, latest ? `Latest value: ${head.value} for ${head.when}${stand ? `, ${stand.words}` : ""}.` : "No value yet.", target ? `Target: ${target}.` : "", expected ?? "", ...notes].filter(Boolean).join(" ");
+  const alt = [`${metric.name} against its target.`, latest ? `Latest value: ${head.value} for ${head.when}${soFar ? ", so far, not final yet" : stand ? `, ${stand.words}` : ""}.` : "No value yet.", target ? `Target: ${target}.` : "", expected ?? "", ...notes].filter(Boolean).join(" ");
   return { ok: true, slots: starts.length, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt, expected, head };
 }
 
