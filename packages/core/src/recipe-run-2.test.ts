@@ -560,6 +560,6 @@ describe("a pair is compared on the same basis in the table, the value and the T
     expect(r.outputs.find((o) => o.shows === "value")).toMatchObject({ result: { value: null } });
     expect(rows(r).every((x) => x.value === null)).toBe(true);
     expect(tk(r, "s").kind).toBe("refusal");
-    expect(tk(r, "s").refusal).toContain("hardly changed");
+    expect(tk(r, "s").refusal).toContain("changes by almost the same steps every month");
   });
 });

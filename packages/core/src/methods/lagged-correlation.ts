@@ -14,7 +14,7 @@ import { checkSuitability } from "../suitability";
 import { linkJudgement } from "../takeaways/judging";
 import { CHANCE_BY_TRIES, strengthOf } from "../takeaways/strength";
 import { lagChart } from "../result-charts";
-import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, seasonAdjusted, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, aboutSteps, seasonAdjusted, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** The longest lag tried, in periods. */
@@ -84,7 +84,7 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
   // Months follow their own past, so the pairs of the best delay are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, and at the bar for the delays tried.
   const nEff = chanceCountOf(paired.x, paired.y, lost);
   const bestN = found.best?.n ?? 0;
-  const lines = verdictLines(verdict, ctx, bestN, (r, left) => strengthOf(r, left * (nEff / bestN), false, tries));
+  const lines = verdictLines(aboutSteps(verdict, lost > 0 ? "values" : basis, span), ctx, bestN, (r, left) => strengthOf(r, left * (nEff / bestN), false, tries));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // Past the checks there are 12 shared periods and a series that varies, so some delay has a number.
   const { lag, r, n } = found.best!;
