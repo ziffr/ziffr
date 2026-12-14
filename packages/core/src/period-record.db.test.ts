@@ -68,6 +68,41 @@ describe("the Period Record of a Corrected and Locked value", () => {
   });
 });
 
+describe("a value that was replaced or added to", () => {
+  const value = async (metric: number) => (await db().from("observations").select("id").eq("metric_id", metric).eq("period_start", P).single()).data!.id as number;
+
+  it("keeps the replaced value in the history, struck through, for a Guest without names", async () => {
+    const { w, ann, m } = await setup();
+    const gus = await w.person("guest");
+    await share(w, m.id, gus);
+    await db().from("observations").insert({ metric_id: m.id, period_start: P, value: 40, submitter_id: ann, source: "web_form", workspace_id: w.id, created_at: daysAgo(9) });
+    // As a second submission writes it: the same row, with a new time.
+    await db().from("observations").update({ value: 42, source: "slack", created_at: daysAgo(8) }).eq("id", await value(m.id));
+    const r = await periodRecord(w.actor(ann, "member"), m.slug, P);
+    expect(r).toBeNull();
+    await share(w, m.id, ann);
+    expect((await periodRecord(w.actor(ann, "member"), m.slug, P))!.steps.map((s) => [s.kind, s.value, s.superseded, s.channel])).toEqual([["submitted", 40, true, "Web form"], ["replaced", 42, false, "Slack"]]);
+    const guest = await periodRecord(w.actor(gus, "guest"), m.slug, P);
+    expect(guest!.steps.map((s) => [s.value, s.person])).toEqual([[40, "Someone"], [42, "Someone"]]);
+  });
+
+  it("shows what an added-up figure was before, and nothing a Correction's own steps already tell", async () => {
+    const { w, sara, ann, m } = await setup();
+    await db().from("observations").insert({ metric_id: m.id, period_start: P, value: 40, submitter_id: ann, source: "web_form", workspace_id: w.id, created_at: daysAgo(9) });
+    const id = await value(m.id);
+    await db().from("observations").update({ value: 45 }).eq("id", id);
+    await db().from("observations").update({ value: 50, original_value: 45 }).eq("id", id);
+    const r = await periodRecord(w.actor(sara), m.slug, P);
+    expect(r).toMatchObject({ value: 50, originalValue: 45 });
+    expect(r!.steps.map((s) => [s.kind, s.value, s.superseded])).toEqual([["submitted", 40, true], ["changed", 45, true]]);
+    // Replaced after the Correction: the original the row still carries is no longer this value's.
+    await db().from("observations").update({ value: 60, created_at: daysAgo(-0.01) }).eq("id", id);
+    const after = await periodRecord(w.actor(sara), m.slug, P);
+    expect(after).toMatchObject({ value: 60, originalValue: null });
+    expect(after!.steps.map((s) => s.value)).toEqual([40, 45, 50, 60]);
+  });
+});
+
 describe("what a viewer may see", () => {
   it("leaves out a Thread they may not read, with the Corrections proposed in it", async () => {
     const { w, sara, ann, m } = await setup();
