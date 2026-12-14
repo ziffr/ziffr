@@ -36,6 +36,35 @@ A throwaway script, outside the repository, unzipped a `.pptx`, changed text, ca
 
 **Verdict:** feasible for numbers in text and tables, and very likely for the classic native charts, if a test in real PowerPoint confirms it. That test is the gate (ticket 1); nothing else is built before it passes.
 
+## Tested on real decks (2026-12-14)
+
+A second throwaway script (Python standard library, editing the XML in place) filled eight public files nobody here made. Every number in slide text and tables was changed (every tenth to `n/a`, years and automatic fields left), and every classic chart got new cached values and workbook cells with one gap. This stresses the file format; the product changes only mapped places. The decks are not in the repository.
+
+| Deck, source and licence | What is in it | Result |
+|---|---|---|
+| 1 [Survey results](https://open.canada.ca/data/dataset/8a202496-f0b3-4c36-b1e6-ee9385f0e79a/resource/cfb3e193-4be2-4349-bf21-114c2371f6f3/download/accessible-23001-ssd-questionnaire-results-2022-en-opengov.pptx), Government of Canada, Open Government Licence - Canada | 8 slides, 4 charts, one linked to an outside workbook with labels read from cells, groups | Passed the checks. The labels kept the old percentages until they were made automatic. **The linked chart is not drawn** by Quick Look |
+| 2 [Annex D findings](https://open.canada.ca/data/dataset/088e3c8f-7e59-4b9f-a335-694ff6984e08/resource/334876bd-15e6-452b-bf99-8eb262c78acd/download/2019-2020-findings-from-the-organizational-reporting-regarding-annex-d-adai-moc.pptx), same licence | 22 slides, pie and bar charts, 4 tables, a number split across runs | Passed: 132 text numbers, 3 charts, cache equals workbook |
+| 3 [Monthly risk report](https://open.canada.ca/data/dataset/ce5d7832-7132-4a45-bb56-253e86bca26b/resource/3229a89f-aefe-4a0c-b204-237f7d9e2220/download/2025-06-18-may-2025-monthly-report-enterprise-risk-and-issues-management.pptx), same licence | 7 slides, a pivot chart linked to SharePoint with no workbook of its own, 4 tables | Passed the checks. **The chart is not drawn** by Quick Look after the link is removed; with a workbook put back into a copy it is |
+| 4 [Executive dashboard](https://open.canada.ca/data/dataset/ce5d7832-7132-4a45-bb56-253e86bca26b/resource/74d8f371-fd8c-432f-9b64-a15faa8fec97/download/2025-02-12-dashboard-hcm-portfolio-executive-dashboard.pptx), same licence | 78 slides, 82 tables, 5.8 MB, no native charts | Passed: 737 numbers. Many are dates, counters and names, not figures |
+| 5 [think-cell template](https://github.com/duarteocarmo/think-cell/blob/HEAD/examples/complex-template.pptx), MIT | 3 think-cell charts with workbooks | All left, as decided. Its labels are automatic fields, also left |
+| 6 [Waterfall](https://github.com/singerla/pptx-automizer/blob/HEAD/__tests__/pptx-templates/ChartWaterfall.pptx), MIT | Newer chart kind | Left by the rule. An experiment filled it and passed the checks, but the slide also holds a **picture of the old chart** for older viewers, which Quick Look shows |
+| 7 [Many charts](https://github.com/ShapeCrawler/ShapeCrawler/blob/HEAD/ShapeCrawler.Tests/Assets/025_chart.pptx), MIT | 4 slides, 8 charts: bar, line, pie, doughnut, scatter, one linked | 7 filled, scatter left. The linked chart is not drawn by Quick Look |
+| 8 [Promotion rate study](https://open.canada.ca/data/dataset/7974d7e0-4014-4a4a-800d-513bcf4ba985/resource/68823a7a-a9a9-4b11-af5f-46f66b64aa46/download/ee-promotion-rate-study-deck-en-.docx.pptx), Open Government Licence - Canada | 12 slides, tables with merged cells | Passed: 51 numbers |
+
+**The checks**, on all eight: every XML part well formed; every relationship target present and every part with a content type; no element added and point indexes in order; each file opens with `python-pptx`, and cached values equal the workbook cells.
+
+**Not checked:** nothing was opened in PowerPoint, Keynote, LibreOffice or Google Slides, or validated against the Office schemas. Quick Look draws some slides only and seems to ignore where a gap is (it moves the later points up), so **a gap in a chart is unverified**. No real deck with a combination chart or embedded fonts was found; SmartArt and a file near 20 MiB were not tried.
+
+**Limits found**, and the rule each leads to:
+
+- A linked chart needs a new workbook holding its filled values, not only the removal of the link. Without one the person also cannot edit the chart's data.
+- Labels read from cells, and typed labels, keep old text: they become automatic labels.
+- A pivot chart's link to its pivot table is removed; the pivot cache inside a workbook still holds old figures.
+- A workbook also keeps every cell and sheet the chart does not show. The check screen says the copy still carries them.
+- The file's preview picture shows the old first slide: it is removed. Empty `[trash]` entries are dropped.
+- Newer chart kinds and embedded objects carry a fallback picture. Whoever fills them later must replace it.
+- In a large deck most numbers are not figures. The map screen starts with nothing mapped and needs to work slide by slide.
+
 ## The flow, in plain words
 
 1. **Upload** a `.pptx`. Ziffr checks it, then lists, slide by slide, every number it can fill and every thing it cannot (pictures, SmartArt, and so on).
@@ -51,7 +80,9 @@ When the person changes their slides, they upload the new version. Mappings carr
 
 **Left as it was, and listed on the check screen:** pictures; SmartArt; think-cell and other embedded objects; newer chart kinds; scatter and bubble charts; a chart whose workbook calculates its values with formulas; speaker notes; text on slide layouts and masters; automatic fields (date, slide number); every number the person did not map.
 
-**Warned, per place:** longer than before (may wrap); outside a fixed chart axis; coloured red or green, or beside an arrow (Ziffr does not change colours or arrows); differing formats among the digits; a typed chart label, which Ziffr replaces with the automatic label so it cannot show an old figure; a chart's link to an outside workbook, which Ziffr removes in the filled copy.
+**Warned, per place:** longer than before (may wrap); outside a fixed chart axis; coloured red or green, or beside an arrow (Ziffr does not change colours or arrows); differing formats among the digits; a typed chart label or one read from cells, which Ziffr replaces with the automatic label so it cannot show an old figure; a chart's link to an outside workbook, which Ziffr removes in the filled copy, giving the chart a workbook of its own with the filled values; workbook cells the chart does not show, which stay in the copy.
+
+**Also removed from every copy:** the file's preview picture and `[trash]` entries.
 
 **No value to put:** a mapped place whose value is missing, not approved, or not visible to the person gets `n/a` (in a chart, a gap). Never the old number, never the period before. The screen says "no value you can use" for all three, so it does not tell a hidden Metric from an empty one.
 
@@ -110,18 +141,19 @@ Sizes are agent time for building, without review or waiting for the owner.
 
 | # | Ticket | Needs | Size |
 |---|---|---|---|
-| 1 | **Gate:** fill text, table and classic chart places in a pure core module, with made-up fixtures; the owner opens the results and 3 to 5 of their real decks in PowerPoint (Windows, Mac, web). Stop or narrow the spec if PowerPoint asks to repair a file | | 2 h |
+| 1 | **Gate:** first the owner opens the eight filled public decks above in PowerPoint; then fill text, table and classic chart places in a pure core module, with made-up fixtures, and check the same decks again (Windows, Mac, web). Stop or narrow the spec if PowerPoint asks to repair a file | | 2 h |
 | 2 | Safe opening: the limits and refusals above, with a hostile file for each | 1 | 1.5 h |
 | 3 | List every fillable place and every left one, per slide, with its number's shape | 1 | 1.5 h |
-| 4 | Charts in full: rolled window, workbook tables, typed labels, outside links, axis warning | 1 | 2 h |
+| 4 | Charts in full: rolled window, gaps, workbook tables, combination charts, typed and cell-read labels, pivot links, axis warning | 1 | 2 h |
+| 4a | A workbook of its own for a chart that was linked to an outside one | 4 | 1 h |
 | 5 | Migration and core operations: upload, list, replace, delete, sealing, account and membership deletion, Audit Log, glossary | 2 | 2 h |
 | 6 | Fill Spots and Period Rules: save, read values as the person, `n/a` cases; database tests for visibility and held values | 3, 5 | 2 h |
 | 7 | Upload and map screen (phone rules apply; mapping is allowed to be easier on a wide screen) | 6 | 2 h |
-| 8 | Check and download screen | 4, 7 | 1.5 h |
+| 8 | Check and download screen; remove the preview picture and `[trash]` entries | 4a, 7 | 1.5 h |
 | 9 | New version of the file keeps its mappings | 6 | 1 h |
 | 10 | User guide, threat model, release note, security review, switch on | 8 | 1 h |
 
-About 16.5 hours of agent time.
+About 17.5 hours of agent time.
 
 **Done when** a person uploads a deck with text, table and chart numbers, maps it once, and next period downloads a copy that opens in PowerPoint without a repair message, looks the same except for the numbers, and the check screen had named every place not filled.
 
@@ -129,12 +161,16 @@ About 16.5 hours of agent time.
 
 API and MCP; sharing an Own PowerPoint; sending or scheduling; Keynote or Google Slides files; adding or removing slides, rows or series; changing colours or arrows; writing commentary; a picture preview; a model that guesses the mapping.
 
-## Open questions for the owner
+## Owner decisions (2026-12-14)
 
-1. **Who may use one file?** Recommendation: only its uploader. A shared file needs someone to vouch for the old figures in it; decide after use.
-2. **A place with no value: `n/a`, or keep the old number?** Recommendation: `n/a`. An old number that looks current is the worst outcome.
-3. **Mark left places inside the file?** Recommendation: no, list them on the check screen; the file should look like theirs.
-4. **Paid or in every Plan?** Recommendation: a Feature Access key, on in Team, Business and the Trial. Settle the `ee/` question (AGENTS.md rule 9) before ticket 5.
-5. **think-cell.** Common in board decks and not filled here. Recommendation: leave it out, and count on the real decks of ticket 1 how often it appears.
-6. **Refuse a chart linked to an outside workbook instead of removing the link in the copy?** Recommendation: remove the link and say so.
-7. **Which real decks may ticket 1 use?** Recommendation: the owner's own, with made-up figures, kept out of the repository.
+All recommendations were accepted.
+
+1. **Who may use one file:** only its uploader.
+2. **A place with no value:** `n/a` (a gap in a chart), never the old number.
+3. **Left places:** listed on the check screen, not marked in the file.
+4. **Plans:** a Feature Access key, on in Team, Business and the Trial. The `ee/` question (AGENTS.md rule 9) is still to be settled before ticket 5.
+5. **think-cell:** left out.
+6. **A chart linked to an outside workbook:** not refused; the link is removed in the returned copy.
+7. **Test decks:** found by us, from public sources.
+
+Still pending: a person opens the filled decks in real PowerPoint (ticket 1).
