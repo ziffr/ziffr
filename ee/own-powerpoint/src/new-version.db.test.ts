@@ -71,6 +71,8 @@ describe("carrying choices to a new version", () => {
     const none = (a: string, b: string) => expect(carry(said(a), said(b)).spots).toEqual([]);
     none("We sold 41 units", "We shipped 45 units");
     none("Store 12 is open", "Store 15 is open");
+    // Numbers without a unit that change places may be what says which figure is which.
+    none("phase 2 revenue 41 M, phase 3 revenue 50 M", "phase 3 revenue 41 M, phase 2 revenue 50 M");
     none("Stand at Gate No. 7", "Stand at Gate No. 8");
     none("about 900 k visits", "about 1.1 M visits");
     none("Founded in 2025 with 41 staff", "Founded in 2026 with 41 people");

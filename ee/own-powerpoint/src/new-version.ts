@@ -90,6 +90,21 @@ function keys(slide: ListedSlide): (place: ListedPlace) => { paragraph: string; 
   };
 }
 
+/** A number with no unit, currency or grouped thousands: it may as well name something ("phase 2"). */
+const BARE = /^(?![^]*(?:[^\d\s.,'’+\-−–±()]|\d[.,'’\s]\d{3}(?!\d)))/u;
+
+/** The bare numbers of each paragraph, as written, for the paragraphs that hold two or more. Where one of those changes,
+ * it may be what says which figure is which ("phase 2 revenue 41 M, phase 3 …"), so no choice of the paragraph is carried. */
+function bareNumbers(slide: ListedSlide, key: ReturnType<typeof keys>): Map<string, string> {
+  const found = new Map<string, string[]>();
+  for (const place of slide.places) {
+    if (place.holds !== "number" || !BARE.test(place.ref.old)) continue;
+    const paragraph = key(place)?.paragraph;
+    if (paragraph !== undefined) (found.get(paragraph) ?? found.set(paragraph, []).get(paragraph)!).push(place.ref.old);
+  }
+  return new Map([...found].filter(([, numbers]) => numbers.length > 1).map(([paragraph, numbers]) => [paragraph, JSON.stringify(numbers)]));
+}
+
 /** The keys of the groups that share their words with another group of the same kind. */
 function repeated(groups: Map<string, { kind: string; words: string[] }>): Set<string> {
   const first = new Map<string, string>();
@@ -142,8 +157,9 @@ function matcher(newSlide: ListedSlide) {
   const key = keys(newSlide);
   const texts = new Map(newSlide.places.map((p) => [key(p)?.key, p]));
   const doubtful = unsure(newSlide);
+  const bare = bareNumbers(newSlide, key);
   const drawn = new Map(charts(newSlide).map((c) => [JSON.stringify(chartName(c)), c]));
-  return (place: ListedPlace, oldKey: ReturnType<typeof keys>): ListedPlace | undefined => {
+  return (place: ListedPlace, oldKey: ReturnType<typeof keys>, oldBare: Map<string, string>): ListedPlace | undefined => {
     if (place.holds === "chart") {
       const c = drawn.get(JSON.stringify(chartName(place)));
       return c && (named(place) || JSON.stringify([c.categories, c.series]) === JSON.stringify([place.categories, place.series])) ? c : undefined;
@@ -151,6 +167,7 @@ function matcher(newSlide: ListedSlide) {
     const was = oldKey(place);
     const now = was && texts.get(was.key);
     if (!now || now.ref.kind === "chart") return undefined;
+    if (place.holds === "number" && oldBare.get(was.paragraph) !== bare.get(was.paragraph)) return undefined;
     return now.ref.old === place.ref.old || (place.holds === "number" && !doubtful.has(was.paragraph)) ? now : undefined;
   };
 }
@@ -169,8 +186,9 @@ export function carryOver(before: ListedSlide[], spots: FillSpot[], after: Liste
     let match = target && matchers.get(target);
     if (target && !match) matchers.set(target, (match = matcher(target)));
     const key = keys(slide);
+    const bare = bareNumbers(slide, key);
     for (const place of slide.places) {
-      const now = match?.(place, key);
+      const now = match?.(place, key, bare);
       if (now) taken.add(now);
       found.set(refKey(place.ref), { slide: slide.slide, place, now });
     }
