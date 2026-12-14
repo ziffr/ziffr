@@ -41,8 +41,10 @@
     "@ziffr/pack": "workspace:*",
     "@ziffr/showcase": "workspace:*",
     "date-fns": "^4.4.0",
+    "fflate": "^0.8.3",
     "imapflow": "2.12.2",
     "nodemailer": "^10.5.0",
-    "postal-mime": "^4.2.1"
+    "postal-mime": "^4.2.1",
+    "saxes": "6.0.0"
   }
 }

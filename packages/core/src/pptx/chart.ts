@@ -1,0 +1,133 @@
+// New data for a classic chart (spec 0118, ticket 1): the values PowerPoint draws from (the cache in the chart) and the
+// cells of the chart's own workbook are written together. The number of points and series stays. A chart is left, and
+// said to be, whenever both cannot be written: nothing is changed by halves.
+
+import { fixLabels } from "./chart-labels";
+import { left, writeValue, type ChartPlace, type FillWarning, type LeftReason, type Outcome, type PeriodValue } from "./places";
+import { readPart, writePart, type Parts } from "./package";
+import { relations } from "./slides";
+import { fillWorkbook, type RangeWrite } from "./workbook";
+import { child, children, escapeXml, parseXml, path, PptxRefused, remove, splice, type Element, type Splice } from "./xml";
+
+/** Column and bar, line, area, pie and doughnut, alone or combined. */
+const CLASSIC = new Set(["bar", "bar3D", "line", "line3D", "area", "area3D", "pie", "pie3D", "doughnut", "ofPie"].map((k) => `c:${k}Chart`));
+
+/** One cache to rewrite and the cells it mirrors. */
+type Target = { cache: Element; write: RangeWrite };
+
+/** A reason a chart is left, thrown while it is being read; nothing has been written by then. */
+class Left extends Error {
+  readonly reason: LeftReason;
+  constructor(reason: LeftReason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** The part name of the chart's embedded workbook. */
+function workbookOf(parts: Parts, chart: string): string {
+  const all = [...relations(parts, chart).values()].filter((r) => /\/(package|oleObject)$/.test(r.type));
+  if (all.some((r) => r.external)) throw new Left("linked-workbook");
+  const own = all.find((r) => r.type.endsWith("/package"));
+  if (!own || !parts.has(own.target)) throw new Left("no-workbook");
+  if (!/\.xlsx$/i.test(own.target)) throw new Left("unreadable-chart");
+  return own.target;
+}
+
+/** The series of the chart by their `c:idx`; throws for a chart kind that is not filled. */
+function seriesOf(root: Element): Map<number, Element> {
+  const groups = path(root, "c:chart", "c:plotArea")?.children.filter((c) => c.name.endsWith("Chart")) ?? [];
+  if (!groups.length || groups.some((g) => !CLASSIC.has(g.name))) throw new Left("chart-kind");
+  return new Map(groups.flatMap((g) => children(g, "c:ser")).map((s) => [Number(child(s, "c:idx")?.attrs.val), s]));
+}
+
+/** The reference and cache of a series' values or names, with as many points as are to be written. */
+function targetOf(holder: Element, kind: "num" | "str", values: (string | number | null)[]): Target {
+  const reference = child(holder, `c:${kind}Ref`);
+  const cache = child(reference, `c:${kind}Cache`);
+  const ref = child(reference, "c:f")?.text;
+  const count = child(cache, "c:ptCount")?.attrs.val;
+  if (!cache || !ref || count === undefined) throw new Left("unreadable-chart");
+  if (Number(count) !== values.length) throw new Left("chart-shape");
+  return { cache, write: { ref, values } };
+}
+
+/** A period as the day number a date axis counts in. */
+function dayNumber(period: PeriodValue, since1904: boolean): number {
+  const days = Math.round((Date.parse(`${period.start.slice(0, 10)}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86400000);
+  if (!Number.isFinite(days)) throw new Left("chart-shape");
+  return since1904 ? days - 1462 : days;
+}
+
+/** The new names of the points of one series. */
+function categoryTarget(root: Element, series: Element, categories: NonNullable<ChartPlace["categories"]>): Target {
+  const holder = child(series, "c:cat");
+  if (!holder) throw new Left("unreadable-chart");
+  if (child(holder, "c:multiLvlStrRef")) throw new Left("grouped-categories");
+  if (child(holder, "c:strRef")) return targetOf(holder, "str", categories.map((c) => (typeof c === "string" ? c : writeValue(c))));
+  const since1904 = /^(1|true)$/.test(child(root, "c:date1904")?.attrs.val ?? "");
+  const days = categories.map((c) => {
+    if (typeof c === "string") throw new Left("chart-shape");
+    return dayNumber(c.period, since1904);
+  });
+  return targetOf(holder, "num", days);
+}
+
+/** Every cache the place changes, and the series it changes them in. */
+function targetsOf(root: Element, place: ChartPlace): { targets: Target[]; series: Element[] } {
+  const all = seriesOf(root);
+  // New names over figures that stayed would pass old figures off as current.
+  if (place.categories && [...all.keys()].some((i) => !place.series.some((s) => s.index === i))) throw new Left("chart-shape");
+  if (new Set(place.series.map((s) => s.index)).size !== place.series.length || !place.series.length) throw new Left("chart-shape");
+  const targets: Target[] = [];
+  const series = place.series.map(({ index, values }) => {
+    const found = all.get(index);
+    const holder = found && child(found, "c:val");
+    if (!found || !holder) throw new Left("chart-shape");
+    targets.push(targetOf(holder, "num", values.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null))));
+    if (place.categories) targets.push(categoryTarget(root, found, place.categories));
+    return found;
+  });
+  return { targets, series };
+}
+
+/** The splice that sets the points of a cache; a null has no point, which draws a gap. */
+function points(source: string, { cache, write }: Target): Splice {
+  const prefix = cache.tag.slice(0, cache.tag.indexOf(":") + 1);
+  const old = new Map(children(cache, "c:pt").map((p) => [Number(p.attrs.idx), p.attrs.formatCode]));
+  const xml = write.values.map((value, i) => {
+    if (value === null) return "";
+    const format = old.get(i) === undefined ? "" : ` formatCode="${escapeXml(old.get(i)!)}"`;
+    return `<${prefix}pt idx="${i}"${format}><${prefix}v>${escapeXml(String(value))}</${prefix}v></${prefix}pt>`;
+  });
+  const count = child(cache, "c:ptCount")!;
+  return { start: count.end, end: child(cache, "c:extLst")?.start ?? cache.close, with: xml.join("") };
+}
+
+/** Writes the chart and its workbook, or leaves both and says why. */
+export function fillChart(parts: Parts, chart: string, place: ChartPlace): Outcome {
+  const source = readPart(parts, chart);
+  if (!source) return left("no-such-place");
+  try {
+    const root = parseXml(source);
+    const book = workbookOf(parts, chart);
+    const { targets, series } = targetsOf(root, place);
+    const filled = fillWorkbook(parts.get(book)!, targets.map((t) => t.write));
+    if ("reason" in filled) return left(filled.reason);
+    const splices = targets.map((t) => points(source, t));
+    const labels = series.map((s) => fixLabels(source, s));
+    const pivot = child(root, "c:pivotSource");
+    splices.push(...labels.flatMap((l) => l.splices), ...(pivot ? [remove(pivot)] : []));
+    const warnings: FillWarning[] = [];
+    if (labels.some((l) => l.replaced)) warnings.push("label-made-automatic");
+    if (pivot) warnings.push("pivot-link-removed");
+    writePart(parts, chart, splice(source, splices));
+    parts.set(book, filled.file);
+    return { filled: true, warnings };
+  } catch (error) {
+    if (error instanceof Left) return left(error.reason);
+    // A damaged workbook costs this chart, not the file; one that is unsafe or too large still refuses the file.
+    if (error instanceof PptxRefused && (error.code === "broken" || error.code === "not-a-pptx")) return left("unreadable-chart");
+    throw error;
+  }
+}
