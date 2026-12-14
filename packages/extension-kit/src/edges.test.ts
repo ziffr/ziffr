@@ -29,7 +29,8 @@ const manifest = (fn: (m: Record<string, any>) => void) => { // eslint-disable-l
 const APACHE = "Apache License\nVersion 2.0, January 2004\n";
 
 describe("every problem of every bad Extension, as the command writes it", () => {
-  it("says what is wrong, in words, with its file and line", () => {
+  // Checks every bad Extension in one go: under a second alone, but over the 5 s default on a loaded CI runner.
+  it("says what is wrong, in words, with its file and line", { timeout: 30_000 }, () => {
     const out: Record<string, string[]> = {};
     for (const name of readdirSync(join(TEST, "bad")).sort()) {
       const files = new Map(GOOD);
