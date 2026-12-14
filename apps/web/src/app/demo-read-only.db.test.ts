@@ -62,6 +62,8 @@ const CASES: Record<string, Case> = {
   "approval-hand-over-actions:handOverApproval": { blocked: (i) => [i.approval, "someone"] },
   "access-actions:whoCanSee": { reads: (i) => ["dashboard", i.dashboard] },
   "access-actions:accessWays": { reads: (i) => ["dashboard", i.dashboard] },
+  "access-actions:hiddenPlacementCount": { reads: (i) => [i.ownMetric] },
+  "access-actions:takeMetricOffHidden": { blocked: (i) => [i.ownMetric] },
   "access-actions:requestAccess": { nothing: "Sara sees every dashboard of the demo, so there is nothing to ask for", open: (i) => ["dashboard", i.otherDashboard] },
   "access-actions:decideAccess": { nothing: "the demo holds no access request to decide", open: () => [1, true] },
   "actions:setViewer": { outside: "chooses whose view is shown: a cookie, no row" },

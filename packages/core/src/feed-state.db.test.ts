@@ -15,6 +15,7 @@ import { rollUpAtLock, rollUpJob } from "./raw-roll-up";
 import { readForReplacing, replaceValue } from "./replace-value";
 import { submitObservation } from "./api-submissions";
 import { consolidationPreview } from "./consolidate-period";
+import { undoValue } from "./undo-value";
 
 const lie = vi.hoisted(() => ({ on: false }));
 vi.mock("./submissions", async (orig) => {
@@ -173,7 +174,7 @@ async function withPerson(over: Record<string, unknown> = {}) {
   const ann = await f.w.person("member");
   await f.w.token(f.m.id, ann); await f.w.share(f.m.id, ann);
   const person = (value: number) => submitObservation(f.w.actor(ann, "member"), f.m.slug, { value, period });
-  return { ...f, person };
+  return { ...f, person, ann };
 }
 
 describe("a routine resend never counts a set twice (spec 0110, a resend after a Correction)", () => {
@@ -430,29 +431,34 @@ describe("a Feed's mark follows its rows (spec 0110, the Feed's own undone set a
     expect(await figure(w, m.id)).toBe(6);
   });
 
-  it("a second edit after the rows come back sends a new notice", async () => {
-    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
+  it("a second edit after a person's Undo brought the rows back sends a new notice", async () => {
+    const { w, m, feed, person, ann, owner } = await withPerson();
     await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);
-    await submitFeedObservations(feed, set(m.slug, [5]), quiet());
-    await correct(w, m.id, 9);
+    await submitFeedObservations(feed, set(m.slug, [1, 2]), quiet());
+    // The stored figure no longer matches what the live rows make (as after an edit outside), so a person's value supersedes them all.
+    await db().from("observations").update({ value: 100, value_sealed: null }).eq("id", await newestId(m.id));
+    const live = async () => (await raw(m.id)).filter((r) => r.feed_id === feed.feedId).length;
+    const mark = async () => (await db().from("feed_set_marks").select("edit_noticed").eq("feed_id", feed.feedId).eq("metric_id", m.id)).data![0].edit_noticed;
+    const refused = async () => expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0]).toMatchObject({ status: "refused", code: "period_edited_by_person" });
     const before = await notices(w.id);
-    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("refused");
+    expect((await person(4)).ok).toBe(true);
+    expect(await live()).toBe(0);
+    await refused();
     const first = await notices(w.id);
     expect(first).toBeGreaterThan(before);
-    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("refused");
+    await refused();
     expect(await notices(w.id)).toBe(first);
-    // The rows come back live the way a take-back puts them (state live, left_at_write cleared): the notice is owed again.
-    const back = await db().from("raw_records").update({ state: "live", left_at_write: null }).eq("metric_id", m.id).eq("period_start", period).eq("feed_id", feed.feedId).eq("state", "voided").select("id");
-    expect(back.data?.length).toBe(8);
-    const mark = async () => (await db().from("feed_set_marks").select("edit_noticed").eq("feed_id", feed.feedId).eq("metric_id", m.id)).data![0].edit_noticed;
+    await undoValue(w.actor(ann, "member"), { metric: m.slug, period });
+    expect(await live()).toBe(8);
+    expect(await figure(w, m.id)).toBe(100);
     expect(await mark()).toBe(false);
-    await correct(w, m.id, 11);
-    expect((await submitFeedObservations(feed, set(m.slug, [6]), quiet()))[0].status).toBe("refused");
+    expect((await person(4)).ok).toBe(true);
+    await refused();
     expect(await notices(w.id)).toBe(first + (first - before));
     expect(await mark()).toBe(true);
-    expect(await figure(w, m.id)).toBe(11);
   });
 
+  // A regression guard only: it passes with or without the trigger on raw_records.
   it("Correction, Lock with its clean-up, unlock, then a resend: unchanged and the corrected figure stays", async () => {
     const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "sum" });
     await setFeedWinsOverPeople(w.actor(owner), feed.feedId, false);

@@ -8,6 +8,7 @@ import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { hostedByCloud } from "./installation-days";
 import { isInstallationAdmin } from "./installation-admins";
+import { personBlocked } from "./user-block";
 import { recordAudit } from "./audit-log";
 import { HIDDEN_CHARACTERS } from "./profile";
 
@@ -91,6 +92,13 @@ export async function organisationActor(person: { personId: string }, organisati
     const { data: org, error: e2 } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
     if (e2) throw new Error("The Organisation could not be read.");
     if (!org?.implicit || !(await isInstallationAdmin(person))) throw new Forbidden("Only an Organisation Admin may do that.");
+    // A blocked account is stopped here by a check, not only by the sign-in ban: an operator whose account is blocked reaches nothing through this path.
+    if (await personBlocked(person.personId)) throw new Forbidden("Only an Organisation Admin may do that.");
+    // An Organisation Block in this Organisation stops the operator too (blocked first, made an Installation Admin later, or a race with the
+    // block). Fails closed: a read that fails refuses.
+    const { data: blockRow, error: e3 } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
+    if (e3) throw new Forbidden("Only an Organisation Admin may do that.");
+    if (blockRow) throw new Forbidden("Only an Organisation Admin may do that.");
   }
   return { personId: person.personId, organisationId };
 }

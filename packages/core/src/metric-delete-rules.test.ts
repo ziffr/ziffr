@@ -55,3 +55,17 @@ describe("a deck that lets go of a Metric", () => {
   });
   it("is the same document when it names none of them", () => expect(deckWithout(document, new Set([9]), false).document).toBe(document));
 });
+
+describe("a deck that lets go of a Metric for sight, with slides that keep a Snapshot's numbers", () => {
+  const widget = (id: string, parentId: string) => ({ id, typeName: "shape", type: "ziffr-widget", parentId, props: { template: "line", metricIds: [1], settings: "{}" } });
+  const document = { store: {
+    "shape:frozen": { id: "shape:frozen", typeName: "shape", type: "frame", meta: { snapshot: 7 }, props: {} },
+    "shape:kept": widget("shape:kept", "shape:frozen"),
+    "shape:live": widget("shape:live", "shape:page"),
+  } };
+  it("leaves them as they are, and deleting a Metric still takes them too", () => {
+    const store = (d: unknown) => Object.keys((d as typeof document).store).sort();
+    expect(store(deckWithout(document, new Set([1]), false, true).document)).toEqual(["shape:frozen", "shape:kept"]);
+    expect(store(deckWithout(document, new Set([1]), false).document)).toEqual(["shape:frozen"]);
+  });
+});

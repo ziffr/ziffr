@@ -184,7 +184,7 @@ export type PlannedRows = {
 /** What each of many people sees, with the facts read once: the dashboards they may open (as `visibleDashboards`)
  * and the Metrics (as `visibleMetricIds`). For saying who will not see something; decided by the same rules.
  * `planned` adds rows that are not stored, so the same rules answer for what would be made. */
-export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows, leaveOut?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
+export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows, leaveOut?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }, blank?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
   const [storedTokens, storedShares, { data: storedDashboards }, { data: allDecks }] = await Promise.all([
     tokenFacts(ws), getShares(ws),
     db().from("dashboards").select("id, owner_id, workspace_id").eq("workspace_id", ws),
@@ -200,7 +200,9 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   const dashboards = unowned([...(storedDashboards ?? []), ...here(planned?.dashboards)], leaveOut?.dashboards);
   // Every dashboard and deck: an owner sees what their own shows (#2949), not only what is shared.
   const decks = unowned(allDecks ?? [], leaveOut?.decks);
-  const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number), decks.map((d) => d.id as number)];
+  // `blank`: boards whose contents give nobody sight (#2958): for working out what stays visible once these boards no longer show a
+  // Metric. The boards themselves stay (their Shares still open them); only what they show is left out, for everyone.
+  const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number).filter((id) => !blank?.dashboards?.has(id)), decks.map((d) => d.id as number).filter((id) => !blank?.decks?.has(id))];
   const [{ data: storedWidgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("dashboard_id, metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
     sharedDecks.length ? db().from("decks").select("id, document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
