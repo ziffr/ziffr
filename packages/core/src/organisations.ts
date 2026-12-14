@@ -84,6 +84,8 @@ export async function deleteOrganisationIfEmpty(id: string): Promise<boolean> {
 
 /** The person as an Organisation Admin of the Organisation, or Forbidden: the one check every Organisation operation starts with. */
 export async function organisationActor(person: { personId: string }, organisationId: string): Promise<OrganisationActor> {
+  // A blocked account is stopped here by a check, not only by the sign-in ban, whether it is an Admin by its own row or as the operator.
+  if (await personBlocked(person.personId)) throw new Forbidden("Only an Organisation Admin may do that.");
   const { data, error } = await db().from("organisation_admins").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
   if (!data) {
@@ -92,8 +94,6 @@ export async function organisationActor(person: { personId: string }, organisati
     const { data: org, error: e2 } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
     if (e2) throw new Error("The Organisation could not be read.");
     if (!org?.implicit || !(await isInstallationAdmin(person))) throw new Forbidden("Only an Organisation Admin may do that.");
-    // A blocked account is stopped here by a check, not only by the sign-in ban: an operator whose account is blocked reaches nothing through this path.
-    if (await personBlocked(person.personId)) throw new Forbidden("Only an Organisation Admin may do that.");
     // An Organisation Block in this Organisation stops the operator too (blocked first, made an Installation Admin later, or a race with the
     // block). Fails closed: a read that fails refuses.
     const { data: blockRow, error: e3 } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
