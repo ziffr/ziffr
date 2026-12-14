@@ -1,0 +1,75 @@
+<div data-cohort-scroll=true>
+<table>
+<tr>
+<th>
+"Months since start"
+<th>
+"0"
+<th>
+"1"
+<th>
+"2"
+<th>
+"3"
+<th>
+"4"
+<tr>
+<th scope=row>
+"Jan 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,000 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"800 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"640 €64 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"512 €51 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"410 €41 %"
+<tr>
+<th scope=row>
+"Feb 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,050 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"840 €80 %"
+<td data-cohort-cell=blank>
+"–"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"538 €51 %"
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Mar 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,100 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"880 €80 %"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"704 €64 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"Apr 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,150 €"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"920 €80 %"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<tr>
+<th scope=row>
+"May 25"
+<td data-cohort-cell=value style=color: var(--foreground);>
+"1,200 €"
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+<td data-cohort-cell=later>
+"Swipe for later periods."
+"Each row is a start period, each column the months since start; 0 is the start period itself. Under each value after the first: its part of the row's first value."
+"Lighter and darker mean only lower and higher; every value is written."
+"1 cell has no value and is left blank, not 0."
+"Needs: a Breakdown whose rows are start periods, like 2026-01; at least 2 start periods and 2 periods since start; a period with no row for a start stays blank, never 0."

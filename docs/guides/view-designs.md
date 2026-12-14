@@ -49,6 +49,7 @@ Every built-in View below is itself a View Design, so you can export it from **W
 | What is usual? (`histogram`) | `histogram` with `show: "values"` | One Metric with at least 8 periods of values (fewer: it says so in words). |
 | Is it unusual? (`control`) | `control` with `show: "values"` | One Metric with at least 8 periods of values that are not all the same and few gaps; otherwise it says why it is not drawn and lists what it needs. |
 | Step by step (`funnel`) | `funnel` with `show: "steps"` | A Slot of several Metrics with `"min": 2`: 2 to 8 Metrics in order, in one Unit and one Period, each once. Otherwise it says why it is not drawn. A step the viewer may not see is left out and said to be not available. |
+| By start period (`cohort`) | `cohort` with `show: "breakdown"` | A Slot of one Metric whose Breakdown has one row per start period, labelled like `2026-01`, `2026-Q1`, `2026` or a first day, in the Metric's own period. A label that is not such a period makes it name the label and draw nothing. At least 2 starts and 2 periods; the latest 12 starts and 12 columns are drawn. |
 
 **What a design cannot do.** The parts and marks above are fixed building blocks: a design arranges and combines them, and it cannot add a chart type, a colour or a font (colours are Theme tones, so a design fits every Theme). Numbers that Ziffr does not already compute go through an [Analysis Recipe](analysis-recipes.md), which a design draws with `recipe.` shows. Findings and the Free layout are not View Designs: they stay built in (spec 0024).
 

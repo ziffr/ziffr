@@ -1,0 +1,2 @@
+"Needs at least 2 start periods and 2 periods since start; Revenue has 1 start period and 1 period."
+"Needs: a Breakdown whose rows are start periods, like 2026-01; at least 2 start periods and 2 periods since start; a period with no row for a start stays blank, never 0."

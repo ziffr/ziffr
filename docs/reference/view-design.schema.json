@@ -1933,6 +1933,26 @@
         },
         {
           "type": "object",
+          "description": "A Cohort Grid: the Metric's Breakdown whose rows are START PERIODS (labels like 2026-01, 2026-Q1 or a first day, in the Metric's own period), as a grid of start period (rows) by periods since start (columns, 0 is the start period itself). A cell is the value of that row in that period as it was given and, after the first, its share of the row's first value (not for a unit in %); lighter and darker mean only lower and higher, every value is written. A start with no row in a period stays blank, never 0; a period still running is marked. It draws the latest 12 starts and 12 columns and says how many were not drawn, and needs at least 2 starts and 2 periods. Where a row's label is not a period of the Metric's kind, the chart names it and draws nothing. It scrolls sideways inside its own card.",
+          "properties": {
+            "mark": {
+              "const": "cohort"
+            },
+            "show": {
+              "const": "breakdown"
+            },
+            "when": {
+              "$ref": "#/$defs/when"
+            }
+          },
+          "required": [
+            "mark",
+            "show"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "Boxes inside boxes, every box an exact number. `show` is `formula`: the parts of a Derived Metric's formula, from the Metric's own value in its latest period down through each part; the parts of a sum share the width of the box above them by their size, the factors of a product or a ratio are laid side by side equally and are not to scale; the first Slot must be a Derived Metric whose inputs are all shared with the viewer; at most 4 levels and 24 boxes. `show` is `breakdown`: the rows of the Metric's newest Breakdown, a row under the row it is a part of (a Breakdown row may name a parent row, at most 4 levels down and 200 rows), under the Metric's own value for that period; a row's number is its own as it was given and where its parts add up to another number both are said, a negative row is hatched, at most 24 boxes with the smallest rows grouped as Other rows.",
           "properties": {
             "mark": {

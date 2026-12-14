@@ -105,6 +105,14 @@ const funnelData = (values: (number[] | number | null)[], opts: { unit?: (i: num
 };
 const STEPS = [-10, -11, -12, -13];
 
+// A fixed day, so a period still running is the same in every run.
+const dated = (d: CanvasData): CanvasData => ({ ...d, today: "2026-06-20" });
+// A Cohort Grid (spec 0117): a Breakdown whose rows are start periods, counted in each later period; `drop` blanks cells, `n` is how many months.
+const cohortBy = (n: number, opts: { gap?: boolean; labels?: (i: number) => string } = {}): CanvasData["breakdowns"][number] => {
+  const month = (i: number) => `${2025 + Math.floor((i + 0) / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+  return Object.fromEntries(Array.from({ length: n }, (_, p) => [`${month(p)}-01`, Array.from({ length: p + 1 }, (_, s) => ({ label: opts.labels ? opts.labels(s) : month(s), value: Math.round(1000 * Math.pow(0.8, p - s) * (1 + s / 20)) })).filter((r) => !(opts.gap && r.label === month(1) && p === 3))]));
+};
+
 const CASES: [string, TemplateId, number[], WidgetSettings, CanvasData][] = [
   ["number", "number", [REVENUE], { window: 12 }, base()],
   ["number-churn", "number", [CHURN], { window: 12 }, base()],
@@ -185,6 +193,12 @@ const CASES: [string, TemplateId, number[], WidgetSettings, CanvasData][] = [
   ["funnel-hidden-step", "funnel", STEPS, {}, funnelData([1000, 640, 410, 120], { without: [1] })],
   ["funnel-unit-mismatch", "funnel", STEPS, {}, funnelData([1000, 640, 410, 120], { unit: (i) => (i === 2 ? "€" : "people") })],
   ["funnel-zero-and-missing", "funnel", STEPS, {}, funnelData([1000, 0, null, 0])],
+  // Cohort Grid (spec 0117): a grid of 5 starts, a blank cell, a Breakdown that is not shaped as periods, one start only, and more starts than a phone draws.
+  ["cohort", "cohort", [REVENUE], {}, dated(withBreakdowns(base(), REVENUE, cohortBy(5)))],
+  ["cohort-gap", "cohort", [REVENUE], {}, dated(withBreakdowns(base(), REVENUE, cohortBy(5, { gap: true })))],
+  ["cohort-not-periods", "cohort", [REVENUE], {}, dated(base())],
+  ["cohort-one-start", "cohort", [REVENUE], {}, dated(withBreakdowns(base(), REVENUE, cohortBy(1)))],
+  ["cohort-many", "cohort", [REVENUE], {}, dated(withBreakdowns(base(), REVENUE, cohortBy(16)))],
 ];
 
 describe("the built-in Views draw as before", () => {
