@@ -60,6 +60,10 @@ export function MethodPicker({ ids, explains = null, writes = false, openEntry =
     pickerList(ids, explains).then((l) => { if (n === asked.current) { setList({ ...l, key }); setFailed(false); } }, () => { if (n === asked.current) setFailed(true); });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the canvas
   }, [key]);
+  const ticked = list?.standing?.ticked ?? [];
+  const first = ticked.length > 0;
+  // Keyed by the suggestion, so another canvas starts on its own ticks.
+  const standing = list && <StandingEntry key={ticked.join(",")} canvas={list.canvas} suggested={ticked} calculated={list.standing?.calculated} />;
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">Pick the question you want answered. What fits the Metrics on the canvas comes first; a question that does not fit stays here, greyed, with the reason.</p>
@@ -68,8 +72,15 @@ export function MethodPicker({ ids, explains = null, writes = false, openEntry =
       {failed && <p role="alert" className="text-xs text-destructive">The list could not be loaded. Try again in a moment.</p>}
       {list?.notice && <p role="note" className="text-xs text-muted-foreground">{list.notice}</p>}
       {!list && !failed && <p className="text-xs text-muted-foreground">Loading the list…</p>}
+      {/* Three or more of one kind on the canvas: the question that ranks them comes first, ticked (#2843). */}
+      {standing && first && (
+        <section aria-label="What fits your canvas">
+          <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">What fits your canvas</h3>
+          {standing}
+        </section>
+      )}
       {list && <PickerGroups list={list} openId={openId} onPick={(id) => setOpenId((cur) => (cur === id ? null : id))} ask={(e) => <Open key={`${e.id}:${list.key}`} entry={e} list={list} onResult={onResult} />} />}
-      {list && <StandingEntry canvas={list.canvas} />}
+      {standing && !first && standing}
       {/* Only those who may add a Method to the Workspace are shown the way to write one: for everyone else there is no link. */}
       {writes && <p className="border-t border-[var(--border)] pt-3 text-xs text-muted-foreground">Can&rsquo;t find the question you want? <Link href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Write your own method</Link></p>}
     </div>

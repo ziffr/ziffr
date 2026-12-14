@@ -3,6 +3,8 @@
 // sits after the other questions because it takes many Metrics of one kind (3 to 50) rather than a few in named Slots. The person
 // ticks the Metrics on the canvas that measure the same thing, may name a day inside the period they want, and asks. With more peers
 // than the Workspace's Feature Access allows the button is greyed and the reason is said in a line; the server checks it again.
+// Where the canvas holds three or more of one kind it is shown first with those ticked (the core says which, #2843); a Metric
+// calculated from others is never among them, and says so.
 // The answer is shown in place: its words first, then the chart, as under the canvas. Only what the server returned is shown.
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { CanvasMetric } from "@ziffr/core/analysis-picker";
@@ -23,9 +25,9 @@ import { cn } from "@/lib/utils";
 type Shown = { takeaway: Takeaway; style: NumberStyle; yearStart: YearStart; widget: PinnableWidget };
 
 /** The question "Where does each stand?" with its Metrics and period; `canvas` is the Metrics the person sees on the canvas. */
-export function StandingEntry({ canvas }: { canvas: CanvasMetric[] }) {
+export function StandingEntry({ canvas, suggested = [], calculated = [] }: { canvas: CanvasMetric[]; /** Ticked to begin with. */ suggested?: number[]; /** Calculated from others on the canvas: said beside them. */ calculated?: number[] }) {
   const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState<number[]>([]);
+  const [chosen, setChosen] = useState<number[]>(suggested);
   const [on, setOn] = useState("");
   const [grey, setGrey] = useState<{ allowed: number; greyed: boolean; reason: string | null } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function StandingEntry({ canvas }: { canvas: CanvasMetric[] }) {
               {canvas.map((m) => (
                 <label key={m.id} className="flex min-h-11 min-w-0 items-center gap-2 text-sm text-foreground">
                   <NativeCheckbox checked={chosen.includes(m.id)} onChange={(ev) => change(ev.target.checked ? [...chosen, m.id] : chosen.filter((i) => i !== m.id))} />
-                  <span dir="auto" className="break-words">{m.name}</span>
+                  <span className="min-w-0"><span dir="auto" className="break-words">{m.name}</span>{calculated.includes(m.id) && <span className="block text-xs text-muted-foreground">Calculated from others here, so it is not ticked for you.</span>}</span>
                 </label>
               ))}
               {canvas.length === 0 && <p>Put some Metrics on the canvas first.</p>}
