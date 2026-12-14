@@ -12,11 +12,11 @@ import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { isPeriodStart, type Span, periodEnd, periodStart, shiftPeriod, type YearStart } from "@ziffr/core/periods";
 import { fillPptxInWorker, listPptxInWorker } from "@ziffr/core/pptx/in-worker";
 import type { ListedPlace } from "@ziffr/core/pptx/list";
-import { type ChartPlace, type Place, type TextValue, writeValue } from "@ziffr/core/pptx/places";
+import { type ChartPlace, defaultFormat, type Place, type TextValue, writeValue } from "@ziffr/core/pptx/places";
 import { scanText } from "@ziffr/core/pptx/scan";
 import type { Metric, Period } from "@ziffr/core/types";
 import { writePeriod } from "@ziffr/figures";
-import { type FillSpot, readOwnFile, refKey, refusing } from "./fill-spots";
+import { type FillSpot, type PeriodRule, readOwnFile, refKey, refusing } from "./fill-spots";
 import { assertMay, OWN_POWERPOINT_LIMITS } from "./own-powerpoint";
 import { inSlot } from "./slots";
 
@@ -73,6 +73,8 @@ function figure(data: Data, spot: Extract<FillSpot, { holds: "number" }>, chosen
   return then === 0 ? null : ((now - then) / Math.abs(then)) * 100;
 }
 
+const changeOf = (spot: Extract<FillSpot, { holds: "number" }>) => (spot.rule.startsWith("change-") ? spot.change : undefined);
+
 const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 /** New point names for a chart whose old ones name periods; undefined where they name something else. */
@@ -128,9 +130,36 @@ function placeOf(data: Data, spot: FillSpot, listed: ListedPlace, chosen: Chosen
     if (spot.rule === "year-before") start = yearBefore(start, span);
     value = { period: { start, span, yearStart, short } };
   } else if (spot.holds === "number" && listed.holds === "number") {
-    value = { number: figure(data, spot, chosen), format: spot.format ?? listed.format };
+    value = { number: figure(data, spot, chosen), format: spot.format ?? defaultFormat(listed.format, changeOf(spot)) };
   } else throw new Refused("These choices do not fit this file. Open it again.");
   return { place: { ...spot.ref, value }, line: { old: spot.ref.old, new: writeValue(value), noValue: "number" in value && value.number === null, warnings: [] } };
+}
+
+/** The figures of one Metric as a Fill Spot would take them, at its latest period with a value; for the mapping screen's
+ * "How it is written". A null is a figure there is none of. */
+export type FigurePreview = Partial<Record<Exclude<PeriodRule, `change-${string}`> | `${Extract<PeriodRule, `change-${string}`>}:${"difference" | "percent"}`, number | null>>;
+
+const PREVIEWS = [
+  ["chosen"], ["before"], ["year-before"], ["target"],
+  ["change-before", "difference"], ["change-before", "percent"], ["change-year-before", "difference"], ["change-year-before", "percent"],
+] as const;
+const MAX_PREVIEWS = 100;
+
+/** Previews for the Metrics asked for. The ids come from a browser: only Metrics this person may see are answered, and
+ * only values they may use, read as for the Filled Copy. */
+export async function previewFigures(actor: Actor, input: unknown): Promise<Record<number, FigurePreview>> {
+  assertMay(actor);
+  await assertFeature(actor, "own_powerpoint");
+  if (!Array.isArray(input) || input.length > MAX_PREVIEWS || !input.every((i) => Number.isInteger(i))) throw new Refused("Open the file again.");
+  const wanted = new Set(input as number[]);
+  const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
+  return Object.fromEntries(data.metrics.filter((m) => wanted.has(m.id)).map((metric) => {
+    const latest = (data.series[metric.slug] ?? []).reduce<string | null>((last, p) => (valueOf(data, metric, p.period) !== null && (!last || p.period > last) ? p.period : last), null);
+    const figures = latest
+      ? Object.fromEntries(PREVIEWS.map(([rule, change]) => [change ? `${rule}:${change}` : rule, figure(data, { holds: "number", metric: metric.id, rule, change } as Extract<FillSpot, { holds: "number" }>, { span: metric.period, start: latest })]))
+      : {};
+    return [metric.id, figures];
+  }));
 }
 
 async function build(actor: Actor, id: unknown, period: unknown) {

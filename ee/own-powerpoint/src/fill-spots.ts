@@ -115,12 +115,12 @@ type Stored<H> = Extract<FillSpot, { holds: H }> | null;
 export type MappingPlace =
   | (Listed<"number"> & { spot: Stored<"number"> })
   | (Listed<"period"> & { spot: Stored<"period"> })
-  | { holds: "chart"; name: string; ref: ChartRef; series: { index: number; name: string }[]; spot: Stored<"chart"> };
+  | { holds: "chart"; name: string; title?: string; kind: string; ref: ChartRef; series: { index: number; name: string }[]; spot: Stored<"chart"> };
 
 /** What the mapping screen shows of one file. */
 export type MappingScreen = {
   name: string;
-  slides: { slide: number; places: MappingPlace[]; left: ListedSlide["left"] }[];
+  slides: { slide: number; title?: string; places: MappingPlace[]; left: ListedSlide["left"] }[];
   /** Only the Metrics this person may see. */
   metrics: { id: number; name: string; period: string }[];
 };
@@ -136,12 +136,13 @@ export async function mappingScreen(actor: Actor, id: unknown): Promise<MappingS
     const stored = new Map(file.spots.map((s) => [refKey(s.ref), masked(s, seen)]));
     return {
       name: file.name,
-      slides: slides.map(({ slide, places, left }) => ({
+      slides: slides.map(({ slide, title, places, left }) => ({
         slide,
+        title,
         left,
         places: places.map((p): MappingPlace => {
           const spot = stored.get(refKey(p.ref)) ?? null;
-          if (p.holds === "chart") return { holds: "chart", name: p.name, ref: p.ref, series: p.series.map((s) => ({ index: s.index, name: s.name })), spot: spot?.holds === "chart" ? spot : null };
+          if (p.holds === "chart") return { holds: "chart", name: p.name, title: p.title, kind: p.kind, ref: p.ref, series: p.series.map((s) => ({ index: s.index, name: s.name })), spot: spot?.holds === "chart" ? spot : null };
           if (p.holds === "number") return { ...p, spot: spot?.holds === "number" ? spot : null };
           return { ...p, spot: spot?.holds === "period" ? spot : null };
         }),

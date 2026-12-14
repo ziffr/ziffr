@@ -2,16 +2,16 @@
 // The mapping screen (spec 0118, ticket 7; GLOSSARY: Fill Spot, Period Rule): slide by slide, every number, date word and
 // chart of the file with a Metric and a period to choose. Nothing is chosen for the person. Only types come from the core
 // package; all text of the file is shown as text. The server checks every choice again.
-import { useState, useTransition } from "react";
-import type { MappingPlace, MappingScreen, PeriodRule } from "@ziffr/ee-own-powerpoint";
-import { writeValue, type NumberFormat } from "@ziffr/core/pptx/places";
+import { useEffect, useState, useTransition } from "react";
+import type { FigurePreview, MappingPlace, MappingScreen, PeriodRule } from "@ziffr/ee-own-powerpoint";
+import { defaultFormat, writeValue, type NumberFormat } from "@ziffr/core/pptx/places";
 import { NUMBER_STYLES } from "@ziffr/core/number-style";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
-import { keepSpots } from "../actions";
+import { figuresOf, keepSpots } from "../actions";
 
 /** The value of a select for "not chosen" and for a stored Metric the person no longer sees. */
 const LEAVE = "";
@@ -71,10 +71,12 @@ function MetricSelect({ id, label, value, metrics, onChange }: { id: string; lab
   );
 }
 
-function Writing({ id, value, format, change }: { id: string; value: number; format: NumberFormat; change: (f: NumberFormat) => void }) {
+/** `value` is the person's own latest figure; without one, `example` stands in and is called that. */
+function Writing({ id, value, example, format, change }: { id: string; value: number | null | undefined; example: number; format: NumberFormat; change: (f: NumberFormat) => void }) {
+  const known = typeof value === "number";
   return (
     <details className="col-span-full text-sm">
-      <summary className="cursor-pointer text-muted-foreground">How it is written: <span className="tabular-nums text-foreground">{writeValue({ number: value, format })}</span></summary>
+      <summary className="cursor-pointer text-muted-foreground">How it is written: <span className="tabular-nums text-foreground">{writeValue({ number: known ? value : example, format })}</span>{known ? "" : " (an example)"}</summary>
       <div className="mt-2 grid grid-cols-5 gap-3">
         <Field><FieldLabel htmlFor={`${id}-before`}>Before</FieldLabel><Input id={`${id}-before`} maxLength={20} value={format.before ?? ""} onChange={(e) => change({ ...format, before: e.target.value })} /></Field>
         <Field><FieldLabel htmlFor={`${id}-after`}>After</FieldLabel><Input id={`${id}-after`} maxLength={20} value={format.after ?? ""} onChange={(e) => change({ ...format, after: e.target.value })} /></Field>
@@ -94,11 +96,37 @@ function Writing({ id, value, format, change }: { id: string; value: number; for
   );
 }
 
-function Place({ id, place, choice, metrics, set }: { id: string; place: MappingPlace; choice: Choice; metrics: Metrics; set: (c: Choice) => void }) {
+/** What the number will be written from: the figure of the chosen rule, and the shape it takes unless corrected. */
+function written(place: Extract<MappingPlace, { holds: "number" }>, choice: Extract<Choice, { holds: "number" }>, preview: FigurePreview | undefined) {
+  const change = choice.rule.startsWith("change-") ? choice.change : undefined;
+  const key = (change ? `${choice.rule}:${change}` : choice.rule) as keyof FigurePreview;
+  return { value: preview?.[key], example: change === "percent" ? 4.2 : place.value, format: choice.format ?? defaultFormat(place.format, change) };
+}
+
+/** The sentence a place stands in, with the place itself marked, so that two in one sentence are told apart. */
+function Sentence({ text, at, old }: { text: string; at: number; old: string }) {
+  return (
+    <p className="mb-3 [overflow-wrap:anywhere]">
+      {text.slice(0, at)}<mark className="rounded-sm bg-primary/15 px-0.5 font-semibold text-foreground">{text.slice(at, at + old.length)}</mark>{text.slice(at + old.length)}
+    </p>
+  );
+}
+
+function Place({ id, place, choice, metrics, figures, set }: { id: string; place: MappingPlace; choice: Choice; metrics: Metrics; figures: Record<number, FigurePreview>; set: (c: Choice) => void }) {
   return (
     <li className="p-4">
-      {place.holds === "chart" ? <p className="font-medium [overflow-wrap:anywhere]">Chart: {place.name}</p> : <p className="font-medium [overflow-wrap:anywhere]">{place.context}</p>}
-      <p className="mb-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">{place.holds === "chart" ? "Choose a Metric for every series, or leave them all." : `${place.holds === "period" ? "Date word" : "Number"} ${place.ref.old} in ${place.name}`}</p>
+      {place.holds === "chart" ? (
+        <>
+          <p className="font-medium [overflow-wrap:anywhere]">{place.title ?? place.name}</p>
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{place.kind}. Series: {place.series.map((x, i) => x.name || `Series ${i + 1}`).join(", ")}</p>
+          <p className="mb-3 text-sm text-muted-foreground">Choose a Metric for every series, or leave them all.</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">{place.name}{place.holds === "period" ? ", date word" : ""}</p>
+          <Sentence text={place.context} at={place.at} old={place.ref.old} />
+        </>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {choice.holds === "number" && place.holds === "number" && (
           <>
@@ -107,20 +135,20 @@ function Place({ id, place, choice, metrics, set }: { id: string; place: Mapping
               <>
                 <Field>
                   <FieldLabel htmlFor={`${id}-rule`}>Which figure</FieldLabel>
-                  <NativeSelect id={`${id}-rule`} className="w-full" value={choice.rule} onChange={(e) => set({ ...choice, rule: e.target.value as PeriodRule })}>
+                  <NativeSelect id={`${id}-rule`} className="w-full" value={choice.rule} onChange={(e) => set({ ...choice, rule: e.target.value as PeriodRule, format: null })}>
                     {RULES.map(([v, words]) => <option key={v} value={v}>{words}</option>)}
                   </NativeSelect>
                 </Field>
                 {choice.rule.startsWith("change-") && (
                   <Field>
                     <FieldLabel htmlFor={`${id}-change`}>Change shown</FieldLabel>
-                    <NativeSelect id={`${id}-change`} className="w-full" value={choice.change} onChange={(e) => set({ ...choice, change: e.target.value as "difference" | "percent" })}>
+                    <NativeSelect id={`${id}-change`} className="w-full" value={choice.change} onChange={(e) => set({ ...choice, change: e.target.value as "difference" | "percent", format: null })}>
                       <option value="percent">In percent</option>
                       <option value="difference">As a difference</option>
                     </NativeSelect>
                   </Field>
                 )}
-                <Writing id={id} value={place.value} format={choice.format ?? place.format} change={(format) => set({ ...choice, format })} />
+                <Writing id={id} {...written(place, choice, figures[Number(choice.metric)])} change={(format) => set({ ...choice, format })} />
               </>
             )}
           </>
@@ -147,6 +175,19 @@ export function Mapping({ id, screen }: { id: string; screen: MappingScreen }) {
   const [choices, setChoices] = useState(() => screen.slides.map((s) => s.places.map(start)));
   const [status, setStatus] = useState({ words: "", bad: false });
   const [pending, run] = useTransition();
+  const [figures, setFigures] = useState<Record<number, FigurePreview>>({});
+  // The figures of each Metric chosen for a number are asked for once, to show how they will be written.
+  const missing = [...new Set(choices.flat().flatMap((c) => (c.holds === "number" && Number(c.metric) && !figures[Number(c.metric)] ? [Number(c.metric)] : [])))].slice(0, 100).join();
+  useEffect(() => {
+    if (!missing) return;
+    const ids = missing.split(",").map(Number);
+    void figuresOf(ids).then((answer) => {
+      // A preview that cannot be had leaves the example; an id without an answer is not asked for again.
+      let got: Record<number, FigurePreview> = {};
+      try { got = unwrap(answer); } catch {}
+      setFigures((all) => ({ ...all, ...Object.fromEntries(ids.map((i) => [i, got[i] ?? {}])) }));
+    });
+  }, [missing]);
   const set = (slide: number, place: number, c: Choice) => {
     setStatus({ words: "", bad: false });
     setChoices((all) => all.map((s, i) => (i === slide ? s.map((old, j) => (j === place ? c : old)) : s)));
@@ -166,10 +207,10 @@ export function Mapping({ id, screen }: { id: string; screen: MappingScreen }) {
     <div className="max-w-4xl">
       {screen.slides.map((s, i) => (s.places.length || s.left.length) ? (
         <section key={s.slide} className="mb-6">
-          <h2 className="mb-2 text-lg">Slide {s.slide}</h2>
+          <h2 className="mb-2 text-lg [overflow-wrap:anywhere]">Slide {s.slide}{s.title ? `: ${s.title}` : ""}</h2>
           {s.places.length > 0 && (
             <ul className="stock divide-y rounded-[var(--radius-card)]">
-              {s.places.map((p, j) => <Place key={j} id={`p${i}-${j}`} place={p} choice={choices[i][j]} metrics={screen.metrics} set={(c) => set(i, j, c)} />)}
+              {s.places.map((p, j) => <Place key={j} id={`p${i}-${j}`} place={p} choice={choices[i][j]} metrics={screen.metrics} figures={figures} set={(c) => set(i, j, c)} />)}
             </ul>
           )}
           {s.left.length > 0 && (

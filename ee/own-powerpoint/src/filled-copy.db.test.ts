@@ -9,7 +9,7 @@ import { barChart, chart, chartFrame, deck, paragraph, run, series, textBox } fr
 import { reencryptionJob } from "@ziffr/core/workspace-key-job";
 import { forgetWorkspaceKey, isSealed } from "@ziffr/core/workspace-keys";
 import { getFillSpots, listOwnPowerpointPlaces, mappingScreen, saveFillSpots, type FillSpot } from "./fill-spots";
-import { checkFilledCopy, downloadFilledCopy } from "./filled-copy";
+import { checkFilledCopy, downloadFilledCopy, previewFigures } from "./filled-copy";
 import { replaceOwnPowerpoint, uploadOwnPowerpoint } from "./own-powerpoint";
 
 const FILE = deck(textBox(2, paragraph(run("Revenue 41 in October 2026"))) + chartFrame(3, "c1"), {
@@ -72,6 +72,16 @@ describe("a Filled Copy", () => {
       expect(copy.lines[0]).toMatchObject({ new: "n/a", noValue: true });
       expect(JSON.stringify(copy.lines)).not.toContain("100");
     }
+  });
+
+  it("previews the figures at the latest period with a value, only for Metrics the person sees", async () => {
+    const { w, owner, me, metric } = await setup();
+    const hidden = await w.metric(owner, { name: "Secret" });
+    await w.value(hidden.id, "2026-11-01", 4242);
+    const previews = await previewFigures(me, [metric.id, hidden.id]);
+    expect(Object.keys(previews)).toEqual([String(metric.id)]);
+    expect(previews[metric.id]).toMatchObject({ chosen: 100, before: 80, "change-before:difference": 20, "change-before:percent": 25 });
+    await expect(previewFigures(me, ["1"])).rejects.toThrow("again");
   });
 
   it("has nothing of a Metric the person does not see, or no longer sees", async () => {

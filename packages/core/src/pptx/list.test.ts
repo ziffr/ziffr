@@ -3,7 +3,7 @@ import { barChart, chart, chartFrame, deck, frame, paragraph, rels, run, series,
 import { fillPptx, type Place } from "./fill";
 import { listPptx, type ListedPlace } from "./list";
 import { wholeNumber } from "./missing";
-import { writeValue } from "./places";
+import { defaultFormat, writeValue } from "./places";
 import { scanText } from "./scan";
 import { PptxRefused } from "./xml";
 
@@ -176,6 +176,29 @@ describe("listPptx", () => {
         : { ...p.ref, value: p.holds === "number" ? { number: p.value, format: p.format } : { text: p.ref.old } },
     );
     expect(fillPptx(file, filled).outcomes.every((o) => o.filled)).toBe(true);
+  });
+
+  it("names places in plain words, gives the slide's title and marks each number in its sentence", () => {
+    const title = textBox(2, paragraph(run("Sales"))).replace("</p:cNvPr>", "").replace('name="s2"/>', 'name="s2"/><p:nvPr><p:ph type="title"/></p:nvPr>');
+    const long = "x".repeat(100);
+    const titled = chart(barChart(series(0, "B", [1, 2, 3]))).replace("<c:plotArea>", "<c:title><c:tx><c:rich><a:p><a:r><a:t>Revenue by month</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea>");
+    const [slide] = listPptx(deck(title + textBox(3, paragraph(run(""))) + textBox(4, paragraph(run(`${long} 41 or 41`))) + table(5, [["a", "b"], ["c", "7"]]) + chartFrame(6, "c1"), { charts: [{ xml: titled }] }));
+
+    expect(slide.title).toBe("Sales");
+    expect(slide.places.map((p) => p.name)).toEqual(["Text box 1", "Text box 1", "Table, row 2, column 2", "Chart"]);
+    const [first, second] = slide.places;
+    for (const p of [first, second]) if (p.holds === "number") expect(p.context.slice(p.at, p.at + 2)).toBe("41");
+    expect(first.holds === "number" && second.holds === "number" && [first.context.startsWith("…"), second.at - first.at]).toEqual([true, 0]);
+    expect(slide.places[3]).toMatchObject({ kind: "Column chart", title: "Revenue by month" });
+    expect(JSON.stringify(slide)).not.toContain('"s4"');
+  });
+
+  it("writes a change in percent as percent, whatever stood there", () => {
+    const old = { decimals: 1, style: "1,234.5", before: "€ ", after: "m", scale: 1e6 };
+    expect(writeValue({ number: 4.2, format: defaultFormat(old, "percent") })).toBe("+4.2%");
+    expect(writeValue({ number: 12, format: defaultFormat({ decimals: 0, style: "1,234.5", after: " %" }, "percent") })).toBe("+12 %");
+    expect(writeValue({ number: 1e6, format: defaultFormat(old, "difference") })).toBe("+€ 1.0m");
+    expect(defaultFormat(old)).toBe(old);
   });
 
   it("leaves charts that cannot be filled", () => {

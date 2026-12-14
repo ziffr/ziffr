@@ -189,3 +189,5 @@ All recommendations were accepted.
 7. **Test decks:** found by us, from public sources.
 
 Still pending: a person opens the filled decks in real PowerPoint (ticket 1).
+
+The mapping screen shows no names from inside the file: a place is named by its kind and position ("Text box 1", "Table, row 2, column 3"), the number is highlighted in its sentence, and places are grouped under their slide's title.

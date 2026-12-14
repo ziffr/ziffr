@@ -84,6 +84,14 @@ export function left(reason: LeftReason): Outcome {
 
 const MAX_TEXT = 1000;
 
+/** The shape a number is written in where the person has set none: that of the old text, except for a change. A change
+ * carries its sign, and a change in percent is written as percent ("+4.2%") whatever stood there before. */
+export function defaultFormat(old: NumberFormat, change?: "difference" | "percent"): NumberFormat {
+  if (!change) return old;
+  if (change === "difference" || /^\s?%$/.test(old.after ?? "")) return { ...old, change: true };
+  return { decimals: 1, style: old.style, after: "%", change: true, ...(old.minus ? { minus: old.minus } : {}) };
+}
+
 /** The characters that go into the file for a value. */
 export function writeValue(value: TextValue): string {
   if ("text" in value) return value.text.slice(0, MAX_TEXT);
