@@ -352,7 +352,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `metric` |  | A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`. |
 | `metrics` | list of objects, 1 to 12 items | Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`. |
-| `view` | one of 22 words, such as `number`, `line`, `bars`, `gauge`, `table`, `forecast`, `correlation`, `matrix` (`pnpm showcase vocabulary` lists all) | Default number. A widget with an offered reference must use a view that can draw an offered Metric. |
+| `view` | one of 23 words, such as `number`, `line`, `bars`, `gauge`, `table`, `forecast`, `correlation`, `matrix` (`pnpm showcase vocabulary` lists all) | Default number. A widget with an offered reference must use a view that can draw an offered Metric. |
 
 #### `workspaces[].decks[]`
 
@@ -369,7 +369,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `metric` |  | A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`. |
 | `metrics` | list of objects, 1 to 12 items | Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`. |
-| `view` | one of 22 words, such as `number`, `line`, `bars`, `gauge`, `table`, `forecast`, `correlation`, `matrix` (`pnpm showcase vocabulary` lists all) | Default number. A widget with an offered reference must use a view that can draw an offered Metric. |
+| `view` | one of 23 words, such as `number`, `line`, `bars`, `gauge`, `table`, `forecast`, `correlation`, `matrix` (`pnpm showcase vocabulary` lists all) | Default number. A widget with an offered reference must use a view that can draw an offered Metric. |
 
 #### `workspaces[].shares[]`
 
