@@ -41,27 +41,21 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "workflows", "workspace_announcements", "workspace_deletions",
   "workspace_imports", "workspace_keys", "workspace_seal_progress", "workspace_settable_limits",
   "workspace_usage_calls", "worth_a_look_dismissed",
+  // Made by a trigger on memberships, so a Showcase Workspace has one; it only names who would pay.
+  "workspace_billing",
 ];
 
-/** Tables that could reach outside, or let somebody in, and that a Showcase Workspace still may hold rows in: open gaps to
- * decide (follow-up, see the PR). Each is either guarded in the core alone for now or not at all. Kept apart from the
- * list above so nobody reads them as decided; a decision moves one to a trigger or to SHOWCASE_MAY_HOLD. */
-const SHOWCASE_GAPS_TO_DECIDE: string[] = [
-  "publisher_domains", "recipient_invitation_emails", "release_list_recipients", "release_notice_emails",
-  "test_message_sends", "webhook_inbound_claims", "workspace_billing",
-];
 
 describe("every table, for a Showcase Workspace", () => {
   it("is refused to it, or named as held", async () => {
     const { data: cols, error } = await db().rpc("demo_all_workspace_tables");
     expect(error).toBeNull();
     const refused = new Set(((await db().rpc("showcase_refused_tables")).data ?? []) as string[]);
-    const undecided = ((cols ?? []) as string[]).filter((t) => !refused.has(t) && !SHOWCASE_MAY_HOLD.includes(t) && !SHOWCASE_GAPS_TO_DECIDE.includes(t));
+    const undecided = ((cols ?? []) as string[]).filter((t) => !refused.has(t) && !SHOWCASE_MAY_HOLD.includes(t));
     expect(undecided, `These tables have a workspace_id and no decision for a Showcase Workspace: ${undecided.join(", ")}. Attach practice_refuses to each that could reach outside or let somebody in; otherwise name it in SHOWCASE_MAY_HOLD.`).toEqual([]);
-    expect([...SHOWCASE_MAY_HOLD, ...SHOWCASE_GAPS_TO_DECIDE].filter((t) => refused.has(t)), "A table is both refused and held.").toEqual([]);
-    expect(SHOWCASE_MAY_HOLD.filter((t) => SHOWCASE_GAPS_TO_DECIDE.includes(t)), "A table is both held and a gap.").toEqual([]);
+    expect(SHOWCASE_MAY_HOLD.filter((t) => refused.has(t)), "A table is both refused and held.").toEqual([]);
     // Every named table still exists, so a renamed one does not hide in a list.
     const all = new Set((cols ?? []) as string[]);
-    expect([...SHOWCASE_MAY_HOLD, ...SHOWCASE_GAPS_TO_DECIDE].filter((t) => !all.has(t)), "A listed table is gone.").toEqual([]);
+    expect(SHOWCASE_MAY_HOLD.filter((t) => !all.has(t)), "A listed table is gone.").toEqual([]);
   });
 });

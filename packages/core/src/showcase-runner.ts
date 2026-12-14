@@ -202,7 +202,7 @@ export function alertRefusal(slug: string, n: number, a: { metric: string; by: s
  * thing: a Metric's Owner attaches its Workflow and names its Stand-in. Values were imported before a Workflow is attached, so no
  * Approval starts; the Asking Schedule is stored as intent and the daily job skips a Showcase Workspace; history is written as
  * records by the one history operation, which refuses outside a Showcase and never sends. */
-async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written, profileOf: Map<string, string>, roleOf: Map<string, string>, ownerLabelOf: Map<string, string>): Promise<void> {
+async function makeWorking(by: InstallationActor, owner: Actor, c: CompiledWorkspace, written: Written, profileOf: Map<string, string>, roleOf: Map<string, string>, ownerLabelOf: Map<string, string>): Promise<void> {
   const workspaceId = owner.workspaceId;
   const person = (label: string): string => profileOf.get(label) ?? (() => { throw new ShowcaseRefused(`${c.slug}: “${label}” was not built.`); })();
   const as = (label: string | null | undefined): Actor => {
@@ -234,7 +234,7 @@ async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written,
     prompts: c.history.prompts.map((p) => ({ metricId: metricId(p.metric), personId: idOf(p.person), period: p.period, askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: p.reminders })),
     approvals: c.history.approvals.map((a) => ({ metricId: metricId(a.metric), period: a.period, askerId: idOf(ownerLabelOf.get(a.metric) ?? c.people[0]!.id), approverId: idOf(a.approver), outcome: a.outcome, askedAt: a.askedAt, decidedAt: a.decidedAt, comment: a.comment })),
     threads: c.history.threads.map((t) => ({ metricId: metricId(t.metric), period: t.period, kind: t.kind, askerId: idOf(t.by), assigneeId: idOf(t.to), text: t.text, madeAt: t.madeAt, dueOn: t.dueOn, replies: t.replies.map((r) => ({ authorId: idOf(r.by), text: r.text, at: r.at })), done: t.done })),
-  });
+  }, by);
 }
 
 /** Builds one Workspace of the file, still marked importing, then opens it. Returns its id. A half-made one is deleted. */
@@ -301,7 +301,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     for (const n of m.notes) await writeValueNote(by, { metricId: id, period: n.period, words: n.words });
   }
   at.step = "making Workflows, Stand-ins, Alerts and history";
-  await makeWorking(owner, c, written, profileOf, roleOfLabel, ownerLabelOf);
+  await makeWorking(actor, owner, c, written, profileOf, roleOfLabel, ownerLabelOf);
   // Dashboards go to their owners by the core's own hand-over, after the Shares (which only an owner makes) are in. The Runner stays
   // on as Editor, so a later run can still place offered widgets on it. Only a made-up person of the file is ever named.
   at.step = "handing the dashboards to their owners";

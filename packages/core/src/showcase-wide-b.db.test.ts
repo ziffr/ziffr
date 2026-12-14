@@ -90,8 +90,30 @@ describe("Showcase File widening B", () => {
   it("refuses to write history outside a Showcase Workspace, and for anyone but the Owner", async () => {
     const id = await wsId();
     const empty = { prompts: [], approvals: [], threads: [] };
-    await expect(writeShowcaseHistory({ personId: admin.personId, workspaceId: randomUUID(), role: "owner" }, empty)).rejects.toBeInstanceOf(PracticeRefused);
-    await expect(writeShowcaseHistory({ personId: admin.personId, workspaceId: id, role: "member" }, empty)).rejects.toBeInstanceOf(Forbidden);
+    await expect(writeShowcaseHistory({ personId: admin.personId, workspaceId: randomUUID(), role: "owner" }, empty, admin)).rejects.toBeInstanceOf(PracticeRefused);
+    await expect(writeShowcaseHistory({ personId: admin.personId, workspaceId: id, role: "member" }, empty, admin)).rejects.toBeInstanceOf(Forbidden);
+    // An Owner nobody stands behind (not the Runner, not an Installation Admin) writes no history.
+    const other = { personId: `t-${randomUUID()}` };
+    await expect(writeShowcaseHistory({ personId: other.personId, workspaceId: id, role: "owner" }, empty, other)).rejects.toBeInstanceOf(Forbidden);
+    await expect(writeShowcaseHistory({ personId: other.personId, workspaceId: id, role: "owner" }, empty, admin)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("refuses history for a day that does not start a period of the Metric", async () => {
+    const id = await wsId();
+    const metricId = (await getMetrics(id)).find((m) => m.name === "Sales")!.id;
+    const prompt = { metricId, personId: admin.personId, period: "2026-11-02", askedAt: "2026-12-01T09:00:00Z", answeredAt: null, source: null, reminders: [] };
+    await expect(writeShowcaseHistory({ personId: admin.personId, workspaceId: id, role: "owner" }, { prompts: [prompt], approvals: [], threads: [] }, admin)).rejects.toThrow();
+  });
+
+  it("holds the member rule on a change too, and takes no Contact and no test message", async () => {
+    const id = await wsId();
+    const member = (await must(db().from("memberships").select("user_id").eq("workspace_id", id).eq("role", "member").limit(1)) as { user_id: string }[])[0]!.user_id;
+    const promoted = await db().from("memberships").update({ role: "owner" }).eq("workspace_id", id).eq("user_id", member);
+    expect(promoted.error?.message).toContain("practice_refused:memberships");
+    const contact = await db().from("profiles").insert({ id: `t-${randomUUID()}`, name: "C", role: "", color: "#000", contact_workspace: id });
+    expect(contact.error?.message).toContain("practice_refused:profiles");
+    const sent = await db().rpc("claim_test_message", { p_workspace: id, p_person: admin.personId, p_way: "email", p_per_window: 1, p_window_minutes: 1, p_per_day: 1 });
+    expect(sent.error?.message).toContain("practice_refused:test_message_sends");
   });
 
   it("names the area of each item changed in the database", async () => {
