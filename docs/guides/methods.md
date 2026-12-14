@@ -58,13 +58,24 @@ Every Method has an entry in this file with these parts, in this order. A Method
 | --- | --- |
 | **What it answers** | The question, in the words a person would ask it. |
 | **How it is worked out** | One paragraph: the steps, what is exact and what is not. |
-| **Use it when** | The situations it suits. The picker shows this text. |
+| **In everyday words** | The same for a person who knows nothing about statistics, first in every entry. The picker shows these lines. |
+| **Use it when** | The situations it suits. |
 | **Don't use it when** | The situations it does not suit, and what Ziffr does about each (refuse, caution, use another Method). |
 | **Minimums and checks** | How many periods it needs, and which suitability checks apply to it. |
 | **Worked example** | A small example with real numbers that you can redo by hand. The numbers are what the code gives: `packages/core/src/methods-guide-examples.test.ts` runs the examples and fails when one drifts; the what-if's and the multiple fit's are held by their own tests. |
 | **Reference** | The independent calculation and the outside tool it is held to, and the tolerance. |
 
 ## Correlation
+
+**In everyday words.**
+
+- **What it tells you:** Do my two numbers go up and down together?
+- **For example:** You count visits and revenue each month and want to see whether busy months are also good months.
+- **Not when:** You have fewer than 6 periods where both have a value.
+- **Not when:** One of the two hardly changes.
+- **Not when:** Many periods have no value.
+- **It cannot tell you:** Whether one made the other happen. It only shows what has gone together.
+- **It can be wrong:** Numbers go up and down by themselves, so two of them can look linked by accident. A few unusual periods can also pull the result.
 
 Function: `correlate` in `packages/core/src/correlation.ts`; its Takeaway is `correlationTakeaway` in `packages/core/src/takeaways/takeaway.ts`.
 
@@ -109,6 +120,16 @@ For monthly and quarterly Metrics with at least two years of periods in common, 
 Two unrelated Metrics that both grow look alike by their growth alone. Compared on their values, 11 % (24 months), 15 % (36) and 15 % (60) of such pairs (each Metric a straight line of random steepness under noise, 1,000 pairs per size, seeded; `takeaways/strength-simulation.test.ts`, family "trend only") were given a strength word by plain correlation, because the basis choice turned to change only where the line explained more than half of each Metric's variance, and a gentle slope under noise explains less. Now a trend also counts where its slope is beyond chance (Student's t at 1 %, at least 6 values; a Metric that follows its own past strongly, with month-to-month carry-over r above one half in what is left after its line, counts only n · (1 − r) ÷ (1 + r) values, because such a Metric wanders into slopes by itself; the count is the one Bayley and Hammersley described in 1946 and Santer and colleagues used for trends in 2000, and a missing month is treated as the month next to it when the carry-over is estimated; a gentler carry-over counts every value, because a real steady slope would otherwise be missed), for monthly, quarterly, weekly and daily Metrics alike: both Metrics then are compared by how each changed from the period before, and the result says "compared by change, growth removed". The one half is an engineering choice, picked by measuring on these same simulations; 0.45 and 0.55 each break one limit, so the margins are thin, and a Metric on the edge can change basis when one more month arrives. On short series (12 to 24 months) the carry-over is estimated too low, so this correction rarely applies there. A pair that has a yearly pattern is not changed by this: it is read after its own trend and pattern are taken out, as above. Measured the same way, 4.8 %, 5.1 % and 4.9 % of the trend-only pairs are now given a strength word, the 5 % the chance rule aims at. Where each Metric also follows its own past (a slope of 0.1 to 0.3 a month under month-to-month carry-over of 0.5, 2,000 pairs per size), 4.8 % (12 months), 4.0 % (24), 7.4 % (36) and 7.5 % (60) of the unrelated pairs are given a strength word, against 4.8 %, 3.9 %, 5.1 % and 4.6 % (12, 24, 36, 60 months) before the carry-over count, within the 8 % limit; counting fewer values for every carry-over, not only a strong one, would have given 9.7 % (36) and 9.3 % (60), because a real slope then is no longer beyond chance and the pair is compared on its values. In the lagged comparison with a real shared driver that carries over 0.8 (500 pairs, 36 months), 86.8 % are still found strong or moderate (82.2 % if only a carry-over above 0.6 counted). The cost is the usual one of reading changes: a real link between two Metrics that only slowly follow a shared drift is a little harder to see, and a pair of steady trends with a real link on top is compared on what changed, as before.
 ## Correlation matrix
 
+**In everyday words.**
+
+- **What it tells you:** Which of my numbers go up and down together?
+- **For example:** You follow visits, orders, returns and costs and want to find the pairs worth a closer look.
+- **Not when:** You care about one pair only: ask about that pair.
+- **Not when:** You have fewer than 3 Metrics.
+- **Not when:** Your history is shorter than 6 periods.
+- **It cannot tell you:** Whether one made another happen.
+- **It can be wrong:** It compares many pairs, so some can look linked by accident. Treat a surprising pair as a place to look.
+
 Function: `correlate` in `packages/core/src/correlation.ts` for every pair; its Takeaway is `matrixTakeaway` in `packages/core/src/takeaways/matrix-takeaway.ts`.
 
 **What it answers.** How do these Metrics move together?
@@ -131,6 +152,15 @@ Function: `correlate` in `packages/core/src/correlation.ts` for every pair; its 
 
 ## Drivers
 
+**In everyday words.**
+
+- **What it tells you:** Which of my other numbers moved most like this one?
+- **For example:** Your costs rose and you want a short list of where to look first.
+- **Not when:** You want to know what happens if you change one of them.
+- **Not when:** Your history is shorter than 6 periods.
+- **It cannot tell you:** What made your number move. It is a list of places to look.
+- **It can be wrong:** With many Metrics, some look linked by accident.
+
 Function: `rankCorrelations` in `packages/core/src/correlation.ts`; its Takeaway is `driversTakeaway`.
 
 **What it answers.** Which other Metrics move most with this one?
@@ -148,6 +178,15 @@ Function: `rankCorrelations` in `packages/core/src/correlation.ts`; its Takeaway
 **Reference.** As for Correlation.
 
 ## Rank correlation
+
+**In everyday words.**
+
+- **What it tells you:** When one is higher, is the other usually higher too?
+- **For example:** You count orders and support tickets, and a few very big months would otherwise decide the result.
+- **Not when:** You want to know how much one changes when the other does: this looks only at which value is higher.
+- **Not when:** Your history is shorter than 6 periods.
+- **It cannot tell you:** How big the change is, or whether one made the other happen.
+- **It can be wrong:** Numbers go up and down by themselves, so two of them can look linked by accident.
 
 Function: `spearman` in `packages/core/src/methods/spearman.ts`; its Takeaway is `spearmanTakeaway`.
 
@@ -171,6 +210,15 @@ Function: `spearman` in `packages/core/src/methods/spearman.ts`; its Takeaway is
 
 ## Partial correlation
 
+**In everyday words.**
+
+- **What it tells you:** Do two numbers still move together when I hold a third one the same?
+- **For example:** Visits and revenue rise together, and you wonder whether a price change is behind both.
+- **Not when:** The Metrics held the same move almost exactly together.
+- **Not when:** Your history is short for the number of Metrics. Ziffr then says so.
+- **It cannot tell you:** Whether one made the other happen. It can only hold the same what you record in Ziffr.
+- **It can be wrong:** Something you do not record can still move both.
+
 Function: `partialCorrelation` in `packages/core/src/methods/partial-correlation.ts`; its Takeaway is `partialTakeaway`.
 
 **What it answers.** Do these two Metrics still move together once one to four other Metrics are held the same?
@@ -192,6 +240,15 @@ Function: `partialCorrelation` in `packages/core/src/methods/partial-correlation
 **Reference.** `referencePartial` in `packages/core/src/test/reference/methods.ts` fits each Metric on the others by least squares (the normal equations solved by Cramer's rule) and takes Pearson's r of what is left: a different route to the same number. r equals it exactly up to the root, and so does which refusal it is. NumPy's least squares with SciPy's `pearsonr` (`fixtures/methods.py`, checked there against the textbook formula from the inverse of the matrix of correlations) agree to a relative 1e-9.
 
 ## Lagged correlation
+
+**In everyday words.**
+
+- **What it tells you:** Does one number tend to move first, and the other later?
+- **For example:** You want to know whether a rise in support tickets is followed by more customers leaving.
+- **Not when:** You have fewer than 12 periods.
+- **Not when:** You think the second one moves first: swap the two.
+- **It cannot tell you:** That the first one made the second move.
+- **It can be wrong:** It tries several delays, so one of them can look right by accident.
 
 Function: `laggedCorrelation` in `packages/core/src/methods/lagged-correlation.ts`; its Takeaway is `laggedTakeaway`.
 
@@ -215,6 +272,15 @@ Function: `laggedCorrelation` in `packages/core/src/methods/lagged-correlation.t
 
 ## Quantiles and the usual range
 
+**In everyday words.**
+
+- **What it tells you:** What is normal for this number, and is this value unusual?
+- **For example:** Your shop had 80 orders this week and you want to know whether that is low.
+- **Not when:** You have fewer than 8 values.
+- **Not when:** The number has been rising or falling for a long time: old values then say little about today.
+- **It cannot tell you:** Why a value is high or low.
+- **It can be wrong:** With only a few values, the usual range is rough. Ziffr then says it is too early to tell.
+
 Functions: `quantile`, `usualRange`, `standing` in `packages/core/src/methods/quantiles.ts`; the Takeaway is `usualRangeTakeaway`. The arithmetic of `quantile` is the Extension `ziffr/quantile` in `extensions/ziffr/quantile/`, which `quantiles.ts` reads through the registry (`packages/core/src/extensions.ts`).
 
 **What it answers.** What is normal for this Metric? Is this value far from it?
@@ -235,6 +301,15 @@ Functions: `quantile`, `usualRange`, `standing` in `packages/core/src/methods/qu
 **Reference.** `referenceQuantile` in `packages/core/src/test/reference/methods.ts` is the textbook form, (1 − g) · x[j] + g · x[j + 1] with positions counted from 1, on exact fractions: the result equals it exactly. NumPy's `quantile` and SciPy's `mquantiles` (`fixtures/methods.py`, which checks the two against each other) agree to a relative 1e-12. The Extension's own `reference.ts` is a second textbook form, on fractions, and the Extension Kit holds the Extension to it and to its hand-worked cases (`cases.ts`). One thing differs from the Method as a person sees it: the Extension refuses a single value and values that are all the same, as the Kit asks of every Method, and the core answers for those itself (the quantile of equal values is that value).
 
 ## Share of the largest rows and Pareto
+
+**In everyday words.**
+
+- **What it tells you:** Is most of the total in just a few rows?
+- **For example:** You record revenue by customer and want to know how much depends on your three largest.
+- **Not when:** The rows do not add up to one total, such as averages or percentages.
+- **Not when:** A row is below zero, or there is only one row.
+- **It cannot tell you:** Whether depending on a few rows is good or bad for you.
+- **It can be wrong:** It looks at the latest Breakdown only. The next one can differ.
 
 Functions: `topShare` and `pareto` in `packages/core/src/methods/concentration.ts`; the Takeaways are `topShareTakeaway` and `paretoTakeaway`. The arithmetic of `topShare` is the Extension `ziffr/top-share` in `extensions/ziffr/top-share/`, which `concentration.ts` reads through the registry (`packages/core/src/extensions.ts`).
 
@@ -258,6 +333,15 @@ Functions: `topShare` and `pareto` in `packages/core/src/methods/concentration.t
 
 ## Bridge
 
+**In everyday words.**
+
+- **What it tells you:** Which parts made the change since last period?
+- **For example:** Total revenue fell this month and you want to see which product added and which took away.
+- **Not when:** The Metric has no Breakdown with two periods in a row.
+- **Not when:** The number is worked out by multiplying or dividing, such as price times amount.
+- **It cannot tell you:** Why a part went up or down.
+- **It can be wrong:** It splits the change exactly. It is only as good as the rows you record.
+
 Function: `bridge` in `packages/core/src/methods/bridge.ts`; its Takeaway is `bridgeTakeaway`.
 
 **What it answers.** Why did this Metric change from one period to the other: what did each part contribute?
@@ -274,6 +358,16 @@ Function: `bridge` in `packages/core/src/methods/bridge.ts`; its Takeaway is `br
 
 **Reference.** `referenceBridge` in `packages/core/src/test/reference/methods.ts` works out the whole change another way, as the later values summed less the earlier ones, and the code's parts add up to it exactly. NumPy's differences (`fixtures/methods.py`) agree to a relative 1e-12.
 ## Seasonal forecast (Holt-Winters)
+
+**In everyday words.**
+
+- **What it tells you:** Where is this number heading if things go on as before?
+- **For example:** You want to know what your monthly revenue may look like in three months.
+- **Not when:** You have fewer than 4 values.
+- **Not when:** The number has just jumped to a new level.
+- **Not when:** You are planning a big change: the forecast knows nothing of it.
+- **It cannot tell you:** What will happen. It is not a promise.
+- **It can be wrong:** A new event or plan can take the number outside the range.
 
 Functions: `holtWinters`, `fitHoltWinters` in `packages/core/src/methods/holt-winters.ts`; the choice is `chooseMethod` and `bestForecast`; its Takeaway is `forecastTakeaway` in `packages/core/src/takeaways/forecast.ts`.
 
@@ -297,6 +391,14 @@ Functions: `holtWinters`, `fitHoltWinters` in `packages/core/src/methods/holt-wi
 
 ## Track record
 
+**In everyday words.**
+
+- **What it tells you:** How often was such a forecast right in the past?
+- **For example:** Before you plan with a forecast, you want to know how far to trust it.
+- **Not when:** You want a promise about the next periods.
+- **It cannot tell you:** Whether the next forecast will be right.
+- **It can be wrong:** The future can behave differently from the past.
+
 Function: `backtest` in `packages/core/src/methods/track-record.ts`; the rule that picks the forecast is `chooseMethod` in the same file.
 
 **What it answers.** How often would this forecast have been right on the periods we already know?
@@ -315,6 +417,16 @@ Function: `backtest` in `packages/core/src/methods/track-record.ts`; the rule th
 
 ## Reach chance
 
+**In everyday words.**
+
+- **What it tells you:** Are we likely to reach the Target at the present pace?
+- **For example:** Your Target is 100 new customers in June and you want to know whether you are on the way.
+- **Not when:** The Metric has no Target Range.
+- **Not when:** You have fewer than 4 values.
+- **Not when:** You are about to change how you work: the past pace then says little.
+- **It cannot tell you:** Whether you will reach it. It is not a promise.
+- **It can be wrong:** It is only as good as the forecast. It can sound too sure when the past followed an even line.
+
 Function: `reachChance` in `packages/core/src/methods/reach-chance.ts`.
 
 **What it answers.** How likely is the forecast to land where the Target wants it?
@@ -332,6 +444,15 @@ Function: `reachChance` in `packages/core/src/methods/reach-chance.ts`.
 **Reference.** SciPy's `norm.cdf` and a 150-digit series, to a relative 1e-9. The example above is run by `methods-guide-examples.test.ts`.
 
 ## Multiple fit (What moves B?)
+
+**In everyday words.**
+
+- **What it tells you:** Which of my other numbers matter most for this one?
+- **For example:** You want to see whether ad spend, price or visits moves most with your revenue.
+- **Not when:** Your history is short: you need at least 12 periods, and 4 more for each further Metric.
+- **Not when:** One Metric is calculated from another.
+- **It cannot tell you:** What made the number move, or what happens if you change one.
+- **It can be wrong:** Something you do not record can be behind the link. With many Metrics, one can look important by accident.
 
 Functions: `fit`, `fitNumbers`, `fitBasis` and `importance` in `packages/core/src/methods/fit.ts`; the t quantile is `tQuantile` in `packages/core/src/methods/distributions.ts`; the Takeaway is `movesTakeaway` and the Recipe `whatMoves` in `packages/core/src/takeaways/fit-takeaway.ts`.
 
@@ -359,6 +480,14 @@ Functions: `fit`, `fitNumbers`, `fitBasis` and `importance` in `packages/core/sr
 
 ## Importance
 
+**In everyday words.**
+
+- **What it tells you:** Which of these numbers goes with most of the movement?
+- **For example:** You picked price and visits for revenue and want to see which counts for more.
+- **Not when:** Your history is too short for What moves B?
+- **It cannot tell you:** Which one made revenue move.
+- **It can be wrong:** It shares out only what the chosen Metrics explain. The rest stays unexplained.
+
 Function: `importance` in `packages/core/src/methods/fit.ts`.
 
 **What it answers.** Which drivers account for most of what moved B?
@@ -376,6 +505,14 @@ Function: `importance` in `packages/core/src/methods/fit.ts`.
 **Reference.** As the fit: the reference averages over all k! orders by listing them. A test checks the two-driver formula above on generated data.
 
 ## Predict
+
+**In everyday words.**
+
+- **What it tells you:** What would this number be, going by the values I give for the others?
+- **For example:** You expect 5,000 visits next month and want a rough idea of revenue.
+- **Not when:** Your values are far outside anything you have recorded.
+- **It cannot tell you:** What will happen. It is not a promise.
+- **It can be wrong:** The link in the past may not hold next time.
 
 Function: `predict` in `packages/core/src/methods/fit.ts`; the Takeaway is `predictTakeaway`.
 
@@ -399,6 +536,15 @@ Function: `predict` in `packages/core/src/methods/fit.ts`; the Takeaway is `pred
 
 ## Needs (What does B need?)
 
+**In everyday words.**
+
+- **What it tells you:** What would another number have to be for this one to reach a value?
+- **For example:** You want 50,000 in revenue and ask how many visits went with that.
+- **Not when:** The other Metric has not clearly moved with this one.
+- **Not when:** The value you want is far beyond anything so far: treat it as a guess.
+- **It cannot tell you:** That reaching that value will get you there. It reads the past.
+- **It can be wrong:** The other Metrics are held at their latest values. In real life they move too.
+
 Function: `needs` in `packages/core/src/methods/fit.ts`; the Takeaway is `needsTakeaway` and the Recipe `whatNeeds`.
 
 **What it answers.** B has to reach a value wanted: what would one driver need to be, with the others at their latest values?
@@ -421,6 +567,15 @@ Function: `needs` in `packages/core/src/methods/fit.ts`; the Takeaway is `needsT
 
 
 ## What-if chain (What if A changes?)
+
+**In everyday words.**
+
+- **What it tells you:** If this number were different, what has usually gone with that?
+- **For example:** You ask what usually came with 10 % more visits.
+- **Not when:** The change is bigger than anything you have seen.
+- **Not when:** Your history is short. Ziffr then says so.
+- **It cannot tell you:** What will happen if you really make the change. It reads what has gone together.
+- **It can be wrong:** Each further step is less sure than the one before.
 
 Function: `whatIf` in `packages/core/src/methods/what-if.ts`; the Takeaway is `whatIfTakeaway` and the Recipe `whatIfRecipe`.
 
@@ -450,6 +605,14 @@ Function: `whatIf` in `packages/core/src/methods/what-if.ts`; the Takeaway is `w
 
 
 ## Heads-ups: moving together and stopped moving together
+
+**In everyday words.**
+
+- **What it tells you:** Have two of my numbers started or stopped moving together?
+- **For example:** Without asking, you hear that returns now rise a month after orders do.
+- **Not when:** You want to check one pair yourself: ask about that pair.
+- **It cannot tell you:** Whether one made the other happen.
+- **It can be wrong:** Two numbers with the same yearly pattern can look linked.
 
 Functions: `pValueOfR` in `packages/core/src/methods/p-value.ts`; `benjaminiHochberg` and `adjustedChances` in `false-discovery.ts`; `scanPair`, `scanPairs`, `effectiveCount`, `autocorrelations`, `strongInBoth` and `exactAtLeast` in `pair-scan.ts`; `headsUpsFrom` in `heads-up.ts`. The job that fills the pair table and the one function that reads it for a person are `scanWorkspace`, `headsUpJob` and `listHeadsUps` in `packages/core/src/heads-ups.ts` (not a calculation module: it reads and writes, it does not calculate).
 
@@ -481,6 +644,14 @@ Functions: `pValueOfR` in `packages/core/src/methods/p-value.ts`; `benjaminiHoch
 
 **Reference.** `test/reference/heads-up.ts`: the chance by the integral of cos^(ν−1) over the angle with sin = |r| (Gauss-Legendre, Stirling for ln Γ), the closed finite sums of Abramowitz and Stegun for whole degrees of freedom, and the cases above worked by hand; Benjamini and Hochberg's rule decided on exact fractions; the effective count from exact autocorrelations; each delay's pairs by position in a list and r from the exact r². SciPy and NumPy (`fixtures/heads-up.py`: Student t, `pearsonr`, `false_discovery_control`, `np.correlate`, `np.corrcoef`) agree to a relative 1e-9, and the whole scan of a pair is written out again in the script and agrees on every delay, chance, half and drop. `heads-up-simulation.test.ts`: 150 Metrics of independent noise, of trends and random walks, and of noise that follows its own past (autoregressive, moving averages up to 12 months, running totals of running totals) give no Heads-up in at least 99 of 100 runs each, and, in `heads-up-pair-simulation.test.ts`, a planted pair is found at every delay from 3 either way, and a pair that carries on is not said to have stopped.
 ## Heads-ups about one Metric: change of direction, Target out of reach, unusual for the season
+
+**In everyday words.**
+
+- **What it tells you:** Did one of my numbers turn around, miss its Target or look odd for the time of year?
+- **For example:** Without asking, you hear that sign-ups started to fall in January.
+- **Not when:** You want to know what made it happen: Ziffr does not say.
+- **It cannot tell you:** Why it happened.
+- **It can be wrong:** Numbers go up and down by themselves, so a Heads-up can be a false alarm.
 
 Functions in `packages/core/src/methods/heads-up-single.ts`: `singleHeadsUpsFrom` (the Heads-ups), `changeChance` and `shiftChance` (a change of direction), `lineAt`, `lineBelow`, `lineAbove`, `driftBelow`, `driftAbove` and `reaches` (a Target), `newValueChance` (a season), `recentDate`, `turned`, `farApart`, `unlikelyToReach`, `onTheSide` (the conditions), `twoLinesMisses` and `targetHeadsUp`. They read the Method of the change point (`change-point.ts`), the forecast and its reach chance (`takeaways/forecast.ts`, `reach-chance.ts`), the usual range (`quantiles.ts`) and the correction of the pairs (`false-discovery.ts`). `listHeadsUps` in `heads-ups.ts` gives each person the Heads-ups of all kinds.
 
@@ -524,6 +695,15 @@ Functions in `packages/core/src/methods/heads-up-single.ts`: `singleHeadsUpsFrom
 
 ## Before and after
 
+**In everyday words.**
+
+- **What it tells you:** We changed something on a day. Did the number then leave its old path?
+- **For example:** You started a new price on 1 November. Ziffr compares the numbers after that date with where the earlier numbers were heading.
+- **Not when:** You have fewer than 6 periods before the day.
+- **Not when:** Something else changed on the same day: the two cannot be told apart.
+- **It cannot tell you:** Whether your change made the difference.
+- **It can be wrong:** Numbers go up and down by themselves. When nothing changed, Ziffr still says it did about 1 time in 20, or more often if each value follows the one before. It can also miss a small change.
+
 Functions: `afterDate` in `packages/core/src/methods/before-after.ts`; its Takeaway is `afterDateTakeaway`; the t curve it reads is `tQuantile` in `packages/core/src/methods/t-curve.ts`.
 
 **What it answers.** Did this Metric run above or below where its own trend pointed after a date, and by how much? ("Did the March campaign work?") With a second Metric that should not have been touched, the same question for it, beside.
@@ -559,6 +739,16 @@ Where a season is read year on year the history before the date is used twice, s
 **Reference.** `referenceShareRange` finds the ends of the share's range by bisection on the inequality itself, where the code solves the quadratic; `referenceAfter` in `packages/core/src/test/reference/before-after.ts` solves the normal equations by Cramer's rule and sums the misses from the residuals, and gets the variance of the gap from the covariance matrix of the fit, c'(X'X)⁻¹c with c = (1, mean position after), where the code uses the closed form above; the t point is the incomplete beta function by Lentz's continued fraction and bisection, where the code uses the finite sums of Abramowitz and Stegun 26.7.3 and 26.7.4. `referenceYearOnYear` takes the changes of every period by position, fits them from scratch and decides the bar by cross-multiplying the two squared misses; `referenceYearlyNoise` builds the change matrix D, the hat matrix and the products M·C as dense matrices and takes the traces, and the Method's divisor, spread of the gap and degrees of freedom are held to it, and to a simulation of 40,000 runs that uses neither (`before-after-noise.test.ts`); the code equals it exactly in the gap, the levels and the count left out. The code equals the reference exactly in the line, the means and the gap (the double nearest to the exact value) and to a relative 1e-12 in the range. NumPy's `lstsq` and `linalg.inv`, SciPy's `linregress` and `t.ppf` (`fixtures/before-after.py`, with Anscombe's first set, a perfect line, gaps, one period after, a falling trend below 0, tiny values and 60 periods) agree to a relative 1e-9.
 
 ## Change point
+
+**In everyday words.**
+
+- **What it tells you:** Did this number change at some point, and when?
+- **For example:** Sign-ups feel different lately and you do not know since when.
+- **Not when:** You have fewer than 8 periods.
+- **Not when:** You know the day: ask Did it work?
+- **Not when:** The number has a yearly pattern, which can look like a change.
+- **It cannot tell you:** What made it change.
+- **It can be wrong:** It finds one date only. When nothing changed, it still says so about 1 time in 20. A small or recent change can be missed.
 
 Functions: `changePoint` in `packages/core/src/methods/change-point.ts`; its Takeaway is `changePointTakeaway`.
 
@@ -612,6 +802,15 @@ Function: `carriesOver` in `packages/core/src/methods/carry-over.ts`. The range 
 Function: `tQuantile` (and `tCdf`) in `packages/core/src/methods/t-curve.ts`. The 80 % range of before and after and the far-off check of the change point read the point of Student's t curve below which 90 % lie, for a whole number of degrees of freedom from 1 to 100,000. For a whole number of degrees of freedom the chance of a value within ±t has a finite closed form (Abramowitz and Stegun 26.7.3 for an even and 26.7.4 for an odd number), all of whose terms are positive; the point is found by bisection. The lower tail is worked out directly (½ · I_x(ν/2, ½), x = ν ÷ (ν + t²), the incomplete beta function by Lentz's continued fraction), not as 0.5 less half of what lies within, which loses every digit far below 0 (t = −50 at 30 degrees of freedom is 9.4e-31, not 5.6e-17). Accurate to a relative 1e-9 in the quantile for chances from 0.001 to 0.999 and in the chance, tails included (against SciPy to a relative 1.3e-12, and the two tails of a point add to 1 within 1e-13); outside that, NaN. Checked against SciPy's `t.ppf` and `t.cdf` at 17 chances and 18 degrees of freedom from 1 to 2000, and every degree of freedom from 1 to 200 for the 90 % point, and against a reference by the incomplete beta function (the chance within ±t, and for a tail its power series, a different route from the continued fraction).
 
 ## Where does each stand? (Peer standing)
+
+**In everyday words.**
+
+- **What it tells you:** Who is where, among units that report the same number?
+- **For example:** Five shops record their margin and you want to see which are above the middle.
+- **Not when:** You have fewer than 3 units.
+- **Not when:** The units count the number in different ways.
+- **It cannot tell you:** Why one unit is ahead.
+- **It can be wrong:** A small unit and a large one count the same.
 
 Functions: `peerStandingOf` (the arithmetic), `peerStanding` (the same, behind the gate of Feature Access) and `standingTakeaway` (the words and the picture) in `ee/peer-standing/src/` (spec 0097). This is a paid feature: the first 3 peers are free, more need a grant of `peer_standing_peers`. The quartile is the Extension `ziffr/quantile`, read through the registry as `usualRange` reads it.
 

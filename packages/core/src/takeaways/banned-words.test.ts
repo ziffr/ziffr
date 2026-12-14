@@ -30,9 +30,9 @@ describe("the method picker texts", () => {
   it("hold no banned word", () => {
     const found: string[] = [];
     for (const e of ENTRIES) {
-      const { useWhen, dontUseWhen } = textsOf(e);
+      const { example, notWhen, cannot, wrong } = textsOf(e);
       // e.technical is the technical name, shown beside the plain one: not scanned.
-      const all = [e.name, e.sentence, useWhen, ...dontUseWhen, ...e.slots.map((s) => s.question), ...e.settings.flatMap((s) => [s.question, s.hint])];
+      const all = [e.name, e.sentence, example, ...notWhen, cannot, wrong, ...e.slots.map((s) => s.question), ...e.settings.flatMap((s) => [s.question, s.hint])];
       for (const s of all) found.push(...hits(`method-picker ${e.id}`, s));
     }
     for (const w of WANTS) found.push(...hits(`method-picker want ${w.id}`, w.question));
