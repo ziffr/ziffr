@@ -38,7 +38,8 @@ describe("the lists", () => {
 
 describe("paid only adds", () => {
   it("has no file of the open core importing from ee/", () => {
-    const files = readdirSync(__dirname).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
+    // Recursive: methods/, takeaways/ and analysis-recipes/ are part of the open core too.
+    const files = (readdirSync(__dirname, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !/(^|\/)(node_modules|test)\//.test(f));
     const bad = files.filter((f) => /from\s+["'][^"']*(\.\.\/)+ee\/|from\s+["']@ziffr\/ee/.test(readFileSync(join(__dirname, f), "utf8")));
     expect(bad).toEqual([]);
   });

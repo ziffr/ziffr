@@ -6,6 +6,7 @@
 // result as a widget is not here: the widget and recipe parts of the app's answer are left out.
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
 import { visibleToPrograms } from "./access";
+import { FREE_ANALYSES, PAID_ANALYSES, assertAnalysisAllowed, isPaidAnalysis } from "./analyses-gate";
 import { listPicker, readyFor, runPicker, MOST_PICKED, type EntryView } from "./analysis-picker";
 import { myHeadsUps } from "./heads-up-state";
 import type { HeadsUp } from "./methods/heads-up";
@@ -21,6 +22,8 @@ export type AnalysisMetric = { slug: string; name: string };
 export type ApiMethod = Pick<EntryView, "id" | "name" | "sentence" | "needs" | "fit" | "slots" | "settings"> & {
   /** The Metrics each Slot starts with (slugs) where the Method fits; a Slot a program may fill otherwise. */
   defaults: Record<string, string[]>;
+  /** "Business" where the question is included in the Business plan; absent for the four free ones. The list still names all sixteen. */
+  plan?: "Business";
   /** Where too little history stops it: how close it is, in words. */
   short?: { words: string; metric: AnalysisMetric };
 };
@@ -64,6 +67,7 @@ export async function listAnalysesWithKey(actor: KeyActor, slugs: unknown): Prom
       methods: g.entries.map((e) => ({
         id: e.id, name: e.name, sentence: e.sentence, needs: e.needs, fit: e.fit, slots: e.slots, settings: e.settings,
         defaults: Object.fromEntries(Object.entries(e.defaults).map(([k, ids]) => [k, ids.map((i) => metric(i).slug)])),
+        ...(isPaidAnalysis(e.id) ? { plan: "Business" as const } : {}),
         // The short Metric is one the creator sees (the picker takes it from the canvas), so naming it tells nothing more.
         ...(e.short ? { short: { words: e.short.words, metric: { slug: e.short.metric.slug, name: e.short.metric.name } } } : {}),
       })),
@@ -85,6 +89,12 @@ export async function runAnalysisWithKey(actor: KeyActor, request: AnalysisReque
   if (all.length > MOST_PICKED) throw new Refused(`Name at most ${MOST_PICKED} Metrics.`);
   const named = new Map((await resolve(creator, [...new Set(all)])).map((m) => [m.slug, m.id]));
   const ids = Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, v.map((s) => named.get(s)!)]));
+  // The gate sees every Metric the question names (all Slots: held, drivers, others): one the creator may not see answers "not
+  // available" before any plan sentence, and a paid question outside the plan stops here, before anything is worked out.
+  // An id that is no Method at all is left to the picker, which says it does not know it.
+  if ((FREE_ANALYSES as readonly string[]).includes(request.method) || (PAID_ANALYSES as readonly string[]).includes(request.method)) {
+    await assertAnalysisAllowed(creator, request.method, [...new Set(Object.values(ids).flat())]);
+  }
   const run = await runPicker(creator, { entry: request.method, slots: ids, settings: request.settings });
   if (!run.ok) throw new Refused(run.message);
   return { method: run.entry, takeaway: run.takeaway, judgement_line: JUDGEMENT_LINE };

@@ -104,5 +104,7 @@ describe("plans", () => {
     cleanups.push(w.cleanup);
     const owner = await w.person("owner", { id: w.practiceFor! });
     expect((await featureAccess(w.actor(owner), "analyses_paid")).value).toBe(false);
+    await onPlan(owner, { analyses_paid: true });
+    expect((await featureAccess(w.actor(owner), "analyses_paid")).value).toBe(true);
   });
 });
