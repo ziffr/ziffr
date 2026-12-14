@@ -142,7 +142,7 @@ export async function runReleaseReminders(now = new Date(), only?: string[]): Pr
   // Page by page in a fixed order (id), so the database's row limit drops no list and none is read twice.
   let failed = false;
   const lists = await allRows<ListRow>((from, to) => {
-    let q = db().from("release_lists").select("id, workspace_id, owner_id, remind_every, remind_after_days, remind_from").not("remind_every", "is", null).not("owner_id", "is", null).is("ended_at", null).order("id");
+    let q = db().from("release_lists").select("id, workspace_id, owner_id, remind_every, remind_after_days, remind_from, workspaces!inner(importing_at)").is("workspaces.importing_at", null).not("remind_every", "is", null).not("owner_id", "is", null).is("ended_at", null).order("id");
     if (only) q = q.in("id", only);
     return q.range(from, to).then((r) => { if (r.error) failed = true; return { data: r.data as ListRow[] | null }; });
   });

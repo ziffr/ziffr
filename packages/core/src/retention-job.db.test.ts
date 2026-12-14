@@ -338,6 +338,15 @@ describe("failing", () => {
 });
 
 describe("what it never touches", () => {
+  it("a Workspace that is still being imported", async () => {
+    const { w, ben, m, actor } = await setup();
+    await bulk(w, m.id, ben, valuesFor(daysFrom("2022-01-01", 10)));
+    await turnOn(w, actor, m.id, DELETE);
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", w.id).throwOnError();
+    expect(await job(w)).toMatchObject({ metrics: 0, values: 0 });
+    expect(await count("observations", m.id)).toBe(10);
+  });
+
   it("the demo, even with a Retention set on one of its Metrics", async () => {
     const own = await setup();
     await bulk(own.w, own.m.id, own.ben, valuesFor(daysFrom("2022-01-01", 10)));

@@ -262,11 +262,11 @@ export async function scanWorkspace(ws: string, scannedAt: string, today?: strin
   return { metrics, pairs: rows.length, capped };
 }
 
-/** The Heads-up job (the route is the job secret's): for every Workspace but the demo whose scan is not recent, scans it; then
+/** The Heads-up job (the route is the job secret's): for every Workspace but the demo and those still being imported whose scan is not recent, scans it; then
  * drops pair-table rows older than 90 days. Answers counts only; a Workspace whose scan fails is counted and the rest go on. */
 export async function headsUpJob(opts: { today?: string; budgetMs?: number } = {}): Promise<HeadsUpJobResult> {
   const result: HeadsUpJobResult = { workspaces: 0, scanned: 0, skipped: 0, failed: 0, pairs: 0, expired: 0, left: 0, told: 0 };
-  const ids = await allRows<{ id: string }>((from, to) => db().from("workspaces").select("id").neq("id", DEMO_WORKSPACE_ID).is("closed_by_admin_at", null).order("id").range(from, to));
+  const ids = await allRows<{ id: string }>((from, to) => db().from("workspaces").select("id").neq("id", DEMO_WORKSPACE_ID).is("closed_by_admin_at", null).is("importing_at", null).order("id").range(from, to));
   const started = Date.now();
   for (const [i, { id }] of ids.entries()) {
     if (Date.now() - started > (opts.budgetMs ?? MAX_CALL_MS)) { result.left = ids.length - i; break; }

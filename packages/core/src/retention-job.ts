@@ -323,7 +323,7 @@ export async function retentionJob(now = new Date(), only?: { workspaceId: strin
   const settled = await settleRetentions(now, only);
   const out: RetentionJobResult = { started: settled.started, reminded: settled.reminded, metrics: 0, claimedElsewhere: 0, stopped: 0, needConfirmation: 0, condensed: 0, periods: 0, values: 0, mismatches: 0, heldBack: 0, failed: 0 };
   const due = await allRows<{ id: number; workspace_id: string }>((from, to) => {
-    const q = db().from("metrics").select("id, workspace_id").not("retention", "is", null).neq("workspace_id", DEMO_WORKSPACE_ID);
+    const q = db().from("metrics").select("id, workspace_id, workspaces!metrics_workspace_id_fkey!inner(importing_at)").is("workspaces.importing_at", null).not("retention", "is", null).neq("workspace_id", DEMO_WORKSPACE_ID);
     return (only ? q.eq("workspace_id", only.workspaceId) : q).order("id").range(from, to);
   });
   // Never in a Practice Workspace (spec 0063): its made-up history stays whole.

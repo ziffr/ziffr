@@ -60,6 +60,13 @@ describe("the Release Reminder", () => {
     expect(await sentTo(w, owner)).toEqual([]);
   });
 
+  it("waits while the Workspace is still being imported", async () => {
+    const { w, owner, list } = await setup();
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", w.id).throwOnError();
+    expect(await runReleaseReminders(DUE, [list])).toMatchObject({ sent: 0 });
+    expect(await sentTo(w, owner)).toEqual([]);
+  });
+
   it("sends once to the Owner when due, never a number, and nothing on a second run", async () => {
     const { w, owner, list } = await setup();
     expect(await runReleaseReminders(DUE, [list])).toMatchObject({ sent: 1 });
