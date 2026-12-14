@@ -197,7 +197,7 @@ export function Mapping({ id, screen }: { id: string; screen: MappingScreen }) {
   const save = (check: boolean) => run(async () => {
     const spots = screen.slides.flatMap((s, i) => s.places.flatMap((p, j) => spotOf(p, choices[i][j]) ?? []));
     try {
-      unwrap(await keepSpots(id, spots));
+      unwrap(await keepSpots(id, spots, screen.version));
       setStatus({ words: "Saved.", bad: false });
       if (check) router.push(`/decks/own-powerpoint/${encodeURIComponent(id)}/check`);
     } catch (e) {

@@ -28,9 +28,9 @@ export async function removeFile(id: string) {
 }
 
 /** Keeps which figure goes where. The choices come from a browser: the core checks every one. */
-export async function keepSpots(id: string, spots: unknown) {
+export async function keepSpots(id: string, spots: unknown, version: string) {
   return attempt(async () => {
-    await saveFillSpots(await acting(), id, spots);
+    await saveFillSpots(await acting(), id, spots, version);
     return { kept: true };
   });
 }

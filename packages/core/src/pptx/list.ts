@@ -4,6 +4,7 @@
 // refusals), and everything returned is untrusted text from the file: it is for its uploader's own eyes and is shown as
 // text, never as markup. Like filling, this can be slow on a hostile file: the caller runs it in a worker with limits.
 
+import { createHash } from "node:crypto";
 import { readChart, type Books, type ChartData } from "./chart";
 import { isThinkCell, MAX_CHARTS } from "./fill";
 import { openPptx } from "./open";
@@ -33,7 +34,29 @@ export type ListedReason = LeftReason | "speaker-notes" | "layout-text" | "not-a
 export type ListedLeft = { reason: ListedReason; words: string; name?: string; old?: string };
 
 /** One slide, counted from 1 in the order shown, with the text of its title where it has one. */
-export type ListedSlide = { slide: number; title?: string; places: ListedPlace[]; left: ListedLeft[] };
+export type ListedSlide = { slide: number; title?: string; places: ListedPlace[]; left: ListedLeft[]; texts?: SlideText[] };
+
+/** One paragraph of a slide, as a new version of a file is compared by: where it stands, digests of its words as they
+ * stand (`exact`) and with what changes from period to period blanked (`alike`), whether it has a word at all, and where
+ * its numbers and dates start. Digests, so that a listing stays small whatever a paragraph holds. */
+export type SlideText = { shape: string; row?: number; column?: number; paragraph: number; exact: string; alike: string; worded: boolean; starts: number[] };
+
+const digest = (text: string) => createHash("sha256").update(text).digest("base64url");
+
+/** The first row and column of a table name what the figures are, so their dates stay; elsewhere dates are blanked too. */
+function compared(at: { shape: string; row?: number; column?: number; paragraph: number }, text: string): SlideText {
+  const keepDates = at.row === 0 || at.column === 0;
+  const found = scanText(text);
+  let alike = "";
+  let from = 0;
+  for (const f of found) {
+    if (f.holds !== "number" && keepDates) continue;
+    alike += text.slice(from, f.start) + (f.holds === "number" ? f.old.replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : "@");
+    from = f.start + f.old.length;
+  }
+  alike += text.slice(from);
+  return { ...at, exact: digest(text), alike: digest(alike), worded: /\p{L}/u.test(alike), starts: found.map((f) => f.start) };
+}
 
 const WORDS: Record<ListedReason, string> = {
   "no-such-place": "Ziffr cannot tell this part of the slide apart, so it stays as it is.",
@@ -292,7 +315,11 @@ export function listPptx(bytes: Uint8Array, maxUnpacked?: number): ListedSlide[]
       if (!usable || uses.get(id)! > 1) {
         if (!hasText || typedDigits(element)) add(listing, out.left, leftOf(usable ? "shared-id" : "no-such-place", name));
       } else if (hasText) {
-        for (const { paragraph, ...at } of paragraphs(element)) listParagraph(listing, out, { shape: id, name, fallback, ...at }, paragraph);
+        for (const { paragraph, ...at } of paragraphs(element)) {
+          listParagraph(listing, out, { shape: id, name, fallback, ...at }, paragraph);
+          const text = textOf(paragraph);
+          if (text && !fallback) (out.texts ??= []).push(compared({ shape: id, ...(at.row === undefined ? {} : { row: at.row, column: at.column }), paragraph: at.index }, text));
+        }
       } else listObject(listing, out, rels, { element, fallback, id }, fileName, name);
     }
     listAround(listing, out, rels);

@@ -3,3 +3,4 @@
 export * from "./own-powerpoint";
 export * from "./fill-spots";
 export * from "./filled-copy";
+export * from "./new-version";
