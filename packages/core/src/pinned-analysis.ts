@@ -8,6 +8,7 @@
 //   - a person who sees the Offer ended (`no_longer_available`, told to a member for themselves only) gets the result from the inputs
 //     that remain, "n of m inputs used", through `reduceSlots`, the one reduced result (offered-saved-analysis.ts).
 // Pure and free of reads: it runs in the browser too. No word names an input, a Workspace or an id.
+import { isPaidAnalysis } from "./analyses-list";
 import { entryOf, type EntryId } from "./method-picker";
 import { readDay, readSettings, readSlotIds, runEntry, type PickWorld } from "./method-picker-run";
 import { NOT_AVAILABLE_SAVED, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
@@ -32,7 +33,17 @@ export const STANDING_NAME = "Where does each stand?";
 export const STANDING_PEERS = { min: 3, max: MOST_PINNED_INPUTS } as const;
 
 /** What a pinned analysis stores: the Method, the Metrics of each Slot (ids; an Offered Metric by its id in its source), the settings. */
-export type PinnedRecipe = { entry: EntryId | typeof STANDING_ENTRY; slots: Record<string, number[]>; settings: Record<string, number | string> };
+export type PinnedRecipe = { entry: EntryId | typeof STANDING_ENTRY; slots: Record<string, number[]>; settings: Record<string, number | string>; /** Only the core sets it, for a paid question over own Metrics: the result as it was saved, dated, shown while the plan does not include the question (spec 0116, lapse rule). Never read from a browser (`readRecipe` leaves it out). */ kept?: KeptResult };
+
+/** A result kept with a pinned analysis: the Takeaway as it was when saved, and the day (yyyy-mm-dd). */
+export type KeptResult = { on: string; takeaway: Takeaway };
+
+/** The kept result of a stored recipe, or null: a day and an object Takeaway, nothing else is believed. Only the core ever wrote it. */
+export function readKept(raw: unknown): KeptResult | null {
+  const k = (typeof raw === "object" && raw !== null ? (raw as { kept?: unknown }).kept : null) as { on?: unknown; takeaway?: unknown } | null;
+  if (!k || typeof k.on !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(k.on) || typeof k.takeaway !== "object" || k.takeaway === null || Array.isArray(k.takeaway)) return null;
+  return { on: k.on, takeaway: k.takeaway as Takeaway };
+}
 
 /** The recipe a browser or a stored Widget holds, checked and cleaned, or null when it is not one: an unknown Method, a Slot it has not
  * got, too few or too many Metrics, a setting out of range, more than MOST_PINNED_INPUTS Metrics. Anything else is dropped. */
@@ -107,3 +118,10 @@ export function readPinned(data: CanvasData, recipe: PinnedRecipe, droppable: Re
     return { ok: false, message: NOT_AVAILABLE_SAVED };
   }
 }
+
+/** Whether this saved result is shown as it was saved: its question is a paid one and the plan does not include the paid questions now
+ * (spec 0116, lapse rule). Pure; the plan comes from `CanvasData.plan`. */
+export const isKeptNow = (recipe: Pick<PinnedRecipe, "entry">, plan: { analysesPaid: boolean } | undefined): boolean => plan !== undefined && !plan.analysesPaid && isPaidAnalysis(recipe.entry);
+
+/** What is said under a result saved while the plan allowed it and not worked out again now; `on` is the day it was saved. */
+export const keptWords = (on: string): string => `Saved on ${on}. Your plan does not include this question now, so it is not worked out again.`;

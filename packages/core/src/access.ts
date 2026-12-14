@@ -1,5 +1,6 @@
 // Who sees what in a Workspace (GLOSSARY: Share, Viewer, Editor, Group, Token, Thread). These load the facts of one
 // workspace only; the decisions are made by the pure rules in visibility.ts, which ignore rows from any other one.
+import { analysesPlanOf } from "./analyses-plan";
 import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -391,6 +392,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     yearStart,
     numberStyle,
     attainmentMethod,
+    // What the plan includes of the paid Analyses and Recipes: the same for everyone, so a saved paid result can be drawn dated and a Recipe left unrun (spec 0116).
+    plan: await analysesPlanOf(ws),
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
     submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
   };

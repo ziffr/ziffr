@@ -4,26 +4,11 @@
 // locked line; the run code of the twelve is what a License carries. "Where does each stand?" keeps its own rule (peer standing).
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
-import { ANALYSIS_NOT_INCLUDED } from "./analyses-runners";
 import { FeatureUnavailable, assertFeature } from "./feature-access";
 import { getMetrics } from "./workspace-data";
 
-/** The four questions that are free for everyone, always: heading, Target, usual, moves with. */
-export const FREE_ANALYSES = ["forecast", "reach-target", "usual", "correlation"] as const;
-
-/** The twelve questions included in the Business plan (key `analyses_paid`); one list, read by the picker, the API and the tests. */
-export const PAID_ANALYSES = ["change-point", "after-date", "bridge", "top-share", "pareto", "matrix", "rank", "partial", "lag", "moves", "needs", "what-if"] as const;
-
-/** The id of a paid question. */
-export type PaidAnalysisId = (typeof PAID_ANALYSES)[number];
-
-/** Whether an entry id of the Method picker is one of the twelve paid questions. */
-export function isPaidAnalysis(entryId: unknown): entryId is PaidAnalysisId {
-  return typeof entryId === "string" && (PAID_ANALYSES as readonly string[]).includes(entryId);
-}
-
-// The plan sentence lives with the seam (analyses-runners.ts), which has no database; surfaces keep importing it from here.
-export { ANALYSIS_NOT_INCLUDED };
+export { FREE_ANALYSES, PAID_ANALYSES, isPaidAnalysis, ANALYSIS_NOT_INCLUDED, type PaidAnalysisId } from "./analyses-list";
+import { FREE_ANALYSES, isPaidAnalysis, ANALYSIS_NOT_INCLUDED } from "./analyses-list";
 
 /** What a person is told when a Metric is not theirs to see; it never says whether the Metric exists. Same words as the picker's. */
 export const ANALYSIS_METRIC_NOT_AVAILABLE = "One of those Metrics is not available to you.";

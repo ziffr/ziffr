@@ -91,6 +91,8 @@ Before you place a template, Ziffr draws a small **Preview**. Because a template
 
 A **Recipe** is a ready-made analysis that runs with one click on the Analysis Canvas, such as "What drives Cost?". It picks the right method and settings for you.
 
+Adding, running and importing Recipes, and saving or pinning one of the twelve paid questions as a widget, is part of the Founder, Team and Business plans and the Trial; a Recipe or saved result already in your Workspace stays readable (a saved result with its date) when the plan ends, and runs again when the plan returns.
+
 ## Themes
 
 A **Theme** is not a starting point, but it decides how everything with numbers looks: colours, fonts, how cards are drawn, and what every slide shows, such as your logo, a footer and slide numbers. The team has one default Theme; a dashboard or deck can use another. Owners and Admins change Themes.

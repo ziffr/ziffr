@@ -4,6 +4,7 @@
 // Security: only the widget's own Metrics, as the person may see them, ever reach a recipe. Pure.
 import { dayAfter, isPartial, shownSeries } from "./display-periods";
 import { formatNumber, formatPercent, formatValue } from "./format";
+import { RECIPES_NOT_RUNNING } from "./analyses-list";
 import { PAGE_BUDGET, runRecipe, runRecipe2, WORK_BUDGET, type RecipeResults, type Run2 } from "./recipe-run";
 import { PAGE_EXACT_BUDGET } from "./work-bound";
 import { sayIn } from "./takeaways/takeaway";
@@ -100,6 +101,8 @@ export function drawRecipe(design: ViewDesign, metrics: Metric[], data: Pick<Can
   const a = design.analysis;
   const none = { results: null, figures: {} };
   if (!a) return { ...none, refusal: null };
+  // A Recipe the Workspace holds stays readable but does not run where the plan has no Analysis Recipes (spec 0116, decision 1); no plan known runs it.
+  if ((data as { plan?: CanvasData["plan"] }).plan?.recipes === false) return { ...none, refusal: RECIPES_NOT_RUNNING };
   const ctx = { style: data.numberStyle ?? DEFAULT_NUMBER_STYLE, yearStart: data.yearStart };
   const page = () => ({ ...none, refusal: sayIn("recipe-page-too-much", {}, { style: DEFAULT_NUMBER_STYLE, yearStart: data.yearStart }) });
   if (a.format === "ziffr.analysis/1") {

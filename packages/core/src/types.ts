@@ -408,6 +408,10 @@ export type CanvasData = {
   /** The day a widget shown by a Display Period counts "to date" from (yyyy-mm-dd): the day after a Snapshot's
    * period, or the day a frozen View Link was made, so they keep what they showed. Absent: the current day. */
   today?: string;
+  /** What the Workspace's plan includes of the paid Analyses and Recipes (spec 0116). The same for every viewer. A pinned paid question is
+   * drawn from what it kept, dated, and a Recipe does not run, where the plan does not include them; absent where nothing is known (sample
+   * data): then everything runs. */
+  plan?: { analysesPaid: boolean; recipes: boolean };
 };
 
 /** GLOSSARY: Slot. One metric, or one or more for small multiples. */
