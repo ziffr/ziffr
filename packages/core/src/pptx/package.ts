@@ -3,7 +3,7 @@
 // limits and refusals is ticket 2: until then nothing in the app may call this module.
 
 import { unzipSync, zipSync, type Zippable } from "fflate";
-import { PptxRefused } from "./xml";
+import { all, parseXml, PptxRefused } from "./xml";
 
 const MAX_FILE = 20 * 1024 * 1024;
 const MAX_ENTRIES = 2000;
@@ -37,6 +37,27 @@ export function openZip(bytes: Uint8Array): Parts {
     throw new PptxRefused("not-a-pptx");
   }
   return new Map(Object.entries(files));
+}
+
+// Macros, ActiveX and OLE controls by what a part is declared as or linked as, whatever it is called. Plain embedded
+// objects and chart workbooks are not among them.
+const ACTIVE_TYPE = /vbaProject|vbaData|activeX|controlProperties/i;
+const ACTIVE_RELATION = /vbaProject|vbaData|activeX|\/(control|ctrlProp)$/i;
+
+/** Refuses a package, a presentation or a workbook, that declares or links active content. */
+export function refuseActiveContent(parts: Parts): void {
+  for (const name of parts.keys()) {
+    if (/vbaProject|(^|\/)activeX\//i.test(name)) throw new PptxRefused("unsafe");
+    const [tags, attribute, active] =
+      name.toLowerCase() === "[content_types].xml"
+        ? [["types:Default", "types:Override"], "ContentType", ACTIVE_TYPE]
+        : /\.rels$/i.test(name)
+          ? [["rel:Relationship"], "Type", ACTIVE_RELATION]
+          : [[], "", ACTIVE_TYPE];
+    if (!tags.length) continue;
+    const root = parseXml(readPart(parts, name)!);
+    if (tags.flatMap((tag) => all(root, tag)).some((e) => active.test(e.attrs[attribute] ?? ""))) throw new PptxRefused("unsafe");
+  }
 }
 
 /** The ZIP of the parts; pictures and workbooks, packed already, are stored as they are. */

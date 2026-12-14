@@ -1,7 +1,7 @@
 // Finding the slides of an uploaded .pptx and what stands on them (spec 0118, ticket 1). Only slides are read: speaker
 // notes, layouts and masters are never changed. Everything found here is untrusted text from the file.
 
-import { readPart, type Parts } from "./package";
+import { readPart, refuseActiveContent, type Parts } from "./package";
 import { all, child, children, parseXml, path, PptxRefused, type Element } from "./xml";
 
 /** A relationship of a part: where it points (a part name) or, when `external`, an address that is never followed. */
@@ -35,12 +35,27 @@ export function relations(parts: Parts, part: string): Map<string, Relation> {
   return found;
 }
 
+const MAIN_TYPES = new Set(["presentation", "slideshow", "template"].map((kind) => `application/vnd.openxmlformats-officedocument.presentationml.${kind}.main+xml`));
+
+/** Refuses a file whose presentation part is not declared as a presentation, slideshow or template without macros. */
+function checkMainType(parts: Parts): void {
+  const source = readPart(parts, "[Content_Types].xml");
+  if (!source) throw new PptxRefused("not-a-pptx");
+  const root = parseXml(source);
+  const declared =
+    all(root, "types:Override").find((o) => o.attrs.PartName?.toLowerCase() === "/ppt/presentation.xml") ??
+    all(root, "types:Default").find((d) => d.attrs.Extension?.toLowerCase() === "xml");
+  const type = declared?.attrs.ContentType ?? "";
+  if (/macroEnabled/i.test(type)) throw new PptxRefused("unsafe");
+  if (!MAIN_TYPES.has(type)) throw new PptxRefused("not-a-pptx");
+}
+
 /** The part names of the slides in the order they are shown. */
 export function slideNames(parts: Parts): string[] {
   const source = readPart(parts, "ppt/presentation.xml");
-  const types = readPart(parts, "[Content_Types].xml");
-  if (!source || !types || !/presentationml\.(presentation|slideshow|template)\.main/.test(types)) throw new PptxRefused("not-a-pptx");
-  if ([...parts.keys()].some((name) => /vbaProject|\/activeX\//i.test(name))) throw new PptxRefused("unsafe");
+  if (!source) throw new PptxRefused("not-a-pptx");
+  checkMainType(parts);
+  refuseActiveContent(parts);
   const rels = relations(parts, "ppt/presentation.xml");
   return all(parseXml(source), "p:sldId").map((s) => rels.get(s.attrs["r:id"])?.target ?? "");
 }

@@ -2,7 +2,7 @@
 // shows the same figures as the chart. Cells are written as numbers or plain text, never as formulas; a chart whose
 // cells are calculated is left. Every other cell and sheet stays in the workbook as it was.
 
-import { closeZip, openZip, readPart, writePart, type Parts } from "./package";
+import { closeZip, openZip, readPart, refuseActiveContent, writePart, type Parts } from "./package";
 import { relations } from "./slides";
 import { all, child, children, escapeXml, parseXml, path, setInner, splice, type Element } from "./xml";
 import type { LeftReason } from "./places";
@@ -110,6 +110,7 @@ function blocked(book: Parts, sheet: string, sheetData: Element, cells: Cell[]):
 /** The workbook with the ranges written, or why it cannot be. */
 export function fillWorkbook(bytes: Uint8Array, writes: RangeWrite[]): { file: Uint8Array } | { reason: LeftReason } {
   const book = openZip(bytes);
+  refuseActiveContent(book);
   const sheets = sheetsOf(book);
   const bySheet = new Map<string, Cell[]>();
   for (const write of writes) {

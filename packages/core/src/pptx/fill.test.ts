@@ -177,6 +177,22 @@ describe("files it refuses", () => {
     }
   };
 
+  it("refuses active content by what it is declared or linked as, whatever the part is called", () => {
+    const box = textBox(2, paragraph(run("1")));
+    const main = (type: string, more = "") =>
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/ppt/presentation.xml" ContentType="${type}"/>${more}</Types>`;
+    const plain = "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml";
+    const types = (xml: string) => deck(box, { extra: { "[Content_Types].xml": xml, "ppt/media/data1.bin": "x" } });
+    const linked = (type: string) => deck(box, { extra: { "ppt/media/data1.bin": "x" }, slideRels: [["m1", type, "../media/data1.bin"]] });
+    for (const type of ["application/vnd.ms-office.vbaProject", "application/vnd.ms-office.activeX"]) {
+      expect(code(types(main(plain, `<Override PartName="/ppt/media/data1.bin" ContentType="${type}"/>`)))).toBe("unsafe");
+    }
+    for (const type of ["vbaProject", "control", "activeXControlBinary"]) expect(code(linked(type))).toBe("unsafe");
+    expect(code(types(main("application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml")))).toBe("unsafe");
+    expect(code(types(main("application/xml", `<Override PartName="/x.xml" ContentType="${plain}"/>`)))).toBe("not-a-pptx");
+    expect(code(linked("oleObject"))).toBeUndefined();
+  });
+
   it("refuses what is not a PowerPoint file, macros, a DOCTYPE, path names and too much", () => {
     const box = textBox(2, paragraph(run("1")));
     expect(code(new TextEncoder().encode("not a zip at all, only some words"))).toBe("not-a-pptx");
