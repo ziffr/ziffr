@@ -104,6 +104,7 @@ export async function setUpUsage(actor: SetUpActor, kind: UsageKind, now: Date =
     feedId = (await createFeed(actor, kit.feed)).id;
     const made = await setUpFromPack(actor, installId, { metrics: options.entries.map((e) => e.key), feed: feedId, dashboard: { key: kit.dashboard } });
     const figures = Object.fromEntries(made.metrics.map((m) => [String(m.id), m.key.replace(/-/g, "_")]));
+    await keepIn(ws, kind, feedId, made.metrics.map((m) => m.id));
     const { error } = await db().from("usage_set_ups").update({ feed_person_id: feedId, dashboard_id: made.dashboardId, figures }).eq("workspace_id", ws).eq("kind", kind);
     if (error) throw new Error("The set-up could not be kept.");
   } catch (e) {
@@ -117,6 +118,15 @@ export async function setUpUsage(actor: SetUpActor, kind: UsageKind, now: Date =
   return { dashboardId: row.dashboard_id };
 }
 
+/** Marks the Feed as Ziffr's own (no key, also one made in the moment since the Feed was) and, for operations, the
+ * Metrics as holding the Installation's figures. The marks outlast the set-up row. */
+async function keepIn(ws: string, kind: UsageKind, feedId: string, metricIds: number[]): Promise<void> {
+  const must = (r: { error: unknown }) => { if (r.error) throw new Error("The set-up could not be kept."); };
+  must(await db().from("feeds").update({ keyless: true }).eq("workspace_id", ws).eq("person_id", feedId));
+  must(await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", ws).eq("feed_id", feedId).is("revoked_at", null));
+  if (kind === "operations") must(await db().from("metrics").update({ installation_figures: true }).eq("workspace_id", ws).in("id", metricIds));
+}
+
 /** Writes the days that have no value yet, through the Feed, as any Feed's program would. Absent figures are not written,
  * never zero. The caller has checked the person's rights. */
 async function fill(row: Row, role: WorkspaceRoleName, now: Date): Promise<number> {
@@ -127,8 +137,15 @@ async function fill(row: Row, role: WorkspaceRoleName, now: Date): Promise<numbe
   const to = day(1);
   const ids = Object.keys(row.figures).map(Number).filter(Number.isInteger);
   if (!ids.length) return 0;
-  const { data: metrics, error } = await db().from("metrics").select("id, slug").eq("workspace_id", ws).in("id", ids);
+  const { data: found, error } = await db().from("metrics").select("id, slug, owner_id").eq("workspace_id", ws).in("id", ids);
   if (error) throw new Error("The Metrics could not be read.");
+  let metrics = found ?? [];
+  // A Metric handed to someone who is not an Installation Admin takes no more of the Installation's figures.
+  if (row.kind === "operations") {
+    const owners = [...new Set(metrics.map((m) => String(m.owner_id)))];
+    const may = new Set((await Promise.all(owners.map(async (o) => (await isInstallationAdmin({ personId: o })) ? o : null))).filter(Boolean));
+    metrics = metrics.filter((m) => may.has(String(m.owner_id)));
+  }
   const had = await allRows<{ metric_id: number; period_start: string }>((a, b) =>
     db().from("observations").select("metric_id, period_start").eq("submitter_id", feedId).in("metric_id", ids).gte("period_start", from).order("id").range(a, b));
   const filled = new Set(had.map((o) => `${o.metric_id} ${o.period_start}`));
@@ -143,7 +160,7 @@ async function fill(row: Row, role: WorkspaceRoleName, now: Date): Promise<numbe
   const items: FeedItem[] = [];
   for (const figures of rows) {
     const period = String(figures.day);
-    for (const m of metrics ?? []) {
+    for (const m of metrics) {
       const value = figures[row.figures[String(m.id)]];
       if (typeof value === "number" && Number.isFinite(value) && !filled.has(`${m.id} ${period}`)) items.push({ metric: String(m.slug), period, value });
     }

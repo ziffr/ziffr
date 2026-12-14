@@ -239,6 +239,9 @@ export async function createFeedKey(actor: Actor, feedId: string, input: { name:
   assertManagesFeeds(actor);
   await assertKeysAllowed(actor.workspaceId);
   const feed = await liveFeed(actor.workspaceId, feedId);
+  const { data: kind, error } = await db().from("feeds").select("keyless").eq("workspace_id", actor.workspaceId).eq("person_id", feed.person_id).single();
+  if (error) throw new Error("The key could not be made. Try again in a moment.");
+  if (kind.keyless) throw new Forbidden("Ziffr fills this Feed itself. It takes no key.");
   const latest = new Date(Date.now() + 365 * DAY).toISOString().slice(0, 10);
   const expires = String(input?.expiresOn ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || expires <= today() || expires > latest) throw new Error("Pick an end date within a year.");
