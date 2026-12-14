@@ -17,22 +17,36 @@ import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
 import { openOne } from "./sealed-columns";
 import { widgetMetricIds } from "./widget-metrics";
 import { forgetWorkspaceKey } from "./workspace-keys";
+import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import type { Widget } from "./types";
 
 const cleanups: (() => Promise<void>)[] = [];
 const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeEach(async () => {
+  process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
   process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 93).toString("base64");
   await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
 });
 afterEach(async () => {
+  delete process.env.ZIFFR_CLOUD_KEY;
+  for (const size of planSizes.splice(0)) await db().from("feature_access_sizes").delete().eq("size", size);
   await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
 }, 120_000);
 
 type S = OfferedSetup;
-const live = async () => { const s = await offeredSetup(cleanups); await s.offer(); return s; };
+// The analyses here are paid ones, so the Workspace gets a plan that includes them (ticket 3126); the gate has its own tests.
+const planSizes: string[] = [];
+const live = async () => {
+  const s = await offeredSetup(cleanups);
+  await s.offer();
+  const size = `pinned ${crypto.randomUUID().slice(0, 8)}`;
+  planSizes.push(size);
+  await setCloudFeatureSize({ cloud: true }, { size, values: { analyses_paid: true } });
+  for (const account of new Set([s.person, s.maker, s.member, s.owner].filter((x): x is string => typeof x === "string"))) await setCloudFeatureAccount({ cloud: true }, { account, size, overrides: [] });
+  return s;
+};
 const spec = (recipe: unknown) => ({ type: "spec" as const, template: "analysis" as const, metricIds: [], settings: { analysis: recipe } as never });
 const mixed = (s: S) => ({ entry: "correlation", slots: { first: [s.own.id], second: [s.metric.id] }, settings: {} });
 const pooled = async () => ((await must(db().from("widgets").select("id").eq("saved", true).order("id", { ascending: false }).limit(1)))![0] as { id: number }).id;

@@ -264,12 +264,14 @@ async function keptWith(actor: Actor, recipe: NonNullable<ReturnType<typeof read
 
 // A pinned analysis that is another question or over other Metrics is a new save: it needs the plan and sight like a pin. One that is the
 // same keeps what it kept (a title or size change on a widget whose plan has lapsed is no new run), as does a browser's copy of it.
-async function pinnedForUpdate(actor: Actor, current: unknown, sent: unknown, alsoNamed: number[]) {
-  const next = readRecipe(sent)!;
+async function pinnedForUpdate(actor: Actor, current: unknown, sent: unknown, given: number[] | undefined) {
+  const next = readRecipe(sent);
+  if (!next) throw new Refused("That analysis can't be pinned.");
+  const metricIds = given ?? recipeMetricIds(next);
   const had = readRecipe(current);
-  if (had && JSON.stringify(had) === JSON.stringify(next)) return (current ?? next) as WidgetSettings["analysis"];
-  await (await import("./analyses-save")).assertPinAllowed(actor, next, alsoNamed);
-  return { ...next, ...(await keptWith(actor, next, recipeMetricIds(next))) } as WidgetSettings["analysis"];
+  if (had && JSON.stringify(had) === JSON.stringify(next)) return { analysis: (current ?? next) as WidgetSettings["analysis"], metricIds };
+  await (await import("./analyses-save")).assertPinAllowed(actor, next, metricIds);
+  return { analysis: { ...next, ...(await keptWith(actor, next, recipeMetricIds(next))) } as WidgetSettings["analysis"], metricIds };
 }
 
 /** Creates a dashboard owned by the actor; Guests create nothing. */
@@ -384,8 +386,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
     const keep = analysisOnly(newSettings);
     for (const k of Object.keys(newSettings)) if (!(k in keep)) delete (newSettings as Record<string, unknown>)[k];
   } else if (newSettings) delete newSettings.analysis;
-  if (template === "analysis" && newSettings?.analysis && !metricIds) { const r = readRecipe(newSettings.analysis); if (!r) throw new Refused("That analysis can't be pinned."); metricIds = recipeMetricIds(r); }
-  if (template === "analysis" && newSettings?.analysis) newSettings.analysis = await pinnedForUpdate(actor, cur.settings?.analysis, newSettings.analysis, metricIds ?? []);
+  if (template === "analysis" && newSettings?.analysis) { const pinned = await pinnedForUpdate(actor, cur.settings?.analysis, newSettings.analysis, metricIds); newSettings.analysis = pinned.analysis; metricIds = pinned.metricIds; }
   if (newSettings && template === "design") newSettings.design = await allowedDesign(actor, newSettings.design, cur.settings?.design);
   else if (newSettings) delete newSettings.design;
   if (patch.template === "design" && !(newSettings?.design ?? cur.settings?.design)) throw new Forbidden();

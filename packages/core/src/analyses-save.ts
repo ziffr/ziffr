@@ -11,6 +11,7 @@ import { isPaidAnalysis, RECIPES_NOT_INCLUDED } from "./analyses-list";
 export { RECIPES_NOT_INCLUDED, RECIPES_NOT_RUNNING } from "./analyses-list";
 import { FeatureUnavailable, assertFeature } from "./feature-access";
 import { workspaceToday } from "./workspace-clock";
+import { getMetrics } from "./workspace-data";
 import { entryOf } from "./method-picker";
 import { recipeMetricIds, STANDING_ENTRY, type KeptResult, type PinnedRecipe } from "./pinned-analysis";
 
@@ -38,7 +39,11 @@ export async function assertRecipesAllowed(actor: Actor): Promise<void> {
  * plan sentence. "Where does each stand?" keeps its own rule (peer standing): only its Metrics are checked here. `alsoNamed` are the
  * widget's own Metric ids, passed too so none is left out. Nothing is made when this throws. */
 export async function assertPinAllowed(actor: Actor, recipe: PinnedRecipe, alsoNamed: readonly number[] = []): Promise<void> {
-  const ids = [...new Set([...recipeMetricIds(recipe), ...alsoNamed])];
+  const all = [...new Set([...recipeMetricIds(recipe), ...alsoNamed])];
+  // An Offered Metric belongs to another Workspace: its sight is the Offer's own check (offered-metrics), made where the widget is
+  // placed. Every Metric of this Workspace goes to the gate, so a hidden one answers "not available" before any plan sentence.
+  const own = new Set((await getMetrics(actor.workspaceId)).map((m) => m.id));
+  const ids = all.filter((i) => own.has(i));
   // The standing is a free-form pick of peers with its own plan rule: here it is asked only for sight of its Metrics (a free question id).
   await assertAnalysisAllowed(actor, recipe.entry === STANDING_ENTRY ? "usual" : recipe.entry, ids);
 }
