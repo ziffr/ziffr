@@ -28,6 +28,30 @@ A forecast and a what-if make no yes or no claim: they show how sure, and no phr
 
 Every question sees only the numbers you record. It does not know what happened in your business. The Analyze chapter lists, for each question, [what it sees and where it does not help](../user-guide/13-analyze.md#what-each-question-sees-and-where-it-does-not-help).
 
+## How much history it takes, and where Ziffr is still weak
+
+Ziffr answers early, and is less exact early on. Here is how much that matters.
+
+**The usual range** is the band that 8 in 10 of your values fall into. Ziffr draws it from the values you have, so with few values the band itself can be off. In our simulations it was close to the true band (holding between 65 and 95 of every 100 later values) this often:
+
+| Past values | How often the band was close to the truth |
+| --- | --- |
+| 12 | about 6 in 10 |
+| 21 | about 8 in 10 |
+| 24 | about 8 or 9 in 10 |
+| 32 | about 9 in 10 |
+
+Ziffr needs at least 8 values to answer at all. From 8 to 11, a value inside the band reads "Too early to tell", and a value outside it is named but is only a hint: the band is then even less exact than with 12. From about 21 values the answers become fairly reliable.
+
+**Did it work?** compares what happened after a date with where the trend was pointing. It is reliable for a steady Metric, one that moves up and down around its trend. It is much weaker for a Metric that drifts, where each value builds on the one before (a customer count is a typical example):
+
+- When nothing really changed, a steady Metric is told it changed about 2 to 5 times in 100. A drifting one with two years of history is told so 7 to 19 times in 100. With three or four years it is 0 to 5.
+- The "likely between" range should be right 80 times in 100. For a drifting Metric it was right only about 33 to 55 times in 100, and more history did not help. With only one year of a seasonal Metric it was right about 26 times in 100.
+
+So for a drifting or seasonal Metric, read the range as narrower than it should be, and do not treat a claimed change as settled.
+
+We are working on this. More history helps the usual range and the false alarms. It does not by itself fix the "likely between" range: the calculation has to change, so that the range widens by how far off it would have been on your own past.
+
 ## The four strength words
 
 On a link between Metrics the sentence also carries a strength word. It says how close the link is; how sure says whether to believe it is there. A weak link over 60 months can be quite sure, and a strong one over 8 months not very sure.

@@ -85,7 +85,7 @@ export function linkSeenR(n: number, bar: number = BAR_Z): number | null {
 }
 
 /** The fewest values from which a usual range is "fairly" and "quite" sure of where a value lies against it: the number of values at which the range of the middle 80 % holds between 65 and 95 of every 100 further values
- * (±15 points) in 4 histories of 5, and in 9 of 10 (seeded, `rangeKnownRate`: 21 values give 0.802, 32 give 0.906, the worse of a normal and a skewed Metric). Fewer than 21 values: "too early". */
+ * (±15 points) in 4 histories of 5, and in 9 of 10 (seeded, `rangeKnownRate`: 21 values give 0.802, 32 give 0.906, the worse of a normal and a skewed Metric). Fewer than 21 values: "too early". These are the measured points, not what the product uses: judging.ts answers from 12 and 24, and docs/guides/reading-a-takeaway.md says how exact that is. */
 export const USUAL_RANGE_FROM = { fairly: 21, quite: 32 } as const;
 
 /** A usual range's step of "how sure" by the number of values it is drawn from (1 under `fairly`). */
