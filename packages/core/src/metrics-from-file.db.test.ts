@@ -7,7 +7,9 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { createMetric } from "./metrics";
 import { createMetricsFromFile, previewMetricsFromFile, METRIC_NAME_TAKEN } from "./metrics-from-file-run";
 import { openRows } from "./sealed-columns";
-import { auditRowsOf, workspace } from "./test/db-fixtures";
+import { auditRowsOf, organisationIdOf, workspace } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
+import { setDefaultRetention } from "./retention-setting";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -221,5 +223,58 @@ describe("same as the form", () => {
     const a = (await db().from("metrics").select(cols).eq("id", viaForm.id).single()).data;
     const b = (await db().from("metrics").select(cols).eq("workspace_id", t.w.id).eq("slug", "deals-won").single()).data;
     expect(b).toEqual(a);
+  });
+});
+
+describe("who may own, and what is sent", () => {
+  const emailOf = async (id: string) => (await db().from("profiles").select("email").eq("id", id).single()).data!.email as string;
+
+  it("sends nothing to the named Owner when the Workspace has a default Retention, for several rows", async () => {
+    const t = await team();
+    const lena = await t.w.person("member", { email: mail("lena") });
+    await setDefaultRetention(t.A, { keep_months: 25, then: "condense", into: "quarter" } as never);
+    const email = await emailOf(lena);
+    const before = await footprint(t.w.id);
+    const r2 = await createMetricsFromFile(t.A, file("Name,Owner email", `Four,${email}`, `Five,${email}`, `Six,${email}`));
+    if (!r2.ok) throw new Error(r2.message);
+    const made = (await metricsOf(t.w.id)).filter((m) => ["Four", "Five", "Six"].includes(m.name));
+    expect(made.map((m) => m.owner_id)).toEqual([lena, lena, lena]);
+    // The default Retention is on them, and nobody was told: no delivery for Lena or for the uploader.
+    const { data: kept } = await db().from("metrics").select("retention_pending").in("id", made.map((m) => m.id));
+    expect((kept ?? []).every((k) => k.retention_pending !== null)).toBe(true);
+    expect((await db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", t.w.id).eq("recipient_id", lena)).count).toBe(0);
+    expect((await footprint(t.w.id)).deliveries).toBe(before.deliveries);
+  });
+
+  it("treats a blocked Member like a stranger: the uploader owns it, with the same note, in preview and run; the form refuses them", async () => {
+    const t = await team();
+    const bea = await t.w.person("member", { email: mail("bea") });
+    const outsider = await (await ws()).person("member", { email: mail("out") });
+    const unblock = await blockInOrganisationOf(t.w.id, bea);
+    cleanups.unshift(unblock);
+    const text = file("Name,Owner email", `Blocked,${await emailOf(bea)}`, `Elsewhere,${await emailOf(outsider)}`);
+    const pv = await previewMetricsFromFile(t.A, text);
+    if (!pv.ok) throw new Error(pv.message);
+    const bare = (notes: string[], who: string) => notes.map((n) => n.replace(who, "X"));
+    expect(bare(pv.rows[0].notes, await emailOf(bea))).toEqual(bare(pv.rows[1].notes, await emailOf(outsider)));
+    expect(pv.rows[0].message).toBe(pv.rows[1].message);
+    const r = await createMetricsFromFile(t.A, text);
+    if (!r.ok) throw new Error(r.message);
+    expect(bare(r.results[0].notes, await emailOf(bea))).toEqual(bare(r.results[1].notes, await emailOf(outsider)));
+    expect(r.results[0].message).toBe(r.results[1].message);
+    expect((await metricsOf(t.w.id)).map((m) => m.owner_id)).toEqual([t.sara, t.sara]);
+    await expect(createMetric(t.A, { name: "Direct" }, undefined, { ownerId: bea })).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("refuses an Organisation Admin who has no role in the Workspace, in preview and run", async () => {
+    const t = await team();
+    const org = await organisationIdOf(t.w.id);
+    const admin = await (await ws()).person("owner");
+    await db().from("organisation_admins").insert({ organisation_id: org, person_id: admin }).throwOnError();
+    cleanups.unshift(async () => { await db().from("organisation_admins").delete().eq("organisation_id", org).eq("person_id", admin); });
+    const text = file("Name", "Nope");
+    await expect(previewMetricsFromFile(t.w.actor(admin, "admin"), text)).rejects.toBeInstanceOf(Forbidden);
+    await expect(createMetricsFromFile(t.w.actor(admin, "owner"), text)).rejects.toBeInstanceOf(Forbidden);
+    expect((await metricsOf(t.w.id)).length).toBe(0);
   });
 });

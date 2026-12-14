@@ -4,6 +4,7 @@
 // Workspace may do either; an Organisation Admin who is not a Member of it gets nothing and never reads content. The server
 // reads the file itself both times, never a preview from the browser. The file never creates a person, never invites, and
 // sends no message and no first Prompt; an Owner email that matches no Member means the uploader owns the Metric.
+import { personBlockedIn } from "./user-block";
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { assertCan } from "./actor";
@@ -87,11 +88,15 @@ async function peopleByEmail(actor: Actor): Promise<{ owners: Map<string, string
   const mayOwn = new Set((memberships ?? []).filter((m) => m.role !== "guest").map((m) => m.user_id as string));
   const owners = new Map<string, string>();
   const submitters = new Map<string, string>();
+  // A person blocked in the Organisation (spec 0114) may not own: left out like a non-Member, so the file says nothing
+  // about who is blocked. A block that cannot be read counts as blocked.
+  const blocked = new Set<string>();
+  await Promise.all([...mayOwn].map(async (id) => { if (await personBlockedIn(id, ws).catch(() => true)) blocked.add(id); }));
   for (const p of people) {
     const email = String(p.email ?? "").trim().toLowerCase();
     if (!email) continue;
     if (!submitters.has(email)) submitters.set(email, p.id);
-    if (mayOwn.has(p.id) && !p.contact && !owners.has(email)) owners.set(email, p.id);
+    if (mayOwn.has(p.id) && !blocked.has(p.id) && !p.contact && !owners.has(email)) owners.set(email, p.id);
   }
   return { owners, submitters };
 }

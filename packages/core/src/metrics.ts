@@ -1,5 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { personBlockedIn } from "./user-block";
 import { track } from "./analytics";
 import { closeForSystem } from "./system-closes";
 import { randomBytes } from "node:crypto";
@@ -110,6 +111,8 @@ async function ownerOfNew(actor: Actor, origin: { accessKeyId?: number; ownerId?
   if (typeof origin.ownerId !== "string" || !origin.ownerId) throw new Forbidden("Pick a Member to own it.");
   const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", origin.ownerId).maybeSingle();
   if (!data || data.role === "guest") throw new Forbidden("Pick a Member, not a Guest, to own it.");
+  // Blocked in the Organisation (spec 0114) counts as no Member at all; a block that cannot be read counts as blocked.
+  if (await personBlockedIn(origin.ownerId, actor.workspaceId).catch(() => true)) throw new Forbidden("Pick a Member, not a Guest, to own it.");
   return origin.ownerId;
 }
 
@@ -206,7 +209,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
   if (error || !metric) throw new Error("The Metric could not be created.");
-  if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending);
+  if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
   await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
   const outcomes: ({ personId: string } & PromptOutcome)[] = [];
