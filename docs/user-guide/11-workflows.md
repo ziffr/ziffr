@@ -196,13 +196,13 @@ On the task's page, the Approver sees these buttons:
 | Option | What it does |
 | --- | --- |
 | **Approve** | Confirms the value. If there is a next Approver, they are asked now; otherwise the value is published, and locked if the Workflow says so. |
-| **Send back** | Opens a box, **What should they check?**. Write what looks wrong, up to 1,000 characters, and choose **Send back** (or **Cancel**). The value stays, marked as not approved yet, and the Submitter gets your comment. They can reply with a corrected value. |
+| **Send back** | Opens a box, **What should they check?**. Write what looks wrong, up to 1,000 characters, and choose **Send back** (or **Cancel**). The value stays, marked as not approved yet, is left out of every number, and the Submitter gets your comment. They can reply with a corrected value. |
 
 The period's [Value Notes](10-metrics.md#value-notes) stand on the task's page, above the buttons, always as they are now; who may write one gets a link to the period's page there. The message that asks you quotes the newest one as the message leaves, cut at 300 characters, as a quotation above the link; a note written afterwards sends nothing. The Outbox keeps the message without the quotation. A note is never read as "approve" or "send back".
 
 The same works without opening Ziffr: reply "approve", or "send back:" followed by what to check, to the message on Slack or by email.
 
-**To correct the value yourself**, propose a Correction in the task's Thread: type the right value in **Propose a correction** and reply. A Correction takes effect once the Metric Owner accepts it, and then goes through the Metric's Workflow again.
+**To correct the value yourself**, propose a Correction in the task's Thread: type the right value in **Propose a correction** and reply. A Correction takes effect once the Metric Owner accepts it, and then goes through the Metric's Workflow again. A value that was waiting for Approval or sent back stays out of every number until the Workflow has passed the corrected one, also after a **Self-check** correction.
 
 A new value for the same period, such as one sent after a send back, starts Approval over: earlier Approval tasks for that period are closed and no longer decide anything.
 
