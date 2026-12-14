@@ -842,3 +842,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `consolidatePeriod` (consolidate-period.ts): confirms that preview; same reason, and the nightly roll-up and the Lock already fold readings without anyone asking
 - `countHiddenPlacements` (take-off.ts): the count behind the Share panel's "Take it off dashboards and decks I can't see"; a person's call at the Metric's page (#2958)
 - `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)
+- `lockedAnalyses` (analyses-locked.ts): which picker questions the Workspace plan leaves out, shown greyed on the Analyze page; programs get the plain refusal from the run itself (#3123)
