@@ -15,6 +15,7 @@ const ok: Extract<ControlFigures, { ok: true }> = {
   earlier: 2,
   range: { low: 5, high: 50, median: 20, n: 5 },
   stretch: { from: "2026-02-01", to: "2026-03-01" },
+  unmarkedBefore: "2026-02-01",
   cautions: ["a caution"],
   restrictions: CONTROL_RESTRICTIONS,
 };
@@ -28,6 +29,7 @@ describe("controlWords", () => {
     expect(w.outside.map((o) => o.line)).toEqual(["2026-02: 90 €, above the usual range", "2026-03: 1 €, below the usual range"]);
     expect(w.range).toBe("Usual range 5 € to 50 €, median 20 €.");
     expect(w.stretch).toBe("Shaded: since 2026-02, where Ziffr finds the level or trend changed.");
+    expect(w.unmarked).toBe("Values before 2026-02 are not marked: the usual range is worked out from the months since then.");
     expect(w.earlier).toBe("2 earlier values are not drawn; the usual range uses them.");
     expect(w.alt).toContain("Control chart of Visits by month: 3 values, from 2026-01 to 2026-03.");
     expect(w.alt).toContain("Outside the usual range: 2026-02: 90 €, above the usual range; 2026-03: 1 €, below the usual range.");
@@ -36,7 +38,7 @@ describe("controlWords", () => {
   });
 
   it("says nothing is shaded and nothing is outside where that is so", () => {
-    const w = controlWords("Visits", "month", { ...ok, points: ok.points.map((p) => ({ ...p, outside: null })), stretch: null, earlier: 0 }, write, label);
+    const w = controlWords("Visits", "month", { ...ok, points: ok.points.map((p) => ({ ...p, outside: null })), stretch: null, unmarkedBefore: null, earlier: 0 }, write, label);
     if (!w.ok) throw new Error("expected words");
     expect(w.stretch).toBeNull();
     expect(w.earlier).toBeNull();

@@ -18,6 +18,8 @@ export type ControlWords =
       range: string;
       /** The shaded stretch in words, or `null` where the Method finds no change (nothing is shaded then). */
       stretch: string | null;
+      /** Where a stretch exists: "Values before 2026-02 are not marked: …"; `null` otherwise. */
+      unmarked: string | null;
       /** How many earlier values are not drawn, or `null` when all are. */
       earlier: string | null;
       /** What the chart needs, in one line (the same list the widget's setup shows). */
@@ -39,6 +41,7 @@ export function controlWords(name: string, by: string, f: ControlFigures, write:
     .map((p) => ({ period: p.period, label: label(p.period), text: write(p.value), side: p.outside as "above" | "below", line: `${label(p.period)}: ${write(p.value)}, ${p.outside} the usual range` }));
   const range = `Usual range ${write(f.range.low)} to ${write(f.range.high)}, median ${write(f.range.median)}.`;
   const stretch = f.stretch ? `Shaded: since ${label(f.stretch.from)}, where Ziffr finds the level or trend changed.` : null;
+  const unmarked = f.unmarkedBefore ? `Values before ${label(f.unmarkedBefore)} are not marked: the usual range is worked out from the months since then.` : null;
   const earlier = f.earlier > 0 ? `${f.earlier} earlier ${f.earlier === 1 ? "value is" : "values are"} not drawn; the usual range uses them.` : null;
   const alt = [
     `Control chart of ${name} by ${by}: ${f.points.length} values, from ${label(f.points[0].period)} to ${label(f.points[f.points.length - 1].period)}.`,
@@ -46,5 +49,5 @@ export function controlWords(name: string, by: string, f: ControlFigures, write:
     outside.length > 0 ? `Outside the usual range: ${outside.map((o) => o.line).join("; ")}.` : "No value is outside the usual range.",
     f.stretch ? stretch : "No change found, so nothing is shaded.",
   ].join(" ");
-  return { ok: true, ends: { first: label(f.points[0].period), last: label(f.points[f.points.length - 1].period) }, alt, outside, range, stretch, earlier, needs, cautions: f.cautions };
+  return { ok: true, ends: { first: label(f.points[0].period), last: label(f.points[f.points.length - 1].period) }, alt, outside, range, stretch, unmarked, earlier, needs, cautions: f.cautions };
 }

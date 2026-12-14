@@ -2,6 +2,8 @@
 <rect data-band= fill=var(--chart-1) height=24.64135845692637 opacity=0.18 width=320 x=0 y=84.93518314294136>
 <line stroke-dasharray=3 3 stroke-width=1 stroke=var(--muted-foreground) x1=0 x2=320 y1=98.48850674699315 y2=98.48850674699315>
 <path d=M12.0 112.2 L24.9 110.5 L37.7 107.4 L50.6 107.0 L63.5 106.8 L76.3 105.8 L89.2 104.7 L102.1 103.8 L115.0 102.7 L127.8 132.0 L140.7 101.2 L153.6 99.8 L166.4 97.1 L179.3 96.0 L192.2 96.5 L205.0 95.2 L217.9 94.3 L230.8 91.4 L243.7 91.6 L256.5 87.1 L269.4 28.0 L282.3 84.4 L295.1 86.2 L308.0 83.8 fill=none stroke-linejoin=round stroke-width=1.8 stroke=var(--chart-1)>
+<circle cx=12 cy=112.23970840911868 fill=var(--chart-1) r=2.2>
+<circle cx=24.869565217391305 cy=110.51752780393821 fill=var(--chart-1) r=2.2>
 <circle cx=37.73913043478261 cy=107.38090712370325 fill=var(--chart-1) r=2.2>
 <circle cx=50.608695652173914 cy=107.03010086341384 fill=var(--chart-1) r=2.2>
 <circle cx=63.47826086956522 cy=106.84168829394892 fill=var(--chart-1) r=2.2>
@@ -9,6 +11,7 @@
 <circle cx=89.21739130434783 cy=104.69468220476062 fill=var(--chart-1) r=2.2>
 <circle cx=102.08695652173914 cy=103.82753578386618 fill=var(--chart-1) r=2.2>
 <circle cx=114.95652173913044 cy=102.74416350944291 fill=var(--chart-1) r=2.2>
+<circle cx=127.82608695652175 cy=132 fill=var(--chart-1) r=2.2>
 <circle cx=140.69565217391303 cy=101.23686295372362 fill=var(--chart-1) r=2.2>
 <circle cx=153.56521739130434 cy=99.83677812205696 fill=var(--chart-1) r=2.2>
 <circle cx=166.43478260869566 cy=97.14023537192935 fill=var(--chart-1) r=2.2>
@@ -20,40 +23,26 @@
 <circle cx=243.6521739130435 cy=91.62109289067499 fill=var(--chart-1) r=2.2>
 <circle cx=256.52173913043475 cy=87.12835031164855 fill=var(--chart-1) r=2.2>
 <circle cx=295.1304347826087 cy=86.24998885685734 fill=var(--chart-1) r=2.2>
-<g data-outside=below>
-<circle cx=12 cy=112.23970840911868 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
-<path d=M9 110.23970840911868 L15 110.23970840911868 L12 115.23970840911868 Z fill=var(--foreground)>
-<g data-outside=below>
-<circle cx=24.869565217391305 cy=110.51752780393821 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
-<path d=M21.869565217391305 108.51752780393821 L27.869565217391305 108.51752780393821 L24.869565217391305 113.51752780393821 Z fill=var(--foreground)>
-<g data-outside=below>
-<circle cx=127.82608695652175 cy=132 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
-<path d=M124.82608695652175 130 L130.82608695652175 130 L127.82608695652175 135 Z fill=var(--foreground)>
 <g data-outside=above>
 <circle cx=269.39130434782606 cy=28 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
 <path d=M266.39130434782606 30 L272.39130434782606 30 L269.39130434782606 25 Z fill=var(--foreground)>
+<text fill=var(--foreground) font-size=10 text-anchor=end x=260.39130434782606 y=31.5>
+"Mar 26: 266,084 €"
 <g data-outside=above>
 <circle cx=282.2608695652174 cy=84.3716949798345 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
 <path d=M279.2608695652174 86.3716949798345 L285.2608695652174 86.3716949798345 L282.2608695652174 81.3716949798345 Z fill=var(--foreground)>
+<text fill=var(--foreground) font-size=10 text-anchor=end x=273.2608695652174 y=87.8716949798345>
+"Apr 26: 140,423 €"
 <g data-outside=above>
 <circle cx=308 cy=83.78627021042567 fill=var(--card) r=6 stroke-width=2 stroke=var(--foreground)>
 <path d=M305 85.78627021042567 L311 85.78627021042567 L308 80.78627021042567 Z fill=var(--foreground)>
+<text fill=var(--foreground) font-size=10 text-anchor=end x=299 y=87.28627021042567>
+"Jun 26: 141,728 €"
 <text text-anchor=start x=12 y=158>
 "Jul 24"
 <text text-anchor=end x=308 y=158>
 "Jun 26"
 "Usual range 84,238 € to 139,167 €, median 108,955 €."
-<li>
-"▼ Jul 24: 78,301 €, below the usual range"
-<li>
-"▼ Aug 24: 82,140 €, below the usual range"
-<li>
-"▼ Apr 25: 34,252 €, below the usual range"
-<li>
-"▲ Mar 26: 266,084 €, above the usual range"
-<li>
-"▲ Apr 26: 140,423 €, above the usual range"
-<li>
-"▲ Jun 26: 141,728 €, above the usual range"
 "Shaded: since Mar 26, where Ziffr finds the level or trend changed."
+"Values before Mar 26 are not marked: the usual range is worked out from the months since then."
 "▲ above the usual range, ▼ below it. Needs: one Metric; at least 8 periods of values; values that are not all the same; few periods without a value."

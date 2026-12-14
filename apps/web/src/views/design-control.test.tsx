@@ -28,7 +28,8 @@ describe("control chart", () => {
     expect(html).toMatch(/aria-label="Control chart of Revenue by month/);
     expect(html).toContain('data-outside="above"');
     expect(words(html)).toMatch(/Usual range [\d.,]+ € to [\d.,]+ €, median/);
-    expect(words(html)).toMatch(/▲ Mar 26: [\d.,]+ €, above the usual range/);
+    expect(words(html)).toMatch(/Mar 26: [\d.,]+ €/);
+    expect(words(html)).toContain("Values before Mar 26 are not marked");
   });
 
   it("says why it draws nothing with too few values, and lists what the chart needs", () => {

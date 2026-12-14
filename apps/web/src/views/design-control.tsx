@@ -41,8 +41,10 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
   const n = figures.points.length;
   const padX = 12 * scale;
   // The inline labels sit beside a ring; more than three would run into each other, so they move to the list under the chart.
+  const r = Math.max(5, 6 * scale);
   const inline = words.outside.length <= 3;
-  const padY = fs * 2 + 8;
+  // Room above and below for the inline labels is reserved only when they are drawn.
+  const padY = inline && words.outside.length > 0 ? fs * 2 + 8 : r + 6;
   const values = figures.points.map((p) => p.value);
   const lo = Math.min(figures.range.low, ...values);
   const hi = Math.max(figures.range.high, ...values);
@@ -51,7 +53,6 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
   const at = figures.points.map((p, i) => ({ ...p, cx: x(i), cy: y(p.value) }));
   const stretchFrom = figures.stretch ? at.findIndex((p) => p.period >= figures.stretch!.from) : -1;
   const line = at.map((p, i) => `${i === 0 ? "M" : "L"}${p.cx.toFixed(1)} ${p.cy.toFixed(1)}`).join(" ");
-  const r = Math.max(5, 6 * scale);
   const shade = stretchFrom >= 0 ? Math.max(0, at[stretchFrom].cx - (W - 2 * padX) / Math.max(1, n - 1) / 2) : 0;
   return (
     <ChartFrame
@@ -67,6 +68,7 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
           )}
           {words.outside.length === 0 && <p>No value is outside the usual range.</p>}
           {words.stretch && <p>{words.stretch}</p>}
+          {words.unmarked && <p className="text-muted-foreground">{words.unmarked}</p>}
           {words.earlier && <p className="text-muted-foreground">{words.earlier}</p>}
           {words.cautions.map((c) => <p key={c} className="text-muted-foreground">{c}</p>)}
           <p className="text-muted-foreground">▲ above the usual range, ▼ below it. {words.needs}</p>
