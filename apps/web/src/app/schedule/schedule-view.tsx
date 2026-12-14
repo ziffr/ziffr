@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { PickSelect } from "./pick-select";
 
 /** One line: when, what, the quiet note on the right, the longer words shown when it opens, and where it opens. */
-export type Item = { id: string; when: string; text: string; right: string; needsMe: boolean; detail: string | null; open: string | null; fillIn: string | null };
+export type Item = { id: string; when: string; text: string; right: string; needsMe: boolean; detail: string | null; open: string | null; openLabel: string; fillIn: string | null };
 /** A group of lines under a heading. */
 export type ViewGroup = { id: string; label: string; late: boolean; items: Item[] };
 type Option = { id: string; label: string };
@@ -35,7 +35,7 @@ function Line({ item, open, toggle }: { item: Item; open: boolean; toggle: () =>
         <div className="space-y-3 pb-5 md:pl-[6.5rem]">
           {item.detail && <p className="text-sm [overflow-wrap:anywhere]">{item.detail}</p>}
           <div className="flex flex-wrap items-center gap-x-4">
-            {item.open && <Link href={item.open} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>Open</Link>}
+            {item.open && <Link href={item.open} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>{item.openLabel}</Link>}
             {item.fillIn && <Link href={item.fillIn} className="inline-flex min-h-11 items-center text-[13px] text-muted-foreground underline underline-offset-4">Fill in the value</Link>}
           </div>
         </div>
@@ -48,9 +48,9 @@ function Line({ item, open, toggle }: { item: Item; open: boolean; toggle: () =>
 export function ScheduleView(props: {
   nowIds: string[]; groups: ViewGroup[]; past: Item[]; today: string;
   mine: boolean; mineHref: string; hidden: Record<string, string>;
-  workflows: Option[]; metrics: Option[]; workflow: string; metric: string; filtered: boolean;
+  workflows: Option[]; metrics: Option[]; workflow: string; metric: string; filtered: boolean; openAtStart: string[];
 }) {
-  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [opened, setOpened] = useState<Set<string>>(new Set(props.openAtStart));
   const [showPast, setShowPast] = useState(false);
   const [showFilter, setShowFilter] = useState(props.filtered);
   const flip = (id: string) => setOpened((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
@@ -60,7 +60,7 @@ export function ScheduleView(props: {
     // After the lines have opened, bring the first to the top.
     requestAnimationFrame(() => document.getElementById(`row-${props.nowIds[0]}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
-  const link = "h-auto min-h-11 rounded-none px-0 font-normal hover:bg-transparent text-[13px] text-muted-foreground underline underline-offset-[3px] decoration-[var(--input)] hover:text-foreground";
+  const link = "h-auto min-h-11 min-w-11 justify-center rounded-none px-0 font-normal hover:bg-transparent text-[13px] text-muted-foreground underline underline-offset-[3px] decoration-[var(--input)] hover:text-foreground";
   const empty = !props.groups.length;
   return (
     <>

@@ -76,6 +76,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       id: r.id, when: dayName(r.day), text: r.text, needsMe: r.group === "needs", right,
       detail: [askedName ? `You asked ${askedName}.` : null, r.note ? `${r.note}.` : null, r.tone === "attention" ? "It needs attention." : null].filter(Boolean).join(" ") || null,
       open: r.path ? withBack(r.path, address, r.id) : null,
+      openLabel: r.asked?.kind === "question" ? "Open the question" : r.asked ? "Open the task" : "Open",
       fillIn: r.fillIn ? `${periodRecordUrl(r.fillIn.slug, r.fillIn.period)}#fill-in` : null,
     };
   };
@@ -85,6 +86,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const workflows = first.workflows.map((w) => ({ id: String(w.id), label: w.name }));
   const metrics = first.metrics.map((m) => ({ id: String(m.id), label: m.name }));
   const filtered = Boolean(workflowId || metricId);
+  // The old address ?show=asked still works: it opens the lines of what the person asked, so their own links show at once.
+  const openAtStart = one("show") === "asked" ? groups.flatMap((g) => g.items).filter((i) => i.id.startsWith("a-")).map((i) => i.id) : [];
 
   return (
     <>
@@ -100,7 +103,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <ScheduleView
           nowIds={nowIds} groups={groups} past={happened.map(toItem)} today={today}
           mine={mine} mineHref={href(sp, { mine: mine ? "0" : "" })} hidden={{ mine: sp.mine ?? "" }}
-          workflows={workflows} metrics={metrics} workflow={sp.workflow ?? ""} metric={sp.metric ?? ""} filtered={filtered}
+          workflows={workflows} metrics={metrics} workflow={sp.workflow ?? ""} metric={sp.metric ?? ""} filtered={filtered} openAtStart={openAtStart}
         />
 
         {proposals.length > 0 && (
