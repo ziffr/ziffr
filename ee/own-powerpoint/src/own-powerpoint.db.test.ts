@@ -105,9 +105,7 @@ describe("an Own PowerPoint", () => {
     for (let i = 0; i < media.length; i += 65_536) crypto.getRandomValues(media.subarray(i, i + 65_536));
     const big = deck(textBox(2, paragraph(run("1"))), { extra: { "ppt/media/photo.jpg": media } });
     const id = await uploadOwnPowerpoint(me, upload("Big.pptx", big));
-    const from = Date.now();
     await replaceOwnPowerpoint(me, id, upload("Big.pptx", big));
-    console.log("TIMING replace ms", Date.now() - from);
     expect((await rows(w.id))[0].bytes).toBe(big.byteLength);
   }, 120_000);
 
