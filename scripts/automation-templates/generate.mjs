@@ -382,7 +382,7 @@ function airtableChanges(w) {
   const API = "https://api.airtable.com/v0/bases/";
   w.add("Airtable pings", "n8n-nodes-base.webhook", { httpMethod: "POST", path: "REPLACE-WITH-A-LONG-RANDOM-STRING", responseMode: "onReceived", options: { rawBody: true } }, 0, 900, 2, { webhookId: nid(w.key, "pings-webhook"), disabled: true });
   w.add("Keep the webhook alive", "n8n-nodes-base.scheduleTrigger", { rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: 3 }] } }, 0, 1100, 1.2, { disabled: true });
-  w.add("Webhook settings", "n8n-nodes-base.set", { assignments: { assignments: [["baseId", "REPLACE-WITH-THE-BASE-ID"], ["webhookId", "REPLACE-WITH-THE-AIRTABLE-WEBHOOK-ID"], ["macSecret", "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET"]].map(([name, value]) => ({ id: nid(w.key, "set" + name + "hook"), name, value, type: "string" })) }, includeOtherFields: true, options: { includeBinary: true } }, 220, 1000, 3.4);
+  w.add("Webhook settings", "n8n-nodes-base.set", { assignments: { assignments: [["baseId", "REPLACE-WITH-THE-BASE-ID"], ["webhookId", "REPLACE-WITH-THE-AIRTABLE-WEBHOOK-ID"], ["macSecret", "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET"]].map(([name, value]) => ({ id: nid(w.key, "set" + name + "hook"), name, value, type: "string" })) }, includeOtherFields: true, options: { stripBinary: false } }, 220, 1000, 3.4);
   w.code("Check the ping", code("airtable-ping"), 440, 900);
   w.http("Read what changed", "GET", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/payloads?limit=50' + ($json.cursor ? '&cursor=' + $json.cursor : '') }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 900);
   w.code("Keep the cursor", code("airtable-cursor"), 880, 900);
@@ -404,7 +404,7 @@ function airtableChanges(w) {
 const AIRTABLE = {
   key: "airtable", id: "airtable", system: "airtable", label: "Airtable", file: "airtable-feed.json", guide: "airtable-feed.md",
   reads: "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
-  needs: "An Airtable personal access token with only the scope data.records:read and access to that one base, stored as an n8n credential.",
+  needs: "An Airtable personal access token with access to that one base and the scope data.records:read (add webhook:manage only if it should also update when something changes), stored as an n8n credential.",
 };
 const airtableFeed = () => airtableChanges(feedFlow({ ...AIRTABLE, figures: fill(code("airtable-figures"), { LABEL: AIRTABLE.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseId", "REPLACE-WITH-THE-BASE-ID"], ["tableId", "REPLACE-WITH-THE-TABLE-ID"], ["Metric field", ""], ["Value field", ""], ["Period field", ""], ["Period unit", ""], ["Metric map", ""]], fillIn: "which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional)", readNames: ["Read the table"] }, (w, x, y) => {
   // Search with no formula lists every record, paged by n8n through Airtable's API; "Figures" keeps the first 500. Read only.

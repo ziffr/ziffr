@@ -26,7 +26,10 @@ const baseId = ping && ping.base && ping.base.id;
 const webhookId = ping && ping.webhook && ping.webhook.id;
 if (!/^app[A-Za-z0-9]{14}$/.test(String(baseId)) || !/^ach[A-Za-z0-9]{14}$/.test(String(webhookId))) return [];
 if (baseId !== String(input.baseId || '').trim() || webhookId !== String(input.webhookId || '').trim()) return [];
-// 3. Where we read up to last time. A ping is only "something changed": a repeated ping, or one for changes already read, finds nothing new.
+// 3. A ping no newer than the last one whose changes were read is a repeat: stop before it costs a call (Airtable allows 5 a second per base).
 const state = $getWorkflowStaticData('global');
+const sent = Date.parse(ping.timestamp);
+if (Number.isFinite(sent) && Number.isFinite(state.airtablePingAt) && sent <= state.airtablePingAt) return [];
+// 4. Where we read up to last time. A ping is only "something changed": one for changes already read finds nothing new.
 const cursor = Number.isInteger(state.airtableCursor) && state.airtableCursor > 0 ? state.airtableCursor : undefined;
-return [{ json: { baseId, webhookId, cursor } }];
+return [{ json: { baseId, webhookId, cursor, sent } }];
