@@ -12,7 +12,7 @@ Numbers are free to keep and show; the reading of them is what a business pays f
 - **Paid (12), "Included in Business":** `change-point`, `after-date`, `bridge`, `top-share`, `pareto`, `matrix`, `rank`, `partial`, `lag`, `moves`, `needs`, `what-if`.
 - **Always free:** automatic Heads-ups and Takeaways, and the Methods guide.
 - **"Where does each stand?"** (spec 0097) keeps its own rule: free up to 3 peers, more with a grant (`peer_standing_peers`). Not changed here.
-- **Plans:** only Team and Business include the twelve (`analyses_paid`). The Trial includes all twelve; the Founder Plan does **not**. The Founder Plan holds 3 Workspaces (was 1; tickets #3063 public text, ziffr/cloud #77 catalogue); the pricing text is changed ahead of the code.
+- **Plans:** only Team and Business include the twelve (`analyses_paid`). The Trial includes all twelve; the Founder Plan does **not**. The Founder Plan holds 3 Workspaces (was 1; tickets #3063 public text, ziffr/cloud #77 catalogue); the pricing text is changed ahead of the code. Recipes (`analysis_recipes`) are included in Founder, Team and Business and in the Trial; Free has none.
 - **Self-hosted is the same gate.** No License means the four free questions, with unlimited Workspaces (spec 0087). A License or grant carrying the key opens the twelve.
 - **One line for the future:** a result saved while the plan allowed it stays readable, dated, if the plan later lapses; it is not re-run until a plan returns.
 
@@ -56,8 +56,8 @@ Until spec 0087 ticket 8 switches licensing on, a self-hosted Installation resol
 
 - Core db tests (`*.db.test.ts`): each of the twelve refused without the grant (picker run, API, saving) and allowed with it; the four always allowed; the exact refusal sentence; "not available" wins over the plan sentence.
 - API and MCP: refused in words, no trace; lists mark the twelve; a free question works with no grant.
-- Workflow and Recipe: a paid step stops with the sentence, free steps keep their result; a Recipe of only free Methods runs without the grant.
-- Plans: Trial resolves `analyses_paid` on, Founder off, Team and Business on.
+- Workflow and Recipe: a paid step stops with the sentence, free steps keep their result. Without `analysis_recipes` a Recipe cannot be added, run or imported (the Starter Kit says which Recipes were left out); an existing Recipe stays readable but does not run.
+- Plans: Trial resolves `analyses_paid` on and `analysis_recipes` on; Founder `analyses_paid` off and `analysis_recipes` on; Team and Business both on; Free both off.
 - Lapse: a saved paid result still renders, dated, and the runner is not called; it runs again when the grant returns.
 - Static: no import from `ee/` in the free four or in Heads-ups; `PAID_ANALYSES` equals the entries whose code is in `ee/analyses`.
 - Registry: `analyses_paid` is paid, default false; peer standing unchanged.
@@ -79,7 +79,7 @@ Prices; a Business Catalogue Entry (spec 0087); selling single questions; changi
 
 **Decided** on 2026-12-14, each as recommended except 2:
 
-1. **A Recipe that uses a paid Method is paid; a Recipe of only free Methods stays free.** Reason: otherwise a Recipe is a free way around the twelve. **Added 2026-12-14:** the building blocks a Recipe may use today (moving average, growth, share, trend, mean, z-score, seasonal index, correlation) reach none of the twelve paid Methods, so every Recipe stays free for now. The owner agreed. The rule above applies only if a paid Method is ever made a Recipe block.
+1. **Recipes (writing your own analyses in the Playground and Library, and running them) are a paid feature: included in the Founder, Team and Business Plans and in the Trial, not in Free.** Gate: its own key `analysis_recipes` (paid, default false), checked where a Recipe is added, run, or carried in by a Starter Kit. A Recipe that also uses a paid Method needs `analyses_paid` for that step too (none of today's building blocks reach one). **Changed 2026-12-14** (the owner first agreed that Recipes stay free, then decided they belong to the paid plans, Founder included).
 2. **The Trial includes all twelve; the Founder Plan does not; only Team and Business include them.** Reason: a Trial shows the real product; the Founder Plan is not the paid reading tier.
 3. **One key, `analyses_paid`.** Reason: one product line, small Catalogue.
 4. **A View Link may keep showing a paid result saved while the plan was on, dated after a lapse.** Reason: the same as for members.
