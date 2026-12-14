@@ -207,6 +207,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     return m.formula || m.archived_at ? [] : [{ m, wf }];
   });
   try { log.push(...(await finishTotals(workspaceId, asOf, running, actorId, yearStart))); } catch (e) { console.error("Running totals could not be finished:", e); }
+  try { log.push(...(await judgeUnapproved(workspaceId, running.map((x) => x.m), actorId, asOf, yearStart))); } catch (e) { console.error("Held values could not be checked:", e); }
   try { for (const row of rows ?? []) {
     if (!covers(row.workflow_id as number)) continue;
     const m = normalizeMetric(row) as Metric;
@@ -307,6 +308,32 @@ async function judgeAgain(ws: string, metrics: Metric[], actorId: string, yearSt
       log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
     } catch (e) {
       console.error("A period held after an Undo could not be checked:", e);
+    }
+  }
+  return log;
+}
+
+/** Judges the values that wait for Approval with no one looking at them: held in the write that stored them (GLOSSARY:
+ * Approval), but their Workflow run failed or never came. `minAgeMs` leaves a value alone whose own request may still be
+ * running. A failure never stops the others: the next run tries again. */
+export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "name" | "period" | "submission_rule">[], actorId: string, asOf: string | undefined, yearStart: YearStart, minAgeMs = 5 * 60_000): Promise<string[]> {
+  if (!metrics.length) return [];
+  const byId = new Map(metrics.map((m) => [m.id, m]));
+  const { data: waiting, error } = await db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", [...byId.keys()]).eq("unapproved", true).eq("state", "submitted").eq("so_far", false).lte("updated_at", new Date(Date.now() - minAgeMs).toISOString()).order("updated_at").limit(200);
+  if (error) throw new Error("The held values could not be read.", { cause: error });
+  const log: string[] = [];
+  for (const r of waiting ?? []) {
+    const m = byId.get(Number(r.metric_id))!;
+    const period = String(r.period_start);
+    try {
+      const value = await latestValue(ws, m.id, period);
+      if (!value) continue;
+      const { data: row } = await db().from("observations").select("imported").eq("workspace_id", ws).eq("id", value.id).maybeSingle();
+      // Under Add up the value is a total its sender may not be told (#1524).
+      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: m.submission_rule === "add" });
+      log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
+    } catch (e) {
+      console.error("A held value could not be checked:", e instanceof Error ? e.message : e);
     }
   }
   return log;

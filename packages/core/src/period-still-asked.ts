@@ -12,14 +12,14 @@ export const sentBackNote = (by: string, comment: string) => `${SENT_BACK}${by}:
 
 /** What is read of a period: whether it holds a value, and its state row if it has one (`rejected`: the Allowed range's
  * rejection; `note`: opened). */
-export type PeriodRead = { hasValue: boolean; state: { state: string; so_far: boolean; rejected?: boolean; note?: string | null } | null };
+export type PeriodRead = { hasValue: boolean; state: { state: string; so_far: boolean; rejected?: boolean; unapproved?: boolean; note?: string | null } | null };
 /** Reads a period; throws when either read fails. Injectable so a read error can be tested. */
 export type PeriodReader = (ws: string, metricId: number, period: string) => Promise<PeriodRead>;
 
 const readPeriod: PeriodReader = async (ws, metricId, period) => {
   const [values, state] = await Promise.all([
     db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).limit(1),
-    db().from("period_states").select("row_key, state, so_far, rejected, note").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).maybeSingle(),
+    db().from("period_states").select("row_key, state, so_far, rejected, unapproved, note").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).maybeSingle(),
   ]);
   if (values.error || state.error) throw new Error("The period could not be read.");
   const [opened] = state.data ? await openRows("period_states", ws, [state.data]) : [];
@@ -30,7 +30,7 @@ const readPeriod: PeriodReader = async (ws, metricId, period) => {
  * rejection (`rejected`) and the note a send-back writes. A value that is merely `submitted` (just corrected, or restored by
  * an Undo, waiting to be judged) is in. A Correction clears the note, so an older send-back does not outlive it. Known limit,
  * on the safe side: an Undo restores the state but not the note, so a sent-back value it brings back reads as in. */
-const askedAgain = (s: PeriodRead["state"]) => s?.state === "submitted" && !s.so_far && (s.rejected === true || (s.note ?? "").startsWith(SENT_BACK));
+const askedAgain = (s: PeriodRead["state"]) => s?.state === "submitted" && !s.so_far && !s.unapproved && (s.rejected === true || (s.note ?? "").startsWith(SENT_BACK));
 
 /** Whether the period's number is in: a value is there (also one waiting for Approval) and it was not sent back or rejected.
  * Fails closed: a read error counts as in, because not asking is the safe side. */
