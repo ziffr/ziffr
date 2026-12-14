@@ -31,6 +31,7 @@ const READS: readonly string[] = [
   "access-actions:whoCanSee",
   "access-actions:accessWays",
   "access-actions:pendingShares",
+  "access-actions:hiddenPlacementCount",
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
   "canvas-actions:getHistory",
@@ -367,6 +368,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   ],
   // The Workspace's own settings, its people and roles, Retention: what every visitor sees would change for all of them.
   "changes-what-everyone-sees": [
+    // The Metric's owner takes it off dashboards and decks they cannot see: the demo's visitors share one set of dashboards.
+    "access-actions:takeMetricOffHidden",
     // Who pays for the Workspace (spec 0081): an offer, a take-over, an answer or a withdrawal changes it for every Owner.
     "settings/workspace/billing-actions:offerBillingTo",
     "settings/workspace/billing-actions:takeOverBilling",

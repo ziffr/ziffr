@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Share2 } from "lucide-react";
 import { setGroupShare, setShare } from "@/app/canvas-actions";
 import { accessWays, pendingShares } from "@/app/access-actions";
+import { TakeOffHidden } from "@/components/take-off-hidden";
 import { InviteAndShare, PendingRows } from "@/components/invite-and-share";
 import { told } from "@/lib/action-toast";
 import { useSlideOver } from "@/components/slide-over-host";
@@ -153,6 +154,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
           <p className="text-xs text-muted-foreground">Everyone who sees this, and where their access comes from. A person can have it in several ways.</p>
           <AccessList access={access} failed={checkFailed} ownerId={ownerId} nameOf={nameOf} />
           <PendingRows rows={waiting} objectType={objectType} onDone={load} />
+          {objectType === "metric" && <TakeOffHidden metricId={objectId} refreshKey={access} onDone={load} />}
         </section>
         <section aria-labelledby="share-person" className="space-y-2">
           <h3 id="share-person" className="text-sm font-semibold">Share with a person</h3>

@@ -12,7 +12,7 @@ Ziffr tells people things about their numbers: that two Metrics move together, t
 
 Three runs, each with a new random seed that is printed, so a failure can be run again.
 
-1. **The numbers run** (`numbers.yml`): the references at full strength, and mutation testing of every calculation module.
+1. **The numbers run** (`numbers.yml`): the references at full strength, and mutation testing of every calculation module. Each module is mutated in a job of its own, and the score of all of them together must be at least 95 %.
 2. **The Methods run** (`methods-nightly.yml`), which asks the questions the references cannot: is the Method right when the data is not what it was made for?
    - **Wrong-model simulations.** Each Method is run on many made-up series: random walks, series that carry over 80 % of last month, a season with a trend, heavy-tailed noise, and series that cannot go below zero, at 12, 24, 36 and 60 periods. For two Metrics that have nothing to do with each other, a Method may say "there is something here" in at most 7 of 100 cases (the rule is 5 in 100; the extra 2 is room for chance in the count). A range that is called "likely between" must hold the real value about four times in five (the room around that number is printed beside it); the forecast's range is measured on every kind of series above, by how far ahead it looks.
    - **Reach chance.** Many series are made from a known model, the Method is asked for its chance of reaching a Target, and the chances are compared, tenth by tenth, with how often the Target was reached.
@@ -23,7 +23,9 @@ Three runs, each with a new random seed that is printed, so a failure can be run
 
 ## What a red night means
 
-A table in the job summary names the Method, the kind of series, the length and the rate that was out of tolerance, and an issue is opened. It means a Method says more, or less, than it should on that kind of data. Run it again with the printed seed. A fault that is known has its issue number in `packages/core/src/nightly/known-faults.ts`; at full size the night still fails if a known fault stops showing (one marked borderline excepted), so the entry is removed in the pull request that fixes it.
+The numbers run is red when a reference disagrees, when the mutation score of all modules is below 95 %, or when a job does not finish: a night that did not finish has proven nothing. It opens the issue "The nightly Numbers run failed", or adds to the open one. Whoever maintains Ziffr reads the failing job, fixes the cause in a pull request and closes the issue after a green night.
+
+In the Methods run, a table in the job summary names the Method, the kind of series, the length and the rate that was out of tolerance, and an issue is opened. It means a Method says more, or less, than it should on that kind of data. Run it again with the printed seed. A fault that is known has its issue number in `packages/core/src/nightly/known-faults.ts`; at full size the night still fails if a known fault stops showing (one marked borderline excepted), so the entry is removed in the pull request that fixes it.
 
 ## What is not checked
 
