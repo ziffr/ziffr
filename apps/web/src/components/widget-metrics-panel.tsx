@@ -13,7 +13,7 @@ import { SlotFills } from "./slot-fills";
 import { Button } from "./ui/button";
 
 /** What the limits say beside the question: "one or more", "3 to 12". */
-export function limitWords(min: number, max: number, offered: number): string {
+function limitWords(min: number, max: number, offered: number): string {
   if (min <= 1) return max < offered ? `at most ${max}` : "one or more";
   return `${min} to ${max}`;
 }
