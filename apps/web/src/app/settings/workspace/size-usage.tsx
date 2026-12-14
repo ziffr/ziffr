@@ -23,7 +23,7 @@ export type RunningTrial = { endsAt: string; daysLeft: number; keeps: boolean; m
 
 /** What the plan includes of Analyses (GLOSSARY: Analysis; spec 0116): the four free questions, or all sixteen on Team, Business and in a trial. */
 // By plan NAME for now; ticket #3124's `analyses_paid` key replaces this once merged.
-export function analysesWords(name: string, inTrial: boolean): string {
+function analysesWords(name: string, inTrial: boolean): string {
   return inTrial || name === "Team" || name === "Business" ? "All 16 questions" : "4 questions: heading, Target, usual, moves with";
 }
 
