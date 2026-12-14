@@ -11,7 +11,7 @@ import { opened, workspace } from "./test/db-fixtures";
 const declared = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("./pack-after", () => ({ packAfter: async () => declared.value }));
 import { makePackFeedKey, packNextState } from "./pack-set-up-next";
-import { waitingForFirstRun } from "./pack-waiting";
+import { waitingForFirstFeed } from "./pack-waiting";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -112,13 +112,13 @@ describe("one Feed per install, and the wait for its first value", () => {
 
   it("names the Metric as waiting for an Owner until its first value, and nothing to a Member", async () => {
     const { w, owner, m, install } = await installed(STEPS);
-    expect(await waitingForFirstRun(w.actor(owner), [m.id])).toEqual([]);
+    expect(await waitingForFirstFeed(w.actor(owner), [m.id])).toEqual([]);
     await makePackFeedKey(w.actor(owner), install);
-    expect(await waitingForFirstRun(w.actor(owner), [m.id])).toEqual([m.id]);
+    expect(await waitingForFirstFeed(w.actor(owner), [m.id])).toEqual([m.id]);
     const member = await w.person("member");
-    expect(await waitingForFirstRun(w.actor(member, "member"), [m.id])).toEqual([]);
+    expect(await waitingForFirstFeed(w.actor(member, "member"), [m.id])).toEqual([]);
     const [feed] = await listFeeds(w.actor(owner));
     await w.value(m.id, "2026-01-01", 1, feed.id);
-    expect(await waitingForFirstRun(w.actor(owner), [m.id])).toEqual([]);
+    expect(await waitingForFirstFeed(w.actor(owner), [m.id])).toEqual([]);
   });
 });

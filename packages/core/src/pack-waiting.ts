@@ -8,7 +8,7 @@ import { db } from "./db";
 import { getMetrics } from "./workspace-data";
 
 /** The ids among `metricIds` that wait for the first value from a Pack's Feed. */
-export async function waitingForFirstRun(actor: Actor, metricIds: number[]): Promise<number[]> {
+export async function waitingForFirstFeed(actor: Actor, metricIds: number[]): Promise<number[]> {
   if ((actor as { key?: unknown }).key || (actor.role !== "owner" && actor.role !== "admin") || !metricIds.length) return [];
   const ws = actor.workspaceId;
   const { data: installs, error } = await db().from("pack_installs").select("feed_id").eq("workspace_id", ws).not("feed_id", "is", null);
