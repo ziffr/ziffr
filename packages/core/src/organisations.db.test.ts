@@ -96,6 +96,20 @@ describe("a self-hosted Installation has one implicit Organisation (spec 0086 de
     await expect(organisationActor({ personId: op }, org)).rejects.toBeInstanceOf(Forbidden);
   });
 
+  it("an Installation Admin with an Organisation Block row is refused on the operator path, and the block function refuses to block one", async () => {
+    const op = await somebody();
+    await db().from("installation_admins").insert({ person_id: op }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", op); });
+    const org = await implicitId();
+    // The screens' own block function treats the operator as an Admin: nothing is written.
+    const { data: answer } = await db().rpc("block_organisation_person", { p_org: org, p_person: op, p_by: op, p_note: "x" });
+    expect(answer).toBe("admin");
+    // Blocked first, made an Installation Admin later: the row exists, so the operator path refuses.
+    await db().from("organisation_blocks").insert({ organisation_id: org, person_id: op, blocked_by: op, note: "x" }).throwOnError();
+    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("person_id", op); });
+    await expect(organisationActor({ personId: op }, org)).rejects.toBeInstanceOf(Forbidden);
+  });
+
   it("ZIFFR_HOSTED cannot be set on the Installation Settings page or by any core operation", async () => {
     expect(INSTALLATION_SETTINGS.some((d) => d.name === "ZIFFR_HOSTED")).toBe(false);
     const op = await somebody();
