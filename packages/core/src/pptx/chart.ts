@@ -167,6 +167,9 @@ function spend(books: Books, root: Element): void {
 /** The workbooks of a file by part name, each opened once by `openPptx`, and the names of those written to. */
 export type Books = { opened: Map<string, Parts>; written: Set<string>; points?: number };
 
+/** Whether the chart takes its data from a workbook outside the file. */
+const isLinked = (parts: Parts, chart: string) => [...relations(parts, chart).values()].some((r) => r.external && /\/(package|oleObject)$/.test(r.type));
+
 /** Writes the chart and its workbook, or leaves both and says why. A chart linked to an outside workbook gets one of its
  * own, and the link is taken out. */
 export function fillChart(parts: Parts, books: Books, chart: string, place: ChartPlace): Outcome {
@@ -174,7 +177,7 @@ export function fillChart(parts: Parts, books: Books, chart: string, place: Char
   if (!original) return left("no-such-place");
   try {
     spend(books, parseXml(original));
-    const linked = [...relations(parts, chart).values()].some((r) => r.external && /\/(package|oleObject)$/.test(r.type));
+    const linked = isLinked(parts, chart);
     const own = linked ? localise(parts, chart, original) : null;
     if (linked && !own) return left("linked-workbook");
     const source = own?.source ?? original;
@@ -207,6 +210,80 @@ export function fillChart(parts: Parts, books: Books, chart: string, place: Char
     if (error instanceof Left) return left(error.reason);
     // A damaged workbook costs this chart, not the file; one that is unsafe or too large still refuses the file.
     if (error instanceof PptxRefused && (error.code === "broken" || error.code === "not-a-pptx")) return left("unreadable-chart");
+    throw error;
+  }
+}
+
+/** What a chart that can be filled holds now: its series by `c:idx` and, when its points can be renamed, their names.
+ * A `date` category is the day number the file holds. */
+export type ChartData = {
+  series: { index: number; name: string; values: (number | null)[] }[];
+  categories: { kind: "text" | "date"; names: string[] } | null;
+  /** The names are grouped on several levels, so they are not offered. */
+  grouped?: true;
+};
+
+/** The cached points under one reference, as text; undefined where there is no point. A multi-level cache counts only
+ * when it has one level. */
+function cached(holder: Element | undefined, kind: "num" | "str" | "multiLvlStr"): (string | undefined)[] | null {
+  const cache = path(holder, `c:${kind}Ref`, `c:${kind}Cache`);
+  const count = Number(child(cache, "c:ptCount")?.attrs.val ?? NaN);
+  if (!Number.isInteger(count) || count < 0 || count > MAX_POINTS) return null;
+  const levels = kind === "multiLvlStr" ? children(cache, "c:lvl") : [cache];
+  if (levels.length !== 1) return null;
+  const found = new Map(children(levels[0], "c:pt").map((p) => [Number(p.attrs.idx), child(p, "c:v")?.text]));
+  return Array.from({ length: count }, (_, i) => found.get(i));
+}
+
+/** Reads a chart and tries the same steps `fillChart` takes, writing nothing: the data of a chart that can be filled,
+ * or why it cannot. */
+export function readChart(parts: Parts, books: Books, chart: string): ChartData | { reason: LeftReason } {
+  const source = readPart(parts, chart);
+  if (!source) return { reason: "no-such-place" };
+  try {
+    spend(books, parseXml(source));
+    // A linked chart is judged as it will be filled: with the workbook made for it. Nothing is committed.
+    const linked = isLinked(parts, chart);
+    const own = linked ? localise(parts, chart, source) : null;
+    if (linked && !own) return { reason: "linked-workbook" };
+    const root = parseXml(own?.source ?? source);
+    const book = own?.book ?? books.opened.get(workbookOf(parts, chart));
+    if (!book) return { reason: "unreadable-chart" };
+    const every = groupsOf(root).flatMap((g) => children(g, "c:ser"));
+    const series = every.map((s) => {
+      const points = cached(child(s, "c:val"), "num");
+      if (!points) throw new Left("unreadable-chart");
+      const tx = child(s, "c:tx");
+      const name = child(tx, "c:v")?.text ?? (cached(tx, "str") ?? []).join(" ").trim();
+      const values = points.map((v) => (v !== undefined && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null));
+      return { index: indexOf(s), name: name.slice(0, 200), values };
+    });
+    // Zeros, so that the try is of an ordinary fill and not of a cleared pie.
+    const place: ChartPlace = { kind: "chart", slide: 0, shape: "", series: series.map((s) => ({ index: s.index, values: s.values.map(() => 0) })) };
+    const tried = (categories?: ChartPlace["categories"]): LeftReason | null => {
+      const written = fillWorkbook(book, targetsOf(root, { ...place, categories }).targets.map((t) => t.write));
+      return "reason" in written ? written.reason : null;
+    };
+    const reason = tried();
+    if (reason) return { reason };
+
+    const holder = child(every[0], "c:cat");
+    const multi = child(holder, "c:multiLvlStrRef");
+    if (children(child(multi, "c:multiLvlStrCache"), "c:lvl").length > 1) return { series, categories: null, grouped: true };
+    const kind = multi || child(holder, "c:strRef") ? ("text" as const) : child(holder, "c:numRef") ? ("date" as const) : null;
+    const points = kind && cached(holder, multi ? "multiLvlStr" : kind === "text" ? "str" : "num");
+    if (!kind || !points) return { series, categories: null };
+    const names = points.map((v) => (v ?? "").slice(0, 200));
+    const day = { period: { start: "2000-01-01", span: "month", yearStart: 1 } };
+    try {
+      return { series, categories: tried(names.map((n) => (kind === "text" ? n : day))) ? null : { kind, names } };
+    } catch (error) {
+      if (!(error instanceof Left)) throw error;
+      return { series, categories: null };
+    }
+  } catch (error) {
+    if (error instanceof Left) return { reason: error.reason };
+    if (error instanceof PptxRefused && (error.code === "broken" || error.code === "not-a-pptx")) return { reason: "unreadable-chart" };
     throw error;
   }
 }

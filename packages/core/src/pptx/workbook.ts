@@ -48,7 +48,7 @@ function sheetsOf(book: Parts): Map<string, string> {
 
 /** Whether any formula of the workbook names table columns, as in "Table1[Sales]"; renaming one would break it. */
 function namesColumns(book: Parts): boolean {
-  const formula = /<(\w+:)?(f|definedName|calculatedColumnFormula)\b[^>]*>[^<]*\[/;
+  const formula = /<(\w+:)?(f|definedName|calculatedColumnFormula)\b[^<>]*>[^<]*\[/;
   return [...book.keys()].some((name) => /^xl\/(workbook|worksheets\/[^/]+|tables\/[^/]+)\.xml$/i.test(name) && formula.test(readPart(book, name)!));
 }
 

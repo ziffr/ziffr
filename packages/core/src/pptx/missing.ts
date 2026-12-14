@@ -18,6 +18,9 @@ const NEXT_ATTACHED = /^[-+−]?\p{Sc}?\p{N}/u;
 const LAST_SPACED = /\p{N}[\p{L}%‰°\p{Sc}.*)]{0,5}\s*$/u;
 const LAST_ATTACHED = /\p{N}[%‰\p{Sc}kKmMB]?$/u;
 
+/** How far back a mark is looked for: no currency or sign is this long, so a long paragraph stays cheap. */
+const WINDOW = 64;
+
 /** A unit the place's number shape names, as a pattern; letters must not run into a word. */
 function own(unit: string | undefined): string[] {
   const text = (unit ?? "").trim().slice(0, 20);
@@ -42,12 +45,13 @@ export function wholeNumber(text: string, from: number, to: number, low: number,
   // A sign touches its number; only "+", "±" and "≈" may stand off, and only at the start or behind a bracket.
   const sign = new RegExp(`(?:(?<![\\p{L}\\p{N}])(?:${SIGN})|(?<=(?:^|[(\\[])${GAP}*)[+±~≈]${GAP})$`, "u");
   for (;;) {
-    const head = text.slice(0, from);
+    const base = Math.max(0, from - WINDOW);
+    const head = text.slice(base, from);
     const mark = marks.exec(head);
     const between = mark !== null && (mark[1] ? LAST_SPACED : LAST_ATTACHED).test(head.slice(0, mark.index));
     const found = mark && !between ? mark : sign.exec(head);
-    if (!found || found.index < low) break;
-    from = found.index;
+    if (!found || base + found.index < low) break;
+    from = base + found.index;
   }
   return [from, to];
 }

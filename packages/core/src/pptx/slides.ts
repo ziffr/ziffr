@@ -36,12 +36,21 @@ export function relations(parts: Parts, part: string): Map<string, Relation> {
   return found;
 }
 
-/** The part names of the slides in the order they are shown, of a file `openPptx` has opened. */
+/** Slides looked at in one file. */
+const MAX_SLIDES = 1000;
+
+/** The part names of the slides in the order they are shown, of a file `openPptx` has opened. A file that shows one
+ * part as two slides is refused: its work would be done once for every mention. */
 export function slideNames(parts: Parts): string[] {
   const source = readPart(parts, "ppt/presentation.xml");
   if (!source) throw new PptxRefused("not-a-pptx");
   const rels = relations(parts, "ppt/presentation.xml");
-  return all(parseXml(source), "p:sldId").map((s) => rels.get(s.attrs["r:id"])?.target ?? "");
+  const listed = all(parseXml(source), "p:sldId");
+  if (listed.length > MAX_SLIDES) throw new PptxRefused("too-large");
+  const names = listed.map((s) => rels.get(s.attrs["r:id"])?.target ?? "");
+  const known = names.filter(Boolean);
+  if (new Set(known).size !== known.length) throw new PptxRefused("broken");
+  return names;
 }
 
 /** One shape, table, chart, picture or object on a slide; `fallback` marks one that the file holds twice. */
@@ -55,9 +64,9 @@ function shapeId(shape: Element): string | undefined {
   return child(properties, "p:cNvPr")?.attrs.id;
 }
 
-/** Every shape of a slide by its id, groups opened; a null stands for an id used twice. */
-export function shapesOf(slide: Element): Map<string, Shape | null> {
-  const found = new Map<string, Shape | null>();
+/** Every shape of a slide in document order, groups opened; `id` is undefined for one that has none. */
+export function walkShapes(slide: Element): (Shape & { id: string | undefined })[] {
+  const found: (Shape & { id: string | undefined })[] = [];
   const walk = (container: Element, fallback: boolean) => {
     for (const element of container.children) {
       if (element.name === "p:grpSp") walk(element, fallback);
@@ -66,13 +75,19 @@ export function shapesOf(slide: Element): Map<string, Shape | null> {
         const choice = child(element, "mc:Choice");
         if (choice) walk(choice, fallback || Boolean(child(element, "mc:Fallback")));
       } else if (SHAPES.has(element.name)) {
-        const id = shapeId(element);
-        if (id !== undefined) found.set(id, found.has(id) ? null : { element, fallback });
+        found.push({ element, fallback, id: shapeId(element) });
       }
     }
   };
   const tree = path(slide, "p:cSld", "p:spTree");
   if (tree) walk(tree, false);
+  return found;
+}
+
+/** Every shape of a slide by its id; a null stands for an id used twice. */
+export function shapesOf(slide: Element): Map<string, Shape | null> {
+  const found = new Map<string, Shape | null>();
+  for (const { id, ...shape } of walkShapes(slide)) if (id !== undefined) found.set(id, found.has(id) ? null : shape);
   return found;
 }
 
