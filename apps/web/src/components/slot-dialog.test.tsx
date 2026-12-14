@@ -10,6 +10,7 @@ import type { WidgetTemplate } from "@ziffr/core/types";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboards/1" }));
 vi.mock("@/app/canvas-actions", () => ({ offeredPick: async () => null }));
+vi.mock("@/app/dashboards/metric-set-actions", () => ({ loadMetricSet: async () => ({ metrics: [] }) }));
 // The Preview itself is tested in preview.test.tsx: here only the width it is asked to draw at matters.
 vi.mock("./preview", () => ({ Preview: (p: { width?: number }) => <div data-testid="preview" data-width={p.width} /> }));
 import { SlideOverProvider } from "./slide-over-host";
