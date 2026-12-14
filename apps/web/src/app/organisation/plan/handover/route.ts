@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import { Forbidden } from "@ziffr/core/actor";
 import { handoverAddress } from "@ziffr/core/cloud-api";
+import { organisationAdminScreensOn } from "@ziffr/core/organisation-gate";
 import { organisationHandover } from "@ziffr/core/cloud-handover";
 import { organisationOfWorkspaceId } from "@ziffr/core/organisations";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -42,6 +43,8 @@ export async function POST(req: Request) {
     // The signed-in person themselves, never a Stand-in's Actor: billing is not something one acts on for another.
     const actor = await currentActor();
     const organisation = await organisationOfWorkspaceId(actor.workspaceId);
+    // The same gate as the page: with the Organisation screens off the route answers as if it did not exist (the core refuses too, on its own).
+    if (!(await organisationAdminScreensOn(organisation.id))) return new Response("Not found.", { status: 404, headers: { "cache-control": "no-store" } });
     const { url, token } = await organisationHandover({ personId: await viewerId() }, organisation.id, purpose, { fromWorkspaceId: actor.workspaceId });
     if (form?.get("embed") === "1") {
       return Response.json({ src: handoverAddress({ url: `${url}?embed=1`, token }) }, { headers: { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } });

@@ -6,7 +6,7 @@
 // does not exist and any Installation with the switch off get the same refusal. Every check runs against the database, never from a role
 // the caller carries.
 import { Forbidden, Refused } from "./actor";
-import { billingAtOrganisationOn } from "./billing-at-organisation";
+import { billingAtOrganisationOn, billingAtOrganisationOnFresh } from "./billing-at-organisation";
 import { cloudEnabled, cloudUrl } from "./cloud-api";
 import { holdsRole, isAdminHoldingRole } from "./cloud-handover";
 import { db } from "./db";
@@ -14,6 +14,7 @@ import { actingAdmin, recordInstallationEvent, type InstallationActor } from "./
 import { resolveGuestAllowance } from "./guest-allowance";
 import { assertNotMadeUp } from "./made-up-person";
 import { effectiveBillingOwnerOf } from "./organisation-billing";
+import { personBlocked } from "./user-block";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { boughtPlanOf, type BoughtPlan } from "./plan-status";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
@@ -46,6 +47,8 @@ export async function organisationPlanView(person: { personId: string; key?: unk
   if (person.key) throw new Forbidden(NOT_SHOWN);
   await assertNotMadeUp({ personId: person.personId }, "do that in a Showcase");
   if (!(await billingAtOrganisationOn())) throw new Forbidden(NOT_SHOWN);
+  // An account an Installation Admin blocked sees no plan (the Organisation Block is checked with the role below).
+  if (await personBlocked(person.personId)) throw new Forbidden(NOT_SHOWN);
   if (typeof organisationId !== "string" || !UUID.test(organisationId)) throw new Forbidden(NOT_SHOWN);
   const { data: org, error } = await db().from("organisations").select("id, name, implicit").eq("id", organisationId).maybeSingle();
   if (error) throw new Error("The plan could not be read.");
@@ -97,7 +100,7 @@ export type BillingRollback = { organisations: number; written: number; cleared:
  * Not automatic and not atomic: it can be run again, and it never invents a holder where the Organisation has none. */
 export async function rollbackBillingToWorkspaces(actor: InstallationActor, opts: { organisationId?: string } = {}): Promise<BillingRollback> {
   const admin = await actingAdmin(actor, { fresh: true });
-  if (await billingAtOrganisationOn()) throw new Refused("Switch ZIFFR_BILLING_AT_ORGANISATION off first, then run the rollback.");
+  if (await billingAtOrganisationOnFresh()) throw new Refused("Switch ZIFFR_BILLING_AT_ORGANISATION off first, then run the rollback.");
   let q = db().from("organisations").select("id").eq("implicit", false).order("id");
   if (opts.organisationId !== undefined) {
     if (typeof opts.organisationId !== "string" || !UUID.test(opts.organisationId)) throw new Refused("That Organisation was not found.");

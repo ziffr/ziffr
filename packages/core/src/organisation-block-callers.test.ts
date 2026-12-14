@@ -38,6 +38,8 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/trial-summary.ts": "a mail to a Trial's person about the trial, which has no Organisation of its own",
   "packages/core/src/email-opt-out.ts": "an opt-out must always work for the address, whatever the Organisation says",
   "packages/core/src/organisation-billing-mail.ts": "a mail about an Organisation's Plan, which has no Workspace; it asks the Organisation Block itself (organisation_person_holds_role) before it sends",
+  "packages/core/src/organisation-plan.ts": "the Plan page asks the account first; the Organisation Block is asked with the role (organisation_person_holds_role), and the page has no Workspace of its own",
+  "packages/core/src/cloud-handover.ts": "a handover is for the person and one Organisation, not a Workspace; the account is asked first, the Organisation Block with the role (organisation_person_holds_role)",
   "packages/core/src/tips.ts": "a tip goes to the account, not to a Workspace",
   "packages/core/src/organisations.ts": "the operator path of organisationActor: an Installation Admin with a blocked account is refused; no Workspace is in hand",
   "packages/core/src/showcase-keys.ts": "Showcase keys belong to the Showcase, not to an Organisation",

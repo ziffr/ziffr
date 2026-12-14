@@ -6,6 +6,8 @@ vi.mock("@ziffr/core/cloud-handover", () => ({ organisationHandover: (...a: unkn
 vi.mock("@ziffr/core/cloud-api", () => ({ handoverAddress: (h: { url: string; token: string }) => `${h.url}#handover=${h.token}` }));
 vi.mock("@ziffr/core/organisations", () => ({ organisationOfWorkspaceId: async () => ({ id: "org-1", name: "Acme" }) }));
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => ({ personId: "stand-in-actor", workspaceId: "w1" }), viewerId: async () => "me" }));
+let screens = true;
+vi.mock("@ziffr/core/organisation-gate", () => ({ organisationAdminScreensOn: async () => screens }));
 const { POST } = await import("./route");
 const post = (origin: string | null, body: Record<string, string>) => POST(new Request("https://app.example/organisation/plan/handover", { method: "POST", headers: origin ? { origin } : {}, body: new URLSearchParams(body) }));
 
@@ -25,5 +27,14 @@ describe("the Organisation's handover", () => {
     const r = await post("https://app.example", { to: "size" });
     expect(r.status).toBe(403);
     expect(await r.text()).not.toContain("handover=");
+  });
+  it("has its own gate: with the Organisation screens off it refuses even when the core would allow", async () => {
+    handover.mockClear();
+    screens = false;
+    try {
+      const r = await post("https://app.example", { to: "size" });
+      expect(r.status).toBe(404);
+      expect(handover).not.toHaveBeenCalled();
+    } finally { screens = true; }
   });
 });

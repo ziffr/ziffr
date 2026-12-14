@@ -2,7 +2,7 @@
 // ticket #3033): who gets a token and with which role, that it names only what is needed, that it cannot be turned to another Organisation or person,
 // and that Ziffr Cloud's billing answer is one address and a 404 for what it may not hold.
 import { hkdfSync } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { CloudNotFound } from "./cloud-api";
 import { cloudOrganisationBilling, organisationHandover, verifyHandoverToken } from "./cloud-handover";
@@ -17,7 +17,8 @@ const env = { ZIFFR_CLOUD_KEY: KEY, ZIFFR_CLOUD_URL: "https://cloud.example.test
 const key = Buffer.from(hkdfSync("sha256", Buffer.from(KEY), Buffer.alloc(0), "ziffr/cloud-handover/v1", 32));
 const caller = { cloud: true } as const;
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
+beforeEach(() => { vi.stubEnv("ZIFFR_BILLING_AT_ORGANISATION", "true"); });
+afterEach(async () => { vi.unstubAllEnvs(); for (const c of cleanups.splice(0).reverse()) await c(); });
 
 /** Gives a person a proven address (a way of signing in) so a handover may be made for them. */
 async function proven(id: string, address: string) {
@@ -40,6 +41,15 @@ const setup = async () => {
 };
 
 describe("organisationHandover (token version 2)", () => {
+  it("is refused for every purpose and role while billing is not at the Organisation (the switch is off)", async () => {
+    const s = await setup();
+    vi.stubEnv("ZIFFR_BILLING_AT_ORGANISATION", "false");
+    for (const purpose of ["size", "billing", "cancel"] as const) {
+      for (const who of [s.owner, s.admin2, s.member]) {
+        await expect(organisationHandover({ personId: who }, s.organisation, purpose, {}, env)).rejects.toBeInstanceOf(Forbidden);
+      }
+    }
+  });
   it("gives an Organisation Admin a token for every purpose, with only what Cloud needs", async () => {
     const s = await setup();
     for (const purpose of ["size", "billing", "cancel"] as const) {

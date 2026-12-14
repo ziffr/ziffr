@@ -1,12 +1,13 @@
 // The handover token version 2 and the Billing Owner route for Ziffr Cloud (GLOSSARY: Ziffr Cloud, Organisation, Organisation Admin, Billing
 // Owner, Plan; spec 0114a, ticket #3033). Version 2 names the Organisation as the buyer, for an Organisation Admin (who may change the Plan and
 // open billing) or a Billing Owner who is not an Admin (who may only open invoices and the payment method). It is signed with the handover key
-// (never the API key) and lives five minutes. Dormant until the Installation switch of ticket A5: nothing calls `organisationHandover` yet, and
-// `handover()` in cloud-api.ts keeps issuing version 1. `verifyHandoverToken` is what Ziffr Cloud's reader must do, written once here so the
+// (never the API key) and lives five minutes. Dormant until the Installation switch ZIFFR_BILLING_AT_ORGANISATION is on: `organisationHandover` refuses
+// every purpose while it is off (read fresh, so a switch turned off a moment ago stops tokens at once), and `handover()` in cloud-api.ts keeps issuing version 1. `verifyHandoverToken` is what Ziffr Cloud's reader must do, written once here so the
 // contract is tested on this side too; it accepts versions 1 and 2 and refuses any other in words. Visibility: a token carries only who (id and
 // proven address), which Organisation, why, when it ends and a nonce; the billing answer carries one address, never a member list.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Forbidden } from "./actor";
+import { billingAtOrganisationOnFresh } from "./billing-at-organisation";
 import { CloudNotFound, derived, HANDOVER_SECONDS, siteOrigin, cloudUrl, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
 import { knownOrganisation } from "./feature-access";
@@ -62,6 +63,8 @@ export async function organisationHandover(
   if (!url || !key) throw new Forbidden();
   if (person.key) throw new Forbidden("Only a signed-in person changes the plan.");
   await assertNotMadeUp({ personId: person.personId }, "do that in a Showcase");
+  // With the Installation switch off an Organisation behaves as today (spec 0114a): no version 2 token for any purpose or role.
+  if (!(await billingAtOrganisationOnFresh())) throw new Forbidden(REFUSED);
   // An account an Installation Admin blocked changes no plan and opens no billing (the Organisation Block is checked with the role below).
   if (await personBlocked(person.personId)) throw new Forbidden(REFUSED);
   if (purpose !== "size" && purpose !== "billing" && purpose !== "cancel") throw new Forbidden();
