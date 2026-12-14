@@ -78,16 +78,23 @@ const key = (s: string) => s.normalize("NFKC").replace(/\s+/g, " ").trim().repla
 const HEADERS = new Map<string, Column>([...METRIC_FILE_COLUMNS.map((c) => [key(c), c] as const), ["owner", "Owner email"], ["target min", "Target from"], ["target max", "Target to"]]);
 
 // Each column's words, as the form shows them, mapped to the stored choice; the lists in metric-choices stay the authority.
-const PERIOD_WORDS: Record<string, string> = { daily: "day", weekly: "week", monthly: "month", quarterly: "quarter", yearly: "year" };
-const RULE_WORDS: Record<string, string> = { first: "reject", last: "overwrite", sum: "add", "last (keep all)": "keep_both" };
-const AGGREGATION_WORDS: Record<string, string> = { sum: "sum", average: "average", "last value": "last", "does not combine": "none" };
-const SOURCE_WORDS: Record<string, string> = { "web form": "web_form", email: "mail", mail: "mail", slack: "slack", teams: "teams", telegram: "telegram", whatsapp: "whatsapp", api: "api" };
-const ASK_WORDS: Record<string, string> = { always: "always", "only when off target or unusual": "off_target_or_unusual", never: "never" };
-const METHOD_WORDS: Record<string, string> = { "by ratio": "ratio", "by distance": "distance", "workspace default": "" };
-const POLARITY_WORDS: Record<string, string> = { ...Object.fromEntries(Object.entries(POLARITY_LABEL).map(([k, v]) => [key(v), k])), higher: "higher", lower: "lower", target: "target" };
+const PERIOD_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ daily: "day", weekly: "week", monthly: "month", quarterly: "quarter", yearly: "year" }));
+const RULE_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ first: "reject", last: "overwrite", sum: "add", "last (keep all)": "keep_both" }));
+const AGGREGATION_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ sum: "sum", average: "average", "last value": "last", "does not combine": "none" }));
+const SOURCE_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ "web form": "web_form", email: "mail", mail: "mail", slack: "slack", teams: "teams", telegram: "telegram", whatsapp: "whatsapp", api: "api" }));
+const ASK_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ always: "always", "only when off target or unusual": "off_target_or_unusual", never: "never" }));
+const METHOD_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ "by ratio": "ratio", "by distance": "distance", "workspace default": "" }));
+const POLARITY_WORDS: ReadonlyMap<string, string> = new Map([...Object.entries(POLARITY_LABEL).map(([k, v]) => [key(v), k] as [string, string]), ["higher", "higher"], ["lower", "lower"], ["target", "target"]]);
 
 const EMAIL = /^[^\s@;,<>"]+@[^\s@;,<>"]+\.[^\s@;,<>"]+$/;
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+/** Printable ASCII only: an address with a control character, a NUL or a letter that lower-cases into ASCII (the Kelvin sign) is not accepted. */
+const ASCII_PRINTABLE = /^[\x21-\x7E]+$/;
+/** A control character; Description and "How it is calculated" may keep tabs and line breaks, no other cell may. */
+const CONTROL_ALL = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
+const CONTROL_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u2028\u2029]/;
+/** An email address as the file may hold it; the length is tested before the pattern so a long cell never reaches it. */
+const isEmail = (s: string) => s.length <= 254 && ASCII_PRINTABLE.test(s) && EMAIL.test(s);
 
 /** A problem in one cell, which ends the reading of its row. */
 class Bad extends Error {
@@ -95,11 +102,11 @@ class Bad extends Error {
 }
 
 /** A choice from a list of words, or `fallback` when the cell is empty; anything else is a problem naming the words. */
-function choose(column: Column, cell: string, words: Record<string, string>, allowed: readonly string[], fallback: string | undefined): string | undefined {
+function choose(column: Column, cell: string, words: ReadonlyMap<string, string>, allowed: readonly string[], fallback: string | undefined): string | undefined {
   if (!cell) return fallback;
-  const picked = words[key(cell)];
+  const picked = words.get(key(cell));
   if (picked === undefined || (picked !== "" && !allowed.includes(picked))) {
-    const names = Object.keys(words).map((w) => w.replace(/^./, (c) => c.toUpperCase()));
+    const names = [...words.keys()].map((w) => w.replace(/^./, (c) => c.toUpperCase()));
     throw new Bad(column, `"${column}" takes ${names.join(", ")}. "${cell.slice(0, 40)}" is none of them.`);
   }
   return picked;
@@ -109,8 +116,8 @@ function choose(column: Column, cell: string, words: Record<string, string>, all
  * semicolons or tabs between cells, as a spreadsheet in that language writes it. */
 function numberCell(column: Column, cell: string, commaIsPoint: boolean): number | null {
   if (!cell) return null;
-  const text = commaIsPoint && /^[+-]?\d+,\d+$/.test(cell) ? cell.replace(",", ".") : cell;
-  const n = NUMBER.test(text) ? Number(text) : NaN;
+  const text = commaIsPoint && cell.length <= 40 && /^[+-]?\d+,\d+$/.test(cell) ? cell.replace(",", ".") : cell;
+  const n = text.length <= 40 && NUMBER.test(text) ? Number(text) : NaN;
   if (!Number.isFinite(n)) throw new Bad(column, `"${column}" is not a number: "${cell.slice(0, 40)}".`);
   return n;
 }
@@ -123,9 +130,14 @@ function readRow(row: number, cells: Partial<Record<Column, string>>, commaIsPoi
   const get = (c: Column) => (cells[c] ?? "").trim();
   const name = get("Name");
   try {
-    for (const c of METRIC_FILE_COLUMNS) if ((cells[c] ?? "").length > METRIC_FILE_LIMITS.cell) throw new Bad(c, `"${c}" is longer than ${METRIC_FILE_LIMITS.cell.toLocaleString("en")} characters.`);
+    for (const c of METRIC_FILE_COLUMNS) {
+      const cell = cells[c] ?? "";
+      if (cell.length > METRIC_FILE_LIMITS.cell) throw new Bad(c, `"${c}" is longer than ${METRIC_FILE_LIMITS.cell.toLocaleString("en")} characters.`);
+      if ((c === "Description" || c === "How it is calculated" ? CONTROL_TEXT : CONTROL_ALL).test(cell)) throw new Bad(c, `"${c}" has a character that cannot be shown, such as a line break in a short cell or a control character.`);
+    }
     if (!name) throw new Bad("Name", "A Metric needs a name.");
-    if ([...name].length > METRIC_FILE_LIMITS.name) throw new Bad("Name", `"Name" is longer than ${METRIC_FILE_LIMITS.name} characters.`);
+    // Counted in UTF-16 units, as createMetric cuts a name, so a name is never stored shorter than it was read.
+    if (name.length > METRIC_FILE_LIMITS.name) throw new Bad("Name", `"Name" is longer than ${METRIC_FILE_LIMITS.name} characters.`);
     const notes: string[] = [];
     const input: MetricInput = { name };
 
@@ -148,12 +160,12 @@ function readRow(row: number, cells: Partial<Record<Column, string>>, commaIsPoi
     // Empty cells are left out of the input, so `createMetric` applies the form's own default (the unit for money, a percent sign).
     const period = choose("How often", get("How often"), PERIOD_WORDS, PERIODS, undefined);
     if (period) input.period = period;
-    const format = choose("Number style", get("Number style"), Object.fromEntries(FORMATS.map((f) => [f, f])), FORMATS, undefined);
+    const format = choose("Number style", get("Number style"), new Map(FORMATS.map((f) => [f, f] as [string, string])), FORMATS, undefined);
     if (format) input.format = format;
     const unit = get("Unit");
     if ([...unit].length > METRIC_FILE_LIMITS.unit) throw new Bad("Unit", `"Unit" is longer than ${METRIC_FILE_LIMITS.unit} characters.`);
     if (unit) input.unit = unit;
-    const side = choose("Unit position", get("Unit position"), Object.fromEntries(UNIT_POSITIONS.map((p) => [p, p])), UNIT_POSITIONS, undefined);
+    const side = choose("Unit position", get("Unit position"), new Map(UNIT_POSITIONS.map((p) => [p, p] as [string, string])), UNIT_POSITIONS, undefined);
     if (side) input.unitPosition = side;
 
     const decimals = numberCell("Decimals", get("Decimals"), commaIsPoint);
@@ -175,10 +187,10 @@ function readRow(row: number, cells: Partial<Record<Column, string>>, commaIsPoi
 
     const ways = pieces(get("Ways to send values"));
     if (ways.length) {
-      const picked = ways.map((w) => SOURCE_WORDS[key(w)]);
+      const picked = ways.map((w) => SOURCE_WORDS.get(key(w)));
       const wrong = ways.find((_, i) => !picked[i] || !SOURCES.includes(picked[i] as (typeof SOURCES)[number]));
       if (wrong !== undefined) throw new Bad("Ways to send values", `"Ways to send values" takes Web form, Email, Slack, Teams, Telegram, WhatsApp or API. "${wrong.slice(0, 40)}" is none of them.`);
-      input.sources = [...new Set(picked)];
+      input.sources = [...new Set(picked as string[])];
     }
     const ask = choose("Ask for a note", get("Ask for a note"), ASK_WORDS, ["always", "off_target_or_unusual", "never"], undefined);
     if (ask && isAskNote(ask)) input.askNote = ask;
@@ -186,9 +198,9 @@ function readRow(row: number, cells: Partial<Record<Column, string>>, commaIsPoi
     if (method) input.attainmentMethod = method;
 
     let ownerEmail: string | null = null;
-    const ownerCell = get("Owner email").toLowerCase();
+    const ownerCell = get("Owner email");
     if (ownerCell) {
-      if (EMAIL.test(ownerCell) && ownerCell.length <= 254) ownerEmail = ownerCell;
+      if (isEmail(ownerCell)) ownerEmail = ownerCell.toLowerCase();
       else notes.push(`"${get("Owner email").slice(0, 60)}" is not an email address, so you own it.`);
     }
     let submitterEmails: string[] | null = null;
@@ -196,7 +208,7 @@ function readRow(row: number, cells: Partial<Record<Column, string>>, commaIsPoi
     if (submitterCell.length) {
       submitterEmails = [];
       for (const s of submitterCell) {
-        if (EMAIL.test(s.toLowerCase()) && s.length <= 254) submitterEmails.push(s.toLowerCase());
+        if (isEmail(s)) submitterEmails.push(s.toLowerCase());
         else notes.push(`"${s.slice(0, 60)}" in "Who submits" is not an email address and was left out.`);
       }
       submitterEmails = [...new Set(submitterEmails)];
@@ -227,7 +239,7 @@ export function readMetricFile(file: string | Uint8Array): MetricFileReading {
   } else return refuse("not_text");
   if (new TextEncoder().encode(text).length > METRIC_FILE_LIMITS.bytes) return refuse("too_large");
   // A text already decoded wrongly carries the replacement character where the bytes were not UTF-8.
-  if (text.includes("�")) return refuse("not_utf8");
+  if (text.includes("�") || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text)) return refuse("not_utf8");
   text = text.replace(/^﻿/, "");
   if (!text.trim()) return refuse("empty");
 

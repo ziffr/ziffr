@@ -174,3 +174,79 @@ describe("readMetricFile: the rows", () => {
     for (const text of ['Name\n"unclosed', "\u0000\u0000", 'Name\n"""', ";;;\n;;;", "Name,Name\n", "Name\n" + "😀".repeat(500)]) expect(() => readMetricFile(text)).not.toThrow();
   });
 });
+
+describe("readMetricFile: hostile input (fix round 1)", () => {
+  const timed = <T,>(f: () => T) => {
+    const t = performance.now();
+    const v = f();
+    return { v, ms: performance.now() - t };
+  };
+
+  it("reads a file of quotes in linear time", () => {
+    const a = timed(() => readMetricFile("Name\n" + "a" + '"'.repeat(262143 - 5)));
+    expect(a.ms).toBeLessThan(1500);
+    const b = timed(() => readMetricFile("Name\n" + " ".repeat(131072 - 5) + "a" + '"'.repeat(131071)));
+    expect(b.ms).toBeLessThan(1500);
+    // Correctness: the quotes after a letter are text, so the cell is too long and that row is refused, not lost.
+    expect(a.v.ok && a.v.rows[0].ok).toBe(false);
+  });
+
+  it("is quick with long cells that would reach the email and number patterns", () => {
+    const long = "a@" + ".".repeat(2090) + " ";
+    const t = timed(() => readMetricFile(`Name,Owner email,Who submits,Target from\n${"M,".repeat(0)}A,${long},${long},${"1".repeat(2090)}x\n`));
+    expect(t.ms).toBeLessThan(1500);
+    const row = t.v.ok ? t.v.rows[0] : null;
+    expect(row && row.ok).toBe(false);
+  });
+
+  it("refuses __proto__ and constructor as a header or a cell without harm", () => {
+    const r = ok("Name,__proto__,constructor\nA,x,y\n");
+    expect(r.unknownColumns).toEqual(["__proto__", "constructor"]);
+    for (const cell of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+      const row = ok(`Name,How often,Ways to send values\nA,${cell},web form\n`).rows[0];
+      expect(row.ok).toBe(false);
+      const ways = ok(`Name,Ways to send values\nA,${cell}\n`).rows[0];
+      expect(ways.ok).toBe(false);
+    }
+  });
+
+  it("reads CR-only line ends", () => {
+    expect(ok("Name\rA\rB\r").rows.map((x) => x.name)).toEqual(["A", "B"]);
+  });
+
+  it("refuses a NUL or control character in a cell with a plain message, and keeps line breaks in a Description", () => {
+    const nul = ok("Name,Unit\nA\u0000B,x\n").rows[0];
+    expect(nul.ok).toBe(false);
+    const unit = ok("Name,Unit\nA,x\u0007\n").rows[0];
+    expect(unit.ok).toBe(false);
+    const desc = first('Name,Description\nA,"one\ntwo\tthree"\n');
+    expect(desc.input.description).toBe("one\ntwo\tthree");
+    expect(ok('Name\n"A\nB"\n').rows[0].ok).toBe(false);
+  });
+
+  it("reads a file that is all delimiters as no rows", () => {
+    expect(readMetricFile(",".repeat(1000)).ok).toBe(false);
+    expect(readMetricFile("\t".repeat(1000)).ok).toBe(false);
+    expect(readMetricFile(";".repeat(1000) + "\n" + ";".repeat(1000)).ok).toBe(false);
+  });
+
+  it("refuses a string with a lone surrogate", () => {
+    const r = readMetricFile("Name\nA\uD800B\n");
+    expect(r.ok).toBe(false);
+  });
+
+  it("refuses an email written with the Kelvin sign instead of folding it", () => {
+    const row = first("Name,Owner email,Who submits\nA,\u212Aate@x.io,\"k@x.io;\u212Aate@x.io\"\n");
+    expect(row.ownerEmail).toBeNull();
+    expect(row.submitterEmails).toEqual(["k@x.io"]);
+    expect(row.notes).toHaveLength(2);
+  });
+
+  it("refuses a name that createMetric would cut, counting UTF-16 units", () => {
+    const fits = ok(`Name\n${"a".repeat(120)}\n`).rows[0];
+    expect(fits.ok).toBe(true);
+    expect(ok(`Name\n${"a".repeat(121)}\n`).rows[0].ok).toBe(false);
+    expect(ok(`Name\n${"😀".repeat(120)}\n`).rows[0].ok).toBe(false);
+    expect(ok(`Name\n${"😀".repeat(60)}\n`).rows[0].ok).toBe(true);
+  });
+});
