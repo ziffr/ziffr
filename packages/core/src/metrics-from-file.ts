@@ -29,6 +29,10 @@ export const METRIC_FILE_COLUMNS = [
 /** The most decimals a file may ask for: the New metric form's own limit (the core accepts up to 6). */
 export const METRIC_FILE_MAX_DECIMALS = 4;
 
+/** What the Name cell of the template's notes row starts with: a row that starts so is help for the person filling in the
+ * file, not a Metric, and the reader leaves it out (spec 0115). */
+export const METRIC_FILE_NOTES_MARK = "Notes, not read:";
+
 type Column = (typeof METRIC_FILE_COLUMNS)[number];
 
 /** One row that can be made: the Metric as the form would describe it, and the people the row names by email. */
@@ -266,6 +270,9 @@ export function readMetricFile(file: string | Uint8Array): MetricFileReading {
     const record = records[i];
     // A row with nothing in it (a blank line, a line of delimiters) is not a Metric.
     if (record.every((c) => !c.trim())) continue;
+    // The template's notes row (see METRIC_FILE_NOTES_MARK) is help, not a Metric: it is not counted and not listed.
+    const nameAt = columns.indexOf("Name");
+    if (nameAt >= 0 && (record[nameAt] ?? "").trim().toLowerCase().startsWith(METRIC_FILE_NOTES_MARK.toLowerCase())) continue;
     if (++seenData > METRIC_FILE_LIMITS.rows) return refuse("too_many_rows");
     if (record.length > METRIC_FILE_LIMITS.columns) { rows.push({ ok: false, row: i + 1, name: "", column: null, message: `This row has more than ${METRIC_FILE_LIMITS.columns} cells.` }); continue; }
     const cells: Partial<Record<Column, string>> = {};

@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createMetricsFromMetricFile, previewMetricFile } from "@/app/metric-file-actions";
 import { readFile } from "@/app/paste-values/read-file";
-import { PHONE_BUTTON } from "@/app/setup/phone";
+import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { isActionError } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { COLUMN_WORDS, countLine, previewStateWords, resultStateWords, roomLine, willBeMade, type Preview, type Result } from "./words";
@@ -61,13 +61,13 @@ export function MetricFileScreen() {
             <CardContent className="space-y-4 text-sm">
               <ol className="space-y-4">
                 <li className="space-y-2">
-                  <p><span className="font-medium">1.</span> Fill in a template, one row per Metric.</p>
-                  <a href="/metrics/new/from-file/template" download className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}><Download aria-hidden /> Download a template</a>
+                  <p><span className="font-medium">1.</span> Fill in a template, one row per Metric. It comes with an example row and a row of help; the help row is skipped.</p>
+                  <a href="/metrics/new/from-file/template" download className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON_SM)}><Download aria-hidden /> Download a template</a>
                 </li>
                 <li className="space-y-2">
                   <p><span className="font-medium">2.</span> Save it as CSV and bring it back here.</p>
                   <input ref={input} id="metric-file" type="file" accept=".csv,text/csv,text/plain" className="sr-only" disabled={pending} onChange={(e) => choose(e.target.files?.[0])} />
-                  <Button type="button" variant="outline" className={PHONE_BUTTON} disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Choose your file</Button>
+                  <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Choose your file</Button>
                 </li>
               </ol>
               <p className="text-muted-foreground">Up to 200 rows, 256 KB. Nothing is stored from the file itself, only the Metrics you confirm.</p>

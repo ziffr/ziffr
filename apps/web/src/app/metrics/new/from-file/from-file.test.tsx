@@ -62,9 +62,11 @@ describe("the template route", () => {
     const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes).slice(1);
     expect(text.startsWith(`${textCell("Name")},${textCell("Description")},`)).toBe(true);
     const lines = text.split("\r\n").filter(Boolean);
-    expect(lines).toHaveLength(2);
-    // Every cell is exactly what textCell makes of its text: a cell is never written by hand.
-    for (const line of lines) for (const cell of line.split(",")) expect(cell).toBe(textCell(cell.replace(/^"|"$/g, "").replace(/""/g, '"')));
+    // Header, one example row and one notes row; the reader skips the last (see the core's template test).
+    expect(lines).toHaveLength(3);
+    expect(lines[2].startsWith(textCell("Notes, not read: this row is help and is skipped. Delete it or keep it."))).toBe(true);
+    // Every cell of the first two rows is exactly what textCell makes of its text: a cell is never written by hand.
+    for (const line of lines.slice(0, 2)) for (const cell of line.split(",")) expect(cell).toBe(textCell(cell.replace(/^"|"$/g, "").replace(/""/g, '"')));
   });
 });
 
