@@ -14,7 +14,7 @@ import { homeRedirect } from "@/lib/home-redirect";
 import { currentActor } from "@/lib/viewer";
 import { PageHeader } from "@/components/page-header";
 import { Bone } from "@/components/skeleton";
-import { DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
+import { BillingOfferBlock, DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
 
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps when they are waiting. */
 export default async function Home() {
@@ -35,6 +35,7 @@ export default async function Home() {
       <div className="flex min-w-0 flex-col gap-6">
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
+        {!demo && <Suspense fallback={null}><BillingOfferBlock actor={actor} /></Suspense>}
         <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
         {!demo && <Suspense fallback={null}><TipsBlock actor={actor} /></Suspense>}
         <Suspense fallback={null}><StuckBlock actor={actor} readOnly={demo} /></Suspense>
