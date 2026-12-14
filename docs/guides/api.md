@@ -347,6 +347,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4S2` | showcase_build_quota; showcase_bundle_gone; showcase_expect_live; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_pin_limit; showcase_total_quota; showcase_upload_quota; showcase_version_gone; showcase_version_state; showcase_version_unpinnable |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
+| `ZF5P1` | This person has the most Own PowerPoints one may have |
+| `ZF5P2` | This person may have no Own PowerPoint in this Workspace |
 | `ZFD01` | Too many Deck Mails waiting. |
 | `ZFD02` | Too many Deck Mails today. |
 <!-- /generated:refusal-codes -->
