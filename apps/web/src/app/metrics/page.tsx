@@ -196,7 +196,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             </EmptyHeader>
             <EmptyContent className="empty:hidden">
               {creates && <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>New metric</PhoneAwareLink>}
-              {fromFile && <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: creates ? "outline" : "default" })}>Create from a file</PhoneAwareLink>}
+              {fromFile && <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: creates ? "secondary" : "default" })}>Create from a file</PhoneAwareLink>}
               <FromAPack start />
             </EmptyContent>
           </Empty>
