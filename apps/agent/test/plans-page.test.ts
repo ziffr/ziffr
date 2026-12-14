@@ -10,7 +10,8 @@ describe("parsePricingPage", () => {
   it("reads the plans, terms and questions of the page", () => {
     const b = parsePricingPage(page);
     expect(b.plans.map((p) => [p.name, p.pricePerMonth, p.pricePerYear])).toEqual([["Free", 0, 0], ["Founder", 9, 90], ["Team", 19, 190], ["Business", 79, 790]]);
-    expect(b.plans[2]?.limits).toEqual(["10 Workspaces", "No limit on numbers or people", "Release Lists, 25 recipients"]);
+    expect(b.plans[2]?.limits).toEqual(["10 Workspaces", "No limit on numbers or people", "Release Lists, 25 recipients", "All 16 analyses"]);
+    expect(b.plans[1]?.limits).toEqual(["3 Workspaces", "50 numbers", "5 people", "The 4 everyday analyses"]);
     expect(b.terms.join(" ")).toMatch(/14 days.*2 months free.*Prices include VAT\. Cancel at any time\./);
     expect(b.faq.length).toBe(4);
   });
