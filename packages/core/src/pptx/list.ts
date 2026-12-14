@@ -198,9 +198,9 @@ function usualMark(slides: (Element | null)[]): "." | "," | undefined {
 
 /** Every fillable place and every left one of a .pptx, slide by slide. Throws PptxRefused for a file it will not
  * handle. */
-export function listPptx(bytes: Uint8Array): ListedSlide[] {
+export function listPptx(bytes: Uint8Array, maxUnpacked?: number): ListedSlide[] {
   const books = new Map<string, Parts>();
-  const parts = openPptx(bytes, books);
+  const parts = openPptx(bytes, books, maxUnpacked);
   const names = slideNames(parts);
   // Each slide is parsed once, for the decimal mark and for the listing.
   const roots = names.map((part) => {

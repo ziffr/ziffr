@@ -1,0 +1,171 @@
+// The Filled Copy of an Own PowerPoint (spec 0118, ticket 6; GLOSSARY: Filled Copy, Fill Spot, Period Rule): the file made
+// from the stored upload with the figures the signed-in person may see at that moment, read by the same loading as a Deck
+// download. A figure that is missing, held, not approved, not final or not visible reads "n/a" (a gap in a chart), with one
+// wording for all of them: never the old figure, another period, or a hint which it was. Nothing is stored.
+// A paid feature (Ziffr Business License, see ../../LICENSE).
+import { getCanvasData } from "@ziffr/core/access";
+import { type Actor, Refused } from "@ziffr/core/actor";
+import { audit } from "@ziffr/core/audit-log";
+import { targetFor } from "@ziffr/core/compare";
+import { assertFeature } from "@ziffr/core/feature-access";
+import { isPeriodStart, type Span, periodEnd, periodStart, shiftPeriod, type YearStart } from "@ziffr/core/periods";
+import { fillPptxInWorker, listPptxInWorker } from "@ziffr/core/pptx/in-worker";
+import type { ListedPlace } from "@ziffr/core/pptx/list";
+import { type ChartPlace, type Place, type TextValue, writeValue } from "@ziffr/core/pptx/places";
+import { scanText } from "@ziffr/core/pptx/scan";
+import type { Metric, Period } from "@ziffr/core/types";
+import { writePeriod } from "@ziffr/figures";
+import { type FillSpot, readOwnFile, refKey, refusing } from "./fill-spots";
+import { assertMay, OWN_POWERPOINT_LIMITS } from "./own-powerpoint";
+import { inSlot } from "./slots";
+
+/** The Period the person picked. */
+export type ChosenPeriod = { span: Period; start: string };
+
+/** One row of the check list. `new` is what stands there now; `noValue` says there is no value you can use. */
+export type FilledLine = { slide: number; name: string; old: string; new: string; noValue: boolean; warnings: string[] };
+
+type Data = Awaited<ReturnType<typeof getCanvasData>>;
+
+const SPANS: readonly Period[] = ["day", "week", "month", "quarter", "year"];
+
+function chosenPeriod(input: unknown, yearStart: YearStart): ChosenPeriod {
+  const { span, start } = (input ?? {}) as Record<string, unknown>;
+  if (!SPANS.includes(span as Period) || !isPeriodStart(start, span as Period, yearStart) || start < "1900" || start > "2200") throw new Refused("Choose a period.");
+  return { span: span as Period, start };
+}
+
+/** The same span a year before. */
+function yearBefore(start: string, span: Span): string {
+  if (span === "week") return shiftPeriod(start, "week", -52);
+  if (span === "day") return `${Number(start.slice(0, 4)) - 1}${start.slice(4) === "-02-29" ? "-02-28" : start.slice(4)}`;
+  return shiftPeriod(start, span, span === "month" ? -12 : span === "quarter" ? -4 : span === "half" ? -2 : -1);
+}
+
+/** The last period of a Metric that has ended by the end of the chosen one. */
+function ownPeriod(chosen: ChosenPeriod, span: Period, yearStart: YearStart): string {
+  const end = periodEnd(chosen.start, chosen.span);
+  const start = periodStart(end, span, yearStart);
+  return periodEnd(start, span) > end ? shiftPeriod(start, span, -1) : start;
+}
+
+/** A Metric's value for one period as this person may use it: null where there is none, or it is not approved or final. */
+function valueOf(data: Data, metric: Metric | undefined, period: string): number | null {
+  if (!metric || data.pending[metric.id]?.includes(period)) return null;
+  return data.series[metric.slug]?.find((p) => p.period === period)?.value ?? null;
+}
+
+function figure(data: Data, spot: Extract<FillSpot, { holds: "number" }>, chosen: ChosenPeriod): number | null {
+  const metric = data.metrics.find((m) => m.id === spot.metric);
+  if (!metric) return null;
+  const period = ownPeriod(chosen, metric.period, data.yearStart);
+  if (spot.rule === "target") return targetFor(metric, period, data.targets[metric.id]).value ?? null;
+  if (spot.rule === "chosen") return valueOf(data, metric, period);
+  const before = shiftPeriod(period, metric.period, -1);
+  const year = yearBefore(period, metric.period);
+  if (spot.rule === "before") return valueOf(data, metric, before);
+  if (spot.rule === "year-before") return valueOf(data, metric, year);
+  const now = valueOf(data, metric, period);
+  const then = valueOf(data, metric, spot.rule === "change-before" ? before : year);
+  if (now === null || then === null) return null;
+  if (spot.change !== "percent") return now - then;
+  return then === 0 ? null : ((now - then) / Math.abs(then)) * 100;
+}
+
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/** New point names for a chart whose old ones name periods; undefined where they name something else. */
+function labels(names: { kind: "text" | "date"; names: string[] } | null, periods: string[], span: Period, yearStart: YearStart): ChartPlace["categories"] {
+  if (!names) return undefined;
+  if (names.kind === "date") return periods.map((start) => ({ period: { start, span, yearStart } }));
+  const all = names.names.map((n) => n.trim());
+  const words = all.map((n) => scanText(n));
+  if (words.every((f, i) => f.length === 1 && f[0].holds === "period" && f[0].old === all[i] && f[0].period.span === span)) {
+    const short = words[0][0].holds === "period" && words[0][0].period.short;
+    return periods.map((start) => ({ period: { start, span, yearStart, short } }));
+  }
+  // Bare "Jan" or "Q1".
+  if (span === "month" && all.every((n) => MONTH_NAMES.some((m) => m === n.toLowerCase() || m.slice(0, 3) === n.toLowerCase()))) {
+    const long = all.some((n) => n.length > 3 && n.toLowerCase() !== "may");
+    return periods.map((start) => writePeriod(start, span, yearStart, !long).split(" ")[0]);
+  }
+  if (span === "quarter" && all.every((n) => /^Q[1-4]$/.test(n))) return periods.map((start) => writePeriod(start, span, yearStart).split(" ")[0]);
+  return undefined;
+}
+
+/** The place to fill for one spot, and its line of the check list before filling. */
+function placeOf(data: Data, spot: FillSpot, listed: ListedPlace, chosen: ChosenPeriod): { place: Place; line: Omit<FilledLine, "slide" | "name"> } {
+  const yearStart = data.yearStart;
+  if (spot.holds === "chart" && listed.holds === "chart") {
+    const metrics = spot.series.map((s) => data.metrics.find((m) => m.id === s.metric));
+    const span = metrics.find((m) => m)?.period;
+    const count = listed.series[0]?.values.length ?? 0;
+    const end = span ? ownPeriod(chosen, span, yearStart) : null;
+    const periods = end && span ? Array.from({ length: count }, (_, i) => shiftPeriod(end, span, i + 1 - count)) : [];
+    const series = spot.series.map((s, i) => {
+      const metric = metrics[i]?.period === span ? metrics[i] : undefined;
+      return { index: s.index, values: Array.from({ length: count }, (_, at) => (periods.length ? valueOf(data, metric, periods[at]) : null)) };
+    });
+    const categories = span ? labels(listed.categories, periods, span, yearStart) : undefined;
+    const written = (values: (number | null)[]) => values.map((v) => (v === null ? "n/a" : String(v))).join(", ");
+    return {
+      place: { ...spot.ref, series, ...(categories ? { categories } : {}) },
+      line: {
+        old: listed.series.map((s) => written(s.values)).join("; "),
+        new: series.map((s) => written(s.values)).join("; "),
+        noValue: series.some((s) => s.values.includes(null)),
+        warnings: listed.categories && !categories ? ["names-kept"] : [],
+      },
+    };
+  }
+  if (spot.holds === "chart" || listed.holds === "chart") throw new Refused("These choices do not fit this file. Open it again.");
+  let value: TextValue;
+  if (spot.holds === "period" && listed.holds === "period") {
+    const { span, short } = listed.period;
+    let start = periodStart(periodEnd(chosen.start, chosen.span), span, yearStart);
+    if (spot.rule === "before") start = shiftPeriod(start, span, -1);
+    if (spot.rule === "year-before") start = yearBefore(start, span);
+    value = { period: { start, span, yearStart, short } };
+  } else if (spot.holds === "number" && listed.holds === "number") {
+    value = { number: figure(data, spot, chosen), format: spot.format ?? listed.format };
+  } else throw new Refused("These choices do not fit this file. Open it again.");
+  return { place: { ...spot.ref, value }, line: { old: spot.ref.old, new: writeValue(value), noValue: "number" in value && value.number === null, warnings: [] } };
+}
+
+async function build(actor: Actor, id: unknown, period: unknown) {
+  assertMay(actor);
+  await assertFeature(actor, "own_powerpoint");
+  const file = await readOwnFile(actor, id);
+  return inSlot(actor.personId, "read", OWN_POWERPOINT_LIMITS, () => refusing(async () => {
+    const slides = await listPptxInWorker(file.bytes);
+    const listed = new Map(slides.flatMap((s) => s.places.map((p) => [refKey(p.ref), p] as const)));
+    const wanted = new Set(file.spots.flatMap((s) => (s.holds === "number" ? [s.metric] : s.holds === "chart" ? s.series.map((x) => x.metric) : [])));
+    // The same loading as a Deck download: only what this person sees, and no held value.
+    const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
+    const chosen = chosenPeriod(period, data.yearStart);
+    const made = file.spots.flatMap((spot) => {
+      const place = listed.get(refKey(spot.ref));
+      return place ? [{ ...placeOf(data, spot, place, chosen), name: place.name }] : [];
+    });
+    const { file: filled, outcomes } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
+    const lines = made.map((m, i): FilledLine => {
+      const outcome = outcomes[i];
+      const left = !outcome.filled;
+      return { slide: m.place.slide, name: m.name, ...m.line, ...(left ? { new: m.line.old, noValue: false } : {}), warnings: left ? [outcome.reason] : [...m.line.warnings, ...outcome.warnings] };
+    });
+    return { name: file.name, file: filled, lines };
+  }));
+}
+
+/** The check list for a period: old and new at every Fill Spot, with warnings. Nothing is handed out as a file. */
+export async function checkFilledCopy(actor: Actor, id: unknown, period: unknown): Promise<FilledLine[]> {
+  return (await build(actor, id, period)).lines;
+}
+
+/** The Filled Copy for a period, made now from the stored upload, and its check list. */
+export async function downloadFilledCopy(actor: Actor, id: unknown, period: unknown): Promise<{ name: string; file: Uint8Array; lines: FilledLine[] }> {
+  const copy = await build(actor, id, period);
+  // No file name, Metric or value in the Audit Log.
+  await audit(actor, { kind: "own_powerpoint.downloaded" });
+  return copy;
+}

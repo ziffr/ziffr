@@ -159,6 +159,7 @@ export const AUDIT_KINDS = {
   "own_powerpoint.uploaded": "uploaded an Own PowerPoint",
   "own_powerpoint.replaced": "replaced an Own PowerPoint",
   "own_powerpoint.deleted": "deleted an Own PowerPoint",
+  "own_powerpoint.downloaded": "downloaded a Filled Copy",
   "workspace.personal_webhooks_allowed": "allowed people to add their own Webhooks",
   "workspace.personal_webhooks_refused": "stopped people from having their own Webhooks, pausing the existing ones",
   "workspace.limit_changed": "changed the Workspace Limit",
