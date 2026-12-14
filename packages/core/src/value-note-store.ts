@@ -4,7 +4,7 @@
 // never written to a log.
 import { db } from "./db";
 import { insertSealed, openRows } from "./sealed-columns";
-import { allRows, heldPeriods, mustRead } from "./workspace-data";
+import { allRows, mustRead } from "./workspace-data";
 import type { SourceId } from "./types";
 
 /** The longest a note may be, in characters. */
@@ -100,9 +100,12 @@ export async function addEntry(ws: string, entry: NewEntry): Promise<number> {
   return Number(row!.id);
 }
 
-/** The number a note is filed as said of: none for a value whose period is held (waits for approval or was rejected), as no reader is told a number then. */
+/** The number a note is filed as said of: none for a value whose period waits for approval or was rejected, as no reader is told a number then. A value that was only just stored and is not asked about yet keeps its number, or it would be lost for good; who is told it is decided when the note is read. */
 export async function saidOfAtWrite(ws: string, metricId: number, period: string, saidOf: number): Promise<number | null> {
-  return (await heldPeriods(ws, metricId)).has(period) ? null : saidOf;
+  const { data, error } = await db().from("period_states").select("state, rejected, unapproved").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  if (error) throw new Error("The periods could not be read. Try again in a moment.");
+  const held = data?.state === "approval" || (data?.rejected === true && !(data.unapproved === true && data.state === "submitted"));
+  return held ? null : saidOf;
 }
 
 /** A note a text reply brought for a value that is in (spec 0064, "A later reply"). */
