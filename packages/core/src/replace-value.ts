@@ -76,9 +76,10 @@ async function correctionRecord(workspaceId: string, value: number) {
 }
 
 /** The period's figure once `id` holds `value`: the latest value of the period (where every value is kept, the corrected
- * one may be an earlier one, which changes no figure), and which value that was. */
-async function figureAfter({ workspaceId, metricId, period }: ValuePlace, id: number, value: number): Promise<{ latest: number; figure: number }> {
-  const { data, error } = await db().from("observations").select("id, value, value_sealed")
+ * one may be an earlier one, which changes no figure), and which value that was. Where the figure is another value's,
+ * `expect` names how that value was stored, so the write refuses when it was corrected meanwhile (it keeps its id). */
+async function figureAfter({ workspaceId, metricId, period }: ValuePlace, id: number, value: number): Promise<{ figure: number; expect: Record<string, number | string> }> {
+  const { data, error } = await db().from("observations").select("id, value, value_sealed, plain:value::text")
     .eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   if (error) {
@@ -86,10 +87,14 @@ async function figureAfter({ workspaceId, metricId, period }: ValuePlace, id: nu
     throw new Error(NOT_SAVED);
   }
   if (!data) throw new Error(VALUE_CHANGED);
-  if (Number(data.id) === id) return { latest: id, figure: value };
-  const [open] = await openRows("observations", workspaceId, [data]);
+  if (Number(data.id) === id) return { figure: value, expect: { expect_latest: id } };
+  const { plain, ...row } = data as unknown as Record<string, unknown>;
+  const [open] = await openRows("observations", workspaceId, [row]);
   if (typeof open!.value !== "number") throw new Error("This value could not be read.");
-  return { latest: Number(data.id), figure: open!.value };
+  return {
+    figure: open!.value,
+    expect: { expect_latest: Number(row.id), ...(row.value_sealed ? { expect_latest_sealed: String(row.value_sealed) } : { expect_latest_plain: String(plain) }) },
+  };
 }
 
 /** Writes a new number over the value as it was read; the first one stays the original. Throws, with nothing written,
@@ -100,8 +105,8 @@ async function figureAfter({ workspaceId, metricId, period }: ValuePlace, id: nu
 export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: number, bySubmitter: boolean): Promise<void> {
   // The new number and the original are sealed for this value's row (the row keeps its id).
   const patch = await sealRow("observations", place.workspaceId, { id: was.id, value, original_value: was.original });
-  const { latest, figure } = await figureAfter(place, was.id, value);
-  const raw = { ...await correctionRecord(place.workspaceId, figure), expect_latest: latest };
+  const { figure, expect } = await figureAfter(place, was.id, value);
+  const raw = { ...await correctionRecord(place.workspaceId, figure), ...expect };
   const { data, error } = await db().rpc("correct_value_checked", {
     p_workspace: place.workspaceId, p_metric: place.metricId, p_period: place.period, p_mode: "replace", p_id: was.id,
     p_value: patch.value ?? null, p_value_sealed: patch.value_sealed ?? null, p_original: patch.original_value ?? null, p_original_sealed: patch.original_value_sealed ?? null,

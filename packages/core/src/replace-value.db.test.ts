@@ -8,7 +8,7 @@ import { ARCHIVED_REFUSAL } from "./archived-metrics";
 import { db } from "./db";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { readForReplacing, replaceValue } from "./replace-value";
-import { openRows } from "./sealed-columns";
+import { openRows, sealRow } from "./sealed-columns";
 import { decideCorrection } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import { undoOffers } from "./undo-offer";
@@ -23,6 +23,8 @@ const meanwhile = vi.hoisted(() => ({
   run: null as null | ((row: Record<string, unknown>) => Promise<Record<string, unknown> | void>),
   beforeRead: null as null | (() => Promise<void>),
   told: [] as string[],
+  // Once the period's figure is read: the Raw Record's id is taken between that read and the write.
+  afterFigure: null as null | (() => Promise<void>),
 }));
 vi.mock("./webhook-events", async (original) => {
   const real = await original<typeof import("./webhook-events")>();
@@ -32,6 +34,11 @@ vi.mock("./sealed-columns", async (original) => {
   const real = await original<typeof import("./sealed-columns")>();
   return {
     ...real,
+    reserveIds: async (...args: Parameters<typeof real.reserveIds>) => {
+      const run = args[0] === "raw_records" ? meanwhile.afterFigure : null;
+      if (run) { meanwhile.afterFigure = null; await run(); }
+      return real.reserveIds(...args);
+    },
     openRows: async (...args: Parameters<typeof real.openRows>) => {
       const run = args[0] === "thread_messages" ? meanwhile.beforeRead : null;
       if (run) { meanwhile.beforeRead = null; await run(); }
@@ -48,7 +55,7 @@ vi.mock("./sealed-columns", async (original) => {
 });
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { meanwhile.run = null; meanwhile.beforeRead = null; meanwhile.told.length = 0; vi.restoreAllMocks(); for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { meanwhile.run = null; meanwhile.beforeRead = null; meanwhile.afterFigure = null; meanwhile.told.length = 0; vi.restoreAllMocks(); for (const c of cleanups.splice(0)) await c(); });
 const thisMonth = () => periodStart(new Date(), "month", JANUARY);
 const NOT_SAVED = "The Correction could not be saved. Try again in a moment.";
 const CHANGED = "This value changed meanwhile. Nothing was corrected.";
@@ -114,6 +121,26 @@ describe("the period of a replaced value", () => {
     expect(await valuesOf(t.m.id)).toMatchObject([{ value: 5, original_value: null }]);
     expect(await messages(actionId)).toEqual(["proposed"]);
     expect(effects.afterValue).not.toHaveBeenCalled();
+  });
+});
+
+describe("a Correction of an earlier value", () => {
+  it.each([["plain"], ["sealed"]])("writes nothing when the latest value (stored %s) is corrected once its figure was read", async (how) => {
+    const t = await team();
+    const earlier = await t.w.value(t.m.id, thisMonth(), 5, t.ben);
+    const latest = await t.w.value(t.m.id, thisMonth(), 7, t.ben);
+    const store = async (value: number) => {
+      const row = how === "sealed" ? await sealRow("observations", t.w.id, { id: latest, value }) : { value, value_sealed: null };
+      await db().from("observations").update({ value: row.value ?? null, value_sealed: row.value_sealed ?? null }).eq("id", latest).throwOnError();
+    };
+    await store(7);
+    const place = { workspaceId: t.w.id, metricId: t.m.id, period: thisMonth() };
+    const was = await readForReplacing(place, earlier);
+    meanwhile.afterFigure = () => store(9);
+    await expect(replaceValue(place, was!, 6, false)).rejects.toThrow(CHANGED);
+    expect(await numbers(t.m.id)).toEqual([5, 9]);
+    await replaceValue(place, was!, 6, false);
+    expect(await numbers(t.m.id)).toEqual([6, 9]);
   });
 });
 
