@@ -29,10 +29,10 @@ export function UsageSetUp({ card }: { card: UsageCard }) {
   return (
     <SettingsSection title={words.title} description={words.about}>
       {card.done ? (
-        <p className="text-sm">
-          Set up in {card.workspaceName} and filled every night.{" "}
+        <div className="text-sm">
+          <p>Set up in {card.workspaceName} and filled every night.</p>
           {card.done.dashboardId !== null && <Link href={`/dashboards/${card.done.dashboardId}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Open the dashboard</Link>}
-        </p>
+        </div>
       ) : (
         <div className="space-y-2">
           <p className="max-w-[62ch] text-sm text-muted-foreground">It goes into {card.workspaceName}, with the last 30 days where counted, and is filled every night after that. Only you see it until you share it. Nothing is sent to anyone.</p>
