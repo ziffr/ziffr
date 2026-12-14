@@ -1,5 +1,7 @@
 // The big Workspace import, stopped half way and continued (spec 0111 ticket 7, #2889; GLOSSARY: Workspace Export, Import).
 // Too slow for CI, so it runs only by hand: ZIFFR_BIG_IMPORT_VALUES=5000000 pnpm --filter @ziffr/core test:db workspace-import-big
+// Passed on a laptop (2026-12-14) with 100,000 values in 43 s, 500,000 in 142 s and 1,000,000 in 355 s. Not yet run with
+// 5,000,000: allow well over half an hour.
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
