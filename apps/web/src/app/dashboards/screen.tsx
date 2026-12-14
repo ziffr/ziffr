@@ -33,6 +33,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useSlotFill } from "@/components/slot-dialog";
+import { useMetricSet } from "./metric-set";
 import { RequestAccess } from "@/components/who-can-see";
 import { ObjectToolbar, type MenuEntry } from "@/components/object-toolbar";
 import { ThemeScope } from "@/components/theme-scope";
@@ -251,11 +252,13 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   const [newOpen, setNewOpen] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [makingDeck, setMakingDeck] = useState(false);
+  const metricSet = useMetricSet(current, mayChange, demo, data);
   const newDashboard = () => setNewOpen(true);
 
   return (
     <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", add.beside && "lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]")}>
       {slotFill.dialog}
+      {metricSet.window}
       {snapshotEntry.dialogs}
       {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={inUse(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
       {makingDeck && current && <MakeDeckDialog key={current.id} source={{ dashboardId: current.id, snapshots: snapshots.filter((s) => s.shownAt) }} onClose={() => setMakingDeck(false)} />}
@@ -300,6 +303,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                   ...(snapshotEntry.entry ? [snapshotEntry.entry] : []),
                   // Make a deck sits with the other entries that make something. On a phone the sheet shows it as a button under Present and Edit instead (notInSheet).
                   ...makeDeckEntries(canCreate, () => setTimeout(() => setMakingDeck(true), 0)),
+                  ...metricSet.entries,
                   // Main dashboard and Pin are switches: "Set as main dashboard ✓", "Pin to sidebar ✓". The switcher's list shows them too. In the demo
                   // Pin shows as off and says why (#764), as the Pin button on the list does.
                   mainEntry,

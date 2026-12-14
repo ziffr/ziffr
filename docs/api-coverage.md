@@ -302,6 +302,10 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `pinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `unpinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `setPinnedOrder` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
+- `metricSet` (dashboard-metric-set.ts): the Metric Set is edited on the dashboard's screen; no API route for it yet
+- `saveMetricSet` (dashboard-metric-set.ts): the Metric Set is edited on the dashboard's screen; no API route for it yet
+- `previewAddToEvery` (dashboard-metric-set.ts): the question asked on screen before "Add to every widget"
+- `addToEveryWidget` (dashboard-metric-set.ts): one step on the dashboard's screen; a program changes each widget's Metrics itself
 - `setMySettableLimit` (limits.ts): Your profile, Your limits (#518)
 - `mySettableLimits` (limits.ts): Your profile, Your limits (#518)
 - `askMeNow` (ask-now.ts): asking for one's own open Questions now

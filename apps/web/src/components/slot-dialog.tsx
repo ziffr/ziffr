@@ -7,6 +7,7 @@ import { inUse } from "@ziffr/core/metric-row";
 import { Button } from "@/components/ui/button";
 import { fillsComplete, fromTemplate } from "@ziffr/core/team-templates";
 import { templateOf } from "@/views/templates";
+import { loadMetricSet } from "@/app/dashboards/metric-set-actions";
 import type { DropSource } from "@/app/canvas-actions";
 import type { CanvasData, Slot, TeamTemplate, TemplateId, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { useBoxSize } from "@/views/use-box-size";
@@ -36,32 +37,40 @@ export function useSlotFill(data: CanvasData, dashboard?: { id: number } | null)
   const [state, setState] = useState<Ask | null>(null);
   const asks = useRef(0);
 
-  const open = useCallback((asked: Asked, initial: number[] = []) => new Promise<number[][] | null>((resolve) => {
+  const open = useCallback((asked: Asked, initial: number[] = [], fromSet: number[] = []) => new Promise<number[][] | null>((resolve) => {
     // Start from the metrics at hand (the widget being changed) in slot order.
     // One-metric slots take the first metrics in order; "one or more" slots take the rest.
     const slots = slotsOf(asked);
     const queue = initial.filter((id) => data.metrics.some((m) => m.id === id));
     const fills = slots.map((s) => (s.multiple ? [] : queue.length ? [queue.shift()!] : []));
     const multi = slots.findIndex((s) => s.multiple);
-    if (multi >= 0) fills[multi] = queue;
+    // A new widget's Slot of several starts with the Dashboard's Metric Set too; the person may untick before adding.
+    if (multi >= 0) fills[multi] = [...new Set([...queue, ...fromSet.filter((id) => data.metrics.some((m) => m.id === id) && !fills.flat().includes(id))])];
     setState({ id: ++asks.current, asked, fills, resolve });
   }), [data.metrics]);
 
   /** Asks for a team template's slots. */
   const ask = useCallback((t: TeamTemplate, initial: number[] = []) => (t.kind === "widget" ? open({ kind: "team", t }, initial) : Promise.resolve(null)), [open]);
 
+  /** The own Metrics of the Dashboard's Metric Set; none where there is no Dashboard, or it cannot be read. */
+  const setIds = useCallback(async (): Promise<number[]> => {
+    if (!dashboard) return [];
+    const r = await loadMetricSet(dashboard.id).catch(() => null);
+    return r && "metrics" in r ? r.metrics.map((m) => m.id) : [];
+  }, [dashboard]);
+
   /** A Pool drop, with the slots filled in when it is a template: a team one, or a built-in one without metrics yet. `initial` are Metrics to start the slots from. */
   const complete = useCallback(async (s: DropSource, initial: number[] = []): Promise<DropSource | null> => {
     if (s.type === "spec" && s.metricIds.length === 0 && templateOf({ template: s.template, settings: s.settings ?? {} }).slots.length) {
-      const fills = await open({ kind: "builtin", id: s.template, settings: s.settings }, initial);
+      const fills = await open({ kind: "builtin", id: s.template, settings: s.settings }, initial, await setIds());
       return fills ? { ...s, metricIds: fills.flat() } : null;
     }
     if (s.type !== "template" || s.fills) return s;
     const t = data.templates.find((x) => x.id === s.id);
     if (!t || t.kind !== "widget") return null;
-    const fills = await open({ kind: "team", t }, initial);
+    const fills = await open({ kind: "team", t }, initial, await setIds());
     return fills ? { ...s, fills } : null;
-  }, [open, data.templates]);
+  }, [open, data.templates, setIds]);
 
   // Resolves this question once (a promise ignores a second answer: Cancel, then the panel closing, both end here).
   const finish = (ask: Ask, f: number[][] | null) => {

@@ -362,6 +362,10 @@ _Avoid_: Dummy data, fake data, demo data
 A canvas of widgets that a user arranges and can share, to watch numbers as they come in. It has a name and may have an introduction, and reads two ways: *Grid*, as arranged, and *Read*, the introduction and then its widgets one below the other in reading order, for a phone or to explain what happened. Dashboards opens on a person's Main dashboard, which they choose.
 _Avoid_: Board, report, page, story
 
+**Metric Set**:
+The Metrics a Dashboard holds as the starting list for its new Widgets of many Metrics, chosen by its owner and Editors. A Widget added with it keeps a list of its own, so changing the set changes no Widget; "Add to every widget" is the one step that does. It grants no sight: each person sees only the Metrics they may see.
+_Avoid_: canvas, base set, Slot
+
 **Home**:
 The screen Ziffr will open on: what waits for the person (the one thing Ziffr counts), their key numbers, things worth a look and, while getting started, the next step. Since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) it shows the next step and "Waiting for you" (the Schedule's open items, counted as items, not rows), where values due together are given in one form under their row and an Approval is approved in place after it says what is approved (no Undo from Home); Key numbers and things worth a look follow.
 _Avoid_: Inbox, start page
