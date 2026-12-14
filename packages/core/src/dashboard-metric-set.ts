@@ -19,8 +19,10 @@ import type { Metric, Widget } from "./types";
 import { takesTagSource } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
 
-/** How many Metrics a Metric Set may hold. */
+/** How many Metrics of a Metric Set one person may choose. Entries hidden from them do not count. */
 export const MAX_METRIC_SET = 50;
+/** The longest list taken from a browser: more than a Workspace Export holds of Metrics. */
+const MOST_SENT = 10_000;
 
 /** One Metric of a set, as an editor may see it. `calculated`: it is worked out from others in the set, such as a total. */
 export type MetricSetEntry = { id: number; name: string; calculated: boolean };
@@ -58,14 +60,15 @@ export async function metricSet(actor: Actor, dashboardId: number): Promise<Metr
 export async function saveMetricSet(actor: Actor, dashboardId: number, metricIds: number[]): Promise<void> {
   refuseInDemo(actor);
   await assertCanEditDashboard(actor, dashboardId);
-  if (!Array.isArray(metricIds) || metricIds.length > MAX_METRIC_SET || !metricIds.every(isId)) throw new Forbidden();
+  if (!Array.isArray(metricIds) || metricIds.length > MOST_SENT || !metricIds.every(isId)) throw new Forbidden();
   const wanted = [...new Set(metricIds)];
   const own = await seen(actor);
   if (!wanted.every((id) => own.has(id))) throw new Forbidden();
   const before = await stored(actor, dashboardId);
-  const next = [...new Set([...wanted, ...before.filter((id) => !own.has(id))])];
-  // The words do not say how many are hidden.
-  if (next.length > MAX_METRIC_SET) throw new Refused(`A Metric Set holds at most ${MAX_METRIC_SET} Metrics.`);
+  // The limit counts what this person sees, never the hidden entries: a refusal would tell that there are some. One who
+  // sees more than the limit (others added hidden ones) may still take away, but not add.
+  if (wanted.length > MAX_METRIC_SET && !wanted.every((id) => before.includes(id))) throw new Refused(`A Metric Set holds at most ${MAX_METRIC_SET} Metrics.`);
+  const next = [...wanted, ...before.filter((id) => !own.has(id))];
   const gone = before.filter((id) => !next.includes(id));
   if (gone.length) {
     const { error } = await db().from("dashboard_metrics").delete().eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).in("metric_id", gone);

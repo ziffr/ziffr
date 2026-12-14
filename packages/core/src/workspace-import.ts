@@ -38,6 +38,7 @@ import { cleanAllowedRange, hasRange, judgeAgainstRange, type AllowedRange } fro
 import { addSubmitters, createMetric, saveSeriesRows, updateMetricDetails, type MetricEffects } from "./metrics";
 import { setMetricTags } from "./tags";
 import { shareWithGroup } from "./sharing";
+import { saveMetricSet } from "./dashboard-metric-set";
 import { createDashboardFromBody } from "./dashboard-templates";
 import { dashboardTemplateFromFile, templateSlots } from "./dashboard-template-file";
 import { deckTemplateFromFile } from "./deck-template-file";
@@ -911,7 +912,10 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         await writeFormulas();
         const t = dashboardTemplateFromFile(r.dashboard);
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
-        dashboards.set(r.id, await createDashboardFromBody(actor, { name: r.dashboard.name, slots: t.slots, body: { ...t.body, fontSet: r.fontSet } }, r.dashboard.name, fills, "Imported from a Workspace Export"));
+        const made = await createDashboardFromBody(actor, { name: r.dashboard.name, slots: t.slots, body: { ...t.body, fontSet: r.fontSet } }, r.dashboard.name, fills, "Imported from a Workspace Export");
+        dashboards.set(r.id, made);
+        // The importer owns every Metric of the file here, so the same checks as a set chosen by hand pass.
+        if (r.metricSet) await saveMetricSet(actor, made, r.metricSet.map((l) => metrics.need(l).id));
         return bump("dashboards");
       }
       case "deck": {

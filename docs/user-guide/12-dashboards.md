@@ -179,6 +179,7 @@ A dashboard can hold a **Metric set**: the Metrics it is about, such as your reg
 - **Add to every widget** puts one Metric of the set into every widget on the dashboard that takes many Metrics. It says first how many widgets will change. Widgets that already have it, or that need exactly one Metric per place, are left alone. A ranking does not take a Metric that is a total of the others in it, or one of a different unit.
 - Offered numbers cannot be part of the set yet, and widgets that hold one are left alone.
 - You only see the Metrics of the set that you may see. The others are left out, and stay in the set when you change it.
+- A [Workspace Export](16-workspace-settings.md#workspace-export) carries the set, with the Metrics that are in the file.
 
 ### Numbers offered by another Workspace
 

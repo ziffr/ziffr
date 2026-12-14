@@ -53,6 +53,22 @@ describe("the Metric Set", () => {
     expect((await metricSet(as, d)).metrics).toEqual([]);
   });
 
+  it("counts what one person sees toward the limit, never the hidden entries", async () => {
+    const { w, sara, ben, d, as, bens } = await setUp();
+    await share(as, "dashboard", d, ben, "editor");
+    const make = async (owner: string, n: number) => {
+      const ids: number[] = [];
+      for (let i = 0; i < n; i++) ids.push((await w.metric(owner, { name: `${owner.slice(0, 8)} ${i}` })).id);
+      return ids;
+    };
+    const [saras, own] = [await make(sara, 50), await make(ben, 2)];
+    await saveMetricSet(as, d, saras);
+    await saveMetricSet(bens, d, own);
+    expect((await metricSet(bens, d)).metrics).toHaveLength(2);
+    expect((await metricSet(as, d)).metrics).toHaveLength(50);
+    await expect(saveMetricSet(as, d, [...saras, own[0]])).rejects.toEqual(expect.any(Forbidden));
+  });
+
   it("flags a Metric calculated from others in the set", async () => {
     const { w, sara, a, b, d, as } = await setUp();
     const slugs = ((await db().from("metrics").select("id, slug").in("id", [a, b])).data ?? []).map((m) => m.slug as string);
