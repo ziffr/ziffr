@@ -12,6 +12,7 @@ import { compactValue, formatNumber, formatValue, health, longUnit, MINUS, tickU
 import { basisLabel, commonPeriod, comparedBy, correlate, periodCountLabel, periodWord, rankCorrelations, strength, type BasisChoice, type Correlation } from "@ziffr/core/correlation";
 import { correlationTakeaway, driversTakeaway, sayIn } from "@ziffr/core/takeaways/takeaway";
 import { TakeawayView } from "@/components/takeaway-view";
+import { JudgementLine } from "@/components/judgement-line";
 import { resolverFrom } from "@ziffr/core/compare";
 import { dayAfter, heldText, isPartial, pointName, shownSeries, type DisplayPoint } from "@ziffr/core/display-periods";
 import { periodLabel } from "@ziffr/core/periods";
@@ -245,6 +246,7 @@ function TakeawayPanel({ v, host, title }: { v: DesignValues; host: Extract<NonN
           <TakeawayWords v={v} drivers={false} />
           <TakeawayWords v={v} drivers />
         </div>
+        <JudgementLine />
       </DialogContent>
     </Dialog>
   );

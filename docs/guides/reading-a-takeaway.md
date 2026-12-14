@@ -2,6 +2,8 @@
 
 When Ziffr looks at your numbers (which Metrics move together, what a Metric is heading for), it does not show you a table. It tells you in a sentence, in your own Metrics' words and units. That sentence is a **Takeaway**. This page says how to read one, in plain words. You need no statistics.
 
+Wherever a result is shown, one line stands once beside it: "A help for your judgement, not a fact. Check before you decide."
+
 ## The lines of a Takeaway
 
 Ziffr is careful on purpose: it would rather say "can't tell" than raise a false alarm, and it uses one setting for everybody. That has a price, which Ziffr says openly (see **How Ziffr judges your numbers** in the [Analyze chapter](../user-guide/13-analyze.md#how-ziffr-judges-your-numbers)): on a short history it can miss a small or recent change, so "Nothing stands out" never means "nothing happened". Every Takeaway that claims something is read in this order:

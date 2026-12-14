@@ -1403,11 +1403,14 @@ export const RunAnalysis = z.object({
   settings: z.record(z.string().max(60), z.union([z.number(), z.string().max(40)])).refine((s) => Object.keys(s).length <= 20, "Too many settings.").optional().describe("The Method's settings by id."),
 });
 
+// The line every analysis result carries: once per answer, not per Takeaway.
+const judgementLine = z.string().describe("Say this once with the result: it helps a person judge and is not a fact.");
+
 /** POST /analyses/run answers this. */
-export const AnalysisResult = z.object({ method: z.string(), takeaway: ApiTakeaway });
+export const AnalysisResult = z.object({ method: z.string(), takeaway: ApiTakeaway, judgement_line: judgementLine });
 
 /** GET /metrics/{slug}/takeaways answers this: only the analyses that gave an answer. */
-export const MetricTakeaways = z.object({ metric: AnalysisMetric, takeaways: z.array(z.object({ method: z.string(), title: z.string(), takeaway: ApiTakeaway })) });
+export const MetricTakeaways = z.object({ metric: AnalysisMetric, takeaways: z.array(z.object({ method: z.string(), title: z.string(), takeaway: ApiTakeaway })), judgement_line: judgementLine });
 
 /** GET /heads-ups answers this. */
 export const HeadsUpList = z.object({
@@ -1419,4 +1422,5 @@ export const HeadsUpList = z.object({
     through: z.string().describe("The period the data runs to."),
     takeaway: ApiTakeaway,
   })),
+  judgement_line: judgementLine,
 });

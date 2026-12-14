@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, Maximize, Minimize, Square, X } from "lucide-react";
 import { ThemeScope } from "@/components/theme-scope";
 import { WidgetFrame } from "@/components/widget-frame";
+import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
 import { widgetMetrics } from "@/views/widget-body";
@@ -101,6 +102,7 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
           </nav>
         </main>
       )}
+      <WidgetsJudgementLine widgets={ordered} className="px-4 pb-2 text-center sm:px-6" />
     </ThemeScope>
   );
 }

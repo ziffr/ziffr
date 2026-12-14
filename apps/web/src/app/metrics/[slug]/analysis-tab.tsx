@@ -13,6 +13,7 @@ import { type YearStart } from "@ziffr/core/periods";
 import type { Metric, Point } from "@ziffr/core/types";
 import type { ForecastPoint } from "@ziffr/core/forecast";
 import { TakeawayView } from "@/components/takeaway-view";
+import { JudgementLine } from "@/components/judgement-line";
 import { ScatterView } from "@/views/scatter";
 import { cn } from "@/lib/utils";
 import { ReadyCards } from "./ready-cards";
@@ -32,6 +33,7 @@ export function AnalysisTab({ metric, ready, points, forecast, numberStyle, year
   const stretch = partner ? stretchNote(stretchingPoints(scatter), periodWord(partner.result.period)) : null;
   return (
     <div className="space-y-8">
+          {(ready.length > 0 || partner) && <JudgementLine />}
           {/* At most four analyses run for this page view, each under its own work bound (readyFor). */}
           <ReadyCards
             cards={ready}

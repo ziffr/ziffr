@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { MessageSquarePlus, MousePointerClick, X } from "lucide-react";
 import { LazyMetricChart } from "@/components/lazy-metric-chart";
+import { JudgementLine } from "@/components/judgement-line";
 import { createAction } from "@/app/actions";
 import { formatValue } from "@ziffr/core/format";
 import type { ForecastPoint } from "@ziffr/core/forecast";
@@ -74,6 +75,7 @@ export function MetricWorkspace({
         </span>
       </div>
       <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
+      {forecast && <JudgementLine className="mt-2" />}
       {/* On a phone only, under the chart, where the thumb is: the wide-screen hint sits above it. Space is kept so nothing moves. */}
       {points.length > 0 && <p className="mt-2 min-h-5 text-sm text-muted-foreground sm:hidden">Tap a point on the chart to ask someone about it</p>}
       {selected && point && (

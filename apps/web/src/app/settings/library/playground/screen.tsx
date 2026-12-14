@@ -20,6 +20,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { JsonEditor } from "@/components/json-editor";
 import type { EditorHandle } from "@/components/json-editor-cm";
 import { ReadOnlyFrame } from "@/components/read-only-frame";
+import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
 import { downloadDesign } from "@/lib/design-download";
 import { addViewDesign } from "@/app/design-actions";
@@ -134,6 +135,7 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
             <ReadOnlyFrame widget={widget} data={mine && filled ? data : sample} wordsUnder />
           </SeriesProvider>
         </div>
+        <WidgetsJudgementLine widgets={[widget]} />
         {mine && !filled && <p className="text-xs text-muted-foreground">Choose a Metric for every Slot; until then it is drawn with Sample Data.</p>}
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={!check.ok} onClick={() => check.ok && downloadDesign(check.design)}><Download /> Download with Sample Data</Button>
