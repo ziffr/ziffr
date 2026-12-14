@@ -170,6 +170,16 @@ A widget that shows an **Archived Metric** keeps drawing its history and is mark
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
 
+### Changing which Metrics a widget shows
+
+While you edit a dashboard, open the widget's menu and choose **Metrics…** to switch Metrics on or off for that one widget. Its owner and Editors of the dashboard see the entry, on a widget that shows several Metrics, such as a scoreboard, or a pinned analysis such as a ranking.
+
+- The list holds the widget's Metrics and the dashboard's [Metric set](#the-metric-set). To offer another Metric, add it to the set first.
+- An analysis keeps its question's limits: a ranking needs at least three Metrics of one unit, none of them a total of the others.
+- Metrics you may not see are not listed and stay on the widget. An analysis that holds one cannot be changed by you.
+- A widget that shows a Tag has no list; change the Tag or fix the list first.
+- When more people would then see a Metric, you are asked before it is saved.
+
 ### The Metric set
 
 A dashboard can hold a **Metric set**: the Metrics it is about, such as your regions. Its owner and Editors open **Metric set** in the dashboard's More menu and add or remove Metrics there.

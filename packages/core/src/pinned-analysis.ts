@@ -28,7 +28,8 @@ export const STANDING_ENTRY = "standing" as const;
 /** The words that name a recipe where none of its Metrics' names may be said. */
 export const STANDING_NAME = "Where does each stand?";
 /** Fewest and most peers of a pinned standing (spec 0097 decision 1). */
-const STANDING_PEERS = { min: 3, max: MOST_PINNED_INPUTS } as const;
+/** How many Metrics a pinned ranking holds. */
+export const STANDING_PEERS = { min: 3, max: MOST_PINNED_INPUTS } as const;
 
 /** What a pinned analysis stores: the Method, the Metrics of each Slot (ids; an Offered Metric by its id in its source), the settings. */
 export type PinnedRecipe = { entry: EntryId | typeof STANDING_ENTRY; slots: Record<string, number[]>; settings: Record<string, number | string> };

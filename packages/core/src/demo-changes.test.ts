@@ -18,7 +18,7 @@ const OPENED_8 = [
 /** What ticket 9 opened: dashboards, widgets, the Pool, Themes of a visitor's own, Versions and templates. */
 const OPENED_9 = [
   "canvas-actions:applyTemplate", "canvas-actions:createDashboardNamed", "canvas-actions:deleteSavedWidget", "canvas-actions:placeWidget", "canvas-actions:removeWidget",
-  "canvas-actions:saveDashboardText", "canvas-actions:saveLayout", "canvas-actions:saveToPool", "canvas-actions:updateWidget",
+  "canvas-actions:saveDashboardText", "canvas-actions:saveLayout", "canvas-actions:saveToPool", "canvas-actions:updateWidget", "dashboards/widget-metrics-actions:saveWidgetMetrics",
   "dashboard-template-actions:createFromDashboardTemplate", "dashboard-template-actions:saveAsDashboardTemplate",
   "template-actions:deleteTemplate", "template-actions:renameTemplate", "template-actions:saveTemplate",
   "theme-actions:addStandardTheme", "theme-actions:deleteTheme", "theme-actions:duplicateTheme", "theme-actions:saveTheme", "theme-actions:setDashboardFontSet", "theme-actions:setDashboardTheme",

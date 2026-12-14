@@ -323,15 +323,22 @@ export async function saveLayout(actor: Actor, dashboardId: number, items: { i: 
   await recordVersion("dashboard", dashboardId, actor.personId);
 }
 
+/** The sight check of an edit; with `keepUnseen`, what the widget already drew need not be seen to stay on it. */
+async function assertSeesNewMetrics(actor: Actor, cur: { metric_ids: number[] | null; settings: WidgetSettings }, ids: number[], keepUnseen: boolean | undefined) {
+  const stays = new Set(keepUnseen ? widgetMetricIds(cur.metric_ids ?? [], cur.settings) : []);
+  await assertSeesMetricsOrOffered(actor, ids.filter((m) => !stays.has(m)));
+}
+
 /** Consent when an edit draws a Metric the widget did not show before (#2949); split out of updateWidget to keep it readable. */
-async function assertNewMetricsConfirmed(actor: Actor, cur: { dashboard_id: number | null; metric_ids: number[] | null; settings: WidgetSettings }, metricIdsNow: number[] | undefined, newSettings: WidgetSettings | undefined, confirmReveal: boolean | undefined) {
+async function assertNewMetricsConfirmed(actor: Actor, cur: { dashboard_id: number | null; metric_ids: number[] | null; settings: WidgetSettings }, metricIdsNow: number[] | undefined, newSettings: WidgetSettings | undefined, confirmReveal: boolean | undefined, expectedCount?: number) {
   if (!(metricIdsNow || newSettings) || cur.dashboard_id === null) return;
   const had = new Set(widgetMetricIds(cur.metric_ids ?? [], cur.settings));
-  await assertRevealConfirmed(actor, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings).filter((m) => !had.has(m)), confirmReveal);
+  await assertRevealConfirmed(actor, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings).filter((m) => !had.has(m)), confirmReveal, expectedCount);
 }
 
 /** Changes a widget's template, settings, title or Metrics (including Free Layouts and composed stories). */
-export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }, opts: { confirmReveal?: boolean } = {}) {
+export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }, opts: { confirmReveal?: boolean; expectedCount?: number;
+  /** Set only by the core (`setWidgetMetrics`), never from a browser: Metrics already on the widget need no sight of the actor's to stay. */ keepUnseen?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
   if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
@@ -358,9 +365,9 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings && !tagged && tagSourceId(cur.settings) && !metricIds?.length) throw new Refused("Pick the Metrics to show instead of the Tag.");
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
-  if (metricIdsNow || newSettings) await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
+  if (metricIdsNow || newSettings) await assertSeesNewMetrics(actor, cur, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings), opts.keepUnseen);
   // A Metric newly drawn here is shown to whoever sees the dashboard: the same consent as when a widget is added (#2949).
-  await assertNewMetricsConfirmed(actor, cur, metricIdsNow, newSettings, opts.confirmReveal);
+  await assertNewMetricsConfirmed(actor, cur, metricIdsNow, newSettings, opts.confirmReveal, opts.expectedCount);
   if (metricIdsNow || newSettings || patch.template) await assertOfferedFit(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), cur.dashboard_id, cur.id);
   if (metricIdsNow || newSettings) await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if ((metricIdsNow || newSettings) && cur.dashboard_id !== null) await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));

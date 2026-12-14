@@ -38,6 +38,7 @@ const READS: readonly string[] = [
   "canvas-actions:offeredPick",
   "dashboards/metric-set-actions:loadMetricSet",
   "dashboards/metric-set-actions:countForEveryWidget",
+  "dashboards/widget-metrics-actions:loadWidgetMetrics",
   "connector-actions:simulatePromptAnswer",
   "connector-actions:simulateReply",
   "connector-actions:simulateTicketClose",
@@ -571,6 +572,7 @@ const OPEN: readonly string[] = [
   "canvas-actions:saveDashboardText",
   "canvas-actions:saveLayout",
   "canvas-actions:updateWidget",
+  "dashboards/widget-metrics-actions:saveWidgetMetrics",
   // Ticket 10: a visitor's own decks and Snapshots (the seed's refuse, in the core and in the database).
   "deck-actions:deleteDeck",
   "snapshot-actions:deleteSnapshot",
