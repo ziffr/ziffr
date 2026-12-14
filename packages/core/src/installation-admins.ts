@@ -242,10 +242,14 @@ export async function installationEvents(actor: InstallationActor, limit = 30): 
   return events.map((e) => (e.kind.startsWith("user.") && e.subject ? { ...e, subject: names.get(e.subject) ?? `a User without a name here (${e.subject.slice(0, 8)})` } : e));
 }
 
+/** The shape of an account id (auth user). */
+const ACCOUNT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** The names of Users as they are now, by account id. The audit keeps the id alone, so a person who is deleted leaves
  * no name or address in it. A sealed Contact's name is never read here. */
 async function userNames(userIds: string[]): Promise<Map<string, string>> {
-  const ids = [...new Set(userIds.filter(Boolean))];
+  // Some user.* events hold something else as their subject (a person id, or an id with counts). One such value in the filter fails the whole query, so only account ids are asked about.
+  const ids = [...new Set(userIds.filter((id) => ACCOUNT_ID.test(id)))];
   if (!ids.length) return new Map();
   const { data } = await db().from("profiles").select("auth_user_id, name, email").in("auth_user_id", ids).is("contact_workspace", null);
   return new Map((data ?? []).map((p) => [p.auth_user_id as string, String(p.name || p.email || "a User")]));

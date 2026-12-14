@@ -123,8 +123,8 @@ export type MetricRecord = { kind: "metric"; id: string; key: string; metric: Me
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
 export type TotalRecord = { kind: "total"; metric: string; targets: "own" | "parts"; open: boolean; parts: { metric: string; first: string; last?: string }[] };
-/** A dashboard: a Dashboard Template file whose Slots are filled with these Metrics, and its own Font Set. */
-export type DashboardRecord = { kind: "dashboard"; id: string; dashboard: DashboardTemplateFile; slots: string[][]; fontSet?: string };
+/** A dashboard: a Dashboard Template file whose Slots are filled with these Metrics, its own Font Set and its Metric Set. */
+export type DashboardRecord = { kind: "dashboard"; id: string; dashboard: DashboardTemplateFile; slots: string[][]; fontSet?: string; metricSet?: string[] };
 /** A deck: a Deck Template file whose Slots are filled with these Metrics, its Theme and its own Font Set. */
 export type DeckRecord = { kind: "deck"; id: string; deck: DeckTemplateFile; slots: string[][]; theme?: string; fontSet?: string };
 /** A Workflow: a Workflow Template file and the Metrics it asks for. */
@@ -174,6 +174,9 @@ export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | P
 
 const ID = "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$";
 const id = (what: string): Schema => ({ type: "string", pattern: ID, description: `${what}: a label of up to ${L.id} letters, digits, dashes and underscores, standing for one record of this file only` });
+/** How many Metrics of a dashboard's Metric Set a file holds: the number a Metric Set may hold in Ziffr. */
+export const METRIC_SET_MAX = 50;
+
 const ref = (what: string): Schema => id(`the label of ${what} of this file, listed before this record`);
 const refs = (what: string, max: number, min = 0): Schema => ({ type: "array", minItems: min, maxItems: max, items: ref(what), description: `The labels of ${what}.` });
 const obj = (properties: Record<string, Schema>, required: string[], description?: string): Schema => ({ type: "object", ...(description ? { description } : {}), properties, required, additionalProperties: false });
@@ -282,7 +285,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       open: { type: "boolean", description: "Whether its owner showed it to people who do not see every Metric it adds up. An import leaves it closed." },
       parts: { type: "array", minItems: 0, maxItems: L.totalParts, items: obj({ metric: ref("a Metric it adds up"), first: PERIOD_START, last: PERIOD_START }, ["metric", "first"]), description: "The Metrics it adds up, each with the first period it counts in and, once it has left, the last." },
     }, ["metric", "targets", "open", "parts"]),
-    record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots, fontSet: fontSetKey("The dashboard's own Font Set") }, ["id", "dashboard", "slots"]),
+    record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots, fontSet: fontSetKey("The dashboard's own Font Set"), metricSet: { ...refs("the Metrics of the dashboard's Metric Set, in order; left out, none. A file with this field is read by a Ziffr that knows Metric Sets", METRIC_SET_MAX, 1) } }, ["id", "dashboard", "slots"]),
     record("deck", "A deck, as a ziffr.deck-template/1 document, the Metrics that fill its Slots and its Theme.", { id: id("this deck"), deck: { type: "object", description: "A ziffr.deck-template/1 document, checked by its own schema." }, slots, theme: ref("the Theme it starts with"), fontSet: fontSetKey("The deck's own Font Set") }, ["id", "deck", "slots"]),
     record("workflow", "A Workflow, as a ziffr.workflow-template/1 document and the Metrics it asks for.", { id: id("this Workflow"), workflow: { type: "object", description: "A ziffr.workflow-template/1 document, checked by its own schema." }, metrics: refs("the Metrics it asks for", L.workflowMetrics, 1),
       asking: obj({
@@ -415,6 +418,12 @@ type MetricInfo = {
   /** What a Total and the Metrics it adds up share: period, Aggregation, unit and number format. */
   adds: string;
 };
+
+/** A dashboard record's Metric Set: each label names a Metric listed before, none twice. */
+function metricSetOf(r: DashboardRecord, known: (kind: "metric", label: string, path: string) => void, distinct: (path: string, list: string[], what: string) => void): void {
+  r.metricSet?.forEach((m, i) => known("metric", m, `metricSet[${i}]`));
+  if (r.metricSet) distinct("metricSet", r.metricSet, "Metric");
+}
 
 /**
  * Checks a Workspace Export one line at a time, holding only the labels of what it has read (never the values), so
@@ -620,6 +629,7 @@ export class WorkspaceExportChecker {
           merge("dashboard", res.ok ? refusedOutsidePack(res, Object.values(dashboardTemplateReferences(res.value)).flat(), new Map()) : res);
           this.slots(r.slots, res.ok ? res.value.slots : undefined, at, known);
         }
+        metricSetOf(r, known, distinct);
         return;
       }
       case "deck": {

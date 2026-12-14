@@ -35,8 +35,9 @@ import { afterRecords, AFTER_LINE_BUDGET } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
+import { assertCanEditDashboard } from "./dashboards";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -386,6 +387,38 @@ async function metricRecords(c: Ctx): Promise<void> {
  * refuses a file that has it. */
 const fontsField = (stored: unknown) => { const key = fontSet(stored)?.key; return key ? { fontSet: key } : {}; };
 
+/** The stored Metric Sets of these dashboards, as Metric ids in their order. */
+async function metricSets(c: Ctx, dashboardIds: number[]): Promise<Map<number, number[]>> {
+  const sets = new Map<number, number[]>();
+  for (let at = 0; at < dashboardIds.length; at += 100) {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db().from("dashboard_metrics").select("dashboard_id, metric_id").eq("workspace_id", c.ws).in("dashboard_id", dashboardIds.slice(at, at + 100)).order("dashboard_id").order("position").order("metric_id").range(from, from + 999);
+      if (error) throw new Error("The Metric Sets could not be read.");
+      for (const r of data ?? []) (sets.get(r.dashboard_id as number) ?? sets.set(r.dashboard_id as number, []).get(r.dashboard_id as number)!).push(r.metric_id as number);
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+  return sets;
+}
+
+/** The record field for a dashboard's Metric Set. Security: as in the app, it is for the dashboard's owner and Editors
+ * alone, and only Metrics that are in the file (those the person sees, never an Offered one) are named; the others are
+ * left out without a word, so nothing tells that they are there. */
+async function metricSetField(c: Ctx, dashboardId: number, name: string, ids: number[] | undefined): Promise<{ metricSet?: string[] }> {
+  if (!ids) return {};
+  if (!c.everything) {
+    try {
+      await assertCanEditDashboard(c.actor, dashboardId);
+    } catch (e) {
+      if (e instanceof Forbidden) return {};
+      throw e;
+    }
+  }
+  const labels = ids.flatMap((id) => c.metricLabel.get(id) ?? []);
+  if (labels.length > METRIC_SET_MAX) c.skip("Dashboard", name, `Its Metric Set is in the file with its first ${METRIC_SET_MAX} Metrics, the most a file holds.`);
+  return labels.length ? { metricSet: labels.slice(0, METRIC_SET_MAX) } : {};
+}
+
 /** Dashboards, as templates whose Slots are filled with Metrics of the file. */
 async function dashboardRecords(c: Ctx): Promise<void> {
   const { ws, records, skip, fit, plainOrSkip, allMetrics, labelOf, filled, slotFiles } = c;
@@ -402,6 +435,7 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     delete rest.id;
     (widgetsOf.get(w.dashboard_id as number) ?? widgetsOf.set(w.dashboard_id as number, []).get(w.dashboard_id as number)!).push(rest as unknown as Widget);
   }
+  const setOf = await metricSets(c, dashboards.map((d) => d.id));
   for (const d of [...dashboards].sort((a, b) => a.id - b.id)) {
     const name = plainOrSkip("Dashboard", d.name, d.name, 80);
     if (!name) continue;
@@ -427,7 +461,7 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     if (d.intro && String(d.intro).trim()) skip("Dashboard", name, "Its introduction stays behind: the file holds no dashboard introductions.");
     const label = `d${labelOf.dashboard.size + 1}`;
     labelOf.dashboard.set(d.id, label);
-    records.push({ kind: "dashboard", id: label, dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)) });
+    records.push({ kind: "dashboard", id: label, dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)), ...(await metricSetField(c, d.id, name, setOf.get(d.id))) });
   }
 
   c.shownDashboards = dashboards.length;

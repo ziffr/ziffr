@@ -33,7 +33,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |
 | `metric` | A Metric's `ziffr.metric/1` document (`ziffr.metric/2` when it has a Calculation Note), its `key` (how a Derived Metric's formula names it), its Other Names (`otherNames`, only when it has some), Tags, owner and Submitters. | `person` |
 | `total` | What makes a Metric of the file a **Total**: whether its target is its own or its Metrics' added up (`targets`), whether its owner had opened it (`open`), and the Metrics it adds up (`parts`), each with the first period it counts in (`first`) and, once it has left, the last (`last`). The Total's `metric` record then has no formula and no Sources. | `metric` |
-| `dashboard` | A `ziffr.dashboard-template/1` document and the Metrics that fill its Slots. | `metric` |
+| `dashboard` | A `ziffr.dashboard-template/1` document, the Metrics that fill its Slots and, where it has one, its Metric Set (`metricSet`). | `metric` |
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |
@@ -72,6 +72,8 @@ The `otherNames` field of a `metric` record came later, in both versions. A file
 The `allowedMin` and `allowedMax` fields of a `metric` record (the Metric's Allowed range, the lowest and highest value it can hold) came later too, in every version. A file holds them only for a Metric that has a range; a Derived Metric has none. An import sets the range after the targets and values are in and holds no value against it: it reports how many restored values lie outside. A Ziffr from before them refuses such a file as holding a field it does not know.
 
 The same goes for `fontSet`, the key of a picked Font Set: on the header's `workspace` (the team default), a `dashboard` and a `deck`. A file holds it only where one is picked. An import leaves out a key it does not list, and takes the rest of the file.
+
+A `dashboard` may carry `metricSet`, the labels of the Metrics of its Metric Set in order, at most 50. It is written for the dashboard's owner and Editors, and names only Metrics that are in the file: Offered Metrics and Metrics the person cannot see stay out without a word. A file with this field is read by a Ziffr that knows Metric Sets.
 
 A writer lists `target` and `projection` records sorted by Metric label and then period, comparing labels by JavaScript code units (in SQL, `COLLATE "C"`), so “m10” comes before “m9”.
 

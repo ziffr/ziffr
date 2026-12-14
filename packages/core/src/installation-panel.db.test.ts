@@ -10,7 +10,7 @@ import { Forbidden } from "./actor";
 import { fetchCalendar, makeCalendarLink } from "./calendar-links";
 import { db } from "./db";
 import { createFeed, createFeedKey } from "./feeds";
-import { addInstallationAdmin, installationEvents } from "./installation-admins";
+import { addInstallationAdmin, installationEvents, recordInstallationEvent } from "./installation-admins";
 import { installationHealth } from "./installation-health";
 import { ADMIN_ACTIONS_PER_HOUR, blockUser, endBlockedAccessAgain, installationUsers, signOutUser, unblockUser } from "./installation-users";
 import { extendTrial, installationWorkspaces, TRIAL_EXTEND_MAX_DAYS } from "./installation-workspaces";
@@ -115,7 +115,9 @@ describe("Users", () => {
     expect((await a.signIn()).data.session).not.toBeNull();
     await expect(unblockUser(admin.actor, a.userId)).rejects.toThrow(/not blocked/);
 
-    const events = (await installationEvents(admin.actor, 10)).filter((e) => e.kind.startsWith("user."));
+    // An event whose subject is no account id (a deletion request's) must not cost the others their names.
+    await recordInstallationEvent(admin.actor.personId, "user.deletion_request_withdrawn", sara);
+    const events = (await installationEvents(admin.actor, 10)).filter((e) => e.kind.startsWith("user.") && e.kind !== "user.deletion_request_withdrawn");
     expect(events.slice(0, 2).map((e) => e.kind)).toEqual(["user.unblocked", "user.blocked"]);
     expect(events[0].subject).toContain("owner");
     // The audit keeps the account's id, never a name or address.
