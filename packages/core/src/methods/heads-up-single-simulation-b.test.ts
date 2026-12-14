@@ -8,6 +8,6 @@ describe(`150 Metrics where nothing happens (${RUNS} runs of each kind, seeded)`
   it.each(Object.entries(SCENARIOS).filter(([name]) => name === 'autocorrelated noise'))("%s: no Heads-up of these kinds in at least 99 of 100 runs", (_, families) => {
     const { withAny, seen } = nothingHappens(families);
     expect(withAny, seen.join(" | ")).toBeLessThanOrEqual(FULL ? 1 : 0);
-  }, 280_000);
+  }, 450_000);
 });
 

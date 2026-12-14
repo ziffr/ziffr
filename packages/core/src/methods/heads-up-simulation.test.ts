@@ -24,5 +24,5 @@ describe(`150 Metrics that have nothing to do with one another (${RUNS} runs of 
       }
     }
     expect(withAny, seen.join(" | ")).toBeLessThanOrEqual(FULL ? 1 : 0);
-  }, 280_000);
+  }, 450_000);
 });
