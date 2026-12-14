@@ -10,7 +10,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RoleCounts } from "../panel-list";
-import { limitWords } from "../workspace-limits";
+import { limitWords } from "../limit-words";
 import { KindBadges, TrialWords } from "./words";
 
 /** The table, by name. */
