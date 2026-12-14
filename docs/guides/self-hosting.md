@@ -422,8 +422,6 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_ORGANISATION_ADMIN` | Organisation Admin screens | `true`, `false` | Meant for hosted Ziffr, and only for an Organisation that holds the feature. On: its Organisation Admins see who works in its Workspaces and can make or step down Admins. A License on a self-hosted Ziffr cannot switch it on. Empty: off. |
 | `ZIFFR_BILLING_AT_ORGANISATION` | Billing at the Organisation | `true`, `false` | Meant for hosted Ziffr. On: the Organisation's Billing Owner (the first Organisation Admin until someone is named) pays for the Plan, and the other Organisation Admins are told by email when something is wrong with it. Off: each Workspace's own Billing Owner pays, as before. Empty: off. |
 
-**Switching billing at the Organisation back off (spec 0114a, best effort).** Turning the switch off makes each Workspace's own Billing Owner pay again, but those holders are what was stored before billing moved, and may be out of date. `rollbackBillingToWorkspaces` (`packages/core/src/organisation-plan.ts`, for an Installation Admin, with the switch off) brings them up to date: for every Organisation that holds Workspaces it writes the Organisation's current Billing Owner into each of its Workspaces where that person is an Owner, and clears the stored holder in the others (an Owner there then takes billing over, as when nobody holds it). It leaves open offers alone, can be run again, and has no screen: call it from a script on the server. It is not a promise of an exact copy of how things were.
-
 **Demo**
 
 | Setting | On the page | Example or choices | What it does |
@@ -431,6 +429,8 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_DEMO` | Offer the demo | `1`, `0` | Whether the login page has Try the demo. |
 | `ZIFFR_DEMO_CHANGES` | Visitors may change the demo | `1`, `0` | Only in a demo-only Ziffr (ZIFFR_DEMO_ONLY on the server). What visitors change is seen by every visitor and gone when the demo starts fresh, every 15 minutes. Off, or in any other Ziffr, the demo is read-only. |
 <!-- /generated:installation-settings -->
+
+**Switching billing at the Organisation back off (spec 0114a, best effort).** Turning the switch off makes each Workspace's own Billing Owner pay again, but those holders are what was stored before billing moved, and may be out of date. `rollbackBillingToWorkspaces` (`packages/core/src/organisation-plan.ts`, for an Installation Admin, with the switch off) brings them up to date: for every Organisation that holds Workspaces it writes the Organisation's current Billing Owner into each of its Workspaces where that person is an Owner, and clears the stored holder in the others (an Owner there then takes billing over, as when nobody holds it). It leaves open offers alone, can be run again, and has no screen: call it from a script on the server. It is not a promise of an exact copy of how things were.
 
 ## Sending limits
 
