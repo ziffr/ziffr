@@ -28,7 +28,7 @@ describe("the Billing Owner of an Organisation", () => {
     const s = await setup();
     expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
     const st = await organisationBillingState({ personId: s.admin2 }, s.organisation);
-    expect(st).toMatchObject({ isDefault: true, billingOwner: { id: s.owner }, mayOffer: true, isBillingOwner: false });
+    expect(st).toMatchObject({ isDefault: true, billingOwner: { id: s.owner }, mayOffer: false, isBillingOwner: false });
     await expect(organisationBillingState({ personId: s.member }, s.organisation)).rejects.toBeInstanceOf(Forbidden);
     const stranger = await workspace("Elsewhere"); cleanups.push(stranger.cleanup);
     await expect(organisationBillingState({ personId: await stranger.person("owner") }, s.organisation)).rejects.toBeInstanceOf(Forbidden);
@@ -99,9 +99,24 @@ describe("the Billing Owner of an Organisation", () => {
     expect(await s.log("Billing default changed")).toBe(1);
     await db().from("memberships").insert({ workspace_id: s.w.id, user_id: s.member, role: "member" }).throwOnError();
     expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
-    // While none is named any Admin may offer.
-    await offerOrganisationBilling({ personId: s.admin2 }, s.organisation, s.admin2);
-    await acceptOrganisationBilling({ personId: s.admin2 }, s.organisation);
+    // A holder was named and has left: any Admin may offer, but not to themselves.
+    await expect(offerOrganisationBilling({ personId: s.admin2 }, s.organisation, s.admin2)).rejects.toBeInstanceOf(Forbidden);
+    await offerOrganisationBilling({ personId: s.admin2 }, s.organisation, s.member);
+    await acceptOrganisationBilling({ personId: s.member }, s.organisation);
+    expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.member);
+  });
+
+  it("does not let a second Admin take billing from the default holder, who was never asked", async () => {
+    const s = await setup();
+    const b = { personId: s.admin2 };
+    await expect(offerOrganisationBilling(b, s.organisation, s.admin2)).rejects.toBeInstanceOf(Forbidden);
+    await expect(offerOrganisationBilling(b, s.organisation, s.member)).rejects.toBeInstanceOf(Forbidden);
+    await expect(acceptOrganisationBilling(b, s.organisation)).rejects.toBeInstanceOf(Forbidden);
+    expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.owner);
+    // The default holder offers; the person offered then accepts.
+    await offerOrganisationBilling(s.me, s.organisation, s.admin2);
+    expect(await billingOffersFor(b)).toEqual([expect.objectContaining({ offeredBy: expect.any(String) })]);
+    await acceptOrganisationBilling(b, s.organisation);
     expect(await effectiveBillingOwnerOf(s.organisation)).toBe(s.admin2);
   });
 

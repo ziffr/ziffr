@@ -2,8 +2,9 @@
 // #3031): one person per Organisation, recorded in `organisation_billing`. The effective holder is the stored one while they still hold a
 // role in the Organisation, else the first Organisation Admin. It moves only by consent: the holder offers, the person offered accepts or
 // declines, the offer can be withdrawn; the one exception is the first buyer (an Organisation Admin who buys while nobody is named and no
-// Plan is paid). An Admin cannot take billing from a holder who is still there. Every check runs against the database (the functions of
-// 20270731000000_organisation_billing.sql, under a lock), never from a role the caller carries. Dormant until the Installation switch of
+// Plan is paid). Only the effective holder offers, or any Admin once a stored holder has left (`holder_left_at`); an Admin never takes billing
+// from a holder who is still there, nor by offering it to themselves. Every check runs against the database (the functions of
+// 20270731000000_organisation_billing.sql and its follow-ups, under a lock), never from a role the caller carries. Dormant until the Installation switch of
 // spec 0114a ticket A5: nothing here changes what the gate reads. Never for a key, a made-up person or the implicit Organisation (the
 // demo's). Visibility: who holds billing is shown only to the Organisation's Admins and the holder; the person offered also learns who
 // offered, because that is the question they are asked.
@@ -25,12 +26,13 @@ export type OrganisationBillingState = {
   /** True while nobody is named (or the named person left): the first Organisation Admin holds it by default. */
   isDefault: boolean;
   pending: BillingPersonName | null;
-  /** What the person asking may do: offer or withdraw (the holder, or an Admin while none is named). */
+  /** What the person asking may do: offer or withdraw (the holder; any Admin only once a named holder has left). */
   mayOffer: boolean;
   isBillingOwner: boolean;
 };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const NOT_HANDLED = "You cannot handle billing for this Organisation.";
 const cleanId = (v: unknown): string => { if (typeof v !== "string" || !ID.test(v)) throw new Refused("That person was not found."); return v; };
 
 async function nameOf(personId: string): Promise<string> {
@@ -48,9 +50,11 @@ async function rpc<T>(fn: string, args: Record<string, unknown>, what: string): 
 async function start(person: BillingPerson, organisationId: string): Promise<string> {
   if (person.key) throw new Forbidden("Only a signed-in person handles billing.");
   await assertNotMadeUp(person, "do that in a Showcase");
+  // One answer for a malformed id, an unknown Organisation and the implicit one, so the answer does not tell which exist.
+  if (typeof organisationId !== "string" || !/^[0-9a-f-]{36}$/i.test(organisationId)) throw new Forbidden(NOT_HANDLED);
   const { data, error } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
-  if (!data || data.implicit) throw new Forbidden("Billing is not handled for this Organisation.");
+  if (!data || data.implicit) throw new Forbidden(NOT_HANDLED);
   return organisationId;
 }
 
@@ -68,7 +72,7 @@ export async function organisationBillingState(person: BillingPerson, organisati
   await start(person, organisationId);
   const holder = await effectiveBillingOwnerOf(organisationId);
   const admin = await isAdmin(person, organisationId);
-  if (!admin && holder !== person.personId) throw new Forbidden("Only an Organisation Admin or the Billing Owner sees billing.");
+  if (!admin && holder !== person.personId) throw new Forbidden(NOT_HANDLED);
   const stored = await rpc<string | null>("organisation_billing_stored_holder", { p_org: organisationId }, "Billing could not be read.");
   const { data, error } = await db().from("organisation_billing").select("pending_billing_owner_id").eq("organisation_id", organisationId).maybeSingle();
   if (error) throw new Error("Billing could not be read.");
@@ -90,7 +94,7 @@ export async function offerOrganisationBilling(person: BillingPerson, organisati
   const result = await rpc<string>("organisation_billing_offer", { p_org: organisationId, p_from: person.personId, p_to: to }, "The offer could not be saved.");
   if (result === "not_holder") throw new Forbidden("Only the Billing Owner offers billing.");
   if (result === "not_eligible") throw new Refused("Billing goes to a person who holds a role in this Organisation.");
-  if (result !== "ok") throw new Forbidden("Billing is not handled for this Organisation.");
+  if (result !== "ok") throw new Forbidden(NOT_HANDLED);
   await writeOrganisationLog({ organisationId, kind: "Billing offered", actorId: person.personId, subjectPersonId: to });
 }
 
@@ -137,14 +141,15 @@ export type BillingOffer = { organisationId: string; organisationName: string; o
 /** The offers of billing made to this person, across Organisations (their own, no one else's), for the entry on Home. Only offers they can still accept. */
 export async function billingOffersFor(person: BillingPerson): Promise<BillingOffer[]> {
   if (person.key) throw new Forbidden("Only a signed-in person handles billing.");
-  const { data, error } = await db().from("organisation_billing").select("organisation_id, organisations(name, implicit)").eq("pending_billing_owner_id", person.personId);
+  const { data, error } = await db().from("organisation_billing").select("organisation_id, offered_by, organisations(name, implicit)").eq("pending_billing_owner_id", person.personId);
   if (error) throw new Error("Billing could not be read.");
   const out: BillingOffer[] = [];
-  for (const r of (data ?? []) as unknown as { organisation_id: string; organisations: { name: string; implicit: boolean } | null }[]) {
+  for (const r of (data ?? []) as unknown as { organisation_id: string; offered_by: string | null; organisations: { name: string; implicit: boolean } | null }[]) {
     if (!r.organisations || r.organisations.implicit) continue;
     if (!(await rpc<boolean>("organisation_person_holds_role", { p_org: r.organisation_id, p_person: person.personId }, "Billing could not be read."))) continue;
-    const from = await effectiveBillingOwnerOf(r.organisation_id);
-    out.push({ organisationId: r.organisation_id, organisationName: r.organisations.name, offeredBy: from ? await nameOf(from) : null });
+    // Only an offer whose offerer may still offer can be accepted (same rule as accept), and it names who made it.
+    if (!r.offered_by || !(await rpc<boolean>("organisation_billing_may_offer", { p_org: r.organisation_id, p_person: r.offered_by }, "Billing could not be read."))) continue;
+    out.push({ organisationId: r.organisation_id, organisationName: r.organisations.name, offeredBy: await nameOf(r.offered_by) });
   }
   return out;
 }
