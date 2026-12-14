@@ -177,6 +177,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `askAfterSetUp` (pack-after-ask.ts): the last button of a guided set-up, on the Pack's own screens; sending the first request to others is a person's own press
 - `packNextState` (pack-set-up-next.ts): the last screen of a guided set-up shows the Pack author's steps; the web screen only
 - `makePackFeedKey` (pack-set-up-next.ts): a person's own press on that screen makes the Feed and key; Feeds and keys have their own API routes
+- `waitingForFirstFeed` (pack-waiting.ts): the web dashboard's hint for Owners and Admins; a program reads a Metric's values and sees for itself that there is none
 - `askingOpen` (pack-ask-gate.ts): reads whether that button may ask, for the Pack's own screens
 - `packNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens
 - `setPackNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens; a program sets targets with set_target_series

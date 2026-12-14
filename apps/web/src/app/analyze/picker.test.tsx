@@ -70,14 +70,14 @@ describe("Pick a question", () => {
     expect(host.querySelector('aside a[href$="#how-ziffr-judges-your-numbers"]')).not.toBeNull();
   });
 
-  it("opens a title in place: what it is, Use it when / Don't use it when and its fields, one at a time, and closes it again", async () => {
+  it("opens a title in place: what it tells, an example, when not to use it and its fields, one at a time, and closes it again", async () => {
     await mount([fact(1, "Revenue"), fact(2, "Visits"), fact(3, "Price")]);
     const open = (name: string) => card(name).querySelector("button")!;
     expect(open("What moves Revenue?").getAttribute("aria-expanded")).toBe("false");
     await act(async () => { open("What moves Revenue?").click(); });
     const moves = card("What moves Revenue?");
     expect(open("What moves Revenue?").getAttribute("aria-expanded")).toBe("true");
-    expect(moves.textContent).toMatch(/What it is\.[\s\S]*Use it when\.[\s\S]*Don.t use it when\.[\s\S]*Which Metric do you want to explain\?/);
+    expect(moves.textContent).toMatch(/What it tells you\.[\s\S]*For example\.[\s\S]*Don.t use it when\.[\s\S]*It can.t tell you\.[\s\S]*Which Metric do you want to explain\?/);
     expect(moves.querySelector("form")).not.toBeNull();
     // The Metric to explain starts on the first Metric of the canvas.
     expect(moves.querySelector("select")!.value).toBe("1");

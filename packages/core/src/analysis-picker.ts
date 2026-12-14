@@ -51,8 +51,10 @@ export type EntryView = {
   generic: string;
   sentence: string;
   technical: string;
-  useWhen: string;
-  dontUseWhen: string[];
+  example: string;
+  notWhen: string[];
+  cannot: string;
+  wrong: string;
   slots: SlotDef[];
   settings: SettingDef[];
   /** How many Metrics it needs on the canvas, in words. */

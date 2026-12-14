@@ -27,6 +27,9 @@ afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 const ctx = (token: string) => ({ params: Promise.resolve({ token }) });
 const req = (method: string, body?: string) => new Request("http://ziffr.test/api/confirm-telegram/t", { method, ...(body === undefined ? {} : { body, headers: { "content-type": "application/x-www-form-urlencoded" } }) });
 
+// A page without its inline images and styles.
+const words = (html: string) => html.replace(/data:[^"]*/g, "").replace(/<style>[\s\S]*?<\/style>/g, "");
+
 describe("/api/confirm-telegram/{token}", () => {
   it("asks on GET, connects on a POST with the right number once, and answers 404 for any link that does not work", async () => {
     const w = await workspace("Field <Team>"); cleanups.push(w.cleanup);
@@ -52,13 +55,14 @@ describe("/api/confirm-telegram/{token}", () => {
     expect(html).toContain("“Cleo”");
     expect(html).toContain('name="number"');
     expect(html).not.toMatch(/Secret sales|cleo-/);
-    expect(html).not.toContain(number);
+    // The logo is inline data, in which four digits turn up by chance.
+    expect(words(html)).not.toContain(number);
     // Without a number, or with far too much, nothing happens and no try is spent; a wrong number asks again.
     expect(await (await POST(req("POST", ""), ctx(token))).text()).toContain("Tries left: 3");
     expect(await (await POST(req("POST", `number=${number}&x=${"a".repeat(2000)}`), ctx(token))).text()).toContain("Tries left: 3");
     const again = await (await POST(req("POST", `number=${wrong}`), ctx(token))).text();
     expect(again).toContain("Tries left: 2");
-    expect(again).not.toContain(number);
+    expect(words(again)).not.toContain(number);
     expect(await telegramChatOf(w.id, cleo)).toBeNull();
     expect(await (await POST(req("POST", `number=${number}`), ctx(token))).text()).toContain("Telegram is connected");
     expect(await telegramChatOf(w.id, cleo)).toEqual({ chatId: user, userId: user });

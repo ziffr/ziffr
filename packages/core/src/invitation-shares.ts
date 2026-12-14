@@ -58,16 +58,18 @@ export async function pendingShareNames(invitationId: number, workspaceId: strin
   return names;
 }
 
-/** The shares an accepted invitation made, to be recorded: type, id and current name (for the Audit Log, which seals the name like every other name in it, as for a direct Share). */
-export async function appliedShares(invitationId: number, workspaceId: string): Promise<{ type: ObjectType; id: number; name: string; role: ShareRole }[]> {
-  const { data } = await db().from("invitation_shares").select("object_type, object_id, role").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).not("applied_at", "is", null).order("id");
+/** The Shares that now STAND from what an accept made, to be recorded: type, id, current name (for the Audit Log, which seals the name like every other name in it, as for a direct Share) and
+ * the level the person holds. Read from the Shares themselves, so one that was taken back or never made is not logged. */
+export async function grantedShares(workspaceId: string, personId: string, made: { type: ObjectType; id: number }[]): Promise<{ type: ObjectType; id: number; name: string; role: ShareRole }[]> {
   const out: { type: ObjectType; id: number; name: string; role: ShareRole }[] = [];
-  for (const r of data ?? []) {
-    const table = TABLE[r.object_type as ObjectType];
+  for (const r of made) {
+    const table = TABLE[r.type];
     if (!table) continue;
-    const { data: obj } = await db().from(table).select("id, name").eq("id", r.object_id).eq("workspace_id", workspaceId).maybeSingle();
-    const opened = r.object_type === "metric" ? await openOne("metrics", workspaceId, obj) : obj;
-    if (typeof opened?.name === "string") out.push({ type: r.object_type as ObjectType, id: r.object_id as number, name: opened.name, role: r.role as ShareRole });
+    const { data: share } = await db().from("shares").select("role").eq("workspace_id", workspaceId).eq("object_type", r.type).eq("object_id", r.id).eq("user_id", personId).maybeSingle();
+    if (!share) continue;
+    const { data: obj } = await db().from(table).select("id, name").eq("id", r.id).eq("workspace_id", workspaceId).maybeSingle();
+    const opened = r.type === "metric" ? await openOne("metrics", workspaceId, obj) : obj;
+    if (typeof opened?.name === "string") out.push({ type: r.type, id: r.id, name: opened.name, role: share.role as ShareRole });
   }
   return out;
 }
@@ -84,19 +86,16 @@ export async function applicableShareIds(invitationId: number, workspaceId: stri
  * accept made them a member, and the Shares it created (never one they already had). */
 export type Accepted = { result: "gone" | "full" } | { result: "ok"; role: string; joined: boolean; made: { type: ObjectType; id: number }[] };
 
-/** After an accept created a Guest's Shares: re-checks each against what a Guest may receive NOW and removes any that no longer passes (the database function
- * checks ownership, membership and "view only", not the members-only rule of Offered numbers, which could have changed since `applicableShareIds`). `made` is what the
- * accept itself answered, so nothing is read again that could fail or take a Share the person had before. Fail closed: a thing that cannot be checked loses its Share, and
- * one failed removal does not leave the others unchecked. Returns how many were taken away, for the caller's log (a number, never a name). */
-export async function recheckGuestShares(workspaceId: string, personId: string, made: { type: ObjectType; id: number }[]): Promise<number> {
-  let removed = 0, failed = 0;
-  for (const r of made) {
-    if (await guestMayReceive(workspaceId, r.type, r.id)) continue;
-    const { error } = await db().from("shares").delete().eq("workspace_id", workspaceId).eq("object_type", r.type).eq("object_id", r.id).eq("user_id", personId);
-    if (error) failed++; else removed++;
-  }
-  if (failed) throw new Error("A share could not be taken back.");
-  return removed;
+/** Makes the Shares an accepted invitation carries for a Guest, only those the Guest rule allows NOW (checked here, fail closed: a thing that cannot be checked gets no Share). The database
+ * accept makes none for a Guest; `apply_invitation_shares` makes the checked ones in one step, so a Share a Guest may not have never exists, and a crash before this ran only delays
+ * them (opening the invitation again finishes: `acceptInvitation`). Returns what was made (never a Share the person had). Throws only when the database step fails, and then nothing was made. */
+export async function finishGuestShares(workspaceId: string, personId: string, invitationId: number): Promise<{ type: ObjectType; id: number }[]> {
+  const { data: rows } = await db().from("invitation_shares").select("id").eq("invitation_id", invitationId).eq("workspace_id", workspaceId).is("applied_at", null);
+  const ids = await applicableShareIds(invitationId, workspaceId, true);
+  if (!rows?.length) return [];
+  const { data, error } = await db().rpc("apply_invitation_shares", { p_invitation: invitationId, p_person: personId, p_apply: ids });
+  if (error || !Array.isArray(data)) throw new Error("A share could not be made.");
+  return data as { type: ObjectType; id: number }[];
 }
 
 /** Housekeeping: drops the pending shares of this Workspace whose invitation has run out, so they do not wait for the next invite-and-share to be cleaned. Rows hold no content. */

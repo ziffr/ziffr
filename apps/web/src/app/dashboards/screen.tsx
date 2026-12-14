@@ -52,6 +52,7 @@ import type { SnapshotSummary } from "@ziffr/core/snapshots";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RecordActions } from "./record-actions";
+import { WaitingContext } from "@/views/no-values-note";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
@@ -97,6 +98,8 @@ type Props = {
   snapshots?: SnapshotSummary[];
   /** The way to record a value, for the Metrics on this dashboard that have none yet and that the viewer submits. */
   offers?: Record<number, RecordingOffer>;
+  /** The Metrics among the empty ones that wait for the first value from a Pack's Feed. */
+  waiting?: number[];
   /** Home's start screen, when the person has nothing but an untouched example or nothing at all (#1292). */
   start?: StartChoices | null;
   /** What the current dashboard's line says when it is a trial's example. */
@@ -176,7 +179,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, waiting, start: startChoices = null, example = null }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -331,6 +334,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
               )}
               {mounted && (
                 <RecipeBudgetProvider data={data}>
+                <WaitingContext value={new Set(waiting)}>
                 <RecordActions offers={offers}>
                 <GridStage width={gridWidth} scale={scale} card={addCard}>
                 <ReactGridLayout
@@ -365,6 +369,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 </ReactGridLayout>
                 </GridStage>
                 </RecordActions>
+                </WaitingContext>
                 </RecipeBudgetProvider>
               )}
             </ThemeScope>
