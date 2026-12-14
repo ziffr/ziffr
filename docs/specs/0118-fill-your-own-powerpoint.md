@@ -84,7 +84,7 @@ When the person changes their slides, they upload the new version. Mappings carr
 
 **Left as it was, and listed on the check screen:** pictures; SmartArt; think-cell and other embedded objects; newer chart kinds; scatter and bubble charts; a chart whose workbook calculates its values with formulas; speaker notes; text on slide layouts and masters; automatic fields (date, slide number); every number the person did not map.
 
-**Warned, per place:** longer than before (may wrap); outside a fixed chart axis; coloured red or green, or beside an arrow (Ziffr does not change colours or arrows); differing formats among the digits; a typed chart label or one read from cells, which Ziffr replaces with the automatic label so it cannot show an old figure; a chart's link to an outside workbook, which Ziffr removes in the filled copy, giving the chart a workbook of its own with the filled values; workbook cells the chart does not show, which stay in the copy.
+**Warned, per place:** clearly longer than before, by three characters or more (may wrap); outside a fixed chart axis; coloured red or green, or beside an arrow (Ziffr does not change colours or arrows); differing formats among the digits; a typed chart label or one read from cells, which Ziffr replaces with the automatic label so it cannot show an old figure; a chart's link to an outside workbook, which Ziffr removes in the filled copy, giving the chart a workbook of its own with the filled values; workbook cells the chart does not show, which stay in the copy.
 
 **Also removed from every copy:** the file's preview picture and `[trash]` entries.
 

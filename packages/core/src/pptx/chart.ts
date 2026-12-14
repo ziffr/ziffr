@@ -299,7 +299,9 @@ export function readChart(parts: Parts, books: Books, chart: string): ChartData 
     const kind = multi || child(holder, "c:strRef") ? ("text" as const) : child(holder, "c:numRef") ? ("date" as const) : null;
     const points = kind && cached(holder, multi ? "multiLvlStr" : kind === "text" ? "str" : "num");
     if (!kind || !points) return { ...about, series, categories: null };
-    const names = points.map((v) => (v ?? "").slice(0, 200));
+    // A date is given as a day of the 1900 calendar, also from a chart that counts from 1904.
+    const shift = kind === "date" && /^(1|true)$/.test(child(root, "c:date1904")?.attrs.val ?? "") ? 1462 : 0;
+    const names = points.map((v) => (shift && v?.trim() ? String(Number(v) + shift) : (v ?? "").slice(0, 200)));
     const day = { period: { start: "2000-01-01", span: "month", yearStart: 1 } };
     try {
       return { ...about, series, categories: tried(names.map((n) => (kind === "text" ? n : day))) ? null : { kind, names } };

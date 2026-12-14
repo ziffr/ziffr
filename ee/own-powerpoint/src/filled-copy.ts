@@ -31,14 +31,17 @@ export type FilledLine = { slide: number; name: string; old: string; new: string
 export type KeptPlace = { slide: number; name: string; old: string; why: string };
 
 /** What the check screen shows (spec 0118, ticket 8): every chosen place, what stays as typed (`keptMore` more than are
- * listed) and the slides whose unfilled chart loses its link to an outside workbook. All of it is from the uploader's own
+ * listed) and the slides with a chart that loses its link to an outside workbook, `unlinkedElsewhere` for one that no
+ * slide holds itself (a layout, a master). All of it is from the uploader's own
  * file or figures they may see, and goes to their browser only. */
-export type CopyCheck = { name: string; lines: FilledLine[]; kept: KeptPlace[]; keptMore: number; unlinked: number[] };
+export type CopyCheck = { name: string; lines: FilledLine[]; kept: KeptPlace[]; keptMore: number; unlinked: number[]; unlinkedElsewhere: boolean };
 
 const MAX_KEPT = 500;
 const MAX_SHOWN = 300;
+/** A chart's line names every series and period. */
+const MAX_SHOWN_CHART = 2000;
 
-const shown = (text: string) => (text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}…` : text);
+const shown = (text: string, max = MAX_SHOWN) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 const LEFT_WORDS: Record<LeftReason, string> = {
   "no-such-place": "This place is not in the file any more.",
@@ -96,10 +99,22 @@ function ownPeriod(chosen: ChosenPeriod, span: Period, yearStart: YearStart): st
   return periodEnd(start, span) > end ? shiftPeriod(start, span, -1) : start;
 }
 
+/** Each Metric's usable values by period, built once: a chart asks for thousands of periods. */
+const byPeriod = new WeakMap<Data, Map<number, Map<string, number | null>>>();
+
 /** A Metric's value for one period as this person may use it: null where there is none, or it is not approved or final. */
 function valueOf(data: Data, metric: Metric | undefined, period: string): number | null {
-  if (!metric || data.pending[metric.id]?.includes(period)) return null;
-  return data.series[metric.slug]?.find((p) => p.period === period)?.value ?? null;
+  if (!metric) return null;
+  const metrics = byPeriod.get(data) ?? new Map<number, Map<string, number | null>>();
+  byPeriod.set(data, metrics);
+  let values = metrics.get(metric.id);
+  if (!values) {
+    values = new Map();
+    for (const p of data.series[metric.slug] ?? []) if (!values.has(p.period)) values.set(p.period, p.value);
+    for (const held of data.pending[metric.id] ?? []) values.delete(held);
+    metrics.set(metric.id, values);
+  }
+  return values.get(period) ?? null;
 }
 
 function figure(data: Data, spot: Extract<FillSpot, { holds: "number" }>, chosen: ChosenPeriod): number | null {
@@ -142,6 +157,24 @@ function labels(names: { kind: "text" | "date"; names: string[] } | null, period
   return undefined;
 }
 
+/** A date axis' day of the 1900 calendar as its period's words; as it stands where it is no day. */
+function dayName(day: string, span: Period, yearStart: YearStart): string {
+  const n = Number(day);
+  if (!(n >= 1 && n < 100_000)) return day;
+  const date = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86_400_000).toISOString().slice(0, 10);
+  return writePeriod(periodStart(date, span, yearStart), span, yearStart);
+}
+
+/** A chart's figures in words: each series by name, each figure by the name under it. */
+function chartWords(series: { name: string; values: (number | null)[] }[], names: string[]): string {
+  return series
+    .map((s, i) => {
+      const figures = s.values.map((v, at) => `${names[at] ? `${names[at]}: ` : ""}${v === null ? "n/a" : String(v)}`);
+      return `${s.name || `Series ${i + 1}`} (${figures.join(", ")})`;
+    })
+    .join("; ");
+}
+
 /** The place to fill for one spot, and its line of the check list before filling. */
 function placeOf(data: Data, spot: FillSpot, listed: ListedPlace, chosen: ChosenPeriod): { place: Place; line: Omit<FilledLine, "slide" | "name"> } {
   const yearStart = data.yearStart;
@@ -156,12 +189,16 @@ function placeOf(data: Data, spot: FillSpot, listed: ListedPlace, chosen: Chosen
       return { index: s.index, values: Array.from({ length: count }, (_, at) => (periods.length ? valueOf(data, metric, periods[at]) : null)) };
     });
     const categories = span ? labels(listed.categories, periods, span, yearStart) : undefined;
-    const written = (values: (number | null)[]) => values.map((v) => (v === null ? "n/a" : String(v))).join(", ");
+    const held = listed.categories;
+    const oldNames = !held ? [] : held.kind === "date" && span ? held.names.map((n) => dayName(n, span, yearStart)) : held.names;
+    // What will stand under the chart: the new names, or the old ones where they stay.
+    const newNames = categories ? categories.map((c) => (typeof c === "string" ? c : writeValue(c))) : oldNames;
+    const filled = listed.series.map((s) => ({ name: s.name, values: series.find((x) => x.index === s.index)?.values ?? s.values }));
     return {
       place: { ...spot.ref, series, ...(categories ? { categories } : {}) },
       line: {
-        old: listed.series.map((s) => written(s.values)).join("; "),
-        new: series.map((s) => written(s.values)).join("; "),
+        old: chartWords(listed.series, oldNames),
+        new: chartWords(filled, newNames),
         noValue: series.some((s) => s.values.includes(null)),
         warnings: listed.categories && !categories ? ["names-kept"] : [],
       },
@@ -223,19 +260,20 @@ async function build(actor: Actor, id: unknown, period: unknown) {
       const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
       const made = file.spots.flatMap((spot) => {
         const place = listed.get(refKey(spot.ref));
-        return place ? [{ ...placeOf(data, spot, place, chosen), name: place.name }] : [];
+        return place ? [{ ...placeOf(data, spot, place, chosen), name: place.holds === "chart" && place.title ? `${place.name}: ${place.title}` : place.name }] : [];
       });
-      const { file: filled, outcomes, unlinked } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
+      const { file: filled, outcomes, unlinked, unlinkedElsewhere } = await fillPptxInWorker(file.bytes, made.map((m) => m.place));
       const lines = made.map((m, i): FilledLine => {
         const outcome = outcomes[i];
-        const old = shown(m.line.old);
-        const line = { slide: m.place.slide, name: m.name, old, new: shown(m.line.new), noValue: m.line.noValue };
+        const max = m.place.kind === "chart" ? MAX_SHOWN_CHART : MAX_SHOWN;
+        const old = shown(m.line.old, max);
+        const line = { slide: m.place.slide, name: m.name, old, new: shown(m.line.new, max), noValue: m.line.noValue };
         return outcome.filled
           ? { ...line, warnings: [...m.line.warnings, ...outcome.warnings] }
           : { ...line, new: old, noValue: false, warnings: [outcome.reason], stays: LEFT_WORDS[outcome.reason] };
       });
       const kept = keptPlaces(slides, new Set(file.spots.map((s) => refKey(s.ref))));
-      const check: CopyCheck = { name: file.name, lines, kept: kept.slice(0, MAX_KEPT), keptMore: Math.max(0, kept.length - MAX_KEPT), unlinked };
+      const check: CopyCheck = { name: file.name, lines, kept: kept.slice(0, MAX_KEPT), keptMore: Math.max(0, kept.length - MAX_KEPT), unlinked, unlinkedElsewhere };
       return { file: filled, check };
     });
   });

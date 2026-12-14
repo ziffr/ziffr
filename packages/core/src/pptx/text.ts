@@ -112,7 +112,8 @@ export function fillText(source: string, shape: Shape, place: TextPlace | CellPl
   const edits = rewrite(pieces, span.from + head, span.to - tail, next.slice(head, next.length - tail));
   if (edits.some((e) => e.kind !== "a:r")) return no(left("automatic-field"));
   const warnings: FillWarning[] = [];
-  if (next.length > place.old.length) warnings.push("longer");
+  // A character or two more rarely moves a line.
+  if (next.length > place.old.length + 2) warnings.push("longer");
   const digits = inside.filter((p) => /\d/.test(p.text.slice(Math.max(place.start - p.at, 0), end - p.at)));
   if (new Set(digits.map((p) => formatting(source, p.run))).size > 1) warnings.push("mixed-format");
   return { edits, span, outcome: { filled: true, warnings } };

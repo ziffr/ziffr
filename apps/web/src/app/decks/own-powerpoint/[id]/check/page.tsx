@@ -107,6 +107,7 @@ export default async function CheckPage({ params, searchParams }: { params: Prom
               {check.lines.length - changes.length + check.kept.length + check.keptMore > 0 && `${count(check.lines.length - changes.length + check.kept.length + check.keptMore, "thing stays", "things stay")} as typed.`}
             </p>
             {slides.map((s) => <Slide key={s} slide={s} check={check} />)}
+            {check.unlinkedElsewhere && <p className="mb-4 text-sm">A chart on a slide layout, master or notes page was linked to a workbook outside the file. The link is removed.</p>}
             {check.keptMore > 0 && <p className="mb-4 text-sm">{check.keptMore} more stay as typed and are not listed.</p>}
             <p className="mb-4 text-sm text-muted-foreground">Speaker notes and the text of slide layouts stay as typed. Colours and arrows are not changed to fit the new figures.</p>
             <form method="post" action={`/api/own-powerpoint/${encodeURIComponent(id)}`} className="border-t py-3">
