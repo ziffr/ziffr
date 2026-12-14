@@ -13,7 +13,8 @@ describe("parsePricingPage", () => {
     expect(b.plans[2]?.limits).toEqual(["10 Workspaces", "No limit on numbers or people", "Release Lists, 25 recipients", "All 16 analyses", "Write your own analyses"]);
     expect(b.plans[1]?.limits).toEqual(["3 Workspaces", "50 numbers", "5 people", "The 4 everyday analyses", "Write your own analyses"]);
     expect(b.terms.join(" ")).toMatch(/14 days.*2 months free.*Prices include VAT\. Cancel at any time\./);
-    expect(b.faq.length).toBe(4);
+    expect(b.faq.length).toBe(5);
+    expect(b.faq[1]?.question).toBe("Which analyses are free, and which are not?");
   });
   it("fails loudly when the page shape changes", () => {
     expect(() => parsePricingPage("<html></html>")).toThrow(/shape changed|expected at least/);
