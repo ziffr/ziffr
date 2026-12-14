@@ -1,0 +1,45 @@
+// The gate of the paid Analyses without a database (GLOSSARY: Analysis, Method, Feature Access; spec 0116): the registry shape, the
+// two lists against the Method picker's real entries, and that nothing free imports from ee/.
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FREE_ANALYSES, PAID_ANALYSES, isPaidAnalysis } from "./analyses-gate";
+import { FEATURES, resolveFeature } from "./feature-access";
+import { ENTRIES } from "./method-picker";
+
+describe("the registry", () => {
+  it("has both keys paid, off by default, an override replacing the plan", () => {
+    for (const k of ["analyses_paid", "analysis_recipes"] as const) {
+      expect(FEATURES[k]).toMatchObject({ kind: "flag", combine: "override_replaces_size", tier: "paid", default: false });
+      expect(resolveFeature(k, { size: null, override: null })).toMatchObject({ value: false, source: "default" });
+    }
+    expect(FEATURES.analyses_paid.description).toBe("Analyses: the twelve questions of the Method picker that are included in Business.");
+    expect(FEATURES.analysis_recipes.description).toBe("Analysis Recipes: writing your own analyses and running them.");
+  });
+  it("leaves peer standing as it was", () => {
+    expect(FEATURES.peer_standing_peers).toMatchObject({ kind: "number", tier: "free", default: 3 });
+  });
+});
+
+describe("the lists", () => {
+  it("holds twelve distinct paid ids, none of them free", () => {
+    expect(PAID_ANALYSES).toHaveLength(12);
+    expect(new Set(PAID_ANALYSES).size).toBe(12);
+    expect(FREE_ANALYSES).toHaveLength(4);
+    for (const id of PAID_ANALYSES) expect((FREE_ANALYSES as readonly string[]).includes(id)).toBe(false);
+    expect(isPaidAnalysis("lag")).toBe(true);
+    expect(isPaidAnalysis("forecast")).toBe(false);
+    expect(isPaidAnalysis(7)).toBe(false);
+  });
+  it("names every entry of the Method picker exactly once between them", () => {
+    expect(ENTRIES.map((e) => e.id).sort()).toEqual([...FREE_ANALYSES, ...PAID_ANALYSES].sort());
+  });
+});
+
+describe("paid only adds", () => {
+  it("has no file of the open core importing from ee/", () => {
+    const files = readdirSync(__dirname).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
+    const bad = files.filter((f) => /from\s+["'][^"']*(\.\.\/)+ee\/|from\s+["']@ziffr\/ee/.test(readFileSync(join(__dirname, f), "utf8")));
+    expect(bad).toEqual([]);
+  });
+});

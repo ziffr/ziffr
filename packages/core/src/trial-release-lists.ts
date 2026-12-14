@@ -7,18 +7,18 @@ import type { FeatureAccess } from "./feature-access";
 import { organisationHasPaidPlan } from "./paid-plan";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 
-/** What a Trial Workspace may use of a Release List key or of Own PowerPoint, or null when the usual rules of Feature Access decide: the key is
+/** What a Trial Workspace may use of a Release List key or of Own PowerPoint, the paid Analyses or Analysis Recipes, or null when the usual rules of Feature Access decide: the key is
  * none of those, the Workspace is no trial (or a Practice Workspace), or its Organisation has a paid plan. */
 export async function trialReleaseListAccess(workspaceId: string, key: string, now: Date): Promise<FeatureAccess | null> {
-  if (key !== "release_lists" && key !== "release_list_recipients" && key !== "own_powerpoint") return null;
+  if (key !== "release_lists" && key !== "release_list_recipients" && key !== "own_powerpoint" && key !== "analyses_paid" && key !== "analysis_recipes") return null;
   const { data, error } = await db().from("workspaces").select("trial_ends_at, practice_for, organisation_id").eq("id", workspaceId).maybeSingle();
   if (error) throw new Error("Feature access could not be read.");
   if (!data?.trial_ends_at || data.practice_for != null) return null;
   if (await organisationHasPaidPlan(data.organisation_id as string)) return null;
   const endsAt = data.trial_ends_at as string;
   const running = new Date(endsAt).getTime() > now.getTime();
-  // An Own PowerPoint (spec 0118) is on for as long as the trial runs; no Trial Limit counts it.
-  if (key === "own_powerpoint") return { key, kind: "flag", value: running, source: "trial", endsAt, lapsed: !running };
+  // An Own PowerPoint (spec 0118) and the paid Analyses and Recipes (spec 0116: a Trial shows the real product) are on for as long as the trial runs; no Trial Limit counts it.
+  if (key === "own_powerpoint" || key === "analyses_paid" || key === "analysis_recipes") return { key, kind: "flag", value: running, source: "trial", endsAt, lapsed: !running };
   const recipients = running ? (await trialLimitsInEffect()).releaseRecipients : 0;
   const flag = key === "release_lists";
   return { key, kind: flag ? "flag" : "number", value: flag ? recipients > 0 : recipients, source: "trial", endsAt, lapsed: !running };
