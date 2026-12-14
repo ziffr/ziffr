@@ -105,7 +105,7 @@ Derived Metrics (a formula over other Metrics) are made with `create_metric` and
 
 ## Analyses
 
-Four tools read Analyze ([spec 0041](../specs/0041-analysis-in-plain-words.md)), read only and for the Metrics the key's creator sees: `list_analyses` (the Methods that fit some Metrics), `run_analysis` (runs one and answers its Takeaway), `list_takeaways` (what Ziffr already works out for one Metric) and `list_heads_ups`. They need `metrics:read`. The assistant says the Takeaway's sentence as it is and adds no numbers of its own. Nothing is saved; saving a result as a widget is not offered.
+Four tools read Analyze ([spec 0041](../specs/0041-analysis-in-plain-words.md)), read only and for the Metrics the key's creator sees: `list_analyses` (the Methods that fit some Metrics), `run_analysis` (runs one and answers its Takeaway), `list_takeaways` (what Ziffr already works out for one Metric) and `list_heads_ups`. They need `metrics:read`. The assistant says the Takeaway's sentence as it is and adds no numbers of its own. Nothing is saved; saving a result as a widget is not offered. Twelve of the questions are included in the Business plan: `list_analyses` marks them `plan: "Business"`, and `run_analysis` on another plan answers with that one sentence instead of a result.
 
 ## Starters
 

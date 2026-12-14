@@ -1383,6 +1383,7 @@ const AnalysisMethod = z.object({
   slots: z.array(z.object({ id: z.string(), question: z.string(), many: z.object({ min: z.number(), max: z.number() }).optional(), optional: z.boolean().optional() })).describe("The places a Metric goes: send slugs for them."),
   settings: z.array(z.record(z.string(), z.unknown())).describe("The settings the Method takes, each with its question, kind and range."),
   defaults: z.record(z.string(), z.array(z.string())).describe("The Metrics (slugs) each Slot starts with where the Method fits."),
+  plan: z.literal("Business").optional().describe("\"Business\" where the question is included in the Business plan (POST /analyses/run then answers 403 on other plans); absent for the four free questions."),
   short: z.object({ words: z.string(), metric: AnalysisMetric }).optional().describe("Where too little history stops it: how close it is."),
 });
 

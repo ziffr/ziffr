@@ -845,6 +845,7 @@ The Methods of Analyze that fit the Metrics named by `metric` (a slug, repeated,
 | `groups[].methods[].slots[].optional` | boolean | no |  |
 | `groups[].methods[].settings` | array of object | yes | The settings the Method takes, each with its question, kind and range. |
 | `groups[].methods[].defaults` | object | yes | The Metrics (slugs) each Slot starts with where the Method fits. |
+| `groups[].methods[].plan` | string | no | "Business" where the question is included in the Business plan (POST /analyses/run then answers 403 on other plans); absent for the four free questions. |
 | `groups[].methods[].short` | object | no | Where too little history stops it: how close it is. |
 | `groups[].methods[].short.words` | string | yes |  |
 | `groups[].methods[].short.metric` | object | yes |  |

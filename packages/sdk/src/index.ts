@@ -561,6 +561,8 @@ export type AnalysisMethod = {
   settings: Record<string, unknown>[];
   /** The Metrics (slugs) each Slot starts with where the Method fits. */
   defaults: Record<string, string[]>;
+  /** "Business" where the question is included in the Business plan; absent for the four free ones. */
+  plan?: "Business";
   short?: { words: string; metric: { slug: string; name: string } };
 };
 
