@@ -71,6 +71,49 @@ The fields of an open question ask for what it needs, in words, with the canvas 
 
 **How do these Metrics move together?**, under **What moves with what?**, takes three to twelve Metrics from the canvas (all of them are chosen at the start) and compares every pair as **Does A move with B?** does. Its Takeaway has the sentence of the pair that moved together most closely, with that pair's strength word, what it was compared on and the footer; **Show the numbers** lists every pair with its link number r, its strength word and what it was compared on, and says why a pair could not be compared. Any plain line about the data of a pair is given, naming its Metrics. Its chart is a grid of every pair, each cell with the link number and its strength word, and it cannot be saved as a widget from here.
 
+### What each question sees, and where it does not help
+
+You need no statistics for any of these. Under each question: what it looks at, and what it cannot do for you. The open question in the list says more, with an example.
+
+**Where is it heading?**
+
+- **Where is it heading?** Shows where the Metric is going if things go on as before, with the range it will likely be in. It is not a promise. It knows nothing of your plans.
+- **Will we reach the Target?** Says whether the Metric is likely to reach its Target Range, and how often such a range was right before. It cannot say whether you will. It is of little use if you are about to change how you work.
+
+**What moves with what?** None of these can say whether one Metric made another happen.
+
+- **Does A move with B?** Sees whether two Metrics went up and down together, and how clearly. Two of them can look linked by accident.
+- **How do these Metrics move together?** Compares every pair. With many pairs, some look linked by accident, so treat a surprise as a place to look.
+- **Do A and B rise and fall in step, whatever their size?** Looks only at which values are higher, so a few very large ones cannot pull the result. It does not say how big a change is.
+- **Do A and B still move together when C is held the same?** Takes out of the link what goes with the Metrics you name. It can only do that with what you record in Ziffr.
+- **Does A come before B? By how long?** Looks for a delay between the two. It tries several delays, so one can look right by accident. It needs at least 12 periods.
+- **What moves B?** Says which other Metrics matter most for B. It is a list of places to look. Something you do not record can be behind the link.
+
+**What would it take?**
+
+- **What does B need to reach a value?** Says what each Metric that moved with B would need to be for B to reach the value. Getting them there may not bring B with it. Far beyond anything recorded, it is a guess.
+
+**What would happen if?**
+
+- **What if A changes?** Says what usually went with such a change. It does not say what will happen if you really make it. Each further step is less sure.
+
+**What changed?**
+
+- **Did it work?** Compares the numbers after your day with where the earlier numbers were heading. It cannot say whether your change made the difference. It can miss a small one.
+- **Did something change, and when?** Looks for one day. It does not say what made the change, and it can miss a small or recent one.
+- **Why did it change from last period?** Shows what each row of the Breakdown added or took away. It does not say why a row went up or down.
+
+**What is usual?**
+
+- **What is usual for it? Is this value unusual?** Gives the range the Metric has usually been in. It does not say why a value is high or low. After a long rise or fall, old values say little about today.
+
+**Where is it concentrated?** Both look at the latest Breakdown only, and do not say whether depending on a few rows is good or bad.
+
+- **How much do the biggest rows make up?** Adds up the share of the largest rows.
+- **Which few rows make up most of it?** Finds the fewest rows that make up about 80 % of the whole.
+
+**Where does each stand?** Shows which of your units is ahead on the same number. It does not say why. A small unit and a large one count the same.
+
 ### The results
 
 The answer is not in the panel but directly under the canvas, so you read the Metrics and what Ziffr says about them together. Its title is the question with the names of the Metrics it is about ("About Cost, Visits and Price"). Right under it stands the answer: whether Ziffr found something and how sure it is, then one or two plain sentences, and any caution about them. When the question cannot be answered (too few values, a Metric that does not move), Ziffr says so in plain words in the same place. The chart follows, and below it what the answer was compared on, _How sure are we?_ and **Show the numbers**. The page keeps the last three answers, newest first; each can be folded away with its title. Take a Metric off the canvas and its answers stay until you leave the page or press **Clear**, which empties the canvas and its answers. Nothing is kept for later until you save it as a widget.
@@ -80,14 +123,14 @@ The answer is not in the panel but directly under the canvas, so you read the Me
 - **Where is it heading? / Will we reach the Target?** The values so far, the dashed forecast with the range the sentence gives (the same chart as on the Metric page) and, for the Target, its Target Range.
 - **Does A move with B? / Do A and B rise and fall in step?** The two Metrics over time, each on its own axis (the changes from the period before where the answer compared by change), and a dot for each period they have in common.
 - **Do A and B still move together when C is held the same?** The two Metrics over the periods all of them have. There is no scatter, since the link with C held the same is not the one a scatter shows.
-- **Does A come before B?** A bar for the correlation at each delay, the best delay solid and named "best delay".
+- **Does A come before B?** A bar for how close the two moved at each delay, the best delay solid and named "best delay".
 - **What moves B?** B as it was and as the fit expects it (dashed) over the periods the fit used, and each Metric's share of what moved B as a bar with its strength word, in the order the sentence names them.
 - **What does B need?** The same fit; where it was made on the values themselves, the value you want to reach as a level.
 - **What if A changes?** One row for the change you asked for and one for each Metric it reaches, each in its own unit and on its own scale (the Metrics are not compared by length), with the range it is likely between.
 - **Did it work?** The values with the day marked and two levels over the periods since: where the earlier trend pointed and where the Metric was, both on average.
 - **Did something change, and when?** The values with the date marked and the two straight lines the Method fitted, one before the date and one from it on; where nothing stands out, the values alone.
 - **Why did it change from last period?** A bar for what each row added or took away, going up to the right and down to the left (hatched), what the rows leave unexplained where they do not come to the Metric's change, and the total change.
-- **What is usual?** The values with the usual range as a band, the median and, where you gave one, your value. With your value, the answer also says whether it stands out and how sure that is; a range drawn from fewer than 12 values reads "Too early to tell" for a value inside it.
+- **What is usual?** The values with the usual range as a band, the middle value (the median) and, where you gave one, your value. With your value, the answer also says whether it stands out and how sure that is; a range drawn from fewer than 12 values reads "Too early to tell" for a value inside it.
 - **How much do the biggest rows make up? / Which few rows make up most of it?** A bar for every row's share, largest first, the rows the sentence names solid and the others hatched, with the running total as a line.
 - **How do these Metrics move together?** A grid with a cell for every pair: the link number and its strength word.
 
@@ -131,7 +174,7 @@ You can turn Heads-ups off for yourself, or have the strongest ones sent to you 
 
 Ziffr is careful. It would rather say "can't tell" than raise a false alarm, and it uses the same setting for everybody, so two people looking at the same numbers read the same answer. You cannot turn this up or down.
 
-That care has a price. With a short history, Ziffr can miss a small or recent change. For example, with 24 months of numbers, the change point needs a jump of about 7 times the size of the usual ups and downs to find it 4 times in 5, and 5 times from 36 months. And when Ziffr says something changed, it is wrong about 1 time in 20 on a Metric where nothing really changed. Ask the same question about 20 Metrics that have nothing to do with each other, and about one of them will show something by accident. Both numbers are Ziffr's own measurements on made-up series, and Ziffr keeps them up to date as its checks improve.
+That care has a price. With a short history, Ziffr can miss a small or recent change. For example, with 24 months of numbers, the change point needs a jump of about 7 times the size of the usual ups and downs to find it 4 times in 5, and 5 times from 36 months. And on a Metric where nothing really changed, Ziffr still says something changed about 1 time in 20, or more often if each value follows the one before. Ask the same question about 20 Metrics that have nothing to do with each other, and about one of them will show something by accident. Both numbers are Ziffr's own measurements on made-up series, and Ziffr keeps them up to date as its checks improve.
 
 So "Nothing stands out" does not mean "nothing happened". It means "nothing that Ziffr can see with this much history". Every result that claims something tells you two things above its sentence, in the same words on the canvas, in a Widget, in a View Link and, for a Heads-up, in the message:
 
@@ -154,7 +197,7 @@ The Analyses Forecast, Correlation, Drivers and Correlation matrix are also Widg
 
 A line of the Metric's last 18 periods, continued a few periods ahead: two quarters for a quarterly Metric, one year for a yearly one, three months for a monthly Metric, six weeks for a weekly one, fourteen days for a daily one. A shaded band around the continued line shows how far the actual values will likely be from it; it widens the further ahead it looks. Above the line, one sentence sums it up, such as "Expected €1.2M by June 2027 (likely €1.0M–€1.4M)".
 
-The forecast follows the recent trend of the values. It knows nothing of plans, seasons or events, so read it as "where this is heading if nothing changes". It needs at least four values, so a yearly Metric has one after four years. The trend and the values ahead are worked out exactly from the Metric's values, the same as on its page. Where the range goes below 0 (or above 100 % for a percentage) and the Metric never has, a line says so, for example "The range goes below 0. Profit has never been below 0."
+The forecast follows the recent trend of the values. With enough values (two years for a monthly Metric, two weeks for a daily one) it can also use a pattern that comes back every year, or every week for a daily one, when that fitted the past better. It knows nothing of plans or events, so read it as "where this is heading if nothing changes". It needs at least four values, so a yearly Metric has one after four years. The trend and the values ahead are worked out exactly from the Metric's values, the same as on its page. Where the range goes below 0 (or above 100 % for a percentage) and the Metric never has, a line says so, for example "The range goes below 0. Profit has never been below 0."
 
 Placed on a dashboard, a forecast can be shown by quarter, half-year or year with **Show by** (see the Dashboards chapter): it then continues the quarters two ahead (a year one ahead), starting from the last complete one, so a quarter still running does not pull it down.
 
@@ -180,7 +223,9 @@ Two Metrics counted at different periods, such as weekly support tickets and mon
 
 ### Drivers
 
-A list of the other Metrics, the one that moves most closely with the one to explain first. Each has a bar for how strong the link is and its link number, r (from −1 to 1; the further from 0, the closer the two move together). A bar in the data colour means they move the same way; a bar in the warning colour means they move opposite ways. Below the list, a Takeaway names up to three that moved with the one to explain the most ("Over 18 months, Shipping cost and Returns moved with Cost the most.") and a dot chart shows the two. Each Metric in the list has its own Takeaway behind **Show the numbers**, with its strength word and any plain line about its data. A Metric whose data cannot be compared (it has hardly changed, or has too many periods without a value) is listed under the bars with the reason, and shows no number. The footer says once that this shows what has gone together, not what caused what.
+Drivers answers: which of your other numbers moved most like this one? It is a list of places to look. It cannot tell you what made the number move, and with many Metrics some look linked by accident.
+
+It is a list of the other Metrics, the one that moves most closely with the one to explain first. Each has a bar for how strong the link is and its link number, r (from −1 to 1; the further from 0, the closer the two move together). A bar in the data colour means they move the same way; a bar in the warning colour means they move opposite ways. Below the list, a Takeaway names up to three that moved with the one to explain the most ("Over 18 months, Shipping cost and Returns moved with Cost the most.") and a dot chart shows the two. Each Metric in the list has its own Takeaway behind **Show the numbers**, with its strength word and any plain line about its data. A Metric whose data cannot be compared (it has hardly changed, or has too many periods without a value) is listed under the bars with the reason, and shows no number. The footer says once that this shows what has gone together, not what caused what.
 
 Metrics of every period are compared, each on the longer of its own period and the one to explain's (see above). One combined to another period says so after its name, such as "· by month", and pointing at it shows "Compared by month (18 months)". Below the list, Ziffr names the Metrics it left out and why: an Aggregation of none, or too few periods in common. A derived Metric made from the one to explain, or one it is made from, is left out without a note, since it would move with it by its formula. If nothing is left to compare, the result says so.
 
@@ -188,7 +233,7 @@ Metrics of every period are compared, each on the longer of its own period and t
 
 ### Correlation matrix
 
-Add it to a dashboard from the **Analyses** group of [Add widget](12-dashboards.md#adding-a-widget). A grid with every Metric on both sides. Each square holds the link number r of that pair. The stronger the link, the deeper its colour; pairs that move opposite ways are shaded in the warning colour. A pair counted at different periods (monthly against weekly) is compared on the longer one. Pointing at a square shows its link number, whether growth was removed ("Compared by change, growth removed" or "Compared by value") and, for such a pair, "Compared by month (18 months)". A pair with no result shows "–", and pointing at it says why, such as "Not enough months in common (4 of 6)." Below the grid, Ziffr names every Metric kept to its own period by an Aggregation of none.
+Add it to a dashboard from the **Analyses** group of [Add widget](12-dashboards.md#adding-a-widget). A grid with every Metric on both sides. It shows which numbers go up and down together, two at a time. It cannot say whether one made another happen. With many pairs, some look linked by accident. Each square holds the link number r of that pair. The stronger the link, the deeper its colour; pairs that move opposite ways are shaded in the warning colour. A pair counted at different periods (monthly against weekly) is compared on the longer one. Pointing at a square shows its link number, whether growth was removed ("Compared by change, growth removed" or "Compared by value") and, for such a pair, "Compared by month (18 months)". A pair with no result shows "–", and pointing at it says why, such as "Not enough months in common (4 of 6)." Below the grid, Ziffr names every Metric kept to its own period by an Aggregation of none.
 
 ## View Designs
 
