@@ -33,7 +33,8 @@ import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
 import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
-import { bundledPacks } from "./included-packs";
+import { assertMayHavePack, bundledPacks, INSTALLATION_ADMIN_PACK } from "./included-packs";
+import { isInstallationAdmin } from "./installation-admins";
 
 /** Ziffr's own Marketplace, where the connection goes unless the Installation names another. */
 export const MARKETPLACE_DEFAULT_URL = "https://marketplace.ziffr.net";
@@ -217,7 +218,9 @@ async function searchList(actor: Actor, query: string, filters: unknown, deadlin
   // Only what is listed here may be fetched for a card's picture (marketplace-drawings.ts).
   rememberListed(url.href, found);
   // Counted before any listing is left out: a full answer may have been cut, whatever Ziffr takes of it.
-  return { packs: found, full: all.length >= MARKETPLACE_CONTRACT.results };
+  // The kit about the Installation is listed for its Admins only, wherever it is listed.
+  const admin = found.some((p) => p.id === INSTALLATION_ADMIN_PACK) && await isInstallationAdmin(actor);
+  return { packs: found.filter((p) => admin || p.id !== INSTALLATION_ADMIN_PACK), full: all.length >= MARKETPLACE_CONTRACT.results };
 }
 
 /** Searches the Marketplace for free Packs (Owners and Admins), the newest ones when no word is given, in the order it
@@ -352,6 +355,7 @@ export async function signedFile(packId: string, version: string): Promise<{ fil
  * its report form. Nothing is written. */
 export async function readMarketplacePack(actor: Actor, packId: string, version: string): Promise<PackRead> {
   assertManages(actor);
+  await assertMayHavePack(actor, packId);
   const { file, origin } = await signedFile(packId, version);
   const read = await previewPack(actor, file, origin);
   const { url } = await connection();
@@ -382,6 +386,7 @@ export async function marketplaceReportLinks(actor: Actor): Promise<{ installId:
  * every check of an upload; texts aimed at assistants only after they were read. Audited as from the Marketplace. */
 export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean }): Promise<number> {
   assertManages(actor);
+  await assertMayHavePack(actor, packId);
   const { file, origin } = await signedFile(packId, version);
   return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
 }
@@ -400,6 +405,7 @@ export type MarketplacePackToStart = {
  * Admins): its Preview and the install of that same file. Nothing is written until `install` is called. */
 export async function marketplacePackToStart(actor: Actor, packId: string, version: string): Promise<MarketplacePackToStart> {
   assertManages(actor);
+  await assertMayHavePack(actor, packId);
   const { file, origin } = await signedFile(packId, version);
   const res = checkPack(file);
   if (!res.ok) throw new Refused(`The Marketplace's file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);

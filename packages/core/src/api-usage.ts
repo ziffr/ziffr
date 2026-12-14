@@ -6,7 +6,7 @@
 // person or a value, and nothing about another Workspace or the Installation. Only what the key's creator sees: a
 // Workspace Role grants no Metric, so values, views and counts cover the Metrics, dashboards and decks the creator sees,
 // as the Usage page does, since the Feed that sends them writes Metrics other people may see.
-import { assertScope, creatorOf, Forbidden, type KeyActor } from "./actor";
+import { assertScope, creatorOf, Forbidden, type Actor, type KeyActor } from "./actor";
 import { visibleDashboards, visibleDecks, visibleToPrograms } from "./access";
 import { db } from "./db";
 import { UsageRangeError, usageRange, USAGE_MIN_WORKSPACES } from "./installation-usage";
@@ -75,16 +75,22 @@ export async function workspaceUsageFigures(actor: KeyActor, input: { from?: unk
   await assertMay(actor);
   await assertWithinLimit(actor);
   const { from, to } = usageRange(input);
-  const ws = actor.workspaceId;
-  const creator = { ...creatorOf(actor), workspaceId: ws };
+  return usageFiguresSeenBy(creatorOf(actor), from, to, now);
+}
+
+/** The figures of one Workspace as one of its Owners or Admins sees them, without a key: for workspaceUsageFigures and for
+ * the nightly fill of a Workspace's own usage (usage-set-up.ts), which check who may ask before they call. Only what
+ * `creator` sees is counted, and the same figures are held back while the Workspace is small. */
+export async function usageFiguresSeenBy(creator: Actor, from: string, to: string, now: Date = new Date()): Promise<WorkspaceUsageFigures> {
+  const ws = creator.workspaceId;
   const [report, allMetrics, dashboards, decks, { data: joined }] = await Promise.all([
     workspaceUsage(creator, now),
     getMetrics(ws),
-    visibleDashboards(ws, actor.personId),
-    visibleDecks(ws, actor.personId),
+    visibleDashboards(ws, creator.personId),
+    visibleDecks(ws, creator.personId),
     db().from("memberships").select("created_at").eq("workspace_id", ws).order("created_at", { ascending: true }).limit(USAGE_MIN_PEOPLE),
   ]);
-  const seen = await visibleToPrograms(ws, actor.personId, allMetrics);
+  const seen = await visibleToPrograms(ws, creator.personId, allMetrics);
   const seenMetrics = [...seen].slice(0, MAX_METRICS);
   const people = joined?.length ?? 0;
   // The first day on which the Workspace had enough people: the day its third person joined.
