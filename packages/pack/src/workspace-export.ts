@@ -419,6 +419,12 @@ type MetricInfo = {
   adds: string;
 };
 
+/** A dashboard record's Metric Set: each label names a Metric listed before, none twice. */
+function metricSetOf(r: DashboardRecord, known: (kind: "metric", label: string, path: string) => void, distinct: (path: string, list: string[], what: string) => void): void {
+  r.metricSet?.forEach((m, i) => known("metric", m, `metricSet[${i}]`));
+  if (r.metricSet) distinct("metricSet", r.metricSet, "Metric");
+}
+
 /**
  * Checks a Workspace Export one line at a time, holding only the labels of what it has read (never the values), so
  * a reader streams a file of any size within its limits. `line()` is called once per line, in order, and returns that
@@ -623,8 +629,7 @@ export class WorkspaceExportChecker {
           merge("dashboard", res.ok ? refusedOutsidePack(res, Object.values(dashboardTemplateReferences(res.value)).flat(), new Map()) : res);
           this.slots(r.slots, res.ok ? res.value.slots : undefined, at, known);
         }
-        r.metricSet?.forEach((m, i) => known("metric", m, `metricSet[${i}]`));
-        if (r.metricSet) distinct("metricSet", r.metricSet, "Metric");
+        metricSetOf(r, known, distinct);
         return;
       }
       case "deck": {
