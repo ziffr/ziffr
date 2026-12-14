@@ -17,7 +17,7 @@ function side(): SideShowcase {
           { name: "Revenue", unit: "$", format: "currency", decimals: null, unitPosition: null, period: "month", polarity: "higher", aggregation: "last", formula: null, targetMin: null, targetMax: null, owner: "sara@x.a.invalid", values: [{ period: "2026-11-01", value: 10 }, { period: "2026-12-01", value: 12.5 }] },
           { name: "Margin", unit: "%", format: "percent", decimals: 1, unitPosition: null, period: "month", polarity: "higher", aggregation: "last", formula: "{Revenue} / 2", targetMin: null, targetMax: null, owner: null, values: [] },
         ],
-        dashboards: [{ name: "Board", widgets: [{ view: "number", metrics: ["Revenue"] }] }],
+        dashboards: [{ name: "Board", owner: null, widgets: [{ view: "number", metrics: ["Revenue"] }] }],
         shares: [{ of: "metric:Revenue", with: "person:ben@x.a.invalid", role: "viewer" }, { of: "dashboard:Board", with: "group:Finance", role: "viewer" }],
         seen: { "sara@x.a.invalid": { metrics: ["Revenue"], dashboards: [] }, "ben@x.a.invalid": { metrics: ["Revenue"], dashboards: ["Board"] } },
         theme: { name: "Look", tokens: { accent: "#0F5C54", fontHeading: "inter" }, logo: "data:image/png;base64,AAAA" },

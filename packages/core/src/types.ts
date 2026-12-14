@@ -8,7 +8,7 @@ import type { AttainmentMethod } from "./attainment-method";
 export type Period = "day" | "week" | "month" | "quarter" | "year";
 /** The month a workspace's Fiscal Year starts in, 1 (January) to 12 (December); periods.ts works with it. */
 export type YearStart = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
-/** What a second value for the same period does (GLOSSARY: Submission Rule). */
+/** What a second value for the same period does (GLOSSARY: In-period Aggregation). */
 export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both";
 /** Whether higher, lower or a range of values is good. */
 export type Polarity = "higher" | "lower" | "target";
@@ -393,7 +393,7 @@ export type CanvasData = {
   /** Periods per metric id whose value waits for Approval, and periods that are locked (GLOSSARY: Approval, Lock). */
   pending: Record<number, string[]>;
   locked: Record<number, string[]>;
-  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: Submission Rule):
+  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: In-period Aggregation):
    * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
   soFar?: Record<number, string[]>;
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
@@ -594,4 +594,4 @@ export type Workflow = { id: number; owner_id: string; name: string; config: Wor
 /** Where a metric's period is in its Workflow. */
 export type PeriodStateName = "asked" | "submitted" | "approval" | "published" | "locked";
 /** A metric's period in its Workflow, with the steps done and the current approval. */
-export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean };
+export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean; /** With "submitted": sent back or rejected, so left out of every number until a new value (spec 0107). */ rejected?: boolean };

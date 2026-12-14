@@ -52,7 +52,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <LayoutDashboard aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No dashboards yet" : "Nothing has been shared with you yet"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Dashboards show numbers side by side. Start from a Pack or build one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Dashboards show numbers side by side. Start from a Starter Kit or build one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</p>
         </div>
       ) : (
         <div className="space-y-8">

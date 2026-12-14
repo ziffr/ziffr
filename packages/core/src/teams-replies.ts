@@ -17,7 +17,8 @@ import { routeReply, type RepliedDelivery, type RouteOutcome } from "./reply-rou
 import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
-import { takeUnaskedTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
+import { workspaceCommandOf } from "./chat-workspace-command";
+import { takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import { explainTeamsToPerson, explainTeamsToStranger, isTeamsGreeting } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
@@ -26,7 +27,7 @@ import { replaceTeamsCard } from "./teams-replace";
 import { sendTeams, teamsToldEnough, teamsWords, type TeamsFrom } from "./teams-say";
 import { trialEnded } from "./trials";
 import type { Period } from "./types";
-import { personBlocked, sendingHeldBack } from "./user-block";
+import { sendingHeldBack, personBlockedIn } from "./user-block";
 import { approve } from "./workflow-engine";
 import { numberStyleOf } from "./workspace-settings";
 
@@ -169,7 +170,7 @@ export async function takeTeamsCard(request: TeamsRequest, event: Extract<TeamsE
   if (error) throw new Error("The Teams message could not be read.");
   const d = data as Delivery | null;
   // A Blocked User changes nothing and is not answered (spec 0066).
-  if (!d || !(await itsOwn(d, event)) || (await personBlocked(d.recipient_id))) return;
+  if (!d || !(await itsOwn(d, event)) || (await personBlockedIn(d.recipient_id, d.workspace_id))) return;
   if (!(await turn(activityKey, d.id))) return;
   if (await tooOld(d)) return say(request, d, event, TEAMS_TOO_OLD);
   try {
@@ -213,12 +214,15 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   const links = await teamsLinksOf(event);
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
+  // /workspace (or the word): which Workspace the next value goes to, for an account linked in several (spec 0112).
+  const command = workspaceCommandOf(event.text);
+  if (command && (await takeWorkspaceCommandTeams(request, event, links, activityKey, command.argument))) return;
   // Before capture: a greeting is no value, and is answered with what the app does (teams-explain.ts).
   if (isTeamsGreeting(event.text)) return explainTeamsToPerson(request, event, activityKey, links);
   // Own words without a single digit hold no value: said so, rather than read as one.
   if (event.own && !/\p{Nd}/u.test(event.text)) return hint(request, event, activityKey, links, TEAMS_NOT_UNDERSTOOD);
   const found = PLAIN_NUMBER.test(event.text) ? await onlyOpen(links) : null;
-  if (!found || !(await itsOwn(found.delivery, event)) || (await personBlocked(found.delivery.recipient_id))) {
+  if (!found || !(await itsOwn(found.delivery, event)) || (await personBlockedIn(found.delivery.recipient_id, found.delivery.workspace_id))) {
     if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;
     return hint(request, event, activityKey, links);
   }

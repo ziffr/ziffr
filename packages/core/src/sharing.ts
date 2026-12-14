@@ -99,11 +99,16 @@ async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role:
 
 /** Refuses a Share that would put a calculation over offered numbers, for members only (spec 0104 decision 4), in front of a Guest: of the Metric
  * itself, or of a Dashboard or Deck that shows it. */
-async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown; owner_id?: unknown }, people: string[]) {
+async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown; owner_id?: unknown }, people: string[], by: string | null = null) {
   if (!people.length) return;
   const guests = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").in("user_id", people);
   if (guests.error) throw new Error("This could not be checked. Nothing was shared.");
   if (!(guests.data ?? []).length) return;
+  await assertGuestMayReceive(ws, type, id, obj, by);
+}
+
+/** The part of the rule above that does not need a person: refuses what a Guest may not receive of this Metric, dashboard or deck. */
+async function assertGuestMayReceive(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown; owner_id?: unknown }, by: string | null = null) {
   let ids: number[] = [id];
   if (type === "deck") ids = deckMetricIds(obj.document as never, obj.made as never);
   else if (type === "dashboard") {
@@ -112,13 +117,35 @@ async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: numb
     ids = [];
     for (const r of found.data ?? []) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
   }
-  await assertOutsidersMayReceive(ws, ids);
+  await assertOutsidersMayReceive(ws, ids, by);
   // A number offered by another Workspace goes to a Guest only while its Offer has Beyond members on (read as `beyond`, as the owner): any other
   // (switched off, withdrawn, gone) refuses the whole Share, naming nothing.
   const foreign = await notOwn(ws, ids);
   if (!foreign.length) return;
   const tiles = await offeredTiles({ personId: String(obj.owner_id), workspaceId: ws, role: "member" }, foreign, "beyond", Number.MAX_SAFE_INTEGER);
   if (!foreign.every((n) => tiles?.[n]?.state === "available")) throw new Refused("This holds numbers that are for the members of this Workspace only, so it cannot be shared with a Guest.");
+}
+
+/** Whether a Guest may still be given this thing (the same rule as a direct Share to a Guest); false for anything that cannot be checked. For the accept of an
+ * invitation that carries a Share (`invitations.ts`): the thing may have changed since it was offered. */
+export async function guestMayReceive(ws: string, type: ObjectType, id: number): Promise<boolean> {
+  try {
+    assertType(type);
+    const obj = await sharedObject(ws, type, id);
+    if (!obj) return false;
+    await assertGuestMayReceive(ws, type, id, obj, String(obj.owner_id));
+    return true;
+  } catch { return false; }
+}
+
+/** The checks of a direct Share for a person who is not in the Workspace yet, run before an invitation carries one (`inviteAndShare`): the actor owns the thing
+ * and may share, the level is Viewer or Editor, and a Guest is only given a view of what a Guest may receive. */
+export async function assertMayShareWithInvitee(actor: Actor, type: ObjectType, id: number, role: ShareRole, asGuest: boolean): Promise<void> {
+  const obj = await ownedForSharing(actor, type, id, role);
+  if (asGuest) {
+    if (role !== "viewer") throw new Forbidden("A Guest can only be given a view.");
+    await assertGuestMayReceive(actor.workspaceId, type, id, obj, actor.personId);
+  }
 }
 
 /** The people in a Group of the Workspace (Everyone: every member). */
@@ -132,7 +159,7 @@ export async function share(actor: Actor, type: ObjectType, id: number, personId
   if (personId === actor.personId) throw new Forbidden();
   await assertMembersIn(actor, [personId]);
   // A calculation over offered numbers that are for members only goes to no Guest (spec 0104 decision 4).
-  if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, [personId]);
+  if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, [personId], actor.personId);
   // In the demo a Share may only show the recipient Metrics they see already (spec 0051, ticket 11).
   if (role) await visitorShowsOnlySeen(actor, type, id, [personId]);
   // Changed in place, so a refusal (a full cap) leaves the Share as it was.
@@ -157,7 +184,7 @@ export async function shareWithGroup(actor: Actor, type: ObjectType, id: number,
   const obj = await ownedForSharing(actor, type, id, role);
   const { data: g } = await db().from("groups").select("id, name").eq("id", groupId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!g) throw new Forbidden();
-  if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, await groupPeople(actor.workspaceId, groupId));
+  if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, await groupPeople(actor.workspaceId, groupId), actor.personId);
   if (role) await visitorShowsOnlySeen(actor, type, id, await visitorGroupPeople(actor, groupId));
   const { data: was } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
   if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId); }

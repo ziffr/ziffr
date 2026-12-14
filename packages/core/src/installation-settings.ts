@@ -15,6 +15,7 @@ import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { composed, forwardEnabled, headerSafe, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
 import { confirmedMailServerName, mailboxAddressProblem, mailboxConfigured, mailboxFrom, mailboxKey, mailboxHostProblem, mailboxLoginProblem, mailboxPortProblem, MAILBOX_PRIVATE_HOST } from "./mailbox";
 import { checkedMailHost, MailHostError, privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
+import { sesTopic } from "./sns-message";
 import { secretsKey, sealSecret } from "./secrets";
 import { botUsername, forgetTelegramBot, registerTelegramWebhook, TELEGRAM_NEEDS_HTTPS, telegramBot, telegramWebhookUrl } from "./telegram-connection";
 import { callTelegram, TELEGRAM_TOKEN, TelegramError, telegramEnabled, telegramPolling, telegramToken } from "./telegram-api";
@@ -127,6 +128,9 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
   ZIFFR_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_TIPS_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_DECK_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET: (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(v) ? null : "A configuration set name is up to 64 letters, digits, hyphens and underscores."),
+  ZIFFR_SES_SNS_TOPIC_ARN: (v) => (sesTopic(v) ? null : "A topic ARN looks like arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback."),
   ZIFFR_INBOUND_DOMAIN: (v) => (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) ? null : "The domain for replies looks like in.ziffr.example.com."),
   ZIFFR_INBOUND_SECRET: (v) => (/^\S{32,200}$/.test(v) ? null : "The signing secret has 32 to 200 characters, without spaces."),
   ZIFFR_TELEGRAM_BOT_TOKEN: (v) => (TELEGRAM_TOKEN.test(v) ? null : "A bot token looks like 1234567890:AA… : the numbers, a colon, and the rest, as @BotFather wrote it."),
@@ -145,6 +149,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
+  ZIFFR_ORGANISATION_ADMIN: (v) => (v === "true" || v === "false" ? null : "Pick whether the Organisation Admin screens are on."),
   ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),
   ZIFFR_TIPS_DEFAULT_FOR_TRIALS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are on by default in trials."),
   ZIFFR_TRIAL_SUMMARY: (v) => (v === "true" || v === "false" ? null : "Pick whether the daily summary is sent."),

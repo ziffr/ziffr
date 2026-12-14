@@ -1,8 +1,10 @@
 # Workspace Export format
 
-A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record) and `/3` (version 2 with the `offer` record), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record) and `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
-A Workspace Export is as private as the Workspace was: it holds every value in the clear. Ziffr never stores one; it is built while it downloads.
+Moving a Workspace, an Organisation or a person's own settings between Installations, and the records and file header planned for it, are described in [Organisation Export and the records of a Move](organisation-export.md).
+
+A Workspace Export is as private as the Workspace was: it holds every value in the clear. It is never stored as a file of the Workspace: it is built while it downloads and held in a temporary file on the server only until it has been sent. The file is deleted when the download ends or is cut off; if the server stops in the middle, at its next start. A Workspace has one export at a time and a server makes at most six (another is told to try again in a few minutes with HTTP 429); a download not read from for two minutes, or lasting more than 30 minutes, is cut off and its file deleted, and a file past the download limit is refused while it is written. A very large Workspace sends nothing until the file is ready, so a reverse proxy's read timeout (Nginx `proxy_read_timeout`, 60 s by default) can cut the download: raise it for `/settings/export/download`, for example `proxy_read_timeout 600s;`.
 
 ## The file
 
@@ -25,7 +27,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 
 | `kind` | What it holds | Names |
 | --- | --- | --- |
-| `header` | The format, the Ziffr release that wrote it, the moment, and the Workspace's `name`, `timeZone`, `language`, `yearStart` (the month the Workspace's year starts in) and `attainmentMethod`. | |
+| `header` | The format, the Ziffr release that wrote it, the moment, its `protection` (`none`: the file is not encrypted; a reader refuses any other word, so a passphrase can be added later without a new file version) and its `digest` (`sha256:` and the SHA-256 of all the text after the header line, checked before any record is read; it notices a damaged or cut-off file, it does not prove who wrote it, and a file without one still imports), and the Workspace's `name`, `timeZone`, `language`, `yearStart` (the month the Workspace's year starts in) and `attainmentMethod`. | |
 | `group` | A Group's name. | |
 | `theme` | A Theme, as a `ziffr.theme/1`, `/2` or `/3` document. | |
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |
@@ -35,6 +37,16 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |
+| `note` | A Value Note as it stands now: the Metric, the period, its words, who wrote it as a name (never an id) and when. Older versions of it, and a note since removed or deleted, stay behind. Version 4. | `metric` |
+| `lock` | A locked period of a Metric. Written after the values. Version 4. | `metric` |
+| `approval` | An open Approval: the period, who is asked and who asked (as people of the file) and the words of the task; `heldForRange` when the value is held outside its Allowed range. Version 4. | `metric`, `assignee`, `asker` |
+| `decision` | A decided Approval: the period, who decided as a name, when, and `hold` when it concerned a value held outside its Allowed range. Version 4. | `metric` |
+| `thread` | The question or task of an Action about a period of a Metric and its replies, as names and plain text. A reply's proposed Correction is not carried. Version 4. | `metric` |
+| `snapshot` | A Snapshot of a dashboard of the file: its period, words and the fixed numbers it kept of the Metrics of the file. Version 4. | `dashboard`, `metric` in `figures` |
+| `alert` | One of the exporting Owner's own Alerts (the condition, its level, the Delivery Preference, whether unapproved values count, whether it is paused). Never another person's, and no Webhook. Version 4. | `metric`, `person` |
+| `retention` | A confirmed Retention of a Metric, or of the Workspace when `metric` is left out. A Retention still waiting for its first day stays behind. Version 4. | `metric` (optional) |
+| `contact` | A Contact who submits a Metric of the file: name, email address when there is one, and the Metrics. No chat link and no phone number. Version 4. | `submits` |
+| `standin` | The person named to stand in for a submitter of a Metric, as two people of the file. The Token's code never travels. Version 4. | `metric`, `submitter`, `standIn` |
 | `offer` | An Offer (`direction` `made` or `received`) of a Metric between this Workspace and another of its Organisation: the Metric's `name`, the other Workspace's name (`workspace`), `state` (`live`, `paused` or `ended`), when it was made (`madeAt`) and ended (`endedAt`), and for a made one the label of its Metric and whether its switch for Beyond members is on. Never a value. An import leaves Offers behind: they are made again in the app. | `metric` (made only) |
 | `target` | The Target Range of one period of a Metric (a Target Series entry). | `metric` |
 | `projection` | A value for a future period. | `metric` |
@@ -52,6 +64,8 @@ Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Deli
 **Version 2** adds the `total` record. A file is written as version 2 only when it holds one, so an older Ziffr reads every other file and refuses this one by naming its format.
 
 **Version 3** adds the `offer` record, for the same reason: a file is written as version 3 only when it holds one (and then it may hold Totals too). A Metric offered to this Workspace is not one of its Metrics: the file holds no number of it, only its name, and only when the person who exports sees it.
+
+**Version 4** adds the kinds `note`, `lock`, `approval`, `decision`, `thread`, `snapshot`, `alert`, `retention`, `contact` and `standin`, and the optional field `asking` of a `workflow` record (its own asking days and hour, the Prompt rule). A file is written as version 4 only when it holds one of them, and then it may hold Totals and Offers too. They come after the numbers (step 7), and the end record counts each kind only where the file holds one. An older Ziffr reads every other file and refuses this one by its format name, with the words "This file is in format ziffr.workspace-export/4; this Ziffr reads ...". Each kind is read by the rule of its own screen: only what the person who exports may see. Guests need no record of their own: a Guest is a `person` of role `guest`, and what they were shared is in the `share` records. Never carried: any key, token, Webhook address, chat link, phone number, password hash, session or sealed value as stored. A Ziffr that reads version 4 today checks these records and does not yet bring them in (spec 0111).
 
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
@@ -72,6 +86,7 @@ Names, descriptions, Tags, Groups, people and Breakdown labels hold whatever a p
 - A Share is of a dashboard, deck or Metric with a person or Group of the file; editing rights become viewing, and Shares with Everyone, or with someone or something not in the file, stay out.
 - An Offer is listed only while the Installation has Offers on: the ones this Workspace made for Metrics in the file, and the ones made to it for Metrics the person sees now (by name only, no value). An import makes none.
 - A Target Series point is one number: the upper end of the range for a Metric where lower is better, the lower end otherwise. Condensed Values, Archived Metrics' state, period states, Threads, Findings and Snapshots stay behind (later versions).
+- An import of version 4 (spec 0111 ticket 4) first answers with a dry-run report that writes nothing: counts and sums per kind and per Metric, the Contacts' list with their addresses, and what it leaves out and why; its `confirmation` is a digest of the report, and the import starts only when it is handed back with the same file. It then writes Value Notes (under the importing Owner, the writer's name quoted), Locks, the Owner's own Alerts (always paused) and Contacts (name and address, no Metric to submit, so no Prompt). Approvals, decided Approvals, Threads, Snapshots, Retentions and Stand-ins, and a Workflow's `asking` days, are reported as left out and not written. Afterwards it compares each Metric's values and sum with the report and undoes the import on a difference. A limit of the Plan is never changed by a file.
 - A Contact and a person without an email address are no invitation, so a Metric's Submitters are only the people of the file; an owner or Submitter who is a Guest is a `guest` person, for the importer to decide.
 - Text keeps what was typed but control and direction characters, which are removed, and line breaks become spaces. Text longer than a field allows, a value with more than eight decimals or of 10^15 or more, or a period that starts no period of its Metric leaves that item out and is counted; a Breakdown that does not fit leaves only the Breakdown off its value.
 
@@ -82,7 +97,7 @@ Metric keys are the Metric's slug, or `metric-` and a number when the slug is no
 A reader checks, in this order and while it reads:
 
 - the size of the file and of its unzipped text, against limits it sets (Ziffr's defaults are 200 MB and 1 GB), while reading, so a zip bomb stops at the limit;
-- the length of each line, nesting depth, and the number of records (at most 10,000,000 lines, and per kind: 1,000 Groups, 200 Themes, 5,000 people, 10,000 Metrics, 10,000 Totals, 2,000 dashboards, 2,000 decks, 1,000 Workflows, 100,000 Shares, 20,000 Offers, 1,000,000 targets, 1,000,000 projections, 8,000,000 values);
+- the length of each line, nesting depth, and the number of records (at most 10,000,000 lines, and per kind: 1,000 Groups, 200 Themes, 5,000 people, 10,000 Metrics, 10,000 Totals, 2,000 dashboards, 2,000 decks, 1,000 Workflows, 100,000 Shares, 20,000 Offers, 1,000,000 Value Notes, 1,000,000 Locks, 100,000 Approvals, 1,000,000 decisions, 100,000 Threads, 20,000 Snapshots, 100,000 Alerts, 10,001 Retentions, 5,000 Contacts, 100,000 Stand-ins, 1,000,000 targets, 1,000,000 projections, 8,000,000 values);
 - that each line is JSON with no repeated field, and that `__proto__` and its like are data, never a prototype;
 - the record against its schema: types, lengths, patterns, finite numbers within range, real dates and moments;
 - text by the Pack's plain-text rules: no markup, templates, web addresses or control characters;

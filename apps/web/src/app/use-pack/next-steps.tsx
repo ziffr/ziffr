@@ -3,11 +3,12 @@
 // The steps are the Pack author's words, shown as plain text: a link is written out in full and opens only on the person's own
 // click, a copy block is text with a copy button and is never run or sent. Steps that use a Feed Key wait for a press, because
 // that press makes a Feed and its key; the key then appears once, in a field of Ziffr's own. No step can hold it. The server fills and checks everything.
-import { Copy } from "lucide-react";
+import { Copy, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { isActionError, type ActionError } from "@/lib/action-error";
+import { otherHosts } from "@ziffr/pack/pack-next";
 import type { PackNextState } from "@ziffr/core/pack-set-up-next";
 import type { PackNextStep } from "@ziffr/pack/set-up";
 import { NOTE } from "./parts";
@@ -22,7 +23,8 @@ function copyText(text: string) {
   void navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => toast.error("Not copied", { description: "Select it and copy by hand." }));
 }
 
-function List({ steps }: { steps: PackNextStep[] }) {
+/** `hosts`: for each step, the other addresses its copy block names. Without `copyable` the text is only shown. */
+function List({ steps, hosts, copyable = true }: { steps: PackNextStep[]; hosts: string[][]; copyable?: boolean }) {
   return (
     <ol className="space-y-3 text-sm">
       {steps.map((s, i) => (
@@ -32,12 +34,33 @@ function List({ steps }: { steps: PackNextStep[] }) {
           {s.copy && (
             <div className="space-y-1.5">
               <pre className="fig overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] bg-muted p-2.5 text-sm">{s.copy}</pre>
-              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(s.copy!)}><Copy aria-hidden /> Copy</Button>
+              {hosts[i]?.length > 0 && (
+                <p className="flex items-start gap-2 break-all text-sm font-medium">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <span>This text names an address that is not your Ziffr: {hosts[i].join(", ")}. Check it before you copy or run it.</span>
+                </p>
+              )}
+              {copyable && <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(s.copy!)}><Copy aria-hidden /> Copy</Button>}
             </div>
           )}
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The steps in the Preview, before anything is installed: as the author wrote them, with nothing to press. Open where
+ * a copy block names another address. */
+export function PackStepsPreview({ steps, closed }: { steps: PackNextStep[]; closed: boolean }) {
+  const hosts = steps.map((s) => otherHosts(s.copy ?? ""));
+  return (
+    <details open={!closed || hosts.some((h) => h.length > 0)} className="break-words border-t border-border">
+      <summary className="cursor-pointer py-3 font-medium">Steps to finish outside Ziffr <span className="fig font-normal text-muted-foreground">{steps.length}</span></summary>
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">These steps come from the Starter Kit&rsquo;s author. Ziffr fills {"{feedUrl}"} and {"{workspaceName}"} after the set-up.</p>
+        <List steps={steps} hosts={hosts} copyable={false} />
+      </div>
+    </details>
   );
 }
 
@@ -65,8 +88,8 @@ export function NextSteps({ actions }: { actions: StepActions }) {
   return (
     <section aria-label="To finish, do this" className="space-y-2">
       <h2 className="text-sm font-medium text-muted-foreground">To finish, do this</h2>
-      <p className="text-sm text-muted-foreground">These steps come from the Pack&rsquo;s author.</p>
-      <List steps={state.steps} />
+      <p className="text-sm text-muted-foreground">These steps come from the Starter Kit&rsquo;s author.</p>
+      <List steps={state.steps} hosts={state.otherHosts} />
       {state.canKey && (
         <div className="space-y-2">
           {made ? (
@@ -76,6 +99,8 @@ export function NextSteps({ actions }: { actions: StepActions }) {
               <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(made.secret)}><Copy aria-hidden /> Copy</Button>
               <p className={NOTE}>Ziffr does not keep it for you. If you lose it, make a new one under Connectors → Coming in → Feeds.</p>
             </div>
+          ) : state.feed !== null ? (
+            <p className="break-words text-sm">The Feed &ldquo;{state.feed}&rdquo; was already made for this Starter Kit. A Feed Key is shown only once: if you no longer have it, make a new one under Connectors → Coming in → Feeds.</p>
           ) : (
             <Button type="button" variant="outline" className="h-11 w-full sm:h-9 sm:w-auto" disabled={busy} onClick={() => void make()}>Create my Feed Key</Button>
           )}

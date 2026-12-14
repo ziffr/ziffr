@@ -1,5 +1,5 @@
 // Record a value on the Metric's page against the real database (ticket #521; GLOSSARY: Submitter, Token, Stand-in,
-// Submission Rule, Lock, Approval, Retention): only someone who submits the Metric on the web form is offered the
+// In-period Aggregation, Lock, Approval, Retention): only someone who submits the Metric on the web form is offered the
 // form and may use it, and every refusal the intake has comes back through it in its own words.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
@@ -143,7 +143,7 @@ describe("recording", () => {
     expect(await valuesOf(m.id)).toEqual([]);
   });
 
-  it("passes the Submission Rule through: add, reject and overwrite", async () => {
+  it("passes the In-period Aggregation through: add, reject and overwrite", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
     const act = w.actor(ann, "member");
     const add = await w.metric(sara, { submission_rule: "add" }); await w.token(add.id, ann); await w.share(add.id, ann);

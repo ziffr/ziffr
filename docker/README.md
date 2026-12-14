@@ -110,6 +110,20 @@ A demo-only Ziffr (`ZIFFR_DEMO_ONLY=1`) can let visitors try the everyday work: 
 
 - After `docker compose up -d`, call the reset job once by hand so the database opens (`curl -fsS -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" https://<your domain>/api/jobs/demo-reset`); and to go back, remove `ZIFFR_DEMO_CHANGES` from both places, start again and call it once more.
 
+## PDF files made on the server (optional)
+
+A small second service can turn a deck into a PDF on the server. It is off unless you switch it on, and you do not need it to print a deck or save it as PDF from the browser. Ziffr does not yet offer these files to anyone: assistants and Deck Mails will use the service in a later release.
+
+To switch it on, add `COMPOSE_PROFILES=pdf` to your settings file and run `docker compose up -d`. Starting with `--profile pdf` alone is not enough, because Ziffr must be told as well.
+
+- It runs `mcr.microsoft.com/playwright`, Microsoft's public image with a browser in it: about 1 GB to download, and up to 1 GB of memory while it makes a file.
+- It has no access to the database and publishes no port. It sits on a network of its own with the app and no way out, and knows one secret that Ziffr makes and shares with it.
+- It makes one PDF at a time, of at most 100 pages and 10 MB, and gives up after 45 seconds.
+- The browser inside runs without Chromium's own sandbox, because the container has no rights to set one up. The container itself has no extra rights, a read-only file system and no way out, and only ever opens pages Ziffr draws itself. Still, one exploit of that browser would take over the whole service. Give it a network with no way out, as the bundled compose file does (`internal: true`), also where you run it another way.
+- It can use only the fonts Ziffr serves itself. A deck in a Google font is set in a similar one, so a line may break differently than on screen.
+
+To switch it off, remove the line, run `docker compose up -d --remove-orphans` and, if you like, delete the `pdf` volume.
+
 ## Upgrading
 
 The newest release is named on [docs.ziffr.net](https://docs.ziffr.net) and in its small file [version.json](https://docs.ziffr.net/version.json) (number, day and link to the notes), and is the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you about it: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`, to hear about each one, and read "For self-hosters" in its notes before you upgrade.

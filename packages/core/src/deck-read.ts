@@ -95,6 +95,13 @@ function offeredBlock(off: Awaited<ReturnType<typeof offeredForDeck>>, listed: R
   };
 }
 
+/** What a deck read says when the database did not answer: an error to try again, never "there is no such deck" (#2240). */
+const UNREAD = "The deck could not be read.";
+
+/** The actor's role on a deck, or nothing. A failed read throws, for a deck that is there and one that is not alike, so
+ * the error tells nobody that a deck exists. */
+const roleOn = async (actor: Actor, id: number) => (await visibleDecks(actor.workspaceId, actor.personId, undefined, true)).find((d) => d.id === id)?.role;
+
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
  * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read.
@@ -103,9 +110,10 @@ function offeredBlock(off: Awaited<ReturnType<typeof offeredForDeck>>, listed: R
  * left out whole and counted, exactly as for a View Link (owner decision 2026-12-10). The screen's own read never sets it. */
 export async function readDeck(actor: Actor, id: number, opts: { forFile?: boolean } = {}): Promise<ReadDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
-  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
+  const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
-  const { data: row } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row, error } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error(UNREAD);
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
@@ -166,9 +174,10 @@ export type OldDeck = { name: string; role: DeckAccess["role"]; slides: OldDeckS
  * owner and Editors, who could write on it. A made deck, or no role on it, is refused. */
 export async function readOldDeck(actor: Actor, id: number): Promise<OldDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
-  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
+  const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
-  const { data: row } = await db().from("decks").select("name, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row, error } = await db().from("decks").select("name, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error(UNREAD);
   if (!row || describedDeck(row.document, row.made) !== undefined) throw new Forbidden();
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   const { document, left } = oldSlidesFor(row.document as unknown, (m) => seen.has(m), role !== "viewer");

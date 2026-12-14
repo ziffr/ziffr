@@ -16,6 +16,7 @@ import { fourInFiveOnPaper, referenceNormalCdf } from "../test/reference/forecas
 import { fractionOf, minus, nearest } from "../exact";
 import { fitHoltWinters, seasonalAhead } from "../methods/holt-winters";
 import type { Point } from "../types";
+import { forecastSureness } from "./judging";
 import { CHANCE, chanceCase, forecastTakeaway, endsOf, maxAhead, reachOf, TRACK_PERIODS } from "./forecast";
 import { WORDING, type Language } from "./wording";
 
@@ -113,6 +114,18 @@ describe("a forecast's Takeaway", () => {
     expect(t.cautions).toEqual([]);
     expect(t.notes).toEqual([]);
   });
+  it("reads its sureness from the track record and shows no state (spec 0109 ticket 8)", () => {
+    const t = forecastTakeaway(euro, points36, ctx);
+    const record = backtest(points36, "month", 12, "holtWinters", TRACK_PERIODS)!;
+    expect(t.state).toBeNull();
+    expect(t.sureness).toBe(forecastSureness(record, t.cautions.length > 0));
+    expect(forecastTakeaway(euro, points36.slice(-4), ctx).sureness).toBe(1);
+  });
+  it("says how many months the yearly pattern needs and when to look again, where it cannot be checked yet", () => {
+    const short = forecastTakeaway(euro, points36.slice(-18), ctx);
+    expect(short.notes).toContain("Your Metric has 18 months, and a yearly pattern needs 24 to be checked: check again after 6 more months.");
+    expect(forecastTakeaway(euro, points36, ctx).notes.join(" ")).not.toContain("check again after");
+  });
   it("says how the Method did on the periods already known: the track record, as the rolling origin gives it", () => {
     const t = forecastTakeaway(euro, points36, ctx);
     const record = backtest(points36, "month", 12, "holtWinters", TRACK_PERIODS)!;
@@ -136,7 +149,7 @@ describe("a forecast's Takeaway", () => {
     const t = forecastTakeaway(euro, months("2025-01", [10, 12, 11, 14, 13, 16, 15, 18]), ctx);
     expect(t.method).toBe("Holt's linear trend");
     expect(t.basis).toBe("worked out with a plain trend, over 8 months");
-    expect(t.notes).toEqual([]);
+    expect(t.notes).toEqual(["Your Metric has 8 months, and a yearly pattern needs 24 to be checked: check again after 16 more months."]);
     expect(t.numbers.find((n) => n.label === "Smoothing (level, trend, pattern)")?.text).toBe("0.5, 0.1");
     expect(t.numbers.some((n) => n.label.startsWith("Typical miss on the last third"))).toBe(false);
   });
@@ -164,7 +177,7 @@ describe("a forecast's Takeaway", () => {
     const quarter = metric({ ...euro, period: "quarter" });
     const q = (n: number) => Array.from({ length: n }, (_, t) => ({ period: shiftPeriod("2020-01-01", "quarter", t), value: 100 + 3 * t + [4, -3, 6, -2][t % 4] + (t % 3) }));
     expect(forecastTakeaway(quarter, q(8), ctx).notes).toEqual(["Too few quarters to check the yearly pattern against a plain trend, so a plain trend is used."]);
-    expect(forecastTakeaway(quarter, q(7), ctx).notes).toEqual([]);
+    expect(forecastTakeaway(quarter, q(7), ctx).notes).toEqual(["Your Metric has 7 quarters, and a yearly pattern needs 8 to be checked: check again after 1 more quarter."]);
     const year = metric({ ...euro, period: "year" });
     expect(forecastTakeaway(year, Array.from({ length: 6 }, (_, t) => ({ period: shiftPeriod("2020-01-01", "year", t), value: 100 + 3 * t + (t % 3) })), ctx).notes).toEqual([]);
     const day = metric({ ...euro, period: "day" });
@@ -172,7 +185,7 @@ describe("a forecast's Takeaway", () => {
     // (The note about a range that goes below 0 is not what is asked here.)
     const pattern = (n: number) => forecastTakeaway(day, d(n), ctx).notes.filter((line) => !/^The range goes/.test(line));
     expect(pattern(14)).toEqual(["Too few days to check the weekly pattern against a plain trend, so a plain trend is used."]);
-    expect(pattern(13)).toEqual([]);
+    expect(pattern(13)).toEqual(["Your Metric has 13 days, and a weekly pattern needs 14 to be checked: check again after 1 more day."]);
   });
   it("says the Method, the range and the numbers it leaves out: no track record where nothing could be tested (four values)", () => {
     const t = forecastTakeaway(euro, months("2025-01", [10, 12, 11, 15]), ctx);
@@ -221,14 +234,14 @@ describe("the chance of reaching the Target", () => {
     const t = forecastTakeaway(euro, pts, ctx, { ends: { min: value, max: null } });
     expect(t.sentence).toBe(`At this pace Revenue reaches ${money(value)} or more in March 2023: about 5 in 10.`);
     expect(t.figures).toEqual([{ label: "Target, at least", value, text: money(value) }, { label: "In ten", value: 5, text: "5" }]);
-    expect(t.numbers.find((n) => n.label === "Chance of reaching the Target")?.text).toBe("50 %");
+    expect(t.numbers.find((n) => n.label === "How likely the Target is")?.text).toBe("50 %");
     expect(t.range).not.toBeNull();
   });
   it("reads the chance from SciPy's normal curve: the Target 0.5244 spreads below the expected value is 7 in 10, and the number shown is the percentage", () => {
     const end = value - 0.5244005101 * sd;
     const t = forecastTakeaway(euro, pts, ctx, { ends: { min: end, max: null } });
     expect(t.sentence).toContain(": about 7 in 10.");
-    const shown = Number(t.numbers.find((n) => n.label === "Chance of reaching the Target")!.text.replace(" %", ""));
+    const shown = Number(t.numbers.find((n) => n.label === "How likely the Target is")!.text.replace(" %", ""));
     expect(shown).toBe(Math.round(100 * chanceOf(end, "min")));
   });
   it("says under 1 in 20 and at least 19 in 20 with no tenth, at 2 spreads away; and an upper end and a band in their own words", () => {
@@ -256,7 +269,7 @@ describe("the chance of reaching the Target", () => {
     const plain = forecastTakeaway(euro, pts, ctx);
     const asked = forecastTakeaway(euro, pts, ctx, { ends: { min: 400, max: null } });
     expect(asked.range).toEqual(plain.range);
-    expect(asked.numbers.filter((n) => n.label !== "Chance of reaching the Target")).toEqual(plain.numbers);
+    expect(asked.numbers.filter((n) => n.label !== "How likely the Target is")).toEqual(plain.numbers);
   });
   it("is a refusal in words, not a chance, for a Target whose lower end is above its upper end or that is not a number", () => {
     for (const ends of [{ min: 200, max: 100 }, { min: NaN, max: null }, { min: null, max: Infinity }]) {
@@ -271,7 +284,7 @@ describe("the chance of reaching the Target", () => {
     const q = metric({ ...euro, period: "quarter" });
     const exact = Array.from({ length: 20 }, (_, t) => ({ period: shiftPeriod("2020-01-01", "quarter", t), value: 10 + 2.5 * t + [-3, 1, 4, -2][t % 4] }));
     const t = forecastTakeaway(q, exact, ctx);
-    expect(t.cautions).toEqual(["The past values fit this pattern with no miss at all, so the range and the chance may be too sure."]);
+    expect(t.cautions).toEqual(["The past values fit this pattern with no miss at all, so the range and the likelihood may be too sure."]);
     expect(t.range!.lo).toBe(t.range!.hi);
     expect(forecastTakeaway(q, exact, ctx, { ends: { min: 0, max: null } }).sentence).toMatch(/: at least 19 in 20\.$/);
     expect(forecastTakeaway(q, exact, ctx, { ends: { min: 1000, max: null } }).sentence).toMatch(/: under 1 in 20\.$/);
@@ -380,7 +393,7 @@ describe("the reach of a Target without the words", () => {
     expect(reach.ahead).toBe(3);
     expect(reach.period).toBe(shiftPeriod(pts[pts.length - 1].period, "month", 3));
     const said = forecastTakeaway(euro, pts, ctx, { ends });
-    expect(said.numbers.find((n) => n.label === "Chance of reaching the Target")!.text).toBe(`${chanceCase(reach.chance).percent} %`);
+    expect(said.numbers.find((n) => n.label === "How likely the Target is")!.text).toBe(`${chanceCase(reach.chance).percent} %`);
     const later = reachOf(euro, pts, ctx, { ends, by: shiftPeriod(pts[pts.length - 1].period, "month", 5) })!;
     expect(later.ahead).toBe(5);
     expect(later.period).toBe(shiftPeriod(pts[pts.length - 1].period, "month", 5));

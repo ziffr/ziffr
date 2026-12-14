@@ -55,7 +55,7 @@ describe("licenseFloor", () => {
 
 describe("the registry", () => {
   it("defines the keys, and reading another is an error", () => {
-    expect(Object.keys(FEATURES).sort()).toEqual(["guests", "metric_pool", "peer_standing_peers", "people", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
+    expect(Object.keys(FEATURES).sort()).toEqual(["guests", "metric_pool", "organisation_admin", "peer_standing_peers", "people", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(() => featureDefinition("nope")).toThrow(UnknownFeatureKey);
     expect(() => featureDefinition("constructor")).toThrow(UnknownFeatureKey);
     expect(() => resolveFeature("__proto__", { size: null, override: null })).toThrow(UnknownFeatureKey);

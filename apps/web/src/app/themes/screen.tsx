@@ -221,7 +221,8 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
             {can && !current.is_default && <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => act(async () => {
               // A Theme that shows a Pack's logo asks once: the team default dresses what the Workspace sends.
               const from = unwrap(await themeLogoSource(current.id));
-              if (from && !(await confirm({ title: `Make ${current.name} the team default?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Pack ${from.pack}. The team default Theme also dresses your emails, forms, View Link pages and Slack messages.`, confirmLabel: "Make team default" }))) return;
+              const kit = from?.pack ?? "";
+              if (from && !(await confirm({ title: `Make ${current.name} the team default?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Starter Kit ${kit}. The team default Theme also dresses your emails, forms, View Link pages and Slack messages.`, confirmLabel: "Make team default" }))) return;
               unwrap(await setDefaultTheme(current.id));
               toast.success(`${current.name} is now the team default`);
             })}><Star aria-hidden /> Make team default</Button>}

@@ -175,7 +175,7 @@ describe("a value sent to the bot without being asked", () => {
     const s = await setup();
     const other = await setup(s.user);
     expect(await send(text(s.user, "Calories 900"))).toBe("hint");
-    expect(last(s.user).text).toContain("more than one workspace");
+    expect(last(s.user).text).toContain("more than one Workspace");
     expect((await count(s.m.id)) + (await count(other.m.id))).toBe(0);
   });
 

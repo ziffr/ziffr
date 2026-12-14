@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useConfirm } from "@/components/confirm-dialog";
-import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap, setWhatsAppMarketingAllowed, whatsappTemplatesSubmitAgain, whatsappLinkStart, whatsappUnlink } from "@/app/connector-actions";
+import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap, setWhatsAppHere, setWhatsAppMarketingAllowed, whatsappTemplatesSubmitAgain, whatsappLinkStart, whatsappUnlink } from "@/app/connector-actions";
 import type { WhatsAppStatus } from "@ziffr/core/whatsapp-connection";
 import { ChannelRow, QUIET, TAP, type ChannelHead } from "./channel-row";
 import { SetupGuide } from "./channels";
@@ -48,6 +48,11 @@ export function WhatsAppPanel({ status, linked, workspaceName, head }: { status:
     toast.success("WhatsApp is connected", r.linksRemoved ? { description: r.say } : undefined);
   });
   const input = "min-h-11 md:min-h-9";
+  // A hosted Organisation holds the connection: only its Admin connects, disconnects and sets the cap; an Owner or Admin of
+  // this Workspace switches it on or off here (spec 0112). Without an Organisation row it is this Workspace's own, as ever.
+  const org = status.organisation;
+  const orgAdmin = !org || org.canConnect;
+  const switchHere = (on: boolean) => run(async () => unwrap(await setWhatsAppHere(on)), on ? "WhatsApp is on in this Workspace" : "WhatsApp is off in this Workspace");
   const settings = (
     <>
           <ul className="mt-2 grid gap-2" aria-label="WhatsApp checklist">
@@ -80,6 +85,7 @@ export function WhatsAppPanel({ status, linked, workspaceName, head }: { status:
               <p>Verify token <code className="break-all rounded bg-[var(--muted)] px-1.5 py-0.5 select-all">{status.paste.verifyToken}</code></p>
             </div>
           )}
+          {orgAdmin && (<>
           <form className="mt-4 grid gap-1" onSubmit={(e) => { e.preventDefault(); run(async () => unwrap(await setWhatsAppCap(Number(cap))), "The cap is saved"); }}>
             <label htmlFor="whatsapp-cap" className="font-medium">Messages a month at most</label>
             <div className="flex flex-wrap items-center gap-2">
@@ -91,6 +97,7 @@ export function WhatsAppPanel({ status, linked, workspaceName, head }: { status:
           <div className="mt-3">
             <Button size="sm" variant="ghost" disabled={pending} className={QUIET} onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept only if the same number is connected again; another number means everyone links again.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
           </div>
+          </>)}
     </>
   );
   const open = status.checklist.some((c) => c.state !== "done");
@@ -98,6 +105,7 @@ export function WhatsAppPanel({ status, linked, workspaceName, head }: { status:
   const workspace = status.connected ? (
     status.canManage ? (
       <>
+        {org && org.canSwitch && <p>Your Organisation <span className="font-medium">{org.name}</span> holds WhatsApp. <Button size="sm" variant="ghost" disabled={pending} className={QUIET} onClick={() => switchHere(false)}>Stop using it in this Workspace</Button></p>}
         <p>{status.displayNumber ? <>Number <span className="font-medium">{status.displayNumber}</span>.</> : "Your own number."}{open ? " Some steps are still open." : ""}</p>
         <details>
           <summary className={summary}>WhatsApp setup</summary>
@@ -105,7 +113,14 @@ export function WhatsAppPanel({ status, linked, workspaceName, head }: { status:
         </details>
       </>
     ) : <p>Connected by an Owner or Admin.</p>
-  ) : !status.canManage ? (
+  ) : org?.held ? (
+    <>
+      <p>Your Organisation <span className="font-medium">{org.name}</span> has connected WhatsApp.{org.canSwitch ? "" : " An Owner or Admin of this Workspace can switch it on here."}</p>
+      {org.canSwitch && <div><Button disabled={pending} className="min-h-11 md:min-h-9" onClick={() => switchHere(true)}>Use WhatsApp in this Workspace</Button></div>}
+    </>
+  ) : org && !org.canConnect ? (
+    <p>Your Organisation has not connected WhatsApp yet. An Organisation Admin can connect it, then an Owner or Admin switches it on for each Workspace.</p>
+  ) : !org && !status.canManage ? (
     <p>Until it is connected, messages by WhatsApp stay in the Outbox. An Owner or Admin can connect it.</p>
   ) : status.available ? (
     <>

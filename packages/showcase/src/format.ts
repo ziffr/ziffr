@@ -3,11 +3,7 @@
 // `check` all come from them, so a reference cannot drift from what is accepted. A file is declarative: no code, and
 // no formula except a Derived Metric's. Only the Organisation's name, the Workspaces and their Metrics are required.
 import { z } from "zod";
-import {
-  AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS,
-  ALERT_DELIVERIES, ALERT_KINDS, ANSWER_SOURCES, APPROVAL_OUTCOMES, ASKING_DAYS, WORKFLOW_TEMPLATES,
-  LIMITS, NUMBER_STYLES, OPEN_REASONS, REQUIREMENT_LEVELS, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
-} from "./vocabulary.js";
+import { AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS, ALERT_DELIVERIES, ALERT_KINDS, ANSWER_SOURCES, APPROVAL_OUTCOMES, ASKING_DAYS, WORKFLOW_TEMPLATES, LIMITS, NUMBER_STYLES, OPEN_REASONS, REQUIREMENT_LEVELS, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS, USE_TYPES } from "./vocabulary.js";
 
 const oneOf = <T extends string>(list: readonly T[]) => z.enum(list as unknown as [T, ...T[]]);
 const slug = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and hyphens, starting with a letter, at most 40 characters");
@@ -50,7 +46,7 @@ export const MetricSchema = z.strictObject({
   period: oneOf(PERIODS).optional().describe("Declared Metrics only. Default month."),
   polarity: oneOf(POLARITIES).optional().describe("Declared Metrics only. Default higher."),
   aggregation: oneOf(AGGREGATIONS).optional().describe("Declared Metrics only. Default last."),
-  formula: z.string().min(1).max(LIMITS.formula).optional().describe("Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold."),
+  formula: z.string().min(1).max(LIMITS.formula).optional().describe("Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. It names Metrics of this Workspace as `{id}`; a number another Workspace offers to this one, with `allowCalculations` on its Offer, as `{<workspace-slug>/<metric-id>}`. Such a calculated Metric takes no values, targets, tags or people of its own, and is not drawn or shared in the file yet."),
   shape: oneOf(SHAPES).optional().describe("How the made-up numbers move. Default steady-growth. Not with `values`."),
   level: number.optional().describe("About where the numbers sit. Not with `from` and `to`."),
   from: number.optional().describe("Where the numbers start. With `to`."),
@@ -68,8 +64,11 @@ export const MetricSchema = z.strictObject({
   projections: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods + 24).describe("The position of the period: 0 is the oldest."), value: number.describe("The projected number.") })).max(LIMITS.points).optional().describe("A projection for the period at that position; may lie after the newest value."),
   tags: z.array(z.string().min(1).max(LIMITS.tagLength)).max(LIMITS.tags).optional().describe("Tags, such as Region or Stage."),
   otherNames: z.array(z.string().min(1).max(LIMITS.otherNameLength)).max(LIMITS.otherNames).optional().describe("Other Names the Metric is known by."),
+  allowedMin: number.optional().describe("The lowest value the Metric can hold (its allowed range). Leave it out when you do not know it. Not above `allowedMax`. A Total or a Derived Metric takes no range: it is left out when the Showcase is built, and so is one the Metric's own `targets` lie outside of."),
+  allowedMax: number.optional().describe("The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it."),
   totalOf: z.array(slug).min(1).max(LIMITS.totalParts).optional().describe("Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own."),
   submitters: z.array(slug).max(LIMITS.submitters).optional().describe("People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started."),
+  proposed: z.number().int().min(1).max(999).optional().describe("The number `n` of the key number in the file's `proposal` that this Metric was built from. Keep it when the person renames or changes the Metric; leave it out for one they added."),
   workflow: slug.optional().describe("The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started."),
 });
 
@@ -93,12 +92,17 @@ export const widgetMetricNames = (w: { metric?: string | undefined; metrics?: st
 /** Whether a widget's Metric name is an offered reference rather than an id of the own Workspace. */
 export const isOfferedRef = (name: string): boolean => name.includes("/");
 
+/** The offered references (`{<workspace-slug>/<metric-id>}`) a Derived formula reads, each once, in order of first use (spec 0104 decision 13). */
+export const formulaOfferedRefs = (formula: string | undefined): string[] => [...new Set([...(formula ?? "").matchAll(/\{([^{}\s]*\/[^{}\s]*)\}/g)].map((x) => x[1]!))];
+/** Whether a Metric of the file is calculated from numbers another Workspace offers (a declared Metric whose formula reads an offered reference). */
+export const isCalculatedOverOffered = (m: { key?: string | undefined; formula?: string | undefined }): boolean => m.key === undefined && formulaOfferedRefs(m.formula).length > 0;
+
 /** A Dashboard: from a Pack's Dashboard Template, or declared widgets. */
 export const DashboardSchema = z.strictObject({
   name: name.describe("The Dashboard's name; Shares refer to it."),
   template: oneOf(DASHBOARD_TEMPLATES).optional().describe("A Dashboard Template name. Either this or `widgets`."),
   widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional().describe("The widgets of a declared Dashboard, each showing one Metric."),
-  owner: slug.optional().describe("The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so)."),
+  owner: slug.optional().describe("The id of the person who owns it. Without one, the Workspace's Owner does. An owner who is a member or guest must see the Metrics on it."),
 });
 
 /** A Deck: from a Pack's Deck Template, or declared widgets. */
@@ -113,6 +117,7 @@ export const DeckSchema = z.strictObject({
 export const OfferSchema = z.strictObject({
   metrics: z.array(slug).min(1).max(LIMITS.metricsPerWorkspace).describe("Metric ids of this Workspace."),
   to: z.array(slug).min(1).max(LIMITS.workspaces).describe("Workspace slugs; each must accept Offers."),
+  allowCalculations: z.boolean().optional().describe("Whether the receiving Workspaces may keep a copy of these numbers inside a calculated Metric (the switch \"Allow use in calculated Metrics\", spec 0104). Default false. A calculated Metric of a Workspace names the number as `{<workspace-slug>/<metric-id>}` in its `formula`, and only where this is true."),
 });
 
 /** What a Workspace should be reached or fed through, as intent only: a file never holds a token, key, password or webhook address. */
@@ -333,11 +338,25 @@ export const BriefSchema = z.strictObject({
   coverage: z.array(CoverageSchema).max(LIMITS.coverage).optional().describe("The coverage map: every requirement has a line with results or a named gap; an open question has one naming its assumption."),
 });
 
+/** What the interview proposed (GLOSSARY: Showcase File), kept beside what was built so the two can be compared. No names of
+ * companies or people; the handover document never prints it. */
+export const ProposalSchema = z.strictObject({
+  industry: oneOf(INDUSTRY_KEYS).describe("The industry the proposal was made for."),
+  useType: oneOf(USE_TYPES).describe("What the Showcase is for."),
+  kpis: z.array(z.strictObject({
+    n: z.number().int().min(1).max(999).describe("The reference number; never reused. A Metric built from it names it in `proposed`."),
+    name: name.describe("The name as proposed, without company or people names."),
+    unit: oneOf(UNITS).describe("The unit as proposed."),
+    polarity: oneOf(POLARITIES).describe("Whether higher, lower or a target is good."),
+  })).min(1).max(LIMITS.proposed).describe("The key numbers you proposed, including those the person dropped or changed."),
+});
+
 /** The whole file: `showcase.json`. */
 export const ShowcaseFileSchema = z.strictObject({
   format: z.literal(SHOWCASE_FORMAT).describe("Always ziffr.showcase/1."),
   meta: MetaSchema.optional().describe("Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it."),
   brief: BriefSchema.optional().describe("The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered."),
+  proposal: ProposalSchema.optional().describe("The key numbers the interview proposed, each with a number. The handover document never prints it."),
   mode: z.literal("showcase").optional().describe("Only showcase (made-up people and numbers) exists for now."),
   organisation: z.strictObject({ name: name.describe("The made-up Organisation's name.") }).describe("The one Organisation whose Workspaces the file makes."),
   themes: z.array(ThemeSchema).max(LIMITS.themes).optional().describe("Looks that Workspaces may use."),

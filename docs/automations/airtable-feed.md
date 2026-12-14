@@ -38,7 +38,7 @@ Field names are read without regard to capitals or spaces around them. The date 
 
 1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 2. On each Metric the table should fill, open **Who submits** and add the Feed.
-3. In Airtable, make a personal access token at [airtable.com/create/tokens](https://airtable.com/create/tokens). Give it **only** the scope `data.records:read` and access to **that one base**. Copy the token (shown once).
+3. In Airtable, make a personal access token at [airtable.com/create/tokens](https://airtable.com/create/tokens). Give it the scope `data.records:read` (and `webhook:manage` only if you use the change path below) and access to **that one base**. Copy the token (shown once).
 4. Find the ids: open the table in Airtable; its address looks like `https://airtable.com/appXXXXXXXXXXXXXX/tblYYYYYYYYYYYYYY/...`. The part starting with `app` is the base id, the part starting with `tbl` is the table id.
 5. In n8n, import `airtable-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
 6. Open the **Settings** node and fill in your Ziffr address, the base id and the table id. If the table has its own field names, fill in the optional entries too (see above).
@@ -46,10 +46,36 @@ Field names are read without regard to capitals or spaces around them. The date 
 8. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 9. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
 
+## How it updates
+
+The workflow has three ways to start a run. Which are switched on is the whole choice; the mapping above is the same in every case, and nothing in the change path adds up or compares numbers (that is Ziffr's job).
+
+| Choice | Switch on | Switch off |
+|---|---|---|
+| **On a schedule** (as shipped) | `Every day at 9` | `Airtable pings`, `Keep the webhook alive` |
+| **When something changes** | `Airtable pings`, `Keep the webhook alive` | `Every day at 9` |
+| **Both** | all three | nothing. `Every day at 9` is the full read that catches anything a ping missed (move it to the night if you like) |
+
+Two limits, in plain words:
+
+- **Airtable ends a change webhook after 7 days without a refresh.** `Keep the webhook alive` asks Airtable for a refresh every day at 3 (UTC). If the workflow was off for more than a week, make the webhook again (step 3 below).
+- **Airtable's free plan has no outgoing webhooks.** Without a paid plan only **On a schedule** is possible; leave the other two nodes off.
+
+To use the change path:
+
+1. Give the access token a second scope, `webhook:manage`, beside `data.records:read`.
+2. Open the node `Airtable pings` and copy its **production** URL after you activate the workflow. Give the node a long random path first.
+3. Make the webhook once, with the token (in a terminal; the answer holds the webhook's `id` and its `macSecretBase64`, shown only once). Use your own base id, table id and URL:
+   `curl -X POST https://api.airtable.com/v0/bases/BASE_ID/webhooks -H "Authorization: Bearer $AIRTABLE_TOKEN" -H "Content-Type: application/json" -d '{"notificationUrl":"YOUR_PRODUCTION_URL","specification":{"options":{"filters":{"recordChangeScope":"TABLE_ID","dataTypes":["tableData"]}}}}'`
+4. Fill the node `Webhook settings`: the base id, the webhook `id` and the `macSecretBase64`. The secret stays in your n8n; do not share a copy of the workflow that has it in.
+5. Switch the nodes on or off as in the table.
+
+What happens on a ping: only a ping signed with your webhook's secret is taken (the signature is checked first, in constant time); a forged, unsigned or foreign ping is ignored and nothing happens. A real ping only says that something changed. The workflow reads where it stopped last time (its cursor), and only if there is something new does it read the table again in full and send it as above. A repeated ping, or two pings for the same change, find nothing new and stop; a full read twice sends the same rows with the same key, so Ziffr records nothing twice. Airtable sends a time with each ping, but it also sends the same ping again when your n8n was unreachable, so the time is not used to refuse a ping: the cursor makes an old ping harmless. If a read fails after the cursor moved, the next ping or the daily read repairs it.
+
 ## What it does with a value
 
 - **A past period that already has a value is not sent again.** The first node asks Ziffr which periods are filled, so rerunning never overwrites or doubles what is there. A past period with no value is an **Import**, recorded without the Unusual Value check. To correct a past value, change it in Ziffr.
-- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a Submission Rule that adds (`add`) or keeps both (`keep_both`) a row that stays in the table is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
+- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a In-period Aggregation that adds (`add`) or keeps both (`keep_both`) a row that stays in the table is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
 - **Running twice records nothing twice.** The same rows send the same key, so a retried run replays Ziffr's first answer.
 - **A refused value fails the run**, so n8n shows it as failed and whoever watches it looks. The other values of the run were recorded all the same.
 

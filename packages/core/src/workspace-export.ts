@@ -31,10 +31,12 @@ import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
+import { afterRecords, AFTER_LINE_BUDGET } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
+export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -137,6 +139,8 @@ export async function workspaceExportState(actor: Actor, options: { sessionStart
 /** The plan of a file: its records up to the shares, what stays out, and what is needed to stream the numbers. */
 type Plan = {
   records: WorkspaceExportRecord[];
+  /** The records of version 4 (what lives inside the Workspace besides its numbers): written after the numbers, as the format orders them, read as they are written and never held all at once. `any` says whether there is a first one. */
+  after: { any: boolean; records: AsyncGenerator<WorkspaceExportRecord> };
   leftOut: LeftOut[];
   workspaceName: string;
   yearStart: number;
@@ -374,7 +378,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     const parts = (lists[m.id] ?? []).map((p) => ({ metric: metricLabel.get(p.part)!, first: p.first, ...(p.last ? { last: p.last } : {}) }));
     records.push({ kind: "total", metric: metricLabel.get(m.id)!, targets: m.total.targets, open: m.total.open, parts } satisfies TotalRecord);
   }
-  if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact's details never travel, and a person without an address cannot be invited.");
+  if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact travels as a contact record with a name and an email address, and a person without an address cannot be invited.");
 
 }
 
@@ -492,11 +496,11 @@ async function workflowRecords(c: Ctx): Promise<void> {
     const doc: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", name, dueWorkingDays: body.dueWorkingDays, steps: body.steps as WorkflowTemplateFile["steps"] };
     const why = !asked.length ? "no Metric of the file uses it" : exportDocumentProblem("workflow", doc);
     if (why) { skip("Workflow", name, `Left out: ${why}`); continue; }
-    const lost = [config.steps.some((s) => s.type === "tell") && "its Tell steps", config.steps.some((s) => s.type === "approve") && "who approves", config.steps.some((s) => s.type === "checklist" && s.readGroup !== undefined) && "the Group a checklist item is kept to (its words come along)", config.steps.some((s) => s.type === "checklist") && "who its checklist items go to", config.steps.some((s) => s.type === "send_snapshot") && "the dashboard and the people its Send Snapshot step sends to", hidden > 0 && `${hidden} checklist item${hidden === 1 ? "" : "s"} you may not read`, config.asking && "its own asking days and hour", config.lockSummary && "its lock summary"].filter(Boolean);
+    const lost = [config.steps.some((s) => s.type === "tell") && "its Tell steps", config.steps.some((s) => s.type === "approve") && "who approves", config.steps.some((s) => s.type === "checklist" && s.readGroup !== undefined) && "the Group a checklist item is kept to (its words come along)", config.steps.some((s) => s.type === "checklist") && "who its checklist items go to", config.steps.some((s) => s.type === "send_snapshot") && "the dashboard and the people its Send Snapshot step sends to", hidden > 0 && `${hidden} checklist item${hidden === 1 ? "" : "s"} you may not read`, config.lockSummary && "its lock summary"].filter(Boolean);
     if (lost.length) skip("Workflow", name, `Stays behind: ${lost.join(", ")}. The file holds how many Approvers there are, never who.`);
     const label = `w${labelOf.workflow.size + 1}`;
     labelOf.workflow.set(w.id as number, label);
-    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked });
+    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked, ...(config.asking && !c.everything ? { asking: config.asking } : {}) });
   }
 
 }
@@ -526,7 +530,7 @@ async function shareRecords(c: Ctx): Promise<void> {
 /** The records of Set ups from Packs stay behind, and the Owner is told: the file holds no Positions (spec 0058). */
 async function setUpRecordsStay(c: Ctx) {
   const { count } = await db().from("pack_setups").select("id", { count: "exact", head: true }).eq("workspace_id", c.ws);
-  if (count) c.skip("Set ups from Packs", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
+  if (count) c.skip("Set ups from Starter Kits", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
 }
 
 /** Reads everything but the numbers into records, as the actor, and says what does not fit. */
@@ -578,6 +582,12 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   await shareRecords(c);
   records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
+  // Version 4 (spec 0111): never read for the demo, whose people are made up and whose copy is made from the records above.
+  const slugLabel = new Map(allMetrics.flatMap((m) => (metricLabel.has(m.id) ? [[m.slug, metricLabel.get(m.id)!] as const] : [])));
+  const afterGen: AsyncGenerator<WorkspaceExportRecord> = everything ? emptyRecords() : afterRecords({ actor, metricLabel, personLabel: c.personLabel, dashboardLabel: c.labelOf.dashboard, slugLabel, skip });
+  // Only the first record is read now, to know whether the file is a version 4; the rest is read while it is written (the caps of the kinds are kept there).
+  const firstAfter = await afterGen.next();
+  const after = { any: !firstAfter.done, records: firstAfter.done ? afterGen : prepend(firstAfter.value, afterGen) };
   // More of a kind than the format holds is refused now, before a byte goes out, not found by the writer half way.
   const kinds = new Map<string, number>();
   for (const r of records) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
@@ -586,8 +596,10 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   if (records.some((r) => r.kind === "total")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_TOTALS_FORMAT;
   // One that holds an Offer is newer still (spec 0088).
   if (records.some((r) => r.kind === "offer")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_OFFERS_FORMAT;
+  // One that holds anything of version 4, or a Workflow's asking schedule, is the newest: an older Ziffr refuses it by name.
+  if (after.any || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
-  return { records, leftOut, workspaceName: headerName, yearStart, metrics, labels };
+  return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels };
 }
 
 /**
@@ -698,7 +710,27 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
   };
   // Labels are compared by JavaScript code units, the order the format wants for its Target Series and Projections.
   for (const m of [...p.metrics].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))) yield* numbersOf(actor, m, p.yearStart, names, tally);
+  // What lives inside the Workspace comes last, so a Lock is read after the values it locks.
+  // The records of version 4 are held to the caps of the format here, where they are written: more of a kind than it holds,
+  // or one line longer than a line may be, is left out with a notice, never a refused file.
+  const counts = new Map<string, number>();
+  for (const r of p.records) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+  const cut = new Map<string, number>();
+  let long = 0;
+  for await (const r of p.after.records) {
+    const max = (WORKSPACE_EXPORT_LIMITS.perKind as Record<string, number>)[r.kind];
+    if (Buffer.byteLength(JSON.stringify(r), "utf8") > AFTER_LINE_BUDGET) { long++; continue; }
+    const n = (counts.get(r.kind) ?? 0) + 1;
+    if (max !== undefined && n > max) { cut.set(r.kind, (cut.get(r.kind) ?? 0) + 1); continue; }
+    counts.set(r.kind, n);
+    yield r;
+  }
+  for (const [kind, n] of cut) p.leftOut.push({ what: "Workspace", name: `${n.toLocaleString("en")} ${kind} record${n === 1 ? "" : "s"}`, why: `Left out: a Workspace Export holds at most ${((WORKSPACE_EXPORT_LIMITS.perKind as Record<string, number>)[kind]).toLocaleString("en")} of them.` });
+  if (long) p.leftOut.push({ what: "Workspace", name: `${long.toLocaleString("en")} record${long === 1 ? "" : "s"}`, why: "Left out: a line of the file is limited in size and these were longer." });
 }
+
+async function* emptyRecords(): AsyncGenerator<never> {}
+async function* prepend<T>(first: T, rest: AsyncGenerator<T>): AsyncGenerator<T> { yield first; yield* rest; }
 
 // -----------------------------------------------------------------------------------------------------------------------
 // The download.
@@ -707,37 +739,43 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
 export type WorkspaceExportDownload = { filename: string; stream: AsyncGenerator<Uint8Array>; leftOut: LeftOut[] };
 
 /**
- * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it started,
+ * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it began,
  * and hands back the stream of the file (gzipped), built while it is read and never stored. The caller sends the stream
  * as it is and, if it throws, ends the response with an error rather than a short file. When the stream ends, or is cut,
  * the Audit Log records how many bytes and values it held and whether it was complete. `now` is for tests.
  */
-export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null } = {}): Promise<WorkspaceExportDownload> {
+export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<WorkspaceExportDownload> {
   await assertOwner(actor);
   const now = options.now ?? new Date();
   const recent = (at: Date | null | undefined) => Boolean(at) && now.getTime() - at!.getTime() <= SIGN_IN_WINDOW_MS;
   // The account's last sign-in, and, when the caller knows it, the start of this very session: a session that was
   // signed in long ago does not become fresh because the Owner signed in on another device a moment ago.
   if (!recent(await lastSignIn(actor.personId)) || (options.sessionStartedAt !== undefined && !recent(options.sessionStartedAt))) throw new SignInTooOld();
-  // The start is recorded before the limit is counted, so requests that arrive together count each other.
-  await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip: options.gzip !== false } });
+  // The hour is counted from exports that got a place, so a refusal for being busy does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
   const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("kind", "export.workspace").gte("at", new Date(now.getTime() - 3_600_000).toISOString());
-  if ((count ?? 0) > WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
+  if ((count ?? 0) >= WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
   const p = await plan(actor);
   const gzip = options.gzip !== false;
   const tally = { values: 0, leftOut: 0 };
   let bytes = 0;
   let complete = false;
+  let started = false;
+  // Recorded as soon as the export has a place, before anything is built: an attempt that is cut off, times out or is
+  // refused as too big still counts toward the hour; only the refusal for being busy (no place taken) does not.
+  const onStart = async () => {
+    started = true;
+    await auditOrRefuse(actor, { kind: "export.workspace", object: { type: "workspace", id: actor.workspaceId }, details: { format: WORKSPACE_EXPORT_FORMAT, gzip } });
+  };
   async function* counted() {
     try {
-      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip })) {
+      for await (const chunk of writeWorkspaceExport(recordsOf(actor, p, tally), { gzip, sealed: true, signal: options.signal, owner: actor.workspaceId, onStart })) {
         bytes += chunk.byteLength;
         yield chunk;
       }
       complete = true;
     } finally {
-      // However it ended: finished, failed or cut off by the person closing the download.
-      await audit(actor, { kind: "export.workspace_finished", object: { type: "workspace", id: actor.workspaceId }, details: { complete, bytes, values: tally.values, numbers_left_out: tally.leftOut, left_out: p.leftOut.length } }).catch(() => {});
+      // However it ended: finished, failed or cut off by the person closing the download (nothing when it never started).
+      if (started) await audit(actor, { kind: "export.workspace_finished", object: { type: "workspace", id: actor.workspaceId }, details: { complete, bytes, values: tally.values, numbers_left_out: tally.leftOut, left_out: p.leftOut.length } }).catch(() => {});
     }
   }
   return { filename: `ziffr-workspace-${new Date().toISOString().slice(0, 10)}.jsonl${gzip ? ".gz" : ""}`, stream: counted(), leftOut: p.leftOut };

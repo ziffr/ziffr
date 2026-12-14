@@ -11,7 +11,7 @@ import { startPublisherDomain, verifyPublisherDomain } from "./publisher-domain"
 import { addMetricToReleaseList, createReleaseList, publishRelease } from "./release-lists";
 import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink, signInWithRecipientLink, whyLinkFailed } from "./recipient-reader";
 import { eraseRecipientData, hideRecipientView, inviteRecipient, listRecipients, revokeRecipient } from "./recipients";
-import { mailboxKey } from "@ziffr/core/mail";
+import { mailBlockMarks, mailboxKey } from "@ziffr/core/mail";
 import { addressHashOf, exactHashOf, INVITES_PER_HOUR, secretHash } from "./recipient-rules";
 import { sealRow } from "@ziffr/core/sealed-columns";
 
@@ -122,6 +122,18 @@ describe("the link", () => {
     expect(await redeemRecipientLink(code, asked.nonce)).not.toBeNull();
     expect(await redeemRecipientLink(code, asked.nonce)).toBeNull();
     expect(await whyLinkFailed(code, asked.nonce)).toBe("used");
+  });
+
+  it("is sent even where the address is under a Mail Block: the Recipient just asked for it", async () => {
+    const s = await setup();
+    const who = `blocked-${crypto.randomUUID().slice(0, 8)}@x.com`;
+    await inviteRecipient(s.actor, s.list.id, who, s.deps);
+    const marks = mailBlockMarks(who);
+    await db().from("mail_blocks").insert({ address_hash: marks.complaint, reason: "complaint" }).throwOnError();
+    cleanups.push(async () => { await db().from("mail_blocks").delete().eq("address_hash", marks.complaint); });
+    sent.length = 0;
+    await requestRecipientLink(who, { network: null, base: s.deps.base, transport });
+    await expect.poll(() => sent.map((m) => m.to)).toEqual([who]);
   });
 
   it("says no longer works, not used, when this very use of the link found access ended", async () => {

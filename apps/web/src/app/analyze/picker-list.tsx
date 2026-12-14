@@ -3,7 +3,7 @@
 // questions grouped by what a person wants to know, as headings only. What fits the canvas comes first. A question that cannot work on the
 // canvas as it is stays in the list, greyed, with the reason in one line beside it (where history is short, how close it is): never silently
 // missing. Choosing a title opens it
-// in place: what it is, Use it when / Don't use it when, and (as `children`) the fields for its settings. Only what the core gave for
+// in place: what it tells, an example, when not to use it, what it cannot tell and how it can be wrong, and (as `children`) the fields for its settings. Only what the core gave for
 // this person is shown (it names no Metric they may not see).
 import { ChevronRight, Lock } from "lucide-react";
 import type { ReactNode } from "react";
@@ -16,12 +16,14 @@ import { Button } from "@/components/ui/button";
 function EntryDetails({ e }: { e: EntryView }) {
   return (
     <div className="space-y-1.5 text-xs text-muted-foreground">
-      <p><span className="font-medium text-foreground">What it is.</span> {e.sentence} <span className="text-[0.7rem]">({e.technical})</span></p>
-      <p><span className="font-medium text-foreground">Use it when.</span> {e.useWhen}</p>
+      <p><span className="font-medium text-foreground">What it tells you.</span> {e.sentence}</p>
+      <p><span className="font-medium text-foreground">For example.</span> {e.example}</p>
       <div>
         <p className="font-medium text-foreground">Don&rsquo;t use it when.</p>
-        <ul className="list-disc space-y-0.5 pl-4">{e.dontUseWhen.map((d) => <li key={d}>{d}</li>)}</ul>
+        <ul className="list-disc space-y-0.5 pl-4">{e.notWhen.map((d) => <li key={d}>{d}</li>)}</ul>
       </div>
+      <p><span className="font-medium text-foreground">It can&rsquo;t tell you.</span> {e.cannot}</p>
+      <p><span className="font-medium text-foreground">It can be wrong.</span> {e.wrong}</p>
       <p>Needs {e.needs}.</p>
     </div>
   );
@@ -47,6 +49,8 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
           : <Lock aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground" />}
         <span className="min-w-0 flex-1">
           <span dir="auto" className={cn("break-words", ok ? "font-medium text-foreground" : "font-medium")}>{e.name}</span>
+          {/* The technical name, in small type under the question, for people who know it or want to look it up. */}
+          <span dir="auto" className="block break-words text-xs font-normal text-muted-foreground">{e.technical}</span>
           {!e.fit.ok && <span dir="auto" className="block break-words text-xs text-foreground/80" role="note">{e.short ? e.short.words : <><span className="font-medium">Not now.</span> {e.fit.reason}</>}</span>}
         </span>
       </Button>

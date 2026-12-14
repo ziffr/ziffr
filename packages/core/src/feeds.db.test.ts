@@ -103,6 +103,14 @@ describe("making Feeds and their keys", () => {
     expect(await feedNames(w.actor(sara), [feedId, sara])).toEqual({ [feedId]: "CRM" });
     expect(await listFeeds(w.actor(sara))).toEqual([]);
   });
+  it("shows what a Feed's last call came to, in words only, to Owners and Admins", async () => {
+    const { w, sara, feedId, feed } = await withFeed();
+    expect((await listFeeds(w.actor(sara))).find((f) => f.id === feedId)!.last_call_outcome).toBeNull();
+    const c = await claimFeedBatch(feed, 1);
+    await finishFeedBatch(feed, (c as { batchId: number }).batchId, 1, "unchanged");
+    expect((await listFeeds(w.actor(sara))).find((f) => f.id === feedId)!.last_call_outcome).toBe("unchanged");
+  });
+
   it("renames a Feed, and its values show the new name", async () => {
     const { w, sara, feedId } = await withFeed();
     await renameFeed(w.actor(sara), feedId, "HubSpot");
@@ -183,7 +191,7 @@ describe("what a Feed Key sees", () => {
 });
 
 describe("a Feed's batch", () => {
-  it("records each item under the Feed and its key through the Submission Rule, one bad item stopping none", async () => {
+  it("records each item under the Feed and its key through the In-period Aggregation, one bad item stopping none", async () => {
     const { m, feed, feedId, keyId } = await withFeed({ submission_rule: "reject" });
     const r = await submitFeedObservations(feed, [
       { metric: m.slug, value: 7, breakdown: [{ label: "EMEA", value: 7 }] },

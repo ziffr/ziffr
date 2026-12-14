@@ -1,4 +1,4 @@
-// Paste values (spec 0026; GLOSSARY: Observation, Token, Submission Rule, Lock, Unusual Value, Approval, Import): a
+// Paste values (spec 0026; GLOSSARY: Observation, Token, In-period Aggregation, Lock, Unusual Value, Approval, Import): a
 // signed-in person's paste from a spreadsheet, previewed without writing and then recorded value by value through
 // submitValue, on the web form, through a Token they hold. Only Metrics they may see are read, so one they cannot
 // see is never named; only Metrics they submit for are recorded. "Record as history" makes a paste an Import, only
@@ -43,7 +43,7 @@ export const PASTED_VALUES_PER_DAY_IN_DEMO = 500;
 const dailyLimit = async (actor: Actor) => (actor.workspaceId === DEMO_WORKSPACE_ID ? PASTED_VALUES_PER_DAY_IN_DEMO : await sendingLimit("valuesPerFeed"));
 
 /** What a value of a paste does, or did: recorded as it stands, recorded as history (an Import), replacing, added to
- * or kept beside the value there, a proposed Correction for a Locked period, refused by the Submission Rule or for
+ * or kept beside the value there, a proposed Correction for a Locked period, refused by the In-period Aggregation or for
  * being in the paste twice, or refused for another reason. Whether it asks for Approval is said beside it. */
 export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "locked" | "duplicate" | "refused";
 
@@ -261,7 +261,7 @@ function inRecordingOrder(values: PasteValue[]): PasteValue[] {
 }
 
 /** Previews a paste for the actor (spec 0026, "The preview"): every value with what it would do under the Metric's
- * Submission Rule, Locks, Unusual Value check and Approvals, as of now, without writing anything. */
+ * In-period Aggregation, Locks, Unusual Value check and Approvals, as of now, without writing anything. */
 export async function previewValues(actor: Actor, input: PasteInput): Promise<PasteReport | PasteRefusal> {
   const c = check(input);
   const s = await settingFor(actor);

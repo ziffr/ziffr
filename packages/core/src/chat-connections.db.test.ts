@@ -28,10 +28,10 @@ const slackUser = () => `U${randomUUID().replace(/[^0-9a-f]/g, "").slice(0, 9).t
 const TOKEN = ["bot", "token", "for", "tests", "only", "0123456789"].join("-");
 
 async function ws(name = "Test") { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
-/** A second Workspace in the Organisation of `of`. */
+/** A second Workspace in the Organisation of `of`, with Slack switched on in it (spec 0112 ticket 3: only those are offered). */
 async function sibling(of: string, name: string) {
   const id = randomUUID();
-  await db().from("workspaces").insert({ id, name, organisation_id: await organisationIdOf(of) }).throwOnError();
+  await db().from("workspaces").insert({ id, name, organisation_id: await organisationIdOf(of), slack_used_at: new Date().toISOString() }).throwOnError();
   cleanups.push(async () => { await db().from("workspaces").delete().eq("id", id); });
   return id;
 }

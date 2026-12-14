@@ -1,6 +1,6 @@
-// A table of values from programs (spec 0082, #1731; GLOSSARY: Access Key, Source, Submission Rule, Lock, Approval):
+// A table of values from programs (spec 0082, #1731; GLOSSARY: Access Key, Source, In-period Aggregation, Lock, Approval):
 // periods down, Metrics across, well beyond the 50 values of `submitObservations`. Every filled cell goes through that
-// same operation, so it meets what one value meets: who submits for the Metric, its Sources, Submission Rule, Locks,
+// same operation, so it meets what one value meets: who submits for the Metric, its Sources, In-period Aggregation, Locks,
 // condensed periods and Approvals. Nothing is shortcut: the table only saves the program the 50-value chunks.
 // Outside data: shapes, sizes and periods are checked whole and first, so a table that is refused wrote nothing; after
 // that one cell is refused on its own and never stops or changes the others.
@@ -69,7 +69,7 @@ export async function submitValueTable(actor: Actor | KeyActor, table: ValueTabl
   // Cells an earlier call of the same Idempotency-Key took (in this same order) keep their stored results.
   const results: TableCellResult[] = resumedResults(progress, cells.length);
   const already = results.length;
-  let untouched = results.every((r) => r.status === "which_period");
+  let untouched = results.every((r) => r.status === "which_period" || (r.status === "refused" && r.code === "raw_allowance"));
   const add = async (r: TableCellResult) => { results.push(r); await progress?.record(r); };
   // A Metric that answers not_found or forbidden for one cell answers the same for all its cells, without another lookup:
   // a hidden Metric and a missing one then cost the same one lookup per column, whatever the table holds (no timing oracle).

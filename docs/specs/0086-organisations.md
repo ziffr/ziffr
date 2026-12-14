@@ -2,6 +2,8 @@
 
 **Status:** draft. **Tracking issue:** #1959 (tickets #1960 to #1962 for steps 1 to 3).
 
+Decisions 4 (roster), 5 (one-step offboarding) and 7 (billing held by the Admins together) are replaced by spec 0114 (the Organisation Admin screens, 2026-12-13).
+
 Written after the owner's decisions of 2026-12-03 (listed below). Steps 1 to 3 are approved to build as an invisible foundation; steps 4 to 6 wait for a customer who needs them.
 
 ## Owner decisions that shape this spec

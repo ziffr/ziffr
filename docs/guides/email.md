@@ -18,6 +18,8 @@ ZIFFR_MAIL_FROM="Ziffr <ziffr@example.com>"
 
 Any provider with SMTP works. Use an address on a domain whose SPF and DKIM include that provider, or the mail lands in spam. Every email has a plain-text part, and most also an HTML part in the Workspace's Theme. A sign-in link has no Workspace yet, so its HTML part is Ziffr's own look: the name Ziffr, a button with the link (the address itself only as a small line under it, for apps that draw no buttons), and colours that stay readable in a dark mail app.
 
+**Decks mailed to people outside** (Deck Mails) can have a sender of their own: `ZIFFR_DECK_MAIL_FROM`, and with Amazon SES `ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET`. Put it on a subdomain such as `send.example.com` with its own SPF and DKIM. A hosted Installation mails no deck until it is set; a self-hosted one uses `ZIFFR_MAIL_FROM`.
+
 A send that fails is tried again after 1, 2, 4 and 8 minutes, then marked as not sent. Something has to run the retries: have a scheduler call the job every few minutes ([scheduled jobs](jobs.md)).
 
 ```sh skip="a cron recipe with the job secret, which the test app does not set"
@@ -103,7 +105,7 @@ The mailbox is not needed here. Each email gets a reply address of its own, `rep
 **Held replies.** Without that setting, or when the provider's header does not say pass, nobody vouches for the sender, so Ziffr holds the reply instead of taking it: nothing is recorded, posted or proposed yet. It emails the person the reply went to, at the address the Workspace keeps for them (never the address the reply came from), with a one-time link. The link opens a small page that shows the reply and what it would do; its **Confirm** button (a POST, so mail scanners that open links change nothing) then takes the reply as a vouched-for one would have been. The link works once and for 48 hours; an unknown, expired or used link shows the same "Link not known" page. At most three replies per email wait at once. Holding and confirming are in the Audit Log as *email_reply.held* and *email_reply.confirmed*. Replies that would record nothing anyway (no number in them) are answered at once and not held. Approvals are never taken by email without a vouching provider.
 
 **What a reply does.**
-- **To a Prompt:** the number is recorded, or a Breakdown with one row per line ("Shop 30"). The Metric's Submission Rule, Locks and Approvals apply, and the person gets a short email saying what became of it. If the Metric does not take values by email, they get their form link instead.
+- **To a Prompt:** the number is recorded, or a Breakdown with one row per line ("Shop 30"). The Metric's In-period Aggregation, Locks and Approvals apply, and the person gets a short email saying what became of it. If the Metric does not take values by email, they get their form link instead.
 - **To a question or task:** the reply lands in the Thread. A line `Correction: 1234` proposes a Correction.
 - **What is ignored:** quoted text and signatures are left out. Ziffr also ignores:
   - replies from another address than the one the email went to;
@@ -169,6 +171,33 @@ Every Prompt and reminder email has a one-click link, worded at the foot of the 
 - Signed in: **Your channels**, the Connectors page, or a Metric they send values for.
 - **Undo** on the page that has just stopped them (`undoEmailStop`): a secret made by that stop alone, valid 30 minutes and once. A link used again gets none.
 - The email the Metric's owner may have sent to them (`email-resume.ts`, `/api/unsubscribe/again/{token}`): a notice Delivery under the usual sending limits and trial, Practice, demo and Blocked rules, at most once in 30 days per person and Workspace, only to the mailbox they unsubscribed from. Its link is made as it is sent (only its hash is kept), has no reply address, works once for seven days and only on the page's button.
+
+## Bounces and spam reports (Amazon SES)
+
+Only for an Installation that sends through Amazon SES; with any other mail server nothing changes. Amazon reviews an account at a bounce rate of 5% and may stop its sending at 10%, so Ziffr should learn which addresses bounce. It receives SES's reports over Amazon SNS at `POST /api/email/ses-feedback`. Without a configured topic that address does not exist.
+
+A **permanent bounce** or a **complaint** (someone reported the mail as spam) blocks the address for all mail Ziffr sends, in every Workspace: a Mail Block. Temporary bounces block nothing. A bounce blocks exactly the address that bounced; a complaint blocks the mailbox, however it is spelled. Ziffr keeps only a one-way fingerprint.
+
+A Workspace is told of a block only where its own mail caused it, so nobody can test other people's addresses. For that Ziffr needs the id Amazon SES gives each mail, which its SMTP server answers with; through another SMTP relay the block holds, but no Workspace is told of it.
+
+Another mail that belongs to no Workspace, such as a welcome mail, is not sent and counts as failed. For every other Workspace a mail to a blocked address looks sent, and is not handed to the mail server, the way Amazon's own suppression list accepts and drops. If someone says a mail that shows as sent never arrived, lift the block for their address; the server log says "A mail was not handed over" each time, without the address.
+
+**Sign-in is not blocked.** A sign-in link or code (a Release List Recipient's link too), a sign-up or recovery mail, the mail about a changed address, the code that confirms deleting an account and the mails that follow about that deletion still go to a blocked address. So nobody is locked out, and the sign-in screen says nothing about an address. Where Supabase Auth sends sign-in mail itself (no Send Email Hook), Ziffr's blocks do not touch it.
+
+### Set up
+
+Use the AWS region your SES sends from.
+
+1. **Create an SNS topic** (type Standard), for example `ziffr-mail-feedback`, and set its signature version to 2: `aws sns set-topic-attributes --topic-arn <topic ARN> --attribute-name SignatureVersion --attribute-value 2`.
+2. **Let only SES publish to it.** The topic's access policy allows `sns:Publish` to the service `ses.amazonaws.com` with a condition on `AWS:SourceAccount` being your account, and to nobody else outside your account. Anyone who can publish to the topic can block addresses.
+3. **Tell Ziffr the topic**, before you subscribe: set `ZIFFR_SES_SNS_TOPIC_ARN` to the topic's ARN, on the Installation settings page or in the environment.
+4. **Subscribe the address**: protocol HTTPS, endpoint `https://ziffr.example.com/api/email/ses-feedback` (your site), raw message delivery off. Ziffr confirms the subscription itself; it shows **Confirmed** within a minute.
+5. **Send SES's reports to the topic**, for the identity (domain) you send from: **Notifications**, choose the topic for **Bounce** and **Complaint** feedback. With a configuration set, an SNS event destination for Bounce and Complaint does the same. Use one of the two. Mailed decks with a sender of their own need the same for that identity.
+6. **Let SES suppress bounces only**: `aws sesv2 put-account-suppression-attributes --suppressed-reasons BOUNCE`. With `COMPLAINT` in that list, SES itself silently drops every later mail to someone who reported one mail, sign-in links included. Addresses already on SES's list for a complaint are sent again once the setting is bounces only.
+
+To try it, send a mail to `bounce@simulator.amazonses.com` or `complaint@simulator.amazonses.com` (Amazon's simulator, which does not count against your rates), for example by inviting that address, then invite it again: the invitation says that mail to it does not arrive.
+
+An Installation Admin lifts a block on the Installation settings page, under **Mail**, by typing the address. If the address also sits on SES's suppression list, remove it there too: `aws sesv2 delete-suppressed-destination --email-address <address>`.
 
 ## Trying it locally
 

@@ -35,8 +35,8 @@ export const SLACK_BUTTONS = { approve: "ziffr_approve", stop: "ziffr_stop" } as
 /** Whether a new Slack Delivery in this workspace is really sent: Slack is set up and the workspace connected. */
 export async function slackSends(workspaceId: string): Promise<boolean> {
   if (workspaceId === DEMO_WORKSPACE_ID || !(await slackOn())) return false;
-  const { data } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
-  return Boolean(data);
+  // A hosted Organisation's Workspace sends only once it switched Slack on, and then through the Organisation's install.
+  return Boolean(await slackBot(workspaceId));
 }
 
 /** A Prompt's or reminder's buttons, and an approval task's: what the recipient can do without opening Ziffr. */

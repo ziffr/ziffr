@@ -11,6 +11,7 @@ import { demoEnabled } from "@/lib/demo-mode";
 import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
 import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { mayAddPack } from "@ziffr/core/packs";
+import { showsOrganisationRequests } from "@/lib/organisation-requests-link";
 import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
 import { AppShell } from "@/components/app-shell";
@@ -40,6 +41,7 @@ import { AccountDeletionBar } from "@/components/account-deletion-bar";
 import { WorkspaceDeletionBar } from "@/components/workspace-deletion-bar";
 import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
 import { myAccountDeletion } from "@ziffr/core/account-deletion";
+import { ClosingWorkspacesNotice } from "@/components/closing-workspaces-bar";
 import { organisationNamesOfWorkspaces } from "@ziffr/core/new-workspace-placement";
 import { orderForSwitcher } from "@ziffr/core/switcher-organisation-labels";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
@@ -47,6 +49,7 @@ import { Suspense } from "react";
 import { PhoneBlockGuard } from "@/components/phone-block-guard";
 import { isPhone, phoneBlockOn } from "@/lib/phone-block";
 import { Toaster } from "@/components/ui/sonner";
+import { RevealHost } from "@/components/reveal-confirm";
 import { FlashMessage } from "@/components/flash-message";
 import { Button } from "@/components/ui/button";
 import { DemoRefusalLinks } from "@/components/demo-refusal";
@@ -150,6 +153,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [shown, viewer, workspaceId, actor] = await Promise.all([getProfiles(), viewerId(), currentWorkspaceId(), currentActor()]);
   const { role } = actor;
   const packs = packsInSidebar(role, { demo, packDrafts: mayHavePackDrafts(actor) });
+  // The Organisation Requests inbox shows in Settings only for Owners and Admins, and only where the Organisation screens exist (spec 0114); the page and the core check again.
+  const organisationRequests = await showsOrganisationRequests(role, actor.workspaceId, demo);
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
@@ -240,6 +245,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
       {overLimit && <OverLimitBar words={overLimit} />}
       {workspaceGoing && <WorkspaceDeletionBar canCancel={actor.role === "owner"} day={new Date(workspaceGoing.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
+      <ClosingWorkspacesNotice personId={actor.personId} keyed={!!actor.key} demo={!!demo} workspaceId={workspaceId} />
       {deletion && <AccountDeletionBar now={deletion.path === "now"} day={new Date(deletion.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       {/* After signing in, once, on a phone (spec 0055): the demo is no sign-in, and an ended trial has nothing to come back
           to. It waits while the Setup line or the First Steps line asks for something. */}
@@ -259,7 +265,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, organisationRequests)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>
@@ -269,6 +275,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {/* Not over a flow of questions: First Steps and "Use this pack". */}
         {feedback && !atFirstSteps && !asks.get("x-ziffr-use-pack") && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
+        <RevealHost />
         <FlashMessage />
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
@@ -338,6 +345,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         </SlideOverProvider>
         <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />
+        <RevealHost />
         <FlashMessage />
         <ServiceWorker />
       </body>

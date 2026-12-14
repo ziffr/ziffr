@@ -9,8 +9,8 @@ import { chartTitle } from "../chart";
 import type { Obj, Stroke } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
-import { cannotHeadline, headlineOf } from "./headlines";
-import { breakdownPeriod, listedData, midLine, nameOf, NOT_THERE, periodWords, sourceOf, unitWords, valueIn } from "./listed";
+import { headlineOf } from "./headlines";
+import { breakdownPeriod, leadOf, midLine, NOT_THERE, periodWords, sourceOf, unitWords, valueIn } from "./listed";
 
 /** One piece of a column: which part it is (null: what its row holds beyond its parts) and its share of the column. */
 export type MosaicPiece = { part: number | null; share: number; text: string };
@@ -122,11 +122,9 @@ export const mosaic: SlideType<MosaicContent> = {
   wide: true,
   /** The latest Breakdown with parts as shares, or the sentence that says why it cannot be one. */
   fill(slide, data, deck) {
-    const listed = listedData(slide, data);
-    if (!listed) return NOT_THERE;
-    const metric = listed.metrics[0]!;
-    const name = nameOf(metric);
-    const cannot = (why: string) => ({ headline: cannotHeadline("split", name), source: sourceOf([metric]), cannot: why });
+    const lead = leadOf(slide, data, "split", true);
+    if (!lead) return NOT_THERE;
+    const { listed, metric, name, cannot } = lead;
     const period = breakdownPeriod(metric, listed.data);
     if (!period) return cannot(`${name} has no Breakdown yet.`);
     const rows = listed.data.breakdowns[metric.id]![period]!;

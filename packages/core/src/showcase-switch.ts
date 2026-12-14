@@ -31,6 +31,13 @@ export async function showcaseApiIsOn(): Promise<boolean> {
   return (await showcasesAreOn()) && (await settingIsOn("ZIFFR_SHOWCASE_API"));
 }
 
+/** Whether a CI workflow may exchange its GitHub token for a short Showcase Key (installation_settings ZIFFR_SHOWCASE_OIDC, off unless
+ * "true", "1" or "yes"), and only where the API is on too. On means this Installation may make the one outbound call that fetches
+ * GitHub's public signing keys (spec 0102 decision 37); a self-hosted Installation that wants no outbound call leaves it off. */
+export async function showcaseOidcIsOn(): Promise<boolean> {
+  return (await showcaseApiIsOn()) && (await settingIsOn("ZIFFR_SHOWCASE_OIDC"));
+}
+
 /** The words for what a Showcase-only Installation refuses to send or to call (spec 0101 decision 30, ADR 0021). */
 export const SHOWCASE_ONLY_REFUSED = "This Ziffr holds Showcases only: nothing is sent from it and nothing outside is called.";
 

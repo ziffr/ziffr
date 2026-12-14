@@ -29,7 +29,7 @@ export const SECTIONS: readonly DigestSection[] = [
     ["docs/user-guide/13-analyze.md", 5000], ["docs/user-guide/14-decks-and-themes.md", 5000], ["docs/user-guide/15-actions.md", 5000],
     ["docs/user-guide/20-release-lists.md", 4000], ["docs/user-guide/21-offered-metrics.md", 3000]] },
   { title: "Packs and templates", lead: "Ready-made sets of Metrics, dashboards and Workflows.", files: [
-    ["docs/user-guide/05-templates.md", 6000], ["docs/user-guide/19-packs.md", 10000], ["docs/guides/packs.md", 8000]] },
+    ["docs/user-guide/05-templates.md", 6000], ["docs/user-guide/19-starter-kits.md", 10000], ["docs/guides/packs.md", 8000]] },
   { title: "Connecting systems and sending numbers in", lead: "Connectors, Feeds, the API and the chat apps.", files: [
     ["docs/user-guide/04-connecting.md", 10000], ["docs/guides/connect-any-system.md", 6000], ["docs/guides/feeds.md", 6000], ["docs/guides/api.md", 4000],
     ["docs/guides/mcp.md", 5000], ["docs/guides/email.md", 3000], ["docs/guides/slack.md", 3000], ["docs/guides/teams.md", 3000],

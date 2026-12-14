@@ -19,7 +19,7 @@ const ALLOWED = new Set([
   "packages/core/src/calculated-values.ts", // reads the offered inputs as a member of the target to store the calculated values (spec 0104 ticket 3); the only writer of them
   "packages/core/src/derived-offered.ts", // calculations over offered inputs (spec 0104 ticket 2): the acting person first, `member` only, only ids kept; no values yet
   "packages/core/src/offered-metric-page.ts", // the page of one Offered Metric (spec 0100 ticket 12): acting person first, `member` only, one refusal
-  "packages/core/src/peer-standing-views.ts", // the fund Owner's publish step (spec 0097 ticket 7): the acting person first, `member` only, checks each peer is offered to this Workspace; reads names, never a value, and only ee/peer-standing imports it
+  "packages/core/src/peer-standing-views.ts", // the fund Owner's publish step (spec 0097 ticket 7): the acting person first, `member` only, checks each peer is offered to this Workspace; publishes from names, and reads values only for the reduced result of ee/peer-standing (the one importer), as `member`, never past rounding and bands
   "packages/core/src/offered-picker.ts", // the picker list (spec 0100 ticket 3): the acting person first, `member` only, a cut list of names and ids
   "packages/core/src/templates.ts", // saving a template that holds an Offered Metric (spec 0100): member read, Beyond members must be on
   "packages/core/src/template-offered.ts", // the Beyond members check of templates and Pack paths, read as `beyond` (spec 0100)
@@ -85,6 +85,9 @@ describe("who may read Offered Metrics", () => {
       .map((f) => relative(root, f));
     expect(users.filter((f) => ![
       "packages/core/src/deck-read.ts", // the read itself
+      "packages/core/src/deck-pdf.ts", // ticket #2732: the server-made PDF is a file that leaves Ziffr, so the same `forFile` read, as the person themselves
+      "packages/core/src/api-decks.ts", // ticket #2732: a key's read, always `forFile` (beyond: the Offer's switch, no source named)
+      "packages/core/src/deck-mails.ts", // ticket #2934: a mailed Deck leaves Ziffr, so the same `forFile` read as a key's file (beyond: the Offer's switch, no source named)
       "packages/core/src/demo-role-packs.ts", // reads a demo Deck as the demo's own lead, to check it, never sent
       "apps/web/src/decks/slides/made-drawing.ts", // the drawing and the link drawing (no offered block on a link)
       "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: names no source, audited

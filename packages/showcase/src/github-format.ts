@@ -30,3 +30,15 @@ export function escapeMarkdown(s: string): string {
 export function githubAnnotations(file: string, mistakes: readonly Mistake[]): string[] {
   return mistakes.map((m) => `::error file=${escapeProperty(file)}${m.line ? `,line=${m.line}` : ""},title=${escapeProperty(m.path || "(file)")}::${escapeData(`${m.message} ${m.fix}`)}`);
 }
+
+/** Takes every `::` out of a line, so no text of a file or a server can start a workflow command (spec 0102 decision 8). */
+const noCommand = (s: string): string => s.replace(/:{2,}/g, ": :");
+
+/** The lines of a command's result for a GitHub job (`--format github`): a failure is one annotation per line, a success is plain lines made safe for a
+ * job summary (no HTML, no mention, no link, no workflow command). The lines are data, whatever they hold. */
+export function githubOutput(out: readonly string[], code: number): string[] {
+  const lines = out.filter((l) => l.trim() !== "");
+  return code === 0
+    ? lines.map((l) => noCommand(escapeMarkdown(l)))
+    : lines.map((l) => `::error title=Showcase::${escapeData(noCommand(l))}`);
+}

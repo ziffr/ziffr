@@ -19,7 +19,7 @@ import type { Actor, WorkspaceRoleName } from "./actor";
 import { takeCaptureTurn } from "./capture-limit";
 import { takeCapture } from "./mail-capture-take";
 import { isPracticeOrShowcase } from "./practice";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { quickAddOf } from "./workspace-settings";
 import { addressIn } from "./mail";
 import { recordAudit } from "./audit-log";
@@ -223,7 +223,7 @@ async function findCapture(token: string, row: { id: unknown; capture_address_id
   const workspaceId = to.workspace_id as string, personId = to.person_id as string;
   if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(workspaceId)) || (await trialEnded(workspaceId)) || !(await quickAddOf(workspaceId))) return null;
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
-  if (!member || (await personBlocked(personId))) return null;
+  if (!member || (await personBlockedIn(personId, workspaceId))) return null;
   const address = await addressIn(workspaceId, personId);
   if (!address || !equal(sha(address.toLowerCase()), String(row.address_hash))) return null;
   const text = open(token, ofAddress(to.id as number), String(row.sealed_text));

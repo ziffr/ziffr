@@ -7,20 +7,25 @@
 // SECURITY: who may is checked on every call (assertInstallationAdmin). Deleting is the one database step
 // delete_showcase_workspace / delete_showcase_organisation, each keyed on the Showcase's id: a Workspace or an Organisation
 // without that mark cannot be reached by it, whatever its name, and the demo and Practice Workspaces never carry one.
+import { handOverContent } from "./content-handover";
+import { offeredKey } from "./offered-overlay";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import { OFFERS_OFF_MESSAGE, type ExpandedShowcase } from "@ziffr/showcase";
-import { Forbidden, type Actor } from "./actor";
+import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { visibleMetricIds } from "./access";
 import { share, shareWithGroup } from "./sharing";
 import { placeWidget, removeWidget, saveLayout } from "./dashboards";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { makeOffer } from "./offers";
+import { makeOffer, setOfferAllowCalculations } from "./offers";
+import { createDerivedMetric } from "./derived-metrics";
+import { recomputeCalculatedMetric } from "./calculated-values";
 import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { recordShowcaseKpis } from "./showcase-kpi-records";
 import { isShowcaseRunnerActor } from "./showcase-runner-actor";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { verifyLive } from "./showcase-verify";
@@ -30,7 +35,7 @@ import { createPlace, writeInto, type Written, type WrittenPerson } from "./work
 import { applyImportPlan } from "./workspace-import-people";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { writeValueNote } from "./value-notes";
-import { createAlert } from "./alerts";
+import { AlertRefused, createAlert } from "./alerts";
 import { writeShowcaseHistory } from "./showcase-history";
 import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflows";
 import type { AlertCondition } from "./alert-rules";
@@ -43,19 +48,26 @@ import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again (the doctor prints it). */
-export const RUNNER_VERSION = 6;
+export const RUNNER_VERSION = 8;
 
 /** What one run did to one Workspace of the file. */
-export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
+export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged";
+  /** How many allowed ranges of the file the build left out (a Total takes none; a range the Metric's own Targets lie outside of is not kept). */
+  rangesLeftOut?: number };
 /** What `apply` did, and what the file asks for that is not built yet. */
 export type ApplyReport = { showcase: string; organisationId: string; workspaces: ShowcaseWorkspaceReport[]; offers: number; todo: string[]; verified?: VerifyReport };
+
+/** Refuses an id that is not one a Showcase's mark allows. */
+function assertShowcaseId(showcase: unknown): void {
+  if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("A Showcase's id is lower-case letters, digits and hyphens, starting with a letter, at most 40 long.");
+}
 
 /** Who may run, and that the Installation has Showcases on, and that the id is one the mark allows. */
 async function allowed(actor: InstallationActor, showcase: string): Promise<void> {
   // The service's own Runner person (showcase-runner-actor.ts) is an object only the job code can make; no one signs in as it.
   if (!isShowcaseRunnerActor(actor)) await assertInstallationAdmin(actor);
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
-  if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("A Showcase's id is lower-case letters, digits and hyphens, starting with a letter, at most 40 long.");
+  assertShowcaseId(showcase);
 }
 
 /** Reads the live Showcase back and compares it with the file, item by item (spec 0098, Showcase verify); changes nothing.
@@ -87,8 +99,8 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 }
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
-function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
+function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown, sources: unknown = []): string {
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, k: [c.calculated, sources], h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -106,7 +118,7 @@ async function* numbered(records: WorkspaceExportRecord[]): AsyncGenerator<{ rec
 
 /** Makes the people of the file made-up people of the Workspace: their own address under `.invalid`, no sign-in, their
  * Groups. The Runner's own person is the Workspace's Owner, so a file's Owner is an Admin here. */
-async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>, profileOf: Map<string, string>): Promise<void> {
+async function keepMadeUp(actor: Actor, showcase: string, slug: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>, profileOf: Map<string, string>): Promise<void> {
   for (const p of people) {
     const was = byLabel.get(p.label);
     const id = randomUUID();
@@ -115,9 +127,11 @@ async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[
     // made-up people. Stable for the same Showcase, so a run again makes the same address.
     const email = was && /\.invalid$/i.test(was.email) ? was.email.replace(/\.invalid$/i, `.${showcase}.invalid`) : madeUpAddress(p.plan.name, id);
     const { error } = await db().from("profiles").insert({ id, name: p.plan.name, role: "", color: "#6B7280", email, made_up_in: actor.workspaceId });
-    if (error) throw new Error("A made-up person could not be added.");
+    if (error) throw new ShowcaseRefused(error.code === "23505"
+      ? `${slug}: ${p.plan.name} could not be added: the address ${email.replace(/\.[a-z0-9-]+\.invalid$/i, ".invalid")} is already used by another made-up person of this Showcase. Give each person one address in one Workspace, such as name.workspace@example.invalid.`
+      : `${slug}: ${p.plan.name} could not be added as a made-up person.`);
     const { error: joined } = await db().from("memberships").insert({ workspace_id: actor.workspaceId, user_id: id, role: p.role });
-    if (joined) throw new Error("A made-up person could not be added.");
+    if (joined) throw new ShowcaseRefused(`${slug}: ${p.plan.name} could not be added to the Workspace.`);
     profileOf.set(p.label, id);
     await applyImportPlan(actor.workspaceId, id, p.role, { ...p.plan, groups: p.groups.map(groupOf) });
   }
@@ -174,6 +188,16 @@ async function makePacksAndFeeds(owner: Actor, c: CompiledWorkspace, written: Wr
   }
 }
 
+/** An Alert the core refused, in the file's own words: who, which Metric, and the way out. A Metric the person cannot see is answered
+ * "not found" by the core (it never says a Metric exists), so here it is told as what the file did. Anything else is passed on. */
+export function alertRefusal(slug: string, n: number, a: { metric: string; by: string | null }, e: unknown): unknown {
+  if (e instanceof ShowcaseRefused) return e;
+  const who = a.by === null ? "The Metric's owner" : `“${a.by.slice(0, 80)}”`;
+  if (e instanceof Forbidden) return new ShowcaseRefused(`${slug}: Alert ${n}: ${who} cannot see the Metric “${a.metric.slice(0, 80)}”. Name as \`by\` its owner, a submitter or a person it is shared with, or share the Metric with ${a.by === null ? "them" : `“${a.by.slice(0, 80)}”`}.`);
+  if (e instanceof AlertRefused) return new ShowcaseRefused(`${slug}: Alert ${n} on “${a.metric.slice(0, 80)}”: ${e.message}`);
+  return e;
+}
+
 /** Workflows, Stand-ins, Alerts and history (widening B). Each goes through the core's own operation as the person who owns the
  * thing: a Metric's Owner attaches its Workflow and names its Stand-in. Values were imported before a Workflow is attached, so no
  * Approval starts; the Asking Schedule is stored as intent and the daily job skips a Showcase Workspace; history is written as
@@ -198,7 +222,13 @@ async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written,
     // Away is the person's own, set by the Workspace's Owner as the core allows.
     if (s.away) await setAway(owner, person(s.submitter), s.away.starts, s.away.ends);
   }
-  for (const a of c.alerts) await createAlert(as(a.by), { metricId: metricId(a.metric), condition: a.condition as AlertCondition, delivery: a.delivery as AlertDelivery });
+  for (const [i, a] of c.alerts.entries()) {
+    try {
+      await createAlert(as(a.by), { metricId: metricId(a.metric), condition: a.condition as AlertCondition, delivery: a.delivery as AlertDelivery });
+    } catch (e) {
+      throw alertRefusal(c.slug, i + 1, a, e);
+    }
+  }
   const idOf = (label: string) => person(label);
   await writeShowcaseHistory(owner, {
     prompts: c.history.prompts.map((p) => ({ metricId: metricId(p.metric), personId: idOf(p.person), period: p.period, askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: p.reminders })),
@@ -208,19 +238,21 @@ async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written,
 }
 
 /** Builds one Workspace of the file, still marked importing, then opens it. Returns its id. A half-made one is deleted. */
-async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void): Promise<string> {
+async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void, at: { step: string } = { step: "" }): Promise<{ id: string; rangesLeftOut: number }> {
   const mark = { id: showcase, slug: c.slug, organisationId };
+  at.step = "making the Workspace";
   const workspaceId = await createPlace(actor.personId, c.header, undefined, mark);
   made(workspaceId);
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   const byLabel = new Map(c.people.map((p) => [p.id, p]));
   const profileOf = new Map<string, string>();
+  at.step = "importing the people, Metrics and values";
   const written = await writeInto(actor.personId, workspaceId, c.header, {
     records: numbered(c.records),
     totals: new Set(c.totals),
     keepSource: true,
     isSelf: () => false,
-    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel, profileOf),
+    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, c.slug, list, groupOf, byLabel, profileOf),
   });
   // A deck is made by the Runner's own person; a deck with an owner of the file is handed to them here, inside the build (the
   // core has no hand-over for a deck, and none is made for a file), before its Shares are made as that owner.
@@ -231,6 +263,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     const { error } = await db().from("decks").update({ owner_id: to }).eq("id", id).eq("workspace_id", workspaceId);
     if (error) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” could not be handed to its owner.`);
   }
+  at.step = "making the Shares";
   await makeShares(owner, c, written, profileOf);
   await makePacksAndFeeds(owner, c, written);
   // A hand-over must not show anyone a number they could not see: once the Shares are made, each deck's owner must see every Metric
@@ -245,6 +278,16 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
       if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” it shows. Let ${d.owner} own or be shown it.`);
     }
   }
+  // The same for a dashboard: its owner must see the own Metrics on it (an offered one is shown by its Offer).
+  for (const d of c.dashboards) {
+    const to = d.owner ? profileOf.get(d.owner) : undefined;
+    if (to === undefined) continue;
+    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    for (const m of d.widgets.flatMap((w) => w.metrics).filter((x) => !x.includes("/"))) {
+      const mid = written.metrics.get(m);
+      if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” on it. Let ${d.owner} own or be shown it.`);
+    }
+  }
   const ownerLabelOf = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
   const roleOfLabel = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
   // Notes on values go through the note store, which seals them like any note; the values are in by now.
@@ -257,14 +300,26 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     const by: Actor = pid === undefined ? owner : { personId: pid, workspaceId, role: roleOfLabel.get(label!) ?? "member" };
     for (const n of m.notes) await writeValueNote(by, { metricId: id, period: n.period, words: n.words });
   }
+  at.step = "making Workflows, Stand-ins, Alerts and history";
   await makeWorking(owner, c, written, profileOf, roleOfLabel, ownerLabelOf);
+  // Dashboards go to their owners by the core's own hand-over, after the Shares (which only an owner makes) are in. The Runner stays
+  // on as Editor, so a later run can still place offered widgets on it. Only a made-up person of the file is ever named.
+  at.step = "handing the dashboards to their owners";
+  for (const [i, d] of c.dashboards.entries()) {
+    const to = d.owner ? profileOf.get(d.owner) : undefined;
+    const id = written.dashboards.get(`dashboard-${i}`);
+    if (to === undefined || id === undefined) continue;
+    const handed = await handOverContent(owner, { items: [{ kind: "dashboard", id }], toPersonId: to }, { notify: false });
+    if (handed.done !== 1) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” could not be handed to its owner.`);
+  }
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
+  at.step = "making the Theme";
   const themeId = await addStandardTheme(owner, "ziffr-light");
   await saveTheme(owner, themeId, c.theme.name, c.theme.tokens, c.theme.slides);
   await setDefaultTheme(owner, themeId);
   const { error } = await db().from("workspaces").update({ importing_at: null, showcase_digest: digest }).eq("id", workspaceId).eq("showcase_id", showcase);
   if (error) throw new Error("The Workspace could not be opened for use.");
-  return workspaceId;
+  return { id: workspaceId, rangesLeftOut: written.counts.rangesLeftOut ?? 0 };
 }
 
 /** The one database step that deletes a Showcase's Workspace; false for anything that does not carry the Showcase's mark. */
@@ -305,6 +360,58 @@ async function actorOwning(workspaceId: string, ownerId: string): Promise<Actor 
 export function refusalWords(e: unknown, offersOn: boolean): string {
   if (!offersOn && e instanceof Forbidden && e.message === "Forbidden") return OFFERS_OFF_MESSAGE;
   return e instanceof Error ? e.message : "refused";
+}
+
+/** The Metrics of a Workspace that are calculated from offered numbers (spec 0104 decision 13), made through the core's own creation
+ * operation as the person who owns them (the Workspace's Owner when the file names none), so every refusal of the core applies to a
+ * Showcase too: a switch that is off, a chain, a Workspace that does not accept Offers. Their values are worked out at once. One the
+ * core refuses stops the build, with the core's sentence. A run again finds them made and only works the values out again.
+ * Nothing leaves the Showcase: the Offers are inside its Organisation and nothing is sent. */
+async function makeCalculated(showcase: string, owner: Actor, people: { id: string; email: string }[], c: CompiledWorkspace, names: Map<string, Map<string, string>>, ids: Map<string, string>, unmade: Set<string>, todo: string[]): Promise<void> {
+  for (const m of c.calculated) {
+    const blocked = formulaOfferedRefs(m.formula).find((r) => unmade.has(r));
+    if (blocked) { todo.push(`${c.slug}: the Metric “${m.name.slice(0, 80)}” is not made: the Offer of “${blocked.slice(0, 80)}” was not made.`); continue; }
+    const fail = (why: string): never => { throw new ShowcaseRefused(`${c.slug}: the Metric “${m.name}” calculated from offered numbers could not be made: ${why}`); };
+    const had = (await getMetrics(owner.workspaceId)).find((x) => x.name === m.name);
+    if (had) {
+      if (!had.uses_offered_inputs) fail("another Metric of the Workspace has this name.");
+      await recomputeCalculatedMetric(had.id);
+      continue;
+    }
+    // The formula as the core reads it: its own Metrics by their stored slug, offered ones as {offered:<id of the Metric in its Workspace>}.
+    const refs = new Map<string, string>();
+    for (const ref of formulaOfferedRefs(m.formula)) {
+      const from = ref.slice(0, ref.indexOf("/")), key = ref.slice(ref.indexOf("/") + 1);
+      const source = ids.get(from), name = names.get(from)?.get(key);
+      const found = source && name ? await metricByName(source, name) : null;
+      if (!found) fail(`“${ref}” was not built.`);
+      refs.set(ref, offeredKey(found!.id));
+    }
+    const mine = await getMetrics(owner.workspaceId);
+    const formula = m.formula.replace(/\{([^{}]*)\}/g, (all, k: string) => {
+      if (refs.has(k)) return `{${refs.get(k)}}`;
+      const own = names.get(c.slug)?.get(k);
+      const slug = own === undefined ? undefined : mine.find((x) => x.name === own)?.slug;
+      return slug === undefined ? all : `{${slug}}`;
+    });
+    // Acted as the made-up person who owns it; never as the Runner's own admin or anyone who signs in (see actorOwning).
+    const person = m.owner === null ? undefined : people.find((p) => p.id === m.owner);
+    let by: Actor | null = null;
+    if (person) {
+      const email = person.email.toLowerCase().replace(/\.invalid$/i, `.${showcase}.invalid`);
+      const { data, error } = await db().from("profiles").select("id").eq("email", email).eq("made_up_in", owner.workspaceId).maybeSingle();
+      if (error) throw new Error("The owner of a Metric could not be read.");
+      const acting = data ? await actorOwning(owner.workspaceId, data.id as string) : null;
+      if (acting && acting.role !== "guest") by = acting;
+    }
+    if (by === null) { todo.push(`${c.slug}: the Metric “${m.name.slice(0, 80)}” is not made: its owner is not a made-up person of this Showcase.`); continue; }
+    try {
+      const made = await createDerivedMetric(by, { name: m.name, formula, ...(m.period ? { period: m.period } : {}), ...(m.unit !== null ? { unit: m.unit, format: m.format ?? undefined } : {}), ...(m.polarity ? { polarity: m.polarity } : {}) });
+      await recomputeCalculatedMetric(made.id);
+    } catch (e) {
+      fail(refusalWords(e, await offersAreOn().catch(() => true)));
+    }
+  }
 }
 
 /** The dashboards that hold offered widgets (spec 0100 ticket 11), built after the Offers exist: every widget the import left on such a
@@ -356,7 +463,11 @@ function compileOne(file: ExpandedShowcase, index: number, ctx: CompileContext) 
   const w = file.workspaces[index];
   if (!w) throw new ShowcaseRefused("The file has no such Workspace.");
   const c = compileWorkspace(file, w, ctx);
-  return { w, c, digest: digestOf(c, w.acceptsOffers === true, w.offers) };
+  // A Workspace that calculates from offered numbers is built again when a Workspace it reads from is: a rebuilt source holds new Metrics,
+  // and the calculation would be left reading the old ones (spec 0104 decision 13).
+  const from = [...new Set(c.calculated.flatMap((m) => formulaOfferedRefs(m.formula).map((r) => r.slice(0, r.indexOf("/")))))].sort();
+  const sources = from.map((slug) => { const sw = file.workspaces.find((x) => x.slug === slug); return sw ? digestOf(compileWorkspace(file, sw, ctx), sw.acceptsOffers === true, sw.offers) : slug; });
+  return { w, c, digest: digestOf(c, w.acceptsOffers === true, w.offers, sources) };
 }
 
 /** Builds or leaves one Workspace of the file (the unit of one step of the service's job): one unchanged and ready is left as it
@@ -376,14 +487,43 @@ export async function applyWorkspace(actor: InstallationActor, showcase: string,
   // The Organisation goes with its last Workspace: a rebuild of the only one needs it made again.
   const organisationId = await ensureOrganisation(showcase, file.organisation.name);
   let made: string | null = null;
+  const at = { step: "starting" };
   try {
-    const id = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
-    return { slug: c.slug, id, action: had ? "rebuilt" : "built" };
+    const { id, rangesLeftOut } = await build(actor, showcase, organisationId, c, digest, (x) => (made = x), at);
+    return { slug: c.slug, id, action: had ? "rebuilt" : "built", ...(rangesLeftOut > 0 ? { rangesLeftOut } : {}) };
   } catch (e) {
     // Nothing half-made is kept.
     if (made) await removeWorkspace(made, showcase).catch((u) => console.error("A half-made Showcase Workspace could not be deleted:", (u as Error).message));
-    throw e;
+    throw whereItStopped(c.slug, at.step, e);
   }
+}
+
+/** A failure the Runner did not foresee, told with where it was: the Workspace of the file and the kind of thing it was making
+ * (the Partner's own words, never an internal name or a row). A refusal that already says what it says passes unchanged, and the
+ * cause stays in the app log, cut short, for whoever runs the Installation: the step, the error's name and its first stack line. */
+export function whereItStopped(slug: string, step: string, e: unknown): unknown {
+  if (e instanceof ShowcaseRefused || e instanceof Refused) return e;
+  const err = e instanceof Error ? e : new Error("unknown");
+  const line = (err.stack ?? "").split("\n").find((l) => l.trim().startsWith("at "))?.trim().slice(0, 160) ?? "";
+  console.error(`Showcase Workspace “${slug}” stopped while ${step}: ${err.name}: ${err.message.slice(0, 200)} ${line}`);
+  if (e instanceof Forbidden) return new ShowcaseRefused(`${slug}: a person in the file is not allowed to do what the file asks, while ${step}. Check who owns, submits and sees what in this Workspace.`);
+  return new ShowcaseRefused(`${slug}: the build stopped while ${step}, on a problem Ziffr did not expect. Queue it again; if it happens again, tell Ziffr this sentence.`);
+}
+
+/** What an apply of the file would do to what stands, without doing it (spec 0102 decision 21, the plan-only pass): per Workspace
+ * `built`, `rebuilt` or `unchanged`, by the very comparison `applyWorkspace` makes, and the Workspaces the file no longer lists.
+ * Reads only: it compiles the file and looks at the stored Workspaces' digests, writes nothing. No Installation Admin is asked for,
+ * because it changes nothing; the caller has already passed the Partner's gate for this Showcase. */
+export async function planShowcaseBuild(showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<{ workspaces: ShowcaseWorkspaceReport[]; removed: string[] }> {
+  assertShowcaseId(showcase);
+  const stored = await storedWorkspaces(showcase);
+  const workspaces = file.workspaces.map((_, i): ShowcaseWorkspaceReport => {
+    const { c, digest } = compileOne(file, i, ctx);
+    const had = stored.get(c.slug);
+    return { slug: c.slug, id: had?.id ?? "", action: had && had.ready && had.digest === digest ? "unchanged" : had ? "rebuilt" : "built" };
+  });
+  const listed = new Set(workspaces.map((w) => w.slug));
+  return { workspaces, removed: [...stored.keys()].filter((slug) => !listed.has(slug)) };
 }
 
 /** The last step of a build: Workspaces the file no longer lists go, then Accepts Offers, the Offers, the offered widgets and the
@@ -394,6 +534,8 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   const organisationId = await ensureOrganisation(showcase, file.organisation.name);
   const stored = await storedWorkspaces(showcase);
   const report: ApplyReport = { showcase, organisationId, workspaces, offers: 0, todo: [] };
+  // Said like the import says it: an allowed range of the file the build did not keep, so the file and the Workspace are not thought equal.
+  for (const w of workspaces) if (w.rangesLeftOut) report.todo.push(`${w.slug}: ${w.rangesLeftOut} allowed ${w.rangesLeftOut === 1 ? "range was" : "ranges were"} left off: a Total or Derived Metric takes none, or the range did not fit the Metric's own targets.`);
   const listed = new Set(compiled.map((x) => x.c.slug));
   for (const [slug, s] of stored) if (!listed.has(slug)) await removeWorkspace(s.id, showcase);
   const ids = new Map<string, string>();
@@ -407,6 +549,7 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   const asOwner = (slug: string): Actor => ({ personId: actor.personId, workspaceId: ids.get(slug)!, role: "owner" });
   for (const { w, c } of compiled) if (w.acceptsOffers === true) await setAcceptsOffers(asOwner(c.slug), true);
   const metricName = new Map(compiled.map(({ c }) => [c.slug, new Map(c.metrics.map((m) => [m.id, m.name]))]));
+  const unmade = new Set<string>(); // "<workspace>/<metric id>" of an Offer that is not made, so a calculation over it cannot be either
   for (const { w, c } of compiled) {
     for (const offer of w.offers ?? []) {
       for (const metric of offer.metrics) {
@@ -415,19 +558,23 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
         const by = await actorOwning(ids.get(c.slug)!, found.ownerId);
         if (by === null) {
           report.todo.push(`${c.slug}: Offer from “${metricName.get(c.slug)!.get(metric)!.slice(0, 80)}” not made: its owner is not a made-up person of this Showcase.`);
+          unmade.add(`${c.slug}/${metric}`);
           continue;
         }
         for (const to of offer.to) {
           const target = ids.get(to);
           if (!target) continue;
-          await makeOffer(by, { metricId: found.id, targetWorkspaceId: target });
+          const made = await makeOffer(by, { metricId: found.id, targetWorkspaceId: target });
+          // The switch is the Offer's own, off until the file says so (spec 0104 decision 13); set by the Metric's owner, as the core allows.
+          if (offer.allowCalculations === true) await setOfferAllowCalculations(by, made.offerId, true);
           report.offers++;
         }
       }
     }
-    for (const d of w.dashboards ?? []) if (d.owner) report.todo.push(`${c.slug}: the dashboard “${d.name}” belongs to the Workspace's Owner; the owner “${d.owner}” is not built yet (the core has no hand-over for a dashboard).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }
+  // Metrics calculated from offered numbers next: they read Offers that allow it, so every Offer and its switch exist by now.
+  for (const { w, c } of compiled) await makeCalculated(showcase, asOwner(c.slug), w.people ?? [], c, metricName, ids, unmade, report.todo);
   // Dashboards of offered widgets last: every Offer to every Workspace exists by now (spec 0100 decision 18).
   for (const { c } of compiled) await placeOfferedWidgets(asOwner(c.slug), c, metricName, ids);
   report.organisationId = organisationId;
@@ -435,6 +582,8 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   // The end of every run: what was built is read back and must equal the file; a difference fails the run.
   report.verified = await verifyLive(showcase, file, ctx);
   if (!report.verified.ok) throw new ShowcaseRefused(["The built Showcase does not equal its file:", ...verifyLines(report.verified)].join("\n"));
+  // Proposed against built, for a Partner that records it. Never a reason to fail a build; the message names no file content.
+  await recordShowcaseKpis(actor, showcase, file).catch(() => console.error("Showcase: the proposed key numbers were not recorded."));
   return report;
 }
 

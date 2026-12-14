@@ -2,7 +2,7 @@
 // get, before anything is installed. The Packs page's own Preview draws its dashboard with Sample Data; "Use this set"
 // opens the guided set-up of this Pack (spec 0068), which asks its few questions. Nothing is written here.
 import { useSearchParams } from "next/navigation";
-import { PackPreviewView } from "@/app/settings/packs/preview-view";
+import { PackPreviewView } from "@/app/settings/starter-kits/preview-view";
 import { PHONE_ACTIONS, PHONE_BUTTON } from "@/app/setup/phone";
 import { Lines } from "@/app/use-pack/parts";
 import { fromPath, packSetUpPath } from "@/app/use-pack/paths";

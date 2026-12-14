@@ -76,8 +76,12 @@
 <text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=194 name=Revenue orientation=left stroke=none text-anchor=end width=68 x=68 y=8>
 <tspan dy=0.355em x=68>
 "13.5k €"
+<p data-testid=judgement-row>
+"Yes, they move together●●●Quite sure, three of threeQuite sure"
 "Revenue and Orders tend to move together over 23 months (strong)."
 "Compared by change, growth removed, over 23 months."
+<button data-base-ui-click-trigger= data-slot=sheet-trigger>
+"How sure are we?"
 "This shows what has gone together, not what caused what."
 "Show the numbers"
 "MethodPearson's r"

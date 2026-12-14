@@ -28,9 +28,10 @@ async function addressOf(personId: string): Promise<string | null> {
 
 async function send(to: string, subject: string, paragraphs: string[], button?: { label: string; url: string }, transport?: MailTransport): Promise<void> {
   // The address stands whole on a line of its own, as in the sign-in emails (the HTML part turns it into the button).
-  const text = [...paragraphs, ...(button ? [`<${button.url}>`] : [])].join("\n\n");
+  const text = [...paragraphs.filter(Boolean), ...(button ? [`<${button.url}>`] : [])].join("\n\n");
   const sentBy = "Sent by Ziffr because of your account.";
-  await sendMail({ to, subject, text, html: ziffrEmailHtml({ text, ...(button ? { action: button } : {}), preheader: paragraphs[0].slice(0, 120), sentBy }), ...(button ? { action: button } : {}) }, null, transport);
+  // These go even to an address under a Mail Block: the person has to learn what happens to their account.
+  await sendMail({ to, subject, text, html: ziffrEmailHtml({ text, ...(button ? { action: button } : {}), preheader: paragraphs[0].slice(0, 120), sentBy }), ...(button ? { action: button } : {}), evenIfBlocked: true }, null, transport);
 }
 
 /** Tells the person their account will be deleted on `runAt`, how to keep it and what to save first. True when it went; never throws. */
@@ -100,7 +101,7 @@ export async function sendDeletionReminders(transport?: MailTransport): Promise<
 }
 
 /** Tells the person the job did not delete their account, and what to do. Never throws. */
-export async function mailDeletionRefused(personId: string, why: "owns_workspace" | "only_admin", transport?: MailTransport, done?: { signedOut: boolean; removedFrom: number }, byAdmin = false): Promise<void> {
+export async function mailDeletionRefused(personId: string, why: "owns_workspace" | "only_admin", transport?: MailTransport, done?: { signedOut: boolean; removedFrom: number; deleted?: number }, byAdmin = false): Promise<void> {
   try {
     const to = await addressOf(personId);
     if (!to || !(await mailOn())) return;
@@ -113,9 +114,10 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
       byAdmin ? "An Installation Admin asked to delete your Ziffr account, but it has not been deleted." : "You asked to delete your Ziffr account, but it has not been deleted.",
       what,
       // Worded from what happened: a run that stopped part-way has already signed the person out or removed them somewhere.
+      done?.deleted ? `${done.deleted} of your Workspaces ${done.deleted === 1 ? "was" : "were"} deleted before it stopped.` : "",
       done && (done.removedFrom > 0 || done.signedOut)
         ? `Before it stopped, ${done.signedOut ? "you were signed out" : ""}${done.signedOut && done.removedFrom > 0 ? " and " : ""}${done.removedFrom > 0 ? `you were removed from ${done.removedFrom} Workspace${done.removedFrom === 1 ? "" : "s"}` : ""}. Sign in again; ask an Owner to add you back where you were removed.`
-        : "Nothing was removed and you can keep using Ziffr as before.",
+        : done?.deleted ? "" : "Nothing was removed and you can keep using Ziffr as before.",
     ], { label: "Open your profile", url: `${await site()}/settings/profile` }, transport);
   } catch {
     console.error("Account deletion: the refusal email was not sent"); // never the error text: it may hold the address

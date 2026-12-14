@@ -3,7 +3,7 @@
 // whole, within Ziffr's bounds, and whether the entries it names can be combined. Ziffr checks it again, against the
 // Workspace's Metrics, when a Metric is made from the entry.
 
-import { derivedPeriodProblem } from "./derived-period";
+import { derivedPeriodProblem } from "./derived-period.js";
 
 /** The longest formula, the most operations and the most digits in a number Ziffr reads. */
 export const FORMULA_LIMITS = { length: 500, operations: 50, digits: 20 } as const;
@@ -61,7 +61,7 @@ export function checkPackFormula(formula: string, entries: FormulaEntry[] | Map<
   const byKey = entries instanceof Map ? entries : new Map(entries.map((e) => [e.key, e]));
   for (const k of keys) {
     if (k === self.key) return `{${k}} is this entry itself: a formula cannot read its own value.`;
-    if (!byKey.has(k)) return `{${k}} is not a Metric Catalog entry of this Pack.`;
+    if (!byKey.has(k)) return `{${k}} is not a Metric Catalog entry of this Starter Kit.`;
   }
   const used = keys.map((k) => byKey.get(k)!);
   const derived = used.filter((e) => e.derived).map((e) => e.name);

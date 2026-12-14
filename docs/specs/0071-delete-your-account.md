@@ -120,3 +120,7 @@ Adds **Deleted person**. The change that builds this says in the glossary that "
 8. Nothing is kept to stop a second trial after deleting and signing up again. **Accepted risk:** someone can repeat trials this way.
 9. There is a general Transfer ownership, done only by an Owner, in one step.
 10. Built now, merged after 0.21.0 is released.
+
+## Addendum: Installation Admin deletes an account and its Workspaces (#2946)
+
+The Installation Admin's request has two modes: account only (default; refused while the person owns a Workspace) and account and Workspaces (stored on the request with the plan, a reason of 3 to 300 characters, second factor within 10 minutes, 7-day wait). Only Workspaces where the person is the only Owner are deleted; the plan is recomputed on the day and a Workspace that gained an Owner is left. A Workspace with a paid plan, the demo, a Practice or a Showcase Workspace refuses the whole request and billing is never touched. The Workspace takes no new content while closing (database trigger); other members are mailed at once and may download what they own. Not built yet: "Erase now" for a legal order.

@@ -27,7 +27,7 @@ export function FromAPack({ start = false, variant = "outline", className }: { s
   if (!may) return null;
   return (
     <Link href={PACKS_PAGE} className={cn(buttonVariants({ variant }), className)}>
-      <Package aria-hidden /> {start ? "Start from a Pack" : "From a Pack"}
+      <Package aria-hidden /> {start ? "Start from a Starter Kit" : "From a Starter Kit"}
     </Link>
   );
 }

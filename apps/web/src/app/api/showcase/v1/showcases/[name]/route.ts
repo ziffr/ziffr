@@ -6,7 +6,7 @@
 import { extendShowcase } from "@ziffr/core/showcase-expiry";
 import { getShowcaseWithQuota, SHOWCASE_BODY_BYTES } from "@ziffr/core/showcase-api";
 import { latestShowcaseJob, queueShowcaseJob, uploadShowcase } from "@ziffr/core/showcase-upload";
-import { readBytesLimited, showcaseError, showcaseJson, showcaseRoute } from "@/lib/showcase-api";
+import { askFromHeaders, readBytesLimited, showcaseError, showcaseJson, showcaseRoute } from "@/lib/showcase-api";
 
 type Ctx = { params: Promise<{ name: string }> };
 
@@ -16,12 +16,15 @@ export const GET = showcaseRoute<Ctx>("showcase:read", async (actor, _req, ctx) 
   return showcaseJson({ ...(await getShowcaseWithQuota(actor, name)), job: await latestShowcaseJob(actor, name) });
 });
 
-/** Stores the Showcase File of one Showcase, with a Showcase Key that holds showcase:build. Header `x-showcase-digest`: the digest of the files, checked when sent. */
+/** Stores the Showcase File of one Showcase, with a Showcase Key that holds showcase:build. Header `x-showcase-digest`: the digest of the files, checked when sent; `x-showcase-source`: where it came from (JSON). */
 export const PUT = showcaseRoute<Ctx>("showcase:build", async (actor, req, ctx) => {
   const name = (await ctx.params).name;
   const body = await readBytesLimited(req, SHOWCASE_BODY_BYTES);
   if (!body) return showcaseError(400, "body_too_big", "The bundle is larger than 5 MB.");
-  const result = await uploadShowcase(actor, name, body, req.headers.get("content-type") ?? undefined, req.headers.get("x-showcase-digest"));
+  // Where the file came from, as the pipeline states it: a Showcase linked to a repository takes a file only from that one.
+  const ask = askFromHeaders(req);
+  if (!ask.ok) return showcaseError(400, "bad_body", ask.message);
+  const result = await uploadShowcase(actor, name, body, req.headers.get("content-type") ?? undefined, req.headers.get("x-showcase-digest"), ask.ask.source);
   if (!result.ok) return showcaseJson(result.check, 422);
   return showcaseJson({ status: result.status, digest: result.digest, workspaces: result.workspaces }, result.status === "stored" ? 201 : 200);
 });

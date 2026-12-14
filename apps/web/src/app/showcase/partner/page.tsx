@@ -129,7 +129,8 @@ export default async function PartnerScreen({ searchParams }: { searchParams: Pr
       {seats.length > 1 && (
         <p className="mb-4 flex flex-wrap gap-2 text-sm">{seats.map((s) => <Link key={s.partner.id} href={`/showcase/partner?partner=${s.partner.id}`} className="inline-flex min-h-11 items-center underline underline-offset-2 md:min-h-8">{s.partner.name}</Link>)}</p>
       )}
-      <Block title="Your Showcases" note="Build and change them from your folder with the Showcase command. Here you see how long each lasts and who has opened it.">
+      <Block title="Your Showcases" note="Build and change them from your folder with the Showcase command, or upload a file here. You see how long each lasts and who has opened it.">
+        <p className="mb-3 text-sm"><Link href={`/showcase/partner/upload${seats.length > 1 ? `?partner=${seat.partner.id}` : ""}`} className="inline-flex min-h-11 items-center underline underline-offset-2 md:min-h-8">Upload a Showcase File</Link></p>
         {page.showcases.length === 0 ? <p className="text-sm text-muted-foreground">None yet.</p> : (
           <ul className="space-y-3">
             {page.showcases.map((s) => (

@@ -12,6 +12,7 @@
 // the HTTP answer. A button gives no right: what a press carries is untrusted and is checked again against the acting
 // person.
 import type { Actor, WorkspaceRoleName } from "./actor";
+import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
 import { db } from "./db";
 import { mayAnswer } from "./practice";
@@ -75,10 +76,17 @@ async function answer(request: TeamsRequest, actor: Actor, from: TeamsFrom, repl
  * so the app answers as to any other message. */
 export async function takeUnaskedTeams(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, links: TeamsLink[], activityKey: string, effects: SubmissionEffects): Promise<boolean> {
   if (!event.own) return false;
-  const taken = await takeAmong(await sendersOf(links, event), {
+  let senders = await sendersOf(links, event);
+  // An account in several Workspaces sends to the one the person chose with /workspace (spec 0112); none chosen, none guessed.
+  let where: string | null = null;
+  if (senders.length > 1 && ofOnePerson(senders).length) {
+    const chosen = await chosenChatWorkspace(senders[0], { app: "teams", within: senders.map((a) => a.workspaceId) });
+    if (chosen) { senders = senders.filter((a) => a.workspaceId === chosen.id); where = chosen.name; }
+  }
+  const taken = await takeAmong(senders, {
     ...named(event), text: event.text, quiet: () => teamsToldEnough(activityKey, event),
-    several: "Nothing was recorded: this account is connected in more than one workspace, so Ziffr cannot tell which one this is for. Send the value in Ziffr, or answer on a request’s card.",
-    say: (actor, replies) => answer(request, actor, event, replies),
+    several: chooseWorkspaceHint("Send the value in Ziffr, or answer on a request’s card."),
+    say: (actor, replies) => answer(request, actor, event, where ? replies.map((r) => ({ ...r, text: inWorkspace(where!, r.text) })) : replies),
   }, effects);
   return taken !== null;
 }
@@ -93,4 +101,16 @@ export async function pressedTeamsCapture(request: TeamsRequest, event: Extract<
   if (!actor) return;
   if (replies) await answer(request, actor, event, replies);
   else if (notice && !(await teamsToldEnough(activityKey, event))) await answer(request, actor, event, [{ text: notice, buttons: [] }]);
+}
+
+/** The /workspace word in the private chat: says which Workspace the next value goes to, or switches it. The Workspaces
+ * offered are those this very account and chat are linked in, in the connected organisation (sendersOf); nothing else is
+ * named. False where there are none, so the app answers as to any other message. */
+export async function takeWorkspaceCommandTeams(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, links: TeamsLink[], activityKey: string, argument: string): Promise<boolean> {
+  const senders = ofOnePerson(await sendersOf(links, event));
+  if (!senders.length) return false;
+  if (await teamsToldEnough(activityKey, event)) return true;
+  const answered = await chatWorkspaceAnswer(senders[0], { app: "teams", within: senders.map((a) => a.workspaceId) }, argument);
+  await answer(request, senders[0], event, [{ text: answered.text, buttons: [] }]);
+  return true;
 }

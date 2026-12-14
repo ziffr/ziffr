@@ -16,8 +16,8 @@ import { ROOM } from "../measure";
 import { para, textBody, type Obj, type ShapeObj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import { aimsOf, bigValue } from "./figures";
-import { cannotHeadline, headlineOf } from "./headlines";
-import { latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, valueIn } from "./listed";
+import { headlineOf } from "./headlines";
+import { latestPoint, type Listed, leadOf, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, valueIn } from "./listed";
 
 /** One Metric of the tree: its figures in words, whether its change is good, how it is calculated where it is opened,
  * and the Metrics that calculation reads. */
@@ -137,11 +137,9 @@ export const driverTree: SlideType<TreeContent> = {
   wide: true,
   /** The tree below the first Metric for its newest period. */
   fill(slide, data, deck) {
-    const listed = listedData(slide, data);
-    if (!listed) return NOT_THERE;
-    const metric = listed.metrics[0]!;
-    const name = nameOf(metric);
-    const cannot = (why: string) => ({ headline: cannotHeadline("drivers", name), source: sourceOf(listed.metrics), cannot: why });
+    const lead = leadOf(slide, data, "drivers");
+    if (!lead) return NOT_THERE;
+    const { listed, metric, name, cannot } = lead;
     if (!metric.formula) return cannot(metric.inputs_withheld ? readsMore(name) : `${name} is not calculated from other Metrics, so it has no drivers to draw.`);
     const period = latestPoint(metric, listed.data)?.period;
     if (!period) return cannot(`${name} has no value yet.`);

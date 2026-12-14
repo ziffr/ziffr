@@ -74,6 +74,8 @@ export const FONT_SETS = ["plex", "franklin", "inter", "editorial", "office", "c
 export const CONNECTOR_KINDS = ["email", "slack", "teams", "spreadsheet-link", "crm-feed"] as const;
 /** How often a Connector's Prompts or a Feed's values arrive. */
 export const SCHEDULES = ["daily", "weekly", "monthly", "quarterly"] as const;
+/** What a Showcase is for, as its interview found (the file's `proposal`). */
+export const USE_TYPES = ["company-dashboard", "team-monitoring", "project", "personal", "portfolio", "other"] as const;
 /** The industries a Workspace may name. */
 export const INDUSTRY_KEYS: readonly string[] = INDUSTRIES;
 /** The country codes (ISO 3166-1 alpha-2) a Workspace may name. */
@@ -95,6 +97,8 @@ export const LIMITS = {
   fileBytes: 1_000_000,
   logoBytes: 150_000,
   name: 80,
+  /** Most key numbers an interview's proposal lists. */
+  proposed: 200,
   text: 280,
   formula: 400,
   workspaces: WORKSPACE_LIMIT,
@@ -108,6 +112,9 @@ export const LIMITS = {
   offeredPerDeck: 20,
   decksPerWorkspace: 50,
   offersPerWorkspace: 200,
+  /** Most offered numbers one calculated Metric reads, and most calculated Metrics over offered numbers a Workspace holds (spec 0104 decision 5; the core's own limits). */
+  offeredInputsPerCalculated: 10,
+  calculatedPerWorkspace: 200,
   sharesPerWorkspace: 5000,
   connectorsPerWorkspace: 10,
   packsPerWorkspace: 5,

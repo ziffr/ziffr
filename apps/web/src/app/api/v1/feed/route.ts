@@ -8,5 +8,5 @@ import { FeedOverview, pageQuery } from "../schemas";
 export const GET = feedRoute(async (feed, req) => {
   const { limit, cursor } = pageQuery.parse(query(req));
   const o = await feedOverview(feed, { after: cursor, limit });
-  return json(FeedOverview.parse({ name: o.name, year_start_month: o.yearStartMonth, metrics: { items: o.metrics.items, next: toCursor(o.metrics.next) } }));
+  return json(FeedOverview.parse({ name: o.name, update_mode: o.updateMode, year_start_month: o.yearStartMonth, metrics: { items: o.metrics.items, next: toCursor(o.metrics.next) } }));
 });

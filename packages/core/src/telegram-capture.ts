@@ -9,6 +9,7 @@
 // this person may be told. A button gives no right: what a press carries is untrusted and is checked again against the
 // acting person.
 import type { Actor, WorkspaceRoleName } from "./actor";
+import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
 import { db } from "./db";
 import { mayAnswer } from "./practice";
@@ -45,7 +46,7 @@ async function say(actor: Actor, chatId: number, text: string, replyTo?: number,
 }
 
 /** The people this Telegram account stands for in this very chat, one for each Workspace that has Telegram on. */
-async function sendersOf(userId: number, chatId: number): Promise<Actor[]> {
+export async function sendersOf(userId: number, chatId: number): Promise<Actor[]> {
   const { data, error } = await db().from("telegram_links").select("workspace_id").eq("telegram_user_id", userId).eq("chat_id", chatId);
   if (error) throw new Error("The Telegram connection could not be read.");
   const found = await Promise.all((data ?? []).map(async (link): Promise<Actor | null> => {
@@ -75,10 +76,17 @@ async function answer(actor: Actor, chatId: number, replyTo: number | undefined,
  * takes it, so the bot answers as to any other message. */
 export async function takeUnaskedTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured | null> {
   const { userId, chatId, messageId, text, quiet } = input;
-  const taken = await takeAmong(await sendersOf(userId, chatId), {
+  let senders = await sendersOf(userId, chatId);
+  // An account in several Workspaces sends to the one the person chose with /workspace (spec 0112); none chosen, none guessed.
+  let where: string | null = null;
+  if (senders.length > 1 && ofOnePerson(senders).length) {
+    const chosen = await chosenChatWorkspace(senders[0], { app: "telegram", within: senders.map((a) => a.workspaceId) });
+    if (chosen) { senders = senders.filter((a) => a.workspaceId === chosen.id); where = chosen.name; }
+  }
+  const taken = await takeAmong(senders, {
     ...named(userId, chatId), text, quiet,
-    several: "Nothing was recorded: this account is connected in more than one workspace, so Ziffr cannot tell which one this is for. Send the value in Ziffr, or reply to a request.",
-    say: (actor, replies) => answer(actor, chatId, messageId, replies),
+    several: chooseWorkspaceHint("Send the value in Ziffr, or reply to a request."),
+    say: (actor, replies) => answer(actor, chatId, messageId, where ? replies.map((r) => ({ ...r, text: inWorkspace(where!, r.text) })) : replies),
   }, effects);
   return taken && done(taken.outcome, taken.workspaceId);
 }
@@ -102,4 +110,16 @@ export async function pressedCapture(cq: { pressId: string; data: string; userId
   await clear();
   await answer(actor, chatId, messageId, replies);
   return end(outcome, actor, outcome === "undone" ? "Undone." : undefined);
+}
+
+/** The /workspace command in a private chat: says which Workspace the next value goes to, or switches it. The Workspaces
+ * offered are those this very account is connected in and that have Telegram on (sendersOf); nothing else is named.
+ * False where this account has no Workspace here, so the bot answers as to any other message. */
+export async function takeWorkspaceCommandTelegram(input: { userId: number; chatId: number; argument: string; messageId: number | undefined; quiet: () => Promise<boolean> }): Promise<boolean> {
+  const senders = ofOnePerson(await sendersOf(input.userId, input.chatId));
+  if (!senders.length) return false;
+  if (await input.quiet()) return true;
+  const answered = await chatWorkspaceAnswer(senders[0], { app: "telegram", within: senders.map((a) => a.workspaceId) }, input.argument);
+  await say(senders[0], input.chatId, answered.text, input.messageId);
+  return true;
 }

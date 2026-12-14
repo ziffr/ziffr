@@ -11,7 +11,7 @@ export const SEALED_LABELS: Record<string, string> = {
   "versions.snapshot": "Version words", "view_links.frozen": "View Link copies", "workflows.config": "Workflow numbers", "view_links.snapshot_words": "View Link Snapshot words",
   "metrics.name": "Metric names", "metrics.target_min": "Metric targets (from)", "metrics.target_max": "Metric targets (to)", "metrics.allowed_min": "Metric allowed ranges (lowest)", "metrics.allowed_max": "Metric allowed ranges (highest)", "thread_messages.correction_value": "Proposed Corrections",
   "observations.value": "Values", "observations.submitted_by_name": "Names of imported values' submitters", "observations.entered_by_name": "Names of who entered imported values", "observations.original_value": "Values before a Correction", "observation_history.value": "Replaced values", "breakdown_rows.value": "Breakdown row values",
-  "breakdown_history.value": "Replaced Breakdown row values", "series_values.value": "Targets and Projections",
+  "breakdown_history.value": "Replaced Breakdown row values", "series_values.value": "Targets and Projections", "raw_records.value": "Values of Raw Records",
   "period_states.note": "Period notes", "slack_installations.bot_token": "Slack bot tokens", "tags.name": "Tag names", "pack_setup_lines.name": "Names of Set up lines",
   "value_notes.words": "Value Notes", "value_notes.said_of": "Values notes were said of",
   "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",

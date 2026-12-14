@@ -103,6 +103,7 @@ export const SEALED_NUMBERS = {
   thread_messages: ["correction_value"],
   value_notes: ["said_of"],
   releases: ["value"],
+  raw_records: ["value"],
 } as const;
 
 /** A table with sealed numbers. */
@@ -119,6 +120,10 @@ export function numberPlace(table: NumberTable, column: string, row: Record<stri
   switch (table) {
     case "observation_history":
       return some(row.observation_id) ? { table: "observations", column, row: row.observation_id } : null;
+    case "raw_records":
+      // Converted from an observation: sealed for that row, like its history (spec 0110); else for its own id.
+      if (some(row.observation_id)) return { table: "observations", column, row: row.observation_id };
+      return some(row.id) ? { table, column, row: row.id } : null;
     case "breakdown_history":
       if (some(row.row_id)) return { table: "breakdown_rows", column, row: row.row_id };
       return some(row.id) ? { table, column, row: row.id } : null;
@@ -138,7 +143,7 @@ const COLUMNS: Record<string, readonly string[]> = ALL_SEALED_COLUMNS;
 const NUMBERS: Record<string, readonly string[] | undefined> = SEALED_NUMBERS;
 
 /** The column that names a row of each table, which a sealed value is bound to. */
-export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id" };
+export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id", raw_records: "id" };
 
 /** The name of a row that its sealed values are bound to: the row's key column, which a period's state has only as the
  * generated `row_key`, made here from its Metric and period when the row is not read from the table yet; a Slack
@@ -169,7 +174,7 @@ type Row = Record<string, unknown>;
 
 /** Takes the ids the next rows of a table will have, from its own sequence. Breakdown rows take theirs here but are
  * written only by record_observation, which needs each row's blind index too (breakdown-labels.ts). */
-export async function reserveIds(table: ReservedTable | "breakdown_rows" | "observations", count: number): Promise<number[]> {
+export async function reserveIds(table: ReservedTable | "breakdown_rows" | "observations" | "raw_records", count: number): Promise<number[]> {
   const words = table === "widgets" || table === "dashboards" || table === "metrics" || table === "dashboard_snapshots" || table === "view_links";
   // Value Notes reserve their own, so that no change to the shared reservations can take theirs away.
   const reserve = table === "value_notes" ? "reserve_value_note_ids" : words ? "reserve_word_row_ids" : "reserve_row_ids";

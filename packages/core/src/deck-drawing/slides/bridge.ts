@@ -14,8 +14,8 @@ import type { Obj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
 import { aimsOf, bigValue } from "./figures";
-import { cannotHeadline, headlineOf } from "./headlines";
-import { afterWord, latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn } from "./listed";
+import { headlineOf } from "./headlines";
+import { afterWord, latestPoint, type Listed, leadOf, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn } from "./listed";
 
 /** One column of a bridge: where it starts and ends, and its figure as written. */
 export type BridgeColumn = { label: string; from: number; to: number; text: string; kind: "end" | "part" | "rest" };
@@ -169,11 +169,9 @@ export const bridge: SlideType<BridgeContent> = {
   wide: true,
   /** The change of the first Metric since the period before, split into its parts. */
   fill(slide, data, deck) {
-    const listed = listedData(slide, data);
-    if (!listed) return NOT_THERE;
-    const metric = listed.metrics[0]!;
-    const name = nameOf(metric);
-    const cannot = (why: string) => ({ headline: cannotHeadline("change", name), source: sourceOf(listed.metrics), cannot: why });
+    const lead = leadOf(slide, data, "change");
+    if (!lead) return NOT_THERE;
+    const { listed, metric, name, cannot } = lead;
     const after = latestPoint(metric, listed.data)?.period;
     if (!after) return cannot(`${name} has no value yet.`);
     const before = shiftPeriod(after, metric.period, -1);

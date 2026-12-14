@@ -18,6 +18,7 @@ import type { Span, YearStart } from "../periods";
 import { checkSuitability, type Finding, type Verdict } from "../suitability";
 import type { Metric, Point } from "../types";
 import { latestCommon, wideColumns, withWork } from "../work-bound";
+import { linkOutlook } from "./outlook";
 import { combine, linkJudgement, type Judgement, type ResultState, type Sureness } from "./judging";
 import { CHANCE_BY_TRIES, strengthOf, type StrengthWord } from "./strength";
 import { say, type CaseKey, type Language, type SayContext, type Slots } from "./wording";
@@ -61,8 +62,11 @@ export type Takeaway = {
   chart?: ResultChart;
   /** Spec 0109: what the check found (found, nothing stands out, too early to tell); null on a refusal and on a Method that makes no claim (a forecast, a what-if, a description). */
   state: ResultState | null;
-  /** Spec 0109: how sure, 1 "Not very sure" to 3 "Quite sure"; null exactly where `state` is. */
+  /** Spec 0109: how sure, 1 "Not very sure" to 3 "Quite sure"; null on a refusal and where nothing is judged. A forecast and a what-if make no claim, so they have this and no `state`. */
   sureness: Sureness | null;
+  /** Spec 0109: what the check can see with these periods, and what would make it clearer (outlook.ts); null where a Method has nothing honest to say, and on a result that is "Quite sure". */
+  sees: string | null;
+  help: string | null;
 };
 
 /** A Drivers result as one Takeaway, with one Takeaway for each Metric compared. */
@@ -99,7 +103,7 @@ function findingText(f: Finding, ctx: TakeawayContext, pairs: number, strength: 
 export const stamp = (j: Judgement | null): Pick<Takeaway, "state" | "sureness"> => ({ state: j?.state ?? null, sureness: j?.sureness ?? null });
 
 /** A Takeaway with nothing in it, for a Method to fill in: a refusal until it says otherwise. */
-export const emptyTakeaway = (method: string): Takeaway => ({ kind: "refusal", method, sentence: null, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null });
+export const emptyTakeaway = (method: string): Takeaway => ({ kind: "refusal", method, sentence: null, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null, sees: null, help: null });
 const empty = emptyTakeaway;
 
 /** The start of an answer: nothing said yet, nothing refused. */
@@ -210,6 +214,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   const allowed = strength !== strengthOf(r, c.n, capped) || lost > 0;
   const [n, style] = [c.n, ctx.style];
   // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
+  const judged = linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[0], caution: capped });
   const key: CaseKey = strength === "cant-tell" ? "corr-cant-tell" : r < 0 ? "corr-opposite" : "corr-together";
   const strengthText = word(strength, ctx);
   const text = (k: CaseKey) => say(k, {}, ctxOf(ctx));
@@ -220,7 +225,8 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
     sentence: say(key, { a: a.name, b: b.name, n, span: c.period, strength: strengthText }, ctxOf(ctx)),
     strength,
     strengthText,
-    ...stamp(linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[0], caution: capped })),
+    ...stamp(judged),
+    ...linkOutlook(judged, { n: c.n, effective: nEff, span: c.period, r, bar: CHANCE_BY_TRIES[0] }, ctxOf(ctx)),
     basis: lost > 0 ? say("basis-over", { basis: say("basis-adjusted", {}, ctxOf(ctx)), n, span: c.period }, ctxOf(ctx)) : basisLine(c, ctx),
     cautions: lines.cautions,
     notes: allowed ? [...lines.notes, say(lost > 0 ? "note-season" : "note-effective", { a: a.name, b: b.name, n, eff: formatNumber(nEff, 1, style), span: c.period }, ctxOf(ctx))] : lines.notes,
@@ -242,7 +248,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
 
 /** The answer of a Method that compares periods in pairs: the sentence, the strength, what it was compared on over how many
  * pairs, the lines of the suitability checks and the footer once. The caller adds its own `numbers` for Show the numbers. */
-export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; judged: Judgement; allowed?: { a: string; b: string; eff: number; span: Span; /** The yearly pattern and trend were taken out first (season-adjust.ts). */ season?: boolean } }): Takeaway {
+export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; judged: Judgement; /** What the judgement was made from, for the lines on what the check can see. */ link: { r: number; effective: number; bar: number; span: Span }; allowed?: { a: string; b: string; eff: number; span: Span; /** The yearly pattern and trend were taken out first (season-adjust.ts). */ season?: boolean } }): Takeaway {
   return {
     ...emptyTakeaway(method),
     kind: "answer",
@@ -250,6 +256,7 @@ export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence:
     strength: o.strength,
     strengthText: word(o.strength, ctx),
     ...stamp(o.judged),
+    ...linkOutlook(o.judged, { n: o.n, ...o.link }, ctxOf(ctx)),
     basis: o.basis,
     cautions: o.lines.cautions,
     // Where allowing for Metrics that follow their own past changed the word, it says so (the same note as the plain correlation's).

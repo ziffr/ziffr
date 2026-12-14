@@ -1,8 +1,10 @@
 "use client";
-// Changing a Metric's description (GLOSSARY: Metric, Target Range, Polarity, Submission Rule, Aggregation): for its
+// Changing a Metric's description (GLOSSARY: Metric, Target Range, Polarity, In-period Aggregation, Aggregation): for its
 // owner, in a dialog on the Description tab, opened there or by Edit in the page header (`?panel=edit`). The core checks the owner and every field, refuses a new period once the
 // Metric has values, and keeps each change as a Version. The target range is read in the Workspace's Number Style by
 // the core's one reader, and a number it cannot read is refused rather than dropped.
+import { AggregationSelect } from "../new/aggregation-field";
+import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { useTransition } from "react";
@@ -102,10 +104,8 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
             </NativeSelect>
           </div>
           <div>
-            <Label htmlFor="ed-agg">Aggregation</Label>
-            <NativeSelect id="ed-agg" name="aggregation" defaultValue={metric.aggregation} className="w-full">
-              <option value="sum">Sum</option><option value="average">Average</option><option value="last">Last value</option><option value="none">Does not combine</option>
-            </NativeSelect>
+            <Label htmlFor="ed-agg">{PERIODS_ADD_UP_LABEL}</Label>
+            <AggregationSelect id="ed-agg" defaultValue={metric.aggregation} help={PERIODS_ADD_UP_HELP} options={[{ value: "sum", label: "Sum" }, { value: "average", label: "Average" }, { value: "last", label: "Last value" }, { value: "none", label: "Does not combine" }]} />
           </div>
           <div><Label htmlFor="ed-tmin">Target from</Label><Input id="ed-tmin" name="target_min" inputMode="decimal" defaultValue={shown(metric.target_min)} placeholder="no lower target" /></div>
           <div><Label htmlFor="ed-tmax">Target up to</Label><Input id="ed-tmax" name="target_max" inputMode="decimal" defaultValue={shown(metric.target_max)} placeholder="no upper target" /></div>
@@ -120,10 +120,11 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           <AttainmentMethodField id="ed-attainment" value={metric.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
           {!metric.formula && (
             <div className="sm:col-span-2">
-              <Label htmlFor="ed-rule">A second value for a period</Label>
+              <Label htmlFor="ed-rule">{PERIOD_VALUE_LABEL}</Label>
               <NativeSelect id="ed-rule" name="submission_rule" defaultValue={metric.submission_rule} className="w-full">
                 {(["overwrite", "reject", "add", "keep_both"] as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
               </NativeSelect>
+              <p className="mt-1 text-xs text-muted-foreground">{PERIOD_VALUE_HELP} {FOLDING_NOTE}</p>
             </div>
           )}
           {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}

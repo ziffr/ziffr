@@ -78,10 +78,16 @@ function column(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
+/** An agenda entry's words under its number: the section in bold, the fitted headline beneath it, in a column 270 wide. */
+function agendaWords({ pen, measure }: Region, entry: AgendaEntry, x: number, y: number, h: number): Obj {
+  const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
+  return pen.text({ x, y, w: 270, h }, [para(entry.section), ...(headline ? [para(headline, { size: 12, color: "muted", bold: false })] : [])], { bold: true, line: 1.4 });
+}
+
 /** The band cover: the name, its facts and the art on the band; under it the agenda in columns, each headed by a heavy
  * accent rule and a large number. */
 function band(content: CoverContent, region: Region): Obj[] {
-  const { pen, measure } = region;
+  const { pen } = region;
   const w = content.art ? 776 : 880;
   const objects: Obj[] = content.art ? coverArt(pen, content.art, { x: 856, y: 140, w: 360, h: 228 }) : rising(region, 992, 440, [48, 76, 66, 108, 144, 196], 28, 12, "panelmark", 0.25);
   objects.push(title(region, content.title, { x: 64, y: 92, w, h: 244 }, "paneltext"));
@@ -91,8 +97,7 @@ function band(content: CoverContent, region: Region): Obj[] {
     const x = 64 + i * 294;
     objects.push(pen.rect({ x, y: 476, w: 270, h: 4 }, "coveraccent"));
     objects.push(pen.text({ x, y: 492, w: 270, h: 42 }, [number(i)], { size: 32, color: "accent", face: "head", wrap: false }));
-    const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
-    objects.push(pen.text({ x, y: 540, w: 270, h: 112 }, [para(entry.section), ...(headline ? [para(headline, { size: 12, color: "muted", bold: false })] : [])], { bold: true, line: 1.4 }));
+    objects.push(agendaWords(region, entry, x, 540, 112));
   });
   objects.push(...footer(region, content.footer));
   return objects;
@@ -101,7 +106,7 @@ function band(content: CoverContent, region: Region): Obj[] {
 /** The open cover: no panel; a large pale circle off the top corner, the art or a solid circle on it, round marks
  * under the name and round badges in the agenda. */
 function open(content: CoverContent, region: Region): Obj[] {
-  const { pen, measure, design } = region;
+  const { pen, design } = region;
   const objects: Obj[] = [pen.shape("ellipse", { x: 820, y: -200, w: 640, h: 640 }, { fill: "coveraccent", opacity: 0.12, role: "bleed" })];
   if (content.art) objects.push(...coverArt(pen, content.art, { x: 856, y: 130, w: 360, h: 220 }));
   else {
@@ -114,8 +119,7 @@ function open(content: CoverContent, region: Region): Obj[] {
   content.agenda.slice(0, 4).forEach((entry, i) => {
     const x = 64 + i * 294;
     objects.push(pen.line([x + 40, 492], [x + 270, 492]), badge(pen, x + 16, 492, number(i), 16, "accent", "onaccent", design.badge));
-    const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
-    objects.push(pen.text({ x, y: 524, w: 270, h: 126 }, [para(entry.section), ...(headline ? [para(headline, { size: 12, color: "muted", bold: false })] : [])], { bold: true, line: 1.4 }));
+    objects.push(agendaWords(region, entry, x, 524, 126));
   });
   objects.push(...footer(region, content.footer));
   return objects;

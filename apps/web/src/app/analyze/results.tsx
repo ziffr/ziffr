@@ -2,8 +2,8 @@
 // The results of the Analysis Canvas (GLOSSARY: Analysis Canvas, Method, Takeaway; spec 0041): what a Method worked out, shown directly
 // under the canvas and not in the side panel, so the Metrics and their answer are read together. The newest comes first; the last three
 // are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). Each is a collapsible region
-// titled with its question and the Metrics it is about. Above the Takeaway sits the chart of the result (ticket #1076), drawn from the very
-// numbers of its words; the words are its text alternative. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
+// titled with its question and the Metrics it is about. The answer comes first (ticket #2839); under it sits the chart of the result (ticket
+// #1076), drawn from the very numbers of its words; the words are its text alternative. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
 import { useEffect, useRef, useState, useTransition } from "react";
 import { BookmarkPlus, ChevronDown, FileDown } from "lucide-react";
 import type { EntryView, PickerRun } from "@ziffr/core/analysis-picker";
@@ -50,7 +50,7 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
       </div>
       {!done.widget && <p>You can&rsquo;t save this one as a widget yet.</p>}
       {/* The file is only spoken of where there is one to take. */}
-      {done.recipe && <p>The Analysis Recipe is this Method with its Slots left open. An Owner or Admin can add it to the Workspace from the Playground, and export it in a Pack under Settings.</p>}
+      {done.recipe && <p>The Analysis Recipe is this Method with its Slots left open. An Owner or Admin can add it to the Workspace from the Playground, and export it as a Starter Kit under Settings.</p>}
     </div>
   );
 }
@@ -62,11 +62,13 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   const [open, setOpen] = useState(true);
   const [pending, start] = useTransition();
   const head = useRef<HTMLHeadingElement>(null);
-  // The newest result gets focus and is scrolled to, so a person who asked from the panel lands on the answer.
+  const card = useRef<HTMLElement>(null);
+  // The newest result gets focus and is scrolled to, so a person who asked from the panel lands on the answer. The whole card is
+  // scrolled to, not its heading: the heading alone would stop at the bottom edge, with the answer under it still out of sight.
   useEffect(() => {
     if (!focus) return;
     head.current?.focus({ preventScroll: true });
-    head.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [focus]);
   const save = () => {
     const { done, title } = item;
@@ -76,7 +78,7 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   };
   const body = `result-${item.key}`;
   return (
-    <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card" aria-label={`Result: ${item.title}`}>
+    <section ref={card} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card max-md:scroll-mb-[calc(3.25rem+1px+env(safe-area-inset-bottom))]" aria-label={`Result: ${item.title}`}>
       <h3 ref={head} tabIndex={-1} className="m-0 text-sm font-medium outline-none">
         <Button type="button" variant="ghost" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="h-auto w-full min-w-0 items-start justify-start gap-2 whitespace-normal p-3 text-left font-medium">
           <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
@@ -87,11 +89,12 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
         </Button>
       </h3>
       <div id={body} hidden={!open} className="space-y-3 px-3 pb-3">
-        {/* The chart of this result, above its Takeaway: empty, and taking no room, where the Method has no picture. */}
-        <div data-result-chart>
-          <ResultCharts chart={item.done.takeaway.chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} />
-        </div>
-        <TakeawayView id={`${body}-words`} takeaway={item.done.takeaway} />
+        {/* The answer first, then its chart (ticket #2839): empty, and taking no room, where the Method has no picture. */}
+        <TakeawayView
+          id={`${body}-words`}
+          takeaway={item.done.takeaway}
+          picture={<div data-result-chart><ResultCharts chart={item.done.takeaway.chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} /></div>}
+        />
         <ResultActions item={item} pending={pending} save={save} />
       </div>
     </section>

@@ -62,7 +62,7 @@ export function referenceChange(pct: number | string | Exact | null | undefined,
 }
 
 /** compactValue by the reference: below 10,000 in size as formatValue; from there the size in thousands (k) or, once
- * that would be 1,000 or more after rounding, in millions (M), with one decimal below 100 and none from 100 on, a
+ * that would be 1,000 or more after rounding, in millions (M), and on the same rule in billions (bn), with one decimal below 100 and none from 100 on, a
  * trailing ".0" left out. */
 export function referenceCompact(m: { unit: string; unit_position: "before" | "after" | undefined; decimals: number }, value: number, style: NumberStyle): string {
   if (!Number.isFinite(value)) return "–";
@@ -79,6 +79,10 @@ export function referenceCompact(m: { unit: string; unit_position: "before" | "a
   if (Number(n) >= 1000) {
     n = inUnit(1_000_000n);
     suffix = "M";
+  }
+  if (Number(n) >= 1000) {
+    n = inUnit(1_000_000_000n);
+    suffix = "bn";
   }
   const body = digits(exactOf(n), n.includes(".") ? 1 : 0, style).text + suffix;
   const sign = x.num < 0n ? MINUS : "";

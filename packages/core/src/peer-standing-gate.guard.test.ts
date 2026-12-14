@@ -54,7 +54,7 @@ describe("the gate in ee/peer-standing", () => {
     const root = findRepoRoot(__dirname);
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name === ".next" || e.name.startsWith(".") ? [] : e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
     const users = [...walk(join(root, "packages")), ...walk(join(root, "apps")), ...walk(join(root, "ee")), ...walk(join(root, "extensions"))].filter((f) => /peer-standing-views"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1));
-    expect(users.filter((f) => !/^ee\/peer-standing\/src\/anonymous(\.db)?\.(test\.)?tsx?$/.test(f) && !f.endsWith("peer-standing-gate.guard.test.ts")).sort()).toEqual([]);
+    expect(users.filter((f) => !/^ee\/peer-standing\/src\/anonymous(-standing)?(\.db)?\.(test\.)?tsx?$/.test(f) && !f.endsWith("peer-standing-gate.guard.test.ts")).sort()).toEqual([]);
     expect(read("anonymous.ts")).toMatch(/await gatePeerStanding\(actor, [^\n]*\);\n\s*return publishView\(/);
   });
 });

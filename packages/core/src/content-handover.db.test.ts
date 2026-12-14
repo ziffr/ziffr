@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { CONTENT_HANDOVER_MAX, handOverContent } from "./content-handover";
-import { createDashboard } from "./dashboards";
-import { createDeck } from "./decks";
+import { createDashboard, placeWidget } from "./dashboards";
+import { createDeck, saveDeck } from "./decks";
 import { auditRowsOf, insertRow, rowsOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -140,5 +140,84 @@ describe("handOverContent", () => {
     await expect(handOverContent(a, { items: "1", toPersonId: t.kim })).rejects.toThrow();
     await expect(handOverContent(a, { items: [item], toPersonId: 5 })).rejects.toThrow();
     await expect(handOverContent(a, { fromPersonId: t.ben, toPersonId: t.ben })).rejects.toThrow();
+  });
+});
+
+describe("handing over never shows a Metric to someone who cannot see it (#2949)", () => {
+  const put = (t: Awaited<ReturnType<typeof team>>, dashboard: number, metric: number) => placeWidget(t.w.actor(t.ben, "member"), dashboard, { type: "metric", id: metric }, undefined, { confirmReveal: true });
+
+  it("leaves a ticked dashboard with its owner when the new owner cannot see a Metric on it, and hands it over once they can", async () => {
+    const t = await team();
+    const m = await t.w.metric(t.ben);
+    await put(t, t.shared, m.id);
+    const refused = await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "dashboard", id: t.shared }], toPersonId: t.kim });
+    expect(refused).toMatchObject({ done: 0, failed: 1 });
+    expect(refused.results[0].message).toMatch(/shows Metrics .+ cannot see\. Share those first\./);
+    expect(JSON.stringify(refused)).not.toContain(m.slug);
+    expect(await ownerOf("dashboards", t.shared)).toBe(t.ben);
+    await t.w.share(m.id, t.kim);
+    const ok = await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "dashboard", id: t.shared }], toPersonId: t.kim });
+    expect(ok).toMatchObject({ done: 1, failed: 0 });
+    expect(await ownerOf("dashboards", t.shared)).toBe(t.kim);
+  });
+
+  it("everything of one person: a private dashboard whose Metric only its owner sees stays, the rest moves, by count only", async () => {
+    const t = await team();
+    const m = await t.w.metric(t.ben);
+    await put(t, t.secret, m.id);
+    const r = await handOverContent(t.w.actor(t.sara, "owner"), { fromPersonId: t.ben, toPersonId: t.sara });
+    expect(r).toMatchObject({ mode: "person", results: [] });
+    expect(await ownerOf("dashboards", t.secret)).toBe(t.ben);
+    expect(await ownerOf("dashboards", t.shared)).toBe(t.sara);
+    expect(await ownerOf("decks", t.deck)).toBe(t.sara);
+    expect(r.failed).toBe(1);
+  });
+
+  it("is unchanged when the new owner sees every Metric on it", async () => {
+    const t = await team();
+    const m = await t.w.metric(t.ben); await t.w.share(m.id, t.kim);
+    await put(t, t.shared, m.id);
+    const r = await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "dashboard", id: t.shared }], toPersonId: t.kim });
+    expect(r).toMatchObject({ done: 1, failed: 0 });
+  });
+
+  it("leaves a deck with its owner when the new owner cannot see a Metric on it, and moves it once they can", async () => {
+    const t = await team();
+    const m = await t.w.metric(t.ben);
+    await insertRow("shares", { workspace_id: t.w.id, object_type: "deck", object_id: t.deck, user_id: t.sara, role: "viewer" });
+    await saveDeck(t.w.actor(t.ben, "member"), t.deck, { store: { "shape:1": { type: "ziffr-widget", props: { metricIds: [m.id], settings: "{}" } } } }, { confirmReveal: true });
+    const refused = await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "deck", id: t.deck }], toPersonId: t.kim });
+    expect(refused).toMatchObject({ done: 0, failed: 1 });
+    expect(refused.results[0].message).toMatch(/cannot see\. Share those first\./);
+    expect(await ownerOf("decks", t.deck)).toBe(t.ben);
+    await t.w.share(m.id, t.kim);
+    expect(await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "deck", id: t.deck }], toPersonId: t.kim })).toMatchObject({ done: 1, failed: 0 });
+  });
+
+  it("counts a Metric drawn by a widget nested in a free layout", async () => {
+    const t = await team();
+    const m = await t.w.metric(t.ben);
+    const nested = { canvasSeed: { metric_ids: [m.id], settings: {} } };
+    await insertRow("widgets", { workspace_id: t.w.id, dashboard_id: t.shared, owner_id: t.ben, template: "canvas", metric_ids: [], settings: nested, x: 0, y: 0, w: 4, h: 3 });
+    const refused = await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "dashboard", id: t.shared }], toPersonId: t.kim });
+    expect(refused).toMatchObject({ done: 0, failed: 1 });
+    expect(await ownerOf("dashboards", t.shared)).toBe(t.ben);
+  });
+
+  it("does not refuse for an Offered Metric of another Workspace: its own rules decide", async () => {
+    const t = await team();
+    const o = await ws(); const theirs = await o.metric(await o.person("owner"));
+    await insertRow("widgets", { workspace_id: t.w.id, dashboard_id: t.shared, owner_id: t.ben, template: "number", metric_ids: [theirs.id], settings: {}, x: 0, y: 0, w: 4, h: 3 });
+    expect(await handOverContent(t.w.actor(t.sara, "owner"), { items: [{ kind: "dashboard", id: t.shared }], toPersonId: t.kim })).toMatchObject({ done: 1, failed: 0 });
+  });
+
+  it("refuses an Admin who hands an item to themselves when they cannot see its Metric", async () => {
+    const t = await team();
+    const admin = await t.w.person("admin");
+    const m = await t.w.metric(t.ben);
+    await put(t, t.shared, m.id);
+    const refused = await handOverContent(t.w.actor(admin, "admin"), { items: [{ kind: "dashboard", id: t.shared }], toPersonId: admin });
+    expect(refused).toMatchObject({ done: 0, failed: 1 });
+    expect(await ownerOf("dashboards", t.shared)).toBe(t.ben);
   });
 });

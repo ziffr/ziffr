@@ -225,11 +225,12 @@ export function referenceHoltFactorClosed(h: number): Exact {
 export function referenceCrossings(recorded: readonly number[], low: number, high: number, isShare: boolean, decimals: number): { below: boolean; above: boolean } {
   let everBelow = false;
   let everAbove = false;
-  for (const v of recorded) {
-    if (v < 0) everBelow = true;
-    if (v > 100) everAbove = true;
-  }
   const half = 0.5 * 10 ** -decimals;
+  // A recorded value is read as it is printed too: it passed a bound only if it prints beyond it.
+  for (const v of recorded) {
+    if (v <= -half) everBelow = true;
+    if (v >= 100 + half) everAbove = true;
+  }
   return { below: low <= -half && !everBelow, above: isShare && high >= 100 + half && !everAbove };
 }
 

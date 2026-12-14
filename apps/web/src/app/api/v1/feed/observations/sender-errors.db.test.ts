@@ -152,10 +152,10 @@ describe("a value the Metric's rules refuse is that item's refusal, with a code,
 
   it("holds a body exactly at the limit, and refuses one over it, in words", async () => {
     const { m, bearer } = await setup();
-    const big = JSON.stringify({ items: [{ metric: m.slug, value: 1, breakdown: [{ label: "x".repeat(200), value: 1 }] }], pad: "x".repeat(1024 * 1024) });
+    const big = JSON.stringify({ items: [{ metric: m.slug, value: 1, breakdown: [{ label: "x".repeat(200), value: 1 }] }], pad: "x".repeat(4 * 1024 * 1024) });
     const res = await send(big, { auth: bearer });
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/larger than 1 MB/);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/larger than 4 MB/);
   });
 });
 

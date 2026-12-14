@@ -12,7 +12,7 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
-import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, recordCalculationMade, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
 import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
@@ -132,6 +132,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
     throw new Error("The Metric could not be made.");
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Calculated from other Metrics" });
+  await recordCalculationMade(actor, { id: made.id, name: self!.name }, offered);
   return { id: made.id, slug: made.slug, name: self!.name, period, defaults };
 }
 
@@ -189,6 +190,7 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   }
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });
+  await recordCalculationMade(actor, { id: m.id, name: m.name }, offered);
 }
 
 /** A formula as it may be written into the Derived Metric `m` by the actor, trimmed, or `Refused` with the reason: read
@@ -233,7 +235,7 @@ export async function resumeCalculatedMetric(actor: Actor, metricId: number): Pr
     if (old.error || !old.data) throw new Error("The calculation could not be resumed.");
     const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
     const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
-    const cas = await db().from("metrics").update({ offered_inputs: merged, calculation_stopped_at: null, calculation_stop_told_at: null, calculation_queued_at: new Date().toISOString() }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).not("calculation_stopped_at", "is", null).select("id");
+    const cas = await db().from("metrics").update({ offered_inputs: merged, calculation_stopped_at: null, calculation_stopped_why: null, calculation_stop_told_at: null, calculation_queued_at: new Date().toISOString() }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).not("calculation_stopped_at", "is", null).select("id");
     if (cas.error) throw new Error("The calculation could not be resumed.");
     saved = (cas.data ?? []).length > 0;
     if (!saved) {

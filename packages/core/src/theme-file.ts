@@ -38,8 +38,8 @@ export function themeFromFile(t: ThemeFile, packLogo: string | null = null): { n
   };
 }
 
-// Plain text only: a name or footer that is not (a web address, markup) leaves the file rather than breaking it.
-const plain = (s: unknown, max: number) => {
+/** Text kept only when it is plain (no web address, no markup), cut to `max`; null otherwise. */
+export const plain = (s: unknown, max: number) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   return checkSchema({ type: "string", pattern: PLAIN } as Schema, t).length ? null : t;
 };

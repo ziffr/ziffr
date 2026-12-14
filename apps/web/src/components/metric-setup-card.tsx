@@ -1,14 +1,13 @@
-// What a Metric is set up to do, in plain words (GLOSSARY: Metric, Submission Rule, Submitter, Workflow, Alert):
+// What a Metric is set up to do, in plain words (GLOSSARY: Metric, In-period Aggregation, Submitter, Workflow, Alert):
 // "What you set up" right after making it, "How this Metric works" afterwards, closed until opened. The lines come
 // from the core's metricSetupFor, which says only what this person may see (who was asked: the owner alone).
 import { cache } from "react";
 import Link from "next/link";
 import type { Actor } from "@ziffr/core/actor";
-import { Forbidden } from "@ziffr/core/actor";
-import { metricSetupFor } from "@ziffr/core/metric-setup";
+import { readSetupOrNull } from "./metric-setup-read";
 
 // Drawn twice (below the figures on a phone, in the aside from 768 px), read once.
-const setupOnce = cache((actor: Actor, metricId: number) => metricSetupFor(actor, metricId).catch((e) => { if (e instanceof Forbidden) return null; throw e; }));
+const setupOnce = cache((actor: Actor, metricId: number) => readSetupOrNull(actor, metricId));
 
 /** The summary of one Metric the person sees; nothing when the core says they may not read it. */
 export async function MetricSetupCard({ actor, metricId, slug, justCreated, className }: { actor: Actor; metricId: number; slug: string; justCreated: boolean; className?: string }) {

@@ -110,14 +110,14 @@ describe("the Calculation Note", () => {
     const created = (await versions()).at(-1)!;
     // Saving the form with the same words is no change of the definition, whatever else the history makes of it.
     await updateMetricDetails(w.actor(sara), m.id, { name: "ARR", description: "What recurs each year.", calculationNote: NOTE });
-    expect((await versions())[0].message).not.toMatch(/how it is calculated/);
-    expect((await versions())[0].changes).not.toContain("how it is calculated");
+    expect((await versions())[0].message).not.toMatch(/how it is defined/);
+    expect((await versions())[0].changes).not.toContain("how it is defined");
     await updateMetricDetails(w.actor(sara), m.id, { description: "What recurs each year.", calculationNote: "Net of discounts." });
     const [latest] = await versions();
-    expect(latest.message).toBe("Changed how it is calculated");
-    expect(latest.changes).toContain("how it is calculated");
+    expect(latest.message).toBe("Changed how it is defined");
+    expect(latest.changes).toContain("how it is defined");
     await updateMetricDetails(w.actor(sara), m.id, { name: "Annual recurring revenue", calculationNote: "" });
-    expect((await versions())[0].message).toBe("Changed how it is calculated and its description");
+    expect((await versions())[0].message).toBe("Changed how it is defined and its description");
     expect(await stored(m.id)).toBeNull();
     await restoreVersion(w.actor(sara), created.id);
     expect((await read(w.id, m.id)).calculation_note).toBe(NOTE);

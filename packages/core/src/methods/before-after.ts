@@ -25,6 +25,7 @@ import { afterChart } from "../result-charts";
 import { checkSuitability, SEASON_LENGTH, type Finding } from "../suitability";
 import { decimalsApart, plainValue, SHARE_UNIT, signedText, sizeText } from "../takeaways/sizes";
 import { atMost, gapJudgement, type Judgement } from "../takeaways/judging";
+import { gapOutlook, type Outlook } from "../takeaways/outlook";
 import { answerTakeaway, refusalTakeaway, sayIn, stamp, type Figure, type NumberRow, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { CaseKey, Slots } from "../takeaways/wording";
 import type { Point } from "../types";
@@ -110,6 +111,8 @@ export type AfterDate = {
   /** What the values after the date averaged. */
   actual: number;
   gap: number;
+  /** The degrees of freedom of the gap's range (Student's t curve): what the sureness cut points of the gap are read on (takeaways/detectability.ts). */
+  df: number;
   half: number;
   /** How far the gap must be from 0 before the Takeaway says something changed: the half-width of its 95 % range (`CLAIM`). */
   bar: number;
@@ -344,12 +347,12 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, df, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
 type Refused = { refusals: string[] };
-type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]>; judged: Judgement };
+type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]>; judged: Judgement; outlook: Outlook };
 const refused = (x: Refused | Piece): x is Refused => "refusals" in x;
 
 // One series' Takeaway pieces: the date, the checks, the gap and its range written in the unit (or as a share of the trend).
@@ -396,10 +399,12 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   // before pointed (a week before, for days), said so in the sentence (the straight line would call every peak a change, issue 2489),
   // and the periods without a value then are said. Where there is too little history for that, no claim is made.
   const yearly = result.yearly;
-  // Too little history (under a season and 3 periods before the date) cannot tell a yearly hump from a change, however the misses of the
+  // Too little history (under a season and `MIN_CHANGES` periods before the date) cannot tell a yearly hump from a change, however the misses of the
   // line look: a 52-week hump seen over 24 to 36 weeks almost never carries over by the test, and was called a change in 40 to 78 % of runs.
   // So where the Metric has a season (`short` is only set then: fewer than `MIN_CHANGES` periods before the date with a value a season
-  // earlier, issue 2559) no claim is made.
+  // earlier, issue 2559) no claim is made. That is not only weekly ones: with no period missing, a Metric counted by day with under 15 days
+  // before the date, by week under 60 weeks, by month under 20 months, by quarter under 12 quarters or by half-year under 10 half-years,
+  // whether or not it has a pattern. Only a yearly Metric has no season.
   const shown = result.short;
   const noClaim = shown || result.maybe;
   // No claim either where the values before the date lie exactly on their line (the bar is 0, and any gap would pass it) or where their
@@ -422,11 +427,12 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
   // Spec 0109: found where the bar is cleared; else "nothing stands out" only where a clear step (3 times the usual misses) would have shown. Where the pattern cannot be told
   // from a change, the misses carry over or the values lie on an exact line, the reading cannot be trusted, so it is never "nothing".
-  const judged = gapJudgement({ claims, gap: result.gap, bar: result.bar, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
+  const judged = gapJudgement({ claims, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
   return {
     sentence,
     clear: claims,
     judged,
+    outlook: gapOutlook(judged, { before: result.before, since: result.after, sinceDate: since, span, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, yearly, unit, expected: result.share ? result.expected : null }, ctx),
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },
@@ -494,6 +500,7 @@ function afterDateTakeawayWithin(name: string, points: Point[], span: Span, date
     ...answerTakeaway(method),
     // The Metric asked about decides; a Metric beside it that moved as well caps how sure (something else may be at work).
     ...stamp(beside && besideMoved ? atMost(main.judged, 2) : main.judged),
+    ...main.outlook,
     sentence: sentences.join(" "),
     range: main.range,
     basis: sayIn(main.yearly ? "ba-basis-year" : "ba-basis", { n: main.counts.before, m: main.counts.after, since, span, back: main.back }, ctx),

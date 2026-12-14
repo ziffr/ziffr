@@ -87,7 +87,7 @@ describe("a Pack file from GitHub", () => {
     const { offer, text } = await checkPackDraftOnGithub(me, done.id);
     expect(fetched.mock.calls.map(([url]) => url.href)).toEqual([RAW]);
     if (offer.kind !== "compared") throw new Error(offer.kind);
-    expect(offer.changes).toEqual([{ change: "changed", part: "About the Pack", name: "Summary", takesOut: [] }]);
+    expect(offer.changes).toEqual([{ change: "changed", part: "About the Starter Kit", name: "Summary", takesOut: [] }]);
     expect(await rows()).toEqual(before);
     await replacePackDraftFromUpload(me, done.id, text, offer.seen);
     expect(await readPackDraft(me, done.id)).toMatchObject({ document: newer, githubAddress: ADDRESS });

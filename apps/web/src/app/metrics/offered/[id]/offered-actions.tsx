@@ -5,7 +5,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { canvasAdd, placeWidget } from "../../../canvas-actions";
+import { canvasAdd } from "../../../canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
 
 /** "Add to a Dashboard" (a pick of the Dashboards this person may change) and "Analyse"; says plainly when the core refuses. */
 export function OfferedActions({ id, dashboards }: { id: number; dashboards: { id: number; name: string }[] }) {
@@ -28,7 +29,7 @@ export function OfferedActions({ id, dashboards }: { id: number; dashboards: { i
             <NativeSelect aria-label="Dashboard" value={pick} onChange={(e) => setPick(Number(e.target.value))} className="min-w-0 max-w-full">
               {dashboards.map((d) => <NativeSelectOption key={d.id} value={d.id}>{d.name}</NativeSelectOption>)}
             </NativeSelect>
-            <Button type="button" variant="outline" disabled={pending} className="max-sm:h-11" onClick={() => run(() => placeWidget(pick, { type: "metric", id }), () => router.refresh(), "Added to the Dashboard.")}>Add to a Dashboard</Button>
+            <Button type="button" variant="outline" disabled={pending} className="max-sm:h-11" onClick={() => run(() => placeWidgetAsking(pick, { type: "metric", id }), () => router.refresh(), "Added to the Dashboard.")}>Add to a Dashboard</Button>
           </>
         )}
         <Button type="button" disabled={pending} className="max-sm:h-11" onClick={() => run(() => canvasAdd([id]), () => router.push("/analyze"), "Added to Analyze.")}>Analyse</Button>

@@ -128,9 +128,9 @@ describe("settingsFrom", () => {
 
 describe("the Ziffr operations Pack", () => {
   it("holds one Metric Catalog entry for every figure, whose Metric slug is the figure's, with the period and Aggregation the Feed sums or takes the last by", () => {
-    const pack = JSON.parse(readFileSync(new URL("../../../packs/ziffr-operations.pack.json", import.meta.url), "utf8")) as { contents: { metrics: { metric: { name: string; period: string; aggregation: string } }[] } };
-    const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const entries = pack.contents.metrics.map((m) => ({ slug: slugify(m.metric.name), ...m.metric }));
+    const pack = JSON.parse(readFileSync(new URL("../../../packs/ziffr-operations.pack.json", import.meta.url), "utf8")) as { contents: { metrics: { key: string; metric: { name: string; period: string; aggregation: string } }[] } };
+    // The entry's own key is the Metric slug the Feed sends to; the name is only text (a Starter Kit rename keeps the key).
+    const entries = pack.contents.metrics.map((m) => ({ slug: m.key, ...m.metric }));
     expect(entries.map((e) => e.slug).sort()).toEqual([...STATE_FIGURES, ...EVENT_FIGURES].map(slugOf).sort());
     expect(entries.every((e) => e.period === "day")).toBe(true);
     for (const f of STATE_FIGURES) expect(entries.find((e) => e.slug === slugOf(f))!.aggregation).toBe("last");
@@ -189,7 +189,7 @@ describe("the Workspace mode (--workspace)", () => {
   });
 
   it("is tied to the Workspace usage Pack: one entry per figure, daily, summed or last", () => {
-    const pack = JSON.parse(readFileSync(new URL("../../../packs/workspace-usage.pack.json", import.meta.url), "utf8")) as { contents: { metrics: { metric: { name: string; period: string; aggregation: string } }[] } };
+    const pack = JSON.parse(readFileSync(new URL("../../../packs/workspace-usage.pack.json", import.meta.url), "utf8")) as { contents: { metrics: { key: string; metric: { name: string; period: string; aggregation: string } }[] } };
     const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const entries = pack.contents.metrics.map((m) => ({ slug: slugify(m.metric.name), ...m.metric }));
     expect(entries.map((e) => e.slug).sort()).toEqual([...WORKSPACE_STATE_FIGURES, ...WORKSPACE_EVENT_FIGURES].map(slugOf).sort());

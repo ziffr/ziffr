@@ -23,6 +23,7 @@ import { withWork, WORK_BUDGET } from "../work-bound";
 import type { StrengthWord } from "./strength";
 import { lines, onCommon, outsideText, written, type FitRecipeOptions } from "./fit-takeaway";
 import { answerTakeaway, footerText, listOf, refusalTakeaway, wideRefusal, sayIn, strengthWordIn, type Figure, type NumberRow, type Takeaway, type TakeawayContext } from "./takeaway";
+import { whatIfSureness } from "./judging";
 import type { CaseKey, Slots } from "./wording";
 
 /** What a row of the picture is: a value worked out from a formula (no range), estimated with a range, estimated with only a point
@@ -165,6 +166,8 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
     basis,
     assumptions: [text("whatif-assumes-rest", ctx), ...(estimated.some((r) => r.coefficients > 1) ? [text("whatif-assumes-chain", ctx)] : []), ...(byChange > 0 && !allByChange ? [text("whatif-assumes-next", ctx, { span })] : [])],
     cautions: distinct,
+    // How sure: the lowest of its rows; no state, as a what-if is not a claim.
+    sureness: whatIfSureness(rows, distinct.length > 0),
     notes: merged,
     footer: estimated.length > 0 ? footerText(ctx) : null,
     figures,

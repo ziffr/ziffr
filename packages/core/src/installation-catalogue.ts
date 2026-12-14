@@ -6,7 +6,7 @@ import { SENDING_LIMITS } from "./sending-limits";
 import { TRIAL_LIMITS } from "./trial-limits";
 
 /** A section of the Installation Settings page. */
-export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback" | "tips";
+export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback" | "tips" | "organisations";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
 export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number; /** Set only by a button of its own, never typed: the page shows no field for it and a save refuses it. */ confirmedOnly?: boolean };
@@ -25,13 +25,14 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "limits", title: "Workspace Limits", purpose: "The most Metrics a Workspace may hold, Archived Metrics not counted. Without a default or a limit of its own, a Workspace has no limit.", ready: true },
   { id: "sending", title: "Sending limits", purpose: "How much one Workspace, person or key may send and store in a day: emails, chat messages, Alerts, values, calls, Webhooks, sign-in links. They keep one Workspace or one program from using up the mail provider, the chat apps or the server. Each has a range, and none can be switched off. Lowering one never deletes or stops what exists: only what is new waits. The same for every Workspace, whatever its Metrics limit.", ready: true },
   { id: "keep", title: "How long logs are kept", purpose: "How long the Audit Log, the log of calls by key, the log of Webhook sends and the View Counts are kept, and how many old values one night of Retention takes. What is older than this goes by itself; what is younger is never removed.", ready: true },
-  { id: "marketplace", title: "Marketplace", purpose: "Owners and Admins find, install and update Packs from the Marketplace. Off unless turned on: then this server, never a browser, asks the Marketplace for lists of Packs, their files and which installed Packs have newer versions. It sends a search, a Pack's id and version, the list of Packs installed on this Installation and Ziffr's version; never a Workspace's name, id or data, nor anyone's. Every Pack is checked in full, and its signature too, before it is shown.", ready: true },
+  { id: "marketplace", title: "Marketplace", purpose: "Owners and Admins find, install and update Starter Kits from the Marketplace. Off unless turned on: then this server, never a browser, asks the Marketplace for lists of Starter Kits, their files and which installed Starter Kits have newer versions. It sends a search, a Starter Kit's id and version, the list of Starter Kits installed on this Installation and Ziffr's version; never a Workspace's name, id or data, nor anyone's. Every Starter Kit is checked in full, and its signature too, before it is shown.", ready: true },
   { id: "bots", title: "Check against bots", purpose: "Cloudflare Turnstile on the sign-in page: a bot cannot make Ziffr send sign-in links to any address it likes. Worth it on any Ziffr strangers can reach, and more so with trials.", ready: true },
   { id: "trial_limits", title: "Trial Limits", purpose: "The numbers that bound every trial: how long one lasts, how many run at once, and what one may hold and send. Ziffr Cloud may set them too; what it sets shows here and cannot be changed here. A change applies to running trials at once, except the days, which apply to trials made afterwards. Lowering one never deletes or stops what a trial has: only what is new waits.", ready: true },
   { id: "trials", title: "Trials", purpose: "What happens when a trial ends, whether trials may have Webhooks, and whether Installation Admins get a daily summary of new trials. Whether trials are offered at all, for how long and how many at once is set under Trial Limits: with a number of days there, every Workspace made here is a trial.", ready: true },
   { id: "usage", title: "Usage", purpose: "What this Installation is used for, as daily counts: Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name, a person or a value. A Usage Key lets a program read the counts and nothing else. Nothing leaves this Installation, except product analytics where its operator has set them up (see below).", ready: true },
   { id: "feedback", title: "Feedback", purpose: "Whether Ziffr now and then asks signed-in people if they like it, and points those who do to the repository on GitHub, where they can star it themselves. Nothing is sent to GitHub. What people say is missing is kept without their name and shown below to Installation Admins only.", ready: true },
   { id: "tips", title: "Tips", purpose: "Tips are short emails, to people who said yes, about one thing Ziffr can do that they have not used. Off until you switch them on: while off, nobody is asked, nobody sees the switch and no Tip is sent. The one welcome email to new people is switched on here too.", ready: true },
+  { id: "organisations", title: "Organisations", purpose: "The Organisation Admin screens: who works in an Organisation's Workspaces, with counts and never content. Meant for hosted Ziffr; off until you switch it on, and it also needs the Organisation to hold the feature.", ready: true },
   { id: "demo", title: "Demo", purpose: "Whether the login page offers the demo: a made-up company anyone can look around without an account, where nothing is saved unless a demo-only Ziffr lets visitors try the everyday work.", ready: true },
 ];
 
@@ -47,6 +48,12 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "The SMTP server, with its user and password: smtps:// for port 465, smtp:// for 587 or 25." },
   { name: "ZIFFR_MAIL_FROM", section: "mail", label: "Sender", secret: false, placeholder: "Ziffr <ziffr@example.com>",
     help: "The address emails come from, with a name if you like. Your mail server must be allowed to send as it." },
+  { name: "ZIFFR_DECK_MAIL_FROM", section: "mail", label: "Sender of mailed decks", secret: false, placeholder: "Ziffr <decks@send.example.com>",
+    help: "An address only for decks mailed to people outside, best on a subdomain of its own. Your mail server must be allowed to send as it. Empty: hosted Ziffr mails no deck; a self-hosted one uses the usual sender." },
+  { name: "ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET", section: "mail", label: "Amazon SES configuration set for mailed decks", secret: false, placeholder: "ziffr-deck-mail",
+    help: "Only with Amazon SES: the configuration set mailed decks are sent under. Empty: none." },
+  { name: "ZIFFR_SES_SNS_TOPIC_ARN", section: "mail", label: "Amazon SNS topic for bounces and reports", secret: false, placeholder: "arn:aws:sns:eu-central-1:123456789012:ziffr-mail-feedback",
+    help: "Only with Amazon SES: the topic SES tells about mail that bounced or was reported as spam. Ziffr then stops mailing those addresses. Empty: Ziffr learns nothing about them." },
   { name: "ZIFFR_INBOUND_DOMAIN", section: "replies", label: "Domain for replies", secret: false, placeholder: "in.ziffr.example.com",
     help: "The domain replies go to; its MX record points at your inbound mail provider." },
   { name: "ZIFFR_INBOUND_SECRET", section: "replies", label: "Signing secret", secret: true,
@@ -115,6 +122,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender." },
   { name: "ZIFFR_WELCOME_MAIL", section: "tips", label: "Welcome email", secret: false, choices: [{ value: "true", label: "Sent" }, { value: "false", label: "Off" }],
     help: "Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. Empty: off." },
+  { name: "ZIFFR_ORGANISATION_ADMIN", section: "organisations", label: "Organisation Admin screens", secret: false, choices: [{ value: "true", label: "On" }, { value: "false", label: "Off" }],
+    help: "Meant for hosted Ziffr, and only for an Organisation that holds the feature. On: its Organisation Admins see who works in its Workspaces and can make or step down Admins. A License on a self-hosted Ziffr cannot switch it on. Empty: off." },
   { name: "ZIFFR_DEMO", section: "demo", label: "Offer the demo", secret: false, choices: [{ value: "1", label: "Offered on the login page" }, { value: "0", label: "Not offered" }],
     help: "Whether the login page has Try the demo." },
   { name: "ZIFFR_DEMO_CHANGES", section: "demo", label: "Visitors may change the demo", secret: false, choices: [{ value: "1", label: "Visitors may change the demo" }, { value: "0", label: "The demo is read-only" }],
@@ -134,7 +143,7 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   ...SENDING_LIMITS.map((l): SettingDefinition => ({ name: l.name, section: "sending", label: l.label, secret: false, placeholder: String(l.default),
     help: `${l.help} ${l.min.toLocaleString("en-US")} to ${l.max.toLocaleString("en-US")}; empty: ${l.default.toLocaleString("en-US")}.` })),
   { name: "ZIFFR_MARKETPLACE", section: "marketplace", label: "Connection", secret: false, placeholder: "off",
-    help: "on lets this server talk to the Marketplace; off, or empty, makes no connection. Packs can always be installed from a file." },
+    help: "on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file." },
   { name: "ZIFFR_MARKETPLACE_URL", section: "marketplace", label: "Marketplace address", secret: false, placeholder: "https://marketplace.ziffr.net",
     help: "Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network." },
   { name: "ZIFFR_DELETE_UNUSED_AFTER_DAYS", section: "limits", label: "Delete unused Workspaces after", secret: false, placeholder: "Never",

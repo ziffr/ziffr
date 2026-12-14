@@ -28,9 +28,11 @@ function unguardedLines(src: string): number[] {
 /** What a locking file's source must contain. */
 const ASKS_THE_SWITCH = /refuseWayOutInShowcaseOnly\(|showcaseOnly\(|SHOWCASE_ONLY_REFUSED/;
 
-type How = { lock: boolean; how: string };
+type How = { lock: boolean; how: string; allowed?: boolean };
 const lock = (how: string): How => ({ lock: true, how });
 const via = (how: string): How => ({ lock: false, how });
+/** The ONE way out a Showcase-only Installation keeps (spec 0102 decision 37): a fixed address, checked by its own test below. */
+const allowed = (how: string): How => ({ lock: false, allowed: true, how });
 const BROWSER = via("runs in the browser and calls Ziffr itself, never an address outside; the Installation sends nothing");
 
 const KEPT_BY: Record<string, How> = {
@@ -41,25 +43,32 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/teams-api.ts": lock("ask() refuses before the request (tokens, activities, members, signing keys)"),
   "packages/core/src/whatsapp-api.ts": lock("callGraph refuses before the request"),
   "packages/core/src/outbound-request.ts": lock("outboundRequest rejects before any lookup or connection: Webhooks, Marketplace, Pack drafts from GitHub"),
+  "packages/core/src/deck-pdf.ts": lock("there is no PDF service on a Showcase-only Installation: a deck is not available as a server-made PDF and nothing is asked"),
   "packages/core/src/mailbox-client.ts": lock("the IMAP connector refuses before it connects"),
   "packages/core/src/mail-hosts.ts": lock("the name lookup that every SMTP, IMAP and Webhook check makes refuses, so not even DNS is asked"),
   "packages/core/src/installation-replies.ts": lock("the MX lookup of the replies domain is skipped; no replies come in"),
   "packages/core/src/trial-count.ts": lock("sends nothing"),
   "packages/core/src/installation-settings.ts": lock("the Turnstile secret check refuses; the Installation Admin's other checks reach Slack, Telegram and Teams only through the locked calls above"),
+  "packages/core/src/ses-feedback.ts": lock("the one fetch (Amazon's certificate and subscription confirmation) refuses, and the address does not exist"),
   "packages/core/src/feedback-github.ts": lock("the default fetch refuses; feedback is also refused from a Showcase Workspace when it is written"),
   "apps/web/src/lib/turnstile.ts": lock("the check is closed (false) without a call"),
   "apps/web/src/app/auth-actions.ts": lock("no sign-in link by email and no provider sign-in (that would be a sign-up and a mailed link); a Builder's sign-in is a one-time link"),
+  "packages/core/src/showcase-oidc-keys.ts": allowed("the only allowed way out: one GET of GitHub's key set at a fixed address, with no data, a timeout, a size cap and no redirect; called only through the exchange, which is off unless ZIFFR_SHOWCASE_OIDC is on"),
   // Callers of a locked call, kept out by it and by heldBack / mayAnswer, which are true / false on this Installation.
   "packages/core/src/account-deletion-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/tips-send.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/welcome-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/trial-summary.ts": via("sendMail only: refused as 'Email is not set up'"),
+  "packages/core/src/account-and-workspaces-deletion.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/account-deletion.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/workspace-deletion-request.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/auth-email.ts": via("sendMail only: refused as 'Email is not set up'"),
+  "packages/core/src/organisation-people.ts": via("the Organisation Admin screens exist only on a hosted Installation (assertOrganisationAdminScreens), and sendMail refuses"),
   "packages/core/src/invitations.ts": via("assertMayLeave throws on this Installation, and sendMail refuses"),
   "packages/core/src/inbound-email.ts": via("answers through sendMail, which refuses; no inbound mail is set up either (inboundEnabled needs mailEnabled)"),
   "packages/core/src/mail-capture.ts": via("answers through sendMail, which refuses; Quick add needs mail"),
+  "packages/core/src/operator-import.ts": via("the customer's mail is queued (deliverEmailNotice, queue: true: it ends in the Outbox) and the operator's copy goes through sendMail, which refuses; both failures are caught and the import is never undone by them"),
+  "packages/core/src/deck-mails.ts": via("sendMail only: refused as 'Email is not set up'; assertMayLeave throws"),
   "packages/core/src/share-proposals.ts": via("sendMail only: refused as 'Email is not set up'; assertMayLeave throws"),
   "packages/core/src/mailbox-poller.ts": via("reads through the locked IMAP connector; its refusals go through sendMail, which refuses"),
   "packages/core/src/slack-send.ts": via("sendSlackDelivery asks heldBack, true here; callSlack refuses"),
@@ -98,6 +107,9 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),
   // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
   "docker/clock.mjs": via("calls only its own app (ZIFFR_APP_URL); the Usage Feed child is not started when ZIFFR_SHOWCASE_ONLY is on, and docker/init.mjs refuses its keys"),
+  "docker/showcase-admin.mjs": via("the operator's command: it calls only its own app (ZIFFR_APP_URL, else 127.0.0.1) with the job secret"),
+  "docker/pdf-render.mjs": via("the optional PDF service: its browser loads only its own app, and core asks it for nothing on a Showcase-only Installation (deck-pdf.ts)"),
+  "docker/pdf-render.test.mjs": via("the service's own test, on this machine alone; not part of the running stack"),
   "docker/migrate.mjs": via("calls only the stack's own Supabase (SUPABASE_URL) to apply and seed"),
   "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
   "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
@@ -123,6 +135,25 @@ function sources(dir: string): string[] {
     return e.isDirectory() ? sources(path) : /\.(ts|tsx|mjs|js)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : [];
   });
 }
+
+describe("the one allowed way out of a Showcase-only Installation", () => {
+  const file = "packages/core/src/showcase-oidc-keys.ts";
+  const src = readFileSync(join(root, file), "utf8");
+  it("calls the fixed address and nothing else, once", () => {
+    const calls = wayOutLines(src).map((i) => src.split("\n")[i]).filter((l) => PRIMITIVE.test(l) && !/^\s*(import\b|(export\s+)?(async\s+)?function\b)/.test(l));
+    // The test double may replace the fetch; the one call is of the fixed address.
+    const real = calls.filter((l) => !l.includes("deps.fetch ?? globalThis.fetch"));
+    expect(real.filter((l) => !l.includes("fetchImpl(JWKS_URL,"))).toEqual([]);
+    expect(real.length).toBe(1);
+    expect(src.match(/https?:\/\/[^\s"'`]+/g)?.filter((u) => u.includes("well-known"))).toEqual(["https://token.actions.githubusercontent.com/.well-known/jwks"]);
+    expect(src).toContain('redirect: "error"');
+  });
+  it("is imported only by the exchange", () => {
+    const users = ["packages/core/src", "apps/web/src", "packages/sdk/src", "packages/mcp/src", "extensions", "ee"].flatMap((d) => sources(join(root, d)))
+      .filter((f) => /from\s+["'][^"']*showcase-oidc-keys["']/.test(readFileSync(f, "utf8"))).map((f) => relative(root, f));
+    expect(users).toEqual(["packages/core/src/showcase-oidc.ts"]);
+  });
+});
 
 describe("the ways out of a Showcase-only Installation", () => {
   const found = ["packages/core/src", "apps/web/src", "extensions", "ee", "packages/feed-usage/src", "packages/sdk/src", "packages/extension-kit/src", "packages/feed-kit/src", "packages/feed-sql/src", "packages/feed-github/src", "packages/mcp/src", "packages/pack/src", "packages/showcase/src", "docker"].flatMap((d) => sources(join(root, d)))

@@ -84,7 +84,7 @@ describe("a Note Widget on a dashboard", () => {
     expect(Object.keys((await stored(sent)).settings as object)).toEqual(["note"]);
     await expect(updateWidget(as.sara, note, { metricIds: [metric.id] })).rejects.toBeInstanceOf(Refused);
     await expect(updateWidget(as.sara, note, { template: "number" })).rejects.toBeInstanceOf(Refused);
-    const number = await placeWidget(as.sara, dash, { type: "metric", id: metric.id });
+    const number = await placeWidget(as.sara, dash, { type: "metric", id: metric.id }, undefined, { confirmReveal: true });
     await expect(updateWidget(as.sara, number, { template: "note" })).rejects.toBeInstanceOf(Refused);
     // The database refuses it too.
     expect((await db().from("widgets").update({ metric_ids: [metric.id] }).eq("id", note).eq("workspace_id", w.id)).error).not.toBeNull();
@@ -169,7 +169,7 @@ describe("a Free Layout of the old editor", () => {
     const workspaceId = as.sara.workspaceId;
     const { data: row } = await db().from("widgets").insert({ owner_id: as.sara.personId, dashboard_id: dash, template: "canvas", metric_ids: [], settings: {}, workspace_id: workspaceId }).select("id").single();
     const layout = row!.id as number;
-    const number = await placeWidget(as.sara, dash, { type: "metric", id: metric.id });
+    const number = await placeWidget(as.sara, dash, { type: "metric", id: metric.id }, undefined, { confirmReveal: true });
     const before = await stored(layout);
     for (const attempt of [
       () => placeWidget(as.sara, dash, { type: "spec", template: "canvas", metricIds: [] }),

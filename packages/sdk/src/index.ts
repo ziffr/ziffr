@@ -279,7 +279,7 @@ export type SubmitItem = Omit<SubmitValue, "ask_which_period"> & {
   note?: string;
 };
 
-/** What became of one of several values. `code`, on a refused one: `locked`, `period_condensed`, `forbidden`,
+/** What became of one of several values. `code`, on a refused one: `locked`, `period_condensed`, `raw_allowance`, `forbidden`,
  * `unprocessable`, `not_found`, or `failed` when the value may or may not have been recorded, so look before sending it
  * again. A taken one (`recorded`, `awaiting_approval`) carries `period` and `value`. */
 export type SubmittedItem = {
@@ -325,7 +325,7 @@ export type WorkspaceUsageDay = { day: string } & Partial<Record<
 export type WorkspaceUsage = { days: WorkspaceUsageDay[]; state: WorkspaceUsageDay; withheld: string[] };
 
 /** One day of the Installation's Usage figures (GET /installation/usage): whole counts, never a name, person or value. */
-export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; withheld: string[] } & Partial<Record<
+export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; /** The same as `packs`, under the public name (Starter Kits). */ starter_kits?: { id: string; installs: number }[]; /** The same as `packs_installed`. */ starter_kits_installed?: number; withheld: string[] } & Partial<Record<
   | "workspaces" | "workspaces_created" | "trials_started" | "trials_kept" | "trials_closed" | "sizes_booked" | "workspaces_deleted"
   | "people" | "signups" | "people_active_7d" | "workspaces_active_7d"
   | "metrics" | "metrics_archived" | "dashboards" | "widgets" | "decks" | "workflows" | "feeds" | "packs_installed"
@@ -346,8 +346,8 @@ export type Workspace = {
   reached_by: ("email" | "slack" | "teams" | "telegram")[];
 };
 
-/** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, not its name). */
-export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" };
+/** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, or "other_name" when one of its Other Names did, not its name). */
+export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" | "other_name" };
 
 /** One duty in a Schedule: a value to submit, an Approval waiting, or a Task or Question assigned to the person. */
 export type ScheduleEntry = {
@@ -586,6 +586,24 @@ export type NewAlert = { metric: string; condition: AlertCondition; delivery?: A
 /** What to say to change one; each part left out stays. */
 export type AlertPatch = { condition?: AlertCondition; delivery?: AlertDelivery; include_unapproved?: boolean; paused?: boolean };
 
+/** A deck in a list (GLOSSARY: Deck). */
+export type DeckSummary = { id: number; name: string; updatedAt: string; url: string };
+
+/** One deck: its slides as they are written today. `slidesLeftOut` counts slides the key's creator is not given. */
+export type Deck = { id: number; name: string; asOf: string; url: string; slidesLeftOut: number; slides: { number: number; headline: string; words: string[] }[] };
+
+/** The kinds of deck file that can be asked for. */
+export type DeckFormat = "powerpoint" | "pdf";
+
+/** A deck's file: `data` is the file, base64. */
+export type DeckFile = { id: number; name: string; fileName: string; mimeType: string; size: number; slidesLeftOut: number; data: string };
+
+/** A mail of a deck to prepare (ticket #2934): the deck, the format the person chose, one address. */
+export type NewDeckMail = { deck: number; format: DeckFormat; email: string };
+
+/** A prepared mail of a deck. `url` is where the person presses Send; `approved` says a spoken yes is enough. */
+export type DeckMail = { id: number; url: string; deck: { id: number; name: string }; format: DeckFormat; recipient: string; approved: boolean; expiresAt: string };
+
 /** A dashboard in a list (spec 0014): the key's creator's role on it and where to open it. */
 export type DashboardSummary = { id: number; name: string; role: "owner" | "editor" | "viewer"; url: string };
 
@@ -645,10 +663,11 @@ export type WidgetSettings = {
 /** A period a widget can show a Metric by (GLOSSARY: Display Period). */
 export type DisplayPeriod = "week" | "month" | "quarter" | "half" | "year";
 
-/** What adding a widget sends: a view with Metrics, or a team Widget Template with Metric slugs per Slot. */
+/** What adding a widget sends: a view with Metrics, or a team Widget Template with Metric slugs per Slot. `confirmReveal: true` says the
+ * people the dashboard is shown to, its owner too, may see these Metrics; without it the request is refused when some would newly see one. */
 export type NewWidget =
-  | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings }
-  | { template: number; fills: string[][]; title?: string };
+  | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings; confirmReveal?: boolean }
+  | { template: number; fills: string[][]; title?: string; confirmReveal?: boolean };
 
 /** A template to build with: a built-in view, a team Widget Template or a Dashboard Template, with its Slots. */
 export type Template = { id: string | number; kind: "view" | "widget" | "dashboard"; name: string; description: string; slots: { label: string; multiple: boolean; suggested: string[] }[] };
@@ -678,7 +697,7 @@ export type ZiffrOptions = {
 };
 
 /** The stable error codes of the API, and `network` for a failure to reach it (status 0). A newer Ziffr may add codes, so any string may come. `in_progress` (409: the first call with this Idempotency-Key still runs; wait `retryAfter` seconds) and `idempotency_conflict` (409: the same key with another body; use a new key for new numbers) are the two kinds of 409. */
-export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
+export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
 export class ZiffrError extends Error {
@@ -1061,7 +1080,7 @@ export class Ziffr {
     /** Adds a widget in the first free place. */
     addWidget: async (dashboardId: number, widget: NewWidget): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/widgets`, undefined, widget)).body,
     /** Changes a widget's view, Metrics, title or settings. */
-    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings }): Promise<Widget> =>
+    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; confirmReveal?: boolean }): Promise<Widget> =>
       (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/widgets/${widgetId}`, undefined, patch)).body,
     /** Removes a widget or a Finding. */
     removeWidget: async (dashboardId: number, widgetId: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/dashboards/${dashboardId}/widgets/${widgetId}`)).body,
@@ -1071,6 +1090,30 @@ export class Ziffr {
     addFinding: async (dashboardId: number, finding: FindingWords & { metric: string }): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/findings`, undefined, finding)).body,
     /** Changes a Finding's words. */
     updateFinding: async (dashboardId: number, findingId: number, words: FindingWords): Promise<Widget> => (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/findings/${findingId}`, undefined, words)).body,
+  };
+
+  /** Decks (ticket #2732), all behind the scope decks:read: the decks Ziffr made that the key's creator may open, their
+   * slides' words and their PowerPoint or PDF file. Read only. */
+  readonly decks = {
+    /** One page of decks. */
+    list: (options: PageOptions = {}) => this.get<Page<DeckSummary>>("/decks", options),
+    /** Every deck, page by page. */
+    all: () => this.every<DeckSummary>((cursor) => this.decks.list({ cursor, limit: 100 })),
+    /** One deck's slides: headlines, words and current numbers. */
+    get: (id: number) => this.get<Deck>(`/decks/${id}`),
+    /** The deck's file, base64. The format is always named; "pdf" is made only where the Installation has
+     * the PDF service; elsewhere it is a ZiffrError 422, and a ZiffrError 429 while another PDF is being made.
+     * The file holds what the key's creator may see and can be passed on. 20 a day for each person. */
+    file: (id: number, format: DeckFormat) => this.get<DeckFile>(`/decks/${id}/file`, { format }),
+  };
+
+  /** Mails of a deck (ticket #2934), behind decks:read and decks:send. A program prepares; a person sends in Ziffr, or,
+   * for an address they approved there, the program sends after their yes. */
+  readonly deckMails = {
+    /** Prepares one mail. Nothing is mailed. */
+    prepare: async (input: NewDeckMail): Promise<DeckMail> => (await this.request<DeckMail>("POST", "/deck-mails", undefined, input)).body,
+    /** Sends a mail this key prepared, to an approved address only; any other is a ZiffrError 422. */
+    send: async (id: number): Promise<{ sent: true; recipient: string }> => (await this.request<{ sent: true; recipient: string }>("POST", `/deck-mails/${id}/send`)).body,
   };
 
   /** Snapshots (ticket #435): reading needs dashboards:read, taking one dashboards:write. A key reads only what its

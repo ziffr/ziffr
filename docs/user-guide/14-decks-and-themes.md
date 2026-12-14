@@ -7,6 +7,8 @@ A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a w
 
 Ziffr had a slide editor, in which people drew decks themselves, and no longer has it. A deck made with it is kept: see [Decks made with the old editor](#decks-made-with-the-old-editor).
 
+The owner of a deck sees every Metric on its slides. When someone adds a slide with a Metric that the owner or a person the deck is shared with cannot see yet, Ziffr first asks "N people will also see this Metric. Add it?"; **Add** adds the slide, **Cancel** adds nothing.
+
 Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **Themes** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **Themes** page opens from the **Themes** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change themes.
 
 ## The Decks page
@@ -14,9 +16,9 @@ Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests
 The page lists every deck you made and every deck someone shared with you. Each card shows a small picture of the deck's first slide (its cover, in the deck's Theme; a deck without a cover shows a plain box), the deck's name and when it was last changed. A deck that Ziffr makes says **Slides made by Ziffr**; an older one says **Made with the old editor**. On a deck from someone else, the card also says who it is from and what you may do: "you can edit it" or "you can present it".
 
 - **Open a deck** by choosing its card. If you may change it, a made deck opens on [its own page](#changing-a-made-deck); if you may only present it, it opens for presenting. A [deck made with the old editor](#decks-made-with-the-old-editor) opens on a page that lists its words.
-- **Make a deck from a Deck Template**: choose **From a Deck Template** (see [From a Deck Template](#from-a-deck-template)). The button shows when there is a Deck Template you can use, one your team saved or one a Pack brought.
+- **Make a deck from a Deck Template**: choose **From a Deck Template** (see [From a Deck Template](#from-a-deck-template)). The button shows when there is a Deck Template you can use, one your team saved or one a Starter Kit brought.
 - **Make a deck from a dashboard**: pick the dashboard in the list under **Dashboard to make a deck from** and choose **Make a deck from a dashboard** (see [From a dashboard](#from-a-dashboard)). On a dashboard the same is the button **Make a deck** beside **Present** (also in the **⋯** menu under **Make a deck…**).
-- **Start from a Pack** (Owners and Admins): an empty page offers it, and it opens [Packs](19-packs.md). Once you have decks, the same link is called **From a Pack** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
+- **Start from a Starter Kit** (Owners and Admins): an empty page offers it, and it opens [Starter Kits](19-starter-kits.md). Once you have decks, the same link is called **From a Starter Kit** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
 
 If you follow a link to a deck that is not shared with you, Ziffr says "This deck isn't shared with you" and lets you ask its owner for access.
 
@@ -28,7 +30,7 @@ The new deck is yours; nobody else sees it until you share it. Guests cannot mak
 
 Choose **From a Deck Template**, pick a template, and pick a Metric for each of its Slots, once even when several slides show it. A Slot starts filled when you see the Metric the template was saved with, or one with exactly the Slot's name. Choose **Create deck**. The deck takes the template's fonts, and its Theme if the Workspace still has it, and changing the deck never changes the template.
 
-The **Sales forecast** and **Board meeting** [Packs](19-packs.md) bring templates that Ziffr makes slides from, **Weekly forecast meeting** and **Quarterly board meeting**. If you added one of these Packs before, an Owner or Admin takes the Pack's update on the Packs page first.
+The **Sales forecast** and **Board meeting** [Starter Kits](19-starter-kits.md) bring templates that Ziffr makes slides from, **Weekly forecast meeting** and **Quarterly board meeting**. If you added one of these Starter Kits before, an Owner or Admin takes the Starter Kit's update on the Starter Kits page first.
 
 A slide your Metrics cannot carry, such as a mosaic of a Metric without a Breakdown, is not made, and a slide with room for less may show less. Ziffr then lists each such slide with the reason before you choose **Open the deck**.
 
@@ -64,7 +66,7 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 - **The numbers stay.** A value corrected or recorded later, or a changed target, changes nothing on the slide.
 - **Each person sees only what the Snapshot would show them.** Sharing the deck opens none of it: someone gets such a slide only if they may open that dashboard, the Snapshot is shown, and they may see every Metric the part draws. Otherwise the slide is left out, and the deck says how many slides are. To let an audience see them, ask each dashboard's owner to share it.
 - **A deleted Snapshot takes its numbers with it.**
-- **Not carried elsewhere.** View Links, Deck Templates, Packs and the Workspace Export never carry these slides.
+- **Not carried elsewhere.** View Links, Deck Templates, Starter Kits and the Workspace Export never carry these slides.
 
 ### The slides Ziffr makes
 
@@ -79,12 +81,12 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 | **Mosaic** | Columns as wide as their share, cut into their parts. |
 | **Driver tree** | A Derived Metric and what its formula reads. |
 | **Questions** | Up to three questions with the answers you type. |
-| **Definitions** | Each Metric and how it is calculated. |
+| **Definitions** | Each Metric and how it is defined. |
 | **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
 
 **In the charts**, a Metric with a target shows it: a thin line across the columns, stepping up or down where it changes (a dashed line beside a line chart), named at the end with the newest figure. The newest period is in the deck's colour, earlier ones in a soft shade of it. A slide with one chart says the newest change over it, on the same period a year before where the chart shows that period, else on the period before; a change of nothing is not noted. Without a target, a dashed average appears only where the values go up and down around a level. Bridges, driver trees and tables name the target too; a mosaic shows shares, so it has none.
 
-You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A table shows the latest value in bold, colours a change for the better or worse, and shades a row that is off target. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
+You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. While the newest period is still running, the headline speaks of it too, with "so far", so it names the same period as the figures under it. A table shows the latest value in bold, colours a change for the better or worse, and shades a row that is off target. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
 
 **About these slides** says that Ziffr made them and when, that changes to a downloaded file stay in that file, and for each Metric where its numbers come from (typed in, a connected system or calculated), the latest period and a link that asks for sign-in. It names no people, Feeds or email addresses.
 
@@ -120,7 +122,7 @@ A made deck has no Versions panel yet and is not carried by a [Workspace Export]
 
 ### Saving a made deck as a Deck Template
 
-On a deck of your own, choose **Save as Deck Template…** at the top, after saving your changes. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Pack](19-packs.md) can take a made deck, and then keeps none of the typed words.
+On a deck of your own, choose **Save as Deck Template…** at the top, after saving your changes. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Starter Kit](19-starter-kits.md) can take a made deck, and then keeps none of the typed words.
 
 ### Compact
 
@@ -177,12 +179,30 @@ In the **Plain** file, headlines are titles and colours come from the theme, so 
 
 Printing has not been checked in the print window of any browser yet, so look through the preview before you save or print.
 
+## Getting a deck through an assistant or a program
+
+An assistant or a program can fetch a deck for you, for example "give me the quarterly deck with the latest numbers". It needs the permission **Read decks**, which is off unless you tick it when you [connect the assistant](17-your-settings.md#connecting-an-assistant) or create an Access Key. It can then list your decks, read what the slides say with their current numbers, and get one as a PowerPoint or PDF file; it asks you which. PDF works this way only where your Ziffr has the PDF service (ask whoever runs it). It cannot make or change a deck.
+
+The file holds what you may see, and it can be passed on to anyone, so tick the permission only for an assistant you would give the file to. Fetching the file sends nothing. To have Ziffr mail it, see [Sending a deck by mail](#sending-a-deck-by-mail). Numbers offered by another Workspace are in it only if the Offer is switched on for **Beyond members**, without that Workspace's name. A Theme's logo is left out of this file if it is an SVG. A file is at most 5 MB, you can get 20 a day, and each one is written in the Audit Log with the key. Guests cannot use it.
+
+## Sending a deck by mail
+
+You can ask an assistant for something like "send the quarterly deck to chair@example.com", also by voice. It needs the permissions **Read decks** and **Send decks**, both off unless you tick them. Ziffr sends the mail; the assistant only prepares it, and asks which format first: PowerPoint, or PDF where your Ziffr has the PDF service. The mail keeps the format you confirmed. If the PDF cannot be made when it is sent, nothing goes out and the mail waits for another try; after three failed tries it is closed.
+
+**A new address.** The assistant gives you a link, and the mail also waits on **Schedule** under **Decks waiting for your Send**. The screen **Send this deck?** shows the address, the deck and the file. Nothing is sent until you press **Send** there. **Decline** throws the mail away.
+
+**A spoken yes.** If you tick **Next time, a spoken yes is enough for this address** before you press Send, the assistant may send later decks to exactly that address after it has read back deck, format and address and you have said yes. It cannot add or change an approved address. You see and remove your approved addresses under **Connected assistants**, per Workspace.
+
+**What goes out.** The mail comes from Ziffr's address with your name, and replies go to you. The words are fixed: nothing the assistant writes is in the subject or text. The file holds what you may see at the moment of sending, at most 10 MB. After every send Ziffr mails you what went to whom, and the Audit Log keeps it. The recipient can stop these mails with the link in them; Ziffr then sends no more decks to that address.
+
+**Limits.** A prepared mail can be tried once, within 24 hours: if the file cannot be made or handed over, prepare it again, and the try counts towards the limits (a PDF that could not be made is the exception described above). In 24 hours you can send 10, your Workspace 50, and 5 go to one address. Ziffr does not tell you when a mail bounces, so check the address before you send. If mail of your Workspace to an address bounced for good or was reported as spam, Ziffr refuses to send to it. An address is written in plain letters, digits and signs, with no accented or hidden characters. Guests cannot send decks, and in a trial or the demo nothing is mailed.
+
 ## Sharing a deck
 
 Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dashboards.md) explains Shares, View Links and Versions in full. In short:
 
-- **Share** gives people or Groups a role on the deck. A **Viewer** can present it. An **Editor** can also change it: its form, name, footer, Theme and Fonts. Only the owner shares the deck and makes View Links. Sharing a deck lets the person see the Metrics its slides show.
-- **Invite someone…** at the bottom of the Share panel invites a person who is not in the Workspace yet, by email, as **Member** or **Guest**; only Owners and Admins see it, others are told "Ask an Owner or Admin to invite them".
+- **Share** gives people or Groups a role on the deck. A **Viewer** can present it. An **Editor** can also change it: its form, name, footer, Theme and Fonts. Only the owner shares the deck and makes View Links. Sharing a deck lets the person see the Metrics its slides show. A Metric on a shared deck is seen through it: see [Who sees a Metric](10-metrics.md#who-sees-a-metric-all-the-ways).
+- The Share panel does not invite anyone: add a new person on **Members and Groups** first. It lists who has access and where it comes from, and a menu for each person and Group (see [Who sees a Metric: all the ways](10-metrics.md#who-sees-a-metric-all-the-ways)).
 - **View link** lets someone outside the team watch the deck slide by slide, without signing in. Under **For**, say who it is for; under **Works until**, choose when it ends (at most 90 days ahead). Tick **Freeze today's numbers** to keep the values as they are now; otherwise the link shows live numbers until it ends. You can copy or revoke each link.
 - **A View Link to a made deck** opens as its presented slides: only the slides and Metrics there when you made the link, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A slide you show later is not part of the link. Names read "Someone" unless you ticked **Show names**.
 - **A View Link to a deck made with the old editor** lists the typed words of the slides that name only Metrics the link shows, and none of a slide that kept numbers.
@@ -208,7 +228,7 @@ The team default Theme also dresses what Ziffr sends and shows outside the app (
 - **Ziffr's own frame** (the sidebar, the top bar on a phone, buttons and focus rings) wears the team default Theme's accent and fonts, and shows its logo next to the Workspace's name in place of its initial, and beside the Ziffr mark in the top bar on a phone. A Theme that is still Ziffr's starter changes nothing. The accent is held to the same contrast check as everywhere, on the frame's own white or dark ground, so a pale accent shows as a darker (or in dark, lighter) shade of itself. The high-contrast Appearance stays as it is, and dashboards and decks keep the Theme they were given.
 - **Slack** messages get a side bar in the accent. Block Kit has no other colours.
 
-Every colour is checked for contrast (WCAG AA) when it is used: an accent that is too pale to read on the cards is replaced by a darker shade of it. Under the sample Widgets, the **Email** previews, in light and dark colours, span the full width of the page and change as you edit. A Theme that came with a Pack may show the Pack's logo; **Make team default**, and picking it for one dashboard or deck, then asks once, naming whose logo it is, because the team default also dresses your emails, forms, View Link pages and Slack messages. Installing a Pack never makes a Theme the team default. A logo may be at most 256 KB and 512 × 512 pixels, as a PNG, JPEG or SVG (not WebP); Ziffr refuses a bigger one. An SVG is accepted only when it is a plain drawing: one with a script, an event handler, a link to another site or embedded content is not kept.
+Every colour is checked for contrast (WCAG AA) when it is used: an accent that is too pale to read on the cards is replaced by a darker shade of it. Under the sample Widgets, the **Email** previews, in light and dark colours, span the full width of the page and change as you edit. A Theme that came with a Starter Kit may show the Starter Kit's logo; **Make team default**, and picking it for one dashboard or deck, then asks once, naming whose logo it is, because the team default also dresses your emails, forms, View Link pages and Slack messages. Installing a Starter Kit never makes a Theme the team default. A logo may be at most 256 KB and 512 × 512 pixels, as a PNG, JPEG or SVG (not WebP); Ziffr refuses a bigger one. An SVG is accepted only when it is a plain drawing: one with a script, an event handler, a link to another site or embedded content is not kept.
 
 ### Name and colours
 
@@ -280,7 +300,7 @@ These settings decide what every slide of a deck in this theme shows. A deck can
 | **Versions** | Shows earlier states of the theme and lets you go back to one. Open to everyone. |
 | **Delete** | Deletes the theme after you confirm. Dashboards and decks that used it switch to the team default. The team default itself cannot be deleted: make another theme the default first. |
 
-Only Owners and Admins see **Save theme**, **Make team default**, **Duplicate**, **Delete**, **Add to this Workspace** and **Import a Theme file**. A Workspace keeps at most 50 Themes. How to write a Theme file by hand, and how to share Themes as a Pack, is in the [Themes guide](../guides/themes.md).
+Only Owners and Admins see **Save theme**, **Make team default**, **Duplicate**, **Delete**, **Add to this Workspace** and **Import a Theme file**. A Workspace keeps at most 50 Themes. How to write a Theme file by hand, and how to share Themes as a Starter Kit, is in the [Themes guide](../guides/themes.md).
 
 Ziffr's own screens, such as menus, settings and this guide, keep their look whatever theme you pick; they follow your Appearance.
 

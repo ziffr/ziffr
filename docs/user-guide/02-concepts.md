@@ -16,7 +16,7 @@ A Metric can also be worked out from other Metrics, such as "Gross margin" from 
 
 One value of a Metric for one period is an **Observation**: "Revenue, October: 84,000 €". A value can carry a **Breakdown** that splits it, such as revenue by country, and a Metric can also have a **Target Series** (a budget per month) and **Projections** (values expected for coming periods).
 
-When a second value arrives for the same period, the Metric's **Submission Rule** decides what happens: the new value replaces the old one, the two are added up, both are kept, or the second one is refused.
+When a second value arrives for the same period, the Metric's **How a period's value is made** (its **In-period Aggregation**) decides what the period then holds, its **Period Figure**: the new value replaces the old one, the two are added up, both are kept, or the second one is refused.
 
 When a longer period is shown, the **Aggregation** decides how values combine: revenue is added up, a satisfaction score is averaged, a bank balance takes the last value. A Widget can show a monthly Metric by quarter, half-year or year this way; that longer period is its **Display Period**, and the one still running is marked "to date".
 

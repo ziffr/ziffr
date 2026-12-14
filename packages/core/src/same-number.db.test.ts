@@ -52,7 +52,7 @@ beforeAll(async () => {
   sara = await w.person("owner");
   const m = await w.metric(sara, { name: "Revenue", unit: "€", unit_position: "after", decimals: 2, aggregation: "sum", submission_rule: "overwrite" });
   const actor = w.actor(sara);
-  // Sent as a program sends them, through the Submission Rule: the second March value overwrites the first.
+  // Sent as a program sends them, through the In-period Aggregation: the second March value overwrites the first.
   await w.token(m.id, sara);
   const { secret } = await createAccessKey(actor, { name: "Shop", scopes: ["values:submit"], expiresOn: new Date(Date.now() + 300 * 86400000).toISOString().slice(0, 10) });
   const key = (await actorForKey(secret)) as KeyActor;

@@ -9,6 +9,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckFromDashboard, makeDeckFromWidget, makeMadeDeckFromSnapshot } from "@ziffr/core/deck-write";
+import { RevealNeedsConfirm, revealAsk } from "@ziffr/core/reveal-consent";
 import { deckTargets } from "@ziffr/core/deck-additions";
 
 /** Makes a new deck from a dashboard's Metrics as they are now and opens it; the core checks the person opens the
@@ -39,11 +40,17 @@ export async function addSnapshotToDeck(snapshotId: number, deckId: number | nul
 
 /** Adds a widget as a new slide at the end of a deck (or a new one, `deckId` null) and opens it. The core checks the
  * viewer may open the widget, change the deck and see every Metric. */
-export async function addToDeck(widgetId: number, deckId: number | null) {
+export async function addToDeck(widgetId: number, deckId: number | null, confirmReveal?: boolean, expectedCount?: number) {
   return attemptAsVisitor("convert-actions:addToDeck", async () => {
     const actor = await currentActor();
     if (deckId === null) return openSlides(await makeDeckFromWidget(actor, Number(widgetId)));
-    await addWidgetToMadeDeck(actor, Number(deckId), Number(widgetId));
+    try {
+      await addWidgetToMadeDeck(actor, Number(deckId), Number(widgetId), { confirmReveal: confirmReveal === true, ...(confirmReveal === true && Number.isSafeInteger(expectedCount) ? { expectedCount } : {}) });
+    } catch (e) {
+      // Someone would newly see the slide's Metrics: the person confirms first (#2949); names only the editor may see.
+      if (e instanceof RevealNeedsConfirm) return { reveal: await revealAsk(actor, e) };
+      throw e;
+    }
     return openSlides(Number(deckId));
   });
 }

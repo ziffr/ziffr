@@ -15,7 +15,7 @@ import { db } from "./db";
 import { checkBundleBytes } from "./showcase-api";
 import { applyWorkspace, finishApply, RUNNER_VERSION, teardownSome, verifyShowcase, type ShowcaseWorkspaceReport } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
-import { liveVersionDigest, recordShowcaseVersion } from "./showcase-versions";
+import { liveVersionDigest, recordShowcaseVersion, type ShowcaseVersionSource } from "./showcase-versions";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { CompileContext } from "./showcase-compile";
@@ -80,6 +80,12 @@ export function coverageLine(file: ExpandedShowcase, equal: boolean): string | n
   const gaps = requirements.filter((r) => lines.get(r.id)?.gap !== undefined).length;
   const built = equal ? covered : 0;
   return `${built} of ${requirements.length} requirements built${gaps ? `; ${gaps} named as gaps the format cannot express` : ""}${equal ? "" : "; what stands does not equal the file"}.`;
+}
+
+/** The Version a rollback job restores, as its source names it (decision 18); null for any other source. Only a whole number counts. */
+function restoredFromOf(source: unknown): number | null {
+  const s = source as { kind?: unknown; restoredFrom?: unknown } | null;
+  return s?.kind === "rollback" && typeof s.restoredFrom === "number" && Number.isInteger(s.restoredFrom) && s.restoredFrom >= 1 ? s.restoredFrom : null;
 }
 
 const setShowcase = async (id: string, patch: Record<string, unknown>) => {
@@ -187,8 +193,8 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   // and a reset is never one (spec 0102 decision 15).
   if (kind === "apply" && (await liveVersionDigest(job.showcase_uuid)) !== digest) {
     try {
-      const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", job.job_id).maybeSingle();
-      await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null });
+      const { data: made } = await db().from("showcase_jobs").select("created_by, source, provenance").eq("id", job.job_id).maybeSingle();
+      await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null, ...(made?.source ? { source: made.source as ShowcaseVersionSource, provenance: made.provenance as "verified" | "stated", restoredFrom: restoredFromOf(made.source) } : {}) });
     } catch (e) {
       // The Showcase is built and ready: a history that could not be written must not turn a working build into a failed one.
       console.error(`Showcase job ${job.job_id}: the Showcase Version was not recorded:`, e instanceof Error ? e.message : "unknown");

@@ -10,10 +10,12 @@ import { setCloudFeatureAccount } from "@ziffr/core/feature-access";
 import { setOfferAnonymousStanding } from "@ziffr/core/offers";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { forgetWorkspaceKey } from "@ziffr/core/workspace-keys";
+import { events, must, on, request, setup as setupWith } from "./anonymous.test-helper";
 import { publishAnonymousView, withdrawAnonymousView, listAnonymousViews, anonymousCandidates } from "./anonymous";
 import { PeerStandingLimit } from "./gate";
 
 const cleanups: (() => Promise<void>)[] = [];
+const setup = (n: number) => setupWith(n, cleanups);
 const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeEach(async () => {
   process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 93).toString("base64");
@@ -25,31 +27,6 @@ afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
 }, 120_000);
-const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
-
-type Company = { w: Awaited<ReturnType<typeof workspace>>; id: string; owner: string; metric: number; offer: string; actor: Actor };
-/** A fund and n companies of its Organisation, each offering one Metric to the fund; the switch is still off. */
-async function setup(n: number) {
-  const fund = await workspace("Fund"); cleanups.push(async () => { forgetWorkspaceKey(fund.id); await fund.cleanup(); });
-  const fundOwner = await fund.person("owner");
-  await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", fund.id));
-  const orgId = (await must(db().from("workspaces").select("organisation_id").eq("id", fund.id).single()))!.organisation_id;
-  const companies: Company[] = [];
-  for (let i = 0; i < n; i++) {
-    const w = await workspace(`Company ${i}`);
-    cleanups.push(async () => { forgetWorkspaceKey(w.id); await w.cleanup(); });
-    await must(db().from("workspaces").update({ organisation_id: orgId }).eq("id", w.id));
-    const owner = await w.person("owner");
-    const metric = await w.metric(owner, { name: `Revenue ${i}`, unit: "EUR" });
-    const offer = (await must(db().from("offers").insert({ source_workspace_id: w.id, target_workspace_id: fund.id, metric_id: metric.id, created_by: owner }).select("id").single()))!.id as string;
-    companies.push({ w, id: w.id, owner, metric: metric.id, offer, actor: { personId: owner, workspaceId: w.id, role: "owner" } });
-  }
-  const owner: Actor = fund.actor(fundOwner);
-  return { fund, fundOwner, owner, companies, as: (role: Actor["role"]): Actor => ({ ...owner, role }) };
-}
-const on = (cs: Company[]) => Promise.all(cs.map((c) => setOfferAnonymousStanding(c.actor, c.offer, true)));
-const request = (cs: Company[], extra: Record<string, unknown> = {}) => ({ companyMetricId: cs[0].metric, peers: cs.map((c) => c.metric), minPeers: 5, ...extra });
-const events = async (ws: string, kind: string) => (await must(db().from("audit_events").select("*").eq("workspace_id", ws).eq("kind", kind))) as Record<string, unknown>[];
 
 describe("the Offer switch", () => {
   it("is off by default, turned on by the company with one entry in each log, and the company's entry names no peer", async () => {

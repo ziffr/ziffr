@@ -100,6 +100,8 @@ export async function registerTelegramWebhook(given?: Settings): Promise<"regist
     allowed_updates: TELEGRAM_UPDATES,
     max_connections: 10,
   }, 0, token);
+  // The command menu shows /workspace (spec 0112). A menu that could not be set changes nothing else.
+  await callTelegram("setMyCommands", { commands: [{ command: "workspace", description: "Which Workspace gets your numbers" }], scope: { type: "all_private_chats" } }, 0, token).catch(() => {});
   return "registered";
 }
 

@@ -15,7 +15,8 @@
     "test:nightly": "vitest run --config vitest.nightly.config.ts --maxWorkers 2",
     "test:mutation": "NUMBERS_RUNS=${NUMBERS_RUNS:-30} stryker run --incremental --force",
     "lint": "eslint",
-    "test:db": "vitest run --config vitest.db.config.ts"
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "test:soak": "vitest run --config vitest.soak.config.ts"
   },
   "devDependencies": {
     "@stryker-mutator/api": "10.1.1",

@@ -1,7 +1,7 @@
 {
   "format": "ziffr.view/1",
   "name": "Drivers",
-  "description": "Which metrics move most with this one.",
+  "description": "Which of your other numbers moved most like this one.",
   "kind": "analysis",
   "slots": [{ "label": "Metric", "metrics": "one" }, { "label": "Compared with", "metrics": "several" }],
   "size": { "w": 6, "h": 8 },

@@ -4,13 +4,16 @@ A **Showcase File** describes one made-up Organisation: its Workspaces, people, 
 
 This guide is for people and for language models that write such files. Given this guide, `packages/showcase/schema/showcase.schema.json` and one of the four examples, you can write a valid file.
 
+To build a file on a Showcase service with a Showcase Key, and hand a prospect an Access Word, read [Running Showcases with a Showcase Key](showcase-service.md). To run such a service on your own Installation, read [Running a Showcase service yourself](showcase-self-hosted.md).
+
 The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
 
 ## Start with the interview
 
 Most people have no finished brief, and that is fine. Start with questions instead: 15 topics (the business, the key numbers, numbers worked out from others, who reports them, how and when each number arrives, who sees what, reminders, alerts, approvals, dashboards, the story, the look, the connections), asked one question at a time, with "topic 3 of 15" to show where you are. A vague answer gets at most three follow-ups (another angle, an easier choice, then the exits: not decided, postponed, waiting on someone, or a default for now); it never becomes a long loop. Each has a suggested answer for a fund, a manufacturer, a regulated plant or a small rescue service, so the answer can be "yes".
 
-- With Claude: say "interview me" and open the folder. Claude asks the questions, offers the suggestion each time, pushes back on a vague answer ("what range is normal for OEE, and what would a bad month look like?"), and reads pasted research text (a website, call notes) to fill in what it can. It plays the brief back in about ten lines and writes `brief.md` only after you confirm. The file `showcase.json` comes after that.
+- With Claude: say "interview me" and open the folder. Claude goes through 15 topics and proposes an answer for each as a short card, which you accept or correct (in Claude Code with buttons), pushes back on a vague answer ("what range is normal for OEE, and what would a bad month look like?"), and reads pasted research text (a website, call notes) to fill in what it can. It plays the brief back in about ten lines and writes `brief.md` only after you confirm. The file `showcase.json` comes after that.
+- Away from the keyboard: at any point say "give me the rest as a file". Claude makes one HTML file, the Interview Form, with what is agreed and the open questions. Open it in a browser (no internet needed) or print it, answer, press "Save my answers" and send that text file back, in the same chat or a new one. What you leave blank stays open, and nothing is built before you confirm the read-back. In Claude Code the file comes from `pnpm showcase interview-form <data.json>`.
 - Without Claude: `pnpm showcase new my-showcase --interview` adds `brief-interview.md`, the same questions as a checklist to answer by hand. `pnpm showcase questions` prints them (`--json` for a program).
 
 The brief ends as numbered requirements (R1, R2, each must, should or nice, read back and confirmed) and numbered open questions (O1, O2, each with a reason, an owner, an optional date and the assumption the file uses meanwhile, marked as a guess). The file repeats them in its `brief` block with a coverage map: each requirement points at the place in the file that builds it, or names a gap the format cannot express. `check` fails for a requirement with no result and never for an open question; in a file with a `brief` it warns about a Metric whose arrival (channel and schedule) is not stated. It does not compare a plain ratio's values with its inputs, so make margins, rates and totals Derived or Total Metrics.
@@ -65,7 +68,7 @@ Work from the outside in. Run `pnpm showcase check <folder>` after each step; it
 1. **The brief.** Who they are, the Workspaces, the people, the numbers that matter, the story, the look, the connections.
 2. **The Organisation and its Theme.** `organisation.name`, a `themes` entry with a colour, a font set and a logo.
 3. **One Workspace.** `slug`, `name`, `industry`, `country`, `currency`, `timeZone`, `theme`.
-4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. Say how they answer with `source` or a `mix`.
+4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. An address belongs to one person in one Workspace: a person who is in several Workspaces gets an address for each, such as `ceo.fund@name.invalid` and `ceo.ops@name.invalid`. Say how they answer with `source` or a `mix`.
 5. **Metrics.** Take names from the Metric Catalog when one fits (`key`); otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
 6. **Dashboards and Decks** from a template of a Pack or from declared widgets.
 7. **Sharing.** Say nothing and every person sees what is theirs; write `shares` only for the exceptions.
@@ -88,6 +91,7 @@ Every field of the file, generated from the schema. A test fails when this block
 | `format` | exactly `ziffr.showcase/1`; required | Always ziffr.showcase/1. |
 | `meta` | object | Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it. See `meta`. |
 | `brief` | object | The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered. See `brief`. |
+| `proposal` | object | The key numbers the interview proposed, each with a number. The handover document never prints it. See `proposal`. |
 | `mode` | exactly `showcase` | Only showcase (made-up people and numbers) exists for now. |
 | `organisation` | object; required | The one Organisation whose Workspaces the file makes. See `organisation`. |
 | `themes` | list of objects, at most 50 items | Looks that Workspaces may use. See `themes[]`. |
@@ -153,6 +157,25 @@ The confirmed requirements and open questions of the brief, and where the file c
 | `ref` | text, matching `^[RO][1-9][0-9]{0,2}$`; required | The requirement (R1) or open question (O1) this line covers. |
 | `results` | list of texts, 1 to 10 items | Where in the file it is built: places such as workspaces[0].metrics[2]. Each must exist. |
 | `gap` | text, 1 to 280 characters | Instead of results: what the format cannot express yet, and why. Named, never hidden. |
+
+#### `proposal`
+
+The key numbers the interview proposed, each with a number. The handover document never prints it.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `industry` | one of 18 words, such as `saas`, `ecommerce`, `retail`, `wholesale`, `manufacturing`, `construction`, `real_estate`, `professional_services` (`pnpm showcase vocabulary` lists all); required | The industry the proposal was made for. |
+| `useType` | one of `company-dashboard`, `team-monitoring`, `project`, `personal`, `portfolio`, `other`; required | What the Showcase is for. |
+| `kpis` | list of objects, 1 to 200 items; required | The key numbers you proposed, including those the person dropped or changed. See `proposal.kpis[]`. |
+
+#### `proposal.kpis[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `n` | whole number, 1 to 999; required | The reference number; never reused. A Metric built from it names it in `proposed`. |
+| `name` | text, 1 to 80 characters; required | The name as proposed, without company or people names. |
+| `unit` | one of `number`, `currency`, `percent`, `days`, `months`, `hours`, `multiple`, `people`; required | The unit as proposed. |
+| `polarity` | one of `higher`, `lower`, `target`; required | Whether higher, lower or a target is good. |
 
 #### `organisation`
 
@@ -263,7 +286,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `period` | one of `day`, `week`, `month`, `quarter`, `year` | Declared Metrics only. Default month. |
 | `polarity` | one of `higher`, `lower`, `target` | Declared Metrics only. Default higher. |
 | `aggregation` | one of `sum`, `average`, `last`, `none` | Declared Metrics only. Default last. |
-| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. |
+| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. It names Metrics of this Workspace as `{id}`; a number another Workspace offers to this one, with `allowCalculations` on its Offer, as `{<workspace-slug>/<metric-id>}`. Such a calculated Metric takes no values, targets, tags or people of its own, and is not drawn or shared in the file yet. |
 | `shape` | one of `steady-growth`, `fast-growth`, `seasonal`, `volatile`, `flat`, `declining`, `recovering` | How the made-up numbers move. Default steady-growth. Not with `values`. |
 | `level` | number, -1000000000000 to 1000000000000 | About where the numbers sit. Not with `from` and `to`. |
 | `from` | number, -1000000000000 to 1000000000000 | Where the numbers start. With `to`. |
@@ -281,8 +304,11 @@ Three fonts, one by one. Not with `fontSet`.
 | `projections` | list of objects, at most 120 items | A projection for the period at that position; may lie after the newest value. See `workspaces[].metrics[].projections[]`. |
 | `tags` | list of texts, at most 12 items | Tags, such as Region or Stage. |
 | `otherNames` | list of texts, at most 10 items | Other Names the Metric is known by. |
+| `allowedMin` | number, -1000000000000 to 1000000000000 | The lowest value the Metric can hold (its allowed range). Leave it out when you do not know it. Not above `allowedMax`. A Total or a Derived Metric takes no range: it is left out when the Showcase is built, and so is one the Metric's own `targets` lie outside of. |
+| `allowedMax` | number, -1000000000000 to 1000000000000 | The highest value the Metric can hold (its allowed range), such as 100 for a share in percent. Leave it out when you do not know it. |
 | `totalOf` | list of texts, 1 to 50 items | Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own. |
 | `submitters` | list of texts, at most 100 items | People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started. |
+| `proposed` | whole number, 1 to 999 | The number `n` of the key number in the file's `proposal` that this Metric was built from. Keep it when the person renames or changes the Metric; leave it out for one they added. |
 | `workflow` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started. |
 
 #### `workspaces[].metrics[].points[]`
@@ -318,7 +344,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `name` | text, 1 to 80 characters; required | The Dashboard's name; Shares refer to it. |
 | `template` | one of 16 words, such as `agency-monthly`, `finance-monthly`, `forecast-weekly`, `github-builds-health`, `github-code-issues-pull-requests`, `github-overview`, `github-popularity-traffic-releases`, `operations-weekly` (`pnpm showcase vocabulary` lists all) | A Dashboard Template name. Either this or `widgets`. |
 | `widgets` | list of objects, 1 to 24 items | The widgets of a declared Dashboard, each showing one Metric. See `workspaces[].dashboards[].widgets[]`. |
-| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so). |
+| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Without one, the Workspace's Owner does. An owner who is a member or guest must see the Metrics on it. |
 
 #### `workspaces[].dashboards[].widgets[]`
 
@@ -362,6 +388,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `metrics` | list of texts, 1 to 200 items; required | Metric ids of this Workspace. |
 | `to` | list of texts, 1 to 50 items; required | Workspace slugs; each must accept Offers. |
+| `allowCalculations` | true or false | Whether the receiving Workspaces may keep a copy of these numbers inside a calculated Metric (the switch "Allow use in calculated Metrics", spec 0104). Default false. A calculated Metric of a Workspace names the number as `{<workspace-slug>/<metric-id>}` in its `formula`, and only where this is true. |
 
 #### `workspaces[].connectors[]`
 
@@ -538,21 +565,22 @@ Workflows are declared with a ready-made `template` (`reminders`, `approval`, `m
 
 ### Owners and Shares
 
-A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A Workspace may list `shares` (to a person or a Group, as viewer or editor). When the file says nothing, the first Owner or Admin of the Workspace owns everything and everything is shared as viewer with every other person of the file, Guests included, so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. A Dashboard `owner` is accepted but not built yet: the Workspace's Owner owns it.
+A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A Workspace may list `shares` (to a person or a Group, as viewer or editor). When the file says nothing, the first Owner or Admin of the Workspace owns everything and everything is shared as viewer with every other person of the file, Guests included, so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. A Dashboard or Deck goes to its `owner`. An owner who is a member or guest must see the Metrics it shows (by owning them, submitting them or a Share); `check` refuses it otherwise. Made-up history of a percentage stays between 0 and 100 unless the file itself goes past that; `allowedMin` and `allowedMax` of a Metric are kept.
 
 ### Offers and offered references
 
 An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. The Offer's switch to allow calculation by the receiver is a future part of the format (spec 0104, draft, #2451).
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. An Offer may carry `allowCalculations: true` (default false), the switch that lets the receiving Workspace use the offered number in a calculation. A Metric of the receiving Workspace may then have a `formula` that names an offered number as `{<workspace-slug>/<metric-id>}`, for example `{alder-software/arr} / {alder-software/headcount}` for "ARR per head" (see the Fund example). The Runner builds it after the Offers, through the same operation the app uses, as the made-up person who owns it, and works its values out at once. `check` refuses, with the path and a plain sentence: an offered number whose Offer does not allow calculations, a calculated Metric that is itself offered on (no chains), an Alert on a calculated Metric, and a calculated Metric used on a Dashboard, Deck, Share, Connector, Feed, Total or Workflow (not built yet). At most 10 offered numbers go into one Metric and at most 200 such Metrics into one Workspace. `verify` does not compare the calculated values and lists them under "not compared".
 
 ## Known limits
 
 - The file is at most 1,000,000 bytes, a logo 150 KB, at most 50 Workspaces and 5,000 Metrics in all.
 - Numbers are generated from a `shape` and a seed, or written as literal `values`; the same file always gives the same numbers.
 - Workflows, connectors and Feed settings are intent: nothing runs, sends or connects.
-- A Dashboard or Deck `owner` other than the Workspace's Owner is not built; offered Metrics in widgets, Decks and analysis are not built.
+- Offered Metrics in Decks and analysis are not built.
 - A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`. A name or a slip is refused with a did-you-mean.
+- The check also refuses what the build would stop on: an address used in more than one Workspace, an Alert whose `by` person cannot see the Metric (make its owner, a submitter or a person it is shared with the `by`, or share the Metric), and a Derived Metric whose formula uses another Derived Metric (write it from plain Metrics or Totals).
 - Real names, addresses, figures, keys and secrets must never appear: the check refuses anything that looks like a secret, and every address must end in `.invalid`.
 
 ## The four examples as models
@@ -583,13 +611,21 @@ Draft with `run`, as often as you change the file: it takes seconds and needs no
 
 Change the file and run again: only a Workspace whose content changed is rebuilt. `pnpm showcase verify my-showcase --as <admin email>` names any difference, and `teardown` deletes only what carries this Showcase's mark.
 
+Against a Showcase service, `showcase apply --dry-run <name> [<folder>]` says what an apply would do before you do it: which Workspaces would be built, rebuilt or left as they are, which would be taken down, and what differs from the live Version. It writes nothing, takes no place in the queue and stores no Version; it counts as a read, so a key that may only read can use it. Without a folder it looks at the stored file. `--expect-live <n>` (or `none` when there is no Version yet) makes an apply refuse, and change nothing, unless Version `n` is the live one; use it in a pipeline so that two builds that started from the same Version cannot overwrite each other. `--source <owner/name>@<commit>` says which repository and commit the file comes from; it is kept on the Version as "stated", because a key cannot prove it. A Showcase linked to a repository takes a file only from that repository.
+
+Against a Showcase service, `showcase rollback <name> <version>` applies the stored file of an older Version again, as a new Version that says which one it was restored from; the old Version stays as it was. It is refused in words, and changes nothing, when that file is no longer kept (only the newest ten and the pinned ones are) or this server no longer accepts its format. `showcase pin <name> <version>` keeps a Version's file past the newest ten and holds the Showcase; at most three Versions are pinned at once. While a Showcase is held, an apply is refused and a pushed file is checked and kept as one held Version (a newer push replaces it), not built, so a nightly reset still builds what is live. `showcase unpin <name> [<version>]` takes one pin (or all) away; when none is left the hold ends. `showcase hold <name>` holds without a pin; `showcase unhold <name>` ends the hold and every pin and applies the held Version once through an ordinary apply. A Showcase linked to a repository still allows rollback, pin, hold and unhold. A Showcase Key needs the build scope for all of these (a Key cannot be an admin Key). The routes are `POST /api/showcase/v1/showcases/{name}/rollback`, `pin`, `unpin`, `hold` and `unhold`.
+
+Against a Showcase service, every apply is a numbered Version and the commands show where each came from. `showcase versions <name>` lists them, newest first, each with one line such as "Applied from orion-studio/showcases commit 9f3c2ab (main) by anna-k, 12 Mar 14:02 UTC, Version 14 'Orion fund, second round', check passed, verified"; `showcase status <name>` and `showcase list` print the same line for the live Version, and add "Live is Version 12; the repository is at Version 14" when a rollback or a hold keeps the newest from being live. "Stated by the pipeline, not verified" stands in place of "verified" when the Version was pushed with a key: a key can state any repository, only a GitHub token (`--oidc`) proves it. `showcase diff <name> <a> <b>` says in plain words what two sides build differently, where each side is a Version number, `live`, `previous` or a folder; it compares the stored plans, so it needs no stored file and works after the file is gone. `showcase diff <folder> <folder>` needs no server at all.
+
+`showcase apply-from-git <name> <folder>` is the one command for a CI job on the main branch (spec 0102 decisions 7, 9 and 10). It reads the repository, commit, branch, run and actor from the standard variables of GitHub Actions or GitLab CI (or from `--source-repository`, `--source-commit`, `--source-ref`, `--source-run` and `--source-actor`), checks the folder, and then refuses an older run: the live Version's commit must be an ancestor of the checked-out commit (`git merge-base --is-ancestor`), or it says "The live Showcase is already at a newer commit (9f3c2ab). To go back, use showcase rollback." Check out the whole history (`fetch-depth: 0`), because a commit the checkout does not hold cannot be put in order and is refused too. It stores the file with where it came from, applies it expecting the Version it saw live (a race with another merge ends in a refusal, not in a mix), waits, reads the Showcase back and prints the new Version. A first apply is reported; a live Version applied by hand or from another repository is reported and replaced; a live Version that is a rollback is refused, so a bad merge does not come back by itself. `--dry-run` says what it would do and changes nothing. Inside GitHub Actions with `id-token: write` and no key, it uses the job's own token for a key that lasts 15 minutes (a Trust is needed). The file is data: nothing in the folder runs. `--format github` turns any result into annotations (a failure) or lines safe for a job summary, with every `::` and mention neutralised.
+
 A language model writes and checks the file (`new`, `check`, `explain`) and hands the folder to a person for `run`.
 
 ## The skill and the MCP check tool
 
 Two things let a language model write a file and check it without a server, a key or a network.
 
-- **The skill `showcase-file`** tells a model how to turn a brief into a file: the interview, the order to write in, the words a file may use, the limits, and to repeat `check` until it is clean. Claude Code in this repository finds it at `.claude/skills/showcase-file/SKILL.md`. Elsewhere, copy the folder `skill/showcase-file` of the `@ziffr/showcase` package into your own `.claude/skills/` (or `~/.claude/skills/`). It is generated from the format, the vocabulary and the interview questions, so it never says something `check` refuses; a test fails when it drifts.
+- **The skill `showcase-file`** tells a model how to turn a brief into a file: the interview, the order to write in, the words a file may use, the limits, and to repeat `check` until it is clean. Claude Code in this repository finds it at `.claude/skills/showcase-file/SKILL.md`. Elsewhere, copy the folder `skill/showcase-file` of the `@ziffr/showcase` package into your own `.claude/skills/` (or `~/.claude/skills/`). For claude.ai or Claude Desktop, `showcase skill zip` writes `showcase-file-skill.zip` (the skill and the blank Interview Form) from the public text; upload it yourself under Customize, Skills, with code execution on. An uploaded skill does not update itself: make and upload the ZIP again after an update. It is generated from the format, the vocabulary and the interview questions, so it never says something `check` refuses; a test fails when it drifts.
 - **The MCP tool `ziffr-showcase-mcp`** has three tools: `showcase_check` (the text of a `showcase.json` in, every mistake out, in the words of `check`), `showcase_vocabulary` and `showcase_explain`. It runs offline: it needs no key, makes no network call, reads no folder (so logo files are not looked for; `check <folder>` does that) and builds nothing. A model writes and checks; a person runs the folder. Add it to your assistant's settings:
 
 ```json

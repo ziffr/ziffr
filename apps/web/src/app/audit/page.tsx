@@ -50,6 +50,13 @@ const followed = (d: Record<string, unknown>) => (d.followed === "default" ? "fr
 const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
 
 /** Offers (spec 0088): the other Workspace's name and, in the target's log, the Metric's name: what an Offered Metric shows its members anyway. */
+/** Counts only: how many Metrics were taken off, or that the check after the hand-over could not finish. */
+function leftOffDetail(d: Record<string, unknown>): string {
+  const n = Number(d.metrics_left_off) || 0;
+  if (d.check_after_failed) return `a check after the hand-over could not finish (${String(d.check_after_failed)})${n ? `; ${n} Metrics were taken off before` : ""}`;
+  return `${n} ${n === 1 ? "Metric was" : "Metrics were"} taken off dashboards and decks before they were handed over`;
+}
+
 function offerDetail(kind: string, d: Record<string, unknown>): string {
   if (kind === "offer.beyond_changed" || kind === "offer.received_beyond_changed") return `${d.beyond === "on" ? "on" : "off"}${d.to ? `, ${kind === "offer.beyond_changed" ? "to" : "from"} ${String(d.to)}` : ""}`;
   if (kind === "offer.anonymous_changed" || kind === "offer.received_anonymous_changed") return `${d.anonymous === "on" ? "on" : "off"}${d.to ? `, to ${String(d.to)}` : d.from ? `, from ${String(d.from)}` : ""}`;
@@ -57,6 +64,11 @@ function offerDetail(kind: string, d: Record<string, unknown>): string {
   if (kind === "peer_standing.withdrawn") return String(d.to ?? "");
   if (kind === "peer_standing.received_published" || kind === "peer_standing.received_withdrawn") return String(d.from ?? "");
   if (kind === "offer.calculations_changed") return `${d.calculations === "on" ? "on" : "off"}${d.to ? `, to ${String(d.to)}` : ""}`;
+  if (kind === "offer.calculations_stopped") return `${Number(d.count) || 0} calculated ${Number(d.count) === 1 ? "Metric" : "Metrics"} stopped, ${d.to ? `for ${String(d.to)}` : ""}`.replace(/, $/, "");
+  if (kind === "offer.calculation_made") return `from ${String(d.from ?? "another Workspace")}, Metric ${Array.isArray(d.inputs) ? d.inputs.join(", ") : ""}`.replace(/, Metric $/, "");
+  if (kind === "offer.calculation_recalculated") return `${Number(d.values) || 0} values`;
+  if (kind === "offer.calculation_stopped") return String(d.reason ?? "Source withdrawn");
+  if (kind === "offer.calculation_share_refused") return `${Number(d.count) || 0} calculated ${Number(d.count) === 1 ? "Metric" : "Metrics"} not released for outside use`;
   return kind === "offer.received" || kind === "offer.received_ended" ? `${String(d.metric ?? "a Metric")}, from ${String(d.from ?? "another Workspace")}` : d.to ? `to ${String(d.to)}` : "";
 }
 
@@ -201,7 +213,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                       {e.label}
                       {object && <> {e.objectType && e.objectId ? <Link href={`/audit${query(filter, { type: e.objectType, id: e.objectId })}`} className={cn(TAP, e.hidden && "italic text-muted-foreground")}>{object}</Link> : object}</>}
                     </TableCell>
-                    <TableCell className="whitespace-normal px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{(e.kind.startsWith("offer.") || e.kind.startsWith("peer_standing.")) ? offerDetail(e.kind, e.details) : detailText(e, (id) => named.get(id) ?? everyone.get(id))}</TableCell>
+                    <TableCell className="whitespace-normal px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{e.kind === "member.metrics_left_off" ? leftOffDetail(e.details) : (e.kind.startsWith("offer.") || e.kind.startsWith("peer_standing.")) ? offerDetail(e.kind, e.details) : detailText(e, (id) => named.get(id) ?? everyone.get(id))}</TableCell>
                   </TableRow>
                 );
               })}

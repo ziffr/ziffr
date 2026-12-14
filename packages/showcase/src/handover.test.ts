@@ -31,6 +31,11 @@ describe("the handover document", () => {
   const fund = checkShowcaseText(read("fund"), { readFile: logo("fund") }).expanded!;
   const text = handover(fund).join("\n");
 
+  it("never prints the interview's proposal", () => {
+    const with_ = handover({ ...fund, proposal: { industry: "other", useType: "portfolio", kpis: [{ n: 1, name: "Zzz proposed only", unit: "number", polarity: "higher" }] } }).join("\n");
+    expect(with_).toBe(text);
+  });
+
   it("says what it is, with the disclaimer in every section, and keeps the customer's parts", () => {
     expect(text).toContain("## What you are looking at");
     expect(text).toContain("## How to look around");

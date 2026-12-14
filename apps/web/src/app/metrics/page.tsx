@@ -38,6 +38,7 @@ import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
 import type { MetricListMark } from "@ziffr/core/metric-list-marks";
 import { format, parseISO } from "date-fns";
+import { AnonymousStandingCards } from "./anonymous-standing-card";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What the chip says: "Late" for a value past its Due Date, "Due today", else "Due 4 Dec".
@@ -155,6 +156,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         </>
       ) : undefined}
     >
+      {/* The company's own look at an anonymous view its fund published to it (spec 0097 Part B); nothing for anyone without one. */}
+      {!demo && <Suspense fallback={null}><AnonymousStandingCards /></Suspense>}
 
       {(archivedCount > 0 || showArchived) && (
         <nav aria-label="Which Metrics" className="flex flex-wrap gap-1 text-sm">

@@ -41,8 +41,7 @@ export function ShortExample({ entry, span }: { entry: EntryId; span: Span }) {
       {shown && (
         <section id={body} aria-label="Example on Sample Data" className="min-w-0 basis-full space-y-2 rounded-[var(--radius-control)] border border-dashed p-2.5">
           <p className="text-xs text-foreground"><span className="font-medium">Example on Sample Data.</span> Made-up numbers of {shown.about.join(", ")}, not yours. Nothing is saved.</p>
-          <ResultCharts chart={shown.takeaway.chart} describedBy={`${body}-words`} style={shown.style} yearStart={shown.yearStart} />
-          <TakeawayView id={`${body}-words`} takeaway={shown.takeaway} />
+          <TakeawayView id={`${body}-words`} takeaway={shown.takeaway} picture={<ResultCharts chart={shown.takeaway.chart} describedBy={`${body}-words`} style={shown.style} yearStart={shown.yearStart} />} />
         </section>
       )}
     </>

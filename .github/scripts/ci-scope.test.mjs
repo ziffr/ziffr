@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { cannotChangeSlides, gate, hasFullChecks, scope } from "./ci-scope.mjs";
+import { applyShort, cannotChangeSlides, gate, hasFullChecks, scope } from "./ci-scope.mjs";
 
 const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
 const all = { slides: true, pictures: true, database: true, numbers: true };
@@ -95,4 +95,19 @@ test("the label full-checks: a code pull request without it is unlabelled, docum
   assert.deepEqual([mixed.unit, mixed.unlabelled], [false, true]);
   for (const event of ["push", "merge_group"]) assert.deepEqual([gate(code, { event, labelled: false }).unit, gate(code, { event, labelled: false }).unlabelled], [true, false]);
   assert.deepEqual([hasFullChecks('["a","full-checks"]'), hasFullChecks("[]"), hasFullChecks("nonsense"), hasFullChecks(undefined)], [true, false, false, false]);
+});
+
+test("the short path: only a pull request, no calculation path, a yes from the script; then no label and no heavy parts", () => {
+  const yes = { short: true, reason: "x" };
+  const files = ["GLOSSARY.md", "docs/user-guide/16-workspace-settings.md"];
+  const labelled = (extra) => gate(applyShort(pull(files), { event: "pull_request", calculates: false, ...extra }), { event: "pull_request", labelled: false, files });
+  // Without the short path a glossary change needs the label (the database tests read it).
+  assert.equal(labelled({ short: { short: false } }).unlabelled, true);
+  const fast = labelled({ short: yes });
+  assert.deepEqual([fast.slides, fast.database, fast.numbers, fast.unlabelled, fast.unit], [false, false, false, false, true]);
+  // Never for a push to main or the merge queue, never when a calculation path changed, never without a yes.
+  for (const extra of [{ event: "push" }, { event: "merge_group" }, { calculates: true }, { calculates: undefined }, { short: undefined }, { short: { short: "true" } }]) {
+    const r = applyShort(scope({ event: extra.event ?? "pull_request", files, calculates: false }), { event: "pull_request", calculates: false, short: yes, ...extra });
+    assert.equal(r.database, true, JSON.stringify(extra));
+  }
 });

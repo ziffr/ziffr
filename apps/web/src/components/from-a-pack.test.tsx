@@ -16,12 +16,12 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); })
 
 const all = <><FromAPack start /><FromAPack /></>;
 
-describe("From a Pack", () => {
-  it("leads to Packs, as Start from a Pack on an empty page and From a Pack where something new is made", async () => {
+describe("From a Starter Kit", () => {
+  it("leads to Packs, as Start from a Starter Kit on an empty page and From a Starter Kit where something new is made", async () => {
     await show(<PackOffers may>{all}</PackOffers>);
     const links = [...host.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/settings/packs", "/settings/packs"]);
-    expect(links.map((a) => a.textContent!.trim().replace(/Ready-made.*/, ""))).toEqual(["Start from a Pack", "From a Pack"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/settings/starter-kits", "/settings/starter-kits"]);
+    expect(links.map((a) => a.textContent!.trim().replace(/Ready-made.*/, ""))).toEqual(["Start from a Starter Kit", "From a Starter Kit"]);
   });
 
   it("is not there for someone who may not add a Pack", async () => {

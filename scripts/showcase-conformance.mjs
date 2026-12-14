@@ -91,7 +91,10 @@ try {
         const visit = { workspace: ws.slug, person: person.email, metrics: null, offered: null, dashboards: null, people: null, groups: null, look: null, sidewaysScroll: null };
         const go = async (path) => { await page.goto(site + path); await page.waitForLoadState("networkidle"); };
         try {
-          await page.goto(link); await page.waitForLoadState("networkidle");
+          // Opening a link uses nothing up: the page's button does.
+          await page.goto(link);
+          await page.getByRole("button", { name: "Open the Showcase" }).click();
+          await page.waitForURL((u) => !u.pathname.startsWith("/showcase/enter")); await page.waitForLoadState("networkidle");
           // The look the frame wears: custom properties on the body, font stylesheets, and the logo's bytes fetched as the browser does.
           await go("/metrics");
           visit.look = await page.evaluate(() => {

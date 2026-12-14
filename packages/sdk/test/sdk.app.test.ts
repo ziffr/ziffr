@@ -47,7 +47,7 @@ describe("@ziffr/sdk against the app", () => {
   it("submits with an idempotency key by default, and replays one given twice", async () => {
     const { orders, ziffr } = await setup();
     expect(await ziffr.observations.submit(orders.slug, { value: 5 })).toMatchObject({ status: "recorded", value: 5, period: periodStart(new Date(), "month", JANUARY), replayed: false });
-    // A fresh key each call: the Submission Rule adds the second.
+    // A fresh key each call: the In-period Aggregation adds the second.
     expect((await ziffr.observations.submit(orders.slug, { value: 2 })).value).toBe(7);
     const first = await ziffr.observations.submit(orders.slug, { value: 1, breakdown: [{ label: "Shop", value: 1 }] }, { idempotencyKey: "nightly-1" });
     const again = await ziffr.observations.submit(orders.slug, { value: 1, breakdown: [{ label: "Shop", value: 1 }] }, { idempotencyKey: "nightly-1" });

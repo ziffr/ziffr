@@ -1,5 +1,5 @@
 // The capture operation (spec 0077, "Capture"; GLOSSARY: Quick add, Metric, Other Name, Submitter, Token,
-// Submission Rule): the one way in the core for values their sender sends without being asked. A way in (a Connector or
+// In-period Aggregation): the one way in the core for values their sender sends without being asked. A way in (a Connector or
 // the home page) only says who wrote, proven as it proves a reply, passes the words on and words the outcomes. A message
 // may hold several values; each is a part with an outcome of its own. For each, the operation finds the Metric among
 // those the sender submits to, settles the period, reads the value, records it through the intake (submissions.ts), so
@@ -66,7 +66,7 @@ export type CapturePeriod = { period: string; label: string };
 
 /** What came of one value in a message. Only `recorded` and `proposed` changed anything. */
 export type CaptureOutcome =
-  /** The value is in, under the Metric's Submission Rule. `total` (what the period held before and holds now), `undo`
+  /** The value is in, under the Metric's In-period Aggregation. `total` (what the period held before and holds now), `undo`
    * and the intake's words in `detail` are there only for a sender who may read the Metric; for anyone else `status`
    * is always `recorded`, which says nothing about an earlier value. */
   | { kind: "recorded"; metric: CaptureMetric; period: CapturePeriod; value: number; status: "recorded" | "added" | "overwritten" | "kept_both"; total: { before: number | null; after: number } | null; undo: UndoOffer | null; detail: string }

@@ -16,10 +16,17 @@ export function downloadedWords(kind: DeckFileKind): string {
 /** A file name made of a deck's name, which a person typed: without format characters (some turn the reading direction,
  * so that a name seems to end in something else, others cannot be seen) and without what a file system refuses. */
 export function deckFileName(deck: string, kind: DeckFileKind): string {
+  return `${plainName(deck)}${SAVED[kind].ending}.pptx`;
+}
+
+/** The name of a deck's PDF file made on the server (ticket #2732), with the same characters left out. */
+export const deckPdfName = (deck: string): string => `${plainName(deck)}.pdf`;
+
+function plainName(deck: string): string {
   const plain = deck
     .replace(/\p{Cf}+/gu, "")
     .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
     .trim()
     .slice(0, 100);
-  return `${plain || "Deck"}${SAVED[kind].ending}.pptx`;
+  return plain || "Deck";
 }

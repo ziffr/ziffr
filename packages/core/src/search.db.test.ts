@@ -11,6 +11,7 @@ import { findMetrics, search } from "./search";
 import { createGroup, setGroupMember } from "./team";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { addMetricTags } from "./tags";
+import { updateMetricDetails } from "./metrics";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -234,5 +235,20 @@ describe("search for Workflows, people, Groups and forms (ticket #530)", () => {
     await share(w, "metric", shown.id, ben);
     // Ben learns how the word was first typed, never that the hidden Metric exists: the count is his own.
     expect((await search(w.actor(ben, "member"), "acme merger"))[0]).toEqual({ kind: "tag", name: "ACME Merger", metrics: 1 });
+  });
+
+  it("finds a Metric by one of its Other names, and never through a Metric the person cannot see", async () => {
+    const { w, sara } = await setup();
+    const ben = await w.person("member");
+    const calories = await w.metric(sara, { name: "Calories" });
+    const secret = await w.metric(sara, { name: "Payroll" });
+    await updateMetricDetails(w.actor(sara), calories.id, { name: "Calories", otherNames: ["kcal"] });
+    await updateMetricDetails(w.actor(sara), secret.id, { name: "Payroll", otherNames: ["Gehälter"] });
+    await share(w, "metric", calories.id, ben);
+    expect(await search(w.actor(sara), "KCAL")).toEqual([{ kind: "metric", slug: calories.slug, name: "Calories", archived: false, otherName: "kcal" }]);
+    expect((await findMetrics(forKey(w.actor(ben, "member"), ["metrics:read"]), "kcal"))[0]).toMatchObject({ name: "Calories", matched_by: "other_name" });
+    // Ben sees "Calories" only; the Other name of the Metric he cannot see answers like a word nobody uses.
+    expect(await search(w.actor(ben, "member"), "gehälter")).toEqual(await search(w.actor(ben, "member"), "zzzunused"));
+    expect(await findMetrics(forKey(w.actor(ben, "member"), ["metrics:read"]), "gehälter")).toEqual([]);
   });
 });

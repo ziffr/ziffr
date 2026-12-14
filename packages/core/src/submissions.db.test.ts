@@ -99,7 +99,7 @@ describe("values that arrive", () => {
     expect(await valuesOf(weight.id)).toEqual([]);
   });
 
-  it("follows the Submission Rule: reject, overwrite and add", async () => {
+  it("follows the In-period Aggregation: reject, overwrite and add", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const reject = await w.metric(sara, { submission_rule: "reject" }); const tr = await w.token(reject.id, sara);
     await submitValue({ source: "web_form", sender: tr, text: "1" }, effects());

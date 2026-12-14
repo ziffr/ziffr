@@ -134,8 +134,8 @@ export type ThemeLogoContext = "standalone" | "pack-without-logo" | "pack-with-l
 function logoMeaning(context: ThemeLogoContext) {
   return (t: ThemeFile, at: (path: string, message: string) => void) => {
     if (t.slides?.logo === undefined) return;
-    if (context === "standalone") at("slides.logo", "a logo comes only from a Pack: a Theme file on its own holds no image.");
-    else if (context === "pack-without-logo") at("slides.logo", "is “pack”, but this Pack has no logo.");
+    if (context === "standalone") at("slides.logo", "a logo comes only from a Starter Kit: a Theme file on its own holds no image.");
+    else if (context === "pack-without-logo") at("slides.logo", "is “pack”, but this Starter Kit has no logo.");
   };
 }
 

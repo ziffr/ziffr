@@ -66,7 +66,7 @@ export function NameStart({ defaultValue, items, own, packs, fit, money, numberS
     return [
       ...g.own.map((m): Option => ({ id: `own-${m.slug}`, group: "You already have", label: m.name, hint: "Open it", go: `/metrics/${m.slug}` })),
       ...g.catalog.map((c): Option => ({ id: `cat-${c.id}`, group: "From the catalog", label: c.name, hint: [c.unit, PERIOD_LABEL[c.period]].filter(Boolean).join(", "), go: `/metrics/new?catalog=${c.id}` })),
-      ...g.packs.map((m): Option => ({ id: `pack-${m.installId}-${m.key}`, group: "In a Pack you have added", label: m.name, hint: m.pack, go: packHref(m) })),
+      ...g.packs.map((m): Option => ({ id: `pack-${m.installId}-${m.key}`, group: "In a Starter Kit you have added", label: m.name, hint: m.pack, go: packHref(m) })),
     ];
   }, [query, candidates]);
 
@@ -131,7 +131,7 @@ export function NameStart({ defaultValue, items, own, packs, fit, money, numberS
         </Sheet>
         {mayAddPack && (
           <Link href={PICK_FROM_PACK_PAGE} className={buttonVariants({ variant: "outline", size: "sm", className: quiet })}>
-            <Package aria-hidden /> A Pack…
+            <Package aria-hidden /> A Starter Kit…
           </Link>
         )}
       </div>

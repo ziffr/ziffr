@@ -106,7 +106,7 @@ describe("a Pack with one widget", () => {
     expect(pack.format).toBe("ziffr.pack/4");
     expect(pack.contents.widgets[0].template.description).toBe("How much came in.");
     expect(draft.takenFrom[pack.contents.widgets[0].key]).toBe(`saved-widget:${template}`);
-    await expect(addToPackDraft(s.actor, made.id, { savedWidgets: [template] })).rejects.toThrow("in the Pack already");
+    await expect(addToPackDraft(s.actor, made.id, { savedWidgets: [template] })).rejects.toThrow("in the Starter Kit already");
   });
 
   it("takes nothing the person may not see or change", async () => {
@@ -117,7 +117,7 @@ describe("a Pack with one widget", () => {
     const options = await packDraftOptions(s.other);
     expect(options.widgets).toEqual([]);
     expect(options.savedWidgets).toEqual([]);
-    await expect(createPackDraftFromWorkspace(s.other, { name: "Not mine", pick: { widgets: [id] } })).rejects.toThrow("Nothing could go into the Pack");
-    await expect(createPackDraftFromWorkspace(s.other, { name: "Not mine", pick: { savedWidgets: [template] } })).rejects.toThrow("Nothing could go into the Pack");
+    await expect(createPackDraftFromWorkspace(s.other, { name: "Not mine", pick: { widgets: [id] } })).rejects.toThrow("Nothing could go into the Starter Kit");
+    await expect(createPackDraftFromWorkspace(s.other, { name: "Not mine", pick: { savedWidgets: [template] } })).rejects.toThrow("Nothing could go into the Starter Kit");
   });
 });

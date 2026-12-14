@@ -1,4 +1,4 @@
-// Late values on a Metric that adds up or keeps all values (GLOSSARY: Correction, Lock, Submission Rule, Breakdown;
+// Late values on a Metric that adds up or keeps all values (GLOSSARY: Correction, Lock, In-period Aggregation, Breakdown;
 // spec 0077, ticket #1524). Such a value is a part, not a new figure: accepting its Correction adds it to the total as
 // it is at that moment, or keeps it beside the other values. The proposal says which, and holds the Breakdown rows sent
 // with it until then. Security: what accepting does holds the period's total, so it is worked out for the Metric Owner
@@ -12,12 +12,12 @@ import type { Action, Metric } from "./types";
 /** How accepting a late value applies it; a Correction without one replaces the value. */
 export type LateApply = "add" | "keep_both";
 
-/** How a late value under this Submission Rule is applied, or null when it proposes a new figure. */
+/** How a late value under this In-period Aggregation is applied, or null when it proposes a new figure. */
 export function lateApplyOf(rule: Metric["submission_rule"]): LateApply | null {
   return rule === "add" || rule === "keep_both" ? rule : null;
 }
 
-/** What the Metric Owner is told when the Submission Rule changed after the late value was proposed. */
+/** What the Metric Owner is told when the In-period Aggregation changed after the late value was proposed. */
 export function lateRuleChanged(apply: LateApply): string {
   return `This Metric no longer ${apply === "add" ? "adds up all values" : "keeps all values"}, so this late value cannot be accepted. Decline it; a new figure can be proposed in the Thread.`;
 }

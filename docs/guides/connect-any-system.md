@@ -66,7 +66,7 @@ The body is `{ "items": [ … ] }` with 1 to 500 items. A field Ziffr does not k
 - Without `period`, a Feed's value is for the running period, also while the period before it has no value. With it, send the period's first day: a week's Monday, `2026-11-01` for a month, and for quarters and years the day your Workspace's year makes them start.
 - A day that does not start a period of that Metric, or lies in the future, is refused.
 - A value for a **past period that has none** is an [Import](../../GLOSSARY.md): it is recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period the Workflow is closing, or a later one, still waits for approval.
-- A value for a period that **has one** follows the Metric's **Submission Rule**: it may replace it, add to it, stand beside it or be refused. For a number your system keeps current, choose "overwrite".
+- A value for a period that **has one** follows the Metric's **In-period Aggregation**: it may replace it, add to it, stand beside it or be refused. For a number your system keeps current, choose **Last** (`overwrite` in the API).
 
 ## Ask which periods are filled
 
@@ -107,7 +107,7 @@ Networks fail, and tools retry. Send an `Idempotency-Key` header (1 to 200 visib
 | the same key and items, for a call with several items (up to 50 values, a table, a Feed batch), when the first call has made no progress for 60 seconds | Carries on where the first stopped: items it already took keep their results and are not recorded again, and the rest are recorded. The answer lists all items in order, as if one call had done it. |
 | the same key after a 429 or 500 | Handles it as new. |
 
-The stored answer includes refused items. After you fix what refused them, use a new key. A call with several items keeps the result of each item as it is taken, so if the process behind it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". At most the one value in hand when the call died can be taken twice. While the first call still makes progress, a repeat gets 409 until it has been quiet for 60 seconds. Without a key, or after 24 hours, a repeat is a new value, and the Submission Rule applies again: under "add up" it counts twice.
+The stored answer includes refused items. After you fix what refused them, use a new key. A call with several items keeps the result of each item as it is taken, so if the process behind it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". At most the one value in hand when the call died can be taken twice. While the first call still makes progress, a repeat gets 409 until it has been quiet for 60 seconds. Without a key, or after 24 hours, a repeat is a new value, and the In-period Aggregation applies again: under "add up" it counts twice.
 
 ## After a lost connection
 
@@ -127,7 +127,7 @@ Ziffr can be down for a few minutes, for instance while an update restarts it. A
 - **Keep the push until Ziffr has answered with a success.** Do not drop it after the first failure.
 - **Try again after a network error and after 500, 502, 503 and 504.** Wait longer each time (10 seconds, then 20, 40 and so on, up to about 10 minutes). If the answer has a `Retry-After` header, wait at least that long. Give up after 24 hours and tell a person.
 - **Use the same `Idempotency-Key` for every try of one delivery.** Then a try whose answer got lost never records twice: Ziffr answers as the first time. Make a new key only for new numbers.
-- **Without a key, or after 24 hours, a repeat is a new value.** Under the Submission Rule "add up" it counts twice. This is why the 24 hours of retrying and of the key's memory match.
+- **Without a key, or after 24 hours, a repeat is a new value.** Under the In-period Aggregation "add up" it counts twice. This is why the 24 hours of retrying and of the key's memory match.
 
 Our own tools do this already, or will. The SDK retries these answers once [ticket #2362](https://github.com/ziffr/ziffr/issues/2362) is in. A Feed from [`@ziffr/feed-kit`](../../packages/feed-kit/README.md) or the SQL Feed sends again on its next run. The ready n8n Feed templates [wait and send again](#when-ziffr-is-down-the-ready-feed-templates) for up to about 24 hours. Your own script or workflow needs the steps above.
 
@@ -137,7 +137,7 @@ A refused call is `{ "error": { "code": "…", "message": "…" } }`; nothing in
 
 | HTTP | Usual cause |
 |---|---|
-| 400 | Not JSON, no `Content-Type: application/json`, a field of the wrong shape (the message names it), or a body over 1 MB. |
+| 400 | Not JSON, no `Content-Type: application/json`, a field of the wrong shape (the message names it), or a body over 4 MB. |
 | 401 | No `Authorization: Bearer …` header, or the key is wrong, ended or revoked. A key in the address is not read. |
 | 403 | Your own Access Key instead of a Feed Key. |
 | 409 | `idempotency_conflict`: an `Idempotency-Key` used again with other items. `in_progress`: its first call still runs (see `Retry-After`). |
@@ -153,7 +153,7 @@ For each Feed, over all its keys:
 
 - About **60 calls a minute**, `GET` and `POST` together.
 - **10,000 values in 24 hours**. Refused items count too; a batch that would pass the limit is refused whole.
-- **500 items** and **1 MB** in one call, and one `POST` at a time.
+- **500 items** and **4 MB** in one call, and one `POST` at a time.
 
 Whoever runs your Ziffr can change the first two. Send many numbers in one call rather than one call each.
 
@@ -177,13 +177,7 @@ Every ready Feed template sends its values with an `Idempotency-Key` made from t
 
 ## Zapier
 
-After the step that gets your number, add **Webhooks by Zapier** with the event **Custom Request** (Zapier does not offer this app on its free plan):
-
-- Method `POST`, URL `https://your-ziffr.example/api/v1/feed/observations`.
-- Headers: `Authorization` = `Bearer zk_…`, `Content-Type` = `application/json`.
-- Data: `{ "items": [{ "metric": "pipeline-value", "value": 125000 }] }`. Put your field where the number stands, **without quotes**. It must be a plain number: no thousands separator, no currency sign.
-
-Zapier sends the Data exactly as typed. Test the step and read the answer.
+After the step that gets your number, add **Webhooks by Zapier** with the event **Custom Request** (Zapier does not offer this app on its free plan), and send [the one call](#the-one-call) with it. [Send numbers from Zapier](zapier.md) is the step-by-step guide, with every field to copy, what to put in `Idempotency-Key`, how to hear of a refused value and what to do when Ziffr is down.
 
 ## Make
 

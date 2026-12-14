@@ -97,11 +97,14 @@ export type ExpandedShares = readonly (Share & { workspace_id: string })[];
 /** Dashboards of the current workspace the viewer owns or that were shared with them. `shares` saves reading them
  * again when the caller already has them. */
 export async function visibleDashboards(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DashboardAccess[]> {
-  const [{ data: dashboards, error }, all] = await Promise.all([db().from("dashboards").select("*").eq("workspace_id", ws).order("id"), shares ?? getShares(ws, strict)]);
-  if (strict && error) throw new Error(STRICT_WORDS);
-  const roles = objectRoles(ws, viewer, "dashboard", dashboards ?? [], all);
+  // Read page by page: above 1,000 dashboards a dropped row would hide one the viewer sees. `strict`: a failed page throws.
+  const [dashboards, all] = await Promise.all([
+    allRows<Dashboard & { workspace_id: string }>((from, to) => { const q = db().from("dashboards").select("*").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    shares ?? getShares(ws, strict),
+  ]);
+  const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
-  return (await openRows("dashboards", ws, (dashboards ?? []).filter((d) => roles.has(d.id)))).map((d) => ({ ...d, role: roles.get(d.id)! }));
+  return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...d, role: roles.get(d.id)! }));
 }
 
 /** A deck with the viewer's role on it. */
@@ -110,14 +113,19 @@ export type DeckAccess = { id: number; name: string; owner_id: string; updated_a
 /** Decks of the current workspace the viewer owns or that were shared with them (directly or through a Group).
  * `shares` saves reading them again when the caller already has them. */
 export async function visibleDecks(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DeckAccess[]> {
-  const [{ data: decks, error }, all] = await Promise.all([db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("updated_at", { ascending: false }), shares ?? getShares(ws, strict)]);
-  if (strict && error) throw new Error(STRICT_WORDS);
-  const roles = objectRoles(ws, viewer, "deck", decks ?? [], all);
-  return (decks ?? []).filter((d) => roles.has(d.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
+  // Read page by page in id order (unique and never changed by an edit, so no page repeats or skips a deck while it is read;
+  // updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
+  const [decks, all] = await Promise.all([
+    allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    shares ?? getShares(ws, strict),
+  ]);
+  const roles = objectRoles(ws, viewer, "deck", decks, all);
+  // Newest first; the id breaks a tie so the order is the same on every read.
+  return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
 }
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */
-function tokenFacts(ws: string, strict = false) {
+export function tokenFacts(ws: string, strict = false) {
   return allRows<{ metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; workspace_id: string }>((from, to) => {
     const q = db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
@@ -139,8 +147,9 @@ async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[
   // Shares are read, and Groups expanded, once for the Metrics, dashboards and decks alike.
   const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict)]);
   const [dashboards, decks] = await Promise.all([visibleDashboards(ws, viewer, shares, strict), visibleDecks(ws, viewer, shares, strict)]);
-  const sharedDash = dashboards.filter((d) => d.role !== "owner").map((d) => d.id);
-  const sharedDecks = decks.filter((d) => d.role !== "owner").map((d) => d.id);
+  // Owned and shared alike: an owner sees every Metric on their own dashboard or deck (#2949).
+  const sharedDash = dashboards.map((d) => d.id);
+  const sharedDecks = decks.map((d) => d.id);
   const [{ data: widgets, error: widgetsError }, { data: docs, error: docsError }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [], error: null }),
     sharedDecks.length ? db().from("decks").select("document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [], error: null }),
@@ -150,8 +159,8 @@ async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[
     metrics: metrics.map((m) => ({ ...m, workspace_id: (m as Metric & { workspace_id?: string }).workspace_id ?? "" })),
     tokens,
     shares,
-    sharedDashboardWidgets: widgets ?? [],
-    sharedDeckDocuments: docs ?? [],
+    dashboardWidgets: widgets ?? [],
+    deckDocuments: docs ?? [],
   });
   // A Guest never sees a calculated Metric over offered numbers that lack Beyond members (spec 0104 ticket 5). Only narrows; fails closed.
   if (!metrics.some((m) => m.uses_offered_inputs)) return seen;
@@ -175,8 +184,8 @@ export type PlannedRows = {
 /** What each of many people sees, with the facts read once: the dashboards they may open (as `visibleDashboards`)
  * and the Metrics (as `visibleMetricIds`). For saying who will not see something; decided by the same rules.
  * `planned` adds rows that are not stored, so the same rules answer for what would be made. */
-export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
-  const [storedTokens, storedShares, { data: storedDashboards }, { data: decks }] = await Promise.all([
+export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows, leaveOut?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }, blank?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
+  const [storedTokens, storedShares, { data: storedDashboards }, { data: allDecks }] = await Promise.all([
     tokenFacts(ws), getShares(ws),
     db().from("dashboards").select("id, owner_id, workspace_id").eq("workspace_id", ws),
     db().from("decks").select("id, owner_id, workspace_id").eq("workspace_id", ws),
@@ -184,9 +193,16 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   const here = <T extends object>(rows: T[] = []) => rows.map((r) => ({ ...r, workspace_id: ws }));
   const tokens = [...storedTokens, ...here(planned?.tokens)];
   const shares = [...storedShares, ...here(planned?.shares?.map((s, i) => ({ ...s, id: -(i + 1) })))];
-  const dashboards = [...(storedDashboards ?? []), ...here(planned?.dashboards)];
-  const shared = (type: "dashboard" | "deck") => [...new Set(shares.filter((s) => s.object_type === type).map((s) => s.object_id))];
-  const [sharedDash, sharedDecks] = [shared("dashboard"), shared("deck")];
+  // `leaveOut`: objects the person is about to own (#2958). They stay in the computation, with their Shares, Groups and Tokens intact,
+  // but without an owner: the person's sight from them then comes only from what was given to them, as the hand-over leaves it (it
+  // deletes only the leaver's Shares, never the successor's). Dropping the objects whole would also drop a Share of them to the person.
+  const unowned = <T extends { id?: unknown; owner_id?: unknown }>(rows: T[], ids?: ReadonlySet<number>) => ids?.size ? rows.map((r) => (ids.has(r.id as number) ? { ...r, owner_id: "" } : r)) : rows;
+  const dashboards = unowned([...(storedDashboards ?? []), ...here(planned?.dashboards)], leaveOut?.dashboards);
+  // Every dashboard and deck: an owner sees what their own shows (#2949), not only what is shared.
+  const decks = unowned(allDecks ?? [], leaveOut?.decks);
+  // `blank`: boards whose contents give nobody sight (#2958): for working out what stays visible once these boards no longer show a
+  // Metric. The boards themselves stay (their Shares still open them); only what they show is left out, for everyone.
+  const [sharedDash, sharedDecks] = [dashboards.map((d) => d.id as number).filter((id) => !blank?.dashboards?.has(id)), decks.map((d) => d.id as number).filter((id) => !blank?.decks?.has(id))];
   const [{ data: storedWidgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("dashboard_id, metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
     sharedDecks.length ? db().from("decks").select("id, document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
@@ -196,10 +212,10 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   return (person) => {
     const dash = objectRoles(ws, person, "dashboard", dashboards ?? [], shares);
     const deck = objectRoles(ws, person, "deck", decks ?? [], shares);
-    const sharedWith = (roles: ReadonlyMap<number, string>, id: number) => (roles.get(id) ?? "owner") !== "owner";
+    const sees = (roles: ReadonlyMap<number, string>, id: number) => roles.has(id);
     return {
       dashboards: new Set(dash.keys()),
-      metrics: visibleMetricIdsFrom(ws, person, { ...facts, sharedDashboardWidgets: widgets.filter((w) => sharedWith(dash, w.dashboard_id)), sharedDeckDocuments: (docs ?? []).filter((d) => sharedWith(deck, d.id)) }),
+      metrics: visibleMetricIdsFrom(ws, person, { ...facts, dashboardWidgets: widgets.filter((w) => sees(dash, w.dashboard_id)), deckDocuments: (docs ?? []).filter((d) => sees(deck, d.id)) }),
     };
   };
 }
@@ -442,10 +458,12 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   if (type === "metric") {
     for (const t of tokens ?? []) if (t.metric_id === id && tokenValid(t, tokens ?? [])) add(t.submitter_id, t.stands_in_for ? "stand-in" : "submits values");
     // Dashboards and decks that show it, and whoever they are shared with.
-    const [{ data: widgetRows }, { data: dashboards }, { data: decks }] = await Promise.all([
-      db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null),
-      db().from("dashboards").select("id, name, owner_id").eq("workspace_id", ws),
-      db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", ws),
+    // Page by page in id order: a plain read stops at 1,000 rows, and a missing row would make a person look as if they had less access.
+    // A failed page throws (mustRead) instead of reading as an empty one.
+    const [widgetRows, dashboards, decks] = await Promise.all([
+      allRows<{ dashboard_id: number | null; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), STRICT_WORDS)),
+      allRows<{ id: number; name: string; owner_id: string }>((from, to) => mustRead(db().from("dashboards").select("id, name, owner_id").eq("workspace_id", ws).order("id").range(from, to), STRICT_WORDS)),
+      allRows<{ id: number; name: string; owner_id: string; document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", ws).order("id").range(from, to), STRICT_WORDS)),
     ]);
     // Only dashboards and decks the viewer can see are named.
     const [myDash, myDecks] = await Promise.all([visibleDashboards(ws, viewer), visibleDecks(ws, viewer)]);
@@ -458,8 +476,8 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
         if (s.group_id) for (const u of groups.find((x) => x.id === s.group_id)?.members ?? []) add(u, label);
       }
     };
-    for (const d of dashboards ?? []) if ((widgetRows ?? []).some((w) => w.dashboard_id === d.id && widgetMetricIds(w.metric_ids, w.settings).includes(id))) via("dashboard", d.id, d.name, d.owner_id);
-    for (const d of decks ?? []) if (deckMetricIds(d.document, d.made).includes(id)) via("deck", d.id, d.name, d.owner_id);
+    for (const d of dashboards) if (widgetRows.some((w) => w.dashboard_id === d.id && widgetMetricIds(w.metric_ids, w.settings).includes(id))) via("dashboard", d.id, d.name, d.owner_id);
+    for (const d of decks) if (deckMetricIds(d.document, d.made).includes(id)) via("deck", d.id, d.name, d.owner_id);
   }
   // A Guest does not see who else is in the Workspace (peopleFor): of the audience only their own line, and the owner
   // is not named (the viewer's own id when it is theirs, otherwise none).

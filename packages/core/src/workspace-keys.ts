@@ -279,6 +279,19 @@ export async function destroyWorkspaceKeys(workspaceId: string): Promise<boolean
   return data === true;
 }
 
+/** Destroys the keys of a Workspace and deletes it in ONE locked database step, only while it is still marked importing (an import's
+ * half-made Workspace). A Workspace opened meanwhile is left whole, keys included. True when it was removed. */
+export async function undoImportingWorkspace(workspaceId: string): Promise<boolean> {
+  const id = workspaceId.toLowerCase();
+  if (!UUID.test(id)) throw new ServerFault("Not a Workspace id.");
+  destroyed.set(id, (destroyed.get(id) ?? 0) + 1);
+  forgetWorkspaceKey(id);
+  const { data, error } = await db().rpc("undo_import_workspace", { p_workspace: id });
+  if (error) throw new ServerFault("The half-made Workspace could not be removed.");
+  forgetWorkspaceKey(id);
+  return data === true;
+}
+
 type KeyRow = { version: number; wrapped: string; wrapper: string; retired_at: string | null; pending_until: string | null };
 
 /** How many times wrapping a key again failed in this process since the job last asked (it reports them). */

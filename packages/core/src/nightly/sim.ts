@@ -87,8 +87,8 @@ export type KnownCalibrationFault = { kind: string; issue: number; why: string }
 
 const covers = (f: KnownFault, c: Cell) => f.method === c.method && f.kind === c.kind && f.n === c.n && (!f.check || f.check === c.check);
 
-/** How far a cell may be beyond its entry's rate before it counts as a new fault: three standard errors of its runs and 3 points. */
-const margin = (c: Cell) => 0.03 + 3 * Math.sqrt(0.25 / Math.max(c.runs, 1));
+/** How far a cell may be beyond its entry's rate before it counts as a new fault: three standard errors of its runs and 2 points (6.7 points at 1,000 runs). */
+const margin = (c: Cell) => 0.02 + 3 * Math.sqrt(0.25 / Math.max(c.runs, 1));
 
 /** Whether a cell is worse than the known fault says: a false-alarm rate above it, or a range coverage farther from four in five than it. */
 export const worseThan = (f: KnownFault, c: Cell) =>

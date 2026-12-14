@@ -597,7 +597,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const viaOffer = new Set(Object.keys(view.data.offered ?? {}).map(Number));
   await assertSeesMetrics(actor, view.data.metrics.map((m) => m.id).filter((m) => !viaOffer.has(m)));
   // A link is outside the members: not for a calculation over offered numbers the source did not open beyond members (spec 0104 decision 4).
-  await assertOutsidersMayReceive(actor.workspaceId, view.data.metrics.map((m) => m.id));
+  await assertOutsidersMayReceive(actor.workspaceId, view.data.metrics.map((m) => m.id), actor.personId);
   const token = randomBytes(24).toString("base64url");
   // A frozen link keeps the words it shows, sealed for it with the Workspace Key (spec 0028), so its id is taken first.
   const [linkId] = await reserveIds("view_links", 1);
@@ -646,7 +646,7 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   const shown = await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id));
   await assertSeesMetrics(actor, shown);
   // A link is outside the members: a Snapshot that keeps a calculation over offered numbers not opened beyond members gets none (spec 0104 decision 4).
-  await assertOutsidersMayReceive(actor.workspaceId, shown);
+  await assertOutsidersMayReceive(actor.workspaceId, shown, actor.personId);
   const token = randomBytes(24).toString("base64url");
   const [linkId] = await reserveIds("view_links", 1);
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, snapshot_id: snapshotId,

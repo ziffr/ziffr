@@ -6,6 +6,7 @@ import { ROOM } from "../measure";
 import { writeNumber } from "@ziffr/figures";
 import { latestOfEach } from "../../display-periods";
 import { periodLabel } from "../../periods";
+import { SCALE_WORD, scaleOf as slideScale, type SlideScale } from "../../slide-figures";
 import type { CanvasData, Metric } from "../../types";
 import { drawChart, type ChartSeries } from "../chart";
 import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
@@ -14,20 +15,24 @@ import type { Role } from "../theme";
 import { aimsOf, averageSeries, changeBracket, historyOf, ownSummary, periodCount, targetSeries } from "./figures";
 import { nameOf, unitWords } from "./listed";
 
-/** How a number is shortened: by a million (two decimals), a thousand or not at all. */
-type Scale = { by: number; letter: "" | "k" | "M" };
+/** How a number is shortened, as every slide does it (`slide-figures`): billions and millions with two decimals,
+ * thousands with none, or not at all. */
+type Scale = { by: number; letter: SlideScale["suffix"] };
 
-const scaleOf = (largest: number): Scale => (largest >= 1e6 ? { by: 1e6, letter: "M" } : largest >= 1e4 ? { by: 1e3, letter: "k" } : { by: 1, letter: "" });
+const scaleOf = (largest: number): Scale => {
+  const { div, suffix } = slideScale(largest);
+  return { by: div, letter: suffix };
+};
 
 const percent = (text: string) => text.replace(/(\d)%$/, "$1 %");
 
-/** A unit that is a word, such as "sessions": the thousand or million mark stays with the number, not with the word. */
+/** A unit that is a word, such as "sessions": the thousand, million or billion mark stays with the number, not with the word. */
 const isWord = (unit: string) => /^[a-z]{3,}/.test(unit);
 
 /** A number in this scale with its unit, as "342 k€" or "1.29 M€". */
 function scaled(metric: Metric, data: CanvasData, value: number, { by, letter }: Scale, change = false): string {
   if (!letter) return percent(writeNumber(value, metric.decimals, data.numberStyle, { unit: metric.unit, side: metric.unit_position, change }));
-  const number = writeNumber(value / by, by === 1e6 ? 2 : 0, data.numberStyle, { change });
+  const number = writeNumber(value / by, by >= 1e6 ? 2 : 0, data.numberStyle, { change });
   return metric.unit_position === "before" && metric.unit ? `${metric.unit}${number} ${letter}` : isWord(metric.unit) ? `${number}${letter} ${metric.unit}` : `${number} ${letter}${metric.unit}`;
 }
 
@@ -45,8 +50,9 @@ export function standingOf(metric: Metric, data: CanvasData): Standing | null {
   const value = scaled(metric, data, found.value, whole);
   const abs = prev?.abs;
   if (abs === undefined) return { name, value, delta: "", moved: "with nothing to compare with yet", since, tone: "muted" };
-  // A change is written in the value's own millions; a small change of a value in thousands is written in full.
-  const own = whole.by === 1e6 || Math.abs(abs) >= 1000 ? whole : scaleOf(0);
+  // A change is written in the value's own millions or billions, unless it would read 0 there; a small change of a
+  // value in thousands is written in full.
+  const own = whole.by >= 1e6 ? (abs === 0 || Math.abs(abs) >= whole.by / 200 ? whole : scaleOf(Math.abs(abs))) : Math.abs(abs) >= 1000 ? whole : scaleOf(0);
   const delta = metric.unit === "%" ? writeNumber(abs, metric.decimals, data.numberStyle, { unit: "pts", side: "after", change: true }) : scaled(metric, data, abs, own, true);
   const size =
     metric.unit !== "%" && typeof prev?.pct === "number"
@@ -232,9 +238,9 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   const [largest, middle] = [sizes.at(-1) ?? 0, sizes[Math.floor(sizes.length / 2)] ?? 0];
   const { by, letter } = scaleOf(middle < scaleOf(largest).by / 10 ? middle : largest);
   // A value far smaller than the scale keeps two figures of its own, never a bare "0".
-  const places = (n: number) => (by > 1 && n !== 0 && Math.abs(n) < 1 ? Math.min(6, 1 - Math.floor(Math.log10(Math.abs(n)))) : by === 1e6 ? (Math.abs(n) >= 1000 ? 0 : 2) : by === 1e3 ? 0 : metric.decimals);
+  const places = (n: number) => (by > 1 && n !== 0 && Math.abs(n) < 1 ? Math.min(6, 1 - Math.floor(Math.log10(Math.abs(n)))) : by >= 1e6 ? (Math.abs(n) >= 1000 ? 0 : 2) : by === 1e3 ? 0 : metric.decimals);
   const written = (v: number | null) => (v === null ? null : writeNumber(v / by, places(v / by), data.numberStyle, {}));
-  const unit = isWord(metric.unit) && letter ? `${letter === "k" ? "thousand" : "million"} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
+  const unit = isWord(metric.unit) && letter ? `${SCALE_WORD[letter]} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
   // A unit that is only a word the name already says ("leads") is left out of the title.
   const said = !unit || nameOf(metric).toLowerCase().includes(unit.toLowerCase());
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));

@@ -1,157 +1,200 @@
 {
   "Correlation": {
-    "use": "You want to know whether two Metrics have gone up and down together over a stretch of time, and a straight-line link is a fair picture.",
-    "dont": [
-      "The Metrics have hardly changed, or have too few different values: Ziffr refuses and says which.",
-      "Many periods have no value: more than a fifth of the window, or three in a row, is a refusal; fewer is a caution that names how many were left out.",
-      "A few periods are far from the rest and pull the result: Ziffr gives the result and says what it reads without them."
-    ]
+    "example": "You count visits and revenue each month and want to see whether busy months are also good months.",
+    "notWhen": [
+      "You have fewer than 6 periods where both have a value.",
+      "One of the two hardly changes.",
+      "Many periods have no value."
+    ],
+    "cannot": "Whether one made the other happen. It only shows what has gone together.",
+    "wrong": "Numbers go up and down by themselves, so two of them can look linked by accident. A few unusual periods can also pull the result."
   },
   "Correlation matrix": {
-    "use": "You have three or more Metrics and want to see which of them have gone up and down together, over a stretch of time.",
-    "dont": [
-      "You want to know whether one named pair moves together: use Correlation for that pair, with its own sentence.",
-      "You want to know what moves one Metric when the others are held the same: use What moves B?",
-      "Some of the Metrics have hardly changed or have too few values: their pairs are listed with the reason, and the sentence is about the pairs that could be compared."
-    ]
+    "example": "You follow visits, orders, returns and costs and want to find the pairs worth a closer look.",
+    "notWhen": [
+      "You care about one pair only: ask about that pair.",
+      "You have fewer than 3 Metrics.",
+      "Your history is shorter than 6 periods."
+    ],
+    "cannot": "Whether one made another happen.",
+    "wrong": "It compares many pairs, so some can look linked by accident. Treat a surprising pair as a place to look."
   },
   "Drivers": {
-    "use": "You have a Metric you care about and want a short list of where to look first.",
-    "dont": [
-      "You want to know what would happen if one Metric changed, or what drives what: Drivers only shows what has gone together. It is a ranking of pairs, so with many Metrics some will look related by chance; the Takeaway says \"can't tell from these numbers\" where the data cannot rule that out."
-    ]
+    "example": "Your costs rose and you want a short list of where to look first.",
+    "notWhen": [
+      "You want to know what happens if you change one of them.",
+      "Your history is shorter than 6 periods."
+    ],
+    "cannot": "What made your number move. It is a list of places to look.",
+    "wrong": "With many Metrics, some look linked by accident."
   },
   "Rank correlation": {
-    "use": "The values are skewed or have a few very large ones, many values repeat, or the link is a steady rise or fall that is not a straight line. It is the Method the checks switch to for skewed values.",
-    "dont": [
-      "You want to know how much one changes when the other does (it only knows the order, not the size)."
-    ]
+    "example": "You count orders and support tickets, and a few very big months would otherwise decide the result.",
+    "notWhen": [
+      "You want to know how much one changes when the other does: this looks only at which value is higher.",
+      "Your history is shorter than 6 periods."
+    ],
+    "cannot": "How big the change is, or whether one made the other happen.",
+    "wrong": "Numbers go up and down by themselves, so two of them can look linked by accident."
   },
   "Partial correlation": {
-    "use": "Two Metrics look related and you suspect a third explains both (\"Visits and Revenue move together, but do they still, with Price held the same?\").",
-    "dont": [
-      "The Metrics held the same move so closely together that they cannot be told apart: refusal.",
-      "You have more Metrics than the history can carry (one per 6 periods, at most 6 including the pair): refusal."
-    ]
+    "example": "Visits and revenue rise together, and you wonder whether a price change is behind both.",
+    "notWhen": [
+      "The Metrics held the same move almost exactly together.",
+      "Your history is short for the number of Metrics. Ziffr then says so."
+    ],
+    "cannot": "Whether one made the other happen. It can only hold the same what you record in Ziffr.",
+    "wrong": "Something you do not record can still move both."
   },
   "Lagged correlation": {
-    "use": "You think one Metric leads another (\"do Support tickets rise before Churn does?\").",
-    "dont": [
-      "You have fewer than 12 periods: refusal."
-    ]
+    "example": "You want to know whether a rise in support tickets is followed by more customers leaving.",
+    "notWhen": [
+      "You have fewer than 12 periods.",
+      "You think the second one moves first: swap the two."
+    ],
+    "cannot": "That the first one made the second move.",
+    "wrong": "It tries several delays, so one of them can look right by accident."
   },
   "Quantiles and the usual range": {
-    "use": "You want \"usually between …\" for a Metric, or to ask whether a value is outside what the Metric has been.",
-    "dont": [
-      "The Metric has a trend or a step in level: its history is not one population. A step of 3 typical misses or more is found, and only the values since it are used when at least 8 remain (and Ziffr says so), else a caution.",
-      "You want to judge a value by its season but have only two seasons: each place in the season then has two values, and the range is just those; the Takeaway says how many it rests on."
-    ]
+    "example": "Your shop had 80 orders this week and you want to know whether that is low.",
+    "notWhen": [
+      "You have fewer than 8 values.",
+      "The number has been rising or falling for a long time: old values then say little about today."
+    ],
+    "cannot": "Why a value is high or low.",
+    "wrong": "With only a few values, the usual range is rough. Ziffr then says it is too early to tell."
   },
   "Share of the largest rows and Pareto": {
-    "use": "The rows are the parts of one whole that adds up (a Breakdown that sums, such as revenue by customer).",
-    "dont": [
-      "A row is below zero, or not a number, or the rows add up to nothing: refusal (a row is never dropped or mended).",
-      "There is one row: refusal; a share of everything is 100 %.",
-      "The rows are not parts of one whole (averages, percentages, rates): the Takeaway cannot know it, but a share of an average is not meaningful."
-    ]
+    "example": "You record revenue by customer and want to know how much depends on your three largest.",
+    "notWhen": [
+      "The rows do not add up to one total, such as averages or percentages.",
+      "A row is below zero, or there is only one row."
+    ],
+    "cannot": "Whether depending on a few rows is good or bad for you.",
+    "wrong": "It looks at the latest Breakdown only. The next one can differ."
   },
   "Bridge": {
-    "use": "The Metric is the sum of its Breakdown rows, or a Derived Metric that adds and subtracts its inputs.",
-    "dont": [
-      "The Derived Metric multiplies or divides its inputs (a price times a volume): how the change splits between the two depends on the order, so Ziffr does not offer one."
-    ]
+    "example": "Total revenue fell this month and you want to see which product added and which took away.",
+    "notWhen": [
+      "The Metric has no Breakdown with two periods in a row.",
+      "The number is worked out by multiplying or dividing, such as price times amount."
+    ],
+    "cannot": "Why a part went up or down.",
+    "wrong": "It splits the change exactly. It is only as good as the rows you record."
   },
   "Seasonal forecast (Holt-Winters)": {
-    "use": "You want to know where a Metric is heading, with the range it is likely to land in. With two years of values (a Metric that repeats a pattern every year) Ziffr also reads that pattern; with fewer it uses a plain trend and says so.",
-    "dont": [
-      "You have fewer than 4 values, or the level jumped (the checks caution). A forecast can be wrong in ways its range does not show: the track record says how often the range held on the past."
-    ]
+    "example": "You want to know what your monthly revenue may look like in three months.",
+    "notWhen": [
+      "You have fewer than 4 values.",
+      "The number has just jumped to a new level.",
+      "You are planning a big change: the forecast knows nothing of it."
+    ],
+    "cannot": "What will happen. It is not a promise.",
+    "wrong": "A new event or plan can take the number outside the range."
   },
   "Track record": {
-    "use": "You want to know how far to trust a forecast.",
-    "dont": [
-      "You take it for a promise: a test cannot prove that a forecast comes true, and the past is not the future."
-    ]
+    "example": "Before you plan with a forecast, you want to know how far to trust it.",
+    "notWhen": [
+      "You want a promise about the next periods."
+    ],
+    "cannot": "Whether the next forecast will be right.",
+    "wrong": "The future can behave differently from the past."
   },
   "Reach chance": {
-    "use": "You want a sense of whether a Target is within reach at the present pace.",
-    "dont": [
-      "You read it as the chance the Metric really gets there: it is as good as the track record says. A past that fitted with no miss at all gives exactly 1 or 0, and the Takeaway says the chance may be too sure. A Metric with no Target Range has nothing to reach."
-    ]
+    "example": "Your Target is 100 new customers in June and you want to know whether you are on the way.",
+    "notWhen": [
+      "The Metric has no Target Range.",
+      "You have fewer than 4 values.",
+      "You are about to change how you work: the past pace then says little."
+    ],
+    "cannot": "Whether you will reach it. It is not a promise.",
+    "wrong": "It is only as good as the forecast. It can sound too sure when the past followed an even line."
   },
   "Multiple fit (What moves B?)": {
-    "use": "Several Metrics may move B together and you want to know which matter most and by how much, with the others taken into account.",
-    "dont": [
-      "The history is short: it needs at least 8 periods plus 4 more for every Metric that might move B (with 3 such Metrics, 20 periods), and no more than one such Metric for every 6 periods, up to 6. Ziffr refuses and says how many periods it has and needs.",
-      "Metrics of different periods are all compared by the longest period among them, the others combined by their Aggregation; the Takeaway says which were combined. Where a value is missing and the fit compares changes, it names the months with no value (up to four, then how many more) and says the changes into and out of them were left out.",
-      "A Metric has Aggregation none beside another period, or one is calculated from another: a refusal naming them."
-    ]
+    "example": "You want to see whether ad spend, price or visits moves most with your revenue.",
+    "notWhen": [
+      "Your history is short: you need at least 12 periods, and 4 more for each further Metric.",
+      "One Metric is calculated from another."
+    ],
+    "cannot": "What made the number move, or what happens if you change one.",
+    "wrong": "Something you do not record can be behind the link. With many Metrics, one can look important by accident."
   },
   "Importance": {
-    "use": "You want a ranking of drivers that does not depend on the order they are listed in.",
-    "dont": [
-      "As the fit; the shares are of what the line explains, not of B."
-    ]
+    "example": "You picked price and visits for revenue and want to see which counts for more.",
+    "notWhen": [
+      "Your history is too short for What moves B?"
+    ],
+    "cannot": "Which one made revenue move.",
+    "wrong": "It shares out only what the chosen Metrics explain. The rest stays unexplained."
   },
   "Predict": {
-    "use": "You want to read B off the line for values inside what the drivers have been.",
-    "dont": [
-      "The values are outside what the drivers have been: the point is a guess and is said to be one.",
-      "The link looks curved: a straight-line reading is rough, and outside what was seen Ziffr refuses."
-    ]
+    "example": "You expect 5,000 visits next month and want a rough idea of revenue.",
+    "notWhen": [
+      "Your values are far outside anything you have recorded."
+    ],
+    "cannot": "What will happen. It is not a promise.",
+    "wrong": "The link in the past may not hold next time."
   },
   "Needs (What does B need?)": {
-    "use": "You have a value wanted for B and want to know what to work on, and the driver's effect has been clear.",
-    "dont": [
-      "The effect cannot be told from these numbers, or is exactly 0: only a point, or a refusal (\"has not moved with it at all\").",
-      "The value is higher or lower than the driver has ever been: the point is a guess, and with a curved link Ziffr refuses.",
-      "You expect the other drivers to change: they are held at their latest values unless you give others."
-    ]
+    "example": "You want 50,000 in revenue and ask how many visits went with that.",
+    "notWhen": [
+      "The other Metric has not clearly moved with this one.",
+      "The value you want is far beyond anything so far: treat it as a guess."
+    ],
+    "cannot": "That reaching that value will get you there. It reads the past.",
+    "wrong": "The other Metrics are held at their latest values. In real life they move too."
   },
   "What-if chain (What if A changes?)": {
-    "use": "You want to read what a change in one Metric has gone with in others, and what that goes with in turn, in the Metrics' own units.",
-    "dont": [
-      "The change would take the driver beyond what it has been: the point is given with \"treat it as a guess\" and no range, and where the link looks curved Ziffr refuses for that Metric.",
-      "Which of two Metrics that move together comes first matters: that cannot be told from the numbers. Ziffr reads the one that moves more closely with A as coming first, and says so.",
-      "The change is 0, is not a number, is too large to work with, or is a percent of a latest value of 0: refused in words. A percent counts from the size of the latest value, so \"up 10 %\" is up even where the value is below 0."
-    ]
+    "example": "You ask what usually came with 10 % more visits.",
+    "notWhen": [
+      "The change is bigger than anything you have seen.",
+      "Your history is short. Ziffr then says so."
+    ],
+    "cannot": "What will happen if you really make the change. It reads what has gone together.",
+    "wrong": "Each further step is less sure than the one before."
   },
   "Heads-ups: moving together and stopped moving together": {
-    "use": "You want Ziffr to say, without being asked, that two Metrics have started or stopped moving together.",
-    "dont": [
-      "You want to know whether two Metrics you picked move together: that is a correlation, which answers for any two Metrics and any history of 6 periods or more.",
-      "A Metric has seasons the other shares: the changes of two Metrics with the same yearly pattern correlate, and that is true and not new. Ziffr reports it as moving together."
-    ]
+    "example": "Without asking, you hear that returns now rise a month after orders do.",
+    "notWhen": [
+      "You want to check one pair yourself: ask about that pair."
+    ],
+    "cannot": "Whether one made the other happen.",
+    "wrong": "Two numbers with the same yearly pattern can look linked."
   },
   "Heads-ups about one Metric: change of direction, Target out of reach, unusual for the season": {
-    "use": "You want Ziffr to say, without being asked, that a Metric turned around, that its Target is likely out of reach, or that its latest value is unusual for the time of year.",
-    "dont": [
-      "You want the latest value judged against what is normal for the Metric as a whole, ignoring the season: that is the usual range without a season.",
-      "You want what made it turn: the footer says it shows when, not why. A Target Heads-up says it carries the past forward and is no promise. The Heads-up about a season says it compares the value with the earlier ones and not what made it differ (a message needs a footer)."
-    ]
+    "example": "Without asking, you hear that sign-ups started to fall in January.",
+    "notWhen": [
+      "You want to know what made it happen: Ziffr does not say."
+    ],
+    "cannot": "Why it happened.",
+    "wrong": "Numbers go up and down by themselves, so a Heads-up can be a false alarm."
   },
   "Before and after": {
-    "use": "You know when something started and want to see whether the Metric ran away from its own path afterwards, and by how much.",
-    "dont": [
-      "You have fewer than 6 periods before the date: refusal, with how many there are.",
-      "Something else changed on the same date: the Takeaway says it compares with the earlier trend and does not show what made the difference; a Metric set beside it, which the change should not have touched, helps, and a caution says when it moved too.",
-      "The values before the date lie exactly on a line (year on year: the changes do): the range has no spread to go by, so no change is claimed and the sentence says the check cannot judge the gap."
-    ]
+    "example": "You started a new price on 1 November. Ziffr compares the numbers after that date with where the earlier numbers were heading.",
+    "notWhen": [
+      "You have fewer than 6 periods before the day.",
+      "Something else changed on the same day: the two cannot be told apart."
+    ],
+    "cannot": "Whether your change made the difference.",
+    "wrong": "Numbers go up and down by themselves. When nothing changed, Ziffr still says it did about 1 time in 20, or more often if each value follows the one before. It can also miss a small change."
   },
   "Change point": {
-    "use": "You do not know the date, and want to know whether, and when, a Metric's level or trend changed.",
-    "dont": [
-      "You have fewer than 8 periods (4 each side): refusal.",
-      "You already know the date: use before and after.",
-      "The Metric changed more than once (it finds the one best date, not several), or has a pattern through the year that is not a change (a season looks like a change in trend)."
-    ]
+    "example": "Sign-ups feel different lately and you do not know since when.",
+    "notWhen": [
+      "You have fewer than 8 periods.",
+      "You know the day: ask Did it work?",
+      "The number has a yearly pattern, which can look like a change."
+    ],
+    "cannot": "What made it change.",
+    "wrong": "It finds one date only. When nothing changed, it still says so about 1 time in 20. A small or recent change can be missed."
   },
   "Where does each stand? (Peer standing)": {
-    "use": "Several units report the same Metric (every company's NRR, every shop's margin) and you want to see who is where.",
-    "dont": [
-      "The numbers are not defined the same way across the peers: the Method cannot know; the footer says so.",
-      "The peers are very different in size and the Metric is a rate: a percentage of a tiny base counts like one of a large base.",
-      "The Metrics aim for a range rather than a side (polarity target), or disagree on which side is better: refusal, with the reason."
-    ]
+    "example": "Five shops record their margin and you want to see which are above the middle.",
+    "notWhen": [
+      "You have fewer than 3 units.",
+      "The units count the number in different ways."
+    ],
+    "cannot": "Why one unit is ahead.",
+    "wrong": "A small unit and a large one count the same."
   }
 }

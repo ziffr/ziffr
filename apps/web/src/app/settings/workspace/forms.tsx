@@ -67,7 +67,7 @@ export function WorkspaceProfileForm({ profile, canEdit, countries, currencies }
     <form onSubmit={(e) => { e.preventDefault(); start(() => save(() => setWorkspaceProfile(p))); }}>
       <SettingsSection
         title="About your business"
-        description="Your Workspace Profile: what kind of business this is, so Ziffr can suggest the Metrics and Packs such teams use. Teams within the workspace are Groups, on Members and Groups."
+        description="Your Workspace Profile: what kind of business this is, so Ziffr can suggest the Metrics and Starter Kits such teams use. Teams within the workspace are Groups, on Members and Groups."
         footer={canEdit ? <Button type="submit" disabled={pending || !changed}>Save</Button> : undefined}
       >
         <PrivacyStatement className="text-sm text-muted-foreground" />

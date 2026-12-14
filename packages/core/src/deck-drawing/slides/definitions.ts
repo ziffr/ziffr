@@ -24,7 +24,7 @@ const SPARE = 28;
 /** The most lines one column of a row takes, so that one row always fits a slide. */
 const MOST = 10;
 const REST = "The rest is in Ziffr.";
-const HEADINGS = ["Metric", "What it is", "How it is calculated"];
+const HEADINGS = ["Metric", "What it is", "How it is defined"];
 
 /** How a Metric is calculated, in the words written for it or, without any, what Ziffr itself knows. */
 function howCalculated(metric: Metric) {

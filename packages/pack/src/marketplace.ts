@@ -413,8 +413,8 @@ function versionProblems(v: VersionAnswer, keys: MarketplaceKeys | undefined, at
   if (!isWholeText(v.file)) return at("file", "holds half a character (a lone surrogate), so it is not the text of a file.");
   if (Buffer.byteLength(v.file) > PACK_LIMITS.bytes) at("file", `is more than ${PACK_LIMITS.bytes.toLocaleString("en")} bytes.`);
   const pack = checkPack(v.file);
-  if (!pack.ok) at("file", `is not a Pack Ziffr installs: ${pack.problems[0].path} ${pack.problems[0].message}`.trim());
-  else if (!FREE_LICENSES.includes(pack.pack.license)) at("file", "is a paid Pack; only free ones are offered.");
+  if (!pack.ok) at("file", `is not a Starter Kit Ziffr installs: ${pack.problems[0].path} ${pack.problems[0].message}`.trim());
+  else if (!FREE_LICENSES.includes(pack.pack.license)) at("file", "is a paid Starter Kit; only free ones are offered.");
   const read = readSigned<PackStatement>(v.statement, MARKETPLACE_SCHEMAS.statement);
   if (!read.ok) return read.problems.forEach((p) => at(under("statement", p).path, p.message));
   const s = read.value;
@@ -438,7 +438,7 @@ function withdrawalProblems(v: UpdatesAnswer, keys: MarketplaceKeys | undefined,
     const { id, state } = read.value;
     if (seen.has(id)) at(`${path}.statement.id`, `“${id}” is listed twice.`);
     seen.add(id);
-    if (state === "withdrawn" && v.updates.some((u) => u.id === id)) at(`${path}.statement.id`, "is offered an update too; a withdrawn Pack has none.");
+    if (state === "withdrawn" && v.updates.some((u) => u.id === id)) at(`${path}.statement.id`, "is offered an update too; a withdrawn Starter Kit has none.");
     if (keys && !checkWithdrawal(entry, keys, revoked)) at(path, "is not a statement signed by a key that may sign.");
   }
 }
@@ -449,7 +449,7 @@ function statusProblems(v: HandOverStatus, at: (path: string, message: string) =
   if (v.state === "expired") return;
   const handle = v.id.split("/")[0];
   if (handle === UNCHOSEN_HANDLE && v.state !== "waiting-for-person" && v.state !== "refused") at("id", "has no handle yet, which only a version nobody confirmed or a refused one may.");
-  if (v.state === "waiting-for-release" && handle !== "ziffr") at("state", "is for Packs under “ziffr/” only.");
+  if (v.state === "waiting-for-release" && handle !== "ziffr") at("state", "is for Starter Kits under “ziffr/” only.");
 }
 
 /** Reads a status answer for the Hand-over of `file`, the exact text that was handed over. Beyond the contract it must
@@ -486,10 +486,10 @@ export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind,
     once("packs", value.packs!.map((p) => p.id));
     const ranks = new Set<number>();
     value.packs!.forEach((p, n) => {
-      if (!FREE_LICENSES.includes(p.license)) at(`packs[${n}].license`, "is a paid license; only free Packs are offered.");
+      if (!FREE_LICENSES.includes(p.license)) at(`packs[${n}].license`, "is a paid license; only free Starter Kits are offered.");
       if (p.tags) checkPackTags(p.tags, (path, message) => at(`packs[${n}].${path}`, message));
       if (p.madeFor) checkMadeFor(p.madeFor, (path, message) => at(`packs[${n}].${path}`, message));
-      if (p.featured && ranks.has(p.featured.rank)) at(`packs[${n}].featured.rank`, `${p.featured.rank} is given to two Packs.`);
+      if (p.featured && ranks.has(p.featured.rank)) at(`packs[${n}].featured.rank`, `${p.featured.rank} is given to two Starter Kits.`);
       if (p.featured) ranks.add(p.featured.rank);
     });
   } else if (kind === "version") {

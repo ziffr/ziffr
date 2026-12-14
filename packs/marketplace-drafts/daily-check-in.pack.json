@@ -1,0 +1,477 @@
+{
+  "format": "ziffr.pack/5",
+  "id": "unpublished/daily-check-in",
+  "name": "Daily check-in",
+  "version": "0.1.0",
+  "summary": "Five numbers about your day (mood, energy, stress, sleep and exercise) and their weekly averages, asked each evening. Private to you.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.34",
+  "setUp": {
+    "line": "Five numbers about your day, asked once in the evening, with a weekly average of each. Only you see them.",
+    "happens": [
+      "Each evening Ziffr asks you for the day's numbers in one message",
+      "You answer in one message, by chat or email",
+      "A dashboard shows how each number moves"
+    ],
+    "needs": [
+      "A chat app or email you already use with Ziffr",
+      "Room for 10 Metrics (the Free plan holds exactly 10: five daily and five weekly averages)"
+    ],
+    "next": [
+      {
+        "text": "Open the Workflow Evening check-in and set the hour you want to be asked, such as 8 pm."
+      },
+      {
+        "text": "Connect Telegram, Slack, Teams, WhatsApp or email, and make yourself the one asked for each number."
+      },
+      {
+        "text": "Answer in one message: mood 4, energy 3, sleep 7. Or send one line for each number: 1: 4 and 2: 3."
+      },
+      {
+        "text": "Tip: use the microphone on your phone keyboard and say \"mood 4\". The voice-message button does not work."
+      }
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "Five numbers about your day, asked once in the evening, so you can see how mood, sleep and energy move over weeks. Each has a weekly average that Ziffr works out for you. They are your own numbers: only you see them, unless you share them. Water, weight and something good that happened are in the optional starter kit Daily check-in extras; it needs a larger plan next to this one."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "A chat app or email you use with Ziffr.",
+          "Room for 10 Metrics: five daily numbers and five weekly averages. The Free plan holds exactly 10; to add Daily check-in extras (3 more) you need the Small plan."
+        ]
+      }
+    ],
+    "firstSteps": [
+      {
+        "type": "list",
+        "items": [
+          "Mood, Energy and Stress are whole numbers from 1 to 5. Mood and Energy: 5 is very good. Stress: 5 is very high, 1 is none.",
+          "Write digits, with a comma or a new line between numbers: mood 4, energy 3, sleep 7.",
+          "Send the daily numbers only: the weekly averages work themselves out, and a week shows its average once the week is over."
+        ],
+        "numbered": true
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Can I skip a day?"
+      },
+      {
+        "type": "text",
+        "text": "Yes. Send what you have, or nothing. A day you skip stays empty."
+      }
+    ]
+  },
+  "contents": {
+    "metrics": [
+      {
+        "key": "mood",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Mood",
+          "description": "How you felt today. A whole number from 1 to 5: 5 = very good, 1 = very poor.",
+          "calculationNote": "A whole number from 1 to 5: 5 = very good, 1 = very poor. A week shows the average of its days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "energy",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Energy",
+          "description": "How much energy you had today. A whole number from 1 to 5: 5 = very good, 1 = very poor.",
+          "calculationNote": "A whole number from 1 to 5: 5 = very good, 1 = very poor. A week shows the average of its days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "stress",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Stress",
+          "description": "How stressed you felt today. 5 = very high, 1 = none.",
+          "calculationNote": "A whole number from 1 to 5: 5 = very high, 1 = none. A week shows the average of its days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "sleep",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Sleep",
+          "description": "Hours you slept last night.",
+          "calculationNote": "Hours of sleep for the night before, in hours and tenths, such as 7.5. A week shows the average of its days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "hours",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "exercise",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Exercise",
+          "description": "Minutes you were active today.",
+          "calculationNote": "Minutes of walking, sport or any other exercise on the day. A week shows the average of its days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "minutes",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "mood-week",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Mood, weekly average",
+          "description": "The average of your mood over the days of the week.",
+          "calculationNote": "Worked out from the daily Mood: the days of a week are averaged. It takes no values: you send them to the daily Metric.",
+          "category": "Check-in",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "formula": "{mood}"
+        }
+      },
+      {
+        "key": "energy-week",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Energy, weekly average",
+          "description": "The average of your energy over the days of the week.",
+          "calculationNote": "Worked out from the daily Energy: the days of a week are averaged. It takes no values: you send them to the daily Metric.",
+          "category": "Check-in",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "formula": "{energy}"
+        }
+      },
+      {
+        "key": "stress-week",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Stress, weekly average",
+          "description": "The average of your stress over the days of the week.",
+          "calculationNote": "Worked out from the daily Stress: the days of a week are averaged. It takes no values: you send them to the daily Metric.",
+          "category": "Check-in",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "formula": "{stress}"
+        }
+      },
+      {
+        "key": "sleep-week",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Sleep, weekly average",
+          "description": "The average of your sleep over the days of the week.",
+          "calculationNote": "Worked out from the daily Sleep: the days of a week are averaged. It takes no values: you send them to the daily Metric.",
+          "category": "Check-in",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "hours",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "formula": "{sleep}"
+        }
+      },
+      {
+        "key": "exercise-week",
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Exercise, weekly average",
+          "description": "The average of your exercise over the days of the week.",
+          "calculationNote": "Worked out from the daily Exercise: the days of a week are averaged. It takes no values: you send them to the daily Metric.",
+          "category": "Check-in",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "higher",
+          "unit": "minutes",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "formula": "{exercise}"
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "overview",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "Check-in trends",
+          "description": "Mood, energy and stress side by side, sleep and exercise by day, then the same numbers as weekly averages.",
+          "slots": [
+            {
+              "label": "Mood",
+              "suggests": "mood"
+            },
+            {
+              "label": "Energy",
+              "suggests": "energy"
+            },
+            {
+              "label": "Stress",
+              "suggests": "stress"
+            },
+            {
+              "label": "Sleep",
+              "suggests": "sleep"
+            },
+            {
+              "label": "Exercise",
+              "suggests": "exercise"
+            },
+            {
+              "label": "Mood, weekly",
+              "suggests": "mood-week"
+            },
+            {
+              "label": "Energy, weekly",
+              "suggests": "energy-week"
+            },
+            {
+              "label": "Stress, weekly",
+              "suggests": "stress-week"
+            },
+            {
+              "label": "Sleep, weekly",
+              "suggests": "sleep-week"
+            },
+            {
+              "label": "Exercise, weekly",
+              "suggests": "exercise-week"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "line",
+              "slots": [
+                0,
+                1,
+                2
+              ],
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 6,
+              "settings": {
+                "window": 30
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                3
+              ],
+              "x": 0,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                4
+              ],
+              "x": 6,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                5,
+                6,
+                7
+              ],
+              "x": 0,
+              "y": 12,
+              "w": 12,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                8
+              ],
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                9
+              ],
+              "x": 6,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "evening-check-in",
+        "template": {
+          "format": "ziffr.workflow-template/1",
+          "name": "Evening check-in",
+          "description": "Ziffr asks you for the day's numbers in the evening and reminds you once. Skip a day if you like.",
+          "dueWorkingDays": 1,
+          "steps": [
+            {
+              "type": "remind",
+              "daysBefore": 0
+            },
+            {
+              "type": "publish",
+              "lock": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -14,7 +14,7 @@ import { localTime } from "./workspace-clock";
 import { recordInstallationEvent } from "./installation-admins";
 import { checkBundleBytes } from "./showcase-api";
 import { getShowcase, showcaseGate, ShowcaseNotFound, type ShowcaseRecord, type ShowcaseServiceActor } from "./showcase-service";
-import { SHOWCASE_WORKSPACES_TOTAL } from "./showcase-upload";
+import { SHOWCASE_WORKSPACES_TOTAL, storedIsLive } from "./showcase-upload";
 
 /** The most days one extension adds (decision 24). */
 export const SHOWCASE_EXTEND_MAX_DAYS = 60;
@@ -145,14 +145,16 @@ async function nightly(now: Date, result: ScheduleResult): Promise<void> {
   const { count: busy } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).eq("kind", "reset").in("state", ["queued", "running"]);
   if ((busy ?? 0) > 0) return;
   const { data } = await db().from("showcases")
-    .select("id, showcase_id, partner_id, name, nightly_skips, showcase_partners!inner(slug, status, max_workspaces)")
+    .select("id, showcase_id, partner_id, name, nightly_skips, held, showcase_partners!inner(slug, status, max_workspaces)")
     .eq("state", "ready").or(`nightly_day.is.null,nightly_day.lt.${clock.day}`)
     .or(`nightly_not_before.is.null,nightly_not_before.lte.${now.toISOString()}`)
     .gt("expires_at", now.toISOString()).eq("showcase_partners.status", "active").limit(500);
-  type Row = { id: string; showcase_id: string; partner_id: string; name: string; nightly_skips: number; showcase_partners: { slug: string; status: string; max_workspaces: number } };
+  type Row = { id: string; showcase_id: string; partner_id: string; name: string; nightly_skips: number; held: boolean; showcase_partners: { slug: string; status: string; max_workspaces: number } };
   const rows = ((data ?? []) as unknown as Row[]).sort((a, b) => a.showcase_partners.slug.localeCompare(b.showcase_partners.slug) || a.nightly_skips - b.nightly_skips || a.name.localeCompare(b.name));
   // One Partner after another; the next Partner is looked at only when this one had nothing to queue in this pass.
   for (const s of rows) {
+    // A held Showcase is reset only from the live Version's file: one whose stored file was never applied is left as it is.
+    if (s.held && !(await storedIsLive(s.id))) continue;
     if (!(await storedFileStillPasses(s.id))) {
       await db().from("showcases").update({ state: "needs_attention", nightly_day: clock.day, attention: "The stored file does not pass the check any more, so the Showcase was left as it is. Fix the file, upload it again and apply it." }).eq("id", s.id).eq("state", "ready");
       result.attention++;

@@ -1,7 +1,7 @@
 // Compiling a Showcase File (GLOSSARY: Showcase, Showcase File) into the records of a Workspace Export, so the one import
 // builds it (spec 0098: one build path). Pure: no database, no clock (the caller says what today is), nothing random (the
 // numbers come from the seeded generator). The same file on the same day gives the same records.
-import { generate, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
+import { generate, seriesLimits, isCalculatedOverOffered, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, UNITS, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
@@ -35,6 +35,8 @@ export type CompiledMetric = { id: string; name: string; unit: string; format: s
  * Runner through the core's placing operation once the Offers exist (spec 0100 ticket 11): its widgets name own ids or offered
  * references (`<workspace>/<metric-id>`), and `placed` holds the place of each, in the same order. */
 export type CompiledDashboard = { name: string; widgets: { view: string; metrics: string[] }[]; placed?: { x: number; y: number; w: number; h: number }[];
+  /** The person of the file who owns it; null is the Workspace's Owner. */
+  owner?: string | null;
   /** True when the import holds one stand-in widget only, which the Runner takes off (no widget of the file is of own Metrics). */
   placeholder?: true };
 /** One deck as built: its name, its owner (the file's person id, or none for the Workspace's Owner) and, for each slide, its widgets with the ids of their Metrics. */
@@ -64,9 +66,16 @@ export type CompiledHistory = {
   threads: { metric: string; period: string; kind: "question" | "todo"; by: string; to: string; text: string; madeAt: string; dueOn: string | null; replies: { by: string; text: string; at: string }[]; done: boolean }[];
 };
 
+/** A Metric calculated from numbers other Workspaces offer (spec 0104 decision 13): left out of the import, made by the Runner through the
+ * core's creation operation once the Offers exist. `formula` is the file's, with `{id}` for the Workspace's own Metrics and
+ * `{<workspace>/<id>}` for offered ones; `owner` is the file's person id, or null for the Workspace's Owner. */
+export type CompiledCalculated = { id: string; name: string; formula: string; period: string | null; unit: string | null; format: string | null; polarity: string | null; owner: string | null };
+
 /** One Workspace of a file, compiled. */
 export type CompiledWorkspace = {
   slug: string;
+  /** The Metrics calculated from offered numbers, in the file's order (not among `metrics`: the import never makes them). */
+  calculated: CompiledCalculated[];
   header: HeaderRecord;
   records: WorkspaceExportRecord[];
   metrics: CompiledMetric[];
@@ -134,6 +143,17 @@ function metricFile(m: ShowcaseMetric, currency: string, at: string): MetricFile
     format: "ziffr.metric/2", name: m.name!, period: m.period ?? "month", aggregation: m.aggregation ?? "last", polarity: m.polarity ?? "higher",
     unit: u.unit, valueFormat: u.format, ...(m.formula ? { formula: m.formula } : {}),
   } as MetricFile;
+}
+
+/** A Metric of a file as its interview's proposal speaks of it: the name it is built with, the file's word for its unit and
+ * what is good (GLOSSARY: Showcase File, `proposal`). */
+export function metricShape(m: ShowcaseMetric): { name: string; unit: string; polarity: string } {
+  const f = metricFile(m, "XXX", "proposal");
+  const made = f.unit ?? "number";
+  const unit = m.key
+    ? f.valueFormat === "currency" || f.valueFormat === "percent" ? f.valueFormat : made === "x" ? "multiple" : (UNITS as readonly string[]).includes(made) ? made : "number"
+    : m.unit ?? "number";
+  return { name: f.name, unit, polarity: f.polarity ?? "higher" };
 }
 
 /** The dashboard of the file as a record: a Pack's Dashboard Template with the slots this Workspace can fill (a widget
@@ -278,7 +298,14 @@ function themeOf(ws: ShowcaseWorkspace, themes: ShowcaseTheme[], ctx: CompileCon
 }
 
 /** Compiles one Workspace of the expanded file. `ids` are the ids its records carry; a name used twice is refused. */
-export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, ctx: CompileContext): CompiledWorkspace {
+export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspace, ctx: CompileContext): CompiledWorkspace {
+  // A Metric calculated from offered numbers is not part of the import: the Offers it rests on do not exist yet. `check` refuses every
+  // other mention of one, so nothing below names it.
+  const ws: ShowcaseWorkspace = whole.metrics.some(isCalculatedOverOffered) ? { ...whole, metrics: whole.metrics.filter((m) => !isCalculatedOverOffered(m)) } : whole;
+  const calculated: CompiledCalculated[] = whole.metrics.filter(isCalculatedOverOffered).map((m) => {
+    const u = m.unit === undefined ? null : unitOf(m.unit, whole.currency ?? "USD");
+    return { id: m.id, name: m.name ?? m.id, formula: m.formula!, period: m.period ?? null, unit: u?.unit ?? null, format: u?.format ?? null, polarity: m.polarity ?? null, owner: metricOwner(whole, m) ?? null };
+  });
   const at = `workspaces[${ws.slug}]`;
   const currency = ws.currency ?? "USD";
   const yearStart = (ws.yearStart ?? 1) as YearStart;
@@ -316,7 +343,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     const n = m.values?.length ?? m.periods ?? 24;
     const newest = periodStart(ctx.now, file1.period as Span, yearStart);
     const isTotal = Boolean(m.totalOf);
-    const numbers = derived || isTotal ? [] : m.values ?? generate({ shape: m.shape ?? "steady-growth", level: m.level, from: m.from, to: m.to, periods: n, seed: `${ws.slug}/${m.id}/${m.seed ?? 0}` });
+    const numbers = derived || isTotal ? [] : m.values ?? generate({ shape: m.shape ?? "steady-growth", level: m.level, from: m.from, to: m.to, ...seriesLimits({ ...m, allowedMin: m.allowedMin ?? file1.allowedMin, allowedMax: m.allowedMax ?? file1.allowedMax }, file1.valueFormat === "percent"), periods: n, seed: `${ws.slug}/${m.id}/${m.seed ?? 0}` });
     const span = file1.period as Span;
     const pos = (k: number) => shiftPeriod(newest, span, -(n - 1 - k));
     const periods = numbers.map((_, k) => pos(k));
@@ -346,7 +373,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     if (m.totalOf) pending.push({ id: m.id, parts: m.totalOf, first: pos(0) });
     // The Metric Owner: the file's, else its first Owner or Admin; none means the Workspace's Owner (the Runner's person) keeps it.
     const owner = metricOwner(ws, m);
-    records.push({ kind: "metric", id: m.id, key: m.id, metric: file1, ...(m.otherNames?.length ? { otherNames: m.otherNames } : {}), ...(m.tags?.length ? { tags: m.tags } : {}), ...(owner ? { owner } : {}), ...(m.submitters?.length ? { submitters: m.submitters } : {}) } satisfies MetricRecord);
+    records.push({ kind: "metric", id: m.id, key: m.id, metric: file1, ...(m.otherNames?.length ? { otherNames: m.otherNames } : {}), ...(m.tags?.length ? { tags: m.tags } : {}), ...(owner ? { owner } : {}), ...(m.submitters?.length ? { submitters: m.submitters } : {}), ...(m.allowedMin !== undefined ? { allowedMin: m.allowedMin } : {}), ...(m.allowedMax !== undefined ? { allowedMax: m.allowedMax } : {}) } satisfies MetricRecord);
   });
   // A Total's record follows the Metrics (a Total takes its own targets), and its file is of the later format.
   for (const t of pending) records.push({ kind: "total", metric: t.id, targets: "own", open: false, parts: t.parts.map((metric) => ({ metric, first: t.first })) } satisfies TotalRecord);
@@ -358,7 +385,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
       ? placedDashboard(`${at}.dashboards[${i}]`, i, { name: d.name, widgets: d.widgets }, ids)
       : dashboardRecord(i, { ...d, widgets: d.widgets?.map((w) => ({ metric: w.metric!, ...(w.view ? { view: w.view } : {}) })) }, catalog, ids);
     records.push(made.record);
-    dashboards.push(made.shown);
+    dashboards.push({ ...made.shown, owner: d.owner ?? null });
   });
   const decks: CompiledDeck[] = [];
   (ws.decks ?? []).forEach((d, i) => {
@@ -429,7 +456,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     }),
   };
   return {
-    slug: ws.slug, header, records, metrics, people, groups, dashboards, decks, packs: (ws.packs ?? []).map((p) => p.pack), feeds: (ws.feeds ?? []).map((f) => ({ name: f.name, metrics: [...f.metrics] })), shares: resolveShares(ws), theme, totals: pending.map((t) => t.id), yearStart, timeZone: ws.timeZone ?? "UTC", today,
+    slug: ws.slug, calculated, header, records, metrics, people, groups, dashboards, decks, packs: (ws.packs ?? []).map((p) => p.pack), feeds: (ws.feeds ?? []).map((f) => ({ name: f.name, metrics: [...f.metrics] })), shares: resolveShares(ws), theme, totals: pending.map((t) => t.id), yearStart, timeZone: ws.timeZone ?? "UTC", today,
     workflows, metricWorkflows, standIns, alerts, history,
     profile: { industry: ws.industry ?? null, country: ws.country ?? null, currency: ws.currency ?? null, numberStyle: ws.numberStyle ?? null },
   };

@@ -374,12 +374,39 @@ const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures")
   return ["Read the table"];
 });
 
+/** How it updates (spec 0110), the part Airtable can push: three nodes that start a run are in the file, and which of them are on is the whole choice.
+ * On a schedule = only "Every day" on (as shipped). When something changes = "Airtable pings" and "Keep the webhook alive" on, "Every day" off.
+ * Both = all three on (the daily read is the full read that catches anything a ping missed). The mapping nodes are the same ones in every case, and
+ * nothing here counts or compares: a ping only starts the same read, and Ziffr decides what an identical set or a repeated key means. */
+function airtableChanges(w) {
+  const API = "https://api.airtable.com/v0/bases/";
+  w.add("Airtable pings", "n8n-nodes-base.webhook", { httpMethod: "POST", path: "REPLACE-WITH-A-LONG-RANDOM-STRING", responseMode: "onReceived", options: { rawBody: true } }, 0, 900, 2, { webhookId: nid(w.key, "pings-webhook"), disabled: true });
+  w.add("Keep the webhook alive", "n8n-nodes-base.scheduleTrigger", { rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: 3 }] } }, 0, 1100, 1.2, { disabled: true });
+  w.add("Webhook settings", "n8n-nodes-base.set", { assignments: { assignments: [["baseId", "REPLACE-WITH-THE-BASE-ID"], ["webhookId", "REPLACE-WITH-THE-AIRTABLE-WEBHOOK-ID"], ["macSecret", "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET"]].map(([name, value]) => ({ id: nid(w.key, "set" + name + "hook"), name, value, type: "string" })) }, includeOtherFields: true, options: { includeBinary: true } }, 220, 1000, 3.4);
+  w.code("Check the ping", code("airtable-ping"), 440, 900);
+  w.http("Read what changed", "GET", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/payloads?limit=50' + ($json.cursor ? '&cursor=' + $json.cursor : '') }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 900);
+  w.code("Keep the cursor", code("airtable-cursor"), 880, 900);
+  w.code("Only on the daily visit", code("airtable-alive"), 440, 1100);
+  w.http("Refresh the webhook", "POST", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/refresh' }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 1100);
+  const note = (name, text, x, y, width, height) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, x, y);
+  note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day is on (as shipped).\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off Every day.\nBoth: switch all three on; Every day is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
+  note("Check the ping", "Check the ping\n\nOnly a ping signed with this webhook's MAC secret goes on; a forged, unsigned or foreign ping stops here and nothing happens. Fill in Webhook settings and give Airtable pings a long random path.", 430, 1180, 440, 130);
+  w.link("Airtable pings", "Webhook settings");
+  w.link("Keep the webhook alive", "Webhook settings");
+  w.link("Webhook settings", "Check the ping");
+  w.link("Webhook settings", "Only on the daily visit");
+  w.link("Check the ping", "Read what changed");
+  w.link("Read what changed", "Keep the cursor");
+  w.link("Keep the cursor", "Settings");
+  w.link("Only on the daily visit", "Refresh the webhook");
+  return w;
+}
 const AIRTABLE = {
   key: "airtable", id: "airtable", system: "airtable", label: "Airtable", file: "airtable-feed.json", guide: "airtable-feed.md",
   reads: "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
   needs: "An Airtable personal access token with only the scope data.records:read and access to that one base, stored as an n8n credential.",
 };
-const airtableFeed = () => feedFlow({ ...AIRTABLE, figures: fill(code("airtable-figures"), { LABEL: AIRTABLE.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseId", "REPLACE-WITH-THE-BASE-ID"], ["tableId", "REPLACE-WITH-THE-TABLE-ID"], ["Metric field", ""], ["Value field", ""], ["Period field", ""], ["Period unit", ""], ["Metric map", ""]], fillIn: "which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional)", readNames: ["Read the table"] }, (w, x, y) => {
+const airtableFeed = () => airtableChanges(feedFlow({ ...AIRTABLE, figures: fill(code("airtable-figures"), { LABEL: AIRTABLE.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseId", "REPLACE-WITH-THE-BASE-ID"], ["tableId", "REPLACE-WITH-THE-TABLE-ID"], ["Metric field", ""], ["Value field", ""], ["Period field", ""], ["Period unit", ""], ["Metric map", ""]], fillIn: "which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional)", readNames: ["Read the table"] }, (w, x, y) => {
   // Search with no formula lists every record, paged by n8n through Airtable's API; "Figures" keeps the first 500. Read only.
   w.add("Read the table", "n8n-nodes-base.airtable", {
     authentication: "airtableTokenApi", resource: "record", operation: "search",
@@ -389,7 +416,7 @@ const airtableFeed = () => feedFlow({ ...AIRTABLE, figures: fill(code("airtable-
     // alwaysOutputData: an empty table still reaches the check, which fails the run in words instead of ending it quietly (tried in n8n).
 }, x, y, 2.1, { credentials: { airtableTokenApi: { name: "Airtable account" } }, alwaysOutputData: true });
   return ["Read the table"];
-});
+}));
 
 const STRIPE = {
   key: "stripe", id: "stripe", system: "stripe", label: "Stripe", file: "stripe-feed.json", guide: "stripe-feed.md",

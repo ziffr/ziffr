@@ -20,7 +20,8 @@ import { LargerScreenNote } from "@/components/larger-screen-note";
 import { widgetMetrics } from "@/views/widget-body";
 import { largeHref } from "@/lib/open-large";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
-import { placeWidget, saveDashboardText, saveLayout, type DropSource } from "@/app/canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
+import { saveDashboardText, saveLayout, type DropSource } from "@/app/canvas-actions";
 import { getDrag } from "@/lib/drag";
 import { noteRows } from "@ziffr/core/note-widget";
 import { noteTextOf } from "@/views/note-view";
@@ -51,6 +52,7 @@ import type { SnapshotSummary } from "@ziffr/core/snapshots";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RecordActions } from "./record-actions";
+import { WaitingContext } from "@/views/no-values-note";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
@@ -96,6 +98,8 @@ type Props = {
   snapshots?: SnapshotSummary[];
   /** The way to record a value, for the Metrics on this dashboard that have none yet and that the viewer submits. */
   offers?: Record<number, RecordingOffer>;
+  /** The Metrics among the empty ones that wait for the first value from a Pack's Feed. */
+  waiting?: number[];
   /** Home's start screen, when the person has nothing but an untouched example or nothing at all (#1292). */
   start?: StartChoices | null;
   /** What the current dashboard's line says when it is a trial's example. */
@@ -127,7 +131,7 @@ function NoDashboards({ canCreate, onNew }: { canCreate: boolean; onNew: () => v
         <EmptyHeader>
           <EmptyMedia variant="icon"><LayoutDashboard aria-hidden /></EmptyMedia>
           <EmptyTitle>{canCreate ? "No dashboards yet" : "Nothing has been shared with you yet"}</EmptyTitle>
-          <EmptyDescription>{canCreate ? "Dashboards show numbers side by side. Start from a Pack or build one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</EmptyDescription>
+          <EmptyDescription>{canCreate ? "Dashboards show numbers side by side. Start from a Starter Kit or build one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</EmptyDescription>
         </EmptyHeader>
         {canCreate && <EmptyContent><Button onClick={onNew}>New dashboard</Button><DashboardFromPack /></EmptyContent>}
       </Empty>
@@ -175,7 +179,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, waiting, start: startChoices = null, example = null }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -193,7 +197,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   const mayChange = editable && !onlyReads;
   const slotFill = useSlotFill(data, current);
   // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
-  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidget(id, s, at), "Widget added", { position: "bottom-left" }) });
+  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidgetAsking(id, s, at), "Widget added", { position: "bottom-left" }) });
   // Beside the Add widget panel widgets can be moved too, to make room for the new one.
   const changing = mayChange && (editing || add.beside);
   const toLayout = (ws: Widget[]): Layout => ws.map((w) => ({ i: String(w.id), x: w.x, y: w.y, w: w.w, h: w.h, minW: 2, minH: 3 }));
@@ -330,6 +334,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
               )}
               {mounted && (
                 <RecipeBudgetProvider data={data}>
+                <WaitingContext value={new Set(waiting)}>
                 <RecordActions offers={offers}>
                 <GridStage width={gridWidth} scale={scale} card={addCard}>
                 <ReactGridLayout
@@ -364,6 +369,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 </ReactGridLayout>
                 </GridStage>
                 </RecordActions>
+                </WaitingContext>
                 </RecipeBudgetProvider>
               )}
             </ThemeScope>

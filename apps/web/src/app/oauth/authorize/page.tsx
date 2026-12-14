@@ -5,7 +5,7 @@
 // to an address it did not register, or any other error, is shown here and never redirected.
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { checkAuthorizationRequest, claimOAuthRequest, DEFAULT_CONNECTION_DAYS, OAuthError, type AuthorizationRequest } from "@ziffr/core/assistant-connections";
+import { checkAuthorizationRequest, claimOAuthRequest, DEFAULT_CONNECTION_DAYS, MAX_CONNECTION_WORKSPACES, OAuthError, type AuthorizationRequest } from "@ziffr/core/assistant-connections";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { isDemo } from "@/lib/auth";
 import { currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
@@ -71,6 +71,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
       requested={request.scopes}
       endsOn={inDays(DEFAULT_CONNECTION_DAYS)}
       latest={inDays(365)}
+      maxWorkspaces={MAX_CONNECTION_WORKSPACES}
     />
   );
 }

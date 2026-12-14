@@ -27,6 +27,7 @@ describe("the Runner and an offered reference", () => {
     const c = compile([{ metric: "alder/arr", view: "line" }, { metrics: ["alder/arr", "alder/hc", "own"], view: "line" }, { metric: "own" }]);
     expect(c.dashboards[0]).toEqual({
       name: "P",
+      owner: null,
       widgets: [{ view: "line", metrics: ["alder/arr"] }, { view: "line", metrics: ["alder/arr", "alder/hc", "own"] }, { view: "number", metrics: ["own"] }],
       placed: [{ x: 0, y: 0, w: 6, h: 5 }, { x: 0, y: 5, w: 12, h: 6 }, { x: 0, y: 11, w: 6, h: 5 }],
     });
@@ -48,5 +49,26 @@ describe("the Runner and an offered reference", () => {
     const r = checkShowcase(file([{ metric: "own" }], [{ metric: "alder/arr" }]));
     expect(r.mistakes).toEqual([]);
     expect(() => compileWorkspace(r.expanded!, r.expanded!.workspaces[0]!, ctx)).toThrow(/ticket 4/);
+  });
+});
+
+describe("the Runner and a calculated Metric over offered numbers (spec 0104 decision 13)", () => {
+  const calc = (): ReturnType<typeof file> => {
+    const f = file([{ metric: "own" }]);
+    f.workspaces[0].metrics.push({ id: "per-head", name: "ARR per head", formula: "{alder/arr} / {alder/hc}", unit: "currency" });
+    f.workspaces[1].offers[0].allowCalculations = true;
+    return f;
+  };
+  it("keeps it out of the import and plans it for the Runner, with the formula as the file wrote it", () => {
+    const r = checkShowcase(calc());
+    expect(r.mistakes).toEqual([]);
+    const c = compileWorkspace(r.expanded!, r.expanded!.workspaces[0]!, ctx);
+    expect(c.metrics.map((m) => m.id)).toEqual(["own"]);
+    expect(c.calculated).toMatchObject([{ id: "per-head", name: "ARR per head", formula: "{alder/arr} / {alder/hc}" }]);
+  });
+  it("leaves it out of what verify compares, and says so", () => {
+    const r = checkShowcase(calc());
+    const { sides } = expectedOf("fund-demo", r.expanded!, ctx);
+    expect(sides[0]!.metrics.map((m) => m.name)).toEqual(["own"]);
   });
 });

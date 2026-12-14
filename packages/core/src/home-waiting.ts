@@ -6,7 +6,7 @@
 // Security (AGENTS.md rules 2 to 4): both functions take the Actor first and refuse a key or a Feed. A number is named by
 // its slug and the period's first day, and only a pair the person's own Schedule lists as a value due is taken: another
 // Metric, a period nobody asked for and a teammate's number are refused alike, whatever a browser sends. The Token code, a
-// credential, is looked up here and never leaves; the form link's intake still checks the period and the Submission Rule
+// credential, is looked up here and never leaves; the form link's intake still checks the period and the In-period Aggregation
 // on every send. The Approval's words go only to its assignee, only while it is open, and hold what the Approval page shows
 // them: the Metric, the period, the value, who submitted it and why it waits.
 import { addDays, format, parseISO } from "date-fns";

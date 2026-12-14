@@ -164,7 +164,7 @@ describe("captureValue", () => {
   it("answers a sender who may not read with plain recorded, whatever became of an earlier value", async () => {
     const s = await setup();
     await s.say("Calories 777");
-    // A Guest who stands in records their own value, so the Submission Rule meets the value already there.
+    // A Guest who stands in records their own value, so the In-period Aggregation meets the value already there.
     const guest = await standInFor(s, "guest");
     const answer = await s.sayAs(guest, "Calories 5");
     expect(answer).toMatchObject({ kind: "recorded", status: "recorded", period: { period: s.today }, total: null, undo: null, detail: "Recorded." });

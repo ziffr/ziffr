@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { AnsweredForm } from "@/components/answered-form";
 import { switchWorkspace } from "@/app/auth-actions";
-import { connectSlack, disconnectSlack, slackLinkCode, slackRemindersAgain, unlinkSlack } from "@/app/connector-actions";
+import { connectSlack, disconnectSlack, slackLinkCode, setSlackHere, slackRemindersAgain, unlinkSlack } from "@/app/connector-actions";
 import type { SlackConnectionView } from "@ziffr/core/slack-connection";
 import { ChannelRow, QUIET, TAP, type ChannelHead } from "./channel-row";
 import { SetupGuide } from "./channels";
@@ -22,25 +22,46 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
   const [code, setCode] = useState<{ code: string; minutes: number } | null>(null);
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   const team = connection.team;
+  const org = connection.organisation;
+  // Where the Organisation is hosted, only its Admin connects or disconnects; each Workspace's Owner or Admin switches it on for itself.
+  const mayConnect = org ? org.canConnect : connection.canManage;
+  const usable = !org || org.usedHere;
   const workspace = team ? (
     <>
-      <p>Slack workspace <span className="font-medium">{team.name || "of your team"}</span>.</p>
+      <p>Slack workspace <span className="font-medium">{team.name || "of your team"}</span>{org ? <>, connected by your organisation <span className="font-medium">{org.name}</span></> : null}.</p>
+      {org && <p>{org.using} of {org.of} {org.of === 1 ? "workspace uses" : "workspaces use"} it{org.usingNames?.length ? `: ${org.usingNames.join(", ")}` : ""}.</p>}
+      {org && (
+        org.canSwitch ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" role="switch" aria-checked={org.usedHere} size="sm" variant={org.usedHere ? "default" : "outline"} className={TAP} disabled={pending} onClick={() => run(async () => unwrap(await setSlackHere(!org.usedHere)), org.usedHere ? "Slack is off in this Workspace" : "Slack is on in this Workspace")}>
+              {org.usedHere ? "Slack is on in this Workspace" : "Use Slack in this Workspace"}
+            </Button>
+          </div>
+        ) : (
+          <p>{org.usedHere ? "Slack is on in this Workspace." : "Slack is off in this Workspace until an Owner or Admin of it switches it on."}</p>
+        )
+      )}
       {team.customizes === false && (
         <p role="status">
-          Messages carry the Ziffr app&apos;s name and icon, not this Workspace&apos;s, because Slack&apos;s permission to change them is missing.{connection.canManage ? " Reconnect to grant it. If that does not help, whoever runs this Ziffr adds the chat:write.customize scope to the Slack app (see the Slack guide)." : " An Owner or Admin can reconnect Slack to change that."}
+          Messages carry the Ziffr app&apos;s name and icon, not this Workspace&apos;s, because Slack&apos;s permission to change them is missing.{mayConnect ? " Reconnect to grant it. If that does not help, whoever runs this Ziffr adds the chat:write.customize scope to the Slack app (see the Slack guide)." : " Whoever connected it can reconnect it to grant that."}
         </p>
       )}
-      {connection.canManage && (
+      {team.slashCommand === false && (
+        <p role="status">
+          To say which Workspace your numbers go to with /workspace in Slack, Slack must be added again once, so that it can add the command.{mayConnect ? " Reconnect to do that." : org ? " An Organisation Admin can reconnect Slack to do that." : " An Owner or Admin can reconnect Slack to do that."}
+        </p>
+      )}
+      {mayConnect && (
         <div className="flex flex-wrap items-center gap-3">
-          {team.customizes === false && <AnsweredForm action={connectSlack}><Button type="submit" size="sm" variant="outline" className={TAP} disabled={pending}>Reconnect Slack</Button></AnsweredForm>}
-          <Button size="sm" variant="ghost" className={QUIET} disabled={pending} onClick={async () => { if (await confirm({ title: "Disconnect Slack?", description: "Nobody gets messages there any more until it is connected again. Who was found on Slack is forgotten.", confirmLabel: "Disconnect Slack" })) run(() => disconnectSlack(), "Slack is disconnected"); }}>Disconnect Slack</Button>
+          {(team.customizes === false || team.slashCommand === false) && <AnsweredForm action={connectSlack}><Button type="submit" size="sm" variant="outline" className={TAP} disabled={pending}>Reconnect Slack</Button></AnsweredForm>}
+          <Button size="sm" variant="ghost" className={QUIET} disabled={pending} onClick={async () => { if (await confirm({ title: "Disconnect Slack?", description: org ? "Slack ends in every Workspace of your organisation: nobody gets messages there any more until it is connected again. Who was found on Slack is forgotten." : "Nobody gets messages there any more until it is connected again. Who was found on Slack is forgotten.", confirmLabel: "Disconnect Slack" })) run(() => disconnectSlack(), "Slack is disconnected"); }}>Disconnect Slack</Button>
         </div>
       )}
     </>
   ) : (
     <>
-      <p>Until it is connected, messages by Slack stay in the Outbox.{connection.canManage ? "" : " An Owner or Admin can connect it."}</p>
-      {connection.canManage && (
+      <p>Until it is connected, messages by Slack stay in the Outbox.{mayConnect ? "" : org ? " An Organisation Admin can connect it for all Workspaces of your organisation." : " An Owner or Admin can connect it."}</p>
+      {mayConnect && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <AnsweredForm action={connectSlack}><Button type="submit" className={TAP} disabled={pending}>Add to Slack</Button></AnsweredForm>
           <SetupGuide id="slack" label="Slack" />
@@ -48,7 +69,7 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
       )}
     </>
   );
-  const you = (team || stopped) && (
+  const you = ((team && usable) || stopped) && (
     <>
       {stopped && (
         <p role="status" className="flex flex-wrap items-center gap-2">
@@ -56,8 +77,8 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
           <Button size="sm" variant="outline" className={TAP} disabled={pending} onClick={() => run(() => slackRemindersAgain(), "You get them on Slack again")}>Get them on Slack again</Button>
         </p>
       )}
-      {team && <p>{link === "code" ? "Your Slack account is linked." : link === "email" ? "Slack found you by your email address." : "Slack looks for you by your email address. Another address there? Link your account."}</p>}
-      {team && (code ? (
+      {team && usable && <p>{link === "code" ? "Your Slack account is linked." : link === "email" ? "Slack found you by your email address." : "Slack looks for you by your email address. Another address there? Link your account."}</p>}
+      {team && usable && (code ? (
         <p>Send the Ziffr app on Slack this message within {code.minutes} minutes: <code className="rounded bg-[var(--muted)] px-1.5 py-0.5 select-all">link {code.code}</code></p>
       ) : (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -76,7 +97,7 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
           <Button size="sm" variant="outline" className={TAP} disabled={pending} onClick={() => run(() => switchWorkspace(holder.id))}>Switch to {holder.name}</Button>
         </p>
       ) : organisation ? (
-        <p role="status" className="mt-2 font-medium">That Slack workspace is already connected to {organisation.name}. Ask whoever connected it there, or disconnect it there first.</p>
+        <p role="status" className="mt-2 font-medium">That Slack workspace is already connected to {organisation.name}. An Organisation Admin there can disconnect it, then it can be connected here.</p>
       ) : notice && <p role="status" className="mt-2 font-medium">{notice}</p>}
     </ChannelRow>
   );

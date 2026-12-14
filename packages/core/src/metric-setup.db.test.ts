@@ -1,4 +1,4 @@
-// The summary of what a Metric is set up to do (GLOSSARY: Metric, Submission Rule, Submitter, Workflow, Share), against
+// The summary of what a Metric is set up to do (GLOSSARY: Metric, In-period Aggregation, Submitter, Workflow, Share), against
 // the real database: the words, and what each viewer is and is not told. Visibility is the product: a viewer with less
 // access gets fewer lines, and only the owner is told who was asked.
 import { afterEach, describe, expect, it } from "vitest";

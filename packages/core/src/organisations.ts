@@ -8,6 +8,7 @@ import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { hostedByCloud } from "./installation-days";
 import { isInstallationAdmin } from "./installation-admins";
+import { personBlocked } from "./user-block";
 import { recordAudit } from "./audit-log";
 import { HIDDEN_CHARACTERS } from "./profile";
 
@@ -58,6 +59,29 @@ export async function createOrganisation(person: { personId: string }, name: str
   return { id: data.id as string, name: data.name as string };
 }
 
+/** Makes an Organisation with the person as its first Admin ONLY IF they administer none to join, in one statement under a per-person
+ * lock (two confirms at once make one). `id` is chosen by the caller so it can note it before the insert. Null when they already have one. */
+export async function createFirstOrganisation(person: { personId: string }, name: string, id: string): Promise<OrganisationSummary | null> {
+  await assertNotMadeUp(person, "do that in a Showcase");
+  const clean = name.trim().slice(0, 120);
+  if (!clean) throw new Refused("An Organisation needs a name.");
+  if (!(await installationIsHosted())) throw new Refused("This Installation has one Organisation; more are made only on a hosted Installation.");
+  const { data, error } = await db().rpc("create_first_organisation", { p_person: person.personId, p_name: clean, p_id: id });
+  if (error) throw new Error("The Organisation could not be made.");
+  return typeof data === "string" ? { id: data, name: clean } : null;
+}
+
+/** Deletes an Organisation (and its Admin rows) only while it holds no Workspace: used to take back one an import made. Never throws on "not empty". */
+export async function deleteOrganisationIfEmpty(id: string): Promise<boolean> {
+  const { count, error } = await db().from("workspaces").select("id", { count: "exact", head: true }).eq("organisation_id", id);
+  if (error) throw new Error("The Organisation could not be read.");
+  if (count) return false;
+  await db().from("organisation_admins").delete().eq("organisation_id", id);
+  const { error: e2 } = await db().from("organisations").delete().eq("id", id).eq("implicit", false);
+  if (e2) throw new Error("The Organisation could not be deleted.");
+  return true;
+}
+
 /** The person as an Organisation Admin of the Organisation, or Forbidden: the one check every Organisation operation starts with. */
 export async function organisationActor(person: { personId: string }, organisationId: string): Promise<OrganisationActor> {
   const { data, error } = await db().from("organisation_admins").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
@@ -68,6 +92,13 @@ export async function organisationActor(person: { personId: string }, organisati
     const { data: org, error: e2 } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
     if (e2) throw new Error("The Organisation could not be read.");
     if (!org?.implicit || !(await isInstallationAdmin(person))) throw new Forbidden("Only an Organisation Admin may do that.");
+    // A blocked account is stopped here by a check, not only by the sign-in ban: an operator whose account is blocked reaches nothing through this path.
+    if (await personBlocked(person.personId)) throw new Forbidden("Only an Organisation Admin may do that.");
+    // An Organisation Block in this Organisation stops the operator too (blocked first, made an Installation Admin later, or a race with the
+    // block). Fails closed: a read that fails refuses.
+    const { data: blockRow, error: e3 } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
+    if (e3) throw new Forbidden("Only an Organisation Admin may do that.");
+    if (blockRow) throw new Forbidden("Only an Organisation Admin may do that.");
   }
   return { personId: person.personId, organisationId };
 }
@@ -151,8 +182,10 @@ export async function addOrganisationAdmin(actor: OrganisationActor, personId: s
     : { data: [], error: null };
   if (e2) throw new Error("The people could not be read.");
   if (!m?.length) throw new Refused("That person holds no role in this Organisation's Workspaces.");
-  const { error: e3 } = await db().from("organisation_admins").upsert({ organisation_id: actor.organisationId, person_id: personId }, { onConflict: "organisation_id,person_id", ignoreDuplicates: true });
+  // Under the Organisation's block lock: a person who is blocked (or blocked meanwhile) is never made an Admin.
+  const { data: added, error: e3 } = await db().rpc("add_organisation_admin_unblocked", { p_org: actor.organisationId, p_person: personId });
   if (e3) throw new Error("The Admin could not be added.");
+  if (added !== true) throw new Refused("This person is blocked in the Organisation. Unblock them first.");
 }
 
 /** An Organisation Admin steps down. The last one cannot: another has to be made first. */

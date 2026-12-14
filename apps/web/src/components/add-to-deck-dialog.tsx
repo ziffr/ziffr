@@ -9,7 +9,8 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { addSnapshotToDeck, addToDeck, deckChoices } from "@/app/convert-actions";
+import { addSnapshotToDeck, deckChoices } from "@/app/convert-actions";
+import { addToDeckAsking } from "@/lib/place-consenting";
 import type { DeckTarget } from "@ziffr/core/deck-additions";
 import { SlideOverWindow } from "./slide-over-window";
 
@@ -54,7 +55,7 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
     try {
       // On success the server opens the deck; only a refusal comes back.
       const into = chosen ? chosen.id : null;
-      unwrap(await ("widgetId" in source ? addToDeck(source.widgetId, into) : addSnapshotToDeck(source.snapshotId, into)));
+      unwrap(await ("widgetId" in source ? addToDeckAsking(source.widgetId, into) : addSnapshotToDeck(source.snapshotId, into)));
     } catch (e) {
       if ((e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw e;
       toast.error("Not added", { description: shown(e) });

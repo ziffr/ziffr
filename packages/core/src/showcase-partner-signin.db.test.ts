@@ -26,7 +26,7 @@ let A: { id: string }, B: { id: string };
 const as = (personId: string, partnerId: string | null): ShowcaseServiceActor => ({ personId, partnerId });
 /** A key's actor with the scopes and limit given, as `showcaseKeyActor` builds it. */
 const keyed = (personId: string, partnerId: string, scopes: ShowcaseKeyAuth["scopes"], onlyShowcase: string | null = null, keyId: string = randomUUID()) =>
-  showcaseKeyActor({ keyId, prefix: "p", partnerId, partnerSlug: "x", personId, scopes, onlyShowcase });
+  showcaseKeyActor({ keyId, prefix: "p", kind: "standard", partnerId, partnerSlug: "x", personId, scopes, onlyShowcase });
 const ALL = ["showcase:read", "showcase:build", "showcase:words"] as const;
 
 beforeAll(async () => {

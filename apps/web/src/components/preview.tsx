@@ -6,6 +6,8 @@
 import { useMemo } from "react";
 import { sampleCanvasData, sampleDashboard, sampleTeamWidget, sampleWidget, type SampleWidget } from "@ziffr/core/sample-data";
 import type { packSample } from "@ziffr/core/pack-sample";
+/** The Sample Data a Starter Kit brings, as the Previews draw it. */
+export type KitSample = ReturnType<typeof packSample>;
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { CanvasData, DashboardTemplate, TemplateId, WidgetTemplate } from "@ziffr/core/types";
 import { TEMPLATES } from "@/views/templates";
@@ -134,7 +136,7 @@ export function DashboardTemplatePreview({ template, viewer, numberStyle, width 
 }
 
 /** A Pack's Widget Template at its own size, its Slots filled with the Pack's Sample Data. */
-export function PackWidgetPreview({ template, viewer, numberStyle, width, pack }: { template: Pick<WidgetTemplate, "view" | "body" | "slots" | "w" | "h">; viewer: string; numberStyle: NumberStyle; width: number; pack: ReturnType<typeof packSample> }) {
+export function PackWidgetPreview({ template, viewer, numberStyle, width, pack }: { template: Pick<WidgetTemplate, "view" | "body" | "slots" | "w" | "h">; viewer: string; numberStyle: NumberStyle; width: number; pack: KitSample }) {
   const data = useMemo(() => withPackSample(sampleCanvasData(viewer, numberStyle), pack), [viewer, numberStyle, pack]);
   const { view, body, slots, w, h } = template;
   const widget = useMemo(() => sampleDashboard({ slots, body: { widgets: [{ ...body, title: body.title ?? null, view, x: 0, y: 0, w, h }] } }, "month", pack.fills(slots))[0], [view, body, slots, w, h, pack]);

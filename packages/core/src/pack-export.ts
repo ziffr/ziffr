@@ -17,14 +17,14 @@ import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
 import { setUpProblems, withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
 import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { checkSchema, type Schema } from "./json-check";
-import { PLAIN, SAVED_WORDS, WORDS, KEY } from "./file-text";
+import { SAVED_WORDS, WORDS, KEY } from "./file-text";
 import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./metric-file";
 import { checkDashboardTemplateFileValue, type DashboardTemplateFile, type WidgetSettingsFile } from "./dashboard-template-file";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_2, DECK_TEMPLATE_FORMAT_3, type DeckTemplateFile } from "./deck-template-file";
 import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
 import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, plain, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -56,17 +56,13 @@ export type ExportResult = { text: string; fileName: string; leftOut: { name: st
  * the app's own. Both say "does not fit" by an empty answer, and the caller says what was left out. */
 export type TextFit = { plain: (s: unknown, max: number) => string | null; words: (s: unknown, max: number) => string | undefined; /** A paragraph of a slide's text or box that names no Slots (formats /1 and /2). */ saved: (s: unknown, max: number) => string | undefined; /** A Slide Element's words, spaces kept; empty when the file may not hold them. */ slide: (s: string) => string };
 
-const plain = (s: unknown, max: number) => {
-  const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-  return checkSchema({ type: "string", pattern: PLAIN } as Schema, t).length ? null : t;
-};
 /** A Calculation Note as a Pack keeps it: on one line and whole. One the format does not take (too long, or holding such
  * a thing as a web address) is left out and said: half a definition would say something else. */
 function packNote(s: unknown, name: string, leftOut: ExportResult["leftOut"]): string | undefined {
   const text = String(s ?? "").replace(/\s+/g, " ").trim();
   if (!text) return undefined;
   const fits = [...text].length <= METRIC_FILE_LIMITS.calculationNote ? plain(text, METRIC_FILE_LIMITS.calculationNote) : null;
-  if (!fits) leftOut.push({ name, why: `Only how it is calculated was left out: a Pack keeps up to ${METRIC_FILE_LIMITS.calculationNote} characters of plain text, without markup or web addresses.` });
+  if (!fits) leftOut.push({ name, why: `Only how it is calculated was left out: a Starter Kit keeps up to ${METRIC_FILE_LIMITS.calculationNote} characters of plain text, without markup or web addresses.` });
   return fits ?? undefined;
 }
 const fitting = (pattern: string) => (s: unknown, max: number) => {
@@ -159,7 +155,7 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   if (problems.length) {
     const [p] = problems;
     const where = PACK_GUIDE_SECTIONS.find((s) => s.key === p.section)?.title;
-    throw new Error(`The Pack cannot be made: ${where ? `in “${where}”${p.line ? `, line ${p.line}` : ""}: ` : ""}${p.message}`);
+    throw new Error(`The Starter Kit cannot be made: ${where ? `in “${where}”${p.line ? `, line ${p.line}` : ""}: ` : ""}${p.message}`);
   }
   const { pack: made, leftOut, picked } = await gatherPack(actor, manifest, choice, chosen);
   const said = made.contents.metrics?.some((x) => x.comesFrom) ?? false;
@@ -172,7 +168,7 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   };
   const text = `${JSON.stringify(pack, null, 2)}\n`;
   const res = checkPack(text);
-  if (!res.ok) throw new Error(`The Pack cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+  if (!res.ok) throw new Error(`The Starter Kit cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
 }
 
@@ -256,13 +252,13 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   for (const e of entries) {
     const m = e.m;
     const name = plain(m.name, 120);
-    if (!name) { leftOut.push({ name: String(m.name), why: "Its name holds something a Pack may not, such as a web address." }); continue; }
-    if (m.total) { leftOut.push({ name, why: "A Total is not in a Pack yet." }); continue; }
+    if (!name) { leftOut.push({ name: String(m.name), why: "Its name holds something a Starter Kit may not, such as a web address." }); continue; }
+    if (m.total) { leftOut.push({ name, why: "A Total is not in a Starter Kit yet." }); continue; }
     let formula: string | undefined;
     if (m.formula) {
       const inputs = [...String(m.formula).matchAll(/\{([a-z0-9-]+)\}/g)].map((x) => x[1]);
       const missing = inputs.filter((i) => !keyOfInput.has(i));
-      if (missing.length) { leftOut.push({ name, why: "It is computed from Metrics that are not in the Pack: add them too." }); continue; }
+      if (missing.length) { leftOut.push({ name, why: "It is computed from Metrics that are not in the Starter Kit: add them too." }); continue; }
       formula = String(m.formula).replace(/\{([a-z0-9-]+)\}/g, (_x, i: string) => `{${keyOfInput.get(i)}}`);
     }
     const description = plain(m.description, 1000);
@@ -309,7 +305,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const widgets: Pack["contents"]["widgets"] = [];
   for (const r of tpl) {
     const name = plain(r.name, 80);
-    if (!name) { leftOut.push({ name: String(r.name), why: "Its name holds something a Pack may not, such as a web address." }); continue; }
+    if (!name) { leftOut.push({ name: String(r.name), why: "Its name holds something a Starter Kit may not, such as a web address." }); continue; }
     const description = plain(r.description, 300);
     const head = { name, ...(description ? { description } : {}) };
     const key = keyFor(r.pack_key, name);
@@ -350,7 +346,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   for (const { r, key } of themes) {
     const own = (r.slides as { logo?: unknown } | null)?.logo;
     const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
-    if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Pack's one logo." });
+    if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Starter Kit's one logo." });
     const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
     if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
   }
@@ -400,7 +396,7 @@ export function holdToContent(pack: { format: string; ziffr?: string; tags?: str
 /** The Metrics a person sees that a Pack may hold: those not calculated from offered numbers. The ones picked and left out are named in `leftOut`. */
 function leaveOutOfferedCalculations(picked: number[], seen: Map<number, Metric>, leftOut: ExportResult["leftOut"]): Map<number, Metric> {
   const usable = new Map([...seen].filter(([, m]) => m.uses_offered_inputs !== true));
-  for (const id of picked) if (seen.has(id) && !usable.has(id)) leftOut.push({ name: String(seen.get(id)!.name), why: "It is calculated from numbers offered by another Workspace, so a Pack cannot carry it." });
+  for (const id of picked) if (seen.has(id) && !usable.has(id)) leftOut.push({ name: String(seen.get(id)!.name), why: "It is calculated from numbers offered by another Workspace, so a Starter Kit cannot carry it." });
   return usable;
 }
 
@@ -413,7 +409,7 @@ function packTags(raw: unknown, name: string, leftOut: ExportResult["leftOut"]):
     if (tagNameProblem(t) || !plain(t, 128) || kept.length >= TAGS_PER_ENTRY) out.push(t);
     else kept.push(t);
   }
-  if (out.length) leftOut.push({ name: `Tags of ${name}`, why: `A Pack entry carries at most ${TAGS_PER_ENTRY} Tags of plain words: ${out.map((t) => `“${t}”`).join(", ")} stayed out.` });
+  if (out.length) leftOut.push({ name: `Tags of ${name}`, why: `A Starter Kit entry carries at most ${TAGS_PER_ENTRY} Tags of plain words: ${out.map((t) => `“${t}”`).join(", ")} stayed out.` });
   return kept;
 }
 
@@ -428,7 +424,7 @@ function keep(_file: unknown, res: FormatCheck<unknown>, name: string, leftOut: 
  * field, so the key never reaches it. */
 function noteFonts(body: { fontSet?: string }, name: string, leftOut: ExportResult["leftOut"]) {
   const set = fontSet(body.fontSet);
-  if (set) leftOut.push({ name, why: `Its Fonts (${set.name}) were left out: a Pack does not carry them.` });
+  if (set) leftOut.push({ name, why: `Its Fonts (${set.name}) were left out: a Starter Kit does not carry them.` });
 }
 
 /** A widget's title as a file keeps it: only when it fits. */

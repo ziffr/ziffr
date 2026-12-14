@@ -10,7 +10,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$(pwd)
 
-prefix="${UPGRADE_PORT_PREFIX:-554}"
+# Ports the stack publishes (supabase/config.toml, written for the default prefix 554). A prefix is free when none of
+# them answers on localhost; a try that fails to start picks another one (#2883: a taken port failed every try).
+ports=$(grep -oE '554[0-9]{2}' supabase/config.toml | sort -u)
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+prefix_free() { local p; for p in $ports; do if port_busy "${1}${p#554}"; then return 1; fi; done; return 0; }
+# The first free prefix among the arguments (the first one when none is free).
+pick_prefix() { local c; for c in "$@"; do if prefix_free "$c"; then echo "$c"; return 0; fi; done; echo "$1"; }
+# Below 600 so the ports stay outside the runner's ephemeral range (CI moves that to 60000+).
+candidates="${UPGRADE_PORT_PREFIX:-554} 554 555 556 557 558 559 574 584 594"
+if [ "${1:-}" = "--pick-prefix" ]; then shift; pick_prefix "$@"; exit 0; fi  # for the test of the picker
+prefix=$(pick_prefix $candidates)
 tag=$(git tag --list 'v[0-9]*' --merged HEAD | sort -V | tail -1)
 [ -n "$tag" ] || { echo "No release tag in this checkout (CI: fetch tags and history)."; exit 1; }
 echo "Upgrading from $tag to $(git rev-parse --short HEAD)"
@@ -22,7 +32,6 @@ migration_in_release() { git cat-file -e "$tag:supabase/migrations/$1" 2>/dev/nu
 setup_guide_migration=20270126120000_setup_guide.sql
 
 work=$(mktemp -d)
-project="ziffr-upgrade-$prefix"
 stack() { supabase "$@" --workdir "$work"; }
 cleanup() { stack stop --no-backup >/dev/null 2>&1 || true; rm -rf "$work"; }
 trap cleanup EXIT
@@ -30,9 +39,13 @@ trap cleanup EXIT
 # The release's own migrations and seed, with this branch's config (ports, services) under the chosen prefix.
 mkdir -p "$work/supabase"
 git archive "$tag" supabase/migrations supabase/seed.sql | tar -x -C "$work"
-sed -e "s/554/$prefix/g" -e "s/^project_id = \"[^\"]*\"/project_id = \"$project\"/" supabase/config.toml > "$work/supabase/config.toml"
+write_config() {
+  project="ziffr-upgrade-$prefix"
+  sed -e "s/554/$prefix/g" -e "s/^project_id = \"[^\"]*\"/project_id = \"$project\"/" supabase/config.toml > "$work/supabase/config.toml"
+}
+write_config
 
-# A runner sometimes has one of Supabase's ports taken for a moment: try again (as the core-db jobs do).
+# A runner sometimes has one of Supabase's ports taken, for a moment or for good: try again on free ports.
 started=false
 for try in 1 2 3 4 5; do
   if stack start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta; then started=true; break; fi
@@ -40,6 +53,9 @@ for try in 1 2 3 4 5; do
   stack stop --no-backup || true
   docker ps -aq --filter "name=_$project" | xargs -r docker rm -f >/dev/null || true
   sleep $((try * 10))
+  # The next try uses a prefix whose ports are free now, with its own project name.
+  prefix=$(pick_prefix $candidates)
+  write_config
 done
 $started || { echo "The local Supabase did not start."; exit 1; }
 
@@ -54,6 +70,13 @@ insert into profiles (id, name, role, color, slack_handle, email)
 select create_trial_workspace('upgrade-test', 'Upgrade Test', 14, 100);
 -- The trial had opened the Trial Guide (spec 0052 moves its state into setup_guides).
 update workspaces set trial_guide_step = 'connect' where id <> 'd3e00000-0000-4000-8000-000000000001' and trial_ends_at is not null;
+-- Feed data as an Installation holds it (spec 0110): Metrics under each Submission Rule, several values to a period.
+insert into metrics (slug, name, owner_id, workspace_id, unit, format, decimals, period, submission_rule, polarity, sources)
+  select 'upgrade-' || r, 'Upgrade ' || r, 'upgrade-test', w.id, '', 'number', 0, 'month', r, 'higher', array['web_form']
+    from workspaces w, unnest(array['overwrite', 'add', 'reject', 'keep_both']) r where w.trial_ends_at is not null;
+insert into observations (metric_id, period_start, value, source, submitter_id, workspace_id)
+  select m.id, d, 10 + n, 'web_form', 'upgrade-test', m.workspace_id
+    from metrics m, generate_series(0, 1) n, lateral (select date '2026-01-01' + n * interval '1 month') p(d) where m.slug like 'upgrade-%';
 SQL
 
 echo "== This branch's migrations on top, as the image's migrate step applies them"
@@ -72,5 +95,19 @@ else
 fi
 [ "$(psql -tA -c "select count(*) from setup_guides where workspace_id = 'd3e00000-0000-4000-8000-000000000001'")" = 0 ] \
   || { echo "The demo Workspace must never have a Setup Guide."; exit 1; }
+
+echo "== Every stored value became a Raw Record, and the Submission Rules became In-period Aggregations (spec 0110)"
+# Release-specific: remove once the release has the migration.
+if migration_in_release "20270715000000_raw_records.sql"; then
+  echo "skipped: the last release already has the raw records migration"
+else
+  [ "$(psql -tA -c "select count(*) from observations o where not exists (select 1 from raw_records r where r.observation_id = o.id and r.value is not distinct from o.value and r.value_sealed is not distinct from o.value_sealed and r.metric_id = o.metric_id and r.period_start = o.period_start and r.state = 'live')")" = 0 ] \
+    || { echo "A value has no Raw Record that matches it."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from raw_records r where not exists (select 1 from observations o where o.id = r.observation_id)")" = 0 ] \
+    || { echo "A Raw Record has no value it came from."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%' and in_period_aggregation is distinct from case submission_rule when 'add' then 'sum' when 'reject' then 'first' else 'last' end")" = 0 ] \
+    || { echo "A Submission Rule was not mapped to its In-period Aggregation."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%'")" = 4 ] || { echo "The seeded Feed Metrics are missing."; exit 1; }
+fi
 
 echo "Upgrade test passed: $tag -> $(git rev-parse --short HEAD)."

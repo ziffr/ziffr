@@ -1,5 +1,5 @@
 "use client";
-// The personal form link's form (GLOSSARY: Token, Submission Rule, Prompt): the period, the value or a Breakdown, and
+// The personal form link's form (GLOSSARY: Token, In-period Aggregation, Prompt): the period, the value or a Breakdown, and
 // once something was recorded the thank-you screen with the result in the form's place. The result is what the server action returned, Ziffr's own words; nothing from the page's URL is
 // ever shown (ticket 183), so a link cannot make Ziffr's frame say what its sender wants. The Breakdown is behind a button;
 // on a phone (spec 0055) the thank-you screen also offers the next value that is due.
@@ -28,7 +28,7 @@ type Props = {
   named?: { metricId: number; period: string } | null;
   /** The periods the form may be set to, and which one it starts with. */
   offer: PeriodOffer;
-  /** The Metric's Submission Rule in words, said beside a value the period already holds. */
+  /** The Metric's In-period Aggregation in words, said beside a value the period already holds. */
   rule: string;
   /** What stands above the form and gives way with it: who is asked for what. */
   intro?: React.ReactNode;

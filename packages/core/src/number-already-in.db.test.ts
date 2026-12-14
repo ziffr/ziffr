@@ -146,15 +146,13 @@ describe("only a value sent back or rejected is asked for again", () => {
     // Waiting for Approval: in.
     expect(await asked(w.id, m.id, period)).toEqual({ in: true, again: false });
     await sendBack(w.id, await openApproval(m.id), ada, "a typo?");
-    expect(await getState(m.id, period)).toMatchObject({ state: "submitted", so_far: false, rejected: false });
+    expect(await getState(m.id, period)).toMatchObject({ state: "submitted", so_far: false, rejected: true });
     expect(await asked(w.id, m.id, period)).toEqual({ in: false, again: true });
-    // Known limit, fails closed: a new value writes the period's note and an Undo restores the state only, so a sent-back
-    // value that an Undo brings back reads as in until it is judged again (no migration here; the range's rejection is kept
-    // by the database and is still asked for).
+    // A new value, then its Undo: the sent-back mark comes back with the state, so it is still asked for.
     expect(await submitObservation(w.actor(ben, "member"), m.slug, { value: 7, period }, quiet())).toMatchObject({ ok: true });
     await undoValue(w.actor(ben, "member"), { metric: m.slug, period });
-    expect((await getState(m.id, period))?.state).toBe("submitted");
-    expect(await asked(w.id, m.id, period)).toEqual({ in: true, again: false });
+    expect(await getState(m.id, period)).toMatchObject({ state: "submitted", rejected: true });
+    expect(await asked(w.id, m.id, period)).toEqual({ in: false, again: true });
   });
 
   it("asks again for a value the Allowed range rejected", async () => {

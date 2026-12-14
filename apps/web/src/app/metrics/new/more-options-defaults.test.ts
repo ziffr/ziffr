@@ -19,7 +19,7 @@ describe("More options defaults", () => {
   it("name every value that differs", () => {
     const v: MoreOptionValues = { unit: "d", unit_position: "before", decimals: 2, submission_rule: "add", aggregation: "average", sources: ["api", "slack"], attainment_method: "ratio", ask_note: "never" };
     expect(nonDefaultOptions(v, { api: "API", slack: "Slack" }, "Ratio")).toEqual([
-      "Stands before the number", "2 decimals", "Second value: Add up all values", "Aggregation: Average", "Sources: API, Slack", "Attainment: Ratio", "Ask for a note: Never",
+      "Stands before the number", "2 decimals", "How a period's value is made: Sum: all values are added up", "How periods add up: Average", "Sources: API, Slack", "Attainment: Ratio", "Ask for a note: Never",
     ]);
   });
   it("names Teams only where the page offers it", () => {

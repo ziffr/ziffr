@@ -162,7 +162,15 @@ export async function connectSlack() {
   });
 }
 
-/** Disconnects the workspace's Slack (Owners and Admins; the core checks). */
+/** "Use Slack in this Workspace": an Owner or Admin switches the Organisation's Slack on or off for this Workspace (the core checks). */
+export async function setSlackHere(on: boolean) {
+  return attempt(async () => {
+    await slackConnection.useSlackHere(await currentActor(), Boolean(on));
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Disconnects Slack: the Workspace's own on a self-hosted Installation, the Organisation's (an Organisation Admin only) where hosted; the core checks. */
 export async function disconnectSlack() {
   return attempt(async () => {
     await slackConnection.disconnectSlack(await currentActor());
@@ -188,6 +196,14 @@ export async function connectWhatsApp(input: { appId: string; appSecret: string;
 export async function disconnectWhatsApp() {
   return attempt(async () => {
     await whatsappConnection.disconnectWhatsApp(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Switches the Organisation's WhatsApp on or off for this Workspace (Owners and Admins; the core checks). */
+export async function setWhatsAppHere(on: boolean) {
+  return attempt(async () => {
+    await whatsappConnection.useWhatsAppHere(await currentActor(), on === true);
     revalidatePath("/connectors", "layout");
   });
 }

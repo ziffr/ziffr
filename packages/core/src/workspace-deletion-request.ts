@@ -62,6 +62,9 @@ async function whyNot(workspaceId: string, { person = true, asking = false } = {
   return null;
 }
 
+/** Why a Workspace may not be deleted for its Owner's sake (demo, Practice, Showcase, a paid plan of its own or the running plan of its Organisation when it is that plan's last Workspace), or null. For the account-and-Workspaces request, which never touches billing. */
+export const whyWorkspaceStays = (workspaceId: string): Promise<string | null> => whyNot(workspaceId);
+
 /** True when `typed` is exactly `name`: the same letters, case and accents (Unicode-normalised), ignoring spaces at the ends.
  * Local rather than the Installation's typed-name check, which is for Installation Admins only; an Owner asks here. */
 export function sameTypedName(typed: unknown, name: string): boolean {

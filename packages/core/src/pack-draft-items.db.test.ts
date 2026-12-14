@@ -3,7 +3,7 @@
 // again while the rest of the Pack stays, and a result that does not pass saves nothing.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
-import { createDashboard, placeWidget } from "./dashboards";
+import { createDashboard, placeWidget, removeWidget } from "./dashboards";
 import { db } from "./db";
 import { createDeck } from "./decks";
 import { checkPack } from "./pack";
@@ -150,16 +150,17 @@ describe("what a person cannot see", () => {
     expect(await listPackDrafts(other)).toEqual([]);
   });
 
-  it("keeps the person's own dashboard out once a Metric on it is no longer theirs to see", async () => {
+  it("keeps the person's own dashboard in once a Metric on it is no longer shared, as its owner sees every Metric on it (#2949)", async () => {
     const { w, ben, other, revenue } = await setUp();
     await w.share(revenue.id, ben);
     const own = await createDashboard(other, "Ben's");
-    await placeWidget(other, own, { type: "metric", id: revenue.id });
+    const widget = await placeWidget(other, own, { type: "metric", id: revenue.id });
     expect(names((await packDraftOptions(other)).dashboards)).toEqual(["Ben's"]);
     await w.unshare(revenue.id, ben);
-    expect(names((await packDraftOptions(other)).dashboards)).toEqual([]);
-    await expect(createPackDraftFromWorkspace(other, { name: "Mine", pick: { dashboards: [own] } })).rejects.toThrow(Refused);
-    expect(await listPackDrafts(other)).toEqual([]);
+    // The owner sees every Metric on their own dashboard (#2949): it stays on offer until Revenue is off it.
+    expect(names((await packDraftOptions(other)).dashboards)).toEqual(["Ben's"]);
+    await expect(createPackDraftFromWorkspace(other, { name: "Mine", pick: { dashboards: [own] } })).resolves.toBeDefined();
+    await removeWidget(other, widget);
   });
 
   it("cannot be taken again once the sight is gone", async () => {

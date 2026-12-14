@@ -4,7 +4,7 @@ A Feed brings values for some Metrics into Ziffr from another system, such as a 
 
 A Feed belongs to the workspace, not to a person. Its values show up under its name ("HubSpot"), and it keeps working when the person who set it up leaves. A Feed Key can do one thing: record values for the Metrics that take the Feed as a Submitter. It can see their descriptions and which periods already have a value, never the values themselves, the people or any other Metric.
 
-To connect a system step by step, with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, start with [Connect any system to Ziffr](connect-any-system.md).
+To connect a system step by step, with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, start with [Connect any system to Ziffr](connect-any-system.md). For a Zap there is a guide of its own: [Send numbers from Zapier](zapier.md).
 
 What a sender does when Ziffr cannot be reached is in [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
 
@@ -19,12 +19,12 @@ The Feeds page shows, for each Feed, its keys and their recent calls, the Metric
 
 ## How values are checked
 
-A Feed's values go through the same rules as anyone's: the Metric's Submission Rule, Locks and Approvals. Two things are different:
+A Feed's values go through the same rules as anyone's: the Metric's In-period Aggregation, Locks and Approvals. Two things are different:
 
 - **Imports.** A value for a past period that has no value yet is an Import. It is recorded without the Unusual Value check, so connecting two years of history does not raise hundreds of Approvals. The Metric's history marks it "imported". A value for the current period, or one that replaces an existing value, is checked as usual, and a locked period stays locked.
 - **No Prompts.** Nobody asks a Feed for a value. When a Feed's value is still missing after the Due Date, the Metric's Workflow escalates to the Metric's owner and names the Feed. Use an Escalation step in the Workflow so that a broken Feed gets noticed.
 
-A Metric fed by a program should usually use the Submission Rule "overwrite". Then a value that changes during the current period (pipeline value, open tickets) simply replaces the earlier one.
+A Metric fed by a program should usually be set to **Last** for **How a period's value is made** (called `overwrite` in the API). Then a value that changes during the current period (pipeline value, open tickets) simply replaces the earlier one.
 
 ## With the feed kit (TypeScript)
 
@@ -137,7 +137,7 @@ When the other system can call a URL but not Ziffr's API (a form tool, a shop, a
 2. make a Header Auth credential **Ziffr Feed Key** with the name `Authorization` and the value `Bearer zk_…`;
 3. set `ZIFFR_URL` at the top of the **Check and shape** node, and publish the automation.
 
-The webhook takes one value, `{ "metric": "sign-ups", "value": 1 }`, with an optional `period` and `breakdown`, or `{ "items": [ … ] }` with up to 500. It refuses calls without the secret (403) and bodies that are not values (400) before anything reaches Ziffr, passes an `Idempotency-Key` header on, and answers with Ziffr's results. Whoever knows the secret can send values for every Metric the Feed submits to, so give the Feed only the Metrics the webhook is meant for. For a Metric that counts events, such as one sign-up per call, use the Submission Rule "add up".
+The webhook takes one value, `{ "metric": "sign-ups", "value": 1 }`, with an optional `period` and `breakdown`, or `{ "items": [ … ] }` with up to 500. It refuses calls without the secret (403) and bodies that are not values (400) before anything reaches Ziffr, passes an `Idempotency-Key` header on, and answers with Ziffr's results. Whoever knows the secret can send values for every Metric the Feed submits to, so give the Feed only the Metrics the webhook is meant for. For a Metric that counts events, such as one sign-up per call, use the In-period Aggregation "add up".
 
 ## After a lost connection
 
@@ -152,7 +152,7 @@ You sent a batch and never saw the answer. Did Ziffr take it?
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.
 - One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`. If a batch dies half way, send it again with the same `Idempotency-Key`: after 60 seconds without progress Ziffr releases the dead batch, keeps the results of the items it took, records only the rest, and answers with all items in order. At most the one value in hand when the call died can be taken twice. A batch sent with a new key records the first items again.
-- A batch holds at most 500 values, and its body at most 1 MB.
+- A batch holds at most 500 values (a Feed that updates as state: up to 20,000), and its body at most 4 MB.
 - A Feed Key gets 403 on every endpoint other than `/feed`, and a person's Access Key gets 403 on `/feed`.
 
 ## When something goes wrong
@@ -173,7 +173,7 @@ There are two kinds of answer, and a program should look at both.
 | **400**, `items.N.breakdown…` | A row without a label or with a value that is not a number, or more than 500 rows. | Fix the row. |
 | **400**, a field Ziffr does not know | Only `metric`, `period`, `value` and `breakdown` are taken, and only `items` in the body. | Remove the extra field. |
 | **400**, `Idempotency-Key` | Not 1 to 200 visible ASCII characters. | Use a plain string such as `crm-2026-10-01`. |
-| **400**, "larger than 1 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
+| **400**, "larger than 4 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
 | **409** `idempotency_conflict` | The same `Idempotency-Key` with another body. | Use a new key for new values. |
 | **409** `in_progress` | The first call with this `Idempotency-Key` still runs. The answer has `Retry-After: 5` and `items_done`. | Wait that long and send the same batch again (a call quiet for 60 seconds is carried on by sending it again), or ask `GET /api/v1/idempotency/{key}`. |
 | **429** `rate_limited` | The Feed's 10,000 values a day, its 60 calls a minute, or another batch is still running. `Retry-After` says when. | Wait that many seconds; send fewer values. |
@@ -185,7 +185,7 @@ There are two kinds of answer, and a program should look at both.
 |---|---|---|
 | `not_found` | The Feed is not one of the Metric's Submitters, the slug is wrong, the Metric is not of this Workspace, or the Metric's API Source is off (a Feed does not see such a Metric). | Choose the Feed under the Metric's **Who submits** and keep its API Source on; check the slug against `GET /api/v1/feed`. |
 | `period` | Not the first day of one of the Metric's periods (a month's `2026-10-15`), or in the future. | Send the first day of the period. |
-| `duplicate` | The Metric's Submission Rule rejects a second value for a period. | Use "overwrite" for Metrics a Feed keeps current, or do not resend a period that has a value (`filled` in `GET /feed`). |
+| `duplicate` | The Metric's In-period Aggregation rejects a second value for a period. | Use "overwrite" for Metrics a Feed keeps current, or do not resend a period that has a value (`filled` in `GET /feed`). |
 | `archived` | The Metric is archived. | Restore it, or stop sending. |
 | `derived` | A Derived Metric is computed, never sent. | Send its inputs. |
 | `period_condensed` | The period was condensed by a Retention. | It takes no more values. |

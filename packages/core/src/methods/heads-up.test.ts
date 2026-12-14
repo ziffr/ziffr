@@ -48,10 +48,10 @@ describe("the words", () => {
     "numbers-hu-looked-at": "Pairs of Metrics looked at",
     "numbers-hu-not-scanned": "Pairs not scanned (working them out exactly would take too long)",
     "numbers-hu-looked-at-stopped": "Pairs that had been moving together, looked at for a drop",
-    "numbers-hu-luck": "Chance of this by luck, after correcting for the pairs looked at",
+    "numbers-hu-luck": "How often this happens with nothing going on, after correcting for the pairs looked at",
     "numbers-hu-before": "Before the last periods",
     "numbers-hu-recent": "The last periods",
-    "numbers-hu-drop": "Chance of a drop this big by luck, after correcting for the pairs looked at",
+    "numbers-hu-drop": "How often a drop this big happens with nothing going on, after correcting for the pairs looked at",
     "hu-chance-under": "under 0.0001",
     "hu-turned": "Revenue turned around in October 2026: up 2 a month before, down 1 a month since.",
     "hu-reach-min": "Revenue is unlikely to reach 600 € or more in October 2026 (about 2 in 10).",
@@ -68,7 +68,7 @@ describe("the words", () => {
     "numbers-hu-periods-left": "Periods left",
     "numbers-hu-line": "Straight line, at that period",
     "numbers-hu-checks": "Checks looked at",
-    "numbers-hu-luck-checks": "Chance of this by luck, after correcting for the checks looked at",
+    "numbers-hu-luck-checks": "How often this happens with nothing going on, after correcting for the checks looked at",
   };
   it("is a table of cases: each sentence, label and chance says what the table says, in the Number Style and with the period singular for 1", () => {
     expect(Object.keys(TABLE).sort()).toEqual(Object.keys(HEADS_UP_EN).sort());
@@ -93,7 +93,7 @@ describe("pairs a scan did not get to are not pairs looked at, but count in both
     expect([looked(0), looked(1), looked(3)]).toEqual(["1", "1", "1"]);
     expect([notScanned(0), notScanned(1), notScanned(3)]).toEqual([undefined, "1", "3"]);
     // The chance after the correction is the chance over the pairs looked at and the ones not scanned: 0.005 over 1, 2 and 4 pairs.
-    const after = (n: number) => headsUpsFrom([one], names(1, 2), ctx, n)[0].takeaway.numbers.find((x) => x.label.startsWith("Chance"))?.text;
+    const after = (n: number) => headsUpsFrom([one], names(1, 2), ctx, n)[0].takeaway.numbers.find((x) => x.label.startsWith("How often"))?.text;
     expect([after(0), after(1), after(3)]).toEqual(["0.0050", "0.0100", "0.0200"]);
     expect(headsUpsFrom([one], names(1, 2), ctx, 1)).toHaveLength(1);
     // The bar is the rate over the pairs counted (HEADS_UP.rate over 31 is below 0.005): with 3 more pairs it still holds, with 30 more it does not.
@@ -111,11 +111,11 @@ describe("pairs a scan did not get to are not pairs looked at, but count in both
     expect(find(h, "Pairs that had been moving together, looked at for a drop")).toBe("1");
     expect(find(h, "Pairs not scanned (working them out exactly would take too long)")).toBe("3");
     // The chance of the drop is the one over the pairs that might have been tried: 0.001 over 1 and 3 more, 4 pairs in all.
-    expect(find(h, "Chance of a drop this big by luck, after correcting for the pairs looked at")).toBe("0.0040");
+    expect(find(h, "How often a drop this big happens with nothing going on, after correcting for the pairs looked at")).toBe("0.0040");
   });
   // The chance a Heads-up says (4 decimals, or "under 0.0001", which is read as 0).
   const luck = (h: ReturnType<typeof headsUpsFrom>[number] | undefined) => {
-    const text = find(h, "Chance of this by luck, after correcting for the pairs looked at") ?? find(h, "Chance of a drop this big by luck, after correcting for the pairs looked at");
+    const text = find(h, "How often this happens with nothing going on, after correcting for the pairs looked at") ?? find(h, "How often a drop this big happens with nothing going on, after correcting for the pairs looked at");
     return text === "under 0.0001" ? 0 : Number(text);
   };
   it("never report a Heads-up that the full scan would not, of either kind, and give the scanned pairs the same order and rank", () => {
@@ -195,7 +195,7 @@ describe("a pair that has started moving together", () => {
       { label: "Second half of the periods", text: "0.94 over 12 months" },
       { label: "Delays looked at", text: "5" },
       { label: "Pairs of Metrics looked at", text: "1" },
-      { label: "Chance of this by luck, after correcting for the pairs looked at", text: "under 0.0001" },
+      { label: "How often this happens with nothing going on, after correcting for the pairs looked at", text: "under 0.0001" },
       { label: "Compared on", text: "compared by change, growth removed" },
       { label: "Strength", text: "strong" },
     ]);
@@ -219,9 +219,9 @@ describe("a pair that has started moving together", () => {
     expect(a.takeaway.sentence).toBe("Visits and Revenue have started moving together (strong, over 1.234 weeks).");
     expect(a.takeaway.numbers.find((n) => n.label === "Pairs, allowing for each Metric following its own past")!.text).toBe("1.000,5");
     expect(a.takeaway.numbers.find((n) => n.label === "r")!.text).toBe("0,90");
-    expect(a.takeaway.numbers.find((n) => n.label.startsWith("Chance"))!.text).toBe("under 0.0001");
+    expect(a.takeaway.numbers.find((n) => n.label.startsWith("How often"))!.text).toBe("under 0.0001");
     // Right on 0.0001 it is written as a number; the adjusted chance of a lone pair is its own.
-    const lone = (p: number) => headsUpsFrom([row(1, 2, { full: win({ pDelays: p, p }) })], names(1, 2), ctx)[0].takeaway.numbers.find((n) => n.label.startsWith("Chance"))!.text;
+    const lone = (p: number) => headsUpsFrom([row(1, 2, { full: win({ pDelays: p, p }) })], names(1, 2), ctx)[0].takeaway.numbers.find((n) => n.label.startsWith("How often"))!.text;
     expect(lone(0.0001)).toBe("0.0001");
     expect(lone(0.00009999)).toBe("under 0.0001");
     expect(lone(0.0512)).toBe("0.0512");
@@ -311,7 +311,7 @@ describe("a pair that has stopped moving together", () => {
       footer: FOOTER,
     });
     expect(h.takeaway.figures).toEqual([{ label: "The last periods", value: 6, text: "6" }]);
-    expect(h.takeaway.numbers.map((n) => n.label)).toEqual(["Method", "Delay (periods)", "Before the last periods", "The last periods", "Pairs that had been moving together, looked at for a drop", "Chance of a drop this big by luck, after correcting for the pairs looked at", "Compared on"]);
+    expect(h.takeaway.numbers.map((n) => n.label)).toEqual(["Method", "Delay (periods)", "Before the last periods", "The last periods", "Pairs that had been moving together, looked at for a drop", "How often a drop this big happens with nothing going on, after correcting for the pairs looked at", "Compared on"]);
     expect(h.takeaway.numbers[2].text).toBe("0.92 over 30 months");
     expect(h.takeaway.numbers[3].text).toBe("0.12 over 6 months");
     // The drop is tried among the pairs that had been moving together: here one.
@@ -477,6 +477,6 @@ describe("what is left out and what comes first", () => {
     const adjusted = adjustedChances(rows.map((r) => r.full.p))[0];
     expect(adjusted).toBeLessThanOrEqual(0.1);
     const [h] = headsUpsFrom(rows, names(1, 2, 3, 4, 5), ctx);
-    expect(h.takeaway.numbers.find((n) => n.label.startsWith("Chance"))!.text).toBe(formatNumber(adjusted, 4, ctx.style));
+    expect(h.takeaway.numbers.find((n) => n.label.startsWith("How often"))!.text).toBe(formatNumber(adjusted, 4, ctx.style));
   });
 });

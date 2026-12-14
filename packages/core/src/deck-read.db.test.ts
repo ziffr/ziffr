@@ -5,10 +5,11 @@ import { visibleMetricIds } from "./access";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { deckCovers, deckMetricsToShare, readDeck } from "./deck-read";
+import { deckCovers, deckMetricsToShare, readDeck, readOldDeck } from "./deck-read";
 import { describedFrom } from "./deck-edits";
 import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "./deck-write";
 import { saveDeck } from "./decks";
+import { deckView } from "./page-data";
 import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
 import { exportMetricRecord } from "./metric-record";
 import { share, shareWithGroup } from "./sharing";
@@ -23,7 +24,7 @@ import { getMetrics } from "./workspace-data";
 vi.mock("./made-decks-on", () => ({ MADE_DECKS_ON: true }));
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { vi.restoreAllMocks(); for (const c of cleanups.splice(0)) await c(); });
 const noEffects = { restoreWorkflow: async () => {} };
 
 /** Sara's deck about two Metrics, with words on the chart of each; Ben sees the first Metric only. */
@@ -78,35 +79,21 @@ describe("reading a made deck", () => {
     }
   });
 
-  // A deck's Share opens the Metrics its slides list, so only the deck's own owner can come to miss one.
-  it("leaves no title, headline or answer of a slide with a Metric the person no longer sees, and refuses a change of it", async () => {
+  // The owner of a deck sees every Metric on its slides (#2949), so losing the Share of one later leaves the owner's own deck whole.
+  it("keeps every slide of the owner's own deck when the Share of a Metric on it is taken away", async () => {
     const { w, ben, secret } = await setup();
     await w.share(secret.id, ben);
     const bens = w.actor(ben, "member");
     const dashboard = await createDashboard(bens, "Ben's board");
     await placeWidget(bens, dashboard, { type: "metric", id: secret.id });
     const deck = await makeDeckFromDashboard(bens, dashboard);
-    const slide = (await readDeck(bens, deck)).deck.description.slides.find((s) => s.type === "chart")!.id;
-    await saveMadeDeck(bens, deck, { slides: [{ id: slide, headline: "Hidden headline", answers: [{ question: "Hidden question", text: "Hidden answer" }] }] });
     await w.unshare(secret.id, ben);
-
     const read = await readDeck(bens, deck);
-    expect(read.leftOut).toBeGreaterThan(0);
-    expect(read.deck.description.slides.map((s) => s.type)).toEqual(["cover", "about"]);
-    for (const word of ["Hidden", "Secret churn", secret.slug]) expect(JSON.stringify(read)).not.toContain(word);
-    await expect(saveMadeDeck(bens, deck, { slides: [{ id: slide, headline: "Mine" }] })).rejects.toThrow(Forbidden);
-    await clearDeckAnswers(bens, deck);
-    const { data } = await db().from("decks").select("document").eq("id", deck).single();
-    expect(JSON.stringify(data!.document)).toContain("Hidden answer");
-    // A dashboard that shows it makes no slides any more, and leaves no empty deck.
-    await expect(makeDeckFromDashboard(bens, dashboard)).rejects.toThrow(Refused);
-    expect((await db().from("decks").select("id").eq("workspace_id", w.id).eq("owner_id", ben)).data).toHaveLength(1);
-    // Nor does Ben bring back a Version that holds words about it.
-    const [latest] = (await listVersions(bens, "deck", deck)).versions;
-    await expect(restoreVersion(bens, latest.id, noEffects)).rejects.toThrow();
+    expect(read.leftOut).toBe(0);
+    expect(read.deck.description.slides.map((s) => s.type)).toContain("chart");
   });
 
-  it("tells only the owner which Metrics a Share would open, and none the owner no longer sees", async () => {
+  it("tells only the owner which Metrics a Share would open, those on the deck included", async () => {
     const { w, sara, ben, open, secret } = await setup();
     await w.share(secret.id, ben);
     const bens = w.actor(ben, "member");
@@ -116,7 +103,7 @@ describe("reading a made deck", () => {
     expect((await deckMetricsToShare(bens, deck)).sort()).toEqual([open.id, secret.id].sort());
     await expect(deckMetricsToShare(w.actor(sara), deck)).rejects.toThrow(Forbidden);
     await w.unshare(secret.id, ben);
-    expect(await deckMetricsToShare(bens, deck)).toEqual([open.id]);
+    expect((await deckMetricsToShare(bens, deck)).sort()).toEqual([open.id, secret.id].sort());
   });
 
   it("lets an Editor of the deck change it", async () => {
@@ -267,5 +254,40 @@ describe("the covers on the Decks page", () => {
     const doc = (await stored()) as { slides: { type: string; metrics: number[] }[] };
     await db().from("decks").update({ document: { ...doc, slides: [...doc.slides].reverse() } }).eq("id", deck);
     expect(await deckCovers(w.actor(sara))).toEqual({});
+  });
+});
+
+/** Makes every read of one table fail as the database client reports it, from the `from`th read on. */
+function failReads(table: string, from = 1) {
+  const real = db().from.bind(db());
+  const failed: unknown = new Proxy({}, { get: (_, key) => (key === "then" ? (done: (r: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "down" } }).then(done) : () => failed) });
+  let reads = 0;
+  vi.spyOn(db(), "from").mockImplementation(((t: string) => (t === table && ++reads >= from ? failed : real(t as never))) as never);
+}
+
+describe("a deck that could not be read (#2240)", () => {
+  it("is an error to try again, the same whether or not there is such a deck, and never no such deck", async () => {
+    const { w, sara, ben, deck } = await setup();
+    const open = [w.actor(sara), w.actor(ben, "member")];
+    for (const table of ["decks", "shares", "groups", "group_members", "memberships"]) {
+      failReads(table);
+      for (const actor of open) {
+        for (const id of [deck, 2_000_000_000]) {
+          await expect(readDeck(actor, id)).rejects.toThrow(/could not be read/);
+          await expect(readOldDeck(actor, id)).rejects.toThrow(/could not be read/);
+          await expect(deckView(actor, id)).rejects.toThrow(/could not be read/);
+        }
+      }
+      vi.restoreAllMocks();
+    }
+    // The deck's own row fails after the role was read.
+    failReads("decks", 2);
+    await expect(readDeck(w.actor(sara), deck)).rejects.toThrow("The deck could not be read.");
+  });
+
+  it("leaves no access and no such deck as they were when the database answers", async () => {
+    const { w, ben, deck } = await setup();
+    for (const id of [deck, 2_000_000_000, Number.NaN, 3_000_000_000]) await expect(readDeck(w.actor(ben, "member"), id)).rejects.toThrow(Forbidden);
+    for (const id of [2_000_000_000, Number.NaN, 3_000_000_000, 1.5]) expect(await deckView(w.actor(ben, "member"), id)).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ export const HEADLINE_EN = {
   "hl-range-below": "{name} was {gap} below the target range {when}, at {value}",
   "hl-range-above": "{name} was {gap} above the target range {when}, at {value}",
   "hl-range-on": "{name} was within the target range {when}, at {value}",
+  "hl-running": "{name} is at {value} {when}",
   "hl-running-target": "{name} is at {value} {when}; the target is {target}",
   "hl-running-range": "{name} is at {value} {when}; the target range is {min} to {max}",
   "hl-rose-by": "{name} rose {change} to {value} {when}",

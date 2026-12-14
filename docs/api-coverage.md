@@ -6,7 +6,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 ## app-only: the browser's building tools
 
-Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API.
+Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
 - `firstAsksFor` (first-asks.ts): the sentence under a new Metric on the Metric page in the app, read from the Outbox; the API has no such page
 - `addSubmitterWithAnswer` (who-submits.ts): adding one person under Who submits on the Metric page, with the sentence of what was sent; a program changes Submitters with set_submitters
@@ -42,6 +42,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `writeFormula` (pack-setup.ts): sets the formula of a Derived Metric made from a Pack entry or a Workspace Export; a program writes a formula through the API's
 - `addThemeFromFile` (workspace-themes.ts): Themes, which are built at the screen
 - `setHeldRole` (invitations.ts): the Members page, for the people of an imported Workspace Export before they are invited
+- `inviteAndShare` (invitations.ts): the Share panel's "Invite and share"; a program invites through the API's invitations and shares in a second call
+- `pendingShares` (invitation-shares.ts): the Share panel's "Invited, not joined yet" rows
+- `withdrawPendingShare` (invitation-shares.ts): the Share panel's "Take back" for one of those rows
 - `inviteEveryone` (invitations.ts): the Members page's button for the people of an imported Workspace Export; a program invites through the API's invitations
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
 - `applyTemplate` (dashboards.ts): the dashboard canvas
@@ -64,7 +67,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setDeckFooter` (decks.ts): Deck building
 - `setDeckFontSet` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
-- `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
 - `readOldDeck` (deck-read.ts): the typed words of a deck made with the old editor, read in the app
 - `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
@@ -175,6 +177,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `askAfterSetUp` (pack-after-ask.ts): the last button of a guided set-up, on the Pack's own screens; sending the first request to others is a person's own press
 - `packNextState` (pack-set-up-next.ts): the last screen of a guided set-up shows the Pack author's steps; the web screen only
 - `makePackFeedKey` (pack-set-up-next.ts): a person's own press on that screen makes the Feed and key; Feeds and keys have their own API routes
+- `waitingForFirstFeed` (pack-waiting.ts): the web dashboard's hint for Owners and Admins; a program reads a Metric's values and sees for itself that there is none
 - `askingOpen` (pack-ask-gate.ts): reads whether that button may ask, for the Pack's own screens
 - `packNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens
 - `setPackNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens; a program sets targets with set_target_series
@@ -242,6 +245,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
+- `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
 - `offeredNotes` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
@@ -255,6 +259,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `clearOfferedCanvas` (offered-canvas.ts): clears the offered rows of a person's own canvas when they set it; a canvas is for a person only (spec 0088 ticket 9)
 - `markOfferedExplained` (offered-canvas.ts): the mark of the one to explain on a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)
 - `offeredCanvasView` (offered-canvas.ts): what the Analyze page draws of Offered Metrics for a signed-in member; programs name no Offered Metric (spec 0088 ticket 9)
+- `readOfferedNames` (offered-metrics.ts): the names of the Offered Metrics a signed-in member may pick from on the Analyze page, under the checks of `readOfferedMetrics`; reached only through `offeredCanvasView` (#2838)
 - `offeredForPicker` (offered-canvas.ts): the Offered Metrics the picker may read for a signed-in member, as `member`; a key reads none (spec 0088 ticket 9)
 - `saveSlideLayout` (templates.ts): saving and managing templates and slide layouts
 - `saveDeckTemplate` (templates.ts): saving and managing templates and slide layouts
@@ -383,12 +388,14 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `telegramOptBackIn` (telegram-people.ts): linking oneself to Telegram
 - `unlinkTelegram` (telegram-people.ts): linking oneself to Telegram
 - `requestAccess` (sharing.ts): asking an owner for access is a person's own request; through a key it would show which things exist
+- `accessWays` (access-ways.ts): the Share panel asks which ways each person has access to a thing, as the sharer may know them; it is a read for the person in the app, and a key would only repeat what `whoCanSee` shows
 - `setUsageDigest` (usage-digest.ts): one's own usage digest
 - `tipChoice` (tips.ts): a person's own yes or no to Tips, for the app's card and message settings (spec 0091)
 - `setTipChoice` (tips.ts): consent to be sent Tips is given by the person on a screen, never by a program
 - `tipsQuestionDue` (tips.ts): whether Home shows the person its one question about Tips; only that screen asks
 
 - `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
+- `removeNewAccount` (new-account.ts): deleting the account the current sign-in made, from an invitation page opened with another address; it needs that sign-in session, which a key does not have
 - `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
 - `confirmAccountDeletion` (account-deletion.ts): confirms with the emailed code; the person's own choice, never a key (spec 0071)
 - `keepMyAccount` (account-deletion.ts): Keep my account, the person's own choice; never a key (spec 0071)
@@ -415,6 +422,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `automationTemplateFor` (feed-template-download.ts): the n8n workflow for a Feed is made by an Owner or Admin at the screen (it makes a Feed and its key, set up by a person in Settings, and puts the Feed among Submitters)
 - `createFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
+- `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)
+- `setFeedWinsOverPeople` (feeds.ts): the switch "Feed wins over other channels" is set up by a person in Settings, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
@@ -477,13 +486,16 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
+- `useSlackHere` (slack-connection.ts): the Slack switch of one Workspace (web screen only, like the connection itself)
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
 - `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `chatWorkspaceAnswer` (chat-workspace-command.ts): the /workspace command of Telegram and Teams (spec 0112 ticket 5), which tells or switches the Current Workspace of a chat account the chat app proved; chat apps only, no REST route, and a key never may
 - `switchChatWorkspace` (chat-current-workspace.ts): choosing the Current Workspace of a chat app (chat apps only, no REST route)
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
+- `useWhatsAppHere` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `getWhatsAppStatus` (whatsapp-connection.ts): the WhatsApp connection
 - `resubmitWhatsAppTemplates` (whatsapp-templates.ts): the WhatsApp message templates
 - `setWhatsAppMarketingAllowed` (whatsapp-templates.ts): the WhatsApp message templates
@@ -540,6 +552,13 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setWorkspaceQuietHours` (quiet-hours.ts): Workspace settings
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits
+- `setRawAllowance` (raw-allowance.ts): Installation Admin only, like the Workspace limits; no screen yet (spec 0110 ticket 11)
+- `previewOperatorImport` (operator-import.ts): the operator's dry run of a Workspace file for a customer; as `operatorImportWorkspace`.
+- `operatorImportWorkspace` (operator-import.ts): a fresh Installation Admin of hosted Ziffr only, for a customer with a paid Plan; never a customer button, so no route or screen (spec 0111 ticket 8)
+- `previewOperatorOrganisationImport` (operator-import.ts): the dry run of an Organisation archive for a customer; as `operatorImportOrganisation`.
+- `operatorImportOrganisation` (operator-import.ts): the same for an Organisation archive, all or none (spec 0111 ticket 8)
+- `previewArchiveForOperator` (organisation-import.ts): internal helper of `previewOperatorOrganisationImport`; checks the fresh Installation Admin itself, never reached on its own
+- `importArchiveForOperator` (organisation-import.ts): internal helper of `operatorImportOrganisation`; checks the fresh Installation Admin itself, never reached on its own
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
@@ -566,6 +585,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `viewCandidates` (peer-standing-views.ts): peer standing, the Metrics an Owner may pick for an anonymous view, a person at the screen only, API and MCP stay closed (spec 0097 ticket 7)
 - `publishView` (peer-standing-views.ts): peer standing, publishes an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
 - `withdrawView` (peer-standing-views.ts): peer standing, withdraws an anonymous view, an Owner at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 7)
+- `loadView` (peer-standing-views.ts): peer standing, the one gate that decides who may read a published anonymous view, a person at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 8)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
@@ -576,6 +596,13 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `trialMetricNumbers` (workspace-usage.ts): the card of the Plan and billing page only
 - `tagImpact` (tags.ts): Owners and Admins on the page only, spec 0038
 - `deleteTag` (tags.ts): Owners and Admins on the Tags page only, spec 0038; a program renames and merges Tags with `renameTagWithKey` and `mergeTagsWithKey` (spec 0082, #1734) but never deletes one
+- `approveOrganisationRequest` (organisation-requests.ts): an Owner or Admin of a Workspace answers an Organisation Request at the screen; the invitations it makes are the ordinary ones (spec 0114)
+- `approveRemovalRequest` (organisation-removal.ts): an Owner answers a request to remove a person at the screen, with the successor chosen; the removal is the ordinary one (spec 0114)
+- `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
+- `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
+- `addWithoutAskingState` (organisation-auto-approval.ts): the Owners' switch "add people without asking" as the Organisation Requests page shows it, for Owners only (spec 0114)
+- `setAddWithoutAsking` (organisation-auto-approval.ts): an Owner switches that setting for their Workspace at the screen; never by a program (spec 0114)
+- `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 
 ## app-only: what a page reads
 
@@ -592,7 +619,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportWorkspace` (workspace-export.ts): the Workspace Export download, for the Owner at the screen after a fresh sign-in; a key never exports a Workspace
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
-- `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
+- `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page
 - `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
@@ -606,6 +633,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `teamView` (page-data.ts): what a page reads
 - `actionThread` (page-data.ts): what a page reads
 - `periodRecord` (period-record.ts): the period page
+- `metricAbout` (metric-about.ts): the words behind the ⓘ beside a Metric being picked in the app; a program reads the same from the Metric itself and its Submitters
+- `submittersSeen` (metric-setup.ts): a part of the app's Metric screens, for a caller that has already checked the person sees the Metric
 - `observationDetails` (observation-details.ts): the popup on a chart's point in the app; a program reads the same through the API's period status and values
 - `calendarEntries` (schedule.ts): the schedule page
 - `formLinkExtras` (form-link-extras.ts): what the form link's page adds for its own signed-in person; a program reads the same through its Schedule and the Metric's values
@@ -614,6 +643,9 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewShareProposal` (share-proposals.ts): the confirm page shows what the recipient would see, to the person only (ticket #538)
 - `confirmShareProposal` (share-proposals.ts): never through a key, by design: only the person confirms a Share Proposal, signed in (ticket #538)
 - `declineShareProposal` (share-proposals.ts): never through a key, by design: only the person decides a Share Proposal, signed in (ticket #538)
+- `sendDeckMail` (deck-mails.ts): never through a key, by design: the person's own press of Send, signed in (ticket #2934)
+- `declineDeckMail` (deck-mails.ts): never through a key, by design: only the person decides a Deck Mail, signed in (ticket #2934)
+- `removeApprovedAddress` (deck-mails.ts): never through a key, by design: only the person changes their Approved Addresses (ticket #2934)
 - `actionsAskedByMe` (actions-overview.ts): the Schedule's Asked by me view; the API lists a key's Actions through its own endpoint (ticket #784)
 - `waitingForYou` (waiting-for-you.ts): Home's "Waiting for you", the Schedule's open items counted as items; the API and MCP offer the Schedule itself (spec 0080)
 - `keyNumbers` (home-key-numbers.ts): Home's "Key numbers", a few Metrics of the person with value, target and change; the API and MCP list Metrics and read their values (spec 0080)
@@ -687,6 +719,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `versionAccess` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listVersions` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `trialUsage` (trial-usage.ts): the trial bar and Try it show an Owner or Admin what the trial has used; the API has no such page
+- `peopleMailDoesNotReach` (ses-feedback.ts): the note on the Team page, for Owners and Admins signed in, that mail to a person does not arrive
 
 ## keys-only: needs a person's check
 
@@ -792,3 +825,12 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `peerValues` (peer-standing-peers.ts): the peers' final values for "Where does each stand?" on the Analysis Canvas (spec 0097 ticket 3), reached only through the gated `askStanding` of the paid feature; a person's read that no API or MCP route reaches yet (Offered peers, ticket 4, are read through the analysis adapter `offeredForPicker` as audience member and a person for themselves only; Part B comes later)
 - `groupHeldRows` (held-approvals.ts): folds a person's own held-value Approvals of one Metric into one row of Waiting for you (spec 0107, #2580); a person's read that no API or MCP route reaches and a key never may
 - `decideHeldValues` (held-approvals.ts): Approve all and Reject all for the held values a person was shown (spec 0107, #2580); each value is decided again by `approveValue` or `sendValueBack`, a person's change that no API or MCP route reaches and a key never may
+- `writeNote` (workspace-import-after.ts): writes one Value Note of a Workspace Export of version 4 inside the import, as the importing Owner; reached only by the import, which the browser starts, and a key never imports
+- `writeLock` (workspace-import-after.ts): locks one period inside the import of a Workspace Export of version 4 through `lockPeriod`; reached only by the import, and a key never imports
+- `writeAlert` (workspace-import-after.ts): makes the importing Owner's own Alert, paused, inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
+- `writeContact` (workspace-import-after.ts): makes a Contact with a name and an address inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
+- `resumeWorkspaceImport` (workspace-import.ts): continues a stopped Workspace import from its last saved batch with the same file; only the person who started it, as an Owner and never with a key, and no route or page starts it yet
+- `consolidationPreview` (consolidate-period.ts): the preview of folding a period's readings by hand, on the period page; folding readings is a decision for a person looking at the preview, so a program does not do it (spec 0110)
+- `consolidatePeriod` (consolidate-period.ts): confirms that preview; same reason, and the nightly roll-up and the Lock already fold readings without anyone asking
+- `countHiddenPlacements` (take-off.ts): the count behind the Share panel's "Take it off dashboards and decks I can't see"; a person's call at the Metric's page (#2958)
+- `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)

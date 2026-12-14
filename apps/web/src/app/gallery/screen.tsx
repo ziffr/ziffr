@@ -11,7 +11,8 @@ import { toast } from "sonner";
 import { inUse } from "@ziffr/core/metric-row";
 import type { CanvasData, TemplateId } from "@ziffr/core/types";
 import { useCanvasSeries } from "@/canvas/series-store";
-import { createDashboardNamed, placeWidget, type DropSource } from "@/app/canvas-actions";
+import { createDashboardNamed, type DropSource } from "@/app/canvas-actions";
+import { placeWidgetAsking } from "@/lib/place-consenting";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -54,7 +55,7 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
       if (told(made, "No dashboard was made")) return;
       id = made as number;
     }
-    if (told(await placeWidget(id as number, destination), "Not added")) return;
+    if (told(await placeWidgetAsking(id as number, destination), "Not added")) return;
     toast.success(target === "new" ? "Made a dashboard with it" : `Added to ${dashboards.find((d) => d.id === target)?.name ?? "the dashboard"}`);
     setDestination(null);
     router.push(`/dashboards/${id}`);

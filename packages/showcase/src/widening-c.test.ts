@@ -37,7 +37,7 @@ describe("the checker, widening C", () => {
   it("refuses a paid or Marketplace Pack: only Packs that come with Ziffr are installed", () => {
     const r = checkShowcase(file({ packs: [{ pack: "acme/paid-pack" }] }));
     const m = r.mistakes.find((x) => x.path.endsWith(".packs[0].pack"))!;
-    expect(m.message).toMatch(/paid Pack|Marketplace/);
+    expect(m.message).toMatch(/paid Starter Kit|Marketplace/);
   });
 
   it("refuses a deck whose owner does not see a Metric the deck shows", () => {
@@ -48,6 +48,13 @@ describe("the checker, widening C", () => {
     expect(paths(file({ decks, metrics: [{ id: "sales", name: "Sales", owner: "ana", submitters: ["bo"], periods: 12 }] }))).not.toContain("workspaces[0].decks[0].owner");
     // The fallback to the first Metrics counts as well.
     expect(paths(file({ decks: [{ name: "Board", owner: "bo" }], shares: [] }))).toContain("workspaces[0].decks[0].owner");
+  });
+
+  it("refuses a dashboard whose owner does not see a Metric on it", () => {
+    const dashboards = [{ name: "Board", owner: "bo", widgets: [{ view: "number", metric: "sales" }] }];
+    expect(paths(file({ dashboards, shares: [] }))).toContain("workspaces[0].dashboards[0].owner");
+    expect(paths(file({ dashboards, shares: [{ metric: "sales", person: "bo" }] }))).not.toContain("workspaces[0].dashboards[0].owner");
+    expect(paths(file({ dashboards: [{ ...dashboards[0], owner: "ana" }], shares: [] }))).not.toContain("workspaces[0].dashboards[0].owner");
   });
 
   it("refuses a Pack listed twice", () => {

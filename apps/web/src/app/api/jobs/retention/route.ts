@@ -10,6 +10,10 @@ import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 export async function POST(req: Request) {
   if (!jobAuthorized(req)) return jobNotFound();
   // The Showcase visit log keeps 90 days (spec 0101 decision 39); the nightly call is on top of the purge each new visit does.
-  await purgeVisitLog().catch(() => undefined);
-  return Response.json(await retentionJob(), { headers: { "cache-control": "no-store" } });
+  // A failure must not stop the job, but it must be seen: a plain line in the log and a count in the answer.
+  const purgeFailed = await purgeVisitLog().then(() => 0, (e: unknown) => {
+    console.error(`Retention job: the Showcase visit log could not be cleared of old rows (${e instanceof Error ? e.message : "unknown reason"}). It is tried again tomorrow.`);
+    return 1;
+  });
+  return Response.json({ ...(await retentionJob()), visitLogPurgeFailed: purgeFailed }, { headers: { "cache-control": "no-store" } });
 }

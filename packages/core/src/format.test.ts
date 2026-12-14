@@ -70,7 +70,7 @@ describe("compactValue", () => {
     [usd, -1234567, "1,234.5", "−$1.2M"],
     [{ ...plain, unit: "pc" }, 12000, "1,234.5", "12k pc"],
     [pct, 12.5, "1,234.5", "12.5 %"],
-    [plain, 2_500_000_000, "1.234,5", "2.500M"],
+    [plain, 2_500_000_000, "1.234,5", "2,5bn"],
   ];
   it.each(cases)("shortens %j, %d in %s to %s", (m, v, style, text) => {
     expect(compactValue(m, v, style)).toBe(text);
@@ -244,6 +244,19 @@ describe("SOURCE_LABEL", () => {
   });
 });
 
+describe("RULE_LABEL", () => {
+  it("names each In-period Aggregation by its first word and what it does", async () => {
+    vi.resetModules();
+    const { RULE_LABEL } = await import("./format");
+    expect(RULE_LABEL).toEqual({
+      reject: "First: a second value is refused",
+      overwrite: "Last: the newer value replaces the older",
+      add: "Sum: all values are added up",
+      keep_both: "Last: every value is kept, the newest shows",
+    });
+  });
+});
+
 describe("RULE_PLAIN", () => {
   it("says in plain words what a second value for the same period does", async () => {
     // Imported afresh inside the test so the table counts as covered by it (as the SOURCE_LABEL test above).
@@ -292,5 +305,28 @@ describe("targetAxis (#2196)", () => {
     expect(targetAxis(82, 85, null, 90)).toEqual(niceAxis(82, 90));
     expect(targetAxis(1, 5, null, null)).toEqual(niceAxis(1, 5));
     expect(targetAxis(94, 99, 95, 100)).toEqual(niceAxis(94, 100));
+  });
+});
+
+describe("billions (#2269)", () => {
+  const eur: ValueUnit = { unit: "€", unit_position: "after", decimals: 0 };
+  const usd: ValueUnit = { unit: "$", unit_position: "before", decimals: 0 };
+  it.each<[number, string]>([
+    [999_400_000, "999M €"],
+    [999_500_000, "1bn €"],
+    [999_999_000, "1bn €"],
+    [1_134_400_000, "1.1bn €"],
+    [-1_134_400_000_000, "−1,134bn €"],
+  ])("shortens %s", (v, text) => {
+    expect(compactValue(eur, v, "1,234.5")).toBe(text);
+  });
+
+  it("keeps the unit's side and the Number Style", () => {
+    expect(compactValue(usd, -2_500_000_000, "1.234,5")).toBe("−$2,5bn");
+    expect(compactValue({ ...eur, unit: "%" }, 3_000_000_000, "1,234.5")).toBe("3bn %");
+  });
+
+  it("labels an axis in billions", () => {
+    expect(axisLabels(eur, [0, 500_000_000, 1_000_000_000], 500_000_000, "1,234.5")).toEqual(["0.0 €", "0.5bn €", "1.0bn €"]);
   });
 });

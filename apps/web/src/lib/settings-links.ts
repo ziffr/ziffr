@@ -19,7 +19,7 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
     { href: "/connectors", label: "Connectors" },
     ...(member ? [{ href: "/workflows", label: "Workflows" }] : []),
     // Packs add to the Workspace; Guests see none of it (spec 0030).
-    ...(member ? [{ href: "/settings/packs", label: "Packs" }] : []),
+    ...(member ? [{ href: "/settings/starter-kits", label: "Starter Kits" }] : []),
     // The Library holds View Designs, Analysis Recipes and the Playground (ticket #1030); everyone but Guests sees what they may, the Owner or Admin adds.
     ...(member ? [{ href: "/settings/library", label: "Library" }] : []),
     // Tags are listed from what a person sees; only Owners and Admins change them (spec 0038). Guests have no page.
@@ -54,7 +54,7 @@ export function workspaceTree(role: WorkspaceRoleName, packs = false): TreeLink[
     // Sources, the Outbox and Who gets what are tabs of Connectors (#532).
     { href: "/connectors", label: "Connectors" },
     // Packs (spec 0080): for those `packsInSidebar` names; everyone else reaches it through Settings.
-    ...(packs ? [{ href: "/settings/packs", label: "Packs" }] : []),
+    ...(packs ? [{ href: "/settings/starter-kits", label: "Starter Kits" }] : []),
     { href: "/settings/workspace", label: "Settings" },
   ];
 }
@@ -68,13 +68,13 @@ export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { 
 
 /** The one Settings page's grouped list (#529, spec 0095): what the Workspace itself is, in three groups. What connects it to
  * other systems is under Connectors. Rows only for roles that can use them: Usage and the Audit log are for Owners and
- * Admins (specs 0031, 0033); Guests have none of it. Retention is a section of General. Packs is left out for whoever has it in the sidebar. */
-export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false): { label: string; links: TreeLink[] }[] {
+ * Admins (specs 0031, 0033); Guests have none of it. Retention is a section of General. Organisation Requests is for Owners and Admins where the Organisation screens are on (`organisationRequests`, spec 0114). Packs is left out for whoever has it in the sidebar. */
+export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, organisationRequests = false): { label: string; links: TreeLink[] }[] {
   if (role === "guest") return [];
   const admin = role === "owner" || role === "admin";
   return [
-    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
-    { label: "Design and content", links: [{ href: "/themes", label: "Themes" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }])] },
+    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin && organisationRequests ? [{ href: "/settings/organisation-requests", label: "Organisation Requests" }] : []), ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
+    { label: "Design and content", links: [{ href: "/themes", label: "Themes" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/starter-kits", label: "Starter Kits" }])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];
 }

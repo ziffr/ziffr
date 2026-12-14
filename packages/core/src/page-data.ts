@@ -47,7 +47,7 @@ import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { ensureWorkspaceKey } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
-import { personBlocked } from "./user-block";
+import { personBlockedIn } from "./user-block";
 import { workspaceToday } from "./workspace-clock";
 import { checkChosenOrganisation } from "./new-workspace-placement";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
@@ -302,9 +302,17 @@ const editorDocument = (document: unknown) => (isDescribed(document) ? null : st
 
 /** A deck of the workspace with the actor's role on it; for one not shared with them, only who to ask. */
 export async function deckView(actor: Actor, id: number) {
-  const { data: deck } = await db().from("decks").select("*").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  // An address that is no deck id (the column is a 32-bit integer) names no deck; the database would call it an error.
+  if (!Number.isInteger(id) || Math.abs(id) > 2147483647) return null;
+  // A failed read is an error to try again, never "there is no such deck" (#2240). Both reads run for every id, so the
+  // error is the same for a deck that is there and one that is not.
+  const [{ data: deck, error }, decks] = await Promise.all([
+    db().from("decks").select("*").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle(),
+    visibleDecks(actor.workspaceId, actor.personId, undefined, true),
+  ]);
+  if (error) throw new Error("The deck could not be read.");
   if (!deck) return null;
-  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role ?? null;
+  const role = decks.find((d) => d.id === id)?.role ?? null;
   if (!role) {
     // Whom to ask: not told to a Guest, who does not see who else is in the Workspace (peopleFor).
     const { data: owner } = actor.role === "guest" ? { data: null } : await db().from("profiles").select("name").eq("id", deck.owner_id).single();
@@ -452,7 +460,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   // A Feed's Token opens no form: a Feed presents its key, and its form would show the period's value (spec 0012).
   if ((await feedIdsAmong([token.submitter_id as string])).size) return null;
   // Nor does the link of a Blocked User (spec 0066).
-  if (await personBlocked(token.submitter_id as string)) return null;
+  if (await personBlockedIn(token.submitter_id as string, token.workspace_id as string)) return null;
   if (token.stands_in_for) {
     const { data: theirs } = await db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("metric_id", token.metric_id);
     if (!tokenValid(token, theirs ?? [])) return null;

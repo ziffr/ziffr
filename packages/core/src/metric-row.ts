@@ -17,7 +17,7 @@ export function normalizeMetric(m: Metric): Metric {
   // Which Offers a calculation rests on is the core's alone: browsers, links and Snapshots are given only whether it uses offered inputs.
   delete rest.offered_inputs;
   // That a calculation has stopped is read on its own (calculated-stop.ts) by those who may see the Metric, not carried to links and Snapshots.
-  for (const column of ["calculation_stopped_at", "calculation_stop_told_at"]) delete (rest as Record<string, unknown>)[column];
+  for (const column of ["calculation_stopped_at", "calculation_stop_told_at", "calculation_stopped_why"]) delete (rest as Record<string, unknown>)[column];
   // Other Names are read on their own (submitted-names.ts), by those who may see the Metric: never on a View Link or in a
   // Snapshot, which are made of what this returns.
   delete rest.other_names;
