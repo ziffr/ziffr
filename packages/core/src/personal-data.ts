@@ -62,6 +62,7 @@ const NOT_INCLUDED = [
   { what: "Contact entries other Workspaces made for your address without linking them to your account, invitations you have not accepted, and what you receive from a Release List as a Recipient", why: "They are not part of your account. Ask the Workspace that made them." },
   { what: "The names of the things in your activity", why: "A name there may be another person's. The date and the kind of action are listed." },
   { what: "Short-lived records (message queues, rate limits, unfinished chat conversations), server logs and backups", why: "They expire by themselves and are not kept as a record about you." },
+  { what: "The content of the PowerPoint files you uploaded", why: "Each is the file you uploaded. Its name and dates are listed." },
   { what: "Payment details", why: "Ziffr does not store card or bank details." },
 ];
 
@@ -246,6 +247,10 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const telegram = await rows(budget, "chat connections", mine("telegram_links"), "linked_at");
   const teams = await rows(budget, "chat connections", mine("teams_links"), "linked_at");
 
+  // Own PowerPoints: the name and dates only; the content column is never read here.
+  const files = await rows(budget, "PowerPoint files", mine("own_powerpoints", "person_id", "id, name, created_at, updated_at"));
+  const openFiles = new Map((sight ? await opened("own_powerpoints", ws, files) ?? [] : []).map((r) => [r.id, r]));
+
   const groupIds = (await rows(budget, "groups", mine("group_members", "user_id"), "group_id")).map((g) => g.group_id as number);
   const groups = sight && groupIds.length ? (await rows(budget, "groups", () => db().from("groups").select("name").eq("workspace_id", ws).in("id", groupIds))).map((g) => g.name) : [];
 
@@ -290,6 +295,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       const o = openSent.get(r.id);
       return { date: r.created_at, channel: r.connector, kind: r.kind, ...(o ? { subject: scrub(o.subject), ...(OWN_TEXT_KINDS.has(r.kind as string) ? { text: scrub(o.body) } : {}) } : {}) };
     }),
+    powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),
     personalWebhooks: (await rows(budget, "personal webhooks", mine("webhooks", "owner_id", "id, name, created_at, disabled_at"))).map((w) => ({ ...(sight ? { name: w.name } : {}), created: w.created_at, switchedOff: w.disabled_at })),
     calendarLinks: (await rows(budget, "calendar links", mine("calendar_links", "person_id", "id, created_at, last_fetched_at"))).map((c) => ({ created: c.created_at, lastRead: c.last_fetched_at })),

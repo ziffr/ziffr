@@ -12,6 +12,8 @@ import { ServerFault } from "./server-fault";
  * and its done check read this list too. A Contact's name is sealed in their person row (`profiles`), which belongs to
  * that one Workspace; members' own profiles belong to the person and stay in clear (spec 0028). */
 export const SEALED_COLUMNS = {
+  // An Own PowerPoint's file name and bytes (spec 0118).
+  own_powerpoints: ["name", "content"],
   thread_messages: ["body", "correction_rows"],
   // A Question's text and the label of the Breakdown row it points at (sealed again for the Action's own row, so that
   // it opens with the Action, not with the Breakdown).
@@ -143,7 +145,7 @@ const COLUMNS: Record<string, readonly string[]> = ALL_SEALED_COLUMNS;
 const NUMBERS: Record<string, readonly string[] | undefined> = SEALED_NUMBERS;
 
 /** The column that names a row of each table, which a sealed value is bound to. */
-export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id", raw_records: "id" };
+export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id", raw_records: "id", own_powerpoints: "id" };
 
 /** The name of a row that its sealed values are bound to: the row's key column, which a period's state has only as the
  * generated `row_key`, made here from its Metric and period when the row is not read from the table yet; a Slack

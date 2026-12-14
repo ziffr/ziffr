@@ -74,7 +74,11 @@ describe("downloadMyData", () => {
     await gone.dropMember(me);
     const key = await createAccessKey(w.actor(me, "member"), { name: "My script", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
 
+    await db().from("own_powerpoints").insert({ id: randomUUID(), workspace_id: w.id, person_id: me, name: "My slides.pptx", content: "SlidesContent", bytes: 1 }).throwOnError();
+
     const { json, file } = await get(me);
+    expect(json).toContain("My slides.pptx");
+    expect(json).not.toContain("SlidesContent");
     expect(file.you.signIn.email).toBe(email);
     for (const own of ["My visible visits", "My own reply", "Alert on visits", "My script", "My question words", "Seen Space", "[another person] changed it"]) expect(json).toContain(own);
     for (const never of ["Hidden margin", "987654", "Reply no longer readable", "Secretname", "246802", "555111", "Zelda", "Quintrell", "zelda@other.test", "Their secret reply", "Bosses private question", "tk-secret", boss, key.secret]) expect(json).not.toContain(never);

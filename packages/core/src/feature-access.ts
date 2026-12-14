@@ -40,6 +40,7 @@ export const FEATURES = {
   // The Organisation Admin Installation Setting must be on as well; see organisation-gate.ts, the one place both are read.
   organisation_admin: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Organisation Admin screens: see who works in the Organisation's Workspaces, and ask for people to be added or removed." },
   release_lists: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Release Lists: publish a number to named Recipients, who confirm a change." },
+  own_powerpoint: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Own PowerPoint: upload a .pptx of your own for Ziffr to fill." },
   release_list_recipients: { kind: "number", combine: "override_replaces_size", tier: "paid", default: 0, description: "The distinct Recipients an Owner may tell across all their lists; pending invitations count." },
   // The paid Analysis "Where does each stand?" (spec 0097, ee/peer-standing): the most peers one standing may use. The free 3 is a
   // taste, so `free` with a default of 3 (a License never lowers it); a grant gives more, up to 50; 0 switches the Analysis off.

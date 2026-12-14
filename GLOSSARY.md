@@ -512,6 +512,22 @@ _Avoid_: Preset analysis, template
 An ordered set of slides about Metrics. Ziffr **makes** it from them, **shows** it and lets people **download** it: a person chooses and answers, and does not draw. What Ziffr stores of such a deck, its deck description, says what each slide shows and holds no numbers and no positions; the numbers are filled in for whoever looks. A deck **made with the old editor**, drawn by hand before Ziffr removed that editor, is kept as stored: it shows only the words typed on it, as far as the reader may see the Metrics of each slide, and offers to make the slides again as a new deck.
 _Avoid_: Presentation, slideshow, report
 
+**Own PowerPoint**:
+The `.pptx` file a person uploads for Ziffr to fill, with its Fill Spots. It is theirs alone: nobody else lists, reads, fills or deletes it, an Owner included, and it goes when their membership of the Workspace ends. An Owner, Admin or Member may keep a few where their plan has it; a Guest and an Access Key have none. It is not a Deck: Ziffr neither makes nor draws it.
+_Avoid_: Template, master, Deck
+
+**Fill Spot**:
+One place in an Own PowerPoint mapped to a Metric and a Period Rule.
+_Avoid_: Placeholder, tag, binding, link
+
+**Period Rule**:
+Which figure a Fill Spot takes, relative to the chosen Period.
+_Avoid_: Formula, offset
+
+**Filled Copy**:
+The file made from an Own PowerPoint when it is downloaded, with the person's figures in it.
+_Avoid_: Export, report, Snapshot
+
 **Slide**:
 One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. Its headline is a person's own or Ziffr's, which proposes up to three from the slide's numbers, best first: they say what the numbers say, in a Takeaway's wording and Number Style, and never a cause or a recommendation; where there is nothing to say, a plain title names the Metrics.
 _Avoid_: Page, frame, board

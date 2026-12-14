@@ -20,7 +20,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "intake_log", "kept_messages", "kit_word_claims",
   "mail_block_sources", "mail_sent_marks", "mailbox_held", "memberships",
   "metric_tags", "metrics", "note_questions", "observation_history",
-  "observations", "offered_canvas", "offered_notes", "pack_drafts", "pack_installs",
+  "observations", "offered_canvas", "offered_notes", "own_powerpoints", "pack_drafts", "pack_installs",
   "pack_setup_items", "pack_setup_lines", "pack_setup_people", "pack_setups",
   "period_states", "person_settable_limits", "personal_webhook_ends", "pinned_dashboards", "dashboard_metrics",
   "practice_ways", "prompts", "quiet_hours",

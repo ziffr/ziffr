@@ -153,9 +153,9 @@ export function openPackage(bytes: Uint8Array, books?: Map<string, Parts>, budge
 const MAIN_TYPES = new Set(["presentation", "slideshow", "template"].map((kind) => `application/vnd.openxmlformats-officedocument.presentationml.${kind}.main+xml`));
 
 /** Opens an uploaded .pptx: `openPackage`, and the presentation part must be declared as a presentation, slideshow or
- * template. `books` is filled as `openPackage` says. */
-export function openPptx(bytes: Uint8Array, books?: Map<string, Parts>): Parts {
-  const parts = openPackage(bytes, books);
+ * template. `books` is filled as `openPackage` says; `maxUnpacked` lowers the bytes that may be unpacked. */
+export function openPptx(bytes: Uint8Array, books?: Map<string, Parts>, maxUnpacked = MAX_UNPACKED): Parts {
+  const parts = openPackage(bytes, books, { bytes: maxUnpacked, entries: MAX_ALL_ENTRIES, nodes: MAX_ALL_NODES });
   const source = readPart(parts, "[Content_Types].xml");
   if (!source || !parts.has("ppt/presentation.xml")) throw new PptxRefused("not-a-pptx");
   const root = parseXml(source);

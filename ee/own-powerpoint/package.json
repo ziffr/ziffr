@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-own-powerpoint",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Own PowerPoint (spec 0118): a person's own uploaded .pptx. Paid feature: Ziffr Business License, see ../LICENSE.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}
