@@ -139,12 +139,12 @@ On a phone the demo's note is one line, the bar at the top keeps the **?** butto
 Installed on a phone, Ziffr opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 ## The Schedule and your calendar
 
-Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on it with **Asked by me** shown. The Schedule is one timeline of one quarter at a time (see [Actions and Changes](15-actions.md#the-schedule)); what you have to do in the current Workspace is under **Needs me**, by day. **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
+Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on it. The Schedule is a look-ahead grouped by time, with one headline and one button at the top (see [Actions and Changes](15-actions.md#the-schedule)); what you have to do in the current Workspace has a dot and stronger text. **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
 
 | Part | What it lists |
 | --- | --- |
 | **Late** | Everything late from the last 90 days, the most late first, with how many working days late it is (Saturdays and Sundays do not count) |
-| **Today** and the next days | What falls on each day of the quarter from today, today first; days with nothing are left out |
+| **This week**, **Next week**, **Later in** the month, the next month | What falls on each day from today to the end of next month, soonest first; groups with nothing are left out |
 | **No date** | Tasks without a due date, and Questions asked of you, pinned under **Late** |
 
 Each line links to where you do it:
