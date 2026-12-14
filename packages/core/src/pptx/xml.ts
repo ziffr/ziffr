@@ -4,11 +4,21 @@
 
 import { SaxesParser } from "saxes";
 
-/** Why a file is refused as a whole; `code` is stable for callers. */
+// The words a person reads for each refusal.
+const REFUSALS = {
+  "not-a-pptx": "This is not a PowerPoint file (.pptx).",
+  "password-protected": "This file is protected with a password. Save a copy without one and try again.",
+  "too-large": "This file is too large, or unpacks to too much, to be opened.",
+  "active-content": "This file holds macros or ActiveX controls. Save it as a .pptx without them and try again.",
+  unsafe: "This file holds something that is not opened, for safety.",
+  broken: "This file is damaged and cannot be read.",
+};
+
+/** Why a file is refused as a whole; `code` is stable for callers, the message is plain words for a person. */
 export class PptxRefused extends Error {
-  readonly code: "not-a-pptx" | "too-large" | "unsafe" | "broken";
-  constructor(code: "not-a-pptx" | "too-large" | "unsafe" | "broken") {
-    super(`The PowerPoint file was refused: ${code}`);
+  readonly code: keyof typeof REFUSALS;
+  constructor(code: keyof typeof REFUSALS) {
+    super(REFUSALS[code]);
     this.code = code;
     this.name = "PptxRefused";
   }
@@ -87,6 +97,28 @@ export function parseXml(source: string): Element {
   parser.write(source).close();
   if (!root) throw new PptxRefused("broken");
   return root;
+}
+
+/** Refuses XML with a DOCTYPE, nested too deeply or broken, without building anything from it. */
+export function checkXml(source: string): void {
+  const parser = new SaxesParser({ xmlns: true });
+  let depth = 0;
+  let elements = 0;
+  parser.on("error", () => {
+    throw new PptxRefused("broken");
+  });
+  parser.on("doctype", () => {
+    throw new PptxRefused("unsafe");
+  });
+  parser.on("opentag", () => {
+    elements++;
+    if (++depth > MAX_DEPTH) throw new PptxRefused("unsafe");
+  });
+  parser.on("closetag", () => {
+    depth--;
+  });
+  parser.write(source).close();
+  if (!elements) throw new PptxRefused("broken");
 }
 
 /** The first child of a name. */

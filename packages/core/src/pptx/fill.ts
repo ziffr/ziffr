@@ -2,10 +2,12 @@
 // in, the filled file and what happened to each place come out. No storage, no permissions and no I/O: the caller reads
 // the values as the signed-in person (ticket 6) and passes only what that person may see.
 //
-// DO NOT CALL THIS FROM THE APP YET. The file is untrusted and the full limits and refusals are ticket 2.
+// The file is untrusted: it is opened only by `openPptx`, which applies the limits and refusals of ticket 2. Nothing in
+// the app calls this yet; one call at a time, the time limit and the rate limit belong to the caller (ticket 5).
 
 import { fillChart } from "./chart";
-import { closeZip, openZip, readPart, writePart, type Parts } from "./package";
+import { openPptx } from "./open";
+import { closeZip, readPart, writePart, type Parts } from "./package";
 import { left, type CellPlace, type ChartPlace, type Outcome, type Place, type TextPlace } from "./places";
 import { relations, shapesOf, slideNames, type Relation, type Shape } from "./slides";
 import { fillText, notText, runSplices, type RunEdit } from "./text";
@@ -80,7 +82,7 @@ function cleanUp(parts: Parts): void {
  * handle. */
 export function fillPptx(bytes: Uint8Array, places: Place[]): { file: Uint8Array; outcomes: Outcome[] } {
   if (places.length > MAX_PLACES) throw new PptxRefused("too-large");
-  const parts = openZip(bytes);
+  const parts = openPptx(bytes);
   const names = slideNames(parts);
   const slides = new Map<number, Slide | null>();
   const charts = new Set<string>();

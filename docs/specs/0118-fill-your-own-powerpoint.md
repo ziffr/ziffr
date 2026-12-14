@@ -67,6 +67,8 @@ A second throwaway script (Python standard library, editing the XML in place) fi
 
 **Opened by the owner, 2026-12-14.** All four filled copies sent (decks 1, 2, 3 and 6) looked right in Google Slides, which does not report file errors. Deck 3, with linked charts, opened in PowerPoint on the web without a problem, with the new numbers. Not yet seen: the other decks in PowerPoint, any deck in PowerPoint on Windows or Mac, and **Edit data** on a chart.
 
+Later on 2026-12-14 the owner opened a filled deck with an emptied chart (a pie or stack with a part missing) in real PowerPoint: no repair message.
+
 ## The flow, in plain words
 
 1. **Upload** a `.pptx`. Ziffr checks it, then lists, slide by slide, every number it can fill and every thing it cannot (pictures, SmartArt, and so on).
@@ -105,8 +107,9 @@ When the person changes their slides, they upload the new version. Mappings carr
 
 Checked on the server, before anything is stored, and again on each read:
 
-- At most 20 MiB; at most 2,000 entries; at most 200 MiB unpacked and 10 MiB for any XML part, counted while unpacking and not believed from the ZIP's headers; a part over 1 MiB that unpacks more than 100 times is refused. These numbers are a proposal, to be measured against real decks in ticket 1.
+- At most 20 MiB; at most 2,000 entries; at most 200 MiB unpacked and 10 MiB for any XML part, counted while unpacking and not believed from the ZIP's headers; a part over 1 MiB that unpacks more than 100 times is refused. The public decks above stay well inside these numbers; all of them are opened.
 - Refused: not a `.pptx`; password-protected; macros (`vbaProject`, `.pptm` content types) or ActiveX; duplicate or path-like entry names; any XML with a `DOCTYPE` (so no entities); XML nested deeper than a set limit. The same limits apply to the workbooks inside.
+- How ticket 2 reads this: 2,000 entries per package, and 10,000 and 200 MiB for the file and everything inside it together; the XML depth limit is 100; a stated size that is not the real one, ZIP64 and entries that share bytes are refused; a `.pptx`, `.xlsx` or other Office package inside is opened the same way, to two levels, and one that cannot be opened refuses the file. Pictures (SVG among them) are not read as XML, and VML, which Office writes loosely, is only searched for a `DOCTYPE`. An older OLE object is left as it is, unless its directory shows macros or encryption; what is packed inside it is not looked into.
 - Ziffr runs nothing and **fetches nothing** the file points to. External links are never followed. Text in the file is data only; no model reads it.
 - Entries are never written to disk under their own names. Cells are written as numbers or plain text, never formulas.
 - One upload or fill at a time per person, with a time limit and a rate limit.

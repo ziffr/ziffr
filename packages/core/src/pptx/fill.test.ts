@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { barChart, chart, chartFrame, deck, frame, group, names, paragraph, read, run, series, table, textBox, workbook, zip } from "../test/pptx-deck";
-import { fillPptx, PptxRefused, type NumberFormat, type Place, type TextValue } from "./fill";
+import { barChart, chart, chartFrame, deck, frame, group, names, paragraph, read, run, series, table, textBox, workbook } from "../test/pptx-deck";
+import { fillPptx, type NumberFormat, type Place, type TextValue } from "./fill";
 
 const EUR: NumberFormat = { decimals: 1, style: "1,234.5", before: "€ ", after: "m", scale: 1e6 };
 const money = (number: number | null): TextValue => ({ number, format: EUR });
@@ -224,43 +224,5 @@ describe("chart places", () => {
       "chart-shape",
     ]);
     for (const n of [1, 2, 3, 4, 5, 6]) expect(read(out, `ppt/charts/chart${n}.xml`)).toBe(read(file, `ppt/charts/chart${n}.xml`));
-  });
-});
-
-describe("files it refuses", () => {
-  const code = (bytes: Uint8Array) => {
-    try {
-      fillPptx(bytes, [text("2", 0, "1", plain(1))]);
-    } catch (error) {
-      return error instanceof PptxRefused ? error.code : "other";
-    }
-  };
-
-  it("refuses active content by what it is declared or linked as, whatever the part is called", () => {
-    const box = textBox(2, paragraph(run("1")));
-    const main = (type: string, more = "") =>
-      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/ppt/presentation.xml" ContentType="${type}"/>${more}</Types>`;
-    const plain = "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml";
-    const types = (xml: string) => deck(box, { extra: { "[Content_Types].xml": xml, "ppt/media/data1.bin": "x" } });
-    const linked = (type: string) => deck(box, { extra: { "ppt/media/data1.bin": "x" }, slideRels: [["m1", type, "../media/data1.bin"]] });
-    for (const type of ["application/vnd.ms-office.vbaProject", "application/vnd.ms-office.activeX"]) {
-      expect(code(types(main(plain, `<Override PartName="/ppt/media/data1.bin" ContentType="${type}"/>`)))).toBe("unsafe");
-    }
-    for (const type of ["vbaProject", "control", "activeXControlBinary"]) expect(code(linked(type))).toBe("unsafe");
-    expect(code(types(main("application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml")))).toBe("unsafe");
-    expect(code(types(main("application/xml", `<Override PartName="/x.xml" ContentType="${plain}"/>`)))).toBe("not-a-pptx");
-    expect(code(linked("oleObject"))).toBeUndefined();
-  });
-
-  it("refuses what is not a PowerPoint file, macros, a DOCTYPE, path names and too much", () => {
-    const box = textBox(2, paragraph(run("1")));
-    expect(code(new TextEncoder().encode("not a zip at all, only some words"))).toBe("not-a-pptx");
-    expect(code(zip({ "a.txt": "x" }))).toBe("not-a-pptx");
-    expect(code(deck(box, { extra: { "ppt/vbaProject.bin": "x" } }))).toBe("unsafe");
-    expect(code(deck(box, { extra: { "../up.xml": "<a/>" } }))).toBe("unsafe");
-    expect(code(deck(box, { extra: { "ppt/slides/slide1.xml": '<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>' } }))).toBe("unsafe");
-    expect(code(deck(box, { extra: { "ppt/slides/slide1.xml": "<a>".repeat(200) + "</a>".repeat(200) } }))).toBe("unsafe");
-    expect(code(deck(box, { extra: { "ppt/slides/slide1.xml": "<a><b></a>" } }))).toBe("broken");
-    expect(code(deck(box, { extra: { "ppt/big.xml": new Uint8Array(11 * 1024 * 1024) } }))).toBe("too-large");
   });
 });

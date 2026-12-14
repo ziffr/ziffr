@@ -55,7 +55,7 @@ export const barChart = (...list: string[]) => `<c:barChart><c:barDir val="col"/
 const cell = (ref: string, value: string | number) => (typeof value === "number" ? `<c r="${ref}" s="1"><v>${value}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`);
 
 /** A workbook with months in A2:A4, two series beside them and a column the chart does not show. */
-export const workbook = (rows?: string, sheetExtra: Record<string, string> = {}) =>
+export const workbook = (rows?: string, sheetExtra: Record<string, string | Uint8Array> = {}) =>
   zip({
     "xl/workbook.xml": `<workbook ${SHEET_NS}><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": rels(["rId1", "worksheet", "worksheets/sheet1.xml"]),
