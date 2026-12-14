@@ -170,6 +170,7 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     const { data, error } = await db().rpc("seal_own_powerpoint", {
       p_workspace: workspaceId, p_id: key, p_was_md5: createHash("md5").update(content).digest("hex"), p_content: set.content ?? content,
       p_name_was: String(row.name), p_name: set.name ?? String(row.name),
+      p_spots_was_md5: typeof row.spots === "string" ? createHash("md5").update(row.spots).digest("hex") : null, p_spots: set.spots ?? row.spots ?? null,
     });
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";

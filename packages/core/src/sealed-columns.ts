@@ -13,7 +13,7 @@ import { ServerFault } from "./server-fault";
  * that one Workspace; members' own profiles belong to the person and stay in clear (spec 0028). */
 export const SEALED_COLUMNS = {
   // An Own PowerPoint's file name and bytes (spec 0118).
-  own_powerpoints: ["name", "content"],
+  own_powerpoints: ["name", "content", "spots"],
   thread_messages: ["body", "correction_rows"],
   // A Question's text and the label of the Breakdown row it points at (sealed again for the Action's own row, so that
   // it opens with the Action, not with the Breakdown).

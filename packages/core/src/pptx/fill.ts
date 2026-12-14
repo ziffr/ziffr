@@ -91,10 +91,10 @@ function cleanUp(parts: Parts): void {
 
 /** The filled file and, in the order asked, what happened to each place. Throws PptxRefused for a file it will not
  * handle. */
-export function fillPptx(bytes: Uint8Array, places: Place[]): { file: Uint8Array; outcomes: Outcome[] } {
+export function fillPptx(bytes: Uint8Array, places: Place[], maxUnpacked?: number): { file: Uint8Array; outcomes: Outcome[] } {
   if (places.length > MAX_PLACES) throw new PptxRefused("too-large");
   const books: Books = { opened: new Map(), written: new Set() };
-  const parts = openPptx(bytes, books.opened);
+  const parts = openPptx(bytes, books.opened, maxUnpacked);
   const names = slideNames(parts);
   const charts = new Set<string>();
   // Slide by slide, so that only one slide's tree is held at a time.

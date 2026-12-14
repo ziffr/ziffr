@@ -100,12 +100,14 @@ describe("an Own PowerPoint", () => {
   it("takes a file of the largest size", async () => {
     const w = await ws();
     const me = w.actor(await w.person("member"), "member");
-    // Media does not compress: the deck is all but 20 MiB.
+    // Media does not compress: the deck is all but 10 MiB.
     const media = new Uint8Array(OWN_POWERPOINT_LIMITS.bytes - 100_000);
     for (let i = 0; i < media.length; i += 65_536) crypto.getRandomValues(media.subarray(i, i + 65_536));
     const big = deck(textBox(2, paragraph(run("1"))), { extra: { "ppt/media/photo.jpg": media } });
     const id = await uploadOwnPowerpoint(me, upload("Big.pptx", big));
+    const from = Date.now();
     await replaceOwnPowerpoint(me, id, upload("Big.pptx", big));
+    console.log("TIMING replace ms", Date.now() - from);
     expect((await rows(w.id))[0].bytes).toBe(big.byteLength);
   }, 120_000);
 
