@@ -12,6 +12,17 @@ import { uploadOwnPowerpoint } from "./own-powerpoint";
 
 const box = (id: number, text: string) => textBox(id, paragraph(run(text)));
 
+/** A file of two slides. */
+function twoSlides(first: string, second: string) {
+  const ns = `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
+  const link = (n: number) => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${n}.xml"/>`;
+  return deck(first, { extra: {
+    "ppt/presentation.xml": `<p:presentation ${ns}><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    "ppt/_rels/presentation.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${link(1)}${link(2)}</Relationships>`,
+    "ppt/slides/slide2.xml": `<p:sld ${ns}><p:cSld><p:spTree>${second}</p:spTree></p:cSld></p:sld>`,
+  } });
+}
+
 /** Every place of a file mapped to Metric 1, then carried to another file. */
 function carry(old: Uint8Array, next: Uint8Array) {
   const before = listPptx(old);
@@ -25,14 +36,14 @@ function carry(old: Uint8Array, next: Uint8Array) {
 describe("carrying choices to a new version", () => {
   const slide = (label: string, value: string, date = "October 2026") => deck(box(2, `${label} ${date}`) + box(3, value));
 
-  it("keeps a place whose words and old text are the same, and drops a changed number", () => {
+  it("keeps a place whose words and old text are the same, and one whose number alone changed", () => {
     expect(carry(slide("Revenue", "41"), slide("Revenue", "41")).report).toMatchObject({ kept: 2, droppedCount: 0, addedCount: 0 });
     // The month moves on: the number stays, the date word is another one now.
     const moved = carry(slide("Revenue", "41"), slide("Revenue", "41", "November 2026"));
     expect(moved.spots.map((s) => s.holds)).toEqual(["number"]);
     expect(moved.report.dropped).toEqual(["Slide 1, Text box 1: October 2026"]);
     expect(moved.report.added).toEqual(["Slide 1, Text box 1: November 2026"]);
-    expect(carry(slide("Revenue", "41"), slide("Revenue", "42")).report.dropped).toEqual(["Slide 1, Text box 2: 41"]);
+    expect(carry(slide("Revenue", "41"), slide("Revenue", "42")).report).toMatchObject({ kept: 2, changed: ["Slide 1, Text box 2: 41 → 42"], changedCount: 1, droppedCount: 0 });
   });
 
   it("drops everything on a slide whose words changed, also when the numbers did not", () => {
@@ -42,6 +53,40 @@ describe("carrying choices to a new version", () => {
     expect(carry(two("Revenue", "Costs"), two("Costs", "Revenue")).spots).toEqual([]);
     // Another unit on a number beside it.
     expect(carry(deck(box(2, "Sales 5 of 7 %")), deck(box(2, "Sales 5 of 7 €"))).spots).toHaveLength(0);
+  });
+
+  it("keeps a choice where only the number changed inside a sentence or a table", () => {
+    const said = (text: string) => deck(box(2, text));
+    const next = carry(said("Revenue grew to 41 M, up +5 % with 7 new clients"), said("Revenue grew to 45 M, up -2 % with 9 new clients"));
+    expect(next.spots.map((s) => s.ref.kind !== "chart" && s.ref.old)).toEqual(["45 M", "-2 %", "9"]);
+    expect(next.report).toMatchObject({ kept: 3, changedCount: 3, droppedCount: 0, addedCount: 0 });
+    // Numbers that change places in one sentence are followed by their order.
+    expect(carry(said("from 41 M to 45 M"), said("from 45 M to 41 M")).spots.map((s) => s.ref.kind !== "chart" && s.ref.old)).toEqual(["45 M", "41 M"]);
+    const sheet = (a: string, b: string) => deck(table(2, [["", "Plan", "Actual"], ["Staff", a, "10"], ["Teams", "3", b]]));
+    expect(carry(sheet("10", "4"), sheet("12", "5")).report).toMatchObject({ kept: 4, changedCount: 2, droppedCount: 0 });
+  });
+
+  it("drops a changed number where the words changed, it may be a name, or another unit stands by it", () => {
+    const said = (text: string) => deck(box(2, text));
+    const none = (a: string, b: string) => expect(carry(said(a), said(b)).spots).toEqual([]);
+    none("We sold 41 units", "We shipped 45 units");
+    none("Store 12 is open", "Store 15 is open");
+    none("Stand at Gate No. 7", "Stand at Gate No. 8");
+    none("about 900 k visits", "about 1.1 M visits");
+    none("Founded in 2025 with 41 staff", "Founded in 2026 with 41 people");
+  });
+
+  it("drops a changed number that could be another place's, and keeps the unchanged one beside it", () => {
+    const lines = (a: string, b: string) => deck(textBox(2, paragraph(run(a)) + paragraph(run(b))) + box(3, "Sales"));
+    expect(carry(lines("10 %", "20 %"), lines("20 %", "10 %")).spots).toEqual([]);
+    expect(carry(lines("10 %", "20 %"), lines("10 %", "25 %")).spots).toHaveLength(1);
+    const rows = (a: string) => deck(table(2, [["Team", "Sales"], ["Staff", a], ["Staff", "20"]]));
+    expect(carry(rows("10"), rows("11")).report).toMatchObject({ kept: 1, changedCount: 0, droppedCount: 1 });
+    const columns = (a: string) => deck(table(2, [["", "Plan", "Plan"], ["Staff", a, "20"]]));
+    expect(carry(columns("10"), columns("11")).report).toMatchObject({ kept: 1, changedCount: 0, droppedCount: 1 });
+    // Two slides that read alike carry nothing for the one that changed.
+    const twice = (a: string) => twoSlides(box(2, "Sales") + box(3, a), box(2, "Sales") + box(3, "7"));
+    expect(carry(twice("5"), twice("9")).report).toMatchObject({ kept: 1, changedCount: 0, droppedCount: 1 });
   });
 
   it("tells apart two of the same old text by their order", () => {
@@ -126,8 +171,8 @@ describe("replacing a stored file", () => {
     await expect(replaceOwnPowerpoint(me, id, { name: "x.pptx", bytes: new TextEncoder().encode("no zip") })).rejects.toThrow();
     expect(await getFillSpots(me, id)).toHaveLength(2);
 
-    expect(await replaceOwnPowerpoint(me, id, next)).toMatchObject({ kept: 1, droppedCount: 1, addedCount: 1 });
-    expect(await getFillSpots(me, id)).toMatchObject([{ metric: metric.id, ref: { old: "41" } }]);
+    expect(await replaceOwnPowerpoint(me, id, next)).toMatchObject({ kept: 2, changedCount: 1, droppedCount: 0, addedCount: 0 });
+    expect(await getFillSpots(me, id)).toMatchObject([{ metric: metric.id, ref: { old: "41" } }, { metric: metric.id, ref: { old: "8 %" } }]);
     await expect(saveFillSpots(me, id, [], stale)).rejects.toThrow("new version");
   });
 });

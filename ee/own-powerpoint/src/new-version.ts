@@ -3,7 +3,8 @@
 // purpose: dropping a choice costs a click, carrying it to another number puts a wrong figure on a slide. A slide is the
 // same when all its words are, numbers in them included: only paragraphs of bare figures and date words may differ, the
 // dates keeping their earlier and later order. A table's heading rows keep their numbers and its first column also its dates. A place on it is the same when its shape, cell, paragraph, order in the paragraph and
-// old text are. A chart needs its kind, title and series names; unnamed series need
+// old text are. A number that alone changed keeps its choice and is reported, unless its place could be another one:
+// paragraphs of one shape or cell that read alike, or table rows or columns with the same heading. A chart needs its kind, title and series names; unnamed series need
 // the same data too. Where two slides cannot be told apart, nothing is carried. Only the uploader, as for every operation.
 // A paid feature (Ziffr Business License, see ../../LICENSE).
 import { type Actor, Refused } from "@ziffr/core/actor";
@@ -19,7 +20,7 @@ import { assertMay, checked, fileId, NOT_FOUND, OWN_POWERPOINT_LIMITS, type OwnP
 import { inSlot } from "./slots";
 
 /** What became of the choices. The names are from the person's own file; the lists are cut, the counts are not. */
-export type NewVersionReport = { kept: number; dropped: string[]; droppedCount: number; added: string[]; addedCount: number };
+export type NewVersionReport = { kept: number; changed: string[]; changedCount: number; dropped: string[]; droppedCount: number; added: string[]; addedCount: number };
 
 const LISTED = 100;
 
@@ -76,26 +77,71 @@ function sameSlides(before: ListedSlide[], after: ListedSlide[]): (ListedSlide |
   });
 }
 
-/** What a text place is known by on its slide: its paragraph, which of the paragraph's numbers and dates it is counted
- * from the left, what it holds and its old text. */
-function keys(slide: ListedSlide): (place: ListedPlace) => string | undefined {
+/** A text place's paragraph, and what it is known by on its slide: that paragraph, which of the paragraph's numbers and
+ * dates it is counted from the left and what it holds. */
+function keys(slide: ListedSlide): (place: ListedPlace) => { paragraph: string; key: string } | undefined {
   const order = new Map((slide.texts ?? []).map((t) => [at(t), new Map(t.starts.map((start, nth) => [start, nth]))]));
   return (place) => {
     const ref = place.ref;
     if (ref.kind === "chart") return undefined;
-    const paragraph = JSON.stringify([ref.shape, ref.kind === "cell" ? ref.row : undefined, ref.kind === "cell" ? ref.column : undefined, ref.paragraph]);
+    const paragraph = at({ shape: ref.shape, row: ref.kind === "cell" ? ref.row : undefined, column: ref.kind === "cell" ? ref.column : undefined, paragraph: ref.paragraph } as SlideText);
     const nth = order.get(paragraph)?.get(ref.start);
-    return nth === undefined ? undefined : JSON.stringify([paragraph, nth, place.holds, ref.old]);
+    return nth === undefined ? undefined : { paragraph, key: JSON.stringify([paragraph, nth, place.holds]) };
   };
+}
+
+/** The keys of the groups that share their words with another group of the same kind. */
+function repeated(groups: Map<string, { kind: string; words: string[] }>): Set<string> {
+  const first = new Map<string, string>();
+  const found = new Set<string>();
+  for (const [key, { kind, words }] of groups) {
+    const same = JSON.stringify([kind, words.sort()]);
+    const other = first.get(same);
+    if (other === undefined) first.set(same, key);
+    else found.add(other).add(key);
+  }
+  return found;
+}
+
+/** The paragraphs whose changed number could belong to another place: they read like another paragraph of their shape
+ * or cell, or stand in a table row or column whose heading is not the only one of its kind. */
+function unsure(slide: ListedSlide): Set<string> {
+  const texts = slide.texts ?? [];
+  const paragraphs = new Map<string, number>();
+  const readsAs = (t: SlideText) => JSON.stringify([t.shape, t.row, t.column, t.alike]);
+  for (const t of texts) paragraphs.set(readsAs(t), (paragraphs.get(readsAs(t)) ?? 0) + 1);
+  // Every row and column of every table, with the words of its heading; one without any still counts as one.
+  const rows = new Map<string, { kind: string; words: string[] }>();
+  const columns = new Map<string, { kind: string; words: string[] }>();
+  const group = (into: typeof rows, shape: string, nth: number) => {
+    const key = JSON.stringify([shape, nth]);
+    return (into.get(key) ?? into.set(key, { kind: shape, words: [] }).get(key)!).words;
+  };
+  for (const t of texts) {
+    if (t.row === undefined || t.column === undefined) continue;
+    if (!t.headed) {
+      const label = group(rows, t.shape, t.row);
+      if (t.column === 0) label.push(JSON.stringify([t.paragraph, t.alike]));
+    }
+    if (t.column > 0) {
+      const heading = group(columns, t.shape, t.column);
+      if (t.headed) heading.push(JSON.stringify([t.row, t.paragraph, t.alike]));
+    }
+  }
+  const [sameRows, sameColumns] = [repeated(rows), repeated(columns)];
+  return new Set(texts.filter((t) => paragraphs.get(readsAs(t))! > 1
+    || (t.row !== undefined && (sameRows.has(JSON.stringify([t.shape, t.row])) || sameColumns.has(JSON.stringify([t.shape, t.column]))))).map(at));
 }
 
 /** Series that say what they are: named, each differently, and not by PowerPoint's own counting. */
 const named = (c: ChartPlace) => c.series.every((s) => s.name.trim() && !/^(series|datenreihe|reihe|série|serie)\s*\d*$/i.test(s.name.trim())) && new Set(c.series.map((s) => s.name)).size === c.series.length;
 
-/** Finds the place of the new slide that certainly is an old one; the new slide is indexed once. */
+/** Finds the place of the new slide that certainly is an old one; the new slide is indexed once. Its words are those of
+ * the old slide, so a number can differ only where the comparison blanks it. */
 function matcher(newSlide: ListedSlide) {
   const key = keys(newSlide);
-  const texts = new Map(newSlide.places.map((p) => [key(p), p]));
+  const texts = new Map(newSlide.places.map((p) => [key(p)?.key, p]));
+  const doubtful = unsure(newSlide);
   const drawn = new Map(charts(newSlide).map((c) => [JSON.stringify(chartName(c)), c]));
   return (place: ListedPlace, oldKey: (place: ListedPlace) => string | undefined): ListedPlace | undefined => {
     if (place.holds === "chart") {
@@ -103,7 +149,9 @@ function matcher(newSlide: ListedSlide) {
       return c && (named(place) || JSON.stringify([c.categories, c.series]) === JSON.stringify([place.categories, place.series])) ? c : undefined;
     }
     const was = oldKey(place);
-    return was === undefined ? undefined : texts.get(was);
+    const now = was && texts.get(was.key);
+    if (!now || now.ref.kind === "chart") return undefined;
+    return now.ref.old === place.ref.old || (place.holds === "number" && !doubtful.has(was.paragraph)) ? now : undefined;
   };
 }
 
@@ -128,14 +176,18 @@ export function carryOver(before: ListedSlide[], spots: FillSpot[], after: Liste
     }
   });
   const carried: FillSpot[] = [];
+  const changed: string[] = [];
   const dropped: string[] = [];
   for (const spot of spots) {
     const one = found.get(refKey(spot.ref));
-    if (one?.now && one.now.holds === spot.holds) carried.push({ ...spot, ref: one.now.ref } as FillSpot);
-    else dropped.push(one ? words(one.slide, one.place) : `Slide ${spot.ref.slide}, a place that is gone`);
+    if (one?.now && one.now.holds === spot.holds) {
+      carried.push({ ...spot, ref: one.now.ref } as FillSpot);
+      const [was, now] = [one.place.ref, one.now.ref];
+      if (was.kind !== "chart" && now.kind !== "chart" && was.old !== now.old) changed.push(`${words(one.slide, one.place)} → ${now.old}`);
+    } else dropped.push(one ? words(one.slide, one.place) : `Slide ${spot.ref.slide}, a place that is gone`);
   }
   const added = after.flatMap((s) => s.places.filter((p) => !taken.has(p)).map((p) => words(s.slide, p)));
-  return { spots: carried, report: { kept: carried.length, dropped: dropped.slice(0, LISTED), droppedCount: dropped.length, added: added.slice(0, LISTED), addedCount: added.length } };
+  return { spots: carried, report: { kept: carried.length, changed: changed.slice(0, LISTED), changedCount: changed.length, dropped: dropped.slice(0, LISTED), droppedCount: dropped.length, added: added.slice(0, LISTED), addedCount: added.length } };
 }
 
 /** Puts a new version in place of one of the person's files; no history is kept. Choices stay where the place certainly

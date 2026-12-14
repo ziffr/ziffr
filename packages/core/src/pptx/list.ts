@@ -37,10 +37,11 @@ export type ListedLeft = { reason: ListedReason; words: string; name?: string; o
 export type ListedSlide = { slide: number; title?: string; places: ListedPlace[]; left: ListedLeft[]; texts?: SlideText[] };
 
 /** One paragraph of a slide, as a new version of a file is compared by: where it stands, digests of its words as they
- * stand (`exact`) and with what may change from period to period blanked (`alike`), whether it has a word at all, where
+ * stand (`exact`) and with what may change from period to period blanked (`alike`), whether it is in a table's heading rows,
+ * whether it has a word at all, where
  * its numbers and dates start, and its date words as a kind of writing and a value to put them in order by. Digests, so
  * that a listing stays small whatever a paragraph holds. */
-export type SlideText = { shape: string; row?: number; column?: number; paragraph: number; exact: string; alike: string; worded: boolean; starts: number[]; dates: [string, number][] };
+export type SlideText = { shape: string; row?: number; column?: number; paragraph: number; headed?: boolean; exact: string; alike: string; worded: boolean; starts: number[]; dates: [string, number][] };
 
 const digest = (text: string) => createHash("sha256").update(text).digest("base64url");
 
@@ -67,9 +68,14 @@ function dated(old: string): [string, number] {
   return [kind, Number(year) * 10000 + month * 100 + Number(day)];
 }
 
+/** A number that its own writing shows to be a figure: it has a unit, a currency or grouped thousands. */
+const MEASURED = /[^\d\s.,'’+\-−–±()]|\d[.,'’\s]\d{3}(?!\d)/u;
+/** A word with a capital right before a bare number may make it part of a name ("Store 12", "No. 7", "iPhone 15"). */
+const NAMING = /\p{Lu}[\p{L}\p{M}\p{N}'’.\-–]*[\s#]*$/u;
+
 /** A paragraph as a new version is compared by. A number can be part of a name ("Store 12", a column headed "Plant 2"),
- * so it is blanked only where nothing but figures stands, and never in a table's heading rows or first column. Date words
- * are blanked outside the first column of the other rows (their order is compared instead), and what PowerPoint writes
+ * so in a sentence it is blanked only where it is surely a figure, and never in a table's heading rows or first column.
+ * Date words are blanked outside the first column of the other rows (their order is compared instead), and what PowerPoint writes
  * itself (a slide number) everywhere. */
 function compared(at: { shape: string; row?: number; column?: number; paragraph: number }, pieces: ReturnType<typeof piecesOf>, headed: boolean): SlideText {
   const text = pieces.map((p) => p.text).join("");
@@ -88,7 +94,9 @@ function compared(at: { shape: string; row?: number; column?: number; paragraph:
     alike = "";
     from = 0;
     for (const f of settled) {
-      const blanked = f.holds !== "number" ? "@" : !headed && figuresOnly ? f.old.replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : f.old;
+      const figure = !headed && (figuresOnly || MEASURED.test(f.old) || !NAMING.test(own.slice(Math.max(0, f.start - 40), f.start)));
+      // The sign goes with the number: a change of +5 % to -2 % is still the number changing.
+      const blanked = f.holds !== "number" ? "@" : figure ? f.old.replace(/^[+\-−–]/, "").replace(/\d(?:[\d.,'’\s]*\d)?/g, "#") : f.old;
       alike += own.slice(from, f.start) + blanked;
       from = f.start + f.old.length;
     }
@@ -97,7 +105,7 @@ function compared(at: { shape: string; row?: number; column?: number; paragraph:
   // In the body of a table, four digits alone are a figure, not a year.
   const body = at.row !== undefined && !headed && at.column !== 0;
   const dates = settled.filter((f) => f.holds !== "number" && !(body && /^\d{4}$/.test(f.old))).map((f) => dated(f.old));
-  return { ...at, exact: digest(text), alike: digest(alike), worded: /\p{L}/u.test(alike), starts: found.map((f) => f.start), dates };
+  return { ...at, ...(headed ? { headed } : {}), exact: digest(text), alike: digest(alike), worded: /\p{L}/u.test(alike), starts: found.map((f) => f.start), dates };
 }
 
 const WORDS: Record<ListedReason, string> = {
