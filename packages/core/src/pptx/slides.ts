@@ -36,12 +36,21 @@ export function relations(parts: Parts, part: string): Map<string, Relation> {
   return found;
 }
 
-/** The part names of the slides in the order they are shown, of a file `openPptx` has opened. */
+/** Slides looked at in one file. */
+const MAX_SLIDES = 1000;
+
+/** The part names of the slides in the order they are shown, of a file `openPptx` has opened. A file that shows one
+ * part as two slides is refused: its work would be done once for every mention. */
 export function slideNames(parts: Parts): string[] {
   const source = readPart(parts, "ppt/presentation.xml");
   if (!source) throw new PptxRefused("not-a-pptx");
   const rels = relations(parts, "ppt/presentation.xml");
-  return all(parseXml(source), "p:sldId").map((s) => rels.get(s.attrs["r:id"])?.target ?? "");
+  const listed = all(parseXml(source), "p:sldId");
+  if (listed.length > MAX_SLIDES) throw new PptxRefused("too-large");
+  const names = listed.map((s) => rels.get(s.attrs["r:id"])?.target ?? "");
+  const known = names.filter(Boolean);
+  if (new Set(known).size !== known.length) throw new PptxRefused("broken");
+  return names;
 }
 
 /** One shape, table, chart, picture or object on a slide; `fallback` marks one that the file holds twice. */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { barChart, chart, chartFrame, deck, frame, paragraph, run, series, table, textBox } from "../test/pptx-deck";
+import { barChart, chart, chartFrame, deck, frame, paragraph, rels, run, series, table, textBox } from "../test/pptx-deck";
 import { fillPptx, type Place } from "./fill";
 import { listPptx, type ListedPlace } from "./list";
+import { wholeNumber } from "./missing";
 import { writeValue } from "./places";
 import { scanText } from "./scan";
 import { PptxRefused } from "./xml";
@@ -69,6 +70,71 @@ describe("a hostile file", () => {
   });
 });
 
+describe("a hostile chart or deck", () => {
+  const listed = (xml: string) => () => listPptx(deck(chartFrame(4, "c1"), { charts: [{ xml }] }));
+
+  it("is refused before points are set aside for what a chart claims", () => {
+    const claims = series(0, "B", [1, 2, 3]).replace(/ptCount val="3"/g, 'ptCount val="9999"');
+    expect(listed(chart(barChart(claims.repeat(6))))).toThrow(PptxRefused);
+    expect(listed(chart(barChart(series(0, "B", []).repeat(256))))).toThrow(PptxRefused);
+  });
+
+  /** A deck whose presentation names these relationship ids, pointing at these slide parts. */
+  const shown = (ids: string[], targets: string[]) =>
+    deck(textBox(2, paragraph(run("5"))), {
+      extra: {
+        "ppt/presentation.xml": `<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst>${ids.map((id, i) => `<p:sldId id="${256 + i}" r:id="${id}"/>`).join("")}</p:sldIdLst></p:presentation>`,
+        "ppt/_rels/presentation.xml.rels": rels(...targets.map((target, i): [string, string, string] => [`rId${i + 1}`, "slide", target])),
+      },
+    });
+
+  it("is refused for one slide shown twice, or more slides than are looked at", () => {
+    expect(() => listPptx(shown(["rId1", "rId1"], ["slides/slide1.xml"]))).toThrow(PptxRefused);
+    expect(() => listPptx(shown(["rId1", "rId2"], ["slides/slide1.xml", "slides/slide1.xml"]))).toThrow(PptxRefused);
+    expect(() => listPptx(shown(Array.from({ length: 1001 }, () => "none"), []))).toThrow(PptxRefused);
+  });
+
+  it("returns no string longer than 200 characters", () => {
+    const long = "9".repeat(5000);
+    const named = textBox(2, paragraph(run(long))).replace('name="s2"', `name="${"n".repeat(5000)}"`);
+    const oddId = textBox(3, paragraph(run("5"))).replace('id="3"', `id="${long}"`);
+    const [slide] = listPptx(deck(named + oddId));
+    expect(slide.places).toEqual([]);
+    expect(slide.left.map((l) => l.reason)).toContain("no-such-place");
+    const strings: string[] = [];
+    JSON.stringify(slide, (_, v) => (typeof v === "string" && strings.push(v), v));
+    expect(Math.max(...strings.map((s) => s.length))).toBe(200);
+  });
+
+  it("looks only a little way back for the marks of a number", () => {
+    const text = `${"-".repeat(100000)}5`;
+    const before = Date.now();
+    wholeNumber(text, text.length - 1, text.length, 0, text.length, { decimals: 0, style: "1,234.5" });
+    expect(Date.now() - before).toBeLessThan(2000);
+  });
+});
+
+describe("a chart with labels on several levels", () => {
+  const multi = (levels: number) => {
+    const level = `<c:lvl>${["Jan", "Feb", "Mar"].map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join("")}</c:lvl>`;
+    const cat = `<c:cat><c:multiLvlStrRef><c:f>Sheet1!$A$2:$A$4</c:f><c:multiLvlStrCache><c:ptCount val="3"/>${level.repeat(levels)}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat>`;
+    const one = series(0, "B", [1, 2, 3]);
+    const from = one.indexOf("<c:cat>");
+    const to = one.indexOf("</c:cat>") + "</c:cat>".length;
+    return listPptx(deck(chartFrame(4, "c1"), { charts: [{ xml: chart(barChart(one.slice(0, from) + cat + one.slice(to))) }] }))[0];
+  };
+
+  it("offers the names of labels held as one level", () => {
+    expect(multi(1).places[0]).toMatchObject({ holds: "chart", categories: { kind: "text", names: ["Jan", "Feb", "Mar"] } });
+  });
+
+  it("offers its numbers and says the grouped labels stay", () => {
+    const slide = multi(2);
+    expect(slide.places[0]).toMatchObject({ holds: "chart", categories: null });
+    expect(slide.left.map((l) => l.reason)).toContain("grouped-categories");
+  });
+});
+
 describe("listPptx", () => {
   const byHolds = (places: ListedPlace[]) => places.map((p) => [p.holds, p.ref.shape, p.ref.kind === "chart" ? "" : p.ref.old]);
 
@@ -90,6 +156,7 @@ describe("listPptx", () => {
       ["period", "3", "October 2026"],
       ["number", "3", "41"],
       ["chart", "4", ""],
+      ["chart", "8", ""],
     ]);
     const drawn = slide.places[3];
     expect(drawn).toMatchObject({ series: [{ index: 0, values: [1, 2, 3] }], categories: { kind: "text", names: ["Jan", "Feb", "Mar"] } });
@@ -99,7 +166,6 @@ describe("listPptx", () => {
       ["smartart", undefined],
       ["shared-id", undefined],
       ["shared-id", undefined],
-      ["linked-workbook", undefined],
       ["speaker-notes", undefined],
     ]);
     expect(slide.left.every((l) => l.words.length > 10)).toBe(true);
