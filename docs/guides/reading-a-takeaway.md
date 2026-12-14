@@ -41,7 +41,7 @@ Ziffr answers early, and is less exact early on. Here is how much that matters.
 | 24 | about 8 or 9 in 10 |
 | 32 | about 9 in 10 |
 
-Ziffr needs at least 8 values to answer at all. From 8 to 11, a value inside the band reads "Too early to tell", and a value outside it is named but is only a hint: the band is then even less exact than with 12. From about 21 values the answers become fairly reliable.
+Ziffr needs at least 8 values to answer at all. From 8 to 11, a value inside the band reads "Too early to tell", and a value outside it is named but is only a hint: the band is then even less exact than with 12. Until 21 values Ziffr therefore says it is not very sure; from 21 it says fairly sure.
 
 **Did it work?** compares what happened after a date with where the trend was pointing. It is reliable for a steady Metric, one that moves up and down around its trend. It is much weaker for a Metric that drifts, where each value builds on the one before (a customer count is a typical example):
 
