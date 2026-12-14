@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { formatValue, type ValueUnit } from "../format";
 import type { Span } from "../periods";
 import type { TakeawayContext } from "../takeaways/takeaway";
-import { referenceAfter, referenceHalf, referenceShareRange, referenceTQuantile, referenceYearOnYear, referenceYearlyNoise } from "../test/reference/before-after";
+import { referenceAfter, referenceHalf, referenceReach, referenceShareRange, referenceTQuantile, referenceYearOnYear, referenceYearlyNoise } from "../test/reference/before-after";
 import { runs } from "../test/reference/check";
 import { exactOf, nearestDoubleOf } from "../test/reference/exact";
 import { close, series } from "../test/reference/methods-fixture";
@@ -46,13 +46,16 @@ function expectReference(values: (number | null)[], start: number) {
   expect(got.gap, "gap").toBe(nearestDoubleOf(ref.gap));
   expect(got.spread, "spread").toBe(Math.sqrt(nearestDoubleOf(ref.s2)));
   expect(got.fits, "fits").toBe(ref.sse.num === 0n);
-  const half = referenceHalf(ref.variance, ref.n - 2);
+  const reach = referenceReach(values.slice(0, start).flatMap((v, x) => (v === null ? [] : [{ x, y: exactOf(v) }])), ref.m, ref.n - 2);
+  const half = reach.times * Math.sqrt(nearestDoubleOf(ref.variance));
+  expect(got.ranged, "ranged").toBe(reach.ranged);
   // The bar of a claim is the half-width of the 95 % range (t at 0.975), on the same degrees of freedom.
-  expect(close(got.bar, referenceHalf(ref.variance, ref.n - 2, 0.975), 1e-12), `bar ${got.bar}`).toBe(true);
-  expect(close(got.half, half, 1e-12), `half ${got.half} vs ${half}`).toBe(true);
+  const bar = Math.max(referenceHalf(ref.variance, ref.n - 2, 0.975), reach.ranged ? half : 0);
+  expect(close(got.bar, bar, 1e-9), `bar ${got.bar} vs ${bar}`).toBe(true);
+  expect(close(got.half, half, 1e-9), `half ${got.half} vs ${half}`).toBe(true);
   expect(got.lo).toBe(got.gap - got.half);
   expect(got.hi).toBe(got.gap + got.half);
-  const range = ref.expected.num > 0n ? referenceShareRange(ref, ref.n - 2) : null;
+  const range = ref.expected.num > 0n ? referenceShareRange(ref, ref.n - 2, reach.times) : null;
   if (range) {
     const hundred = nearestDoubleOf({ num: ref.gap.num * 100n * ref.expected.den, den: ref.gap.den * ref.expected.num });
     expect(got.share!.gap, "share").toBe(hundred);
@@ -190,7 +193,9 @@ describe("before and after, properties", () => {
   props("is unchanged by adding a straight trend to every value (the line takes it up), except the slope, which rises by it", ({ before, after }) => {
     const bent = (v: number, i: number) => v + 300 * i;
     const [a, b] = [at(before, after), at(before.map((v, i) => bent(v, i)), after.map((v, i) => bent(v, before.length + i)))];
-    expect([b.gap, b.half, b.spread]).toEqual([a.gap, a.half, a.spread]);
+    expect([b.gap, b.spread]).toEqual([a.gap, a.spread]);
+    // The past misses are taken in floating point, where a bent series rounds in its last digits.
+    expect(b.half).toBeCloseTo(a.half, 6);
     expect(b.slope).toBeCloseTo(a.slope + 3, 9);
   });
   props("moves with what is added to the values after the date alone: the gap by that amount, the range not at all", ({ before, after }) => {
@@ -357,37 +362,41 @@ describe("the Takeaway of a before-and-after look", () => {
   const noise = (i: number) => ((i * 37) % 11) - 5;
   const planted = (n: number, at: number, jump: number, base = 1000) => Array.from({ length: n }, (_, i) => base + 10 * i + 8 * noise(i) + (i >= at ? jump : 0));
   it("says a planted rise, with the range around it, as a share of where the trend pointed, and carries no strength word and the footer of its own", () => {
-    const t = afterDateTakeaway("Signups", series(planted(24, 12, 150)), "month", monthStart(12), euro, ctx);
+    const t = afterDateTakeaway("Signups", series(planted(16, 12, 150)), "month", monthStart(12), euro, ctx);
     expect(t.kind).toBe("answer");
     // 12 months before the date is under a year and 3 periods: a yearly pattern cannot be told from a change, so the range is said and no claim is made.
-    expect(t.sentence).toBe("After 1 Jan 2025, Signups ran about 12.0 % above where its trend pointed (likely between +8.1 % and +16.2 %), but a yearly pattern may be the whole reason, so this is no sign that anything changed.");
-    expect(t.range).toEqual({ lo: expect.closeTo(8.0586, 3), hi: expect.closeTo(16.1599, 3), text: "+8.1 % – +16.2 %" });
+    expect(t.sentence).toBe("After 1 Jan 2025, Signups ran about 12.5 % above where its trend pointed (likely between +9.2 % and +15.9 %), but a yearly pattern may be the whole reason, so this is no sign that anything changed.");
+    expect(t.range).toEqual({ lo: expect.closeTo(9.2, 0), hi: expect.closeTo(15.9, 0), text: "+9.2 % – +15.9 %" });
     expect([t.strength, t.strengthText]).toEqual([null, null]);
     expect(t.footer).toBe(FOOTER);
-    expect(t.basis).toBe("from a straight line through the 12 months before 1 Jan 2025, compared with the 12 months since");
+    expect(t.basis).toBe("from a straight line through the 12 months before 1 Jan 2025, compared with the 4 months since");
     expect(t.assumptions).toEqual(["This assumes the trend before 1 Jan 2025 would have carried on, and that the ups and downs since are as large as those before and do not carry over from one period to the next."]);
     expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed."]);
     expect(t.numbers.map((n) => [n.label, n.text])).toEqual([
-      ["Method", "Before and after"], ["Date", "1 Jan 2025"], ["Periods before", "12"], ["Periods after", "12"], ["Trend before (per period)", "11 €"],
-      ["Where the trend pointed (average)", "1,183 €"], ["What it was (average)", "1,324 €"], ["Difference", "142 €"], ["Likely between", "99 € – 185 €"],
-      ["Difference as a share of the trend", "+8.1 % – +16.2 %"], ["Typical miss", "29 €"],
+      ["Method", "Before and after"], ["Date", "1 Jan 2025"], ["Periods before", "12"], ["Periods after", "4"], ["Trend before (per period)", "11 €"],
+      ["Where the trend pointed (average)", "1,139 €"], ["What it was (average)", "1,281 €"], ["Difference", "142 €"], ["Likely between", "107 € – 177 €"],
+      ["Difference as a share of the trend", "+9.2 % – +15.9 %"], ["Typical miss", "29 €"],
     ]);
-    expect(t.figures.map((f) => [f.label, f.text])).toEqual([["Difference", "12.0 %"], ["Likely between (low)", "+8.1 %"], ["Likely between (high)", "+16.2 %"]]);
+    expect(t.figures.map((f) => [f.label, f.text])).toEqual([["Difference", "12.5 %"], ["Likely between (low)", "+9.2 %"], ["Likely between (high)", "+15.9 %"]]);
   });
   it("finds planted differences: the range holds the planted rise and fall, and excludes it for no planted change (the fixture's planted cases)", () => {
     for (const [name, c] of Object.entries(fixture.after)) {
       const t = afterDateTakeaway("Signups", series(c.values), "month", monthStart(c.start), euro, ctx);
       expect(t.kind, name).toBe("answer");
       const gap = c.share ? c.share.gap : c.gap;
+      if (!ok(afterDate(series(c.values), "month", monthStart(c.start))).ranged) {
+        expect(t.range, name).toBeNull();
+        continue;
+      }
       expect(t.range!.lo <= gap + 1e-9 * Math.abs(gap), name).toBe(true);
       expect(t.range!.hi >= gap - 1e-9 * Math.abs(gap), name).toBe(true);
     }
-    const rise = afterDateTakeaway("Signups", series(planted(24, 12, 150)), "month", monthStart(12), euro, ctx);
+    const rise = afterDateTakeaway("Signups", series(planted(16, 12, 150)), "month", monthStart(12), euro, ctx);
     expect(rise.range!.lo).toBeGreaterThan(0);
-    const fall = afterDateTakeaway("Signups", series(planted(24, 12, -150)), "month", monthStart(12), euro, ctx);
+    const fall = afterDateTakeaway("Signups", series(planted(16, 12, -150)), "month", monthStart(12), euro, ctx);
     expect(fall.sentence).toMatch(/ran about [\d.]+ % below where its trend pointed \(likely between −[\d.]+ % and −[\d.]+ %\), but a yearly pattern may be the whole reason/);
     expect(fall.range!.hi).toBeLessThan(0);
-    const none = afterDateTakeaway("Signups", series(planted(24, 12, 0)), "month", monthStart(12), euro, ctx);
+    const none = afterDateTakeaway("Signups", series(planted(16, 12, 0)), "month", monthStart(12), euro, ctx);
     expect(none.range!.lo).toBeLessThan(0);
     expect(none.range!.hi).toBeGreaterThan(0);
     expect(none.sentence).toContain("no sign that anything changed");
@@ -420,13 +429,13 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(tinyUnit.range!.text).toMatch(/[−+]/);
   });
   it("sets a comparison Metric beside it, with its own gap and range, and says when something else may have moved both", () => {
-    const own = series(planted(24, 12, 150));
-    const flat = series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3)));
+    const own = series(planted(16, 12, 150));
+    const flat = series(Array.from({ length: 16 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3)));
     const t = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: flat, unit: euro });
-    expect(t.sentence).toMatch(/^After 1 Jan 2025, Signups ran about 12\.0 % above .* Set beside it, Visits ran .* where its trend pointed/);
+    expect(t.sentence).toMatch(/^After 1 Jan 2025, Signups ran about 12\.5 % above .* Set beside it, Visits ran .* where its trend pointed/);
     expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed.", "There is too little history to separate a yearly pattern from a change: Visits needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed."]);
     expect(t.numbers.filter((n) => n.label.startsWith("Visits: ")).length).toBe(9);
-    const moved = series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3) + (i >= 12 ? 120 : 0)));
+    const moved = series(Array.from({ length: 16 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3) + (i >= 12 ? 120 : 0)));
     const t2 = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: moved, unit: euro });
     expect(t2.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed.", "There is too little history to separate a yearly pattern from a change: Visits needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed."]);
     // With 12 months of history no claim is made about Visits either, so it is not said to have moved: the "moved both" caution has its own test with a long history.
@@ -442,18 +451,18 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(plain.chart).toBeUndefined();
   });
   it("says nothing of a Metric set beside it that ran exactly where its trend pointed, and carries the notes and cautions of the Metric set beside it", () => {
-    const own = series(planted(24, 12, 150));
-    const online = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i)), unit: euro });
+    const own = series(planted(16, 12, 150));
+    const online = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: series(Array.from({ length: 16 }, (_, i) => 500 + 5 * i)), unit: euro });
     expect(online.sentence).toMatch(/Set beside it, Visits ran exactly where its trend pointed \(likely between ±0.0 % and ±0.0 %; that range includes zero\)\.$/);
     expect(online.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed.", "There is too little history to separate a yearly pattern from a change: Visits needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed.", "The values before 1 Jan 2025 lie exactly on a straight line, so the range has no spread to go by and may be too sure."]);
     // A date inside a month: both leave that month out, and the Metric set beside it has two months without a value.
-    const gappy = series(Array.from({ length: 24 }, (_, i): number | null => (i === 3 || i === 7 ? null : 500 + 5 * i + 6 * noise(i + 3))));
+    const gappy = series(Array.from({ length: 16 }, (_, i): number | null => (i === 3 || i === 7 ? null : 500 + 5 * i + 6 * noise(i + 3))));
     const t = afterDateTakeaway("Signups", own, "month", "2025-01-15", euro, ctx, { name: "Visits", points: gappy, unit: euro });
-    expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs a year and 8 more periods of values before 15 Jan 2025, and until then no change is claimed.", "Visits: no value for 2 of 24 months, left out.", "There is too little history to separate a yearly pattern from a change: Visits needs a year and 8 more periods of values before 15 Jan 2025, and until then no change is claimed."]);
+    expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs a year and 8 more periods of values before 15 Jan 2025, and until then no change is claimed.", "Visits: no value for 2 of 16 months, left out.", "There is too little history to separate a yearly pattern from a change: Visits needs a year and 8 more periods of values before 15 Jan 2025, and until then no change is claimed."]);
     expect(t.notes).toEqual(["The month of January 2025 began before 15 Jan 2025, so it is left out.", "The month of January 2025 began before 15 Jan 2025, so it is left out."]);
   });
   it("says when the comparison cannot be set beside it, and still gives the answer for the Metric asked about", () => {
-    const own = series(planted(24, 12, 150));
+    const own = series(planted(16, 12, 150));
     const flat = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: series([1, 2, 3]), unit: euro });
     expect(flat.kind).toBe("answer");
     expect(flat.notes).toEqual(["Visits could not be set beside it.", "Not enough months yet: 3 of 6 needed."]);
@@ -492,11 +501,11 @@ describe("the Takeaway of a before-and-after look", () => {
   it("uses the first 120 periods since the date, and says so (a date years back would average a long, far extrapolation of the line)", () => {
     const long = Array.from({ length: 12 + 130 }, (_, i) => 100 + 2 * i + 9 * noise(i) + (i >= 12 ? 40 : 0));
     const t = afterDateTakeaway("A", series(long), "month", monthStart(12), euro, ctx);
-    expect(t.notes).toEqual(["Only the first 120 months with a value since 1 Jan 2025 are used."]);
+    expect(t.notes).toEqual(["Only the first 120 months with a value since 1 Jan 2025 are used.", expect.stringContaining("No likely range is given")]);
     const cut = afterDateTakeaway("A", series(long).slice(0, 12 + 120), "month", monthStart(12), euro, ctx);
     expect(t.sentence).toBe(cut.sentence);
     expect(t.basis).toContain("compared with the 120 months since");
-    expect(cut.notes).toEqual([]);
+    expect(cut.notes).toEqual([expect.stringContaining("No likely range is given")]);
   });
   it("says no share where the level the trend points to is not clearly above 0 (the ratio has no finite range), though the gap and its range stand", () => {
     const values = [-4, 5, -5, 4, -3, 6, -2, 7, 1, 0, 2];
@@ -513,13 +522,13 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(got.share!.hi - got.share!.gap).toBeGreaterThan(naive);
     expect(got.share!.hi - got.share!.gap).not.toBeCloseTo(got.share!.gap - got.share!.lo, 3);
   });
-  it("says what the range is, and never \"clear\": the false rate of a range that leaves out zero is about 1 in 5 for series with no change (400 and the 80 % range)", () => {
+  it("says what the range is, and never \"clear\": the false rate of a range that leaves out zero is at most about 1 in 5 for series with no change (1500 and the 80 % range)", () => {
     let state = 31;
     const next = () => (state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296) / 4_294_967_296;
     const gauss = () => Math.sqrt(-2 * Math.log(next() + 1e-12)) * Math.cos(2 * Math.PI * next());
     let [outside, said] = [0, 0];
     for (let r = 0; r < 1500; r++) {
-      const v = Array.from({ length: 24 }, (_, i) => Math.round((100 + 1.5 * i + 7 * gauss()) * 100) / 100);
+      const v = Array.from({ length: 16 }, (_, i) => Math.round((100 + 1.5 * i + 7 * gauss()) * 100) / 100);
       const t = afterDateTakeaway("A", series(v), "month", monthStart(12), euro, ctx);
       if (t.kind === "refusal") continue;
       if (t.range!.lo > 0 || t.range!.hi < 0) {
@@ -532,7 +541,7 @@ describe("the Takeaway of a before-and-after look", () => {
     }
     expect(said).toBe(0);
     expect(outside).toBeGreaterThan(0);
-    expect(outside / 1500).toBeGreaterThan(0.15);
+    expect(outside / 1500).toBeGreaterThan(0.1);
     expect(outside / 1500).toBeLessThan(0.25);
   });
   it("holds the minimum to the periods before the date that the line is fitted to, in the sentence, the basis and the numbers alike (6 either side of the limit, with a gap and a period holding the date)", () => {
@@ -540,13 +549,44 @@ describe("the Takeaway of a before-and-after look", () => {
     const v = [5, 9, 7, 12, 10, 14, 13, 16, 20, 22];
     const with6 = afterDateTakeaway("A", series(v), "month", "2024-07-15", euro, ctx);
     expect(with6.kind).toBe("answer");
-    expect(with6.notes).toEqual(["The month of July 2024 began before 15 Jul 2024, so it is left out."]);
+    expect(with6.notes).toEqual(["The month of July 2024 began before 15 Jul 2024, so it is left out.", "No likely range is given: it is worked out from how far a line like this one missed earlier on, and with 3 months since 15 Jul 2024 that takes at least 10 months before it."]);
     // The period that holds the date has a value, which the checks count: it is not a gap.
     expect(with6.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: A needs a year and 8 more periods of values before 15 Jul 2024, and until then no change is claimed."]);
     expect(with6.basis).toBe("from a straight line through the 6 months before 15 Jul 2024, compared with the 3 months since");
     expect(with6.numbers.filter((n) => n.label === "Periods before" || n.label === "Periods after").map((n) => n.text)).toEqual(["6", "3"]);
     const with5 = afterDateTakeaway("A", series(v), "month", "2024-06-15", euro, ctx);
     expect(with5.refusal).toBe("Not enough months yet: 5 of 6 needed.");
+  });
+  it("says no range where the earlier misses are too few to check one, and gives the rest", () => {
+    const v = planted(24, 12, 150);
+    const got = ok(afterDate(series(v), "month", monthStart(12)));
+    expect(got.ranged).toBe(false);
+    const t = afterDateTakeaway("Signups", series(v), "month", monthStart(12), euro, ctx);
+    expect(t.range).toBeNull();
+    expect(t.sentence).not.toContain("likely between");
+    expect(t.numbers.map((n) => n.label)).not.toContain("Likely between");
+    expect(t.figures.map((f) => f.label)).toEqual(["Difference"]);
+    expect(t.notes).toEqual(["No likely range is given: it is worked out from how far a line like this one missed earlier on, and with 12 months since 1 Jan 2025 that takes at least 19 months before it."]);
+  });
+  it("widens the range and the claim bar by what a line missed by earlier on, where that is more than the plain formula", () => {
+    // A slow swing: each line carried past its own end misses by far more than its scatter says.
+    const v = Array.from({ length: 30 }, (_, i) => Math.round(100 + 30 * Math.sin(i / 4) + 2 * noise(i)));
+    const got = ok(afterDate(series(v), "month", monthStart(24)));
+    const ref = reference(v, 24);
+    const plain = referenceHalf(ref.variance, ref.n - 2);
+    expect(got.ranged).toBe(true);
+    expect(got.half).toBeGreaterThan(1.25 * plain);
+    expect(got.bar).toBeGreaterThanOrEqual(got.half);
+  });
+  it("is never more than not very sure on under 36 periods that lean the same way, and says why", () => {
+    const step = (n: number) => Array.from({ length: n + 6 }, (_, i) => 100 + 2 * i + 3 * noise(i) + 14 * Math.sin(i / 3) + (i >= n ? 300 : 0));
+    const short = afterDateTakeaway("A", series(step(30)), "month", monthStart(30), euro, ctx);
+    expect(ok(afterDate(series(step(30)), "month", monthStart(30))).runsOn).toBe(true);
+    expect(short.state).toBe("found");
+    expect(short.sureness).toBe(1);
+    expect(short.cautions.some((c) => c.includes("fewer than 36 of them"))).toBe(true);
+    const long = ok(afterDate(series(step(40)), "month", monthStart(40)));
+    expect(long.runsOn).toBe(false);
   });
   it("uses the latest 120 periods before the date, and says so, giving what the 120 give", () => {
     const long = Array.from({ length: 150 }, (_, i) => 100 + 2 * i + 9 * noise(i) + (i >= 130 ? 40 : 0));
@@ -570,10 +610,11 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(q.basis).toBe("from how each of the 8 quarters before 1 Jan 2027 differed from the same quarter a year before, in a straight line, compared with the 4 quarters since");
   });
   it("carries the same numbers in the sentence as the Method gave (the gap's size, and both ends of its range, as the figures)", () => {
-    const c = fixture.after["planted-rise"];
+    const c = { values: planted(16, 12, 150), start: 12 };
     const t = afterDateTakeaway("Signups", series(c.values), "month", monthStart(c.start), euro, ctx);
+    expect(t.figures).toHaveLength(3);
     for (const f of t.figures) expect(t.sentence, f.label).toContain(f.text);
-    const share = c.share!;
+    const share = ok(afterDate(series(c.values), "month", monthStart(c.start))).share!;
     expect(t.figures[0].value).toBeCloseTo(share.gap, 9);
     expect(t.figures[1].value).toBeCloseTo(share.lo, 9);
     expect(t.figures[2].value).toBeCloseTo(share.hi, 9);

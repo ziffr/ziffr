@@ -461,9 +461,11 @@ export async function defaultRetentionFor(ws: string, who: string, metric: Reten
   return newPending(setting, who, today ?? (await workspaceToday(ws)), { periods: 0, values: 0, held_back_periods: 0, held_back_values: 0 });
 }
 
-/** Records a default Retention copied into a new Metric, and tells its owner, like any confirmed one. */
-export async function announceDefaultRetention(actor: Actor, m: Pick<Row, "id" | "slug" | "name" | "owner_id">, pending: PendingRetention): Promise<void> {
+/** Records a default Retention copied into a new Metric, and tells its owner, like any confirmed one. `quiet` records it
+ * and tells nobody (a Metric File import sends nothing at all, spec 0115; the Metric page shows the Retention). */
+export async function announceDefaultRetention(actor: Actor, m: Pick<Row, "id" | "slug" | "name" | "owner_id">, pending: PendingRetention, options: { quiet?: boolean } = {}): Promise<void> {
   await audit(actor, { kind: "metric.retention_set", object: { type: "metric", id: m.id, name: m.name }, details: { from: "none", to: summary(pending.retention), starts_on: pending.starts_on, from_default: true } });
+  if (options.quiet) return;
   await tell(actor.workspaceId, [m], [m.owner_id, actor.personId], `Retention of ${m.name}`, () => scheduledText(m, pending));
 }
 

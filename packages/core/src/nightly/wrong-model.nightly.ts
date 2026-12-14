@@ -112,7 +112,8 @@ describe("the range holds as often as it says (four in five)", () => {
       // The last 3 periods are "after": the date is the first of them. The series is one process, so the true gap is 0.
       const all: Point[] = monthly(kind.make(n, d));
       const r = afterDate(all, "month", all[n - 3].period);
-      return r.ok ? { yes: r.lo <= 0 && r.hi >= 0, warned: r.carries } : null;
+      // Where no range is said (too few earlier misses to check one), there is nothing to hold: counted as refused.
+      return r.ok && r.ranged ? { yes: r.lo <= 0 && r.hi >= 0, warned: r.carries } : null;
     });
   });
 });

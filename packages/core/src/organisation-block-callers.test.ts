@@ -26,6 +26,8 @@ const IN_WORKSPACE = core([
   "send-snapshot", "lock-summary", "auto-snapshots", "heads-up-delivery", "deck-pdf", "usage-set-up",
   // The Owner who switched on adding without asking: the request waits and the switch reads off when that Owner is blocked or the check errors.
   "organisation-auto-approval",
+  // A Metric may not be given to a person the Organisation paused, and a Metric File run does not make Metrics for one; both fail closed.
+  "metrics", "metrics-from-file-run",
 ]);
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {

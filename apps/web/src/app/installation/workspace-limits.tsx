@@ -10,14 +10,9 @@ import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
 import { setWorkspaceLimit } from "@/app/installation-actions";
 import type { WorkspaceLimitRow } from "@ziffr/core/workspace-limits-admin";
+import { limitWords } from "./limit-words";
 
 const n = (x: number) => x.toLocaleString("en-US");
-
-/** "50 (Small)", "No limit", with whether it is the Workspace's own or the default. */
-export function limitWords(r: WorkspaceLimitRow): string {
-  const value = r.limit === null ? "No limit" : `${n(r.limit)}${r.label ? ` (${r.label})` : ""}`;
-  return r.own ? value : `${value}, the default`;
-}
 
 /** The list, one row per Workspace, each with a form to change its limit. */
 export function WorkspaceLimits({ rows, pinned = false }: { rows: WorkspaceLimitRow[]; pinned?: boolean }) {

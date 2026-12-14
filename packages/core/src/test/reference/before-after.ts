@@ -51,11 +51,32 @@ export function referenceAfter(before: { x: number; y: Exact }[], after: { x: nu
   return { n, m, slope, intercept, sse, s2, expected, actual, gap, variance, quadratic };
 }
 
+/** What this kind of line missed by before the date, in spreads of the gap: from every origin k (half the values on, and at least four origins
+ * where the values allow it) the line on the first k values against the next `m`, |gap| over the root of its exact variance; the smallest size
+ * that at least 4 in 5 of one more would stay within (rank r ≥ 0.8 (j + 1), the largest where no rank is that far), from at least 4 sizes; else null. */
+export function referencePast(before: { x: number; y: Exact }[], m: number): number | null {
+  const last = before.length - m;
+  const sizes: number[] = [];
+  for (let k = Math.max(4, Math.min(Math.ceil(before.length / 2), last - 3)); k <= last; k++) {
+    const at = referenceAfter(before.slice(0, k), before.slice(k, k + m));
+    if (at.sse.num !== 0n) sizes.push(Math.abs(nearestDoubleOf(at.gap)) / Math.sqrt(nearestDoubleOf(at.variance)));
+  }
+  if (sizes.length < 4) return null;
+  sizes.sort((a, b) => a - b);
+  return sizes.find((_, i) => 5 * (i + 1) >= 4 * (sizes.length + 1)) ?? sizes[sizes.length - 1];
+}
+
+/** How many spreads either side the 80 % range takes: the t point, or the past misses' where they are a quarter wider or more; and whether a range may be said at all. */
+export function referenceReach(before: { x: number; y: Exact }[], m: number, nu: number): { times: number; ranged: boolean } {
+  const [t, past] = [referenceTQuantile(0.9, nu), referencePast(before, m)];
+  return { times: past !== null && past > 1.25 * t ? past : t, ranged: past !== null || referenceLine(before.map((p) => p.x), before.map((p) => p.y)).sse.num === 0n };
+}
+
 /** The range of the share of the trend's level, by Fieller (the ratio ρ of the mean after to the level the line gives there): the ρ for which
  * (Y − ρE)² ≤ t² · s² · (1/m + ρ² · q) holds, found by bisection outward from Y ÷ E, where it certainly holds; null where it has no end (E² ≤ t²s²q). In percent over the level. */
-export function referenceShareRange(ref: ReturnType<typeof referenceAfter>, nu: number): { lo: number; hi: number } | null {
+export function referenceShareRange(ref: ReturnType<typeof referenceAfter>, nu: number, times = referenceTQuantile(0.9, nu)): { lo: number; hi: number } | null {
   const [E, Y, s2, q, m] = [nearestDoubleOf(ref.expected), nearestDoubleOf(ref.actual), nearestDoubleOf(ref.s2), nearestDoubleOf(ref.quadratic), ref.m];
-  const t2 = referenceTQuantile(0.9, nu) ** 2;
+  const t2 = times ** 2;
   if (E * E <= t2 * s2 * q) return null;
   // A line with no miss at all has no spread: the range is the one point.
   if (s2 === 0) return { lo: 100 * (Y / E - 1), hi: 100 * (Y / E - 1) };

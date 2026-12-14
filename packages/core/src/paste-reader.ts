@@ -91,11 +91,14 @@ function split(text: string, sep: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
+  // True while the cell holds only spaces, tabs or line-break characters: tracked, not recomputed with trim() at every
+  // quote, which made a file of quotes quadratic.
+  let blank = true;
   let i = 0;
   // A quote opens a quoted cell only as the cell's first character, after spaces; anywhere else it is text.
   while (i < text.length) {
     const ch = text[i];
-    if (ch === '"' && cell.trim() === "") {
+    if (ch === '"' && blank) {
       cell = "";
       i++;
       while (i < text.length) {
@@ -103,24 +106,31 @@ function split(text: string, sep: string): string[][] {
         else if (text[i] === '"') { i++; break; }
         else cell += text[i++];
       }
+      // The quoted text is the whole cell so far; a later quote opens again only if it was blank (as before).
+      blank = cell.trim() === "";
       continue;
     }
-    if (ch === sep) { row.push(cell); cell = ""; i++; continue; }
+    if (ch === sep) { row.push(cell); cell = ""; blank = true; i++; continue; }
     if (ch === "\r" || ch === "\n") {
       row.push(cell);
       rows.push(row);
       row = [];
       cell = "";
+      blank = true;
       i += ch === "\r" && text[i + 1] === "\n" ? 2 : 1;
       continue;
     }
     cell += ch;
+    if (blank && !/\s/.test(ch)) blank = false;
     i++;
   }
   row.push(cell);
   rows.push(row);
   return rows;
 }
+
+/** `split` for the Metric File reader (one reader of quoted CSV text in the core). */
+export { split as splitDelimited };
 
 /** The size of a text in bytes of UTF-8, as it arrives in a request. */
 function bytes(text: string): number {

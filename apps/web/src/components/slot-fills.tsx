@@ -12,7 +12,8 @@ import { OfferedBadge, viewRefusal, whyNotOffered } from "./offered-pick";
 
 /** One field per Slot: a list to pick one Metric from, or boxes to tick for a Slot of several. */
 export function SlotFills({ slots, metrics, fills, onChange, original, tags = [], tagFillable = [], tagFills = [], onTagFills, offered }: {
-  slots: Pick<Slot, "label" | "multiple">[]; metrics: { id: number; name: string; unit?: string; period?: string }[]; fills: number[][]; onChange: (fills: number[][]) => void;
+  /** `note` stands for ", one or more" after the label of a Slot of several. */
+  slots: (Pick<Slot, "label" | "multiple"> & { note?: string })[]; metrics: { id: number; name: string; unit?: string; period?: string }[]; fills: number[][]; onChange: (fills: number[][]) => void;
   /** The names of the Metrics a Slot was made with, as far as the person sees them: shown as "In the original: …". */
   original?: (slot: number) => string;
   /** The Tags this person sees, and which Slots one may fill ("All Metrics tagged…", GLOSSARY: Tag); the choice per Slot. */
@@ -38,7 +39,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
     <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
     {slots.map((slot, i) => (
       <FieldSet key={i} className="min-w-0 content-start gap-1.5 max-md:[&_select]:h-11">
-        <FieldLegend variant="label" className="mb-1">{slot.label}{slot.multiple && <span className="font-normal text-muted-foreground">, one or more</span>}</FieldLegend>
+        <FieldLegend variant="label" className="mb-1">{slot.label}{slot.multiple && <span className="font-normal text-muted-foreground">, {slot.note ?? "one or more"}</span>}</FieldLegend>
         {original?.(i) && <p className="text-xs text-muted-foreground">In the original: {original(i)}</p>}
         {slot.multiple && onTagFills && tagFillable[i] && tags.length > 0 && (
           <NativeSelect

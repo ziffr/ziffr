@@ -16,6 +16,12 @@
 // freedom are 2/3 of the rows' (`degreesOf`). It assumes the ups and downs
 // after the date are as large as those before it, that each is independent of the one before, and that the trend would have
 // carried on: the Takeaway says so. It is a range, never a verdict: no strength word is given.
+//
+// The formula above trusts the line. So on the straight path the same kind of line is also asked how it did earlier: from every
+// origin with half the values before the date, fitted and carried over as many periods as there are since (`pastSpreads`). Where
+// the size 4 in 5 of those misses stayed within is a quarter larger than the t point or more (`WIDEN_FROM`), the range and the
+// claim bar widen to it; with fewer than 4 such misses no range is said. And under 36 periods (`DRIFT_HISTORY`) whose misses
+// lean the same way, a claim is never more than "not very sure".
 import { readSeries } from "../basis";
 import { fractionOf, nearest, type Fraction } from "../exact";
 import { formatDate, formatNumber, type ValueUnit } from "../format";
@@ -29,8 +35,9 @@ import { gapOutlook, type Outlook } from "../takeaways/outlook";
 import { answerTakeaway, refusalTakeaway, sayIn, stamp, type Figure, type NumberRow, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { CaseKey, Slots } from "../takeaways/wording";
 import type { Point } from "../types";
-import { carriesOver } from "./carry-over";
+import { carriesOver, carryOf } from "./carry-over";
 import { add, div, mul, sub, total, whole } from "./fractions";
+import { fourInFive } from "./range-calibration";
 import { LIKELY, tQuantile } from "./t-curve";
 
 /** The level a gap must clear before the Takeaway says anything changed: the gap's range at 95 % leaves out zero, so a Metric with no change
@@ -121,6 +128,13 @@ export type AfterDate = {
   /** The typical miss of the line before the date: √(SSE ÷ (n − 2)). */
   spread: number;
   share: { gap: number; lo: number; hi: number } | null;
+  /** Whether a range may be said. False where the gap is read on a straight line and there are too few past misses to judge the line by
+   * (under `after` + 7 periods with a value before the date): `half`, `lo`, `hi` and the ends of `share` are then those of the plain
+   * formula, which holds far less than 4 times in 5 on a Metric that drifts, and must not be shown. */
+  ranged: boolean;
+  /** Fewer than `DRIFT_HISTORY` periods with a value before the date, and neighbouring misses of the line lean the same way (r₁ above 0):
+   * such a series can drift a long way by itself, so a claim is never said with more than "not very sure". */
+  runsOn: boolean;
   fits: boolean;
   /** The misses of the line before the date carry over from one period to the next (carry-over.ts): the range takes them as independent. */
   carries: boolean;
@@ -179,6 +193,39 @@ export type Row = { period: string; y: Fraction };
  * about 2 to 1 the other way; a bar of 1 would switch to year on year on a chance dip, and 2 asks the pattern to be at least three times
  * as large as the ups and downs it hides in before the values are set against the year before. */
 export const YEARLY_BAR = 2;
+
+/** Under this many periods with a value before the date (three years of months), a claim on values whose neighbouring misses lean the same
+ * way at all is "not very sure" (`runsOn`): with no change such a Metric was told "fairly" or "quite" sure far more often than a steady one. */
+export const DRIFT_HISTORY = 36;
+
+/** The range from the past misses replaces the plain t range only where it is at least this many times wider: the few, overlapping past
+ * misses swing from series to series, and a steady series is to keep the range it had. */
+export const WIDEN_FROM = 1.25;
+
+/** How many spreads of the gap (the line's own formula) a straight line like this one missed by, 4 times in 5, before the date: for every
+ * origin k from half the values on (`m` values ahead still before the date), the line on the first k values against the mean of the next
+ * `m`, |gap| ÷ its spread; the ⌈4 (j + 1) / 5⌉-th smallest of the j sizes (`fourInFive`). Null with fewer than 4. `x` are the positions in
+ * the calendar and `y` the values less the first; only the latest `MAX_PERIODS` are tried, as a Takeaway reads no more. */
+function pastSpreads(x: readonly number[], y: readonly number[], m: number): number | null {
+  const n = Math.min(x.length, MAX_PERIODS);
+  const [xs, ys] = [x.slice(-n), y.slice(-n)];
+  const last = n - m;
+  const flat = 1e-9 * Math.max(...ys.map(Math.abs), 0);
+  const mean = (a: readonly number[]) => a.reduce((s, v) => s + v, 0) / a.length;
+  const sizes: number[] = [];
+  for (let k = Math.max(4, Math.min(Math.ceil(n / 2), last - 3)); k <= last; k++) {
+    const [px, py] = [xs.slice(0, k), ys.slice(0, k)];
+    const [mx, my] = [mean(px), mean(py)];
+    const sxx = px.reduce((s, v) => s + (v - mx) ** 2, 0);
+    const slope = px.reduce((s, v, i) => s + (v - mx) * (py[i] - my), 0) / sxx;
+    const miss = Math.sqrt(py.reduce((s, v, i) => s + (v - my - slope * (px[i] - mx)) ** 2, 0) / (k - 2));
+    // Values exactly on a line have no spread to count in (only the rounding of the sums is left).
+    if (miss <= flat) continue;
+    const reach = mean(xs.slice(k, k + m)) - mx;
+    sizes.push(Math.abs(mean(ys.slice(k, k + m)) - my - slope * reach) / (miss * Math.sqrt(1 / m + 1 / k + (reach * reach) / sxx)));
+  }
+  return fourInFive(sizes);
+}
 
 /** A yearly pattern is also told by the values before the date themselves: their misses from the straight line, sorted by their position in
  * the year (the month, say), differ between positions `SEASON_BAR` times as much as within one (the ratio of the two mean squares, each
@@ -321,9 +368,15 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   const df = noise ? Math.max(1, Math.floor(noise.df)) : n - 2;
   const valueVariance = noise ? nearest(sse) / noise.divisor : nearest(variance);
   const spreadOfGap = Math.sqrt(noise ? valueVariance * noise.factor : nearest(mul(variance, factor)));
-  const half = tQuantile(LIKELY, df) * spreadOfGap;
-  // The bar for a claim (`CLAIM`): the gap's range at 95 %, of which only the half-width is kept.
-  const bar = tQuantile(CLAIM, df) * spreadOfGap;
+  // The 80 % range on a straight line: the t point, or what this kind of line missed by before the date where that is clearly more
+  // (`pastSpreads`). Year on year the noise has its own reckoning (`yearlyNoise`) and the range stays the t range.
+  const t = tQuantile(LIKELY, df);
+  const past = base ? null : pastSpreads(xs.map(nearest), ys.map((y) => nearest(sub(y, ys[0]))), after.length);
+  const ranged = base !== null || sse.num === ZERO || past !== null;
+  const times = past !== null && past > WIDEN_FROM * t ? past : t;
+  const half = times * spreadOfGap;
+  // The bar for a claim (`CLAIM`): the gap's range at 95 %, of which only the half-width is kept; and never inside the range that is said.
+  const bar = Math.max(tQuantile(CLAIM, df) * spreadOfGap, ranged ? half : 0);
   const [gapNumber, expectedNumber] = [nearest(gap), nearest(base ? add(expected, base) : expected)];
   const [lo, hi] = [gapNumber - half, gapNumber + half];
   const spread = Math.sqrt(valueVariance);
@@ -335,7 +388,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   // (g ≥ 1) the ratio has no finite range, and no share is said.
   let share: AfterDate["share"] = null;
   if (!base && expected.num > ZERO) {
-    const [t2, level2] = [tQuantile(LIKELY, df) ** 2, mul(expected, expected)];
+    const [t2, level2] = [times ** 2, mul(expected, expected)];
     const [u, g, h] = [nearest(div(mya, expected)), t2 * nearest(div(mul(variance, add(div(whole(1), whole(n)), div(mul(reach, reach), sxx))), level2)), t2 * nearest(div(variance, mul(whole(after.length), level2)))];
     // Stryker disable next-line EqualityOperator: g is t² times a fraction and is never exactly 1, where the range would have no end.
     if (g < 1) {
@@ -347,12 +400,12 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, df, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, df, half, bar, lo, hi, spread, share, ranged, runsOn: (links ? links.size : n) < DRIFT_HISTORY && carryOf(misses) > 0, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
 type Refused = { refusals: string[] };
-type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]>; judged: Judgement; outlook: Outlook };
+type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: Takeaway["range"]; judged: Judgement; outlook: Outlook };
 const refused = (x: Refused | Piece): x is Refused => "refusals" in x;
 
 // One series' Takeaway pieces: the date, the checks, the gap and its range written in the unit (or as a share of the trend).
@@ -386,7 +439,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const [unitUsed, values, base] = result.share ? [SHARE_UNIT, result.share, SHARE_UNIT.decimals] : [unit, { gap: result.gap, lo: result.lo, hi: result.hi }, unit.decimals];
   // Where the values before lie exactly on a line the range is not said, and its ends differ from the gap only by the last digits of the sums: spelling
   // them apart would print the gap with 15 decimals ("ran about 15.810276679841897 %"), so the gap alone sets the digits.
-  const decimals = decimalsApart(result.fits ? [values.gap] : [values.gap, values.lo, values.hi], base, style);
+  const decimals = decimalsApart(result.fits || !result.ranged ? [values.gap] : [values.gap, values.lo, values.hi], base, style);
   if (decimals === null) return refuse(text("refuse-tiny", { name }));
   const [lo, hi] = [signedText(values.lo, unitUsed, decimals, style), signedText(values.hi, unitUsed, decimals, style)];
   // A claim is made on the 95 % bar, not on the 80 % range that is printed (`CLAIM`): the gap is further from 0 than the bar.
@@ -414,7 +467,12 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : result.fits ? "ba-straight" : result.carries ? "ba-carry" : clear ? "ba-clear" : "ba-unclear";
   const [cycle, pattern] = SEASON_LENGTH[span] === 7 ? ["week", "weekly"] : ["year", "yearly"];
   const back = `a ${cycle} before`;
-  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, since, gap: gapText, lo, hi, n: result.after, back, cycle, pattern });
+  const between = result.ranged ? text(key === "ba-level" ? "ba-range-level" : "ba-range", { lo, hi }) : "";
+  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, since, gap: gapText, between, n: result.after, back, cycle, pattern });
+  if (!result.ranged) notes.push(text("ba-note-no-range", { since, m: result.after, need: result.after + 7 }));
+  // Under three years of a Metric whose values run on from one to the next, a claim stays at the lowest step (`runsOn`), and says why.
+  const runsOn = claims && result.runsOn;
+  if (runsOn) cautions.push(text("caution-ba-runs-on", { since, n: DRIFT_HISTORY }));
   if (yearly) notes.push(text("ba-note-year", { name, cycle, back }));
   if (result.unmatched > 0) notes.push(text("ba-note-year-left", { n: result.unmatched, since, back }));
   if (result.maybe) cautions.push(text("caution-ba-maybe", { name, since, pattern, back }));
@@ -423,11 +481,12 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   if (result.carries) cautions.push(text("caution-carry-over", { name }));
   // Show the numbers: every figure in the Metric's unit, with as many decimals as keep it from reading as 0.
   const written = (v: number) => plainValue(v, unit, unit.decimals, style);
-  const between = (a: string, b: string) => `${a} \u2013 ${b}`;
+  const span2 = (a: string, b: string) => `${a} \u2013 ${b}`;
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
   // Spec 0109: found where the bar is cleared; else "nothing stands out" only where a clear step (3 times the usual misses) would have shown. Where the pattern cannot be told
   // from a change, the misses carry over or the values lie on an exact line, the reading cannot be trusted, so it is never "nothing".
-  const judged = gapJudgement({ claims, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
+  const read = gapJudgement({ claims, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
+  const judged = runsOn ? atMost(read, 1) : read;
   return {
     sentence,
     clear: claims,
@@ -444,10 +503,9 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
     // The numbers in the sentence, as they are written there: the size of the gap (its word says above or below) and the two ends.
     figures: [
       { label: text("numbers-gap"), value: Math.abs(values.gap), text: size },
-      { label: `${text("numbers-range")} (low)`, value: values.lo, text: lo },
-      { label: `${text("numbers-range")} (high)`, value: values.hi, text: hi },
+      ...(result.ranged ? [{ label: `${text("numbers-range")} (low)`, value: values.lo, text: lo }, { label: `${text("numbers-range")} (high)`, value: values.hi, text: hi }] : []),
     ],
-    range: { lo: values.lo, hi: values.hi, text: between(lo, hi) },
+    range: result.ranged ? { lo: values.lo, hi: values.hi, text: span2(lo, hi) } : null,
     numbers: [
       row("numbers-before", formatNumber(result.before, 0, style)),
       row("numbers-after", formatNumber(result.after, 0, style)),
@@ -455,8 +513,8 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
       row("numbers-trend-level", written(result.expected)),
       row("numbers-actual", written(result.actual)),
       row("numbers-gap", written(result.gap)),
-      row("numbers-range", between(written(result.lo), written(result.hi))),
-      ...(result.share ? [row("numbers-gap-share", between(lo, hi))] : []),
+      ...(result.ranged ? [row("numbers-range", span2(written(result.lo), written(result.hi)))] : []),
+      ...(result.ranged && result.share ? [row("numbers-gap-share", span2(lo, hi))] : []),
       row("numbers-miss", written(result.spread)),
     ],
   };

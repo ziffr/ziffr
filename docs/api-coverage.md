@@ -304,6 +304,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setPinnedOrder` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `metricSet` (dashboard-metric-set.ts): the Metric Set is edited on the dashboard's screen; no API route for it yet
 - `saveMetricSet` (dashboard-metric-set.ts): the Metric Set is edited on the dashboard's screen; no API route for it yet
+- `widgetMetricChoice` (widget-list-edit.ts): the tick list of a Widget's menu on the dashboard's screen; a program changes a Widget through the API's widget endpoints
+- `setWidgetMetrics` (widget-list-edit.ts): the save of the same tick list; no API route for it yet
 - `previewAddToEvery` (dashboard-metric-set.ts): the question asked on screen before "Add to every widget"
 - `addToEveryWidget` (dashboard-metric-set.ts): one step on the dashboard's screen; a program changes each widget's Metrics itself
 - `setMySettableLimit` (limits.ts): Your profile, Your limits (#518)
@@ -821,6 +823,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `offeredTiles` (offered-dashboards.ts): the offered block of a person's own Dashboard page (audience member); no API or MCP route reaches it, a key never sees an Offered Metric until spec 0088 ticket 7 (#1994)
 - `bulkContentAction` (content-bulk.ts): revokes the View Links ticked on the Content page, for Owners and Admins (spec 0084 ticket C3); a person's change that no API or MCP route reaches and a key never may
 - `bulkCreateViewLinks` (content-bulk.ts): makes a live View Link for each ticked Dashboard or Deck the person owns, from the Content page (ticket #2083); a person's change that no API or MCP route reaches and a key never may
+- `previewMetricsFromFile` (metrics-from-file-run.ts): shows what a Metric File would make, for a Workspace Owner or Admin signed in as a person (ticket #3040); an upload screen is the only caller and a key never may
+- `createMetricsFromFile` (metrics-from-file-run.ts): makes the Metrics of a Metric File with a chosen owner, for a Workspace Owner or Admin signed in as a person (ticket #3040); a key never may, since it sets who owns a Metric
 - `handOverContent` (content-handover.ts): hands ticked Dashboards and Decks, or everything one person owns, to another member from the Content page, for Owners and Admins (spec 0084 ticket C4); a person's change that no API or MCP route reaches and a key never may
 - `previewContentDelete` (content-delete.ts): the preview of what a delete from the Content page would remove and why the rest stays (spec 0084 ticket C5); a person's read that no API or MCP route reaches and a key never may
 - `exportContentRecord` (content-delete.ts): the one record download that unlocks a delete from the Content page (spec 0084 ticket C5, spec 0065); a person's read that no API or MCP route reaches and a key never may
