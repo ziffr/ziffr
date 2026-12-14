@@ -27,6 +27,12 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
     case "Removal request withdrawn": return `${who} withdrew a request to remove ${whom}${inWorkspace(l.workspace)}.`;
     case "Removal request answered": return l.removed === false ? `${who} said not now to removing ${whom}${inWorkspace(l.workspace)}.` : `${who} removed ${whom}${inWorkspace(l.workspace)} after the request.`;
     case "Removed now": return `${who} removed ${whom}${inWorkspace(l.workspace)} at once.`;
+    case "Billing offered": return `${who} offered ${whom} to take over billing.`;
+    case "Billing accepted": return `${who} took over billing.`;
+    case "Billing declined": return `${who} said no to taking over billing.`;
+    case "Billing offer withdrawn": return `${who} withdrew the offer of billing to ${whom}.`;
+    case "Billing default changed": return `${whom} no longer holds billing; the first Organisation Admin does.`;
+    case "Billing taken by first buyer": return `${who} became the Billing Owner by buying the Plan.`;
     default: return `${who}: ${l.kind}.`;
   }
 }
