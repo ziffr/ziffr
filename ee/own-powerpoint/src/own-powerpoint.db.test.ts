@@ -3,17 +3,17 @@
 // uploader's membership.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Actor, Forbidden, Refused } from "./actor";
-import { db } from "./db";
-import { DemoReadOnly } from "./demo";
-import { removeMember } from "./handover";
+import { type Actor, Forbidden, Refused } from "@ziffr/core/actor";
+import { db } from "@ziffr/core/db";
+import { DemoReadOnly } from "@ziffr/core/demo";
+import { removeMember } from "@ziffr/core/handover";
 import { deleteOwnPowerpoint, forgetOldUploads, listOwnPowerpoints, OWN_POWERPOINT_LIMITS, replaceOwnPowerpoint, uploadOwnPowerpoint } from "./own-powerpoint";
-import { openRows } from "./sealed-columns";
-import { DEMO_WORKSPACE_ID } from "./team";
-import { workspace } from "./test/db-fixtures";
-import { deck, paragraph, run, textBox } from "./test/pptx-deck";
-import { reencryptionJob } from "./workspace-key-job";
-import { forgetWorkspaceKey, isSealed } from "./workspace-keys";
+import { openRows } from "@ziffr/core/sealed-columns";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
+import { workspace } from "@ziffr/core/test/db-fixtures";
+import { deck, paragraph, run, textBox } from "@ziffr/core/test/pptx-deck";
+import { reencryptionJob } from "@ziffr/core/workspace-key-job";
+import { forgetWorkspaceKey, isSealed } from "@ziffr/core/workspace-keys";
 
 const FILE = deck(textBox(2, paragraph(run("Revenue 1"))));
 const upload = (name = "Board.pptx", bytes: unknown = FILE) => ({ name, bytes });

@@ -179,7 +179,7 @@ All recommendations were accepted.
 1. **Who may use one file:** only its uploader.
 2. **A place with no value:** `n/a` (a gap in a chart), never the old number.
 3. **Left places:** listed on the check screen, not marked in the file.
-4. **Plans:** a Feature Access key, on in Team, Business and the Trial. The `ee/` question (AGENTS.md rule 9) is still to be settled before ticket 5.
+4. **Plans:** a Feature Access key, on in Team, Business and the Trial. It is a paid feature (AGENTS.md rule 9, owner's decision 2026-12-14): storage and its operations are in `ee/own-powerpoint/`, and the filling rules and screens of later tickets go in `ee/` too. Reading and filling a `.pptx` stays open in `packages/core/src/pptx`, and the Feature Access gate stays in `feature-access.ts`.
 5. **think-cell:** left out.
 6. **A chart linked to an outside workbook:** not refused; the link is removed in the returned copy.
 7. **Test decks:** found by us, from public sources.

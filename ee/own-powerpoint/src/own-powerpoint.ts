@@ -5,15 +5,16 @@
 // file of somebody else answers like one that does not exist. The upload is untrusted: size first, then openPptx in a
 // worker with a time and a memory limit, before anything is stored. An upload keeps its slot until the row is written, since
 // sealing and encoding copy the file several times over. Slots and the hourly number are per server process.
+// A paid feature (Ziffr Business License, see ../../LICENSE): who may use it is Feature Access, in the open core.
 import { randomUUID } from "node:crypto";
-import { type Actor, can, Forbidden, Refused } from "./actor";
-import { audit } from "./audit-log";
-import { db } from "./db";
-import { refuseInDemo } from "./demo";
-import { assertFeature } from "./feature-access";
-import { checkPptxInWorker, PptxTooHeavy } from "./pptx/in-worker";
-import { PptxRefused } from "./pptx/xml";
-import { openRows, sealRow } from "./sealed-columns";
+import { type Actor, can, Forbidden, Refused } from "@ziffr/core/actor";
+import { audit } from "@ziffr/core/audit-log";
+import { db } from "@ziffr/core/db";
+import { refuseInDemo } from "@ziffr/core/demo";
+import { assertFeature } from "@ziffr/core/feature-access";
+import { checkPptxInWorker, PptxTooHeavy } from "@ziffr/core/pptx/in-worker";
+import { PptxRefused } from "@ziffr/core/pptx/xml";
+import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 
 /** The limits of an Own PowerPoint. The number of files is enforced by the database too. */
 export const OWN_POWERPOINT_LIMITS = { bytes: 20 * 1024 * 1024, files: 10, nameLength: 200, uploadsPerHour: 30, atOnce: 2 } as const;
