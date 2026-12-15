@@ -38,7 +38,7 @@ const receive = async (o: Parameters<typeof reply>[0]) => receiveEmail(await par
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 async function promptFor() {
   const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ann = await w.person("member", { email: address("ann") });
-  const m = await w.metric(sara, { name: "Field visits", sources: ["web_form", "mail"], submission_rule: "overwrite" }); await w.token(m.id, ann);
+  const m = await w.metric(sara, { name: "Field visits", sources: ["web_form", "mail"], submission_rule: "overwrite" }); await w.token(m.id, ann); await w.share(m.id, ann);
   await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara });
   const { data: d } = await db().from("deliveries").select("id, reply_token").eq("workspace_id", w.id).eq("recipient_id", ann).eq("kind", "prompt").single();
   return { w, sara, ann, m, d: d!, annMail: await emailOf(ann) };
@@ -193,6 +193,7 @@ describe("held replies", () => {
   it("holds a reply about a question and a Correction line, and posts them to the Thread only when confirmed", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
     const m = await w.metric(sara, { name: "Revenue" });
+    await w.share(m.id, ben);
     const actionId = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ben, text: "Is October right?" });
     const { data: d } = await db().from("deliveries").select("id, reply_token").eq("action_id", actionId).eq("recipient_id", ben).single();
     const benMail = await emailOf(ben);
@@ -226,6 +227,7 @@ describe("held replies", () => {
   it("holds at most the words it shows, and takes no confirmation for an Action that became an Approval or a reply address that ran out", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
     const m = await w.metric(sara, { name: "Revenue" });
+    await w.share(m.id, ben);
     const actionId = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ben, text: "Is October right?" });
     const { data: d } = await db().from("deliveries").select("id, reply_token").eq("action_id", actionId).eq("recipient_id", ben).single();
     const benMail = await emailOf(ben);

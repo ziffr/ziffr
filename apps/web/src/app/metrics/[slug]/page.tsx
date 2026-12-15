@@ -10,6 +10,7 @@ import { getAllSeries, getAttainmentMethod, getLastValues, getMetricSeries, getN
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
+import { whoCanBeAsked } from "@ziffr/core/questions";
 import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
 import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
@@ -172,6 +173,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The analyses ready for this Metric are worked out only for its Analysis tab.
 
   if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
+  // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
+  const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => p.id !== viewer && !p.contact).map((p) => p.id)));
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
   const teams = await teamsOffered(actor.workspaceId);
   const readyP = tab === "analysis" ? readyFor(actor, metric.id) : Promise.resolve([] as Awaited<ReturnType<typeof readyFor>>);
@@ -317,7 +320,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
-            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
+            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} />
           )}
           {/* On a phone the card stands under the figures and the line; from 768 px it is in the aside. */}
           <Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="md:hidden" /></Suspense>

@@ -128,6 +128,7 @@ describe("Breakdown labels", () => {
     const { getActions } = await import("./workspace-data");
     const w = await setup();
     const ana = await w.person("member");
+    await w.share(w.m.id, ana);
     const id = await ask(w.actor(w.ben, "member"), { metricId: w.m.id, period: month(), assigneeId: ana, text: "Why?", breakdownLabel: "Hamburg" });
     const { data } = await db().from("actions").select("breakdown_label").eq("id", id).single();
     if (sealing) { expect(isSealed(data!.breakdown_label)).toBe(true); expect(data!.breakdown_label).not.toContain("Hamburg"); }

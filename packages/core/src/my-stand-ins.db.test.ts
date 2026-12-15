@@ -40,6 +40,7 @@ describe("the ticket system as a Delivery Preference", () => {
   it("cannot be picked for one message either", async () => {
     const w = await ws(); const owner = await w.person("owner"); const ben = await w.person("member");
     const metric = await w.metric(owner, { name: "Orders" });
+    await w.share(metric.id, ben);
     const id = await ask(w.actor(owner), { metricId: metric.id, period: "2026-01-01", assigneeId: ben, kind: "task", text: "Look into it", via: "tickets" });
     const { data } = await db().from("deliveries").select("connector").eq("action_id", id).eq("recipient_id", ben);
     expect(data).toEqual([{ connector: "email" }]);
