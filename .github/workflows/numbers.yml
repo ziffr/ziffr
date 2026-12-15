@@ -1,7 +1,7 @@
 # The full verification of calculations (spec 0022, docs/guides/calculation-tests.md), every night with a new seed,
 # and mutation testing of every calculation module, whatever changed: a seed that finds a case the pull requests' runs missed shows up here. Also runs on demand.
-# Mutating every module in one job takes far longer than a job may run (#2502), so each module has a job of its own and
-# the `score` job puts their results together and holds the 95 % of all modules.
+# Mutating every module in one job takes far longer than a job may run (#2502), so each module has a job of its own, a
+# slow one several (PARTS in mutation-merge.mjs), and the `score` job puts their results together and holds the 95 % of all modules.
 name: Numbers
 on:
   schedule:
@@ -24,7 +24,7 @@ jobs:
       - name: Calculations against the reference, full strength
         run: pnpm --filter @ziffr/core test:numbers
 
-  # One entry per calculation module, numbered for the artifact names.
+  # One entry per calculation module, or per part of one, numbered for the artifact names.
   modules:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -37,7 +37,7 @@ jobs:
 
   mutation:
     needs: modules
-    name: mutation (${{ matrix.module }})
+    name: mutation (${{ matrix.module }}${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -55,12 +55,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Mutation testing of ${{ matrix.module }}
+      - name: Mutation testing of ${{ matrix.module }}${{ matrix.label }}
         env:
           NUMBERS_RUNS: "30"
           STRYKER_CONCURRENCY: "2"
           MUTATION_SHARD: "1"
           MODULE: ${{ matrix.module }}
+          # Empty for a module that has one job.
+          MUTATION_PART: ${{ matrix.part }}
         run: pnpm --filter @ziffr/core exec stryker run --incremental --force --mutate "$MODULE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
