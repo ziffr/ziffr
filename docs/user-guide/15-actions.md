@@ -46,7 +46,7 @@ The form has these options:
 |---|---|
 | **Question** / **Task** | Choose what kind of Action this is. You can switch at any time. |
 | **About** | The period the Action is about, with its value. The list shows the most recent 36 periods. If you started from a Breakdown row, the form says which row. |
-| **Ask** / **Assign to** | The person who should answer or do it. Ziffr suggests whoever sends in the Metric's values, else its Metric Owner. Only people who sign in can be chosen, not Contacts. |
+| **Ask** / **Assign to** | The person who should answer or do it. Ziffr suggests whoever sends in the Metric's values, else its Metric Owner. Only people who sign in and can see the Metric can be chosen, not Contacts; to ask someone else, share the Metric with them first. |
 | The text | What you want to know or want done. Ziffr writes a first draft, such as "Why is cost so high in March 2026?" when the value is outside its Target Range. Change it as you like. |
 | **Due** | For a Task only: the day it should be done. Leave it empty for no Due Date. |
 | **Who can read** | **Everyone**, or one Group, such as "Management only". See [Who can read an Action](#who-can-read-an-action). |

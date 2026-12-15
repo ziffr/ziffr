@@ -173,6 +173,11 @@ export async function getHistory(metricId: number) {
   return dash.metricHistory(await currentActor(), Number(metricId));
 }
 
+/** Of the given people, those who can see the Metric and so may be asked about it; the core checks who asks. */
+export async function peopleWhoSee(metricId: number, personIds: string[]) {
+  return questions.whoCanBeAsked(await currentActor(), Number(metricId), Array.isArray(personIds) ? personIds.map(String) : []);
+}
+
 /** Ask a Question or assign a Task right where the viewer is. */
 export async function assignInPlace(input: { metricId: number; period: string; assigneeId: string; kind: ActionKind; text: string; due?: string | null; breakdownLabel?: string | null; via?: ConnectorId | null; readGroupId?: number | null }) {
   return attemptAsVisitor("canvas-actions:assignInPlace", async () => {

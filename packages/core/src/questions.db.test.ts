@@ -79,6 +79,16 @@ describe("questions and tasks", () => {
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(2);
     expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(ASKS_PER_KEY_CREATOR_PER_DAY);
   });
+  it("saves only the columns ask passes: a row with a status or a time of its own does not set them", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const m = await w.metric(sara);
+    await w.share(m.id, ben);
+    const row = { workspace_id: w.id, metric_id: m.id, period_start: month, asker_id: sara, assignee_id: ben, question: "x", kind: "question", status: "closed", created_at: "2001-01-01T00:00:00Z" };
+    const { data, error } = await db().rpc("ask_within_limits", { p_row: { ...row, id: 987654321 }, p_asker_limit: 5, p_assignee_limit: null });
+    expect(error).toBeNull();
+    const [saved] = await rowsOf("actions", { id: (data as { id: number }).id });
+    expect(saved.status).toBe("open");
+    expect(String(saved.created_at).startsWith("2001")).toBe(false);
+  });
   it("lets only the people on a Thread reply, only the asker close, only the assignee finish", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
     const m = await w.metric(sara);

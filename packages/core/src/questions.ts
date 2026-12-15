@@ -46,6 +46,16 @@ async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: st
   throw new Refused(`${name} cannot see this Metric; share it with ${name === "This person" ? "them" : name} first.`);
 }
 
+/** Of the given people, those who may be asked about the Metric because they can see it: what a person picker offers, so the refusal of
+ * `ask` is not met by choosing. Nothing is returned for a Metric the actor does not see. */
+export async function whoCanBeAsked(actor: Actor, metricId: number, candidateIds: string[]): Promise<string[]> {
+  await assertSeesMetrics(actor, [Number(metricId)]);
+  const metrics = await getMetrics(actor.workspaceId);
+  const ids = candidateIds.slice(0, 500).map(String);
+  const sees = await Promise.all(ids.map(async (id) => (await visibleMetricIds(actor.workspaceId, id, metrics)).has(Number(metricId))));
+  return ids.filter((_, i) => sees[i]);
+}
+
 /** Saves the Action unless the day's limits (ask-limits.ts) are used up, counting and saving in one database transaction
  * (`ask_within_limits` locks the asker, and for a key or assistant the assignee) so that asks made at the same moment cannot all
  * pass the count. The words are sealed here as insertSealed does, as the key is not in the database. A count that cannot be made

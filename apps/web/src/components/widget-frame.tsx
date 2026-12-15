@@ -33,7 +33,7 @@ import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
 import { resolverFrom } from "@ziffr/core/compare";
 import { placeWidgetAsking } from "@/lib/place-consenting";
-import { applyTemplate, assignInPlace, getHistory, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
+import { applyTemplate, assignInPlace, getHistory, peopleWhoSee, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
 import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
@@ -495,11 +495,16 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
 
 function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: { kind: ActionKind; setKind: (k: ActionKind) => void; metric: CanvasData["metrics"][number]; data: CanvasData; initialPeriod: string | null; row: string | null; onDone: (id: number, who: string) => void }) {
   const pts = [...(data.series[metric.slug] ?? [])].reverse();
-  const others = data.people.filter((p) => p.id !== data.viewer && !p.contact); // Contacts are not asked in threads
+  const candidates = data.people.filter((p) => p.id !== data.viewer && !p.contact); // Contacts are not asked in threads
+  // Only people who can see the Metric are offered: the core refuses asking anyone else, so the list never invites it.
+  const [seeing, setSeeing] = useState<Set<string> | null>(null);
+  useEffect(() => { void peopleWhoSee(metric.id, candidates.map((p) => p.id)).then((ids) => setSeeing(new Set(ids)), () => setSeeing(new Set())); }, [metric.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const others = seeing ? candidates.filter((p) => seeing.has(p.id)) : candidates;
   const [period, setPeriod] = useState(initialPeriod ?? pts[0]?.period ?? "");
   // Default recipient: whoever reports the metric, else its owner.
   const preferred = [...(data.submitters[metric.id] ?? []), metric.owner_id].find((id) => id !== data.viewer);
-  const [assignee, setAssignee] = useState(preferred ?? others[0]?.id);
+  const [chosen, setAssignee] = useState(preferred ?? others[0]?.id);
+  const assignee = others.some((p) => p.id === chosen) ? chosen : others[0]?.id;
   const draft = (p: string) => {
     const label = periodLabel(p, metric.period, data.yearStart);
     // About one row of a breakdown: "What happened with France in October 2026?"
@@ -571,7 +576,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           </NativeSelect>
         </Field>
       </div>
-      <Button type="submit" className="w-full" disabled={pending || !text.trim()}>{kind === "task" ? "Assign task" : "Send question"}</Button>
+      <Button type="submit" className="w-full" disabled={pending || !text.trim() || !assignee}>{kind === "task" ? "Assign task" : "Send question"}</Button>
     </form>
   );
 }
