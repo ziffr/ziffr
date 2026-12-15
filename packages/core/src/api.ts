@@ -20,7 +20,9 @@ import { openRows } from "./sealed-columns";
 import { workflowFacts, type ApiMetricWorkflow, type ApiNextAsked, type ApiNextDue } from "./api-metric-workflow";
 import { linkTo } from "./deliveries";
 import { recordView } from "./usage";
-import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInputs, formulaTargets, heldPeriods } from "./workspace-data";
+import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, getSeriesValues, withInputs, formulaTargets, heldPeriods } from "./workspace-data";
+import { attainment, targetFor } from "./compare";
+import { attainmentMethodOf } from "./workspace-settings";
 import { listRows, type ListedRow } from "./breakdown-parts";
 import type { Action, BreakdownRow, Metric } from "./types";
 import { otherNamesFrom } from "./other-names";
@@ -194,6 +196,10 @@ export type ValueState = "recorded" | "awaiting_approval" | "locked";
 export type ApiObservation = {
   period: string; value: number; state: ValueState; submitter: string | null; submitter_name: string | null;
   submitted_at: string | null; source: string | null; has_thread: boolean; breakdown: ListedRow[] | null;
+  /** The target that applied to the period: its Target Series value, else the Metric's Target Range (null: none; always null on a Condensed Value). */
+  target_min: number | null; target_max: number | null;
+  /** Its Attainment in % against that target, as the app shows it (GLOSSARY: Attainment); null where Ziffr gives none. */
+  attainment: number | null;
   /** Read only (spec 0046): the id and name of the person who entered the value for its submitter (a Filled-in Value),
    * or null when the submitter entered it. Always null for a key whose creator is a Guest. */
   entered_by?: string | null; entered_by_name?: string | null;
@@ -263,10 +269,21 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     readableThreads(actor, metric, page.map((p) => p.period)),
   ]);
   const withThread = new Set(threads.map((t) => t.period_start));
+  // Attainment and the target of each period come from the same core functions the app's screens use (compare.ts):
+  // the Target Series value of the period, else the Metric's Target Range, and the Metric's own method or the Workspace's.
+  // Visibility: both are worked out from this Metric's own value and target, which the key's creator may already read
+  // (visibleMetric above), so they tell nothing the Metric's own fields do not.
+  const [method, { targets: series }] = await Promise.all([attainmentMethodOf(ws), getSeriesValues(ws, [metric.id])]);
+  const aim = (period: string, value: number) => {
+    const t = targetFor(metric, period, series[metric.id]);
+    const num = (x: unknown) => (x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Number(x));
+    const bounds = { min: num(t.min), max: num(t.max) };
+    return { target_min: bounds.min, target_max: bounds.max, attainment: attainment(metric, value, bounds, method) };
+  };
   return {
     items: page.map((p) => p.condensed
-      ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null }
-      : { period: p.period, value: p.value, state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
+      ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null, target_min: null, target_max: null, attainment: null }
+      : { period: p.period, value: p.value, ...aim(p.period, p.value), state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
     next: points.length > limit ? page[page.length - 1].period : null,
   };
 }

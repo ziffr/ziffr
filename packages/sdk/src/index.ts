@@ -102,6 +102,11 @@ export type Observation = {
   state: "recorded" | "awaiting_approval" | "locked";
   /** True only on a running total that is not final yet: the number can still grow. */
   so_far?: true;
+  /** The target that applied to the period: its Target Series value, else the Metric's Target Range; null for none, and on a Condensed Value. */
+  target_min: number | null;
+  target_max: number | null;
+  /** Attainment in percent against that target, higher always better, the number the app shows (by the Metric's Attainment method or the Workspace's); null where Ziffr gives none. */
+  attainment: number | null;
   /** The submitter's person id (see `people`), or null. */
   submitter: string | null;
   /** The submitter's name, or null. */

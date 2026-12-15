@@ -607,7 +607,7 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 
 `GET /metrics/{slug}/observations` · scope `metrics:read`
 
-The Metric's values for the periods from `from` to `to` (first days, both included), oldest first, with state, who submitted it (id and name), when and through which Source, whether a Thread the key's creator may read exists (`has_thread`), and the Breakdown. A Derived Metric's values are computed. Periods a Retention condensed are listed as one item for the span, marked with `condensed_from` (how many periods it was made from) and `period_end`.
+The Metric's values for the periods from `from` to `to` (first days, both included), oldest first, with state, who submitted it (id and name), when and through which Source, the target that applied to the period and its `attainment`, whether a Thread the key's creator may read exists (`has_thread`), and the Breakdown. A Derived Metric's values are computed. Periods a Retention condensed are listed as one item for the span, marked with `condensed_from` (how many periods it was made from) and `period_end`.
 
 **Parameters**
 
@@ -634,6 +634,9 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 | `items[].entered_by` | string or null | no | Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API. |
 | `items[].entered_by_name` | string or null | no | Their name; null with `entered_by`. |
 | `items[].so_far` | boolean | no | Only on a running total that is not final yet (GLOSSARY: Submission Rule): a Metric that adds up all values, before the period's Due Date. The number can still grow. |
+| `items[].target_min` | number or null | yes | The low end of the target that applied to this period: its Target Series value where it has one (for a Metric where lower is better, that value is the high end instead), else the Metric's Target Range. null: none. Always null on a Condensed Value. |
+| `items[].target_max` | number or null | yes | The high end of the target that applied to this period, as target_min says. |
+| `items[].attainment` | number or null | yes | How far the value reached that target, in percent, higher is always better whichever the Polarity (GLOSSARY: Attainment), by the Metric's Attainment method or else the Workspace's: the very number the app shows, so never work it out yourself. 100 is on target. null where Ziffr gives none: no target, a target of 0, by ratio a target at or below 0 (or a value at or below 0 where lower is better), and a Condensed Value. |
 | `items[].has_thread` | boolean | yes | A Thread on this period that the key's creator may read exists: read it with GET /metrics/{slug}/thread. False also when the only Threads are ones they may not read. |
 | `items[].breakdown` | array of object or null | yes | The value's parts (GLOSSARY: Breakdown), or null. |
 | `items[].breakdown[].label` | string | yes | What the part is, such as a shop or a channel. |

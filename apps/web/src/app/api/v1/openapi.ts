@@ -104,7 +104,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "get", path: "/metrics/{slug}/observations", scope: "metrics:read", query: S.observationsQuery, ok: { status: 200, name: "ObservationList", schema: S.ObservationList },
     summary: "List a Metric's values",
-    description: "The Metric's values for the periods from `from` to `to` (first days, both included), oldest first, with state, who submitted it (id and name), when and through which Source, whether a Thread the key's creator may read exists (`has_thread`), and the Breakdown. A Derived Metric's values are computed. Periods a Retention condensed are listed as one item for the span, marked with `condensed_from` (how many periods it was made from) and `period_end`.",
+    description: "The Metric's values for the periods from `from` to `to` (first days, both included), oldest first, with state, who submitted it (id and name), when and through which Source, the target that applied to the period and its `attainment`, whether a Thread the key's creator may read exists (`has_thread`), and the Breakdown. A Derived Metric's values are computed. Periods a Retention condensed are listed as one item for the span, marked with `condensed_from` (how many periods it was made from) and `period_end`.",
   },
   {
     method: "get", path: "/metrics/{slug}/thread", scope: "metrics:read", query: S.threadQuery, ok: { status: 200, name: "Thread", schema: S.ThreadAnswer },
