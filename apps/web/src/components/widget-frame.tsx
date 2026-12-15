@@ -48,6 +48,7 @@ import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
 import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
+import { FullScreenButton } from "./full-screen";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
 import { NoteEditButton, NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
@@ -86,6 +87,8 @@ type Props = {
   mayCompare?: boolean;
   /** View Links: the card and its numbers only, no menus and nothing that calls the server. */
   readOnly?: boolean;
+  /** No Maximise button: the card is already presented full size (Present mode). */
+  noMaximise?: boolean;
 };
 
 type Panel = "history" | "ask" | "story" | "title" | "versions" | null;
@@ -94,12 +97,12 @@ type Panel = "history" | "ask" | "story" | "title" | "versions" | null;
 const SLOPE_WAYS: [SlopeChoice, string][] = [["auto", "What I placed"], ["previous", "Rows against the period before"], ["year", "Rows against a year earlier"], ["metrics", "Several Metrics"]];
 
 export function WidgetFrame(props: Props) {
-  if (props.readOnly) return <ReadOnlyFrame widget={props.widget} data={props.data} className={props.className} />;
+  if (props.readOnly) return <ReadOnlyFrame widget={props.widget} data={props.data} className={props.className} maximise={!props.noMaximise} />;
   return <InteractiveFrame {...props} />;
 }
 
 /** A widget seen through a View Link (GLOSSARY: View Link): what it shows, nothing it can do. */
-function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy }: Props) {
+function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy, noMaximise = false }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const [metricsOpen, setMetricsOpen] = useState(false);
@@ -347,6 +350,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {ms.length === 1 && <QuickLookButton slug={ms[0].slug} name={ms[0].name} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground max-md:size-11 max-md:-my-2.5 max-[420px]:order-3 opacity-0 outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/widget:opacity-100 max-md:opacity-100" />}
             {/* It keeps drawing an Archived Metric's history, and says that no new values come (GLOSSARY: Archived Metric). */}
             {ms.some(isArchived) && <span title={ms.length > 1 ? "Some of its Metrics are archived: they take no new values." : "Its Metric is archived: it takes no new values."} className="widget-text-xs flex shrink-0 items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-[1.15em]" /> Archived</span>}
+            {!noMaximise && <FullScreenButton label="Maximise" name={called}><ReadOnlyFrame widget={widget} data={data} /></FullScreenButton>}
             {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
             {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
             <DropdownMenu>

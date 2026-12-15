@@ -13,6 +13,7 @@ import { offeredTitle, servedOf } from "@ziffr/core/offered-labels";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { cn } from "@/lib/utils";
 import { useRef } from "react";
+import { FullScreenButton } from "@/components/full-screen";
 import { TakeawayHostProvider, HIDDEN_TAKEAWAYS } from "@/views/takeaway-host";
 import { WidgetScaleProvider, widgetScaleStyle, useMeasuredWidgetScale } from "@/views/widget-scale";
 
@@ -49,7 +50,7 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
 export const NOTE_HEADING = "block whitespace-normal [overflow-wrap:anywhere] line-clamp-3 max-sm:line-clamp-3";
 
 /** A widget's card without menus, as View Links and Previews show it. */
-export function ReadOnlyFrame({ widget, data, className, wordsUnder = false }: { widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
+export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, maximise = false }: { /** A Maximise button on the card (View Links): off in Previews and deck slides. The big view draws this same card, so it shows what the card shows. */ maximise?: boolean; widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
   const ms = widgetMetrics(widget, data);
   const m = ms[0];
   const kind = templateOf(widget).kind;
@@ -64,7 +65,7 @@ export function ReadOnlyFrame({ widget, data, className, wordsUnder = false }: {
       {/* A View Link, a Preview and a Snapshot show the chart and its footer line; the Takeaway words are for the signed-in card's ⋯ menu. */}
       <TakeawayHostProvider value={wordsUnder ? null : HIDDEN_TAKEAWAYS}>
       {/* A note without a heading starts with its words. */}
-      {(title || !note) && <div className="px-4 pt-3 pb-1"><span className={cn("widget-text-sm block truncate font-semibold max-sm:line-clamp-2 max-sm:whitespace-normal", note && NOTE_HEADING)}>{title}</span></div>}
+      {(title || !note) && <div className="flex items-center gap-2 px-4 pt-3 pb-1"><span className={cn("widget-text-sm block min-w-0 flex-1 truncate font-semibold max-sm:line-clamp-2 max-sm:whitespace-normal", note && NOTE_HEADING)}>{title}</span>{maximise && <FullScreenButton label="Maximise" name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} /></FullScreenButton>}</div>}
       <div className={cn("flex min-h-0 flex-1 flex-col gap-1.5 px-4 pb-3", note && !title && "pt-3")}>
         <div className="@container min-h-0 flex-1"><WidgetBody widget={widget} data={data} /></div>
         {m && kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}

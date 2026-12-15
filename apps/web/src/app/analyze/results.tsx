@@ -14,6 +14,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
 import { keepAsWidget } from "./save-widget";
 import { cn } from "@/lib/utils";
+import { FullScreenButton } from "@/components/full-screen";
 import { Button } from "@/components/ui/button";
 
 /** A result the core gave. */
@@ -59,6 +60,18 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
 /** How a result writes its numbers and names its periods: the Workspace's own. */
 export type Writing = { style: NumberStyle; yearStart: YearStart };
 
+/** The chart of a result with its Full screen button; empty where the Method has no picture. The full view draws the same chart from the same numbers again, larger; nothing more is given to it. */
+function ChartWithFullScreen({ item, body, writing }: { item: ResultItem; body: string; writing: Writing }) {
+  const chart = item.done.takeaway.chart;
+  const draw = <ResultCharts chart={chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} />;
+  return (
+    <div data-result-chart>
+      {chart && chart.length > 0 && <div className="-mb-1 flex justify-end"><FullScreenButton name={item.title} className="-my-1">{draw}</FullScreenButton></div>}
+      {draw}
+    </div>
+  );
+}
+
 function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean; writing: Writing }) {
   const [open, setOpen] = useState(true);
   const [pending, start] = useTransition();
@@ -94,7 +107,7 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
         <TakeawayView
           id={`${body}-words`}
           takeaway={item.done.takeaway}
-          picture={<div data-result-chart><ResultCharts chart={item.done.takeaway.chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} /></div>}
+          picture={<ChartWithFullScreen item={item} body={body} writing={writing} />}
         />
         <ResultActions item={item} pending={pending} save={save} />
       </div>
