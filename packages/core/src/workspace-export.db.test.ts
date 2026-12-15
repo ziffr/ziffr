@@ -502,3 +502,18 @@ describe("a Total in the file", () => {
     expect(total.id).toBeGreaterThan(0);
   });
 });
+
+describe("a pinned analysis's saved result (spec 0116)", () => {
+  it("is not in the file: it is the saver's own, shown only to them", async () => {
+    const s = await base();
+    const metric = await s.metric(s.owner, { name: "Orders" });
+    const dash = await createDashboard(s.as, "Board");
+    await placeWidget(s.as, dash, { type: "spec", template: "line", metricIds: [metric.id] });
+    const analysis = { entry: "lag", slots: { first: [metric.id], second: [metric.id] }, settings: {}, kept: { on: "2026-12-01", takeaway: { text: "THE-SAVERS-OWN-RUN" }, by: s.owner } };
+    await db().from("widgets").insert({ owner_id: s.owner, dashboard_id: dash, template: "analysis", metric_ids: [], settings: { analysis }, workspace_id: s.id });
+    const { text, records } = await download(s.as, { gzip: false });
+    expect(text).not.toContain("THE-SAVERS-OWN-RUN");
+    expect(text).not.toContain('"kept"');
+    expect(of(records, "dashboard").length).toBeGreaterThan(0);
+  });
+});

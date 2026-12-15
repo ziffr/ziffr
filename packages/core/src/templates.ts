@@ -18,6 +18,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { breakdownRowNames } from "./typed-words";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { isTagWidget } from "./tag-widgets";
+import { withoutKeptResult } from "./deck-content";
 import { visibleTags } from "./tag-sight";
 import { isView, TEMPLATES } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
@@ -293,7 +294,8 @@ export const fitsWidgetTemplate = (w: Pick<Widget, "template" | "metric_ids" | "
  * tied to one period or row stay behind. For a Pack Draft (spec 0073); `widget` is the stored one, not to be sent on. */
 export async function widgetAsTemplate(actor: Actor, widgetId: number) {
   if (!Number.isInteger(widgetId)) throw new Forbidden();
-  const widget = await editableWidget(actor, widgetId);
+  // A template is for everyone who uses it: a pinned analysis's saved result is its saver's own and never goes into one (spec 0116).
+  const widget = withoutKeptResult(await editableWidget(actor, widgetId));
   const { data: d } = widget.dashboard_id === null ? { data: null } : await db().from("dashboards").select("kind").eq("id", widget.dashboard_id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!d || d.kind === "story") throw new Forbidden();
   await mayHoldOffered(actor, widgetMetricIds(widget.metric_ids, widget.settings));
@@ -316,8 +318,9 @@ async function templatableDashboard(actor: Actor, dashboardId: number) {
   const { data: d } = await db().from("dashboards").select("kind, name, font_set").eq("id", dashboardId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!d || d.kind === "story") throw new Forbidden();
   const { data } = await db().from("widgets").select("id, template, metric_ids, settings, title, x, y, w, h").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
-  // A template keeps the words as plain text, as before: it is read opened (they are sealed in the widgets, spec 0028).
-  const widgets = (await openRows("widgets", actor.workspaceId, data)).map((w) => { const kept: Record<string, unknown> = { ...w }; delete kept.id; return kept; }) as unknown as Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[];
+  // A template keeps the words as plain text, as before: it is read opened (they are sealed in the widgets, spec 0028). A pinned
+  // analysis is left out of a dashboard template already; the saved result is cut as well, so no later change can carry it (spec 0116).
+  const widgets = (await openRows("widgets", actor.workspaceId, data)).map((w) => { const kept: Record<string, unknown> = { ...withoutKeptResult(w) }; delete kept.id; return kept; }) as unknown as Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[];
   await mayHoldOffered(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
   return { name: String(d.name), widgets, fonts: fontSet(d.font_set)?.key };
 }
