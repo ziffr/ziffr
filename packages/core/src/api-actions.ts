@@ -7,10 +7,12 @@
 // the Approver the Workflow names approves. A key acts only for its creator; an Action the creator may not read, or
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
-import { assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
+import { assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
-import { markTaskDone, reply, setActionStatus } from "./questions";
+import { ask, markTaskDone, reply, setActionStatus } from "./questions";
+import { isPeriodWord } from "./period-words";
+import { wordedPeriod } from "./worded-period";
 import { openRows } from "./sealed-columns";
 import type { ChangeSource } from "./webhook-events";
 import { approveValue, confirmOwnValue, correctOwnValue, sendValueBack } from "./workflows";
@@ -145,6 +147,56 @@ export async function listActionsWithKey(actor: KeyActor, page: { after?: number
   const rows = await openRows("actions", actor.workspaceId, [...found.values()].sort((a, b) => b.id - a.id).slice(0, limit + 1));
   const items = await shape(actor, await readable(actor, rows.slice(0, limit)));
   return { items, next: rows.length > limit ? rows[limit - 1].id : null };
+}
+
+/** What a key may send when it asks: nothing else (no read Group, no channel, no Breakdown; the assignee's own Delivery Preference decides). */
+export type AskWithKeyInput = { metric: string; period: string; assignee: string; kind: "question" | "task"; text: string; due?: string | null };
+
+/** The longest words of one question or task, as `ask` keeps them. */
+export const MAX_ASK_TEXT = 2000;
+
+/** Asks a person about a Metric, or gives them a Task, as the key's creator (scope actions:ask), and returns the new Action. Outward-facing: the
+ * person is told, and the words may come from an assistant that read text it should not trust, so the creator's role may still ask (never a Guest),
+ * the Metric must be one they see, `ask` refuses an assignee who cannot see it, and the lower daily limits of a key apply (creatorOf marks the
+ * Actor as acting via a key). The `source` is the way in (API or MCP). A refusal of `ask` that names no Metric passes on in its own words. */
+export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source: ActionSource): Promise<ApiAction> {
+  assertScope(actor, "actions:ask");
+  void source;
+  // A Guest asks nobody, even if the key was made while the person was a Member.
+  if (actor.role === "guest") throw new Forbidden("The key's creator may not ask questions or tasks.");
+  const ws = actor.workspaceId;
+  const metrics = await getMetrics(ws);
+  const metric = metrics.find((m) => m.slug === String(input.metric));
+  // A Metric that is missing and one the creator may not see answer the same (Forbidden: 404).
+  if (!metric || !(await visibleToPrograms(ws, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  const kind = input.kind;
+  if (kind !== "question" && kind !== "task") throw new ActionRefused("Say whether this is a question or a task.");
+  const text = String(input.text ?? "").trim();
+  if (!text) throw new ActionRefused("Write the question first.");
+  if (text.length > MAX_ASK_TEXT) throw new ActionRefused(`Keep it to ${MAX_ASK_TEXT} characters.`);
+  let period = String(input.period);
+  // Only after the visibility check: a refused word tells how often the Metric takes a value.
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(ws, metric, period, true);
+    if (!worded.ok) throw new ActionRefused(worded.detail);
+    period = worded.period;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(period) || Number.isNaN(Date.parse(period))) throw new ActionRefused("Give the period as its first day (YYYY-MM-DD) or a word such as current or last.");
+  const due = input.due ? String(input.due) : null;
+  if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)))) throw new ActionRefused("Give the due date as YYYY-MM-DD.");
+  const { data: member } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", String(input.assignee)).maybeSingle();
+  if (!member) throw new ActionRefused("That person was not found in this Workspace.");
+  let id: number;
+  try {
+    id = await ask(creatorOf(actor), { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due });
+  } catch (e) {
+    // The refusal about who can see the Metric, and the day's limits, are `Refused`: said as they are.
+    if (e instanceof Refused) throw new ActionRefused(e.message);
+    if (e instanceof Forbidden) throw new ActionRefused("This could not be sent.");
+    if (e instanceof Error && e.constructor === Error) throw new ActionRefused(e.message);
+    throw e;
+  }
+  return answer(actor, id);
 }
 
 /** Replies in an Action's Thread as the creator (scope actions:write), with a Correction when a number is given. The

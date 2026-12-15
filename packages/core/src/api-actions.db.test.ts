@@ -5,9 +5,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, checkKeyRequest, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
-import { ActionRefused, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
+import { ActionRefused, askWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
 import { requestedScopes } from "./assistant-connections";
 import { db } from "./db";
+import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS } from "./ask-limits";
 import { mailHostResolver } from "./mail-hosts";
 import { JANUARY, periodStart } from "./periods";
 import { opened, workspace } from "./test/db-fixtures";
@@ -283,5 +284,45 @@ describe("the scope values:approve", () => {
     expect(() => checkKeyRequest(w.actor(sara), ["values:approve"], inDays(30), { assistant: true })).toThrow(/cannot be allowed to approve/);
     expect(checkKeyRequest(w.actor(sara), ["values:approve"], inDays(30)).scopes).toEqual(["values:approve"]);
     expect(checkKeyRequest(w.actor(sara), ["actions:read", "actions:write"], inDays(30), { assistant: true }).scopes).toEqual(["actions:read", "actions:write"]);
+  });
+});
+
+describe("asking a person with a key (the scope actions:ask)", () => {
+  const input = (metric: string, assignee: string, over: Record<string, unknown> = {}) => ({ metric, period: "current", assignee, kind: "question" as const, text: "Why is cash down?", ...over });
+  it("needs the scope, which is not in the usual reading and answering ones", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const noScope = await keyOf(w, sara, "owner", ALL);
+    await expect(askWithKey(noScope, input(cash.slug, ann), API)).rejects.toBeInstanceOf(Forbidden);
+    const key = await keyOf(w, sara, "owner", ["actions:ask", "metrics:read"]);
+    const made = await askWithKey(key, input(cash.slug, ann, { kind: "task", due: inDays(3) }), API);
+    expect(made).toMatchObject({ kind: "task", assignee: ann, question: "Why is cash down?" });
+    const { data } = await db().from("actions").select("asker_id, assignee_id, kind").eq("id", made.id).single();
+    expect(data).toEqual({ asker_id: sara, assignee_id: ann, kind: "task" });
+  });
+  it("refuses an assignee who cannot see the Metric, and a Metric the creator cannot see, with nothing written", async () => {
+    const { w, sara, ann, carla, cash } = await setup();
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    const count = async () => (await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count;
+    const before = await count();
+    await expect(askWithKey(key, input(cash.slug, carla), API)).rejects.toThrow(/cannot see this Metric; share it with .+ first/);
+    const hidden = await w.metric(ann, { name: "Hidden" });
+    await expect(askWithKey(key, input(hidden.slug, ann), API)).rejects.toBeInstanceOf(Forbidden);
+    await expect(askWithKey(key, input("no-such-metric", ann), API)).rejects.toBeInstanceOf(Forbidden);
+    expect(await count()).toBe(before);
+  });
+  it("refuses empty or too long text, an unknown person and a bad period or date", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    await expect(askWithKey(key, input(cash.slug, ann, { text: "   " }), API)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(askWithKey(key, input(cash.slug, ann, { text: "x".repeat(2001) }), API)).rejects.toThrow(/2000/);
+    await expect(askWithKey(key, input(cash.slug, "00000000-0000-4000-8000-000000000000"), API)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(askWithKey(key, input(cash.slug, ann, { period: "someday" }), API)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(askWithKey(key, input(cash.slug, ann, { due: "2026-02-30" }), API)).rejects.toBeInstanceOf(ActionRefused);
+  });
+  it("keeps to the lower daily limit for keys (here: per person asked), in plain words", async () => {
+    const { w, sara, carla, cash } = await setup(); await w.share(cash.id, carla);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    for (let i = 0; i < ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS; i++) await askWithKey(key, input(cash.slug, carla, { text: `Question ${i}` }), API);
+    await expect(askWithKey(key, input(cash.slug, carla, { text: "One more" }), API)).rejects.toThrow(/today; try again tomorrow/);
   });
 });
