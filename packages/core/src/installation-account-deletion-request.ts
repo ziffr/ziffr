@@ -7,7 +7,7 @@
 // yourself; the address typed must be the person's own; fails closed when the person cannot be told or the audit line cannot
 // be written (the request is then taken back).
 import { createHash, randomBytes } from "node:crypto";
-import { DELETION_WAIT_DAYS, planFor } from "./account-deletion";
+import { DELETION_WAIT_DAYS, planFor, runAccountDeletion } from "./account-deletion";
 import { mailDeletionConfirmed } from "./account-deletion-mail";
 import { Refused } from "./actor";
 import { ServerFault } from "./server-fault";
@@ -30,7 +30,7 @@ export const ACCOUNT_DELETION_REQUESTS_PER_HOUR = 10;
  * days away, never sooner; the person is emailed and may choose Keep my account. Refused for any Installation Admin, for
  * yourself, for a person who owns a Workspace (they hand it over or delete it first), and when the person cannot be told by
  * email. Audited by id. */
-export async function requestUserAccountDeletion(actor: InstallationActor, userId: unknown, typedAddress: unknown, transport?: MailTransport, options: { mode?: unknown; reason?: unknown; workspacesChecked?: unknown } = {}): Promise<{ runAt: string; mode: DeletionMode; workspaces: number }> {
+export async function requestUserAccountDeletion(actor: InstallationActor, userId: unknown, typedAddress: unknown, transport?: MailTransport, options: { mode?: unknown; reason?: unknown; workspacesChecked?: unknown; immediately?: unknown } = {}): Promise<{ runAt: string; mode: DeletionMode; workspaces: number; immediately: boolean }> {
   await actingAdmin(actor, { fresh: true });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Refused("There is no such User any more.");
   const { data: person, error } = await db().from("profiles").select("id, email, contact_workspace, made_up_in").eq("auth_user_id", userId).maybeSingle();
@@ -45,14 +45,17 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   if (adminUnread) throw new Error(FAILED);
   if (isAdmin) throw new Refused("This person is an Installation Admin. Remove them as Installation Admin first.");
   if (typeof typedAddress !== "string" || typedAddress.length > 320 || typedAddress.trim().toLowerCase() !== address.toLowerCase()) throw new Refused("Type the User's email address exactly to confirm.");
+  // "Delete now" skips the seven days (an abuse or legal case): the person gets no chance to Keep my account, so no email
+  // is needed and a blocked person is fine. It always needs a reason and the ticked box, and is audited as its own kind.
+  const immediately = options.immediately === true;
   // A blocked person cannot sign in to press Keep my account, so nothing is requested for them (unblock first).
-  if (await personBlocked(personId)) throw new Refused("This person is blocked and cannot sign in to keep their account. Unblock them first. Nothing was requested.");
+  if (!immediately && await personBlocked(personId)) throw new Refused("This person is blocked and cannot sign in to keep their account. Unblock them first. Nothing was requested.");
   const mode: DeletionMode = options.mode === "account_and_workspaces" ? "account_and_workspaces" : "account_only";
   // The reason of "Delete account and its Workspaces" is recorded with the request (words only, never read by the job).
   const reason = typeof options.reason === "string" ? options.reason.trim() : "";
-  if (mode === "account_and_workspaces") {
+  if (mode === "account_and_workspaces" || immediately) {
     if (reason.length < 3 || reason.length > DELETION_REASON_MAX) throw new Refused(`Say why, in 3 to ${DELETION_REASON_MAX} letters. It is kept with the request while it runs.`);
-    if (options.workspacesChecked !== true) throw new Refused("Tick the box to confirm that these Workspaces are deleted too.");
+    if (options.workspacesChecked !== true) throw new Refused(immediately ? "Tick the box to confirm that this is deleted at once and cannot be undone." : "Tick the box to confirm that these Workspaces are deleted too.");
   }
   const plan = await planFor(personId);
   const split = mode === "account_and_workspaces" ? await splitOwned(personId) : { sole: [], coOwned: [], blockedCoOwned: [] };
@@ -64,16 +67,16 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   if (blockedCo) throw new Refused(`${blockedCo} Nothing was requested.`);
   const stays = await whyWorkspacesStay(split.sole);
   if (stays) throw new Refused(`${stays} Nothing was requested and nothing about billing was changed.`);
-  if (!(await mailOn())) throw new Refused("Email is not set up here, so the person cannot be told. Nothing was requested.");
+  if (!immediately && !(await mailOn())) throw new Refused("Email is not set up here, so the person cannot be told. Nothing was requested.");
   const since = new Date(Date.now() - 3_600_000).toISOString();
   const { count, error: counted } = await db().from("installation_audit_events").select("id", { count: "exact", head: true }).eq("actor_id", actor.personId.slice(0, 64)).eq("kind", "user.deletion_requested").gte("at", since);
   if (counted) throw new Error(FAILED);
   if ((count ?? 0) >= ACCOUNT_DELETION_REQUESTS_PER_HOUR) throw new Refused(`At most ${ACCOUNT_DELETION_REQUESTS_PER_HOUR} requests an hour. Try again later.`);
 
   const now = new Date();
-  const runAt = new Date(now.getTime() + DELETION_WAIT_DAYS * 86_400_000).toISOString();
+  const runAt = new Date(now.getTime() + (immediately ? 0 : DELETION_WAIT_DAYS * 86_400_000)).toISOString();
   // No code is ever emailed for this request: the row holds the hash of random bytes nobody knows, and a code that has ended.
-  const request = { path: "later", confirmed_at: now.toISOString(), run_at: runAt, run_started_at: null, refused: null, reminder_sent_at: null, requested_by_admin: true, mode, plan_workspace_ids: split.sole.map((w) => w.workspaceId), reason: mode === "account_and_workspaces" ? reason : null, run_done: {} };
+  const request = { path: "later", confirmed_at: now.toISOString(), run_at: runAt, run_started_at: null, refused: null, reminder_sent_at: null, requested_by_admin: true, mode, plan_workspace_ids: split.sole.map((w) => w.workspaceId), reason: mode === "account_and_workspaces" || immediately ? reason : null, run_done: {} };
   const noCode = { code_hash: createHash("sha256").update(randomBytes(32)).digest("hex"), code_expires_at: new Date(now.getTime() - 1000).toISOString(), tries: 0 };
   const waiting = () => new Refused("This person's account is already waiting to be deleted.");
   const { data: existing, error: read } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
@@ -101,6 +104,7 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   };
   try {
     await recordInstallationEventStrict(actor.personId, "user.deletion_requested", personId);
+    if (immediately) await recordInstallationEventStrict(actor.personId, "user.deletion_requested_now", personId);
     // The mode and counts only: never a Workspace name, a reason text or content.
     if (mode === "account_and_workspaces") {
       await recordInstallationEventStrict(actor.personId, "user.deletion_requested_with_workspaces", `${personId}:${split.sole.length}:${split.coOwned.length}`);
@@ -112,6 +116,13 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
     await takeBack();
     throw new Refused("Ziffr could not record the request, so nothing was requested.");
   }
+  if (immediately) {
+    // At once: the same job step the day brings, run now. A refusal (a plan, an Owner) or a failure is said plainly; a
+    // failed run stays and the job retries it. Members of Workspaces that go are not told beforehand (there is no wait).
+    const ran = await runAccountDeletion(personId);
+    if (ran !== "erased") throw new Refused(ran === "failed" || ran === "busy" ? "The deletion started but did not finish. It stays and the job tries again within minutes." : "The deletion was stopped: this person still owns a Workspace that cannot be deleted, or is the only Installation Admin. Nothing was erased.");
+    return { runAt, mode, workspaces: split.sole.length, immediately: true };
+  }
   if (!(await mailDeletionConfirmed(personId, runAt, "later", transport, true))) {
     await takeBack();
     await recordInstallationEvent(actor.personId, "user.deletion_request_withdrawn", personId);
@@ -119,7 +130,7 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   }
   // Everyone else in the closing Workspaces is told at once; a person who cannot be told never stops the request.
   if (split.sole.length) await tellOthers(personId, split.sole, { runAt }, transport);
-  return { runAt, mode, workspaces: split.sole.length };
+  return { runAt, mode, workspaces: split.sole.length, immediately: false };
 }
 
 /** What the confirmation page says before "Delete account and its Workspaces": per Workspace only this person owns, counts

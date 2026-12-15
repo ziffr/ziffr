@@ -296,9 +296,10 @@ export async function deleteUserAccount(userId: string, typedAddress: string): P
 
 /** Asks to delete a User's account after seven days (spec 0071), with or without the Workspaces only they own (issue #2946).
  * The core checks the Installation Admin, the second factor, the typed address, the reason and the plan. */
-export async function requestAccountDeletion(userId: string, typedAddress: string, mode: string, reason: string, workspacesChecked: boolean): Promise<Result> {
+export async function requestAccountDeletion(userId: string, typedAddress: string, mode: string, reason: string, workspacesChecked: boolean, immediately = false): Promise<Result> {
   return run(async (a) => {
-    const r = await accountRequest.requestUserAccountDeletion(a, String(userId ?? ""), String(typedAddress ?? ""), undefined, { mode: String(mode ?? ""), reason: String(reason ?? ""), workspacesChecked: workspacesChecked === true });
+    const r = await accountRequest.requestUserAccountDeletion(a, String(userId ?? ""), String(typedAddress ?? ""), undefined, { mode: String(mode ?? ""), reason: String(reason ?? ""), workspacesChecked: workspacesChecked === true, immediately: immediately === true });
+    if (r.immediately) return r.workspaces ? `The account and ${r.workspaces} Workspace${r.workspaces === 1 ? "" : "s"} are deleted.` : "The account is deleted.";
     return r.workspaces ? `The account and ${r.workspaces} Workspace${r.workspaces === 1 ? "" : "s"} will be deleted in seven days. Everyone in them was told.` : "The account will be deleted in seven days. The person was told.";
   });
 }
