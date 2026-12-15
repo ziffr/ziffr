@@ -225,6 +225,21 @@ describe("a Starter Kit's Recipes", () => {
     await updatePackFile(actor, installId, JSON.stringify(withRecipe("1.5.0", false)), yes);
     expect(await design()).toBeNull();
   });
+  it("a Recipe copy deleted on purpose does not come back after Recipes are switched off and on again", async () => {
+    const { owner, actor } = await owned();
+    const withRecipe = (version: string): Pack => ({ ...PACK, version, contents: { ...PACK.contents, analyses: [{ key: "ma", recipe: BUILT_IN_RECIPES["moving-average"] }] } } as Pack);
+    const yes = { unsigned: true, assistantTexts: true };
+    const design = async () => (await db().from("view_designs").select("id").eq("workspace_id", actor.workspaceId).eq("pack_key", "ma").maybeSingle()).data;
+    await onPlan(owner, { analysis_recipes: true });
+    const installId = await installPackFile(actor, JSON.stringify(withRecipe("1.2.0")), yes);
+    await db().from("view_designs").delete().eq("workspace_id", actor.workspaceId).eq("pack_key", "ma");
+    await onPlan(owner, { analysis_recipes: false });
+    await updatePackFile(actor, installId, JSON.stringify(withRecipe("1.3.0")), yes);
+    expect(((await db().from("pack_installs").select("item_keys").eq("id", installId).single()).data!.item_keys as string[])).toContain("ma");
+    await onPlan(owner, { analysis_recipes: true });
+    await updatePackFile(actor, installId, JSON.stringify(withRecipe("1.4.0")), yes);
+    expect(await design()).toBeNull();
+  });
 });
 
 describe("screens that build their own data carry the plan", () => {

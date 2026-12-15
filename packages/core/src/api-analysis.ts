@@ -6,8 +6,9 @@
 // result as a widget is not here: the widget and recipe parts of the app's answer are left out.
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
 import { visibleToPrograms } from "./access";
-import { FREE_ANALYSES, PAID_ANALYSES, assertAnalysisAllowed, isPaidAnalysis } from "./analyses-gate";
+import { assertAnalysisAllowed, isPaidAnalysis } from "./analyses-gate";
 import { listPicker, readyFor, runPicker, MOST_PICKED, type EntryView } from "./analysis-picker";
+import { entryOf } from "./method-picker";
 import { myHeadsUps } from "./heads-up-state";
 import type { HeadsUp } from "./methods/heads-up";
 import type { Span } from "./periods";
@@ -91,8 +92,9 @@ export async function runAnalysisWithKey(actor: KeyActor, request: AnalysisReque
   const ids = Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, v.map((s) => named.get(s)!)]));
   // The gate sees every Metric the question names (all Slots: held, drivers, others): one the creator may not see answers "not
   // available" before any plan sentence, and a paid question outside the plan stops here, before anything is worked out.
-  // An id that is no Method at all is left to the picker, which says it does not know it.
-  if ((FREE_ANALYSES as readonly string[]).includes(request.method) || (PAID_ANALYSES as readonly string[]).includes(request.method)) {
+  // Gated whenever the id is a picker entry, so an entry in neither list is refused rather than run ungated; an id that is no
+  // Method at all is left to the picker, which says it does not know it.
+  if (entryOf(request.method)) {
     await assertAnalysisAllowed(creator, request.method, [...new Set(Object.values(ids).flat())]);
   }
   const run = await runPicker(creator, { entry: request.method, slots: ids, settings: request.settings });

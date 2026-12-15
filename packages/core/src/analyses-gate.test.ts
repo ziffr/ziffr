@@ -22,6 +22,9 @@ describe("the registry", () => {
 });
 
 describe("the lists", () => {
+  it("together are exactly the ids of the picker entries (a new entry must be placed in one list)", () => {
+    expect([...FREE_ANALYSES, ...PAID_ANALYSES].sort()).toEqual(ENTRIES.map((e) => e.id).sort());
+  });
   it("holds twelve distinct paid ids, none of them free", () => {
     expect(PAID_ANALYSES).toHaveLength(12);
     expect(new Set(PAID_ANALYSES).size).toBe(12);
