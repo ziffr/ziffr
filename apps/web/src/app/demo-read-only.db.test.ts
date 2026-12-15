@@ -205,6 +205,7 @@ const CASES: Record<string, Case> = {
   "canvas-actions:canvasExplain": { nothing: "nothing is on the demo's analysis canvas to mark", blocked: (i) => [i.metric] },
   "canvas-actions:getHistory": { reads: (i) => [i.metric] },
   "canvas-actions:offeredPick": { reads: (i) => [i.dashboard] },
+  "canvas-actions:peopleWhoSee": { reads: (i) => [i.metric, []] },
   "dashboards/metric-set-actions:loadMetricSet": { reads: (i) => [i.dashboard] },
   "dashboards/widget-metrics-actions:loadWidgetMetrics": { reads: (i) => [i.widget] },
   "dashboards/widget-metrics-actions:saveWidgetMetrics": { nothing: "the widget these cases use takes no list of Metrics, so it answers before any write", open: (i) => [i.widget, [i.metric]] },
