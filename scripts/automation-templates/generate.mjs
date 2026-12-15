@@ -301,7 +301,15 @@ const DAILY = { name: "Every day at 9", rule: { interval: [{ triggerAtHour: 9 }]
 // Figures that are a month's total are sent once a month, for the month that has just ended: one value a period, never two.
 const MONTHLY = { name: "On the 1st at 9", rule: { interval: [{ field: "months", triggerAtDayOfMonth: 1, triggerAtHour: 9 }] }, when: "on the 1st of every month at 9, for the month that has just ended" };
 /** The node every Feed template shares (feed-finish.js): checks the rows, leaves out what is filled, makes the key. */
-const finishFor = (system) => fill(code("feed-finish"), { SYSTEM: system });
+const finishFor = (system, sendPast = false) => {
+  const text = fill(code("feed-finish"), { SYSTEM: system });
+  if (!sendPast) return text;
+  // A State Feed rebuilds the figure of a quarter that has ended on every run (a deal changed later corrects it): an identical figure
+  // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
+  const held = "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n";
+  if (!text.includes(held)) throw new Error("feed-finish.js changed: the filter of filled past periods was not found");
+  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n");
+};
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
 /** `reads` adds the read nodes (in order) and returns their names; `figures` is the code of the one node about the source,
@@ -320,7 +328,7 @@ function feedFlow(s, reads) {
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
-  w.code("Shape values", finishFor(s.system), x + 220, 300);
+  w.code("Shape values", finishFor(s.system, s.sendPast), x + 220, 300);
   const send = w.http("Send to Ziffr", "POST", FEED_URL, FEED_CRED, x + 440, 300, { headers: [["Idempotency-Key", "={{ $json.key }}"]], body: "={{ JSON.stringify({ items: $json.items }) }}" });
   // Keep the whole answer and never fail on a status: "What now" reads it. A refused connection stays an item too, so it is waited out like a 503.
   send.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 60000 };
@@ -770,7 +778,7 @@ function attioWebhook(w) {
 const attioForecast = () => {
   const s = ATTIO_FORECAST;
   const figures = fill(code("attio-figures"), { READ: code("attio-read").trimEnd() });
-  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, extend: attioWebhook,
+  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, sendPast: true, extend: attioWebhook,
     settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...s.own, ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...ATTIO_FIGURES.map((f) => [`${f}Metric`, ATTIO_SLUGS[f]])],
   }, (w, x, y) => {
     w.code("Owners", code("attio-owners"), x, y);

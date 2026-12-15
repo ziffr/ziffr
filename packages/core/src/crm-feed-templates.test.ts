@@ -385,7 +385,8 @@ async function attioFlow(reads: Nodes, o: { settings?: Param; owners?: Param[]; 
     period: nodes.Period[0].json,
   };
 }
-const byMetric = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
+// A Metric can have a row for earlier quarters too (Closed won and lost): the latest period is the one that is running.
+const byMetric = (r: { items: { metric: string; value: number; period?: string }[] }) => Object.fromEntries([...r.items].sort((a, b) => String(a.period ?? "").localeCompare(String(b.period ?? ""))).map((i) => [i.metric, i.value]));
 
 describe("attio-forecast-feed.json: the quarter and the Fiscal Year", () => {
   const period = async (at: string, o: { zone?: string; yearStart?: number; mode?: string; metrics?: Param[] } = {}) =>
