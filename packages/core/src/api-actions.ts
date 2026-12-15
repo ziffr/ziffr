@@ -10,6 +10,7 @@
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
+import { deliver } from "./deliveries";
 import { keyWords, MAX_REASON, viaName } from "./plain-words";
 import { ask, markTaskDone, reply, setActionStatus } from "./questions";
 import { isPeriodWord } from "./period-words";
@@ -207,7 +208,7 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
     await ask(creator, { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
   } catch (e) {
     // Saved already: a failure after that (telling the person) must not read as "nothing was sent" nor make a retry ask twice.
-    if (id !== undefined) { console.error("An Action was saved but telling the person failed.", e); return answer(actor, id); }
+    if (id !== undefined) { console.error("An Action was saved but telling the person failed.", e); throw new AskedNotTold(id); }
     // The refusal about who can see the Metric, and the day's limits, are `Refused`: said as they are.
     if (e instanceof Refused) throw new ActionRefused(e.message);
     if (e instanceof Forbidden) throw new ActionRefused("This could not be sent.");
@@ -215,6 +216,39 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
     throw e;
   }
   return answer(actor, id as number);
+}
+
+/** Thrown when an Action was saved but the person was not told: the caller keeps the id and calls `tellAskedWithKey` on a retry, so a repeat
+ * neither asks twice nor leaves the answer 201 with nobody told. */
+export class AskedNotTold extends Error {
+  constructor(readonly actionId: number) { super("The question was saved but could not be sent."); this.name = "AskedNotTold"; }
+}
+
+/** The Action this key's creator asked of `input.assignee` about the Metric and period since `since`, or null: how a call that took over from one
+ * that died after saving finds its Action instead of asking twice. Only the creator's own, and only an Action asked after the dead call began. */
+export async function findAskedWithKey(actor: KeyActor, input: { metric: string; assignee: string; kind: string; period: string }, since: string): Promise<number | null> {
+  assertScope(actor, "actions:ask");
+  const metric = (await getMetrics(actor.workspaceId)).find((m) => m.slug === String(input.metric));
+  if (!metric) return null;
+  let period = String(input.period);
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(actor.workspaceId, metric, period, true);
+    if (!worded.ok) return null;
+    period = worded.period;
+  }
+  const { data } = await db().from("actions").select("id").eq("workspace_id", actor.workspaceId).eq("asker_id", actor.personId).eq("assignee_id", String(input.assignee)).eq("metric_id", metric.id).eq("period_start", period).eq("kind", String(input.kind)).gte("created_at", since).order("id", { ascending: false }).limit(1);
+  return data?.[0] ? Number(data[0].id) : null;
+}
+
+/** Tells the person about an Action the creator asked, when no message about it exists yet (a call died after saving it). Nothing is sent twice:
+ * with any Delivery for the Action present, it does nothing. Only the creator's own Actions. */
+export async function tellAskedWithKey(actor: KeyActor, id: number, source: ActionSource): Promise<void> {
+  assertScope(actor, "actions:ask");
+  const { data: a } = await db().from("actions").select("id, kind, asker_id, assignee_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!a || a.asker_id !== actor.personId || (a.kind !== "question" && a.kind !== "task")) throw new Forbidden();
+  const { data: sent } = await db().from("deliveries").select("id").eq("workspace_id", actor.workspaceId).eq("action_id", id).limit(1);
+  if (sent?.length) return;
+  await deliver({ kind: a.kind, actionId: id, senderId: actor.personId, recipientId: String(a.assignee_id), via: null, source });
 }
 
 /** The Action as the creator may read it now (scope actions:ask), for the answer to a repeated Idempotency-Key: one that is gone or no longer

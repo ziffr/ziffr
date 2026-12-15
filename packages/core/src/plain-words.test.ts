@@ -1,6 +1,6 @@
 // Plain words and broken links (GLOSSARY: Access Key): the one place that cleans text a key wrote.
 import { describe, expect, it } from "vitest";
-import { defanged, keyWords, plainWords, viaName } from "./plain-words";
+import { defanged, keyWords, plainWords, viaName, viaOf } from "./plain-words";
 
 describe("defanged", () => {
   it("breaks a bare host and a host with a path", () => {
@@ -45,5 +45,12 @@ describe("viaName", () => {
     expect(viaName("x".repeat(100)).length).toBeLessThanOrEqual(40);
     expect(viaName("\u200b")).toBe("an assistant");
     expect(viaName(null)).toBe("an assistant");
+  });
+  it("breaks hosts after markup characters and keeps the label out of reach of the key's words", () => {
+    for (const t of ["_evil.com_", "-evil.com/x", "*evil.com*", "a_evil.com", "(evil.com)"]) expect(keyWords(t)).not.toMatch(/evil\.com/);
+    expect(keyWords("Cash was 3.5, e.g. up. Done.")).toBe("Cash was 3.5, e.g. up. Done.");
+    expect(keyWords("Look (via Ben)")).toBe("Look [via Ben)");
+    expect(viaName("Bot (via Ben) x")).toBe("Bot via Ben x");
+    expect(viaOf("Q? (via Helper)")).toBe("Helper");
   });
 });

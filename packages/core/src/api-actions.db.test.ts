@@ -7,7 +7,7 @@ import { actorForSecret, checkKeyRequest, createAccessKey } from "./access-keys"
 import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { deliver } from "./deliveries";
 import { reply } from "./questions";
-import { ActionRefused, askWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
+import { ActionRefused, askWithKey, findAskedWithKey, tellAskedWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
 import { requestedScopes } from "./assistant-connections";
 import { db } from "./db";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
@@ -363,14 +363,32 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     expect(bodies).not.toMatch(/www\.evil\.test|evil\.test\/path|ziffr-login\.example|mailto:/);
   });
   it("says a reply through a key came through it, to the other person and in the Thread", async () => {
-    const { w, ann, task, sara } = await setup();
+    const { w, ann, task } = await setup();
     const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"], "Helper");
     await replyWithKey(annKey, task, { body: "See www.evil.test" }, API);
     const sent = await sentAbout(w, task);
     expect(sent.some((b) => b.includes("(via Helper) See www[.]evil[.]test"))).toBe(true);
     const { data } = await db().from("thread_messages").select("via, author_id").eq("action_id", task);
     expect(data?.[0]).toMatchObject({ via: "Helper", author_id: ann });
-    expect(sara).toBeTruthy();
+  });
+  it("finds the Action a dead call saved and tells the person once when no message exists, for the creator's own Action only", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const before = new Date(Date.now() - 60_000).toISOString();
+    const made = await askWithKey(key, input(cash.slug, ann, {}), API);
+    const same = { metric: cash.slug, assignee: ann, kind: made.kind, period: input(cash.slug, ann, {}).period };
+    expect(await findAskedWithKey(key, same, before)).toBe(made.id);
+    expect(await findAskedWithKey(key, same, new Date(Date.now() + 60_000).toISOString())).toBeNull();
+    expect(await findAskedWithKey(key, { ...same, period: "2020-01-01" }, before)).toBeNull();
+    // The call died before the person was told: no message exists, so the retry sends it, once.
+    await db().from("deliveries").delete().eq("action_id", made.id);
+    await tellAskedWithKey(key, made.id, API);
+    await tellAskedWithKey(key, made.id, API);
+    const sent = await sentAbout(w, made.id);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("(via Helper)");
+    const other = await keyOf(w, ann, "member", ["actions:ask"], "Other");
+    await expect(tellAskedWithKey(other, made.id, API)).rejects.toBeInstanceOf(Forbidden);
   });
   it("keeps the (via ...) label on every later message about an Action asked through a key, a reminder too", async () => {
     const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
