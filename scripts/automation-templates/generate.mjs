@@ -308,7 +308,12 @@ const finishFor = (system, sendPast = false) => {
   // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
   const held = "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n";
   if (!text.includes(held)) throw new Error("feed-finish.js changed: the filter of filled past periods was not found");
-  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n");
+  const keyLine = "const key = '@@SYSTEM@@-' + h.toString(36) + '-' + send.length;";
+  const withKey = text.includes(keyLine.replace("@@SYSTEM@@", system)) ? keyLine.replace("@@SYSTEM@@", system) : null;
+  if (!withKey) throw new Error("feed-finish.js changed: the key line was not found");
+  // A State Feed's key also holds the run: figures that return to an earlier set (a deal deleted again) must not be answered from Ziffr's memory of the key (24 hours).
+  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n")
+    .replace(withKey, withKey.replace("send.length;", "send.length + '-' + $execution.id;"));
 };
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
@@ -748,11 +753,15 @@ const ATTIO_CREDENTIAL = ["generic", "httpHeaderAuth", "Attio API Key"];
 const attioRetry = (n) => Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
 /** Every page of the deals in some stages: 500 a page, up to 100 pages; the Figures node fails if the last page is still full. */
 function attioDeals(w, name, stages, x, y) {
+  // The question holds the dates too: Attio only returns deals closing in the span the figures need (this Fiscal Year up to today for won and lost,
+  // this and next quarter for open ones), a day wider each side because the Figures node checks every deal against the exact span (an instant attribute, a time zone).
+  // Without a close date attribute in the Settings, every deal of the stages is read. A deal with no close date is not asked for, so it never counts as before only by its stage time.
+  const span = stages === "open" ? ["quarterFirst", "nextLast"] : ["yearFirst", "today"];
   const n = w.http(name, "POST", "https://api.attio.com/v2/objects/deals/records/query", ATTIO_CREDENTIAL, x, y, {
     // An empty list of stages (no lost stage named) asks for one deal that the Figures ignore: an empty $or is not a question Attio answers.
-    body: `={{ JSON.stringify($('Stages').first().json.stages.${stages}.length ? { filter: { $or: $('Stages').first().json.stages.${stages}.map((t) => ({ stage: t })) }, limit: 500, offset: 0 } : { limit: 1, offset: 0 }) }}`,
+    body: `={{ (() => { const st = $('Stages').first().json.stages.${stages}; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.${span[0]}, -1) } }, { [c]: { $lte: day(p.${span[1]}, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}`,
   });
-  n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "offset", value: "={{ $pageCount * 500 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ $response.body.data.length < 500 }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 300 } } };
+  n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "offset", value: "={{ $pageCount * 500 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ $response.body.data.length < 500 }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 100 } } };
   return attioRetry(n);
 }
 /** The second way in: Attio's webhook. It answers 200 at once (Attio waits 5 seconds), checks the signature, waits, then joins the regular path. */
@@ -775,10 +784,16 @@ function attioWebhook(w) {
   release.position = [last.position[0] + 220, last.position[1]];
   w.link("Check the answers", "Release the lock");
 }
+/** "Check stages" starts the three deal reads at once; each ends in its own input of "Deals read" (the chain of feedFlow ran Check stages into it directly). */
+function attioFanOut(w) {
+  const reads = ["Read won deals", "Read lost deals", "Read open deals"];
+  w.conn["Check stages"] = { main: [reads.map((node) => ({ node, type: "main", index: 0 }))] };
+  reads.forEach((r, i) => { w.conn[r] = { main: [[{ node: "Deals read", type: "main", index: i }]] }; });
+}
 const attioForecast = () => {
   const s = ATTIO_FORECAST;
   const figures = fill(code("attio-figures"), { READ: code("attio-read").trimEnd() });
-  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, sendPast: true, extend: attioWebhook,
+  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, sendPast: true, extend: (w) => { attioFanOut(w); attioWebhook(w); },
     settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...s.own, ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...ATTIO_FIGURES.map((f) => [`${f}Metric`, ATTIO_SLUGS[f]])],
   }, (w, x, y) => {
     w.code("Owners", code("attio-owners"), x, y);
@@ -786,14 +801,16 @@ const attioForecast = () => {
     w.code("Stages", code("attio-stages"), x + 440, y);
     attioRetry(w.http("Read stages", "GET", "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", ATTIO_CREDENTIAL, x + 660, y, { query: [["show_archived", "true"]] }));
     w.code("Check stages", code("attio-check-stages"), x + 880, y);
-    attioDeals(w, "Read won deals", "won", x + 1100, y);
-    attioDeals(w, "Read lost deals", "lost", x + 1320, y).executeOnce = true;
-    attioDeals(w, "Read open deals", "open", x + 1540, y).executeOnce = true; // asked once, not once a page of the read before
-    w.code("Currencies", fill(code("attio-currencies"), { READ: code("attio-read").trimEnd() }), x + 1760, y);
+    // The three reads of the deals run side by side (fanOut below), each paging on its own, and "Deals read" waits for all three: the time of the slowest, not of the three added up.
+    attioDeals(w, "Read won deals", "won", x + 1100, y - 200);
+    attioDeals(w, "Read lost deals", "lost", x + 1100, y);
+    attioDeals(w, "Read open deals", "open", x + 1100, y + 200);
+    w.add("Deals read", "n8n-nodes-base.merge", { numberInputs: 3 }, x + 1320, y, 3);
+    w.code("Currencies", fill(code("attio-currencies"), { READ: code("attio-read").trimEnd() }), x + 1540, y);
     // The rates of the day, from the European Central Bank through Frankfurter: free, no key; only currency codes are sent.
     const rates = w.http("Read rates", "GET", "https://api.frankfurter.dev/v1/latest", ["none"], x + 1980, y, { query: [["base", "={{ $('Currencies').first().json.base }}"], ["symbols", "={{ $('Currencies').first().json.symbols }}"]] });
     attioRetry(rates).onError = "continueRegularOutput"; // not needed when every deal is in the home currency; the sums say what is missing when it is
-    return ["Owners", "Period", "Stages", "Read stages", "Check stages", "Read won deals", "Read lost deals", "Read open deals", "Currencies", "Read rates"];
+    return ["Owners", "Period", "Stages", "Read stages", "Check stages", "Deals read", "Currencies", "Read rates"];
   });
 };
 

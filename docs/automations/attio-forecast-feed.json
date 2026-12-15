@@ -319,7 +319,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Stages').first().json.stages.won.length ? { filter: { $or: $('Stages').first().json.stages.won.map((t) => ({ stage: t })) }, limit: 500, offset: 0 } : { limit: 1, offset: 0 }) }}",
+        "jsonBody": "={{ (() => { const st = $('Stages').first().json.stages.won; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.yearFirst, -1) } }, { [c]: { $lte: day(p.today, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}",
         "options": {
           "pagination": {
             "pagination": {
@@ -337,13 +337,62 @@
               "completeExpression": "={{ $response.body.data.length < 500 }}",
               "limitPagesFetched": true,
               "maxRequests": 100,
-              "requestInterval": 300
+              "requestInterval": 100
             }
           }
         }
       },
       "id": "9bd11639-518e-5548-b5cd-c70ede23506e",
       "name": "Read won deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.attio.com/v2/objects/deals/records/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const st = $('Stages').first().json.stages.lost; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.yearFirst, -1) } }, { [c]: { $lte: day(p.today, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "offset",
+                    "value": "={{ $pageCount * 500 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.data.length < 500 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100,
+              "requestInterval": 100
+            }
+          }
+        }
+      },
+      "id": "733c92a1-4898-5200-bba2-a89a31c494b3",
+      "name": "Read lost deals",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -368,7 +417,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Stages').first().json.stages.lost.length ? { filter: { $or: $('Stages').first().json.stages.lost.map((t) => ({ stage: t })) }, limit: 500, offset: 0 } : { limit: 1, offset: 0 }) }}",
+        "jsonBody": "={{ (() => { const st = $('Stages').first().json.stages.open; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.quarterFirst, -1) } }, { [c]: { $lte: day(p.nextLast, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}",
         "options": {
           "pagination": {
             "pagination": {
@@ -386,57 +435,7 @@
               "completeExpression": "={{ $response.body.data.length < 500 }}",
               "limitPagesFetched": true,
               "maxRequests": 100,
-              "requestInterval": 300
-            }
-          }
-        }
-      },
-      "id": "733c92a1-4898-5200-bba2-a89a31c494b3",
-      "name": "Read lost deals",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1980,
-        300
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "name": "Attio API Key"
-        }
-      },
-      "retryOnFail": true,
-      "maxTries": 4,
-      "waitBetweenTries": 5000,
-      "executeOnce": true
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://api.attio.com/v2/objects/deals/records/query",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "contentType": "json",
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Stages').first().json.stages.open.length ? { filter: { $or: $('Stages').first().json.stages.open.map((t) => ({ stage: t })) }, limit: 500, offset: 0 } : { limit: 1, offset: 0 }) }}",
-        "options": {
-          "pagination": {
-            "pagination": {
-              "paginationMode": "updateAParameterInEachRequest",
-              "parameters": {
-                "parameters": [
-                  {
-                    "type": "body",
-                    "name": "offset",
-                    "value": "={{ $pageCount * 500 }}"
-                  }
-                ]
-              },
-              "paginationCompleteWhen": "other",
-              "completeExpression": "={{ $response.body.data.length < 500 }}",
-              "limitPagesFetched": true,
-              "maxRequests": 100,
-              "requestInterval": 300
+              "requestInterval": 100
             }
           }
         }
@@ -446,8 +445,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
-        300
+        1760,
+        500
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -456,8 +455,20 @@
       },
       "retryOnFail": true,
       "maxTries": 4,
-      "waitBetweenTries": 5000,
-      "executeOnce": true
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "aa8f5b58-11b9-5462-bf58-a38b181c1b90",
+      "name": "Deals read",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        300
+      ]
     },
     {
       "parameters": {
@@ -468,7 +479,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
+        2200,
         300
       ]
     },
@@ -514,20 +525,20 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
+        2420,
         300
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value } leaves: no other field of a row is read.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'attio-forecast-' + h.toString(36) + '-' + send.length;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value } leaves: no other field of a row is read.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'attio-forecast-' + h.toString(36) + '-' + send.length + '-' + $execution.id;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
       },
       "id": "d696c58e-fd2d-5612-a3b2-d79e7b4f26ef",
       "name": "Shape values",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        2640,
         300
       ]
     },
@@ -566,7 +577,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3300,
+        2860,
         300
       ],
       "credentials": {
@@ -585,7 +596,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
+        3080,
         300
       ]
     },
@@ -694,7 +705,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        3740,
+        3300,
         300
       ]
     },
@@ -707,7 +718,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3960,
+        3520,
         200
       ]
     },
@@ -720,7 +731,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3960,
+        3520,
         440
       ]
     },
@@ -746,7 +757,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3960,
+        3520,
         680
       ],
       "credentials": {
@@ -767,7 +778,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        3740,
+        3300,
         500
       ]
     },
@@ -804,7 +815,7 @@
     {
       "parameters": {
         "content": "What it reads\n\nDeal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.\n\nCredential: a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>).",
-        "width": 2410,
+        "width": 1970,
         "height": 190
       },
       "id": "61cc54f2-23d5-5a7c-953f-5cacb5db6c73",
@@ -827,7 +838,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3070,
+        2630,
         80
       ]
     },
@@ -842,7 +853,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3290,
+        2850,
         80
       ]
     },
@@ -857,7 +868,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3950,
+        3510,
         300
       ]
     },
@@ -989,7 +1000,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4180,
+        3740,
         200
       ]
     }
@@ -1079,24 +1090,12 @@
             "node": "Read won deals",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "Read won deals": {
-      "main": [
-        [
+          },
           {
             "node": "Read lost deals",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "Read lost deals": {
-      "main": [
-        [
+          },
           {
             "node": "Read open deals",
             "type": "main",
@@ -1105,7 +1104,7 @@
         ]
       ]
     },
-    "Read open deals": {
+    "Deals read": {
       "main": [
         [
           {
@@ -1232,6 +1231,39 @@
             "node": "Send to Ziffr",
             "type": "main",
             "index": 0
+          }
+        ]
+      ]
+    },
+    "Read won deals": {
+      "main": [
+        [
+          {
+            "node": "Deals read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read lost deals": {
+      "main": [
+        [
+          {
+            "node": "Deals read",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read open deals": {
+      "main": [
+        [
+          {
+            "node": "Deals read",
+            "type": "main",
+            "index": 2
           }
         ]
       ]
