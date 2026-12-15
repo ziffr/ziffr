@@ -2,6 +2,8 @@
 
 Four [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **Sales forecast** Pack from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md) [Pipedrive](pipedrive-forecast-feed.md) and [Attio](attio-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up.
 
+**Attio is the exception:** its template is not weekly. It sends the figures of the running quarter as they stand now, every day and after a change, to a Feed set to State, with more figures (lost, worst case, next quarter, the year). Read [its page](attio-forecast-feed.md) instead of the weeks and reruns below.
+
 ## The figures
 
 | Setting | Figure | What is added up |
