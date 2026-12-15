@@ -1371,7 +1371,7 @@ const ApiTakeaway = z.object({
   sureness: z.number().int().min(1).max(3).nullable().describe("How sure, 1 (not very sure) to 3 (quite sure). Null on a refusal. A forecast and a what-if have it without a state."),
   figures: z.array(z.object({ label: z.string(), value: z.number(), text: z.string() })),
   numbers: z.array(z.object({ label: z.string(), text: z.string() })),
-  chart: z.record(z.string(), z.unknown()).optional().describe("The picture of the result, as the numbers it is drawn from; only where the Method has one."),
+  chart: z.array(z.record(z.string(), z.unknown())).optional().describe("The picture of the result, as the numbers it is drawn from: a list of parts (each with a `kind`, such as lines, forecast, scatter, bars); only where the Method has one."),
 }).describe("The words are Ziffr's own, worked out from the Metrics the key's creator sees.");
 
 const AnalysisMethod = z.object({
