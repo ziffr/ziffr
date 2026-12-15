@@ -149,7 +149,7 @@ describe("asking a person over HTTP (scope actions:ask)", () => {
     const first = await ask(withKey(k, body, "ask-once-0001"), undefined);
     expect(first.status, await first.clone().text()).toBe(201);
     const made = await first.json();
-    expect(made).toMatchObject({ kind: "question", assignee: ann, question: "Why is cash down?" });
+    expect(made).toMatchObject({ kind: "question", assignee: ann, question: "Why is cash down? (via Program)" });
     const again = await ask(withKey(k, body, "ask-once-0001"), undefined);
     expect((await again.json()).id).toBe(made.id);
     // The assignee cannot see the Metric: plain words, nothing made. Extra fields are refused.

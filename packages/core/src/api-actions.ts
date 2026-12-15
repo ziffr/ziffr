@@ -7,10 +7,10 @@
 // the Approver the Workflow names approves. A key acts only for its creator; an Action the creator may not read, or
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
-import { assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
-import { plainWords } from "./plain-words";
+import { keyWords, MAX_REASON, viaName } from "./plain-words";
 import { ask, markTaskDone, reply, setActionStatus } from "./questions";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
@@ -118,6 +118,13 @@ async function answer(actor: KeyActor, id: number): Promise<ApiAction> {
   return (await shape(actor, [await load(actor, id)]))[0];
 }
 
+/** The key's creator as a person's Actor that carries the key's name for "(via …)". The name is untrusted: an assistant's connection takes
+ * the name its remote client chose (assistant-connections.ts), so `viaName` shortens it and breaks its links. */
+async function creatorWithName(actor: KeyActor): Promise<Actor> {
+  const { data } = await db().from("access_keys").select("name").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  return creatorOf(actor, viaName(data?.name));
+}
+
 /** Runs a change of the app's; a refusal in the engine's own words (not yours, done already) becomes ActionRefused,
  * and anything unexpected (a fault, the demo) stays what it was. */
 async function refusing<T>(run: () => Promise<T>): Promise<T> {
@@ -175,8 +182,8 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
   if (!metric || !visible.has(metric.id)) throw new Forbidden();
   const kind = input.kind;
   if (kind !== "question" && kind !== "task") throw new ActionRefused("Say whether this is a question or a task.");
-  // Control and invisible characters (bidi overrides, zero-width marks) never reach the person.
-  const text = plainWords(String(input.text ?? "")).trim();
+  // Control and invisible characters (bidi overrides, zero-width marks) never reach the person, and links in the words are broken.
+  const text = keyWords(String(input.text ?? "")).trim();
   if (!text) throw new ActionRefused("Write the question first.");
   if (text.length > MAX_ASK_TEXT) throw new ActionRefused(`Keep it to ${MAX_ASK_TEXT} characters.`);
   let period = String(input.period);
@@ -191,12 +198,13 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
   if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)))) throw new ActionRefused("Give the due date as YYYY-MM-DD.");
   const { data: member } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", String(input.assignee)).maybeSingle();
   if (!member) throw new ActionRefused("That person was not found in this Workspace.");
-  // The words are told as coming through this key: "(via <name>)" on the message, with no clickable link (the key's name is its creator's own).
-  const { data: keyRow } = await db().from("access_keys").select("name").eq("id", Number(actor.key.id)).eq("workspace_id", ws).maybeSingle();
-  const viaLabel = plainWords(String(keyRow?.name ?? "an assistant")).slice(0, 80) || "an assistant";
+  // The words are kept and told as coming through this key: "(via <name>)" at the end of the question. The name is untrusted text (an
+  // assistant's connection takes the name its remote client chose), so it is shortened and its links are broken like the words'.
+  const creator = await creatorWithName(actor);
+  const viaLabel = creator.viaLabel;
   let id: number | undefined;
   try {
-    await ask(creatorOf(actor), { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
+    await ask(creator, { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
   } catch (e) {
     // Saved already: a failure after that (telling the person) must not read as "nothing was sent" nor make a retry ask twice.
     if (id !== undefined) { console.error("An Action was saved but telling the person failed.", e); return answer(actor, id); }
@@ -223,7 +231,7 @@ export async function replyWithKey(actor: KeyActor, id: number, input: { body: s
   assertScope(actor, "actions:write");
   const a = await load(actor, id);
   // A Self-check and an Approval are decided only by their own calls: a reply to one is a note, never a decision.
-  await refusing(() => reply(creatorOf(actor), a.id, plainWords(input.body).trim() || "…", input.correction ?? null, source, false));
+  await refusing(async () => reply(await creatorWithName(actor), a.id, keyWords(input.body).trim() || "…", input.correction ?? null, source, false));
   return answer(actor, id);
 }
 
@@ -244,7 +252,7 @@ export async function markDoneWithKey(actor: KeyActor, id: number, source: Actio
   assertScope(actor, "actions:write");
   const a = await load(actor, id);
   if (a.assignee_id !== actor.personId) throw new ActionRefused("Only the person it is assigned to can mark this done.");
-  await refusing(() => markTaskDone(creatorOf(actor), a.id, source, note == null ? note : plainWords(note)));
+  await refusing(async () => markTaskDone(await creatorWithName(actor), a.id, source, note == null ? note : keyWords(note)));
   return answer(actor, id);
 }
 
@@ -266,6 +274,6 @@ export async function decideApprovalWithKey(actor: KeyActor, id: number, input: 
   if (!key || key.kind !== "program" || key.revoked_at) throw new Forbidden();
   const a = await load(actor, id);
   if (a.purpose !== "approval" || a.assignee_id !== actor.personId) throw new ActionRefused("This approval is not yours, or it is done.");
-  await refusing(async () => { if (input.decision === "approve") await approveValue(creatorOf(actor), a.id, source, input.reason ?? ""); else await sendValueBack(creatorOf(actor), a.id, input.comment, source); });
+  await refusing(async () => { if (input.decision === "approve") await approveValue(creatorOf(actor), a.id, source, keyWords(input.reason ?? "").trim().slice(0, MAX_REASON)); else await sendValueBack(creatorOf(actor), a.id, keyWords(input.comment).trim().slice(0, MAX_REASON), source); });
   return answer(actor, id);
 }

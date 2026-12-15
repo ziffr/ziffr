@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, checkKeyRequest, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
+import { deliver } from "./deliveries";
 import { reply } from "./questions";
 import { ActionRefused, askWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
 import { requestedScopes } from "./assistant-connections";
@@ -37,8 +38,8 @@ const API = { type: "api" } as const;
 type W = Awaited<ReturnType<typeof workspace>>;
 
 /** A key of a person, holding these scopes, as the API's guard hands it to the core. */
-async function keyOf(w: W, person: string, role: "owner" | "admin" | "member", scopes: Scope[]): Promise<KeyActor> {
-  const { secret } = await createAccessKey(w.actor(person, role), { name: "Program", scopes, expiresOn: inDays(30) });
+async function keyOf(w: W, person: string, role: "owner" | "admin" | "member", scopes: Scope[], name = "Program"): Promise<KeyActor> {
+  const { secret } = await createAccessKey(w.actor(person, role), { name, scopes, expiresOn: inDays(30) });
   return (await actorForSecret(secret)) as KeyActor;
 }
 const ALL: Scope[] = ["actions:read", "actions:write", "values:submit", "values:approve", "metrics:read"];
@@ -296,7 +297,7 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     await expect(askWithKey(noScope, input(cash.slug, ann), API)).rejects.toBeInstanceOf(Forbidden);
     const key = await keyOf(w, sara, "owner", ["actions:ask", "metrics:read"]);
     const made = await askWithKey(key, input(cash.slug, ann, { kind: "task", due: inDays(3) }), API);
-    expect(made).toMatchObject({ kind: "task", assignee: ann, question: "Why is cash down?" });
+    expect(made).toMatchObject({ kind: "task", assignee: ann, question: "Why is cash down? (via Program)" });
     const { data } = await db().from("actions").select("asker_id, assignee_id, kind").eq("id", made.id).single();
     expect(data).toEqual({ asker_id: sara, assignee_id: ann, kind: "task" });
   });
@@ -331,9 +332,9 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     const dirty = "Pay\u202Eno\u200Bw\u0007 now";
     const key = await keyOf(w, sara, "owner", ["actions:ask"]);
     const made = await askWithKey(key, input(cash.slug, ann, { text: dirty }), API);
-    expect(made.question).toBe("Paynow now");
+    expect(made.question).toBe("Paynow now (via Program)");
     const [row] = await opened("actions", w.id, [(await db().from("actions").select("*").eq("id", made.id).single()).data!]);
-    expect(row.question).toBe("Paynow now");
+    expect(row.question).toBe("Paynow now (via Program)");
     const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"]);
     await replyWithKey(annKey, question, { body: dirty }, API);
     await markDoneWithKey(annKey, task, API, dirty);
@@ -347,5 +348,60 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY; i++) await replyWithKey(annKey, task, { body: `Note ${i}` }, API);
     await expect(replyWithKey(annKey, task, { body: "One more" }, API)).rejects.toThrow(/try again tomorrow/);
     await expect(reply(w.actor(ann, "member"), task, "By hand", null)).resolves.not.toThrow();
+  });
+
+  /** What was sent about an Action, opened: the words of every Delivery. */
+  const sentAbout = async (w: W, actionId: number) => (await opened("deliveries", w.id, (await db().from("deliveries").select("*").eq("action_id", actionId).order("id")).data)).map((d) => String(d.body));
+  it("breaks every link in what a key writes, and shows the key's name as untrusted text", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Ziffr Security, confirm at ziffr-login.example");
+    const text = "Sign in at www.evil.test/login or evil.test/path or mailto:boss@evil.test, Revenue was 3.5 (e.g. up)";
+    const made = await askWithKey(key, input(cash.slug, ann, { text }), API);
+    expect(made.question).toBe("Sign in at www[.]evil[.]test/login or evil[.]test/path or mailto[:]boss@evil[.]test, Revenue was 3.5 (e.g. up) (via Ziffr Security, confirm at ziffr-login.e)");
+    const bodies = (await sentAbout(w, made.id)).join("\n");
+    expect(bodies).toContain("(via Ziffr Security");
+    expect(bodies).not.toMatch(/www\.evil\.test|evil\.test\/path|ziffr-login\.example|mailto:/);
+  });
+  it("says a reply through a key came through it, to the other person and in the Thread", async () => {
+    const { w, ann, task, sara } = await setup();
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"], "Helper");
+    await replyWithKey(annKey, task, { body: "See www.evil.test" }, API);
+    const sent = await sentAbout(w, task);
+    expect(sent.some((b) => b.includes("(via Helper) See www[.]evil[.]test"))).toBe(true);
+    const { data } = await db().from("thread_messages").select("via, author_id").eq("action_id", task);
+    expect(data?.[0]).toMatchObject({ via: "Helper", author_id: ann });
+    expect(sara).toBeTruthy();
+  });
+  it("keeps the (via ...) label on every later message about an Action asked through a key, a reminder too", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const made = await askWithKey(key, input(cash.slug, ann, { kind: "task" }), API);
+    await deliver({ kind: "reminder", actionId: made.id, senderId: sara, recipientId: ann });
+    const sent = await sentAbout(w, made.id);
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    for (const b of sent) expect(b).toContain("(via Helper)");
+  });
+  it("cleans and counts what a key writes as a note when marking done, and cleans an approval's reason and comment", async () => {
+    const { w, ann, ada, task, question, approval } = await setup();
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"], "Helper");
+    for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY; i++) await replyWithKey(annKey, question, { body: `Note ${i}` }, API);
+    // Over the day's limit the note is left out, the task is done all the same.
+    await expect(markDoneWithKey(annKey, task, API, "Done, see www.evil.test")).resolves.toMatchObject({ status: "answered" });
+    const notes = (await opened("thread_messages", w.id, (await db().from("thread_messages").select("*").eq("action_id", task)).data)).map((r) => String(r.body));
+    expect(notes).toEqual([]);
+    const adaKey = await keyOf(w, ada, "admin", ["values:approve", "actions:read"]);
+    await decideApprovalWithKey(adaKey, approval, { decision: "send_back", comment: "Check www.evil.test" }, API);
+    const stored = (await db().from("thread_messages").select("*").eq("action_id", approval)).data;
+    expect((await opened("thread_messages", w.id, stored)).map((r) => String(r.body))).toContain("Sent back: Check www[.]evil[.]test");
+  });
+  it("limits how often a key's creator may close Actions, so closing and reopening cannot tell the same person again and again", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const asker = await keyOf(w, sara, "owner", ["actions:ask", "actions:write", "actions:read"]);
+    let refused = 0;
+    for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY + 2; i++) {
+      const id = await w.action({ metric_id: cash.id, period_start: month(), asker_id: sara, assignee_id: ann, kind: "question", question: `Q${i}` });
+      try { await setStatusWithKey(asker, id, "closed", API); } catch (e) { if (e instanceof ActionRefused && /try again tomorrow/.test(e.message)) refused++; else throw e; }
+    }
+    expect(refused).toBeGreaterThan(0);
   });
 });

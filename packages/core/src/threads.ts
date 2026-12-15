@@ -99,8 +99,9 @@ export const DONE_NOTE_MAX = 2000;
 /** A task marked done, in Ziffr or by closing its ticket, with an optional note (kept as the Thread's last reply). Never an
  * Approval or Self-check: those are decided by approving, sending back, confirming or correcting, and one marked done would
  * leave its value waiting for good. A Checklist Task (spec 0045) is closed by it, since nobody has to look at it again for
- * the period to be done; any other task is answered, for its asker to close. */
-export async function finishTask(ws: string, actionId: number, byId: string, source: ChangeSource = FROM_APP, note?: string | null) {
+ * the period to be done; any other task is answered, for its asker to close. `via` is set for a call through a key: its note is a reply that counts
+ * against the day's limit and says "(via …)". */
+export async function finishTask(ws: string, actionId: number, byId: string, source: ChangeSource = FROM_APP, note?: string | null, via: { limited?: boolean; via?: string } = {}) {
   const { data: row } = await db().from("actions").select("purpose").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   const checklist = row?.purpose === "checklist";
   const { changed } = await changeActionState(ws, actionId, { to: checklist ? "closed" : "answered", from: ["open"], reason: "done", guard: { assigneeId: byId, kind: "task", purpose: checklist ? "checklist" : "plain_or_escalation" } }, source);
@@ -108,8 +109,13 @@ export async function finishTask(ws: string, actionId: number, byId: string, sou
   const words = String(note ?? "").trim().slice(0, DONE_NOTE_MAX);
   const { data } = await db().from("actions").select("asker_id").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   // The note is the Thread's last reply and tells the asker with the done message; a task done without one only says it is done.
-  if (words) await postReply(ws, actionId, byId, words, null, source, false, { keepState: true });
-  else if (data) await deliver({ kind: "done", actionId, senderId: byId, recipientId: data.asker_id });
+  // A note through a key that is over the day's limit is left out; the task is done all the same, and the asker is told so.
+  if (words) {
+    try { await postReply(ws, actionId, byId, words, null, source, false, { keepState: true, ...via }); } catch (e) {
+      if (!(e instanceof Refused) || !via.limited) throw e;
+      if (data) await deliver({ kind: "done", actionId, senderId: byId, recipientId: data.asker_id });
+    }
+  } else if (data) await deliver({ kind: "done", actionId, senderId: byId, recipientId: data.asker_id });
   return true;
 }
 

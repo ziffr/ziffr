@@ -13,6 +13,7 @@ import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
 import { appendedLink, unlinked } from "./mail-links";
+import { viaOf } from "./plain-words";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
 import { planPrompt, stoppedWays } from "./prompt-reach";
@@ -98,7 +99,7 @@ export async function insertDelivery(ws: string, row: { recipient_id: string; ki
 
 /** Sends one Delivery about an Action. Nobody gets a message about their own doing. With `queue`, an email is
  * only queued, for the deliveries job to send. */
-export async function deliver(input: { kind: DeliveryKind; actionId: number; senderId: string; recipientId: string; text?: string; correction?: number | null; via?: ConnectorId | null; queue?: boolean; source?: ChangeSource; /** The words came through this name (a key): the message says so and links in them are broken, so none is clickable. */ viaLabel?: string }) {
+export async function deliver(input: { kind: DeliveryKind; actionId: number; senderId: string; recipientId: string; text?: string; correction?: number | null; via?: ConnectorId | null; queue?: boolean; source?: ChangeSource; }) {
   // A Task or Question given to someone is also told to the Webhooks, even to oneself: it is in the Workspace either way.
   if (input.kind === "question" || input.kind === "task") await announceNewAction(input.actionId, input.source ?? FROM_APP);
   if (input.senderId === input.recipientId) return;
@@ -133,7 +134,7 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   const asksToDecide = a.kind === "task" && a.assignee_id === recipient.id && (input.kind === "task" || input.kind === "reminder");
   const { subject, body } = c.render({
     kind: input.kind,
-    action: { id: a.id, kind: a.kind, question: input.viaLabel ? `${unlinked(a.question)} (via ${unlinked(input.viaLabel)})` : a.question, metric: about.name, period: about.period, due: a.due_date },
+    action: { id: a.id, kind: a.kind, question: a.question, ...(input.kind === "reminder" && viaOf(a.question) ? { via: viaOf(a.question)! } : {}), metric: about.name, period: about.period, due: a.due_date },
     sender, recipient, text: input.text, correction: input.correction == null ? null : String(input.correction),
     // An open Approval's task goes to its Approver with the Approve panel open; the id is the only thing in the path, and opening it acts on nothing.
     link: linkTo(`/actions/${a.id}${a.purpose === "approval" && input.kind === "task" && a.assignee_id === recipient.id ? "?do=approve" : ""}`), ref, repliesReturn: repliesReturn(via, a.workspace_id, await settingsInEffect()),
