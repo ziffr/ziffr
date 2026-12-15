@@ -706,27 +706,28 @@ const anyFeed = () => {
 
 /** The Attio template sends figures of the quarter that is running, as they stand now, to a Feed set to State (spec 0110): every run sends them again. */
 const DAILY_AT_6 = { name: "Every day at 6", rule: { interval: [{ triggerAtHour: 6 }] }, when: "every day at 6 (change the hour in this node), and a minute or so after a change in Attio when you set up the webhook" };
-const ATTIO_FIGURES = ["closedWon", "closedLost", "pipeline", "commit", "bestCase", "worstCase", "yearClosed", "nextPipeline", "nextCommit", "nextBestCase", "nextWorstCase"];
+const ATTIO_FIGURES = ["pipeline", "commit", "worst", "best", "closedWon", "closedLost", "nextPipeline", "nextCommit", "nextWorst", "nextBest", "yearWon", "yearLost"];
 const ATTIO_SLUGS = {
+  pipeline: "REPLACE-WITH-THE-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  commit: "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  worst: "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  best: "REPLACE-WITH-THE-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   closedWon: "REPLACE-WITH-THE-CLOSED-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   closedLost: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  pipeline: "REPLACE-WITH-THE-PIPELINE-VALUE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  commit: "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  bestCase: "REPLACE-WITH-THE-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  worstCase: "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  yearClosed: "REPLACE-WITH-THE-YEARLY-CLOSED-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   nextPipeline: "REPLACE-WITH-THE-NEXT-QUARTER-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   nextCommit: "REPLACE-WITH-THE-NEXT-QUARTER-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  nextBestCase: "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
-  nextWorstCase: "REPLACE-WITH-THE-NEXT-QUARTER-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextWorst: "REPLACE-WITH-THE-NEXT-QUARTER-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextBest: "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWon: "REPLACE-WITH-THE-YEARLY-WON-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLost: "REPLACE-WITH-THE-YEARLY-LOST-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
 };
 const ATTIO_FORECAST = {
   id: "attio-forecast", system: "attio-forecast", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",
-  reads: "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline value, and if you like commit, best case, worst case, closed this year and the same for next quarter's pipeline, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
+  reads: "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
   needs: "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr.",
   fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read lost deals", "Read open deals", "Read rates"],
   ownerHelp: "Attio's id of the deal owner",
-  own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"], ["attioWebhookSecret", "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES"], ["updateDelaySeconds", "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60"]],
+  own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"], ["valueAttribute", "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value"], ["commitAttribute", "REPLACE-WITH-THE-COMMIT-CHECKBOX-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["commitTrueValues", "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True"], ["worstAttribute", "REPLACE-WITH-THE-WORST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["bestAttribute", "REPLACE-WITH-THE-BEST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["attioWebhookSecret", "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES"], ["updateDelaySeconds", "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60"]],
   extraNote: "The Feed must be set to State (Settings, Feeds in Ziffr): every run sends the figures as they stand now and replaces the earlier ones. Salespeople with Metrics of their own go in the node \"Owners\". The webhook \"Attio update\" runs the same work a minute or so after a change to a deal in Attio (see the guide); the daily run is the safety net.",
   check: `const home = String(s.homeCurrency ?? '').trim();
 if (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');

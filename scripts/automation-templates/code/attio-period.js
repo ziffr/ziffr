@@ -42,8 +42,8 @@ const nextFirst = month(quarterFirst, 3);
 const nextEnd = month(quarterFirst, 6);
 const period = iso(quarterFirst);
 
-// Every Metric named here is quarterly (the year's is yearly), and Ziffr must count the same period as this run does.
-const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'bestCase', 'worstCase', 'yearClosed', 'nextPipeline', 'nextCommit', 'nextBestCase', 'nextWorstCase'];
+// Every Metric named here is quarterly (the year's are yearly), and Ziffr must count the same period as this run does.
+const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest'];
 const wanted = new Map();
 for (const f of FIGURES) {
   wanted.set(String(s[f + 'Metric'] ?? '').trim(), f);
@@ -51,7 +51,7 @@ for (const f of FIGURES) {
 }
 const listed = overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];
 for (const m of listed.filter((x) => wanted.has(x.slug))) {
-  const year = wanted.get(m.slug) === 'yearClosed';
+  const year = wanted.get(m.slug).startsWith('year');
   if (m.period !== (year ? 'year' : 'quarter')) throw new Error('The Metric ' + m.slug + ' is not ' + (year ? 'yearly' : 'quarterly') + '. ' + (year ? 'The Closed this year figure is yearly: use a yearly Metric' : 'These figures are quarterly: use quarterly Metrics') + '. No figure was sent.');
   const want = year ? iso(yearFirst) : period;
   if (typeof m.current === 'string' && m.current !== want) throw new Error('Ziffr counts the ' + (year ? 'year' : 'quarter') + ' of ' + m.slug + ' as starting ' + m.current + ', this run as starting ' + want + ' (Ziffr counts days in its server\'s time, normally UTC). Run this again in a few hours. No figure was sent.');
