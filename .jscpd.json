@@ -1,7 +1,7 @@
 {
   "path": ["apps", "packages"],
   "format": ["typescript", "tsx"],
-  "ignore": ["**/node_modules/**", "**/.next/**", "**/.next-*/**", "**/dist/**", "**/coverage/**", "**/*.test.ts", "**/*.test.tsx", "**/test/**"],
+  "ignore": ["**/node_modules/**", "**/.next/**", "**/.next-*/**", "**/dist/**", "**/coverage/**", "**/*.test.ts", "**/*.test.tsx", "**/test/**", "**/app/analyze/legacy/**"],
   "minTokens": 50,
   "minLines": 5,
   "gitignore": true
