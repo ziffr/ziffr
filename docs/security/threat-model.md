@@ -444,7 +444,7 @@ A signed token tells Ziffr Cloud who may buy or manage billing for an Organisati
 
 ### Own PowerPoint (spec 0118)
 
-A person uploads a `.pptx` of their own for Ziffr to fill with figures. The file is outside input, and it often holds more than it shows. The feature is switched off (`ZIFFR_OWN_POWERPOINT`) until it is finished.
+A person uploads a `.pptx` of their own for Ziffr to fill with figures. The file is outside input, and it often holds more than it shows. The feature is on by default; `ZIFFR_OWN_POWERPOINT=off` hides it.
 
 | Threat | Answer |
 | --- | --- |
