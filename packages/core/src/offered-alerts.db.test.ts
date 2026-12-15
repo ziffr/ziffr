@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor, KeyActor } from "./actor";
 import { creatorOf, Forbidden } from "./actor";
 import { ALERT_MESSAGES_PER_PERSON_PER_DAY } from "./alert-limits";
-import { checkAlerts } from "./alert-firing";
+import { checkAlerts, checkMissingAlerts } from "./alert-firing";
 import { updateAlertWithKey } from "./api-alerts";
 import { AlertRefused, createAlert, createOfferedAlert, listMyAlerts, refreshAlertSight, updateAlert, deleteAlert } from "./alerts";
 import { db } from "./db";
@@ -126,7 +126,6 @@ describe("who may make one", () => {
   it("refuses a Webhook-like or share-of-target condition and an unknown one, with words", async () => {
     const s = await setup(); await s.offer();
     await expect(createOfferedAlert(s.mine, { metricId: s.metric.id, condition: { kind: "share_of_target", value: "50" } as never })).rejects.toBeInstanceOf(AlertRefused);
-    await expect(createOfferedAlert(s.mine, { metricId: s.metric.id, condition: { kind: "missing_after_due" } as never })).rejects.toBeInstanceOf(AlertRefused);
     await expect(createOfferedAlert(s.mine, { metricId: s.metric.id, condition: { kind: "nonsense", value: "1" } as never })).rejects.toBeInstanceOf(AlertRefused);
   });
 
@@ -225,6 +224,26 @@ describe("firing", () => {
     for (const leak of [SECRET_DESCRIPTION, "Zebra", "source dept", s.metric.slug, s.owner, s.src.id]) expect(text).not.toContain(leak);
     expect(text).not.toMatch(/\/metrics\/m-/);
     expect(text).toContain("/settings/alerts");
+  });
+
+  it("hears a missing value once a period, without the source's Due Date, and not for a period that has a value or a held target", async () => {
+    const s = await setup(); await s.offer();
+    await createOfferedAlert(s.mine, { metricId: s.metric.id, condition: { kind: "missing_after_due" } });
+    const missing = (period: string) => checkMissingAlerts(s.src.id, s.metric.id, period, "2026-03-10", "2026-03-11");
+    await missing("2026-02-01"); // has a value
+    await s.patchTarget({ closed_by_admin_at: new Date().toISOString() });
+    await missing("2026-03-01");
+    expect(await s.messages()).toEqual([]);
+    await s.patchTarget({ closed_by_admin_at: null });
+    await missing("2026-03-01");
+    await missing("2026-03-01");
+    const sent = await s.messages();
+    expect(sent).toHaveLength(1);
+    expect(`${sent[0].body}`).toContain("Its Due Date has passed.");
+    expect(`${sent[0].body}`).not.toContain("10 March");
+    await s.patchOffer({ withdrawn_at: new Date().toISOString() });
+    await missing("2026-04-01"); // only the notice that the Offer ended
+    expect((await s.messages()).filter((m) => `${m.body}`.includes("No value yet"))).toHaveLength(1);
   });
 
   it("waits out the person's Quiet Hours, as an own Alert does", async () => {
@@ -375,7 +394,6 @@ describe("when it stops", () => {
     const id = await s.make(s.mine, "15");
     await updateAlert(s.mine, id, { condition: s.above("99") });
     expect((await listMyAlerts(s.mine, undefined, { offered: true })).find((a) => a.id === id)?.condition).toEqual(s.above("99"));
-    await expect(updateAlert(s.mine, id, { condition: { kind: "missing_after_due" } })).rejects.toBeInstanceOf(AlertRefused);
     await expect(updateAlert(s.mine, id, { includeUnapproved: true })).rejects.toBeInstanceOf(AlertRefused);
     await updateAlert(s.mine, id, { paused: true } as never);
     expect((await s.alertRow(id)).paused_by_person).toBe(true);

@@ -59,3 +59,24 @@ export async function readServedOffer(ws: string, person: string, metricId: numb
 export async function offerServedTo(ws: string, person: string, metricId: number): Promise<"served" | "ended" | "person" | "later"> {
   return (await readServedOffer(ws, person, metricId)).state;
 }
+
+/** Whether any of these Workspaces is held back: closed by the operator or still being imported. Nothing is sent from or to
+ * such a Workspace about an Offered Metric. A read that fails throws, so nothing goes. */
+export async function anyHeld(workspaceIds: readonly string[]): Promise<boolean> {
+  if (!workspaceIds.length) return false;
+  const { data, error } = await db().from("workspaces").select("closed_by_admin_at, importing_at").in("id", [...workspaceIds]);
+  if (error) throw new Error("The Workspace could not be read.");
+  return (data ?? []).some((w) => w.closed_by_admin_at !== null || w.importing_at !== null);
+}
+
+/** Whether a Heads-up message about these Offered Metrics may go to this person now (GLOSSARY: Heads-up, Offered Metric):
+ * each is still served to them as a non-Guest member, and neither side is held back. Asked before a message is made and
+ * again as it leaves (AGENTS.md rule 3). */
+export async function mayTellOfOffered(ws: string, person: string, metricIds: readonly number[]): Promise<boolean> {
+  if (!metricIds.length) return true;
+  const { data, error } = await db().from("offers").select("source_workspace_id").eq("target_workspace_id", ws).in("metric_id", [...metricIds]).is("withdrawn_at", null);
+  if (error) throw new Error("The Offer could not be read.");
+  if (await anyHeld([ws, ...(data ?? []).map((o) => o.source_workspace_id as string)])) return false;
+  for (const id of metricIds) if ((await offerServedTo(ws, person, id)) !== "served") return false;
+  return true;
+}

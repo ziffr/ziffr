@@ -11,7 +11,7 @@ import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
 import { numberIsIn } from "../period-still-asked";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
-import { offerServedTo } from "../offered-served";
+import { mayTellOfOffered, offerServedTo } from "../offered-served";
 import { approvalsStand } from "../approval-digest";
 import { composeAtSend, withCombinedLink } from "./combined-delivery";
 import { sendingLimit } from "../sending-limit";
@@ -191,7 +191,10 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
     const { data: told } = d.heads_up_told_id ? await db().from("heads_up_told").select("id").eq("id", d.heads_up_told_id).eq("workspace_id", ws).eq("person_id", d.recipient_id).is("ended_at", null).maybeSingle() : { data: null };
     if (!told) return "Not sent.";
     // Nor about a Metric that rests on a Total by now: a Heads-up looks back over many periods, so none is sent.
-    if (!about.every((id) => seen.has(id) && metrics.some((m) => m.id === id && !m.archived_at && !m.inputs_withheld && !restsOnTotal(m)))) return "Not sent.";
+    // A Metric that is not this Workspace's is an Offered Metric: its Offer is asked again instead of sight.
+    const own = about.filter((id) => metrics.some((m) => m.id === id));
+    if (!own.every((id) => seen.has(id) && metrics.some((m) => m.id === id && !m.archived_at && !m.inputs_withheld && !restsOnTotal(m)))) return "Not sent.";
+    if (!(await mayTellOfOffered(ws, d.recipient_id, about.filter((id) => !own.includes(id))))) return "Not sent.";
     // The person's own choices made while it waited: switched off, a Metric muted, or this Heads-up marked Not useful.
     const [{ data: set }, { data: mutes }, { data: no }] = await Promise.all([
       db().from("heads_up_settings").select("show, by_message").eq("workspace_id", ws).eq("person_id", d.recipient_id).maybeSingle(),

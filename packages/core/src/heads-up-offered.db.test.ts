@@ -1,6 +1,9 @@
 // Heads-ups on an Offered Metric against the real database (spec 0088 ticket 10, #1999; GLOSSARY: Heads-up, Offer, Offered Metric):
 // the target's scan pairs an Offered Metric with the target's own, the database refuses any other foreign pair, the pairs go with the
 // Offer (purged) or are only hidden while the cause can pass, and who is told: a member, a key only with the beyond switch, never a Guest.
+import { setHeadsUpSettings } from "./heads-up-state";
+import { deliverHeadsUpsTo } from "./heads-up-delivery";
+import { archivedMetricHolds } from "./internal/delivery-send";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
@@ -100,6 +103,21 @@ describe("the scan and who is told", () => {
     expect(JSON.stringify(heads)).not.toContain(SECRET);
     await must(db().from("offers").update({ beyond_members: false }).eq("metric_id", s.visits.id));
     expect(await s.told(s.mine, "beyond")).toEqual([]);
+  });
+});
+
+describe("a message", () => {
+  it("is made for a member, never for a Guest, and does not leave once the Offer is withdrawn", async () => {
+    const s = await setup(); await s.offer(); await s.scan();
+    await setHeadsUpSettings(s.mine, { byMessage: true });
+    await setHeadsUpSettings(s.actor(s.guest, "guest"), { byMessage: true });
+    expect(await deliverHeadsUpsTo(s.target, s.guest)).toBe(0);
+    expect(await deliverHeadsUpsTo(s.target, s.tOwner)).toBeGreaterThan(0);
+    const sent = (await must(db().from("deliveries").select("*").eq("workspace_id", s.target).eq("kind", "heads_up")))![0] as unknown as Parameters<typeof archivedMetricHolds>[0] & { id: number };
+    expect(await archivedMetricHolds(sent)).toBeNull();
+    await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.visits.id));
+    expect(await archivedMetricHolds(sent)).toBe("Not sent.");
+    await must(db().from("deliveries").update({ mail_state: "failed" }).eq("id", sent.id)); // the trigger lets it be marked
   });
 });
 

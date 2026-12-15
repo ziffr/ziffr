@@ -224,7 +224,7 @@ A company Dashboard shows Metrics from three department Workspaces; people in th
 - At most 500 Alerts are checked inline per value; more wait for the scheduled check.
 - **OWNER QUESTION OPEN:** a Deck exported as PDF or PPTX is built in the browser, so the live offered numbers on a member's Deck go into a file that then leaves the Workspace. The limits note says a person who may see a number can copy it out; whether this is to stay so, or the export should drop offered numbers, is not decided.
 - An Offered Metric has no slug. _Superseded 2026-12-10 (spec 0100 decision 20):_ it has a read-only page of its own at `/metrics/offered/<id>`, for members of the target only.
-- Offered Heads-ups cannot be dismissed or muted and are not sent as messages.
+- (#2525) Offered Heads-ups are dismissed, muted and sent as messages like any other, to non-Guest members only, with the Offer asked again at send. An offered Alert may be `missing_after_due` (checked when the source Workflow's run is past its Due Date; no Webhooks, and the source's date is not named).
 - A Note widget can still be filled with an offered number by hand; this is accepted (it is the same as reading it out).
 - The Workspace Export lists Offers only while `ZIFFR_OFFERS` is on, names only, and an import makes none.
 

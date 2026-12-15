@@ -14,7 +14,7 @@ import type { AlertDelivery } from "./alerts";
 import type { OfferedMetric } from "./offered-metrics";
 import { offersAreOn } from "./accepts-offers";
 import { stopOfferedAlert } from "./offered-alert-stop";
-import { newServedCache, readServedOffer, type ServedCache } from "./offered-served";
+import { anyHeld, newServedCache, readServedOffer, type ServedCache } from "./offered-served";
 import { attainment, attainmentText, targetFor } from "./compare";
 import { db } from "./db";
 import { isFinalState } from "./value-state";
@@ -136,6 +136,8 @@ export async function checkAlerts(metricId: number, opts: { imported?: boolean; 
 export async function checkMissingAlerts(ws: string, metricId: number, period: string, due: string, today: string): Promise<void> {
   try {
     if (ws === DEMO_WORKSPACE_ID || today <= due) return;
+    // Alerts of other Workspaces on this Metric as an Offered Metric: their own check, never throws.
+    await checkOfferedMissing(ws, metricId, period, due, today);
     const { data } = await db().from("alerts").select(COLUMNS).eq("workspace_id", ws).eq("metric_id", metricId).eq("kind", "missing_after_due").eq("paused_by_person", false).or("paused.is.null,paused.eq.no_access");
     if (!data?.length) return;
     const metrics = await getMetrics(ws);
@@ -348,7 +350,7 @@ export function alertText(m: Pick<Metric, "name" | "period" | "format" | "decima
   const unapproved = v.soFar ? " So far." : v.pending ? " Not approved yet." : "";
   switch (c.kind) {
     case "missing_after_due":
-      return `No value yet for ${m.name}, ${when}. It was due on ${v.due ? format(parseISO(v.due), "d MMMM") : "its Due Date"}.`;
+      return `No value yet for ${m.name}, ${when}. ${v.due ? `It was due on ${format(parseISO(v.due), "d MMMM")}.` : "Its Due Date has passed."}`;
     case "share_of_target": {
       const pct = attainment(m as Metric, Number(v.value), v.target, ctx.method);
       return `${m.name} reached ${pct === null ? c.share + " %" : attainmentText(pct, ctx.style)} of its target: ${at(v.value)}${v.target.value === null ? "" : ` of ${at(v.target.value)}`} for ${when}.${unapproved}`;
@@ -402,6 +404,40 @@ async function checkOfferedAlerts(source: string, metricId: number, opts: { impo
       const ctx: OfferedCtx = { ws: target, metrics: [], style: await numberStyleOf(target), method: await attainmentMethodOf(target), seeing: new Map(), served: newServedCache() };
       for (const a of opened) {
         try { await handleOffered(ctx, a, opts.imported); } catch (e) { console.error("An Alert on an offered Metric could not be checked:", e instanceof Error ? e.message : e); }
+      }
+    }
+  } catch (e) {
+    console.error("Alerts on offered Metrics could not be checked:", e instanceof Error ? e.message : e);
+  }
+}
+
+/** The "not in by its Due Date" Alerts other Workspaces hold on this source Metric as an Offered Metric. Called only for a
+ * period the source has no value at all for, so a value that still waits for Approval sends nothing. Writes nothing to the
+ * source. The source's Due Date is not part of an Offer, so the message does not name it. A target that is closed or still
+ * being imported is skipped. Never throws. */
+async function checkOfferedMissing(source: string, metricId: number, period: string, due: string, today: string): Promise<void> {
+  try {
+    if (!(await offersAreOn())) return;
+    const data = await allRows<Record<string, unknown>>((from, to) => db().from("alerts").select(`${COLUMNS}, workspace_id`).eq("source_workspace_id", source).eq("metric_id", metricId).eq("kind", "missing_after_due").eq("paused_by_person", false).is("paused", null).order("id").range(from, to));
+    if (!data.length) return;
+    const m = (await getMetrics(source)).find((x) => x.id === metricId);
+    if (!m || m.archived_at || m.formula || m.uses_offered_inputs) return;
+    if (data.length > OFFERED_INLINE_CAP) console.error(`Alerts on offered Metrics: ${data.length - OFFERED_INLINE_CAP} not checked for a missing value (cap ${OFFERED_INLINE_CAP}).`);
+    const rows = data.slice(0, OFFERED_INLINE_CAP);
+    for (const target of [...new Set(rows.map((r) => String(r.workspace_id)))]) {
+      if (await anyHeld([target])) continue;
+      const opened = (await openRows("alerts", target, rows.filter((r) => String(r.workspace_id) === target))) as unknown as OfferedRow[];
+      const ctx: OfferedCtx = { ws: target, metrics: [], style: await numberStyleOf(target), method: await attainmentMethodOf(target), seeing: new Map(), served: newServedCache() };
+      for (const a of opened) {
+        try {
+          const c = alertConditionOf(a);
+          const o = c?.kind === "missing_after_due" ? await readForAlert(ctx, a) : null;
+          if (!c || !o || o.series.some((p) => p.period === period)) continue;
+          const view: View = { period, value: null, previous: null, pending: false, target: { min: null, max: null, value: null } };
+          const holds = alertHolds(c, { metric: wordsOf(o) as Metric, workspaceMethod: ctx.method, value: null, previous: null, target: view.target, today, dueDate: due });
+          const was = { state: a.state, firedPeriod: a.fired_period };
+          await settleAlert(ctx.ws, a, period, alertStep(a.kind, was, holds, period, false), was, () => sendOffered(ctx, a, c, view));
+        } catch (e) { console.error("An Alert on an offered Metric could not be checked:", e instanceof Error ? e.message : e); }
       }
     }
   } catch (e) {
