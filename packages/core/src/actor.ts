@@ -107,6 +107,13 @@ export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write"
  * talk an assistant into it, so no assistant is offered them and none can be granted them. */
 export const KEY_ONLY_SCOPES: Scope[] = ["values:approve", "view-links:write", "usage:read", "workflows:people", "shares:write", "groups:write", "people:write", "tags:write", "feeds:write", "workflows:run"];
 
+/** The scopes whose tools make Ziffr message other people (a question or task, a reply in a Thread, a deck mail, people added as Submitters
+ * and so asked at once, Workflows that remind). The consent screen's "Select all" leaves them out so each is ticked on its own; the single
+ * list. Left out on purpose: "metrics:write" (create_metric messages only the creator unless `submitters` is given, which needs
+ * "metrics:edit"), "alerts:write" (an Alert tells its creator only) and "workflows:people" (key-only already). "workflows:write" is in: an
+ * assistant cannot choose who a Tell step tells, but a Workflow it builds reminds the Submitters of the Metrics it is given to. */
+export const OUTWARD_SCOPES: Scope[] = ["actions:ask", "actions:write", "decks:send", "metrics:edit", "workflows:write", "people:write", "workflows:run"];
+
 /** The scopes an assistant may be given on the consent screen (spec 0023). */
 export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.includes(s));
 

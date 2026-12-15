@@ -69,9 +69,9 @@ describe("Select all for permissions", () => {
   it("leaves out the ones that tell or send to other people, and keeps one already ticked", () => {
     const listed = offeredScopes(all);
     const picked = selectAllScopes(listed, ["metrics:read"]);
-    for (const s of ["actions:ask", "decks:send", "people:write", "workflows:run"] as const) expect(picked).not.toContain(s);
+    for (const s of ["actions:ask", "actions:write", "decks:send", "metrics:edit", "workflows:write"] as const) expect(picked).not.toContain(s);
     expect(picked).toContain("metrics:read");
-    expect(picked).toContain("actions:write");
+    expect(picked).toContain("dashboards:write");
     expect(selectAllScopes(listed, ["actions:ask"])).toContain("actions:ask");
   });
 });

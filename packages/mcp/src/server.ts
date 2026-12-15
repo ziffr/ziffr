@@ -1192,7 +1192,8 @@ function registerActionTools(server: McpServer, ziffr: Ziffr): void {
     title: "Reply in a Thread",
     description: "Replies in an Action's Thread as the user, and proposes a Correction (a value) when `correction` is given. Only when the user asked to reply, in the words they confirmed. A reply is only words: it does not approve, send back or confirm anything. Needs a key that may answer questions and tasks.",
     inputSchema: { id: actionId, body: z.string().min(1).max(5000), correction: z.number().min(-999999999999999).max(999999999999999).optional().describe("A value this reply proposes in place of the one in question.") },
-    annotations: own,
+    // A reply tells the other person, so it reaches outside Ziffr.
+    annotations: { ...own, openWorldHint: true },
   }, ({ id, body, correction }) => guarded(async () => answer({ action: await ziffr.actions.reply(id, body, correction) })));
 
   server.registerTool("set_action_status", {

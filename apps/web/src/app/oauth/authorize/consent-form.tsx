@@ -49,7 +49,7 @@ function Permission({ scope, workspaces, choice, onChange }: { scope: Scope; wor
             {SCOPE_LABEL[scope]}
             {/* On a line of its own, so the label never wraps beside it. */}
             {SCOPE_HINT[scope] && <span className="block text-xs text-muted-foreground">{SCOPE_HINT[scope]}</span>}
-            {OUTWARD_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">Tells or sends to other people, so “Select all” leaves it out: tick it on its own.</span>}
+            {OUTWARD_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">Can message other people, so “Select all” leaves it out: tick it on its own.</span>}
             {missing.length > 0 && <span className="block text-xs break-words text-muted-foreground">Not offered in {missing.map((w) => w.name).join(", ")}.</span>}
           </span>
         </label>
