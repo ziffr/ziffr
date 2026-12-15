@@ -138,7 +138,7 @@ describe("the paid Analyses over the API", () => {
 describe("Analyze for keys: what the route sends back", () => {
   it.each(["forecast", "moves", "correlation"])("%s passes the response schema, with its chart as a list of parts", async (method) => {
     const t = await setup(); const key = await t.key();
-    const slots = { forecast: { metric: [t.visits.slug] }, moves: { metric: [t.visits.slug], drivers: [t.revenue.slug] }, correlation: { first: [t.visits.slug], second: [t.revenue.slug] } }[method]!;
+    const slots = { forecast: { metric: [t.visits.slug] }, moves: { metric: [t.visits.slug], drivers: [t.revenue.slug] }, correlation: { first: [t.visits.slug], second: [t.revenue.slug] } }[method]! as Record<string, string[]>;
     const run = await runAnalysisWithKey(key, { method, slots });
     const { AnalysisResult } = await import("../../../apps/web/src/app/api/v1/schemas");
     const parsed = AnalysisResult.parse(run);
