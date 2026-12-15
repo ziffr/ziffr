@@ -792,7 +792,7 @@ The analyses Ziffr already works out for one Metric, as its page shows them: its
 | `takeaways[].takeaway.numbers` | array of object | yes |  |
 | `takeaways[].takeaway.numbers[].label` | string | yes |  |
 | `takeaways[].takeaway.numbers[].text` | string | yes |  |
-| `takeaways[].takeaway.chart` | object | no | The picture of the result, as the numbers it is drawn from; only where the Method has one. |
+| `takeaways[].takeaway.chart` | array of object | no | The picture of the result, as the numbers it is drawn from: a list of parts (each with a `kind`, such as lines, forecast, scatter, bars); only where the Method has one. |
 | `judgement_line` | string | yes | Say this once with the result: it helps a person judge and is not a fact. |
 
 **Errors**
@@ -905,7 +905,7 @@ Runs one Method of GET /analyses on the Metrics named for its Slots, with its se
 | `takeaway.numbers` | array of object | yes |  |
 | `takeaway.numbers[].label` | string | yes |  |
 | `takeaway.numbers[].text` | string | yes |  |
-| `takeaway.chart` | object | no | The picture of the result, as the numbers it is drawn from; only where the Method has one. |
+| `takeaway.chart` | array of object | no | The picture of the result, as the numbers it is drawn from: a list of parts (each with a `kind`, such as lines, forecast, scatter, bars); only where the Method has one. |
 | `judgement_line` | string | yes | Say this once with the result: it helps a person judge and is not a fact. |
 
 **Errors**
@@ -961,7 +961,7 @@ What Ziffr noticed that the key's creator may want to know: two Metrics that sta
 | `items[].takeaway.numbers` | array of object | yes |  |
 | `items[].takeaway.numbers[].label` | string | yes |  |
 | `items[].takeaway.numbers[].text` | string | yes |  |
-| `items[].takeaway.chart` | object | no | The picture of the result, as the numbers it is drawn from; only where the Method has one. |
+| `items[].takeaway.chart` | array of object | no | The picture of the result, as the numbers it is drawn from: a list of parts (each with a `kind`, such as lines, forecast, scatter, bars); only where the Method has one. |
 | `judgement_line` | string | yes | Say this once with the result: it helps a person judge and is not a fact. |
 
 **Errors**

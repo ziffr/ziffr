@@ -133,3 +133,16 @@ describe("the paid Analyses over the API", () => {
     expect(ANALYSIS_METRIC_NOT_AVAILABLE).toBeTruthy();
   });
 });
+
+// The route answers through the API's own response schema (apps/web .../analyses/run/route.ts): a Takeaway with a chart must pass it.
+describe("Analyze for keys: what the route sends back", () => {
+  it.each(["forecast", "moves", "correlation"])("%s passes the response schema, with its chart as a list of parts", async (method) => {
+    const t = await setup(); const key = await t.key();
+    const slots = { forecast: { metric: [t.visits.slug] }, moves: { metric: [t.visits.slug], drivers: [t.revenue.slug] }, correlation: { first: [t.visits.slug], second: [t.revenue.slug] } }[method]!;
+    const run = await runAnalysisWithKey(key, { method, slots });
+    const { AnalysisResult } = await import("../../../apps/web/src/app/api/v1/schemas");
+    const parsed = AnalysisResult.parse(run);
+    expect(parsed.takeaway.kind).toBe("answer");
+    expect(Array.isArray(parsed.takeaway.chart)).toBe(true);
+  });
+});

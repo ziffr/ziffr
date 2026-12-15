@@ -550,8 +550,8 @@ export type Takeaway = {
   /** How sure, 1 (not very sure) to 3 (quite sure); null exactly where `state` is. */
   sureness: 1 | 2 | 3 | null;
   figures: { label: string; value: number; text: string }[]; numbers: { label: string; text: string }[];
-  /** The picture of the result, as the numbers it is drawn from, where the Method has one. */
-  chart?: Record<string, unknown>;
+  /** The picture of the result, as the numbers it is drawn from, where the Method has one: a list of parts, each with a `kind`. */
+  chart?: Record<string, unknown>[];
 };
 
 /** An analysis Method, fitted to the Metrics asked about. */
