@@ -4,8 +4,9 @@
 // are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). Each is the card a
 // saved widget is drawn in (ticket #3161), titled with its question: the chart of the result (ticket #1076), drawn from the very numbers of its
 // words, then the words, which are its text alternative; what can be done with it stands outside the card. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
-import { useEffect, useRef, useTransition } from "react";
-import { BookmarkPlus, FileDown } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { BookmarkPlus, FileDown, X } from "lucide-react";
+import { toast } from "sonner";
 import type { EntryView, PickerRun } from "@ziffr/core/analysis-picker";
 import { WidgetCard } from "@/components/widget-card";
 import { AnalysisResult } from "@/views/analysis-body";
@@ -16,6 +17,7 @@ import type { YearStart } from "@ziffr/core/periods";
 import { keepAsWidget } from "./save-widget";
 import { FullScreenButton } from "@/components/full-screen";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** A result the core gave. */
 export type Done = Extract<PickerRun, { ok: true }>;
@@ -28,6 +30,36 @@ export const KEPT_RESULTS = 3;
 /** The new result first, then the ones before it, no more than `KEPT_RESULTS`. */
 export function addResult(list: ResultItem[], next: ResultItem): ResultItem[] {
   return [next, ...list].slice(0, KEPT_RESULTS);
+}
+
+/** How long "Answer removed" offers its Undo. */
+export const UNDO_MS = 8000;
+
+/** The list without the result with this key. */
+export function removeResult(list: ResultItem[], key: number): ResultItem[] {
+  return list.filter((r) => r.key !== key);
+}
+
+/** The result back at the place it had (or last, if the list is shorter now), still no more than `KEPT_RESULTS`. */
+export function restoreResult(list: ResultItem[], item: ResultItem, at: number): ResultItem[] {
+  if (list.some((r) => r.key === item.key)) return list;
+  const next = [...list];
+  next.splice(Math.min(at, next.length), 0, item);
+  return next.slice(0, KEPT_RESULTS);
+}
+
+/** The results on the page and how they change: a new one, taking one off (with a short Undo), and emptying all. Only this page's own copy is touched: a saved widget, a Recipe or anything on the server is never reached from here. */
+export function useResults(initial: ResultItem[]) {
+  const [items, setItems] = useState<ResultItem[]>(initial);
+  const seq = useRef(0);
+  const add = useCallback((r: Omit<ResultItem, "key">) => setItems((l) => addResult(l, { ...r, key: ++seq.current })), []);
+  const clear = useCallback(() => setItems([]), []);
+  const remove = useCallback((item: ResultItem, at: number) => {
+    setItems((l) => removeResult(l, item.key));
+    // The answer itself is held by this closure until the toast ends, so Undo brings back the very same card.
+    toast("Answer removed", { duration: UNDO_MS, action: { label: "Undo", onClick: () => setItems((l) => restoreResult(l, item, at)) } });
+  }, []);
+  return { items, add, remove, clear };
 }
 
 function download(name: string, text: string) {
@@ -61,7 +93,7 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
 export type Writing = { style: NumberStyle; yearStart: YearStart };
 
 /** One result: the very card a saved widget is drawn in, with the same body (chart, then words), so it looks like the widget it becomes. Its Full screen button sits where a widget's Maximise button does; what can be done with the result stands under the card. */
-function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean; writing: Writing }) {
+function ResultCard({ item, focus, writing, onRemove }: { item: ResultItem; focus: boolean; writing: Writing; onRemove: () => void }) {
   const [pending, start] = useTransition();
   const card = useRef<HTMLElement>(null);
   // The newest result is scrolled to, so a person who asked from the panel lands on the answer, the whole card and not only its title.
@@ -85,7 +117,13 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
         title={item.title}
         scaled={false}
         titleClass="whitespace-normal"
-        action={hasChart && <FullScreenButton name={item.title} className="-mr-1.5 max-md:-my-2.5">{draw}</FullScreenButton>}
+        action={
+          <>
+            {hasChart && <FullScreenButton name={item.title} className="-mr-1.5 max-md:-my-2.5">{draw}</FullScreenButton>}
+            {/* Takes the answer off this page only; nothing saved is touched. */}
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this answer" title="Remove this answer" data-result-remove onClick={onRemove} className={cn("shrink-0 text-muted-foreground max-md:-my-2.5 max-md:size-11 print:hidden", hasChart ? "-ml-1" : "-mr-1.5")}><X aria-hidden className="size-4" /></Button>
+          </>
+        }
       >
         <div className="@container min-h-0 flex-1">
           <AnalysisResult takeaway={takeaway} words={words} style={writing.style} yearStart={writing.yearStart} picture={<div data-result-chart>{draw}</div>} />
@@ -98,13 +136,22 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
 }
 
 /** The results under the canvas, newest first, each collapsible. Nothing is drawn until there is one. */
-export function Results({ items, writing }: { items: ResultItem[]; writing: Writing }) {
+export function Results({ items, writing, onRemove }: { items: ResultItem[]; writing: Writing; onRemove: (item: ResultItem, at: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
   if (items.length === 0) return null;
+  // The focus goes to the next card's Remove button (the previous one for the last), or to the question button when none is left.
+  const take = (item: ResultItem, i: number) => {
+    const buttons = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-result-remove]") ?? []);
+    const next = buttons[i + 1] ?? buttons[i - 1];
+    onRemove(item, i);
+    if (next) next.focus();
+    else setTimeout(() => document.querySelector<HTMLElement>("[data-opens]")?.focus(), 0);
+  };
   return (
-    <div className="space-y-3" role="region" aria-label="Results">
+    <div ref={box} className="space-y-3" role="region" aria-label="Results">
       <h2 className="text-sm font-semibold">{items.length === 1 ? "Result" : `Results (the last ${items.length}, newest first)`}</h2>
       <JudgementLine />
-      {items.map((item, i) => <ResultCard key={item.key} item={item} focus={i === 0} writing={writing} />)}
+      {items.map((item, i) => <ResultCard key={item.key} item={item} focus={i === 0} writing={writing} onRemove={() => take(item, i)} />)}
     </div>
   );
 }
