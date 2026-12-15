@@ -55,6 +55,7 @@ describe.skipIf(!on)("the dump", () => {
     // A Tag's name says what the Workspace measures (spec 0038): it and its blind index are in the dump only sealed.
     await setMetricTags(actor, created.id, [known("Cormorant Tithe Ledger", "a Tag's name")]);
 
+    await w.share(created.id, helper);
     const id = await ask(actor, { metricId: created.id, period: "2026-08-01", assigneeId: helper, text: known("Why did Gulliver Quay close early?", "a Question") });
     await reply(w.actor(helper, "member"), id, known("Because of the Saffron Pier storm", "a Thread reply"), null);
     await addContact(actor, { name: known("Percival Underhill-Quince", "a Contact's name"), email: known(`percival.underhill.${tag}@quincefield.example`, "a Contact's address") });

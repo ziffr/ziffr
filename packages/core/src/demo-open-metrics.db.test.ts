@@ -322,6 +322,7 @@ describe("Questions, Tasks and replies", () => {
   it("are asked of a made-up Member in plain words, answered, closed and marked done, and a link, a person outside the demo and a far date are refused", async () => {
     await asVisit(async () => {
       const { id } = await createMetric(sara, { ...base, name: "Asked metric" });
+      await share(sara, "metric", id, "ben", "viewer");
       const question = await ask(sara, { metricId: id, period: thisMonth(), assigneeId: "ben", text: "Why this value?" });
       const task = await ask(sara, { metricId: id, period: thisMonth(), assigneeId: "ben", kind: "task", text: "Check this", due: day(3) });
       await reply(ben, question, "Because of the move.", null);

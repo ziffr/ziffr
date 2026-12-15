@@ -78,6 +78,7 @@ async function setup(events: string[] = ["action.done"], path = "/hook/one", url
   const tom = await w.person("owner", { email: `tom-${Math.random().toString(36).slice(2, 8)}@example.test` });
   const ann = await w.person("member", { email: `ann-${Math.random().toString(36).slice(2, 8)}@example.test` });
   const m = await w.metric(sara, { name: "Revenue <b>" });
+  await w.share(m.id, ann);
   const a = w.actor(sara);
   const hook = await createWebhook(a, { name: "To Do", url, events });
   const task = (kind: "task" | "question" = "task") => ask(a, { metricId: m.id, period: "2026-10-01", assigneeId: ann, text: "Send <i>the</i> report to boss@secret.example", kind });

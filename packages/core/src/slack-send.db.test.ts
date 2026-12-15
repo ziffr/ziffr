@@ -37,6 +37,7 @@ async function setup(sources = ["web_form", "slack"]) {
   const ann = await w.person("member", { email: annMail });
   const annSlack = slack.user(annMail);
   const m = await w.metric(sara, { name: "Field visits", sources });
+  await w.share(m.id, ann);
   const code = await w.token(m.id, ann);
   return { w, sara, ann, annSlack, m, code };
 }
@@ -108,6 +109,7 @@ describe("sending by Slack", () => {
     const sara = await w.person("owner");
     const ann = await w.person("member", { email: mail("ann") });
     const m = await w.metric(sara);
+    await w.share(m.id, ann);
     await w.token(m.id, ann);
     const before = posts().length;
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });

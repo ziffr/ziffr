@@ -52,6 +52,7 @@ export const shop = ({ reported, reason }: { reported: boolean; reason?: string 
   const due = periodStart(new Date(), "day", 1);
   await ask(w.actor(anna, "member"), { metricId: revenue.id, period: shiftPeriod(month, "month", -1), assigneeId: personId, kind: "task", text: names.task, due });
   if (reported) {
+    await w.share(orders.id, anna);
     const question = await ask(actor, { metricId: orders.id, period: week, assigneeId: anna, text: names.asked });
     await reply(w.actor(anna, "member"), question, reason ?? names.reason, null);
   }

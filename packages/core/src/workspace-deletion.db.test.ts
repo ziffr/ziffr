@@ -37,6 +37,7 @@ async function used() {
   const ann = await w.person("member");
   await ensureWorkspaceKey(w.id);
   const m = await w.metric(owner, { name: "Sales", submission_rule: "overwrite" });
+  await w.share(m.id, ann);
   await w.token(m.id, ann);
   const quiet = { notifyCorrection: async () => {}, afterValue: submissionEffects.afterValue };
   for (const breakdown of ["Germany\t60\nAustria\t15", "Germany\t70\nAustria\t10"]) {
