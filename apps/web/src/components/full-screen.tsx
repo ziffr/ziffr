@@ -6,6 +6,7 @@
 // returns to the button); the button is left out of print and of anything that is not a page you work on (deck slides, Previews).
 import { useState, type ReactNode } from "react";
 import { Maximize2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -15,17 +16,19 @@ export function FullScreenButton({ label = "Full screen", name, children, classN
   const said = name ? `${label}: ${name}` : label;
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-sm"
         aria-label={said}
         title={label}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         onMouseDown={(e) => e.stopPropagation()}
-        className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:size-11 print:hidden", className)}
+        className={cn("shrink-0 text-muted-foreground max-md:size-11 print:hidden", className)}
       >
         <Maximize2 aria-hidden className="size-4" />
-      </button>
+      </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
