@@ -50,6 +50,16 @@ describe("the chart of a result", () => {
     }
   });
 
+  it("draws the value checked against the usual range with its words, and nothing without one (#3159)", async () => {
+    await draw(chartOf("usual", { metric: [a] }));
+    expect(host.querySelector("[data-level=asked]")).toBeNull();
+    expect(host.textContent).not.toContain("Your value");
+    act(() => root.unmount()); host.remove();
+    await draw(chartOf("usual", { metric: [a] }, { value: 123456789 }));
+    expect(host.querySelector("[data-level=asked]")!.getAttribute("data-value")).toBe("123456789");
+    expect(host.textContent).toMatch(/Your value: .*123/);
+  });
+
   it("takes no room where there is no picture", async () => {
     await draw(undefined);
     expect(host.innerHTML).toBe("");

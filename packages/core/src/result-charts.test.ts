@@ -69,6 +69,8 @@ const line = (xs: number[], ys: number[]) => {
   return (x: number) => my + slope * (x - mx);
 };
 
+const near0 = () => (series.revenue.map((p) => p.value).sort((x, y) => x - y)[Math.floor(series.revenue.length / 2)]);
+
 describe("every picker result with a picture", () => {
   it("has one for each Method that has numbers over time or in rows, and none for a refusal or without the ask", () => {
     const withChart: EntryId[] = [];
@@ -331,8 +333,19 @@ describe("every picker result with a picture", () => {
     const q = (p: number) => { const i = (sorted.length - 1) * p; return sorted[Math.floor(i)] + (sorted[Math.ceil(i)] - sorted[Math.floor(i)]) * (i - Math.floor(i)); };
     near(lines.band!.lo, q(0.1)); near(lines.band!.hi, q(0.9));
     near(lines.levels!.find((l) => l.kind === "median")!.value, q(0.5));
-    expect(lines.levels!.find((l) => l.kind === "asked")).toMatchObject({ value: 500, from: lines.periods[lines.periods.length - 1], to: lines.periods[lines.periods.length - 1] });
+    expect(lines.levels!.find((l) => l.kind === "asked")).toMatchObject({ value: 500, from: lines.periods[0], to: lines.periods[lines.periods.length - 1] });
     expect(lines.lines[0].values).toEqual(series.revenue.map((p) => p.value));
+  });
+
+  it("What is usual: the value checked is a level across the whole chart, inside or far outside the band, and with no value there is none (#3159)", () => {
+    const none = part(run("usual", { metric: [R] }, {}), "lines");
+    expect(none.levels!.some((l) => l.kind === "asked")).toBe(false);
+    for (const [value, words] of [[near0(), "inside the usual range"], [60_000_000, "above the usual range"], [-5, "below the usual range"]] as const) {
+      const t = run("usual", { metric: [R] }, { value });
+      const lines = part(t, "lines");
+      expect(lines.levels!.find((l) => l.kind === "asked")).toMatchObject({ value, from: lines.periods[0], to: lines.periods[lines.periods.length - 1] });
+      expect(t.sentence).toContain(words);
+    }
   });
 
   it("Why did it change: the parts are the rows of the sentence, and they add up to the total change", () => {

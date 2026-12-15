@@ -178,9 +178,9 @@ describe("the Takeaway of a usual range", () => {
   });
   it("says whether a value asked about is above, below or within", () => {
     const got = usualRange(series(history), "month")!;
-    expect(take(history, { value: got.high + 100 }).sentence).toMatch(/ is above that\.$/);
-    expect(take(history, { value: got.low - 100 }).sentence).toMatch(/ is below that\.$/);
-    expect(take(history, { value: got.median }).sentence).toMatch(/ is within that\.$/);
+    expect(take(history, { value: got.high + 100 }).sentence).toMatch(/ is above the usual range\.$/);
+    expect(take(history, { value: got.low - 100 }).sentence).toMatch(/ is below the usual range\.$/);
+    expect(take(history, { value: got.median }).sentence).toMatch(/ is inside the usual range\.$/);
     expect(take(history, { value: got.median }).figures.at(-1)).toMatchObject({ label: "Value asked about", value: got.median });
   });
   it("gives a value asked about a state and how sure (spec 0109): outside stands out, inside does not, a thin range is too early, no value no claim", () => {
@@ -199,7 +199,7 @@ describe("the Takeaway of a usual range", () => {
     const years = Array.from({ length: 36 }, (_, i) => 100 + 7 * ((i * 5) % 11) + (i % 12 === 0 ? 300 : 0));
     const t = take(years, { season: 12, at: "2027-01-01", value: 640 });
     expect(t.basis).toBe("from the 3 values at the same place in the season");
-    expect(t.sentence).toMatch(/^Revenue is usually between 4\d\d € and 4\d\d € at this place in the season, going by 3 values\. The value asked about, 640 €, is above that\.$/);
+    expect(t.sentence).toMatch(/^Revenue is usually between 4\d\d € and 4\d\d € at this place in the season, going by 3 values\. Your value, 640 €, is above the usual range\.$/);
     expect(take(wavy(8), { season: 12, at: "2024-12-01" })).toMatchObject({ kind: "refusal", refusal: "Revenue has no values at that place in the season to go by." });
   });
   it("goes by the season only when both the length and a period are given", () => {

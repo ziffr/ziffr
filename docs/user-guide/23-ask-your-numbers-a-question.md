@@ -377,13 +377,13 @@ _In everyday words: what is normal for this number, and is today's figure outsid
 
 **What Ziffr answers**
 
-> Customers is usually between 490 and 525, going by 24 months. The value asked about, 570, is above that.
+> Customers is usually between 490 and 525, going by 24 months. Your value, 570, is above the usual range.
 
-> Customers is usually between 490 and 525, going by 24 months. The value asked about, 505, is within that.
+> Customers is usually between 490 and 525, going by 24 months. Your value, 505, is inside the usual range.
 
 With too little: "Not enough months yet: 7 of 8 needed."
 
-**The chart.** Your values with the usual range as a band behind them, the middle value and, if you gave one, your value.
+**The chart.** Your values with the usual range as a band behind them, the middle value and, if you gave one, your value as a labelled line across the chart ("Your value: 570"), so you see it against the band even when it lies far outside; the chart makes room for it.
 
 **When not to trust it.** "Usual" means where most past values fell, about 8 in 10, so some perfectly ordinary months lie outside it. From a few months the range is rough ([how rough](../guides/reading-a-takeaway.md)). If the level jumped clearly and there are at least 8 values since, Ziffr uses only those and says so. Otherwise a number that has grown or dropped mixes old and new in the range: look at the chart, or ask [Did something change, and when?](#did-something-change-and-when)
 
