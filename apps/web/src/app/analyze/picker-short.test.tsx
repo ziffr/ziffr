@@ -10,14 +10,16 @@ vi.mock("server-only", () => ({}));
 const pushed: string[] = [];
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (href: string) => pushed.push(href) }) }));
 vi.mock("@/app/paste-actions", () => ({ pasteTemplateFile: vi.fn() }));
+vi.mock("@/app/canvas-actions", () => ({ saveToPool: vi.fn(), canvasSet: vi.fn() }));
 const asked = vi.fn();
 vi.mock("@/app/picker-actions", () => ({
+  standingRun: vi.fn(), standingState: vi.fn(),
   pickerExample: async (entry: string, span: string) => {
     asked(entry, span);
     return { ok: true, style: "1,234.5", yearStart: { month: 1, day: 1 }, about: ["Orders"], takeaway: { kind: "answer", sentence: "Orders is usually 1,200.", refusal: null, notes: [], basis: "", cautions: [], assumptions: [], numbers: [], track: null, footer: null } };
   },
 }));
-import { PickerGroups } from "./picker-list";
+import { QuestionSheet } from "./question-sheet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,10 +29,10 @@ const withShort = (list: PickerList, id: EntryView["id"], short: ShortView): Pic
 let host: HTMLElement; let root: Root;
 async function mount(list: PickerList) {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<PickerGroups list={list} openId={null} onPick={() => {}} ask={() => null} />); });
+  await act(async () => { root.render(<QuestionSheet open onOpenChange={() => {}} list={list} failed={false} writes={false} onPick={() => {}} />); });
 }
 afterEach(() => { act(() => root.unmount()); host.remove(); });
-const row = (name: string) => [...host.querySelectorAll("li")].find((li) => li.querySelector("button")?.textContent?.startsWith(name))!;
+const row = (name: string) => [...document.body.querySelectorAll("li")].find((li) => li.querySelector("button")?.textContent?.startsWith(name))!;
 const list = () => withShort(listFor([fact(1, "Steps", { period: "day", periods: 1 })]), "usual", SHORT);
 
 describe("a question with too little history", () => {
@@ -47,7 +49,7 @@ describe("a question with too little history", () => {
     await mount(list());
     const add = [...row("What is usual").querySelectorAll("button")].find((b) => b.textContent?.includes("Add earlier values"))!;
     await act(async () => { add.click(); });
-    const dialog = document.querySelector('[role="dialog"]')!;
+    const dialog = [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
     expect(dialog.textContent).toContain("Fill past periods of Steps");
     expect(dialog.textContent).not.toMatch(/Ask my assistant|Send from another system/);
     await act(async () => { [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Open Paste history")!.click(); });

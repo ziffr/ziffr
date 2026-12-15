@@ -10,7 +10,6 @@ vi.mock("@/app/paste-actions", () => ({ pasteTemplateFile: vi.fn() }));
 vi.mock("@/app/picker-actions", () => ({ pickerList: async () => ({ canvas: [], groups: [] }), pickerRun: async () => ({ ok: false, message: "" }) }));
 vi.mock("@/app/canvas-actions", () => ({ saveToPool: vi.fn() }));
 import { RecipesSection } from "./recipes-section";
-import { MethodPicker } from "@/app/analyze/method-picker";
 import nextConfig from "../../../../next.config";
 
 const PLAYGROUND = "/settings/library/playground";
@@ -23,16 +22,6 @@ describe("the Library's Analysis Recipes", () => {
     expect(reader).not.toContain("playground");
     expect(reader).toContain("Linear trend");
     expect(writer).toContain("Linear trend");
-  });
-});
-
-describe("Pick a question", () => {
-  it("ends with 'Write your own method' for Owners and Admins, and shows nothing of the kind to others", () => {
-    expect(renderToStaticMarkup(<MethodPicker ids={[]} writes onResult={() => {}} />)).toContain(`href="${PLAYGROUND}"`);
-    expect(renderToStaticMarkup(<MethodPicker ids={[]} writes onResult={() => {}} />)).toContain("Write your own method");
-    const other = renderToStaticMarkup(<MethodPicker ids={[]} onResult={() => {}} />);
-    expect(other).not.toContain("Write your own method");
-    expect(other).not.toContain("playground");
   });
 });
 

@@ -1,7 +1,8 @@
 "use client";
 // The results of the Analysis Canvas (GLOSSARY: Analysis Canvas, Method, Takeaway; spec 0041): what a Method worked out, shown directly
 // under the canvas and not in the side panel, so the Metrics and their answer are read together. The newest comes first; the last three
-// are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). Each is the card a
+// are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). A timeline (#3175): the newest
+// is open and older ones fold to a line. Each is the card a
 // saved widget is drawn in (ticket #3161), titled with its question: the chart of the result (ticket #1076), drawn from the very numbers of its
 // words, then the words, which are its text alternative; what can be done with it stands outside the card. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -12,6 +13,7 @@ import { WidgetCard } from "@/components/widget-card";
 import { AnalysisResult } from "@/views/analysis-body";
 import { JudgementLine } from "@/components/judgement-line";
 import { ResultCharts } from "@/views/result";
+import type { Suggestion } from "./sentence";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
 import { keepAsWidget } from "./save-widget";
@@ -22,13 +24,13 @@ import { cn } from "@/lib/utils";
 /** A result the core gave. */
 export type Done = Extract<PickerRun, { ok: true }>;
 /** One result on the page: the entry, its question in the Metrics' words, the names of the Metrics it is about, and the answer. */
-export type ResultItem = { key: number; entry: EntryView; title: string; about: string[]; done: Done };
+export type ResultItem = { key: number; entry: EntryView; title: string; about: string[]; done: Done; /** The sentence that asked it ("Show me what is usual for Cost"), drawn above the card. */ asked?: string; /** The Metric of the first Slot and the settings as typed, so "Ask next" and "Change the question" can start from them. */ first?: number | null; settings?: Record<string, string> };
 
 /** How many results stay under the canvas. */
-export const KEPT_RESULTS = 3;
+const KEPT_RESULTS = 3;
 
 /** The new result first, then the ones before it, no more than `KEPT_RESULTS`. */
-export function addResult(list: ResultItem[], next: ResultItem): ResultItem[] {
+function addResult(list: ResultItem[], next: ResultItem): ResultItem[] {
   return [next, ...list].slice(0, KEPT_RESULTS);
 }
 
@@ -135,23 +137,74 @@ function ResultCard({ item, focus, writing, onRemove }: { item: ResultItem; focu
   );
 }
 
-/** The results under the canvas, newest first, each collapsible. Nothing is drawn until there is one. */
-export function Results({ items, writing, onRemove }: { items: ResultItem[]; writing: Writing; onRemove: (item: ResultItem, at: number) => void }) {
+/** How long ago a result was asked, in words: the newest is "Just now". */
+const whenOf = (i: number) => (i === 0 ? "Just now" : `${i} question${i > 1 ? "s" : ""} ago`);
+
+// An older result folded to one line: its question and strength, as a button that opens it. Taking it off works as on an open card.
+function Folded({ item, onOpen, onRemove }: { item: ResultItem; onOpen: () => void; onRemove: () => void }) {
+  const { strengthText } = item.done.takeaway;
+  return (
+    <div className="stock flex items-center gap-1 rounded-[var(--radius-card)] pl-1">
+      <Button type="button" variant="ghost" aria-expanded="false" aria-controls={`result-${item.key}-open`} onClick={onOpen} dir="auto" className="h-auto min-h-11 min-w-0 flex-1 justify-start px-2 text-left text-sm font-medium break-words whitespace-normal">{item.title}</Button>
+      {strengthText && <span className="shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-muted-foreground">{strengthText}</span>}
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this answer" title="Remove this answer" data-result-remove onClick={onRemove} className="size-11 shrink-0 text-muted-foreground"><X aria-hidden className="size-4" /></Button>
+    </div>
+  );
+}
+
+/** What can be asked next of a result: the questions the page suggests, and the way back to its own sentence. Pressing loads the sentence; nothing is run. */
+function AskNext({ suggestions, onNext, onRedo }: { suggestions: Suggestion[]; onNext: (s: Suggestion) => void; onRedo: () => void }) {
+  return (
+    <div role="group" aria-label="Ask next" className="flex flex-wrap items-center gap-2">
+      {suggestions.length > 0 && <span className="text-xs font-medium text-muted-foreground">Ask next</span>}
+      {suggestions.map((s) => <Button key={s.entry} type="button" variant="outline" onClick={() => onNext(s)} className="min-h-11">{s.label}</Button>)}
+      <Button type="button" variant="ghost" onClick={onRedo} className="min-h-11 text-muted-foreground">Change the question</Button>
+    </div>
+  );
+}
+
+/** The results as a timeline, newest first (ticket #3175): the newest is open, older ones are folded to a line you can open. Nothing is drawn until there is one. */
+export function Results({ items, writing, onRemove, suggest, onNext, onRedo }: { items: ResultItem[]; writing: Writing; onRemove: (item: ResultItem, at: number) => void; /** The follow-up questions for a result (rule-based, from the list the core gave). */ suggest?: (item: ResultItem) => Suggestion[]; onNext?: (item: ResultItem, s: Suggestion) => void; onRedo?: (item: ResultItem) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  // Older results the person has opened; the newest is always open.
+  const [opened, setOpened] = useState<number[]>([]);
   if (items.length === 0) return null;
-  // The focus goes to the next card's Remove button (the previous one for the last), or to the question button when none is left.
+  // The focus goes to the Remove button now at the same place (the next card, the previous one for the last), once the list is drawn
+  // again (a card that was folded is drawn open when it becomes the newest, so its button is a new one), or to the sentence when none is left.
   const take = (item: ResultItem, i: number) => {
-    const buttons = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-result-remove]") ?? []);
-    const next = buttons[i + 1] ?? buttons[i - 1];
     onRemove(item, i);
-    if (next) next.focus();
-    else setTimeout(() => document.querySelector<HTMLElement>("[data-opens]")?.focus(), 0);
+    setTimeout(() => {
+      const buttons = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-result-remove]") ?? []);
+      (buttons[Math.min(i, buttons.length - 1)] ?? document.querySelector<HTMLElement>("[data-sentence] button"))?.focus();
+    }, 0);
   };
+  const toggle = (key: number) => setOpened((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
   return (
     <div ref={box} className="space-y-3" role="region" aria-label="Results">
       <h2 className="text-sm font-semibold">{items.length === 1 ? "Result" : `Results (the last ${items.length}, newest first)`}</h2>
       <JudgementLine />
-      {items.map((item, i) => <ResultCard key={item.key} item={item} focus={i === 0} writing={writing} onRemove={() => take(item, i)} />)}
+      <ol className="space-y-4 border-l border-[var(--border)] pl-4">
+        {items.map((item, i) => {
+          const open = i === 0 || opened.includes(item.key);
+          const suggestions = open ? suggest?.(item) ?? [] : [];
+          return (
+            <li key={item.key} className="relative space-y-2">
+              <span aria-hidden className={cn("absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full border border-[var(--border)]", i === 0 ? "bg-primary" : "bg-card")} />
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{whenOf(i)}</span>
+                {i > 0 && open && <Button type="button" variant="ghost" size="sm" aria-expanded="true" aria-controls={`result-${item.key}-open`} onClick={() => toggle(item.key)} className="min-h-11 text-muted-foreground">Fold</Button>}
+              </div>
+              {open ? (
+                <div id={`result-${item.key}-open`} className="space-y-2">
+                  {item.asked && <p dir="auto" className="break-words text-sm text-muted-foreground">{item.asked}</p>}
+                  <ResultCard item={item} focus={i === 0} writing={writing} onRemove={() => take(item, i)} />
+                  {(onNext || onRedo) && <AskNext suggestions={suggestions} onNext={(s) => onNext?.(item, s)} onRedo={() => onRedo?.(item)} />}
+                </div>
+              ) : <div id={`result-${item.key}-open`}><Folded item={item} onOpen={() => toggle(item.key)} onRemove={() => take(item, i)} /></div>}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
