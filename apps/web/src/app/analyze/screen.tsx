@@ -1,26 +1,25 @@
 "use client";
-// The Analysis Canvas page (GLOSSARY: Analysis Canvas, Pool, Method, Slide-over; ticket #988; the owner's words of 2026-11-27):
-// building an analysis works like building a dashboard. The canvas has the full width. "Add a Metric" opens the Pool in the panel at
-// the right and "Pick a question" the Method picker in the same panel, which leaves the canvas usable on a wide screen. The answer is
-// not in the panel: it appears directly under the canvas, newest first. Nothing else runs an analysis here; a Method that is left out
-// says so in the list.
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+// The Analyze page (GLOSSARY: Analysis Canvas, Pool, Method; tickets #988 and #3175, the Timeline design the owner chose on 2026-12-15):
+// one column. The results are a timeline, newest first and open, older ones folded; at the foot a sentence ("Show me ... for ...")
+// whose question and Metric open sheets. The Metrics of the sentence are the Metrics on the Analysis Canvas, which the server keeps
+// (the demo keeps them on the page). Nothing runs except "Work it out", and a Method that is left out says so in the list.
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
-import { canvasAdd, canvasExplain, canvasRemove, canvasSet, type DropSource } from "@/app/canvas-actions";
+import { canvasAdd, canvasSet, type DropSource } from "@/app/canvas-actions";
+import { Button } from "@/components/ui/button";
 import { told } from "@/lib/action-toast";
 import { usePanel } from "@/lib/panel-param";
-import { useMedia } from "@/lib/use-media";
-import { cn } from "@/lib/utils";
 import type { CanvasData } from "@ziffr/core/types";
-import { explainedOf, markAfterRemoval } from "@ziffr/core/canvas-roles";
-import { CanvasBoard, type CanvasPanel } from "./canvas-board";
-import { CanvasSidePanel } from "./canvas-panel";
+import { explainedOf } from "@ziffr/core/canvas-roles";
+import { SentenceBar, type Ask, type Sheet } from "./sentence-bar";
+import { askNext } from "./sentence";
+import { usePickerList } from "./use-picker-list";
 import { Results, useResults } from "./results";
 import { useExample } from "./use-example";
 import type { Example } from "./example";
 import type { HeadsUpOnCanvas } from "@ziffr/core/heads-up-canvas";
 
-type AnalyzeProps = { data: CanvasData; onCanvas: number[]; /** Offered Metrics on the canvas whose Offer still serves them (spec 0088 ticket 9): the picker asks about them as well; they are drawn in the strip, not on the board. */ offeredIds?: number[]; explained?: number | null; /** Open the Method picker from the start (sent from a Metric page). */ open?: boolean; demo?: boolean; /** An Owner or Admin: the list ends with the way to write a Method of one's own. */ writes?: boolean; /** The Heads-up the person came to look at: its question is chosen and its answer shown. */ headsUp?: HeadsUpOnCanvas | null };
+type AnalyzeProps = { data: CanvasData; onCanvas: number[]; /** Offered Metrics on the canvas whose Offer still serves them (spec 0088 ticket 9): the picker asks about them as well; they are drawn in the strip, not on the board. */ offeredIds?: number[]; explained?: number | null; /** Open the sheet of questions from the start (sent from a Metric page). */ open?: boolean; demo?: boolean; /** An Owner or Admin: the list ends with the way to write a Method of one's own. */ writes?: boolean; /** The Heads-up the person came to look at: its question is chosen and its answer shown. */ headsUp?: HeadsUpOnCanvas | null };
 
 /** The Analysis Canvas. The page sends the series of what is on it; an analysis of another Metric fetches its own
  * (ticket #125). */
@@ -56,68 +55,70 @@ function useCanvasState({ onCanvas, explained = null, demo = false }: AnalyzePro
 function AnalyzeCanvas(props: AnalyzeProps) {
   const { data, open = false, writes = false, offeredIds = [] } = props;
   const { ids, mark, change } = useCanvasState(props);
-  // From this width the panel stands beside the canvas, as a dashboard's Add widget panel does; below it, it is the Slide-over.
-  const docked = useMedia("(min-width: 1024px)", true);
   const [urlOpen, setUrl] = usePanel("methods");
-  const [panel, setPanel] = useState<CanvasPanel | null>(open || urlOpen ? "methods" : null);
+  const [sheet, setSheet] = useState<Sheet>(open || urlOpen ? "question" : null);
   // What the person came with is kept for this visit: the address loses it below, and the next answer from the server no longer has it.
   const [cameFor] = useState(props.headsUp ?? null);
-  const [openEntry, setOpenEntry] = useState<Example["entry"] | null>(cameFor?.entry ?? null);
-  const [after, setAfter] = useState<Example | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(cameFor?.entry ? { entry: cameFor.entry, nonce: 1 } : null);
   const { items: results, add: addAnswer, remove: removeAnswer, clear: clearAnswers } = useResults(cameFor?.answer ? [{ ...cameFor.answer, key: 0 }] : []);
-  const root = useRef<HTMLDivElement>(null);
-  // The list that is showing, or showed last: its button gets the focus back.
-  const last = useRef<CanvasPanel>("methods");
-  if (panel) last.current = panel;
   // The Metric to explain is its own mark, not the leftmost: the order of the Metrics never changes it.
   const explainedId = explainedOf(ids, mark);
   const inOrder = ids.map((id) => data.metrics.find((m) => m.id === id)!).filter(Boolean);
   const example = useExample(data, inOrder.length === 0);
-  const take = (id: number) => void change((c) => ({ ids: c.ids.filter((i) => i !== id), mark: markAfterRemoval(c.ids, c.mark, id) }), () => canvasRemove(id));
-  const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change((c) => ({ ids: c.ids.includes(s.id) ? c.ids : [...c.ids, s.id], mark: c.mark }), () => canvasAdd([s.id])); };
-  const explain = (id: number) => void change((c) => ({ ids: c.ids, mark: id }), () => canvasExplain(id));
+  const pickIds = [...ids, ...offeredIds.filter((i) => !ids.includes(i))];
+  const { list, failed } = usePickerList(pickIds, explainedId);
+  const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change((c) => ({ ids: c.ids.includes(s.id) ? c.ids : [...c.ids, s.id], mark: s.id }), () => canvasAdd([s.id])); };
   const clear = () => { clearAnswers(); void change(() => ({ ids: [], mark: null }), () => canvasSet([])); };
+  const nonce = (a: Omit<Ask, "nonce">) => setAsk((o) => ({ ...a, nonce: (o?.nonce ?? 0) + 1 }));
 
-  // The example: its Metrics go on the canvas with the one to explain marked, and once they are there the panel opens on its question
-  // (opened sooner, the list would be fitted to the canvas as it was).
+  // The example: its Metrics go on the canvas with the one to explain marked, and once they are there the question is put in the sentence
+  // (put sooner, the list would be fitted to the canvas as it was). It is not run.
+  const [after, setAfter] = useState<Example | null>(null);
   const tryExample = async (e: Example) => { if (await change(() => ({ ids: e.ids, mark: e.explains }), () => canvasSet(e.ids, e.explains))) setAfter(e); };
-  if (after && sameIds(ids, after.ids)) { setAfter(null); setOpenEntry(after.entry); setPanel("methods"); }
+  if (after && sameIds(ids, after.ids)) { setAfter(null); nonce({ entry: after.entry, metricId: after.explains }); }
 
   // `?headsup=` is used once: left in the address, every change to the canvas would draw the page with it again and put back what was
-  // just taken off. The questions open beside the canvas only; as a Slide-over they would cover the answer.
+  // just taken off.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("headsup")) return;
     url.searchParams.delete("headsup");
     window.history.replaceState(null, "", url);
-    if (cameFor && window.matchMedia("(min-width: 1024px)").matches) setPanel("methods");
-  }, [cameFor]);
+  }, []);
   // The address says when the questions are open (`?panel=methods`), so that list has a link of its own.
-  useEffect(() => { setUrl(panel === "methods"); }, [panel, setUrl]);
-  // The focus goes back to the button for the list that was showing. It may be a new button (the empty canvas's goes with the first
-  // Metric), so it is looked for once the panel has gone: the Slide-over would pick another when its opener is no longer there. Beside
-  // the canvas, a focus that is elsewhere on the page stays where it is.
-  const close = () => {
-    setPanel(null);
-    setOpenEntry(null);
-    setTimeout(() => {
-      const at = document.activeElement;
-      if (docked && at && at !== document.body && at.isConnected && !at.closest("#canvas-panel")) return;
-      (root.current?.querySelector<HTMLElement>(`[data-opens="${last.current}"]`) ?? root.current?.querySelector<HTMLElement>("[data-opens]"))?.focus();
-    }, 0);
-  };
-  // Beside the canvas the list stays open; the Slide-over covers the page, so it goes once there is an answer, which is under the canvas.
-  const onResult = (r: Parameters<typeof addAnswer>[0]) => { addAnswer(r); if (!docked) close(); };
+  useEffect(() => { setUrl(sheet === "question"); }, [sheet, setUrl]);
 
+  // A question put in the sentence for a result's Metric; the empty page's examples start from the page's example Metrics.
+  const startWith = (entry: Ask["entry"], metricId?: number | null) => { if (ids.length === 0 && example) void tryExample({ ...example, entry }); else nonce({ entry, metricId }); };
   return (
-    <div ref={root} className={cn("grid items-start gap-4", docked && panel && "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem]")}>
-      <div className="min-w-0 space-y-4">
-        <CanvasBoard ms={inOrder} explainedId={explainedId} panel={panel} docked={docked} onPanel={(kind) => (panel === kind ? close() : setPanel(kind))} onExample={example ? () => void tryExample(example) : undefined} onDrop={drop} onClear={clear} onExplain={explain} onRemove={take} />
-        {/* Why the person is here, in the Heads-up's own words: the question looks at all the values, not only at what was new. */}
-        {cameFor && results.length > 0 && <p dir="auto" className="break-words text-sm text-muted-foreground">Your Heads-up: {cameFor.sentence}</p>}
-        <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} onRemove={removeAnswer} />
-      </div>
-      {panel && <CanvasSidePanel docked={docked} kind={panel} data={data} ids={[...ids, ...offeredIds.filter((i) => !ids.includes(i))]} explains={explainedId} openEntry={openEntry} writes={writes} onAdd={drop} onQuestions={() => setPanel("methods")} onResult={onResult} onClose={close} />}
+    <div className="mx-auto flex min-h-[60vh] w-full max-w-3xl flex-col gap-4">
+      {/* Why the person is here, in the Heads-up's own words: the question looks at all the values, not only at what was new. */}
+      {cameFor && results.length > 0 && <p dir="auto" className="break-words text-sm text-muted-foreground">Your Heads-up: {cameFor.sentence}</p>}
+      <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} onRemove={removeAnswer} suggest={(r) => askNext(list, { entry: r.entry.id, metricId: r.first ?? null })} onNext={(_, s) => nonce({ entry: s.entry, metricId: s.metricId })} onRedo={(r) => nonce({ entry: r.entry.id, metricId: r.first ?? null, settings: r.settings })} />
+      {results.length === 0 && <Empty hasMetrics={ids.length > 0} example={example} onTry={() => example && void tryExample(example)} onAsk={startWith} onChoose={() => setSheet(ids.length === 0 ? "metric" : "question")} />}
+      <SentenceBar list={list} failed={failed} data={data} ids={pickIds} writes={writes} openEntry={cameFor?.entry ?? null} ask={ask} sheet={sheet} onSheet={setSheet} onAdd={drop} onClear={clear} onResult={addAnswer} />
     </div>
+  );
+}
+
+// Three example questions to start from; each only fills the sentence, and "Work it out" is still the person's to press.
+const STARTERS: { entry: Example["entry"]; label: string }[] = [
+  { entry: "usual", label: "What is usual for a Metric?" },
+  { entry: "forecast", label: "Where is a Metric heading?" },
+  { entry: "reach-target", label: "Will a Metric reach its Target?" },
+];
+
+// The empty timeline: friendly, with what to do and three questions to start from (and the ready-made example when there is one).
+function Empty({ hasMetrics, example, onTry, onAsk, onChoose }: { hasMetrics: boolean; example: Example | null; onTry: () => void; onAsk: (entry: Example["entry"]) => void; onChoose: () => void }) {
+  return (
+    <section aria-label="Nothing asked yet" className="stock space-y-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm">
+      <p className="font-medium">Nothing asked yet.</p>
+      <p className="text-muted-foreground">{hasMetrics ? "Set the sentence at the bottom and choose Work it out. Results collect here, newest on top." : "Choose a Metric in the sentence at the bottom, then choose Work it out. Results collect here, newest on top."}</p>
+      <div className="flex flex-wrap gap-2">
+        {STARTERS.map((s) => <Button key={s.entry} type="button" variant="outline" onClick={() => onAsk(s.entry)} className="min-h-11">{s.label}</Button>)}
+        {example && <Button type="button" variant="outline" onClick={onTry} className="min-h-11">See an example</Button>}
+        {!hasMetrics && !example && <Button type="button" onClick={onChoose} className="min-h-11">Choose a Metric</Button>}
+      </div>
+    </section>
   );
 }
