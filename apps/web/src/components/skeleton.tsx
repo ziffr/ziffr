@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
-/** A quiet block in the shape of what is loading. Static: no shimmer. */
+/** A quiet block in the shape of what is loading. Static: no shimmer. A `span`, so it may stand inside a paragraph. */
 export function Bone({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("rounded-[var(--radius-control)] bg-[var(--accent)]", className)} />;
+  return <span aria-hidden className={cn("block rounded-[var(--radius-control)] bg-[var(--accent)]", className)} />;
 }
 
 export function Loading({ label, children }: { label: string; children: React.ReactNode }) {
