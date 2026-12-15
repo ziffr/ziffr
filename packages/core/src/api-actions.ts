@@ -12,10 +12,10 @@ import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } 
 import { db } from "./db";
 import { deliver } from "./deliveries";
 import { keyWords, MAX_REASON, viaName } from "./plain-words";
-import { ask, markTaskDone, reply, setActionStatus } from "./questions";
+import { assertAssigneeSees, ask, markTaskDone, reply, setActionStatus } from "./questions";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
-import { openRows } from "./sealed-columns";
+import { openRows, reserveIds } from "./sealed-columns";
 import type { ChangeSource } from "./webhook-events";
 import { approveValue, confirmOwnValue, correctOwnValue, sendValueBack } from "./workflows";
 import { getMetrics } from "./workspace-data";
@@ -160,6 +160,25 @@ export async function listActionsWithKey(actor: KeyActor, page: { after?: number
   return { items, next: rows.length > limit ? rows[limit - 1].id : null };
 }
 
+/** The checks every message a key sends is bound to, run against the state of now (the ask, and the retry that sends a saved Action): a Guest asks
+ * nobody, the creator still sees the Metric (a missing one and a hidden one answer the same, Forbidden, after the same work), the assignee is still in the
+ * Workspace and still sees it. Refusals are plain (ActionRefused); nothing is sent when one fails. Returns the Metric. */
+async function assertMayAsk(actor: KeyActor, which: { slug: string } | { id: number }, assigneeId: string): Promise<Awaited<ReturnType<typeof getMetrics>>[number]> {
+  if (actor.role === "guest") throw new Forbidden("The key's creator may not ask questions or tasks.");
+  const ws = actor.workspaceId;
+  const metrics = await getMetrics(ws);
+  const metric = metrics.find((m) => ("slug" in which ? m.slug === which.slug : m.id === which.id));
+  const visible = await visibleToPrograms(ws, actor.personId, metrics);
+  if (!metric || !visible.has(metric.id)) throw new Forbidden();
+  const { data: member } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", assigneeId).maybeSingle();
+  if (!member) throw new ActionRefused("That person was not found in this Workspace.");
+  try { await assertAssigneeSees(creatorOf(actor), metric.id, assigneeId); } catch (e) {
+    if (e instanceof Refused) throw new ActionRefused(e.message);
+    throw e;
+  }
+  return metric;
+}
+
 /** What a key may send when it asks: nothing else (no read Group, no channel, no Breakdown; the assignee's own Delivery Preference decides). */
 export type AskWithKeyInput = { metric: string; period: string; assignee: string; kind: "question" | "task"; text: string; due?: string | null };
 
@@ -170,17 +189,12 @@ export const MAX_ASK_TEXT = 2000;
  * person is told, and the words may come from an assistant that read text it should not trust, so the creator's role may still ask (never a Guest),
  * the Metric must be one they see, `ask` refuses an assignee who cannot see it, and the lower daily limits of a key apply (creatorOf marks the
  * Actor as acting via a key). The `source` is the way in (API or MCP). A refusal of `ask` that names no Metric passes on in its own words. */
-export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source: ActionSource, onSaved?: (id: number) => Promise<void> | void): Promise<ApiAction> {
+export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source: ActionSource, onSaved?: (id: number) => Promise<void> | void, reservedId?: number): Promise<ApiAction> {
   assertScope(actor, "actions:ask");
-  // A Guest asks nobody, even if the key was made while the person was a Member.
-  if (actor.role === "guest") throw new Forbidden("The key's creator may not ask questions or tasks.");
+  // A Guest asks nobody, the Metric must be one the creator sees (a missing one and a hidden one answer the same, after the same work), and the
+  // assignee must be in the Workspace and see it: all by the one helper the retry uses too.
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
-  const metric = metrics.find((m) => m.slug === String(input.metric));
-  // A Metric that is missing and one the creator may not see answer the same (Forbidden: 404), after the same work: the visible set is
-  // always worked out, so the answer's speed does not tell a hidden Metric from one that is not there.
-  const visible = await visibleToPrograms(ws, actor.personId, metrics);
-  if (!metric || !visible.has(metric.id)) throw new Forbidden();
+  const metric = await assertMayAsk(actor, { slug: String(input.metric) }, String(input.assignee));
   const kind = input.kind;
   if (kind !== "question" && kind !== "task") throw new ActionRefused("Say whether this is a question or a task.");
   // Control and invisible characters (bidi overrides, zero-width marks) never reach the person, and links in the words are broken.
@@ -197,15 +211,13 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
   if (!/^\d{4}-\d{2}-\d{2}$/.test(period) || Number.isNaN(Date.parse(period))) throw new ActionRefused("Give the period as its first day (YYYY-MM-DD) or a word such as current or last.");
   const due = input.due ? String(input.due) : null;
   if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)))) throw new ActionRefused("Give the due date as YYYY-MM-DD.");
-  const { data: member } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", String(input.assignee)).maybeSingle();
-  if (!member) throw new ActionRefused("That person was not found in this Workspace.");
   // The words are kept and told as coming through this key: "(via <name>)" at the end of the question. The name is untrusted text (an
   // assistant's connection takes the name its remote client chose), so it is shortened and its links are broken like the words'.
   const creator = await creatorWithName(actor);
   const viaLabel = creator.viaLabel;
   let id: number | undefined;
   try {
-    await ask(creator, { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
+    await ask(creator, { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, reservedId, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
   } catch (e) {
     // Saved already: a failure after that (telling the person) must not read as "nothing was sent" nor make a retry ask twice.
     if (id !== undefined) { console.error("An Action was saved but telling the person failed.", e); throw new AskedNotTold(id); }
@@ -224,30 +236,32 @@ export class AskedNotTold extends Error {
   constructor(readonly actionId: number) { super("The question was saved but could not be sent."); this.name = "AskedNotTold"; }
 }
 
-/** The Action this key's creator asked of `input.assignee` about the Metric and period since `since`, or null: how a call that took over from one
- * that died after saving finds its Action instead of asking twice. Only the creator's own, and only an Action asked after the dead call began. */
-export async function findAskedWithKey(actor: KeyActor, input: { metric: string; assignee: string; kind: string; period: string }, since: string): Promise<number | null> {
+/** An Action id set aside for one ask (scope actions:ask), recorded with the Idempotency-Key before the Action is saved: a call that took over from
+ * one that died then finds exactly that Action, never another by guess. Nothing is saved by this. */
+export async function reserveAskedWithKey(actor: KeyActor): Promise<number> {
   assertScope(actor, "actions:ask");
-  const metric = (await getMetrics(actor.workspaceId)).find((m) => m.slug === String(input.metric));
-  if (!metric) return null;
-  let period = String(input.period);
-  if (isPeriodWord(period)) {
-    const worded = await wordedPeriod(actor.workspaceId, metric, period, true);
-    if (!worded.ok) return null;
-    period = worded.period;
-  }
-  const { data } = await db().from("actions").select("id").eq("workspace_id", actor.workspaceId).eq("asker_id", actor.personId).eq("assignee_id", String(input.assignee)).eq("metric_id", metric.id).eq("period_start", period).eq("kind", String(input.kind)).gte("created_at", since).order("id", { ascending: false }).limit(1);
-  return data?.[0] ? Number(data[0].id) : null;
+  return (await reserveIds("actions", 1))[0];
+}
+
+/** Whether the Action with the reserved id was saved by this key's creator: how a call that took over from one that died after saving finds its
+ * Action instead of asking twice. Exactly that id, in this Workspace, asked by the creator; nothing else matches. */
+export async function findAskedWithKey(actor: KeyActor, reservedId: number): Promise<number | null> {
+  assertScope(actor, "actions:ask");
+  if (!Number.isInteger(reservedId) || reservedId <= 0) return null;
+  const { data } = await db().from("actions").select("id").eq("id", reservedId).eq("workspace_id", actor.workspaceId).eq("asker_id", actor.personId).maybeSingle();
+  return data ? Number(data.id) : null;
 }
 
 /** Tells the person about an Action the creator asked, when no message about it exists yet (a call died after saving it). Nothing is sent twice:
  * with any Delivery for the Action present, it does nothing. Only the creator's own Actions. */
 export async function tellAskedWithKey(actor: KeyActor, id: number, source: ActionSource): Promise<void> {
   assertScope(actor, "actions:ask");
-  const { data: a } = await db().from("actions").select("id, kind, asker_id, assignee_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: a } = await db().from("actions").select("id, kind, asker_id, assignee_id, metric_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!a || a.asker_id !== actor.personId || (a.kind !== "question" && a.kind !== "task")) throw new Forbidden();
   const { data: sent } = await db().from("deliveries").select("id").eq("workspace_id", actor.workspaceId).eq("action_id", id).limit(1);
   if (sent?.length) return;
+  // Sent now, so allowed now: the same checks as the ask, against the current state (the assignee may have lost the Metric since).
+  await assertMayAsk(actor, { id: Number(a.metric_id) }, String(a.assignee_id));
   await deliver({ kind: a.kind, actionId: id, senderId: actor.personId, recipientId: String(a.assignee_id), via: null, source });
 }
 

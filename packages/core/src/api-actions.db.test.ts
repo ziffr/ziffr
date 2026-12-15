@@ -7,7 +7,7 @@ import { actorForSecret, checkKeyRequest, createAccessKey } from "./access-keys"
 import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { deliver } from "./deliveries";
 import { reply } from "./questions";
-import { ActionRefused, askWithKey, findAskedWithKey, tellAskedWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
+import { ActionRefused, askWithKey, findAskedWithKey, reserveAskedWithKey, tellAskedWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
 import { requestedScopes } from "./assistant-connections";
 import { db } from "./db";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
@@ -374,12 +374,14 @@ describe("asking a person with a key (the scope actions:ask)", () => {
   it("finds the Action a dead call saved and tells the person once when no message exists, for the creator's own Action only", async () => {
     const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
     const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
-    const before = new Date(Date.now() - 60_000).toISOString();
-    const made = await askWithKey(key, input(cash.slug, ann, {}), API);
-    const same = { metric: cash.slug, assignee: ann, kind: made.kind, period: input(cash.slug, ann, {}).period };
-    expect(await findAskedWithKey(key, same, before)).toBe(made.id);
-    expect(await findAskedWithKey(key, same, new Date(Date.now() + 60_000).toISOString())).toBeNull();
-    expect(await findAskedWithKey(key, { ...same, period: "2020-01-01" }, before)).toBeNull();
+    const reserved = await reserveAskedWithKey(key);
+    expect(await findAskedWithKey(key, reserved)).toBeNull();
+    const made = await askWithKey(key, input(cash.slug, ann, {}), API, undefined, reserved);
+    expect(made.id).toBe(reserved);
+    expect(await findAskedWithKey(key, reserved)).toBe(made.id);
+    expect(await findAskedWithKey(key, reserved + 1000)).toBeNull();
+    // Another person's key never finds it.
+    expect(await findAskedWithKey(await keyOf(w, ann, "member", ["actions:ask"], "Other"), reserved)).toBeNull();
     // The call died before the person was told: no message exists, so the retry sends it, once.
     await db().from("deliveries").delete().eq("action_id", made.id);
     await tellAskedWithKey(key, made.id, API);
@@ -389,6 +391,37 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     expect(sent[0]).toContain("(via Helper)");
     const other = await keyOf(w, ann, "member", ["actions:ask"], "Other");
     await expect(tellAskedWithKey(other, made.id, API)).rejects.toBeInstanceOf(Forbidden);
+  });
+  it("binds a retry to the exact Action: two asks in the same minute are never confused", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const [r1, r2] = [await reserveAskedWithKey(key), await reserveAskedWithKey(key)];
+    expect(r1).not.toBe(r2);
+    // Same metric, person, period and kind, only the words differ; the first call died after saving, the second never saved.
+    const a1 = await askWithKey(key, input(cash.slug, ann, { text: "First?" }), API, undefined, r1);
+    expect(await findAskedWithKey(key, r1)).toBe(a1.id);
+    expect(await findAskedWithKey(key, r2)).toBeNull();
+    const a2 = await askWithKey(key, input(cash.slug, ann, { text: "Second?" }), API, undefined, r2);
+    expect(await findAskedWithKey(key, r1)).toBe(a1.id);
+    expect(await findAskedWithKey(key, r2)).toBe(a2.id);
+    await db().from("deliveries").delete().in("action_id", [a1.id, a2.id]);
+    await tellAskedWithKey(key, a1.id, API);
+    expect(await sentAbout(w, a1.id)).toHaveLength(1);
+    expect(await sentAbout(w, a2.id)).toHaveLength(0);
+  });
+  it("sends nothing on a retry when the assignee lost the Metric, left the Workspace, or the creator became a Guest or lost the Metric", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const made = await askWithKey(key, input(cash.slug, ann, {}), API);
+    await db().from("deliveries").delete().eq("action_id", made.id);
+    await w.unshare(cash.id, ann);
+    await expect(tellAskedWithKey(key, made.id, API)).rejects.toThrow(/cannot see this Metric/);
+    expect(await sentAbout(w, made.id)).toHaveLength(0);
+    await expect(tellAskedWithKey({ ...key, role: "guest" }, made.id, API)).rejects.toBeInstanceOf(Forbidden);
+    await w.share(cash.id, ann);
+    await w.dropMember(ann);
+    await expect(tellAskedWithKey(key, made.id, API)).rejects.toThrow(/not found in this Workspace/);
+    expect(await sentAbout(w, made.id)).toHaveLength(0);
   });
   it("keeps the (via ...) label on every later message about an Action asked through a key, a reminder too", async () => {
     const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);

@@ -156,6 +156,12 @@ describe("asking a person over HTTP (scope actions:ask)", () => {
     const refused = await ask(withKey(k, { ...body, assignee: eve }), undefined);
     expect(refused.status).toBe(422);
     expect((await refused.json()).error.message).toMatch(/cannot see this Metric/);
+    // The same key with other words is a reuse of the key, refused; two other keys at once are two Actions.
+    expect((await ask(withKey(k, { ...body, text: "Something else?" }, "ask-once-0001"), undefined)).status).toBe(409);
+    const second = await (await ask(withKey(k, { ...body, text: "Another one?" }, "ask-once-0002"), undefined)).json();
+    expect(second.id).not.toBe(made.id);
+    expect((await (await ask(withKey(k, body, "ask-once-0001"), undefined)).json()).id).toBe(made.id);
+    expect((await (await ask(withKey(k, { ...body, text: "Another one?" }, "ask-once-0002"), undefined)).json()).id).toBe(second.id);
     expect((await ask(withKey(k, { ...body, via: "slack" }), undefined)).status).toBe(400);
     expect((await ask(withKey(k, { ...body, text: "x".repeat(2001) }), undefined)).status).toBe(400);
     expect((await ask(withKey(k, { ...body, metric: "no-such-metric" }), undefined)).status).toBe(404);

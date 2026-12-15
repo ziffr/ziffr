@@ -37,7 +37,7 @@ export type AskInput = {
 
 /** Refuses to ask someone who may not see the Metric: the question would show them its name and number. The asker has been
  * checked to see the Metric, so only the person is named, never anything of the Metric. */
-async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: string) {
+export async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: string) {
   const ws = actor.workspaceId;
   const seen = await visibleMetricIds(ws, assigneeId, await getMetrics(ws));
   if (seen.has(metricId)) return;
@@ -64,9 +64,10 @@ export async function whoCanBeAsked(actor: Actor, metricId: number, candidateIds
  * (`ask_within_limits` locks the asker, and for a key or assistant the assignee) so that asks made at the same moment cannot all
  * pass the count. The words are sealed here as insertSealed does, as the key is not in the database. A count that cannot be made
  * refuses, never lets the question through. Returns the new Action's id. */
-async function insertWithinLimits(actor: Actor, row: Record<string, unknown>): Promise<number> {
+async function insertWithinLimits(actor: Actor, row: Record<string, unknown>, reservedId?: number): Promise<number> {
   const ws = actor.workspaceId;
-  const [id] = await reserveIds("actions", 1);
+  // A caller that reserved the id beforehand (a key's retry record) gets exactly that Action, never one found by guess.
+  const id = reservedId ?? (await reserveIds("actions", 1))[0];
   const sealedRow = await sealRow("actions", ws, { ...row, id, workspace_id: ws });
   const { data, error } = await db().rpc("ask_within_limits", {
     p_row: sealedRow,
@@ -82,7 +83,7 @@ async function insertWithinLimits(actor: Actor, row: Record<string, unknown>): P
 }
 
 /** Asks a member about a value of a Metric the actor sees, or assigns them a task on it. Returns the Action's id. */
-export async function ask(actor: Actor, input: AskInput, opts: { /** The way in (API or MCP), told to the Webhooks that hear `action.created`. */ source?: ChangeSource; /** Who the words came through (a key's name, already `viaName`): kept at the end of the question as "(via …)", so every message about the Action says it, a reminder too. */ viaLabel?: string; /** Called at once when the Action is saved, before anyone is told, so a caller can keep its id. */ onSaved?: (id: number) => Promise<void> | void } = {}): Promise<number> {
+export async function ask(actor: Actor, input: AskInput, opts: { /** The way in (API or MCP), told to the Webhooks that hear `action.created`. */ source?: ChangeSource; /** Who the words came through (a key's name, already `viaName`): kept at the end of the question as "(via …)", so every message about the Action says it, a reminder too. */ viaLabel?: string; /** Called at once when the Action is saved, before anyone is told, so a caller can keep its id. */ onSaved?: (id: number) => Promise<void> | void; /** An Action id reserved with `reserveIds` before, used for this Action so a retry can find exactly it. */ reservedId?: number } = {}): Promise<number> {
   const kind: ActionKind = input.kind ?? "question";
   if (kind !== "question" && kind !== "task") throw new Forbidden();
   if (!DAY.test(String(input.period))) throw new Forbidden();
@@ -105,7 +106,7 @@ export async function ask(actor: Actor, input: AskInput, opts: { /** The way in 
     assignee_id: input.assigneeId, question: opts.viaLabel ? `${text} (via ${opts.viaLabel})` : text, kind, due_date: input.due || null,
     breakdown_label: breakdownLabel,
     read_group_id: group ? input.readGroupId : null,
-  });
+  }, opts.reservedId);
   // The assignee hears it where they want to, or where the asker chose for this one message.
   const via = input.via && (ws === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : null;
   // Saved already: a caller that keeps the id must not stop the message, and a failure of its own is not the asker's.

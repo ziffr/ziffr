@@ -4,7 +4,7 @@
 // POST /api/v1/actions: asks a person about a Metric, or gives them a Task (scope actions:ask), as the key's creator. The
 // person is told, so the body takes nothing but the Metric, period, person, kind, words and a due day, and the core
 // refuses a person who cannot see the Metric. An Idempotency-Key makes a repeat answer with the first Action.
-import { ActionRefused, AskedNotTold, askWithKey, findAskedWithKey, listActionsWithKey, readAskedWithKey, tellAskedWithKey } from "@ziffr/core/api-actions";
+import { ActionRefused, AskedNotTold, askWithKey, findAskedWithKey, listActionsWithKey, readAskedWithKey, reserveAskedWithKey, tellAskedWithKey } from "@ziffr/core/api-actions";
 import { once, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
 import { errorBody, json, jsonBody, keyRoute, query, toCursor } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
@@ -28,25 +28,30 @@ export const POST = keyRoute("actions:ask", async (actor, req) => {
   const input = AskPerson.parse(await jsonBody(req));
   const shaped = async (id: number): Promise<StoredAnswer> => ({ status: 201, body: ApiAction.parse(await readAskedWithKey(actor, id)) });
   const answer = async (run?: BatchRun): Promise<StoredAnswer> => {
-    const entries = (run?.done ?? []) as { action_id?: unknown; claim?: unknown }[];
+    const entries = (run?.done ?? []) as { action_id?: unknown; claim?: unknown; reserved_id?: unknown }[];
     let earlier = Number(entries.find((e) => e && e.action_id !== undefined)?.action_id);
-    // A call that took over from one that claimed and died before it recorded the id: it may have saved the Action all the same, so look for it
-    // (the creator's own, asked since the claim) before asking again.
-    const claimedAt = entries.find((e) => e && typeof e.claim === "string")?.claim as string | undefined;
-    if (!(earlier > 0) && claimedAt) {
-      const found = await findAskedWithKey(actor, input, claimedAt);
+    // A call that took over from one that claimed and died before it recorded the id: it may have saved the Action all the same, so look for the
+    // exact id that was reserved and recorded with the claim (never a guess by content), before asking again.
+    const reserved = Number(entries.find((e) => e && e.reserved_id !== undefined)?.reserved_id);
+    if (!(earlier > 0) && reserved > 0) {
+      const found = await findAskedWithKey(actor, reserved);
       if (found !== null) { earlier = found; await run?.record({ action_id: found }); }
     }
-    // The Action exists (saved by an earlier call): only the person may still be untold, and only then is the message sent.
+    // The Action exists (saved by an earlier call): only the person may still be untold, and only then is the message sent, if it is still allowed.
     if (Number.isInteger(earlier) && earlier > 0) {
-      await tellAskedWithKey(actor, earlier, sourceOfCall());
+      try { await tellAskedWithKey(actor, earlier, sourceOfCall()); } catch (e) {
+        if (e instanceof ActionRefused) return errorBody("unprocessable", e.message);
+        throw e;
+      }
       return { status: 201, body: { action_id: earlier } };
     }
-    // The claim comes first: it keeps the call alive for the takeover rule and tells a later call that this one may have saved something.
-    await run?.record({ claim: new Date().toISOString() });
+    // The claim comes first, with the Action's id set aside: it keeps the call alive for the takeover rule and tells a later call exactly which
+    // Action this one may have saved.
+    const reservedId = reserved > 0 ? reserved : await reserveAskedWithKey(actor);
+    if (!(reserved > 0)) await run?.record({ claim: new Date().toISOString(), reserved_id: reservedId });
     let saved: number | undefined;
     try {
-      const made = await askWithKey(actor, { ...input, due: input.due ?? null }, sourceOfCall(), async (id) => { saved = id; await run?.record({ action_id: id }); });
+      const made = await askWithKey(actor, { ...input, due: input.due ?? null }, sourceOfCall(), async (id) => { saved = id; await run?.record({ action_id: id }); }, reservedId);
       return { status: 201, body: { action_id: Number(made.id) } };
     } catch (e) {
       // Saved, but the person was not told: a retry (same Idempotency-Key) tells them; without one, try once more here.
