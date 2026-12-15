@@ -23,7 +23,7 @@ export function DeleteWithWorkspaces({ userId, who, email, facts, leave, stays }
   const router = useRouter();
   const others = facts.reduce((n, w) => n + w.people.owner + w.people.admin + w.people.member + w.people.guest - 1, 0);
   const go = (mode: "account_only" | "account_and_workspaces", immediately = false) => start(async () => {
-    const r = await requestAccountDeletion(userId, typed, mode, reason, immediately ? nowChecked : checked, immediately);
+    const r = await requestAccountDeletion(userId, typed, mode, reason, immediately ? nowChecked : checked, immediately, facts.map((w) => w.workspaceId));
     if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
     toast.success(r.message ?? "Requested.");
     router.push(immediately ? "/installation/users" : "/installation/deletions");

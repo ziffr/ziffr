@@ -30,7 +30,7 @@ export const ACCOUNT_DELETION_REQUESTS_PER_HOUR = 10;
  * days away, never sooner; the person is emailed and may choose Keep my account. Refused for any Installation Admin, for
  * yourself, for a person who owns a Workspace (they hand it over or delete it first), and when the person cannot be told by
  * email. Audited by id. */
-export async function requestUserAccountDeletion(actor: InstallationActor, userId: unknown, typedAddress: unknown, transport?: MailTransport, options: { mode?: unknown; reason?: unknown; workspacesChecked?: unknown; immediately?: unknown } = {}): Promise<{ runAt: string; mode: DeletionMode; workspaces: number; immediately: boolean }> {
+export async function requestUserAccountDeletion(actor: InstallationActor, userId: unknown, typedAddress: unknown, transport?: MailTransport, options: { mode?: unknown; reason?: unknown; workspacesChecked?: unknown; immediately?: unknown; confirmedWorkspaceIds?: unknown } = {}): Promise<{ runAt: string; mode: DeletionMode; workspaces: number; immediately: boolean }> {
   await actingAdmin(actor, { fresh: true });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Refused("There is no such User any more.");
   const { data: person, error } = await db().from("profiles").select("id, email, contact_workspace, made_up_in").eq("auth_user_id", userId).maybeSingle();
@@ -63,6 +63,12 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   const onlyOwns = mode === "account_and_workspaces" && plan.owned.length > 0 && !!plan.blocked?.startsWith("You own a Workspace");
   if (plan.owned.length && !onlyOwns) throw new Refused(`This person owns ${plan.owned.map((w) => `"${w.name}"`).join(", ")}. They hand it over to another Owner or delete it first; until then no deletion can be requested.`);
   if (plan.blocked && !onlyOwns) throw new Refused("This person cannot be deleted now.");
+  // Deleting now is irreversible, so the Workspaces the admin saw and ticked must be exactly the ones that go (reload if not).
+  if (immediately) {
+    const confirmed = Array.isArray(options.confirmedWorkspaceIds) ? options.confirmedWorkspaceIds.map(String).sort() : [];
+    const current = split.sole.map((w) => w.workspaceId).sort();
+    if (confirmed.length !== current.length || confirmed.some((id, i) => id !== current[i])) throw new Refused("The Workspaces this person owns changed since you opened the page. Reload it, check the list and try again. Nothing was deleted.");
+  }
   const blockedCo = whyBlockedCoOwned(split.blockedCoOwned);
   if (blockedCo) throw new Refused(`${blockedCo} Nothing was requested.`);
   const stays = await whyWorkspacesStay(split.sole);
@@ -74,7 +80,8 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   if ((count ?? 0) >= ACCOUNT_DELETION_REQUESTS_PER_HOUR) throw new Refused(`At most ${ACCOUNT_DELETION_REQUESTS_PER_HOUR} requests an hour. Try again later.`);
 
   const now = new Date();
-  const runAt = new Date(now.getTime() + (immediately ? 0 : DELETION_WAIT_DAYS * 86_400_000)).toISOString();
+  // Even "Delete now" starts with the usual day: the audit lines are written first, and only then is it made due (below).
+  const runAt = new Date(now.getTime() + DELETION_WAIT_DAYS * 86_400_000).toISOString();
   // No code is ever emailed for this request: the row holds the hash of random bytes nobody knows, and a code that has ended.
   const request = { path: "later", confirmed_at: now.toISOString(), run_at: runAt, run_started_at: null, refused: null, reminder_sent_at: null, requested_by_admin: true, mode, plan_workspace_ids: split.sole.map((w) => w.workspaceId), reason: mode === "account_and_workspaces" || immediately ? reason : null, run_done: {} };
   const noCode = { code_hash: createHash("sha256").update(randomBytes(32)).digest("hex"), code_expires_at: new Date(now.getTime() - 1000).toISOString(), tries: 0 };
@@ -117,6 +124,9 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
     throw new Refused("Ziffr could not record the request, so nothing was requested.");
   }
   if (immediately) {
+    // The audit lines are written; only now is the request made due, for the same confirmation and no run started.
+    const { data: due, error: dueError } = await db().from("account_deletions").update({ run_at: now.toISOString() }).eq("person_id", personId).eq("confirmed_at", now.toISOString()).eq("requested_by_admin", true).is("run_started_at", null).select("person_id");
+    if (dueError || !due?.length) { await takeBack(); throw new Refused(FAILED); }
     // At once: the same job step the day brings, run now. A refusal (a plan, an Owner) or a failure is said plainly; a
     // failed run stays and the job retries it. Members of Workspaces that go are not told beforehand (there is no wait).
     const ran = await runAccountDeletion(personId);

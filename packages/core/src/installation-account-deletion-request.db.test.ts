@@ -126,7 +126,7 @@ describe("an Installation Admin's request", () => {
     await expect(requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true })).rejects.toThrow(/why/i);
     await expect(requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true, reason: "abuse case" })).rejects.toThrow(/Tick the box/);
     expect(await rowOf(me)).toBeNull();
-    const r = await requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true, reason: "abuse case", workspacesChecked: true });
+    const r = await requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true, reason: "abuse case", workspacesChecked: true, confirmedWorkspaceIds: [] });
     expect(r.immediately).toBe(true);
     expect((await db().from("profiles").select("id").eq("id", me).maybeSingle()).data).toBeNull();
     expect(await auditOf("user.deletion_requested_now", me)).toHaveLength(1);
