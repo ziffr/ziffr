@@ -1,0 +1,693 @@
+{
+  "name": "Shopify to Ziffr (values)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Shopify to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your shop's name and which Metric each figure is for.\n2. Add the credentials: Shopify (a Header Auth credential, name X-Shopify-Access-Token, value your Admin API access token) on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nYour shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.\n\nNot tried against a real shop yet. The sales figure is Shopify's own total sales, in the shop's own currency.",
+        "width": 460,
+        "height": 420
+      },
+      "id": "a21ef7af-9a25-5af4-b6cb-733c04cdc0fe",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "2e0a2a72-7464-5942-b830-b7265289b0fe",
+      "name": "On the 1st at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5fc724f5-1650-50ee-9b30-34c31fbda495",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "bead2829-6e77-5c62-8203-32d54a66c460",
+              "name": "shopName",
+              "value": "REPLACE-WITH-THE-NAME-BEFORE-.myshopify.com",
+              "type": "string"
+            },
+            {
+              "id": "3b10dab7-d213-51e0-a2aa-468169f3a1c1",
+              "name": "ordersMetric",
+              "value": "REPLACE-WITH-THE-ORDERS-METRIC-SLUG-OR-EMPTY",
+              "type": "string"
+            },
+            {
+              "id": "0cc53833-ce37-5909-8f44-01f891b72794",
+              "name": "salesMetric",
+              "value": "REPLACE-WITH-THE-TOTAL-SALES-METRIC-SLUG-OR-EMPTY",
+              "type": "string"
+            },
+            {
+              "id": "915b8e56-605f-5dea-a447-15414f2e21e9",
+              "name": "customersMetric",
+              "value": "REPLACE-WITH-THE-NEW-CUSTOMERS-METRIC-SLUG-OR-EMPTY",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "5cc801e9-66f7-57b1-a622-ccf5d61f219b",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "965dcb6a-a3f2-50fb-85c6-b875ffd289ef",
+      "name": "What is filled",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /^[a-z0-9][a-z0-9-]{0,60}$/.test($('Settings').first().json.shopName.trim()) ? 'https://' + $('Settings').first().json.shopName.trim() + '.myshopify.com/admin/api/2026-07/graphql.json' : '' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: `{ shopifyqlQuery(query: \"FROM sales SHOW orders, total_sales SINCE ${new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 10)} UNTIL ${new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 0)).toISOString().slice(0, 10)}\") { parseErrors tableData { columns { name } rows } } }` }) }}",
+        "options": {}
+      },
+      "id": "9baf656c-80b7-5dd8-8e81-2e84c5ef6eee",
+      "name": "Read sales",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Shopify Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /^[a-z0-9][a-z0-9-]{0,60}$/.test($('Settings').first().json.shopName.trim()) ? 'https://' + $('Settings').first().json.shopName.trim() + '.myshopify.com/admin/api/2026-07/graphql.json' : '' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: `{ customersCount(limit: null, query: \"created_at:>='${new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 19) + 'Z'}' created_at:<'${new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 0, 1)).toISOString().slice(0, 19) + 'Z'}'\") { count precision } }` }) }}",
+        "options": {}
+      },
+      "id": "971f5bbc-aacb-5a75-aafb-9c83d27f6993",
+      "name": "Count new customers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Shopify Access Token"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shopify -> Ziffr (spec 0043): three figures for the month that has just ended, each one as Shopify itself gives it: the orders and\n// the total sales of the month from a ShopifyQL report (Shopify's own \"sales\" report, worked out by Shopify), and Shopify's own count\n// of customers created in the month. Ziffr is a record of numbers, not a calculation engine, so nothing is added up, filtered or\n// compared here: no order is read, no test or cancelled order is taken out, no currency is checked. Whatever Shopify's report counts\n// is what is sent; the figure is only passed on, as a number. A figure whose Metric slug is left empty is not sent.\n// The Metric slugs the person typed into the Settings node: empty skips that figure, anything else must be a slug, so a\n// placeholder left in place stops the run with the setting's name.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst s = $('Settings').first().json;\nconst want = (name) => {\n  const v = String(s[name] ?? '').trim();\n  if (v === '') return '';\n  if (!SLUG.test(v)) throw new Error('Settings: ' + name + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty to skip that figure.');\n  return v;\n};\n// The month that has just ended, in UTC: its first day (as a period), and its first and last instants.\nconst now = new Date();\nconst from = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);\nconst to = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);\nconst period = new Date(from).toISOString().slice(0, 10);\nconst slugs = { orders: want('ordersMetric'), sales: want('salesMetric'), customers: want('customersMetric') };\nif (!slugs.orders && !slugs.sales && !slugs.customers) throw new Error('Settings: name at least one Metric to fill.');\n\nconst failed = (what, body) => { if (!body || typeof body !== 'object' || Array.isArray(body.errors) && body.errors.length || !body.data) throw new Error('Shopify did not answer ' + what + ' (' + (body && Array.isArray(body.errors) && body.errors[0] ? String(body.errors[0].message) : 'no data') + '): no figure was sent.'); };\nconst rows = [];\nif (slugs.orders || slugs.sales) {\n  const body = $('Read sales').first().json;\n  failed('for the sales report', body);\n  const q = body.data.shopifyqlQuery;\n  if (!q || (Array.isArray(q.parseErrors) && q.parseErrors.length)) throw new Error('Shopify refused the sales report (' + (q && q.parseErrors && q.parseErrors[0] ? String(q.parseErrors[0]) : 'no answer') + '): no figure was sent.');\n  const t = q.tableData;\n  if (!t || !Array.isArray(t.rows) || t.rows.length !== 1) throw new Error('Shopify did not give one line for the month: no figure was sent.');\n  // A line comes as an object by column name, or, on an older API version, as a list in the order of the columns.\n  const names = Array.isArray(t.columns) ? t.columns.map((c) => c && c.name) : [];\n  const line = t.rows[0];\n  const get = (name) => Array.isArray(line) ? line[names.indexOf(name)] : line && line[name];\n  const number = (name) => { const v = get(name); const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; if (!Number.isFinite(n)) throw new Error('Shopify gave no number for ' + name + ': no figure was sent.'); return n; };\n  if (slugs.orders) rows.push({ metric: slugs.orders, period, value: number('orders') });\n  if (slugs.sales) rows.push({ metric: slugs.sales, period, value: number('total_sales') });\n}\nif (slugs.customers) {\n  const body = $('Count new customers').first().json;\n  failed('for the new customers', body);\n  const c = body.data.customersCount;\n  if (!c || typeof c.count !== 'number' || !Number.isFinite(c.count) || c.count < 0 || c.precision !== 'EXACT') throw new Error('Shopify did not give an exact count of new customers: no figure was sent.');\n  rows.push({ metric: slugs.customers, period, value: c.count });\n}\nreturn [{ json: { rows, skipped: [] } }];\n"
+      },
+      "id": "f2fef9f7-6728-5c8a-be02-aba90d823664",
+      "name": "Figures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value } leaves: no other field of a row is read.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'shopify-' + h.toString(36) + '-' + send.length;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+      },
+      "id": "e1a9084f-edae-555f-acf0-8184de26619f",
+      "name": "Shape values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "6619c80d-8344-5253-a4a5-e83f9afdcee5",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent or a value was refused; \"Ziffr did not take the values\" says why;\n//  - lookup: the tries ran out; \"What Ziffr recorded\" asks GET /api/v1/idempotency/{key} first, so the error says how far Ziffr got.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 `in_progress`: Ziffr's first call with this key still runs (or a dead one is taken over after 60 s of quiet)\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop('The same Idempotency-Key was used for other numbers.');\n// Any other 409 is waited out with the same key, `in_progress` included. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return out('lookup', { why: said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.') + ' Key: ' + shaped.key + '.' });\nconst itemsDone = status === 409 && code === 'in_progress' && Number.isFinite(Number(err.items_done)) ? Number(err.items_done) : null;\nconst progress = itemsDone === null ? undefined : 'Ziffr is still working on this batch: ' + itemsDone + ' of ' + shaped.items.length + ' items recorded so far.';\nif (progress) console.log(progress);\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error', ...(progress ? { progress } : {}) });\n"
+      },
+      "id": "2f74bafd-d3cf-550e-9ea7-e2c431257fbd",
+      "name": "What now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lookup"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "80407a40-4dc2-5f72-8943-6a1f07e8af4a",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr's answer to a batch of values (spec 0043): one result per item, in the order sent. A refused item fails the run,\n// so that n8n shows it as failed and its owner looks; the rest were recorded all the same (each item stands on its own).\nconst results = Array.isArray($input.first().json.results) ? $input.first().json.results : [];\nconst shaped = $('Shape values').first().json;\nconst refused = results.filter((r) => r.status === 'refused');\nif (refused.length) {\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  throw new Error('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : ''));\n}\nconst count = (s) => results.filter((r) => r.status === s).length;\nreturn [{ json: { recorded: count('recorded'), waitingForApproval: count('awaiting_approval'), proposedAsCorrection: count('locked'), alreadyThere: shaped.settled, skippedRows: shaped.skipped } }];\n"
+      },
+      "id": "efa0e671-57b3-5eee-85ec-fde1a5209afd",
+      "name": "Check the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\n// It is reached two ways: straight from \"Route\" (the batch will not be taken; the item holds `why`), or after \"What Ziffr recorded\"\n// (the tries ran out; the item is that node's answer to GET /api/v1/idempotency/{key}, and \"What now\" holds the reason).\n// If the lookup fails too, the old message is all there is.\nconst here = $input.first().json;\nlet gave = here;\nlet recorded = '';\nif (here.why === undefined) {\n  gave = $('What now').itemMatching(0).json;\n  const status = Number(here.statusCode ?? here.status);\n  const body = here.body !== null && typeof here.body === 'object' ? here.body : {};\n  if (status === 200 && (body.state === 'running' || body.state === 'done') && Number.isFinite(Number(body.items_total))) {\n    const results = Array.isArray(body.results) ? body.results : [];\n    const refused = results.filter((r) => r && r.status === 'refused');\n    recorded = ' Ziffr has ' + Number(body.items_done) + ' of ' + Number(body.items_total) + ' items recorded' + (body.state === 'running' ? ' (the batch is not finished)' : '') + '.';\n    if (refused.length > 0) recorded += ' Refused: ' + refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ') + (refused.length > 10 ? '; and more' : '') + '. Fix those by hand.';\n    recorded += ' Do not send the recorded ones again, and do not make a new key for the same numbers.';\n  }\n}\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why + recorded);\nreturn [];\n"
+      },
+      "id": "1fafcc9e-e1dd-5334-a87f-fcde4eb92ae4",
+      "name": "Ziffr did not take the values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "d2801d55-d0a3-5315-971d-fe0229f5eef6",
+      "name": "What Ziffr recorded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "50197499-3599-5af0-a130-af7c519a73f0",
+      "name": "Wait to try again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "11f65b9d-2639-554d-9df8-651c98deae8e",
+      "name": "Note Settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "05799596-0225-5c69-8c9b-12d50b9437b9",
+      "name": "Note What is filled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What it reads\n\nYour shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.\n\nCredential: Shopify (a Header Auth credential, name X-Shopify-Access-Token, value your Admin API access token).",
+        "width": 650,
+        "height": 190
+      },
+      "id": "c1d9dc3c-68d7-5272-90b0-8b7a674465e3",
+      "name": "Note What it reads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "23d30f9b-20bc-57c7-b804-de78ab450e66",
+      "name": "Note Shape values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "width": 660,
+        "height": 190
+      },
+      "id": "7fc21884-1c48-5890-8bde-2647d19e8cb4",
+      "name": "Note Send to Ziffr",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1530,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.",
+        "width": 300,
+        "height": 120
+      },
+      "id": "cc4b5a51-cd01-573b-8db9-60cf2ce366de",
+      "name": "Note Ziffr did not take the values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "On the 1st at 9": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What is filled": {
+      "main": [
+        [
+          {
+            "node": "Read sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read sales": {
+      "main": [
+        [
+          {
+            "node": "Count new customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count new customers": {
+      "main": [
+        [
+          {
+            "node": "Figures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Figures": {
+      "main": [
+        [
+          {
+            "node": "Shape values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape values": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [
+          {
+            "node": "What now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What now": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait to try again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "What Ziffr recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What Ziffr recorded": {
+      "main": [
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to try again": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
