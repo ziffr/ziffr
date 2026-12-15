@@ -39,7 +39,7 @@ export async function headsUpOnCanvas(actor: Actor, key: unknown, opts: { now?: 
   const h = mine?.items.find((i) => i.key === key);
   if (!h) return null;
   const { entry, ids, slots } = questionOf(h);
-  const [list, done] = await Promise.all([listPicker(actor, ids, ids[0]), runPicker(actor, { entry, slots, settings: {} })]);
+  const [list, done] = await Promise.all([listPicker(actor, ids, ids[0]), runPicker(actor, { entry, slots, settings: {} }, { headsUp: true })]);
   const view = list.groups.flatMap((g) => g.entries).find((e) => e.id === entry);
   const names = ids.flatMap((i) => list.canvas.find((m) => m.id === i)?.name ?? []);
   const picked: Picked = ids.length > 1 ? { first: names[0], second: names[1] } : { metric: names[0] };

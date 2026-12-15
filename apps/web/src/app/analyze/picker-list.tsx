@@ -5,12 +5,13 @@
 // missing. Choosing a title opens it
 // in place: what it tells, an example, when not to use it, what it cannot tell and how it can be wrong, and (as `children`) the fields for its settings. Only what the core gave for
 // this person is shown (it names no Metric they may not see).
+import Link from "next/link";
 import { ChevronRight, Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import type { EntryView, PickerList } from "@ziffr/core/analysis-picker";
 import { cn } from "@/lib/utils";
 import { ShortHelp } from "./short-help";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 /** What a Method is and when to use it: plain text a person reads once they have chosen it. */
 function EntryDetails({ e }: { e: EntryView }) {
@@ -29,12 +30,19 @@ function EntryDetails({ e }: { e: EntryView }) {
   );
 }
 
-/** One question of the list: a button with its title that fits and opens it in place, or a greyed line with its reason when it does not. `children` is its fields, shown once opened. */
-function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; onPick: (id: EntryView["id"]) => void; children?: ReactNode }) {
+/** Under an opened locked question, in place of its fields (spec 0116): the way to the Plan page for who may open it, a calm line for everyone else. Nothing runs from here. */
+function LockedHelp({ help }: { help: PickerList["planHelp"] }) {
+  return help === "link"
+    ? <Link href="/settings/plan" className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>See the Business plan</Link>
+    : <p className="text-xs text-muted-foreground">This question is part of the Business plan. Ask an Owner of this Workspace about it.</p>;
+}
+
+/** One question of the list: a button with its title that fits and opens it in place, or a greyed line with its reason when it does not. `children` is its fields, shown once opened; a locked question shows the plan help in their place. */
+function EntryRow({ e, open, onPick, help, children }: { e: EntryView; open: boolean; onPick: (id: EntryView["id"]) => void; help?: PickerList["planHelp"]; children?: ReactNode }) {
   const ok = e.fit.ok;
   const panel = `entry-${e.id}`;
   return (
-    <li className={cn("rounded-[var(--radius-card)] text-sm", ok ? "stock" : "border border-dashed border-[var(--border)] text-muted-foreground", open && "ring-1 ring-foreground/30")}>
+    <li className={cn("rounded-[var(--radius-card)] text-sm", ok && !e.locked ? "stock" : "border border-dashed border-[var(--border)] text-muted-foreground", open && "ring-1 ring-foreground/30")}>
       <Button
         type="button"
         variant="ghost"
@@ -44,18 +52,19 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
         onClick={() => onPick(e.id)}
         className="h-auto w-full min-w-0 items-start justify-start gap-1.5 whitespace-normal p-2.5 text-left font-normal disabled:cursor-not-allowed"
       >
-        {ok
+        {ok && !e.locked
           ? <ChevronRight aria-hidden className={cn("mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
           : <Lock aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground" />}
         <span className="min-w-0 flex-1">
-          <span dir="auto" className={cn("break-words", ok ? "font-medium text-foreground" : "font-medium")}>{e.name}</span>
+          <span dir="auto" className={cn("break-words", ok && !e.locked ? "font-medium text-foreground" : "font-medium text-muted-foreground")}>{e.name}</span>
           {/* The technical name, in small type under the question, for people who know it or want to look it up. */}
           <span dir="auto" className="block break-words text-xs font-normal text-muted-foreground">{e.technical}</span>
+          {e.locked && <span dir="auto" className="block break-words text-xs font-medium text-foreground/80">Included in Business</span>}
           {!e.fit.ok && <span dir="auto" className="block break-words text-xs text-foreground/80" role="note">{e.short ? e.short.words : <><span className="font-medium">Not now.</span> {e.fit.reason}</>}</span>}
         </span>
       </Button>
       {!ok && <ShortHelp entry={e} />}
-      {ok && open && <div id={panel} className="space-y-3 border-t border-[var(--border)] p-2.5"><EntryDetails e={e} />{children}</div>}
+      {ok && open && <div id={panel} className="space-y-3 border-t border-[var(--border)] p-2.5"><EntryDetails e={e} />{e.locked ? <LockedHelp help={help} /> : children}</div>}
     </li>
   );
 }
@@ -68,7 +77,7 @@ export function PickerGroups({ list, openId, onPick, ask }: { list: PickerList; 
         <section key={g.want} aria-label={g.question}>
           <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">{g.question}</h3>
           <ul className="space-y-1.5">
-            {g.entries.map((e) => <EntryRow key={e.id} e={e} open={openId === e.id} onPick={onPick}>{ask(e)}</EntryRow>)}
+            {g.entries.map((e) => <EntryRow key={e.id} e={e} open={openId === e.id} onPick={onPick} help={list.planHelp}>{e.locked ? null : ask(e)}</EntryRow>)}
           </ul>
         </section>
       ))}

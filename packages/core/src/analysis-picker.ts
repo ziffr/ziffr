@@ -4,8 +4,10 @@
 // and Stand-ins, through visibleMetricIds): a Metric they may not see is not on the list of Slots, not named in a reason, not counted, and
 // an id for one gets the same words as an id that does not exist. What the browser sends (ids, settings) is untrusted: read with limits in
 // method-picker-run.ts and refused in words. The screen only calls these.
-import type { Actor } from "./actor";
+import { Forbidden, type Actor } from "./actor";
 import { track } from "./analytics";
+import { assertAnalysisAllowed } from "./analyses-gate";
+import { lockedAnalyses, planHelpFor } from "./analyses-locked";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
 import { FINDING_OFFERED_REFUSED, NOT_AVAILABLE_SAVED, findingRefusal, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
@@ -69,13 +71,15 @@ export type EntryView = {
   recipeFile: boolean;
   /** The widget that shows the same Takeaway, so that the result can be saved as one the existing way. */
   widget: PickerEntry["widget"];
+  /** Present (true) when this person's plan does not include the question: shown greyed, never run (spec 0116). Decided by the server for the acting person. */
+  locked?: true;
 };
 
 /** How close an entry is: the line to show, and the Metric (one the person sees) whose history is short, with its period. */
 export type ShortView = { words: string; metric: { id: number; name: string; slug: string }; span: Span; /** Whether this person may paste earlier values for that Metric, by the paste page's own rule. */ mayAddEarlier: boolean };
 
 /** The list: the canvas Metrics the person sees, and the groups of entries. */
-export type PickerList = { canvas: CanvasMetric[]; /** Which canvas Metrics "Where does each stand?" starts ticked, and which are calculated from others (#2843). */ standing?: StandingSuggestion; /** Why there is no list, in words, where there is a reason. */ notice?: string; groups: { want: string; question: string; entries: EntryView[] }[] };
+export type PickerList = { canvas: CanvasMetric[]; /** Which canvas Metrics "Where does each stand?" starts ticked, and which are calculated from others (#2843). */ standing?: StandingSuggestion; /** Why there is no list, in words, where there is a reason. */ notice?: string; /** Where a person with a locked question is sent: "link" to the Plan page (Owners and Admins), "ask" to ask an Owner (everyone else); present only when something is locked. */ planHelp?: "link" | "ask"; groups: { want: string; question: string; entries: EntryView[] }[] };
 
 /** The Widget that keeps a result: the forecast or correlation View where one draws the very same Takeaway over own Metrics, else a pinned
  * analysis (spec 0100 ticket 7b), which stores only the recipe and works the result out again on every read, for any Method and any
@@ -200,10 +204,12 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
     return short ? [[f.entry, short] as const] : [];
   }));
   // Asked only where something is short: the same rule as the paste page, so the button is shown to nobody it would turn away.
+  const locked = await lockedAnalyses(actor);
   const pasteable = new Set(shorts.size && actor.personId && !actor.key ? (await pasteMetrics(actor)).map((m) => m.id) : []);
   return {
     canvas: canvas.map((m) => ({ id: m.id, name: m.name, period: m.period as Span })),
     standing: suggestPeers(canvas, world.metrics),
+    ...(locked.size > 0 ? { planHelp: planHelpFor(actor) } : {}),
     groups: ranked(groupsFor(facts).map((g) => ({ ...g, entries: g.entries.map((e) => (hasOffered && OFFERED_INPUT_REFUSED[e.id] ? { ...e, fit: { entry: e.id, ok: false as const, reason: OFFERED_INPUT_REFUSED[e.id] } } : e)) }))).map((g) => ({
       want: g.want,
       question: g.question,
@@ -213,7 +219,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
         const short = shorts.get(e.id);
         return {
         id: e.id, name: questionFor(e.id, picked, e.name), generic: e.name, sentence: sentenceFor(e.id, e.sentence, picked), technical: e.technical, ...textsOf(e), slots: e.slots, settings: e.settings,
-        needs: needsText(e), fit: e.fit, defaults, recipeFile: recipeFileOf(e) !== null, widget: e.widget, ...(short ? { short: { ...short, mayAddEarlier: pasteable.has(short.metric.id) } } : {}),
+        needs: needsText(e), fit: e.fit, defaults, recipeFile: recipeFileOf(e) !== null, widget: e.widget, ...(short ? { short: { ...short, mayAddEarlier: pasteable.has(short.metric.id) } } : {}), ...(locked.has(e.id) ? { locked: true as const } : {}),
         };
       }),
     })),
@@ -221,10 +227,21 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
 }
 
 /** Runs the entry a person picked, with the Metrics they chose for its Slots and its settings, through its Takeaway rule. Anything that is not theirs to use is refused in the same words. */
-export async function runPicker(actor: Actor, request: unknown, opts: { /** A saved analysis run again (spec 0100 decision 14): a person for themselves gets the result without the offered inputs that are gone, said in words. */ saved?: boolean } = {}): Promise<PickerRun> {
+export async function runPicker(actor: Actor, request: unknown, opts: { /** A saved analysis run again (spec 0100 decision 14): a person for themselves gets the result without the offered inputs that are gone, said in words. */ saved?: boolean; /** The question of a Heads-up (always free, spec 0116): not held to the plan. */ headsUp?: boolean } = {}): Promise<PickerRun> {
   const r = (typeof request === "object" && request !== null && !Array.isArray(request) ? request : {}) as { entry?: unknown; slots?: unknown; settings?: unknown };
   const entry = entryOf(r.entry);
   if (!entry) return { ok: false, message: "Ziffr does not know that Method." };
+  // The plan, before anything is read (spec 0116): a paid question is refused in the plan sentence. No Metric ids are passed on purpose:
+  // an Offered Metric is not in this Workspace's list, and the one plan sentence for every id keeps a hidden Metric from being told apart.
+  // A saved result is read, not run anew, and a Heads-up question is free.
+  if (!opts.saved && !opts.headsUp) {
+    try {
+      await assertAnalysisAllowed(actor, entry.id);
+    } catch (e) {
+      if (e instanceof Forbidden) return { ok: false, message: e.message };
+      throw e;
+    }
+  }
   const slotIds = readSlotIds(entry, r.slots);
   if (!slotIds.ok) return slotIds;
   const settings = readSettings(entry, r.settings);
