@@ -113,6 +113,24 @@ describe("pairs a scan did not get to are not pairs looked at, but count in both
     // The chance of the drop is the one over the pairs that might have been tried: 0.001 over 1 and 3 more, 4 pairs in all.
     expect(find(h, "How often a drop this big happens with nothing going on, after correcting for the pairs looked at")).toBe("0.0040");
   });
+  it("count the drop of a pair only a full scan might have tried, and do not call it moving together meanwhile (#3150)", () => {
+    // The earlier history of pair 3-4 passes only beside pair 5-6's: with 5-6 not scanned, the drop's correction still counts 3-4.
+    const stopped = (a: number, b: number, p: number, dropP: number, meets = false) => row(a, b, { full: win({ meets }), before: before({ pDelays: p, p }, { r: 0.1, n: 6, low: true, dropP }) });
+    const [clear, unsure, other] = [stopped(1, 2, 1e-9, 0.04), stopped(3, 4, 0.08, 0.04, true), stopped(5, 6, 1e-9, 1)];
+    const ids = names(1, 2, 3, 4, 5, 6);
+    expect(headsUpsFrom([clear, unsure, other], ids, ctx).map((h) => h.key)).toEqual(["stopped-moving-together:1:2", "stopped-moving-together:3:4"]);
+    const some = headsUpsFrom([clear, unsure], ids, ctx, 1);
+    expect(some.map((h) => h.key)).toEqual([]);
+  });
+  it("holds back moving together only where pairs were not scanned, and only for a pair whose last periods are low with a drop at most the rate (#3150)", () => {
+    const pair = (a: number, b: number, low: boolean, dropP: number) => row(a, b, { before: before({ pDelays: 1e-9, p: 1e-9 }, { r: 0.1, n: 6, low, dropP }) });
+    const ids = names(1, 2, 3, 4, 5, 6);
+    const keys = (rows: PairRow[], n: number) => headsUpsFrom(rows, ids, ctx, n).map((h) => h.key);
+    // A drop of exactly the rate (0.1) beside another drop does not pass the correction, so nothing has stopped. With every pair scanned, both move together.
+    expect(keys([pair(1, 2, true, 0.1), pair(3, 4, true, 1)], 0)).toEqual(["moving-together:1:2", "moving-together:3:4"]);
+    // With a pair not scanned, only the pair a full scan might report as stopped is held back: not one with a larger drop chance, nor one whose last periods are not low.
+    expect(keys([pair(1, 2, true, 0.1), pair(3, 4, true, 0.5), pair(5, 6, false, 1e-9)], 1)).toEqual(["moving-together:3:4", "moving-together:5:6"]);
+  });
   // The chance a Heads-up says (4 decimals, or "under 0.0001", which is read as 0).
   const luck = (h: ReturnType<typeof headsUpsFrom>[number] | undefined) => {
     const text = find(h, "How often this happens with nothing going on, after correcting for the pairs looked at") ?? find(h, "How often a drop this big happens with nothing going on, after correcting for the pairs looked at");
@@ -133,7 +151,7 @@ describe("pairs a scan did not get to are not pairs looked at, but count in both
       fc.property(fc.array(made, { minLength: 1, maxLength: 14 }), (specs) => {
         const rows = specs.map((sp, i) =>
           row(100 + i, 200 + i, {
-            full: win({ p: sp.p, pDelays: Math.min(sp.p, 1e-12), meets: !sp.stoppedKind && sp.meets, r: sp.r }),
+            full: win({ p: sp.p, pDelays: Math.min(sp.p, 1e-12), meets: sp.meets, r: sp.r }),
             before: sp.stoppedKind ? before({ p: sp.beforeP, pDelays: sp.beforeP }, { r: 0.1, n: 6, low: true, dropP: sp.drop }) : null,
           }),
         );
