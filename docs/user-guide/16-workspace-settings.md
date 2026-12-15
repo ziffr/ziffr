@@ -12,7 +12,7 @@ Everyone in the Workspace opens these pages, but what each person may change dep
 | **Owner** | Changes everything, including who else is an Owner and Domain Joining |
 | **Admin** | Changes almost everything, but cannot make or remove Owners, change an Owner's role, or switch Domain Joining |
 | **Member** | Reads most pages, sets their own Away dates and Delivery Preferences, and makes their own Access Keys |
-| **Guest** | The same as a Member, but creates nothing: no Access Keys and no connected assistants. Becoming a Guest revokes the ones they had |
+| **Guest** | The same as a Member, but creates nothing: no Access Keys and no connected assistants. Becoming a Guest revokes the ones they had. Their menu is shorter: Dashboards, Decks and, while something waits for them, Schedule (see [the sidebar](17-your-settings.md#the-sidebar)) |
 
 A Workspace can have several Owners, and it always keeps at least one.
 

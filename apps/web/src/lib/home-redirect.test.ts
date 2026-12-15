@@ -7,6 +7,8 @@ describe("homeRedirect", () => {
   it.each([
     [{ firstSteps: false }, null],
     [{ firstSteps: true }, "/first-steps"],
+    [{ firstSteps: false, guest: true }, "/dashboards"],
+    [{ firstSteps: true, guest: true }, "/dashboards"],
   ])("%j goes to %s", (pending, to) => expect(homeRedirect(pending)).toBe(to));
 });
 

@@ -4,6 +4,7 @@
 // tested on its own. What a role may open is decided from `workspaceLinks`, the same list the menus draw.
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
 import { workspaceLinks } from "@/lib/settings-links";
+import { GUEST_LEFT_OUT } from "@/lib/guest-menu";
 
 /** A page or a command Search can lead to. `words` are the plain words that also find it. */
 export type Entry = { kind: "page" | "command"; id: string; label: string; hint: string; words: string; href: string };
@@ -59,7 +60,8 @@ const EVERYONE = new Set(["/connectors/going-out", "/settings/emails", "/setting
 /** The pages this role may open: the ones everyone has, and those the Workspace menu draws for the role. */
 export function pageEntries(role: WorkspaceRoleName): Entry[] {
   const menu = new Set(workspaceLinks(role).map((l) => l.href));
-  return PAGES.filter((p) => EVERYONE.has(p.id) || menu.has(p.id) || (role !== "guest" && NOT_FOR_GUESTS.has(p.id)) || ((role === "owner" || role === "admin") && ADMINS_ONLY.has(p.id)));
+  // A Guest's menu leaves out Metrics and Analyze (#3086); search offers the pages the menu has. Schedule stays: the menu shows it only while something waits, which this pure list cannot know.
+  return PAGES.filter((p) => !(role === "guest" && (GUEST_LEFT_OUT as readonly string[]).includes(p.id))).filter((p) => EVERYONE.has(p.id) || menu.has(p.id) || (role !== "guest" && NOT_FOR_GUESTS.has(p.id)) || ((role === "owner" || role === "admin") && ADMINS_ONLY.has(p.id)));
 }
 
 /** The things to do that this person may do: `create` makes Metrics, dashboards and decks; `invite` brings people in. */

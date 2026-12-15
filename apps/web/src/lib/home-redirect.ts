@@ -4,11 +4,12 @@
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 
 /** The fixed paths Home may send someone to. */
-export type HomeRedirect = typeof FIRST_STEPS_PATH | null;
+export type HomeRedirect = typeof FIRST_STEPS_PATH | "/dashboards" | null;
 
-/** What is waiting for the person (an Owner's First Steps), or null to show Home. A Member's Setup Guide no longer opens by
+/** What is waiting for the person (an Owner's First Steps; a Guest has no Home in their menu, so Dashboards), or null to show Home. A Member's Setup Guide no longer opens by
  * itself (spec 0080 ticket 14): Home's next-step card leads to it. */
-export function homeRedirect(pending: { firstSteps: boolean }): HomeRedirect {
+export function homeRedirect(pending: { firstSteps: boolean; guest?: boolean }): HomeRedirect {
+  if (pending.guest) return "/dashboards";
   return pending.firstSteps ? FIRST_STEPS_PATH : null;
 }
 
