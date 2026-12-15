@@ -142,7 +142,7 @@ describe("Pick a question", () => {
     expect(result.textContent).toContain("At this pace Revenue reaches 150 € in March: about 7 in 10.");
     expect(result.textContent).toContain("This carries the past forward; it is not a promise.");
     expect(result.textContent).not.toContain("Analysis Recipe");
-    const save = [...result.querySelectorAll<HTMLButtonElement>("[id^=result-] button")].find((b) => b.textContent?.includes("Save as widget"))!;
+    const save = [...result.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes("Save as widget"))!;
     window.prompt = vi.fn(() => "My forecast");
     await act(async () => { save.click(); });
     expect(saved).toHaveBeenCalledTimes(1);
@@ -160,7 +160,7 @@ describe("Pick a question", () => {
     const result = host.querySelector("main section")!;
     expect(result.textContent).toContain("Not enough months yet: 4 of 6 needed.");
     expect(result.textContent).toContain("You can\u2019t save this one as a widget yet.");
-    expect([...result.querySelectorAll("[id^=result-] button")].map((b) => b.textContent)).toEqual([" Download as Analysis Recipe"]);
+    expect([...result.querySelectorAll("button")].map((b) => b.textContent).filter(Boolean)).toEqual([" Download as Analysis Recipe"]);
     expect(result.textContent).toContain("An Owner or Admin can add it to the Workspace from the Playground");
   });
 });
@@ -174,7 +174,7 @@ describe("the results under the canvas", () => {
     await act(async () => { host.querySelector("form")!.requestSubmit(); });
   };
 
-  it("puts the answer outside the panel, titled with the question and the Metrics, with the answer above the place for the chart", async () => {
+  it("puts the answer outside the panel, in the card a widget is drawn in, titled with the question, the chart before its words as a widget draws them", async () => {
     await mount([fact(1, "Revenue"), fact(2, "Visits")]);
     await runOne("Do Revenue and Visits rise", "Revenue and Visits rose together.");
     expect(host.querySelector("aside")!.textContent).not.toContain("rose together");
@@ -184,11 +184,15 @@ describe("the results under the canvas", () => {
     expect(result.textContent).toContain("About Revenue, Visits");
     const chart = result.querySelector("[data-result-chart]")!;
     const take = [...result.querySelectorAll("*")].find((n) => n.textContent === "Revenue and Visits rose together." && n.children.length === 0)!;
-    // The answer is read before the chart.
-    expect(chart.compareDocumentPosition(take) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    // The same order as the saved widget: the chart, then the words.
+    expect(chart.compareDocumentPosition(take) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The card is the widget card: the "stock" frame holds the title and the answer, the actions stand outside it.
+    const frame = result.querySelector(".stock")!;
+    expect(frame.textContent).toContain("Do Revenue and Visits rise and fall in step, whatever their size?");
+    expect(frame.contains(chart)).toBe(true);
   });
 
-  it("keeps the last three results, newest first, each of which can be folded away", async () => {
+  it("keeps the last three results, newest first", async () => {
     await mount([fact(1, "Revenue"), fact(2, "Visits")]);
     for (const n of ["one", "two", "three", "four"]) {
       await runOne("Do Revenue and Visits rise", `Answer ${n}.`);
@@ -196,10 +200,5 @@ describe("the results under the canvas", () => {
     const sections = [...host.querySelectorAll("main section")];
     expect(sections).toHaveLength(KEPT_RESULTS);
     expect(sections.map((s) => /Answer (\w+)\./.exec(s.textContent!)![1])).toEqual(["four", "three", "two"]);
-    const toggle = sections[0].querySelector<HTMLButtonElement>("h3 button")!;
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    await act(async () => { toggle.click(); });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(sections[0].querySelector<HTMLElement>(`#${toggle.getAttribute("aria-controls")}`)!.hidden).toBe(true);
   });
 });

@@ -12,7 +12,22 @@ import { STANDING_ENTRY, isKeptNow, keptWords, readKept, readPinned, type Pinned
 import { StandingBody } from "@/views/standing-body";
 import { TakeawayView } from "@/components/takeaway-view";
 import { ResultCharts } from "@/views/result";
-import { useId, useMemo } from "react";
+import { useId, useMemo, type ReactNode } from "react";
+import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
+import type { NumberStyle } from "@ziffr/core/number-style";
+import type { YearStart } from "@ziffr/core/periods";
+
+/** The result of a pinned analysis as a Widget draws it: its chart, then its words, then (for Offered Metrics) who offered them. The Analysis Canvas draws its answers with this very part inside the same card, so a result looks like the Widget it becomes. `foot` goes at the end. */
+export function AnalysisResult({ takeaway, words, style, yearStart, sources = [], foot, picture }: { takeaway: Takeaway; words: string; style: NumberStyle; yearStart: YearStart; sources?: string[]; foot?: ReactNode; /** The chart, when the caller draws it itself; else the usual one. */ picture?: ReactNode }) {
+  return (
+    <div className="h-full min-h-0 space-y-2 overflow-y-auto p-3">
+      {picture ?? <div data-result-chart><ResultCharts chart={takeaway.chart} describedBy={words} style={style} yearStart={yearStart} /></div>}
+      <TakeawayView id={words} takeaway={takeaway} />
+      {sources.length > 0 && <p className="break-words text-[11px] text-muted-foreground print:hidden">Offered by {sources.join(", ")}</p>}
+      {foot}
+    </div>
+  );
+}
 
 const quiet = (words: string) => <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{words}</div>;
 
@@ -43,21 +58,9 @@ export function AnalysisBody({ widget, data, forPerson = false }: { widget: Pick
   if ("standing" in read) return <StandingBody recipe={read.standing} forPerson={forPerson} />;
   if ("problem" in read) return quiet(read.problem!);
   if ("kept" in read) {
-    return (
-      <div className="h-full min-h-0 space-y-2 overflow-y-auto p-3">
-        <div data-result-chart><ResultCharts chart={read.kept.takeaway.chart} describedBy={words} style={data.numberStyle} yearStart={data.yearStart} /></div>
-        <TakeawayView id={words} takeaway={read.kept.takeaway} />
-        <p className="text-[11px] text-muted-foreground">{keptWords(read.kept.on)}</p>
-      </div>
-    );
+    return <AnalysisResult takeaway={read.kept.takeaway} words={words} style={data.numberStyle} yearStart={data.yearStart} foot={<p className="text-[11px] text-muted-foreground">{keptWords(read.kept.on)}</p>} />;
   }
   if (!read.run.ok) return quiet(read.run.message);
   const { takeaway } = read.run;
-  return (
-    <div className="h-full min-h-0 space-y-2 overflow-y-auto p-3">
-      <div data-result-chart><ResultCharts chart={takeaway.chart} describedBy={words} style={read.data.numberStyle} yearStart={read.data.yearStart} /></div>
-      <TakeawayView id={words} takeaway={takeaway} />
-      {read.sources.length > 0 && <p className="break-words text-[11px] text-muted-foreground print:hidden">Offered by {read.sources.join(", ")}</p>}
-    </div>
-  );
+  return <AnalysisResult takeaway={takeaway} words={words} style={read.data.numberStyle} yearStart={read.data.yearStart} sources={read.sources} />;
 }
