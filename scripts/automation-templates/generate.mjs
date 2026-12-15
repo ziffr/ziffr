@@ -704,14 +704,30 @@ const anyFeed = () => {
   return w;
 };
 
+/** The Attio template sends figures of the quarter that is running, as they stand now, to a Feed set to State (spec 0110): every run sends them again. */
+const DAILY_AT_6 = { name: "Every day at 6", rule: { interval: [{ triggerAtHour: 6 }] }, when: "every day at 6 (change the hour in this node), and a minute or so after a change in Attio when you set up the webhook" };
+const ATTIO_FIGURES = ["closedWon", "closedLost", "pipeline", "commit", "bestCase", "worstCase", "yearClosed", "nextPipeline", "nextCommit", "nextBestCase", "nextWorstCase"];
+const ATTIO_SLUGS = {
+  closedWon: "REPLACE-WITH-THE-CLOSED-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLost: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  pipeline: "REPLACE-WITH-THE-PIPELINE-VALUE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  commit: "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  bestCase: "REPLACE-WITH-THE-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  worstCase: "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearClosed: "REPLACE-WITH-THE-YEARLY-CLOSED-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextPipeline: "REPLACE-WITH-THE-NEXT-QUARTER-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextCommit: "REPLACE-WITH-THE-NEXT-QUARTER-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextBestCase: "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextWorstCase: "REPLACE-WITH-THE-NEXT-QUARTER-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+};
 const ATTIO_FORECAST = {
-  id: "attio-forecast", system: "attio", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",
-  reads: "Deal values, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
-  needs: "An Attio API key that can read records and the object configuration, and nothing else.",
-  fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read open deals", "Read rates"],
-  figures: WITH_CATEGORIES, ownerHelp: "Attio's id of the deal owner, the workspace member (owner, referenced_actor_id), a UUID", ownerExample: "5f1feef5-fe73-4c0e-9d97-5b0a96a7d32b",
+  id: "attio-forecast", system: "attio-forecast", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",
+  reads: "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline value, and if you like commit, best case, worst case, closed this year and the same for next quarter's pipeline, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
+  needs: "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr.",
+  fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read lost deals", "Read open deals", "Read rates"],
+  ownerHelp: "Attio's id of the deal owner",
   own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"], ["attioWebhookSecret", "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES"], ["updateDelaySeconds", "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60"]],
-  noteMore: " Near-time: the Webhook \"Attio update\" runs the same read after a change to a deal in Attio (see the guide); the weekly run stays as a safety net.",
+  extraNote: "The Feed must be set to State (Settings, Feeds in Ziffr): every run sends the figures as they stand now and replaces the earlier ones. Salespeople with Metrics of their own go in the node \"Owners\". The webhook \"Attio update\" runs the same work a minute or so after a change to a deal in Attio (see the guide); the daily run is the safety net.",
   check: `const home = String(s.homeCurrency ?? '').trim();
 if (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');
 const closeAttr = String(s.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
@@ -724,12 +740,13 @@ const attioRetry = (n) => Object.assign(n, { retryOnFail: true, maxTries: 4, wai
 /** Every page of the deals in some stages: 500 a page, up to 100 pages; the Figures node fails if the last page is still full. */
 function attioDeals(w, name, stages, x, y) {
   const n = w.http(name, "POST", "https://api.attio.com/v2/objects/deals/records/query", ATTIO_CREDENTIAL, x, y, {
-    body: `={{ JSON.stringify({ filter: { $or: $('Stages').first().json.stages.${stages}.map((t) => ({ stage: t })) }, limit: 500, offset: 0 }) }}`,
+    // An empty list of stages (no lost stage named) asks for one deal that the Figures ignore: an empty $or is not a question Attio answers.
+    body: `={{ JSON.stringify($('Stages').first().json.stages.${stages}.length ? { filter: { $or: $('Stages').first().json.stages.${stages}.map((t) => ({ stage: t })) }, limit: 500, offset: 0 } : { limit: 1, offset: 0 }) }}`,
   });
   n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "offset", value: "={{ $pageCount * 500 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ $response.body.data.length < 500 }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 300 } } };
   return attioRetry(n);
 }
-/** The second way in: Attio's webhook. It answers 200 at once (Attio waits 5 seconds), checks the signature, waits, then joins the weekly path. */
+/** The second way in: Attio's webhook. It answers 200 at once (Attio waits 5 seconds), checks the signature, waits, then joins the regular path. */
 function attioWebhook(w) {
   w.add("Attio update", "n8n-nodes-base.webhook", { httpMethod: "POST", path: "attio-REPLACE-WITH-A-LONG-RANDOM-STRING", responseMode: "onReceived", options: { rawBody: true } }, 0, 560, 2, { webhookId: nid(w.key, "webhookId") });
   w.add("Is scheduled run", "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict" }, conditions: [{ id: nid(w.key, "isScheduled"), leftValue: "={{ $json.headers === undefined }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" }, options: {} }, 440, 300, 2.2);
@@ -749,18 +766,27 @@ function attioWebhook(w) {
   release.position = [last.position[0] + 220, last.position[1]];
   w.link("Check the answers", "Release the lock");
 }
-const attioForecast = () => crmFeed({ ...ATTIO_FORECAST, extend: attioWebhook, source: fill(code("crm-attio"), { READ: code("attio-read").trimEnd() }) }, (w, x, y) => {
-  w.code("Stages", code("attio-stages"), x, y);
-  attioRetry(w.http("Read stages", "GET", "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", ATTIO_CREDENTIAL, x + 220, y, { query: [["show_archived", "true"]] }));
-  w.code("Check stages", code("attio-check-stages"), x + 440, y);
-  attioDeals(w, "Read won deals", "won", x + 660, y);
-  attioDeals(w, "Read open deals", "open", x + 880, y).executeOnce = true; // asked once, not once a page of the read before
-  w.code("Currencies", fill(code("attio-currencies"), { READ: code("attio-read").trimEnd() }), x + 1100, y);
-  // The rates of the day, from the European Central Bank through Frankfurter: free, no key; only currency codes are sent.
-  const rates = w.http("Read rates", "GET", "https://api.frankfurter.dev/v1/latest", ["none"], x + 1320, y, { query: [["base", "={{ $('Currencies').first().json.base }}"], ["symbols", "={{ $('Currencies').first().json.symbols }}"]] });
-  attioRetry(rates).onError = "continueRegularOutput"; // not needed when every deal is in the home currency; the sums say what is missing when it is
-  return ["Stages", "Read stages", "Check stages", "Read won deals", "Read open deals", "Currencies", "Read rates"];
-});
+const attioForecast = () => {
+  const s = ATTIO_FORECAST;
+  const figures = fill(code("attio-figures"), { READ: code("attio-read").trimEnd() });
+  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, extend: attioWebhook,
+    settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...s.own, ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...ATTIO_FIGURES.map((f) => [`${f}Metric`, ATTIO_SLUGS[f]])],
+  }, (w, x, y) => {
+    w.code("Owners", code("attio-owners"), x, y);
+    w.code("Period", fill(code("attio-period"), { CHECK: s.check }), x + 220, y);
+    w.code("Stages", code("attio-stages"), x + 440, y);
+    attioRetry(w.http("Read stages", "GET", "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", ATTIO_CREDENTIAL, x + 660, y, { query: [["show_archived", "true"]] }));
+    w.code("Check stages", code("attio-check-stages"), x + 880, y);
+    attioDeals(w, "Read won deals", "won", x + 1100, y);
+    attioDeals(w, "Read lost deals", "lost", x + 1320, y).executeOnce = true;
+    attioDeals(w, "Read open deals", "open", x + 1540, y).executeOnce = true; // asked once, not once a page of the read before
+    w.code("Currencies", fill(code("attio-currencies"), { READ: code("attio-read").trimEnd() }), x + 1760, y);
+    // The rates of the day, from the European Central Bank through Frankfurter: free, no key; only currency codes are sent.
+    const rates = w.http("Read rates", "GET", "https://api.frankfurter.dev/v1/latest", ["none"], x + 1980, y, { query: [["base", "={{ $('Currencies').first().json.base }}"], ["symbols", "={{ $('Currencies').first().json.symbols }}"]] });
+    attioRetry(rates).onError = "continueRegularOutput"; // not needed when every deal is in the home currency; the sums say what is missing when it is
+    return ["Owners", "Period", "Stages", "Read stages", "Check stages", "Read won deals", "Read lost deals", "Read open deals", "Currencies", "Read rates"];
+  });
+};
 
 
 const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ANY];

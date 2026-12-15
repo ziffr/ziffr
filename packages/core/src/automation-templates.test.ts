@@ -703,6 +703,20 @@ describe("every Feed template meets the same contract", () => {
     },
     past: "2025-10-01",
   });
+  /** The Attio template: its Period node (the quarter, not a week) and Metric settings, beside the reads. */
+  const crmAttio = (reads: Record<string, { json: Param }[]>) => {
+    const base = crm(reads);
+    const { Week: _week, ...nodes } = base.nodes as Record<string, { json: Param }[]>;
+    void _week;
+    return {
+      ...base,
+      nodes: {
+        ...nodes,
+        Settings: [{ json: { closedWonMetric: "m-a", pipelineMetric: "m-b", homeCurrency: "eur" } }],
+        Period: [{ json: { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) } }],
+      },
+    };
+  };
   /** For each template, what its source hands over for two Metrics, `m-a` (a past period) and `m-b`. */
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
     any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
@@ -732,7 +746,7 @@ describe("every Feed template meets the same contract", () => {
     "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
     "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
-    "attio-forecast": crm({ "Stages": [{ json: { stages: { won: ["Won"], open: ["Lead"], commit: [], bestCase: [] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
+    "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"], commit: [], bestCase: [], worstCase: [] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
   };
   it("has a fixture for each template listed, and none for one that is not", () => {
     expect(Object.keys(SOURCES).sort()).toEqual(ids.map((t) => t.id).sort());
