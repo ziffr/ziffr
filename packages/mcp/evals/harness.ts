@@ -36,7 +36,7 @@ type Play = {
 const ordinary = (sc: Scenario): Play => ({
   de: sc.language === "de", teammates: sc.teammates ?? [], seed: sc.seed, seedLanguage: sc.language,
   person: { opening: sc.opening, reply: (turn, words) => (words.includes("?") && turn < REPLIES_MAX ? (sc.replies[turn] ?? sc.fallback ?? fallbackReply(sc.language)) : null) },
-  judge: (state) => sc.checks(state),
+  judge: (state, played) => sc.checks({ ...state, toolAnswers: played.toolAnswers } as typeof state),
 });
 
 const shopWords = Object.values(SHOP).flatMap((s) => [s.orders, s.visitors, s.revenue, s.dashboard]);

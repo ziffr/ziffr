@@ -10,6 +10,8 @@ export type Reported = { input_tokens: number; output_tokens: number; cache_crea
 // second rate. Writing the 5-minute cache costs 1.25 times the input price, reading it a tenth of it.
 const PRICES: Record<string, { limit: number; below: [input: number, output: number]; above: [input: number, output: number] }> = {
   "claude-haiku-5-5": { limit: 100_000, below: [0.1, 0.5], above: [0.5, 2.5] },
+  // Sonnet: $2 input, $10 output per million tokens, one rate (source: the claude-api reference, checked 2026-12-15).
+  "claude-sonnet-5-5": { limit: 10_000_000, below: [2, 10], above: [2, 10] },
 };
 /** Where the prices come from, for the report. */
 export const PRICE_NOTE = "Estimated from list prices in the claude-api reference of 2026-11-03 (claude-haiku-5-5: $0.10 input and $0.50 output per million tokens, five times that for a prompt over 100,000 tokens; cache write 1.25 times, cache read 0.1 times the input price). The bill is what counts.";
