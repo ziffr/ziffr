@@ -11,7 +11,9 @@ const modules = JSON.parse(readFileSync(new URL("./calculation-modules.json", im
 export default {
   testRunner: "vitest",
   vitest: { configFile: "vitest.mutation.config.ts" },
-  plugins: ["@stryker-mutator/vitest-runner"],
+  // MUTATION_PART, set by the nightly run for a module split over several jobs, adds the checker that picks this job's mutants.
+  plugins: ["@stryker-mutator/vitest-runner", ...(process.env.MUTATION_PART ? ["./mutation-part-checker.mjs"] : [])],
+  checkers: process.env.MUTATION_PART ? ["part"] : [],
   mutate: modules,
   // Only the tests that run a mutant's line run for it.
   coverageAnalysis: "perTest",

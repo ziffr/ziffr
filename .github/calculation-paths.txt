@@ -25,6 +25,6 @@
 ^packages/core/src/methods/[^/]*\.test\.ts$
 ^packages/core/src/takeaways/[^/]*\.test\.ts$
 ^packages/core/src/methods/[^/]*\.test\.ts$
-^packages/core/(package\.json|vitest\.config\.ts|calculation-modules\.json|stryker\.config\.mjs)$
+^packages/core/(package\.json|vitest\.config\.ts|calculation-modules\.json|stryker\.config\.mjs|mutation-part-checker\.mjs)$
 ^\.github/calculation-paths\.txt$
 ^\.github/scripts/(calculation-paths-touched\.sh|mutation-changed\.sh|mutation-pr\.sh|mutation-summary\.mjs)$
