@@ -7,6 +7,7 @@ import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { claimInstallation, prepareSetupCode } from "./installation-admins";
 import { installationSettingsView, privateMailHost, saveInstallationSettings, sendTestEmail, TEST_EMAIL_ERRORS, TEST_EMAILS_PER_HOUR, TEST_EMAILS_PER_MINUTE, turnstileVerifier } from "./installation-settings";
+import { newAnalyzeLayoutOn } from "./analyze-layout-switch";
 import { sendingLimit } from "./sending-limit";
 import { SENDING_LIMITS } from "./sending-limits";
 import { trialWebhooksOn } from "./webhook-trial";
@@ -655,6 +656,17 @@ describe("the check against bots, trials and the demo on the page (#201)", () =>
     process.env.ZIFFR_DEMO = "1";
     await expect(saveInstallationSettings(a, "demo", { ZIFFR_DEMO: "0" })).rejects.toThrow(/set on the server/);
     expect((await whatThisZiffrOffers()).demo).toBe(true);
+  });
+
+  it("keeps the new Analyze layout off unless an Installation Admin chooses it (ticket #3180)", async () => {
+    const a = await admin();
+    delete process.env.ZIFFR_ANALYZE_LAYOUT;
+    expect(await newAnalyzeLayoutOn()).toBe(false);
+    await expect(saveInstallationSettings(a, "analyze", { ZIFFR_ANALYZE_LAYOUT: "maybe" })).rejects.toThrow(/Pick which/);
+    await saveInstallationSettings(a, "analyze", { ZIFFR_ANALYZE_LAYOUT: "new" });
+    expect(await newAnalyzeLayoutOn()).toBe(true);
+    await saveInstallationSettings(a, "analyze", { ZIFFR_ANALYZE_LAYOUT: "old" });
+    expect(await newAnalyzeLayoutOn()).toBe(false);
   });
 
   it("saves a sending limit within its range, refuses one outside it, and the code reads the value in effect", async () => {

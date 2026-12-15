@@ -149,6 +149,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
+  ZIFFR_ANALYZE_LAYOUT: (v) => (v === "new" || v === "old" ? null : "Pick which Analyze layout people see."),
   ZIFFR_ORGANISATION_ADMIN: (v) => (v === "true" || v === "false" ? null : "Pick whether the Organisation Admin screens are on."),
   ZIFFR_BILLING_AT_ORGANISATION: (v) => (v === "true" || v === "false" ? null : "Pick whether billing is at the Organisation."),
   ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),

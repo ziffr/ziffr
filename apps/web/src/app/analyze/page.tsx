@@ -3,7 +3,8 @@ import { canvasAdd, canvasExplain, canvasSet, canvasState } from "@ziffr/core/da
 import { getCanvasData } from "@/lib/access";
 import { PageHeader } from "@/components/page-header";
 import { isDemo } from "@/lib/auth";
-import { AnalyzeScreen } from "./screen";
+import { AnalyzeLayout } from "./layout-choice";
+import { newAnalyzeLayoutOn } from "@ziffr/core/analyze-layout-switch";
 import { HeadsUpsSection } from "./heads-ups";
 import { DesktopOnly } from "@/components/desktop-only";
 import { Suspense } from "react";
@@ -43,9 +44,15 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   // for anyone but a person for themselves): they reach the picker, which reads them live as the member, never copied into `data`.
   const offered = demo ? null : await offeredCanvasView(actor);
   const offeredIds = offered ? offered.onCanvas.filter((m) => m.state === "available").map((m) => m.id) : [];
+  // Which layout (ticket #3180): the Installation Setting ZIFFR_ANALYZE_LAYOUT, read here on the server and decided once for the whole page. Off, the
+  // default, is the screen of v0.37.0 (./legacy); on is the new one. The two are never mixed. No server action, API route or MCP tool belongs to the
+  // new layout alone: both call canvasAdd, canvasSet, pickerList, pickerRun and the save-widget action, so none needs to refuse when it is off. The one
+  // action of the usual layout only, canvasExplain (canvas-actions.ts), stays available, as before.
+  const newLayout = await newAnalyzeLayoutOn();
+  const props = { data, demo, onCanvas, offeredIds, writes: actor.role === "owner" || actor.role === "admin", explained: demo ? heads?.ids[0] ?? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null, open: named !== null, headsUp: heads };
   return (
     <>
-      <PageHeader title="Analyze" sub="Ask a question of your numbers: finish the sentence at the bottom and read the answer." />
+      <PageHeader title="Analyze" sub={newLayout ? "Ask a question of your numbers: finish the sentence at the bottom and read the answer." : "Ask a question of your numbers: add a Metric, pick a question, read the answer."} />
       {/* How many Heads-ups there are, in a block of its own; the list is in the side panel behind it. In a Workspace over the scan's cap
           the list scans the person's own Metrics: the page does not wait for it, and shows no block until it knows there is one. */}
       <Suspense fallback={null}>
@@ -54,7 +61,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       <DesktopOnly path="/analyze" />
       {/* Empty while Offers are off and for anyone but a person for themselves (the core decides); nothing is drawn then. */}
       {offered && <OfferedStrip view={offered} />}
-      <AnalyzeScreen data={data} demo={demo} onCanvas={onCanvas} offeredIds={offeredIds} writes={actor.role === "owner" || actor.role === "admin"} explained={demo ? heads?.ids[0] ?? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null} open={named !== null} headsUp={heads} />
+      <AnalyzeLayout newLayout={newLayout} {...props} />
     </>
   );
 }
