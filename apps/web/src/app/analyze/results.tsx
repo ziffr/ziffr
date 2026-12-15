@@ -169,13 +169,14 @@ export function Results({ items, writing, onRemove, suggest, onNext, onRedo }: {
   // Older results the person has opened; the newest is always open.
   const [opened, setOpened] = useState<number[]>([]);
   if (items.length === 0) return null;
-  // The focus goes to the next card's Remove button (the previous one for the last), or to the question button when none is left.
+  // The focus goes to the Remove button now at the same place (the next card, the previous one for the last), once the list is drawn
+  // again (a card that was folded is drawn open when it becomes the newest, so its button is a new one), or to the sentence when none is left.
   const take = (item: ResultItem, i: number) => {
-    const buttons = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-result-remove]") ?? []);
-    const next = buttons[i + 1] ?? buttons[i - 1];
     onRemove(item, i);
-    if (next) next.focus();
-    else setTimeout(() => document.querySelector<HTMLElement>("[data-sentence] button")?.focus(), 0);
+    setTimeout(() => {
+      const buttons = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-result-remove]") ?? []);
+      (buttons[Math.min(i, buttons.length - 1)] ?? document.querySelector<HTMLElement>("[data-sentence] button"))?.focus();
+    }, 0);
   };
   const toggle = (key: number) => setOpened((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
   return (

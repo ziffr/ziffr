@@ -23,10 +23,11 @@ const start = [item(3), item(2), item(1)];
 let api: ReturnType<typeof useResults>;
 function Harness() {
   api = useResults(start);
-  return <div><button data-opens="methods">Pick a question</button><Results items={api.items} writing={{ style: "1,234.5", yearStart: 1 }} onRemove={api.remove} /></div>;
+  return <div><p data-sentence><button>Show me</button></p><Results items={api.items} writing={{ style: "1,234.5", yearStart: 1 }} onRemove={api.remove} /></div>;
 }
 async function show() { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); await act(async () => { root.render(<Harness />); }); }
-const titles = () => Array.from(host.querySelectorAll("section")).map((s) => s.getAttribute("aria-label"));
+// The newest card is open; older ones are folded to a line, so the cards are told apart by their question.
+const titles = () => Array.from(host.querySelectorAll("ol > li")).map((li) => `Result: ${/Question \d/.exec(li.textContent ?? "")?.[0]}`);
 const removers = () => Array.from(host.querySelectorAll<HTMLElement>("[aria-label='Remove this answer']"));
 
 describe("removing an answer", () => {
@@ -51,14 +52,17 @@ describe("removing an answer", () => {
   });
   it("moves the focus to the next card, the previous one for the last, and to the question button when none is left", async () => {
     await show();
+    const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
     await act(async () => { removers()[0].click(); });
+    await settle();
     expect(document.activeElement).toBe(removers()[0]);
-    expect(document.activeElement?.closest("section")?.getAttribute("aria-label")).toBe("Result: Question 2");
+    expect(/Question \d/.exec(document.activeElement?.closest("li")?.textContent ?? "")?.[0]).toBe("Question 2");
     await act(async () => { removers()[1].click(); });
-    expect(document.activeElement?.closest("section")?.getAttribute("aria-label")).toBe("Result: Question 2");
+    await settle();
+    expect(/Question \d/.exec(document.activeElement?.closest("li")?.textContent ?? "")?.[0]).toBe("Question 2");
     await act(async () => { removers()[0].click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
-    expect(document.activeElement?.getAttribute("data-opens")).toBe("methods");
+    expect(document.activeElement?.closest("[data-sentence]")).not.toBeNull();
   });
 });
 

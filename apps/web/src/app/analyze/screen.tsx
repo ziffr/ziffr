@@ -67,7 +67,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   const example = useExample(data, inOrder.length === 0);
   const pickIds = [...ids, ...offeredIds.filter((i) => !ids.includes(i))];
   const { list, failed } = usePickerList(pickIds, explainedId);
-  const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change((c) => ({ ids: c.ids.includes(s.id) ? c.ids : [...c.ids, s.id], mark: s.id }), () => canvasAdd([s.id])); };
+  const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change((c) => ({ ids: c.ids.includes(s.id) ? c.ids : [...c.ids, s.id], mark: c.mark }), () => canvasAdd([s.id])); };
   const clear = () => { clearAnswers(); void change(() => ({ ids: [], mark: null }), () => canvasSet([])); };
   const nonce = (a: Omit<Ask, "nonce">) => setAsk((o) => ({ ...a, nonce: (o?.nonce ?? 0) + 1 }));
 

@@ -45,7 +45,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   const offeredIds = offered ? offered.onCanvas.filter((m) => m.state === "available").map((m) => m.id) : [];
   return (
     <>
-      <PageHeader title="Analyze" sub="Ask a question of your numbers: add a Metric, pick a question, read the answer." />
+      <PageHeader title="Analyze" sub="Ask a question of your numbers: finish the sentence at the bottom and read the answer." />
       {/* How many Heads-ups there are, in a block of its own; the list is in the side panel behind it. In a Workspace over the scan's cap
           the list scans the person's own Metrics: the page does not wait for it, and shows no block until it knows there is one. */}
       <Suspense fallback={null}>
