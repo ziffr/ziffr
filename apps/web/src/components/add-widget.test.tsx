@@ -39,6 +39,13 @@ async function mount(docked: boolean) {
 }
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.clearAllMocks(); });
 
+/** Unfolds a section by its title, if it is folded. */
+const heads = () => [...document.querySelectorAll<HTMLButtonElement>("section > h3 > button")];
+const unfold = async (title: string) => {
+  const head = heads().find((b) => b.textContent!.startsWith(title))!;
+  if (head.getAttribute("aria-expanded") === "false") await act(async () => { head.click(); });
+};
+const unfoldAll = async () => { for (const t of ["Your words", "Views", "Analyses", "Findings", "Metrics", "The team’s templates"]) await unfold(t); };
 const button = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
 const type = (value: string) => act(async () => {
@@ -48,22 +55,57 @@ const type = (value: string) => act(async () => {
 });
 
 describe("Add widget beside the dashboard", () => {
-  it("shows the picked Metric, every section, and takes the focus", async () => {
+  it("shows the picked Metric, every section with My widgets first and open, the rest folded, and takes the focus", async () => {
     await mount(true);
     const panel = document.querySelector<HTMLElement>("aside[aria-label='Add widget']")!;
     expect(document.activeElement).toBe(panel);
     expect(panel.querySelector("select")!.value).toBe(String(metric.id));
-    expect([...panel.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Your words", "Views", "Analyses", "Findings", "Metrics", "My Widgets", "The team’s templates"]);
+    expect([...panel.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["My widgets", "Your words", "Views", "Analyses", "Findings", "Metrics", "The team’s templates"]);
+    expect(heads().map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "false", "false", "false", "false", "false", "false"]);
+    expect(card("w31")).not.toBeNull();
+    expect(card("bbars")).toBeNull();
+  });
+
+  it("folds and unfolds a section with its header, which says how much is inside", async () => {
+    await mount(true);
+    const views = heads().find((b) => b.textContent!.startsWith("Views"))!;
+    expect(views.textContent).toMatch(/\d+$/);
+    await act(async () => { views.click(); });
+    expect(views.getAttribute("aria-expanded")).toBe("true");
+    expect(card("bbars")).not.toBeNull();
+    await act(async () => { views.click(); });
+    expect(card("bbars")).toBeNull();
+  });
+
+  it("opens the Views first when nothing is saved yet", async () => {
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => { root.render(<SlideOverProvider><AddWidget docked onClose={onClose} data={data} saved={[]} metricId={metric.id} onPick={onPick} onAdd={onAdd} onDrag={onDrag} /></SlideOverProvider>); });
+    await tick();
+    expect(heads().filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.textContent)).toEqual([expect.stringMatching(/^Views/)]);
+  });
+
+  it("sets the Metric the cards are drawn with from a chip, as the Show list does", async () => {
+    await mount(true);
+    const chips = [...document.querySelectorAll<HTMLButtonElement>("[aria-label='Show with a recent Metric'] button")];
+    expect(chips.length).toBeGreaterThan(1);
+    expect(chips[0].getAttribute("aria-pressed")).toBe("true");
+    await act(async () => { chips[1].click(); });
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(chips[1].getAttribute("aria-pressed")).toBe("true");
+    expect(chips[0].getAttribute("aria-pressed")).toBe("false");
+    expect(Number(document.querySelector("select")!.value)).toBe(onPick.mock.calls[0][0]);
   });
 
   it("adds a note widget with no question and no Metric", async () => {
     await mount(true);
+    await unfold("Your words");
     await act(async () => { button("Add Note widget").click(); });
     expect(onAdd).toHaveBeenLastCalledWith({ type: "spec", template: "note", metricIds: [] }, [metric.id]);
   });
 
   it("offers no free layout, new or saved", async () => {
     await mount(true);
+    await unfoldAll();
     expect([...document.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).not.toContain("Layout");
     expect(card("bcanvas")).toBeNull();
     expect(card("w32")).toBeNull();
@@ -72,6 +114,7 @@ describe("Add widget beside the dashboard", () => {
 
   it("adds a style for one Metric with it and no question; one of several Metrics asks for its Slots, starting from it", async () => {
     await mount(true);
+    await unfoldAll();
     await act(async () => { button("Add Line chart").click(); });
     expect(onAdd).toHaveBeenLastCalledWith({ type: "spec", template: "line", metricIds: [metric.id] }, [metric.id]);
     await act(async () => { button("Add Correlation").click(); });
@@ -81,6 +124,7 @@ describe("Add widget beside the dashboard", () => {
 
   it("adds a Metric, a saved widget and a team template", async () => {
     await mount(true);
+    await unfoldAll();
     await act(async () => { button(`Add ${metric.name}`).click(); });
     expect(onAdd).toHaveBeenLastCalledWith({ type: "metric", id: metric.id }, [metric.id]);
     await act(async () => { button("Add My kept number").click(); });
@@ -91,6 +135,7 @@ describe("Add widget beside the dashboard", () => {
 
   it("carries a card to the dashboard, and a click on the card itself adds nothing", async () => {
     await mount(true);
+    await unfold("Views");
     const bars = card("bbars");
     expect(bars.getAttribute("draggable")).toBe("true");
     const set = vi.fn();
@@ -107,10 +152,18 @@ describe("Add widget beside the dashboard", () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
-  it("searches everything it offers, and says when nothing matches", async () => {
+  it("searches everything it offers, opens only the sections with a match and marks it, and says when nothing matches", async () => {
     await mount(true);
     await type("kept");
-    expect([...document.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["My Widgets"]);
+    expect([...document.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["My widgets"]);
+    expect(heads()[0].getAttribute("aria-expanded")).toBe("true");
+    expect(heads()[0].textContent).toContain("1 of 1");
+    expect(card("w31").querySelector("mark")!.textContent).toBe("kept");
+    await type("line");
+    expect(heads().every((b) => b.getAttribute("aria-expanded") === "true")).toBe(true);
+    expect(card("bline")).not.toBeNull();
+    await type("");
+    expect(heads().filter((b) => b.getAttribute("aria-expanded") === "true")).toHaveLength(1);
     await type("zzzz");
     expect(document.querySelectorAll("section")).toHaveLength(0);
     expect(document.querySelector("[role=status]")!.textContent).toBe("Nothing matches.");
@@ -135,6 +188,7 @@ describe("Add widget beside the dashboard", () => {
 describe("Add widget in the Slide-over (a narrow screen)", () => {
   it("adds a card by tapping it, once, and nothing is dragged", async () => {
     await mount(false);
+    await unfold("Views");
     expect(document.querySelector("[data-slide-over]")!.textContent).toContain("Tap a card to add it to the dashboard.");
     const bars = card("bbars");
     expect(bars.getAttribute("draggable")).toBeNull();
