@@ -128,7 +128,7 @@ async function release(workspaceId: string, personId: string, month: string): Pr
 }
 
 /** The job: on days 1 to 7 of the month, the digest to each Owner who has not opted out, of each Workspace that is
- * not the demo or a trial and has counted for 90 days. Does nothing without working email or a key to sign the
+ * not the demo, a trial or still being imported and has counted for 90 days. Does nothing without working email or a key to sign the
  * unsubscribe link (said in the log). Answers counts only. */
 export async function usageDigestJob(now = new Date()): Promise<{ sent: number; skipped: number; failed: number }> {
   const none = { sent: 0, skipped: 0, failed: 0 };
@@ -139,7 +139,7 @@ export async function usageDigestJob(now = new Date()): Promise<{ sent: number; 
   const month = monthOf(now);
   // The shortest a Workspace may set (30 days); each Workspace's own days are checked by its report, which lists nothing before they have been counted.
   const since = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
-  const { data: workspaces, error } = await db().from("workspaces").select("id, name").neq("id", DEMO_WORKSPACE_ID).is("trial_ends_at", null).is("practice_for", null).not("usage_since", "is", null).is("closed_by_admin_at", null).lte("usage_since", since).order("id");
+  const { data: workspaces, error } = await db().from("workspaces").select("id, name").neq("id", DEMO_WORKSPACE_ID).is("trial_ends_at", null).is("practice_for", null).not("usage_since", "is", null).is("closed_by_admin_at", null).is("importing_at", null).lte("usage_since", since).order("id");
   if (error) throw new Error("The Workspaces could not be read.");
   const started = Date.now();
   const result = { ...none };

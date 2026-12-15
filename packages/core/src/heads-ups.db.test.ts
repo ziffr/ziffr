@@ -114,6 +114,13 @@ describe("the job", () => {
     expect(await demoRows()).toEqual(demoBefore);
   });
 
+  it("leaves a Workspace that is still being imported alone", async () => {
+    const { w } = await setup();
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", w.id).throwOnError();
+    await headsUpJob({ today: TODAY });
+    expect((await db().from("heads_up_scans").select("scanned_at").eq("workspace_id", w.id)).data).toEqual([]);
+  });
+
   it("scans a Workspace the job reaches, then leaves it alone for six hours, and drops rows older than 90 days", async () => {
     const { w } = await setup();
     const first = await headsUpJob({ today: TODAY });

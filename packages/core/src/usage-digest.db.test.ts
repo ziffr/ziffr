@@ -106,6 +106,13 @@ describe("when nothing is sent", () => {
     expect((await db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("kind", "digest")).count).toBe(before);
   });
 
+  it("sends nothing for a Workspace that is still being imported", async () => {
+    const { w } = await setup();
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", w.id).throwOnError();
+    await usageDigestJob(early());
+    expect(await digests(w.id)).toEqual([]);
+  });
+
   it("acts only on days 1 to 7 of a month", async () => {
     const { w } = await setup();
     const mid = new Date(Date.UTC(early().getUTCFullYear(), early().getUTCMonth(), 15, 7));
