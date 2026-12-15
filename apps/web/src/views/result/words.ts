@@ -17,8 +17,9 @@ export function lineName(l: Pick<ChartLine, "name" | "role">): string {
   }
 }
 
-/** What a level is called. */
-export function levelName(l: Pick<ChartLevel, "kind">): string {
+/** What a level is called; the value asked about is named with its number, in the Metric's unit ("Your value: 60,000 €"). */
+export function levelName(l: Pick<ChartLevel, "kind"> & Partial<Pick<ChartLevel, "value">>, unit?: ChartUnit, style?: NumberStyle): string {
+  if (l.kind === "asked" && unit && style && l.value !== undefined) return `Your value: ${formatValue(unit, l.value, style)}`;
   return { "trend-pointed": "Where the trend pointed (on average)", actual: "Where it was (on average)", median: "The median", asked: "The value you asked about", goal: "The value you want it to reach", usual: "The usual range" }[l.kind];
 }
 

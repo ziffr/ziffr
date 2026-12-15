@@ -116,7 +116,7 @@ export function afterChart(name: string, unit: ValueUnit, span: Span, whole: rea
   });
 }
 
-/** The values with the range they usually lie in and their median across the periods they were taken from, and the value asked about where there is one (at the latest period). */
+/** The values with the range they usually lie in and their median across the periods they were taken from, and the value asked about where there is one, as a level across the whole chart so it reads against the band and the line, inside it or far outside it (the chart's axis takes it in). */
 export function usualChart(name: string, unit: ValueUnit, span: Span, rows: readonly Point[], from: string, usual: { low: number; high: number; median: number }, asked?: number): ChartPart {
   const last = rows[rows.length - 1].period;
   return linesChart({
@@ -124,7 +124,7 @@ export function usualChart(name: string, unit: ValueUnit, span: Span, rows: read
     span,
     series: [{ name, unit: chartUnit(name, unit), role: "values", points: rows }],
     band: { kind: "usual", lo: usual.low, hi: usual.high, from, to: last },
-    levels: [{ kind: "median", value: usual.median, from, to: last }, ...(asked === undefined ? [] : [{ kind: "asked" as const, value: asked, from: last, to: last }])],
+    levels: [{ kind: "median", value: usual.median, from, to: last }, ...(asked === undefined ? [] : [{ kind: "asked" as const, value: asked, from: rows[0].period, to: last }])],
   });
 }
 
