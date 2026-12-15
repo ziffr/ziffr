@@ -1099,7 +1099,7 @@ One short mail to a person who has just joined, sent once, where the Installatio
 _Avoid_: Onboarding mail, welcome message
 
 **Trial Summary**:
-One email a day to the Installation Admins about the trials that started since the last one, where the Installation has it switched on (off unless chosen): each new Trial Workspace's name, its Owners' names, when it started and ends, newest first and at most 20, and how many trials are running and how many customers (Organisations with a paid plan) there are. Sent only when a trial started; never the demo or a Practice Workspace.
+One email a day to the Installation Admins about the trials that started since the last one, where the Installation has it switched on (off unless chosen): each new Trial Workspace's name, its Owners' names and email addresses, when it started and ends, newest first and at most 20, and how many trials are running and how many customers (Organisations with a paid plan) there are. Sent only when a trial started; never the demo or a Practice Workspace.
 _Avoid_: Trial digest, admin report
 
 **Share**:
