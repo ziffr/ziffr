@@ -36,6 +36,7 @@ const READS: readonly string[] = [
   "setup/actions:readSetupSteps",
   "canvas-actions:getHistory",
   "canvas-actions:offeredPick",
+  "canvas-actions:peopleWhoSee",
   "dashboards/metric-set-actions:loadMetricSet",
   "dashboards/metric-set-actions:countForEveryWidget",
   "dashboards/widget-metrics-actions:loadWidgetMetrics",
@@ -444,6 +445,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:requestWorkspaceDeletion",
     "settings-actions:cancelWorkspaceDeletion",
     "settings-actions:deleteWorkspaceNow",
+    // Deleting a dashboard would remove it for every visitor of the shared demo; the core refuses it there.
+    "dashboards/delete-actions:deleteDashboardAction",
     "settings-actions:setMySettableLimit",
     "settings-actions:setNumberStyle",
     "settings-actions:setUsageDigestOn",

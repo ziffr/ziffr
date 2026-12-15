@@ -21,7 +21,7 @@ const month = periodStart(new Date(), "month", JANUARY);
 describe("page loaders", () => {
   it("show each person only their own Token codes and Prompts", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
-    const m = await w.metric(sara); await w.token(m.id, ben); await w.token(m.id, ann);
+    const m = await w.metric(sara); await w.token(m.id, ben); await w.token(m.id, ann); await w.share(m.id, ben);
     await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: sara });
     await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "Private?" });
     const forAnn = await connectorsView(w.actor(ann, "member"));
@@ -102,6 +102,7 @@ describe("page loaders", () => {
     expect(await closedDashboardOwner(w.actor(ben, "member"), d)).toBeTruthy();
     const deck = await createDeck(w.actor(sara), "Plan");
     expect(await deckView(w.actor(ben, "member"), deck)).toMatchObject({ role: null, deck: null });
+    await w.share(m.id, ben);
     const thread = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "Q" });
     const other = await ws("Other"); const zoe = await other.person("owner");
     expect(await closedDashboardOwner(other.actor(zoe), d)).toBeNull();

@@ -39,7 +39,7 @@ const WRITERS: [string, string, string[], string[]][] = [
   ["sharing.ts", "share", ["ownedForSharing(", "visitorShowsOnlySeen("], [".delete()", ".insert(", ".update("]],
   ["sharing.ts", "shareWithGroup", ["ownedForSharing(", "visitorShowsOnlySeen("], [".delete()", ".insert(", ".update("]],
   ["sharing.ts", "requestAccess", ["visitorMembersOnly("], [".insert("]],
-  ["questions.ts", "ask", ["visitorOptionalText(", "visitorDue("], ["insertSealed("]],
+  ["questions.ts", "ask", ["visitorOptionalText(", "visitorDue("], ["insertWithinLimits("]],
   ["questions.ts", "reply", ["visitorOptionalText(", "visitorNumber("], ["postReply("]],
   ["questions.ts", "markTaskDone", ["visitorOptionalText("], ["finishTask("]],
   ["questions.ts", "setPreference", ["inDemoVisit("], [".delete()"]],

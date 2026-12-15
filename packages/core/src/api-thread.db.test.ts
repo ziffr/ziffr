@@ -68,7 +68,7 @@ describe("a value's submitter, time and Source, and its Thread", () => {
 
   it("opens words written sealed, never handing out their ciphertext", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
-    const m = await w.metric(sara); await w.value(m.id, "2026-10-01", 40, sara);
+    const m = await w.metric(sara); await w.value(m.id, "2026-10-01", 40, sara); await w.share(m.id, ben);
     const id = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ben, text: "Why did it fall?" });
     await reply(w.actor(ben, "member"), id, "Freight, mostly.", null);
     const { data: raw } = await db().from("thread_messages").select("body").eq("action_id", id);

@@ -96,7 +96,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
       {cameFor && results.length > 0 && <p dir="auto" className="break-words text-sm text-muted-foreground">Your Heads-up: {cameFor.sentence}</p>}
       <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} onRemove={removeAnswer} suggest={(r) => askNext(list, { entry: r.entry.id, metricId: r.first ?? null })} onNext={(_, s) => nonce({ entry: s.entry, metricId: s.metricId })} onRedo={(r) => nonce({ entry: r.entry.id, metricId: r.first ?? null, settings: r.settings })} />
       {results.length === 0 && <Empty hasMetrics={ids.length > 0} example={example} onTry={() => example && void tryExample(example)} onAsk={startWith} onChoose={() => setSheet(ids.length === 0 ? "metric" : "question")} />}
-      <SentenceBar list={list} failed={failed} data={data} ids={pickIds} writes={writes} openEntry={cameFor?.entry ?? null} ask={ask} sheet={sheet} onSheet={setSheet} onAdd={drop} onClear={clear} onResult={addAnswer} />
+      <SentenceBar list={list} failed={failed} data={data} ids={pickIds} explained={explainedId} writes={writes} openEntry={cameFor?.entry ?? null} ask={ask} sheet={sheet} onSheet={setSheet} onAdd={drop} onClear={clear} onResult={addAnswer} />
     </div>
   );
 }

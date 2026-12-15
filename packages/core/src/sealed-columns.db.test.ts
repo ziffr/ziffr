@@ -32,6 +32,7 @@ async function setup() {
   const owner = await w.person("owner");
   const ana = await w.person("member");
   const m = await w.metric(owner);
+  await w.share(m.id, ana);
   return { ...w, owner, ana, m };
 }
 

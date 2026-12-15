@@ -1,6 +1,7 @@
 // The rules of the Second Factor of Installation Admins (spec 0084 ticket B3; GLOSSARY: Second Factor, Installation Admin).
 // Pure: no database, no framework. The web app reads the session's assurance from the authentication service and hands
 // it to the core inside the actor; the core asks here whether it is enough, so the rule is one.
+import { ADMIN_SESSION_MAX_HOURS } from "./admin-session-rules";
 import { hostedByCloud } from "./installation-days";
 
 /** `required`: every Installation page and action needs a session that verified a code. `off`: they do not. */
@@ -62,17 +63,16 @@ export function secondFactorState(assurance: Assurance | null | undefined, setti
   return assurance?.hasFactor ? "code" : "enrol";
 }
 
-/** Minutes a verified code counts as fresh for a destructive action (spec 0084 decision 16). */
-export const FRESH_CODE_MINUTES = 10;
-
-/** Whether a code was verified within `FRESH_CODE_MINUTES`. Where the Second Factor is `off` there is nothing to be fresh; where
- * it is required, a missing, unreadable or future time is not fresh (closed, never open). */
+/** Whether a code was verified in this session, which counts for a destructive action for the whole session, but never older than
+ * the session maximum of 8 hours (spec 0084 decision 16, changed 2026-12-15: it was the last 10 minutes). Where the Second Factor is `off` there is nothing to be fresh; where it is
+ * required, a missing, unreadable or future time is not fresh (closed, never open). */
 export function codeIsFresh(assurance: Assurance | null | undefined, setting: AdminMfaSetting, now: number = Date.now()): boolean {
   if (setting === "off") return true;
   if (assurance?.level !== "aal2" || !assurance.lastVerifiedAt) return false;
   const at = Date.parse(assurance.lastVerifiedAt);
   // A little slack for clocks that differ by seconds; a time far ahead is not trusted.
-  return Number.isFinite(at) && at <= now + 60_000 && now - at <= FRESH_CODE_MINUTES * 60_000;
+  // An absolute cap of its own, so the rule does not depend on the Admin Address session limits being active (self-hosters).
+  return Number.isFinite(at) && at <= now + 60_000 && now - at <= ADMIN_SESSION_MAX_HOURS * 3_600_000;
 }
 
 /** A code as people type it: six digits, spaces allowed between them; null for anything else. */

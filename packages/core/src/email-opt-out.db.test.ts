@@ -37,7 +37,7 @@ const emailOf = async (person: string) => (await db().from("profiles").select("e
 describe("opting out", () => {
   it("puts a one-click link on a Prompt, stops Prompts by email with it, tells the owner once, and lets the person opt back in", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ann = await w.person("member", { email: address("ann") });
-    const m = await w.metric(sara, { name: "Visits" }); await w.token(m.id, ann);
+    const m = await w.metric(sara, { name: "Visits" }); await w.token(m.id, ann); await w.share(m.id, ann);
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara });
     const first = await latest(w.id, ann);
     expect(first).toMatchObject({ mail_state: "sent", unsubscribe_token: expect.stringMatching(/^[A-Za-z0-9_-]{32}$/) });

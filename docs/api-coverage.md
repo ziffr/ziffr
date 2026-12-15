@@ -347,6 +347,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setMyAppearance` (profile.ts): one's own Appearance
 - `setMyBusinessFunction` (business-function.ts): one's own Business Function, which no program may read or set: it is seen only by the person and the Workspace's Owners and Admins
 - `setPreference` (questions.ts): one's own reminder channel
+- `whoCanBeAsked` (questions.ts): the person picker of the app's Question forms; the API refuses an assignee who cannot see the Metric
 - `sendScreenLink` (screen-link.ts): the link to a screen a person emails to themself from their phone; a program cannot message a person (spec 0055)
 - `sendTestMessage` (test-message.ts): a Test Message to oneself, for the app's buttons; a program cannot message a person (spec 0052)
 - `setMyPromptWays` (ways-in-and-out.ts): one's own Delivery Preference for Prompts from the Setup Guide's Ways in and out step, only with ways that work here (spec 0052); a program sets its person's preference through the app
@@ -847,3 +848,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `runAnalysisSteps` (analyses-save.ts): the building block that stops a Workflow or Recipe run at the first paid question the plan does not include (spec 0116); no step of a Workflow or a Key's call runs an Analysis yet, so no route reaches it
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
+- `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused

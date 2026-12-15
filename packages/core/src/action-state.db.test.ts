@@ -42,6 +42,7 @@ async function setup() {
   const sara = await w.person("owner", { email: mail("sara") });
   const ann = await w.person("member", { email: mail("ann") });
   const m = await w.metric(sara, { name: "Field visits" });
+  await w.share(m.id, ann);
   const a = w.actor(sara); const annActor = w.actor(ann, "member");
   const all = await createWebhook(a, { name: "To Do", url: "https://todo.example.test/hook/1", events: ["action.created", "action.updated", "action.answered", "action.done"] });
   const creations = await createWebhook(a, { name: "Planner", url: "https://planner.example.test/hook/2", events: ["action.created"] });
@@ -125,6 +126,7 @@ describe("answering a Task, whichever way", () => {
     const ann = await w.person("member", { email: annMail });
     const annSlack = slack.user(annMail);
     const m = await w.metric(sara, { name: "Field visits" });
+  await w.share(m.id, ann);
     const hook = await createWebhook(w.actor(sara), { name: "To Do", url: "https://todo.example.test/hook/1", events: ["action.done"] });
     const id = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ann, text: "Send the report", kind: "task", via: "slack" });
     const d = (await db().from("deliveries").select("slack_channel, slack_ts").eq("workspace_id", w.id).eq("recipient_id", ann).eq("connector", "slack").order("id", { ascending: false }).limit(1).single()).data!;

@@ -53,6 +53,7 @@ async function setup(over: { installed?: boolean } = {}) {
   const chat = teams.member({ tenantId, userPrincipalName: email });
   if (over.installed !== false) await send(chat, { type: "installationUpdate", action: "add" });
   const m = await w.metric(sara, { name: "Field visits" });
+  await w.share(m.id, ann);
   await w.token(m.id, ann);
   const prompt = (queue = false) => deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "teams", queue });
   return { w, sara, ann, chat, m, prompt };

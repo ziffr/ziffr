@@ -94,9 +94,10 @@ export function MetricWorkspace({
                 {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name.split(" ")[0]} ({p.role})</NativeSelectOption>)}
               </NativeSelect>
             </label>
+            {others.length === 0 && <p className="text-sm text-muted-foreground">Nobody else can see this Metric yet. Share it first to ask about it.</p>}
             <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} className="min-h-9 flex-1" />
             <Button
-              disabled={pending || !question.trim()}
+              disabled={pending || !question.trim() || !assignee}
               onClick={() =>
                 start(async () => {
                   const id = await createAction({ metricId: metric.id, period: selected, assigneeId: assignee!, question });

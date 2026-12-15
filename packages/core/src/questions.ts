@@ -5,8 +5,8 @@ import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { remindDueTasks } from "./scheduled-runs";
 import { format } from "date-fns";
 import { db } from "./db";
-import { insertSealed } from "./sealed-columns";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { reserveIds, sealRow } from "./sealed-columns";
+import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { assertMembersIn, assertSeesMetrics } from "./sharing";
 import { deliver, deliverPrompt } from "./deliveries";
 import { startAsking, stepOf } from "./asking-run";
@@ -22,6 +22,9 @@ import { DemoTextRefused, inDemoVisit, visitorOptionalText } from "./demo-visito
 import { visitorDue, visitorNumber } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { workspaceToday } from "./workspace-clock";
+import { peopleFor, visibleMetricIds } from "./access";
+import { getMetrics } from "./workspace-data";
+import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY } from "./ask-limits";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: PreferenceKind[] = ["question", "task", "reminder", "update"];
@@ -31,6 +34,52 @@ export type AskInput = {
   metricId: number; period: string; assigneeId: string; kind?: ActionKind; text: string;
   due?: string | null; breakdownLabel?: string | null; via?: ConnectorId | null; readGroupId?: number | null;
 };
+
+/** Refuses to ask someone who may not see the Metric: the question would show them its name and number. The asker has been
+ * checked to see the Metric, so only the person is named, never anything of the Metric. */
+async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: string) {
+  const ws = actor.workspaceId;
+  const seen = await visibleMetricIds(ws, assigneeId, await getMetrics(ws));
+  if (seen.has(metricId)) return;
+  const { data } = await db().from("profiles").select("name").eq("id", assigneeId).maybeSingle();
+  const name = String(data?.name ?? "").trim() || "This person";
+  throw new Refused(`${name} cannot see this Metric; share it with ${name === "This person" ? "them" : name} first.`);
+}
+
+/** Of the given people, those who may be asked about the Metric because they can see it: what a person picker offers, so the refusal of
+ * `ask` is not met by choosing. Nothing is returned for a Metric the actor does not see. */
+export async function whoCanBeAsked(actor: Actor, metricId: number, candidateIds: string[]): Promise<string[]> {
+  await assertSeesMetrics(actor, [Number(metricId)]);
+  // Only people the actor may be shown by name (a Guest: only themselves), never Contacts, each once and at most 50: asking about anyone else
+  // would tell a Guest whether the owner sees the Metric. The batched check (visibilityOfMany) lacks the Guest narrowing for offered
+  // inputs that visibleMetricIds applies, so each person is checked with the single rule, and the work is bounded by the cap.
+  const wanted = new Set(candidateIds.map(String));
+  const shown = (await peopleFor(actor)).filter((p) => wanted.has(p.id) && !p.contact).slice(0, 50);
+  const metrics = await getMetrics(actor.workspaceId);
+  const sees = await Promise.all(shown.map(async (p) => (await visibleMetricIds(actor.workspaceId, p.id, metrics)).has(Number(metricId))));
+  return shown.filter((_, i) => sees[i]).map((p) => p.id);
+}
+
+/** Saves the Action unless the day's limits (ask-limits.ts) are used up, counting and saving in one database transaction
+ * (`ask_within_limits` locks the asker, and for a key or assistant the assignee) so that asks made at the same moment cannot all
+ * pass the count. The words are sealed here as insertSealed does, as the key is not in the database. A count that cannot be made
+ * refuses, never lets the question through. Returns the new Action's id. */
+async function insertWithinLimits(actor: Actor, row: Record<string, unknown>): Promise<number> {
+  const ws = actor.workspaceId;
+  const [id] = await reserveIds("actions", 1);
+  const sealedRow = await sealRow("actions", ws, { ...row, id, workspace_id: ws });
+  const { data, error } = await db().rpc("ask_within_limits", {
+    p_row: sealedRow,
+    p_asker_limit: actor.viaKey ? ASKS_PER_KEY_CREATOR_PER_DAY : ASKS_PER_PERSON_PER_DAY,
+    p_assignee_limit: actor.viaKey ? ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS : null,
+  });
+  const r = data as { id?: number | string; refused?: string; count?: number } | null;
+  if (error || !r) throw new Error("The question could not be sent.");
+  if (r.refused === "asker") throw new Refused(`You have asked ${r.count} questions and tasks today; try again tomorrow.`);
+  if (r.refused === "assignee") throw new Refused("This person has been asked a lot today; try again tomorrow.");
+  if (r.id === undefined) throw new Error("The question could not be sent.");
+  return Number(r.id);
+}
 
 /** Asks a member about a value of a Metric the actor sees, or assigns them a task on it. Returns the Action's id. */
 export async function ask(actor: Actor, input: AskInput): Promise<number> {
@@ -47,18 +96,20 @@ export async function ask(actor: Actor, input: AskInput): Promise<number> {
   await assertSeesMetrics(actor, [Number(input.metricId)]);
   await assertMembersIn(actor, [String(input.assigneeId)]);
   const ws = actor.workspaceId;
+  // Everyone is refused an assignee who cannot see the Metric, the app included (owner decision): the question would show them its name and number.
+  await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
   const { data: obs } = await db().from("observations").select("id").eq("metric_id", input.metricId).eq("period_start", input.period).eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1);
   const group = input.readGroupId ? (await db().from("groups").select("id").eq("id", input.readGroupId).eq("workspace_id", ws).maybeSingle()).data : null;
-  const [data] = await insertSealed("actions", ws, [{
+  const id = await insertWithinLimits(actor, {
     metric_id: input.metricId, period_start: input.period, observation_id: obs?.[0]?.id ?? null, asker_id: actor.personId,
     assignee_id: input.assigneeId, question: text, kind, due_date: input.due || null,
     breakdown_label: breakdownLabel,
     read_group_id: group ? input.readGroupId : null,
-  }]).catch((e) => { throw e instanceof Forbidden ? e : new Error("The question could not be sent."); }) as { id: number }[];
+  });
   // The assignee hears it where they want to, or where the asker chose for this one message.
   const via = input.via && (ws === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : null;
-  await deliver({ kind, actionId: data.id, senderId: actor.personId, recipientId: input.assigneeId, via });
-  return data.id;
+  await deliver({ kind, actionId: id, senderId: actor.personId, recipientId: input.assigneeId, via });
+  return id;
 }
 
 /** Replies in an Action's Thread; only the people on it may. A "Correction: …" line proposes a new value. */

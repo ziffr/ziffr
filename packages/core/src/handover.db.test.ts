@@ -79,7 +79,7 @@ describe("after the review of #17", () => {
     const ordered = await saveWorkflow(w.actor(sara), null, "Ordered", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [cy, ben, sara] }] });
     const untouched = await saveWorkflow(w.actor(sara), null, "Other", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [sara, cy] }] });
     const before = (await db().from("workflows").select("config").eq("id", untouched).single()).data!.config;
-    const m = await w.metric(ben); const d = await createDashboard(w.actor(ben, "member"), "Ben's");
+    const m = await w.metric(ben); await w.share(m.id, cy); const d = await createDashboard(w.actor(ben, "member"), "Ben's");
     const { createViewLink, openViewLink } = await import("./view-links");
     const token = await createViewLink(w.actor(ben, "member"), "dashboard", d, { label: "", expires: inDays(5), frozen: false });
     const asked = await ask(w.actor(ben, "member"), { metricId: m.id, period: periodStart(new Date(), "month", JANUARY), assigneeId: cy, text: "Why?" });
