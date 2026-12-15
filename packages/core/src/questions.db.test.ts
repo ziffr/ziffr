@@ -43,10 +43,10 @@ describe("questions and tasks", () => {
     const secret = await w.metric(ben);
     await expect(ask({ ...w.actor(sara), viaKey: true }, { metricId: secret.id, period: month, assigneeId: ben, text: "?" })).rejects.toEqual(forbidden);
   });
-  it("leaves the app path unchanged: an assignee who cannot see the Metric is still asked (owner decision pending)", async () => {
+  it("refuses an assignee who cannot see the Metric in the app too", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const m = await w.metric(sara);
-    await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" });
-    expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(1);
+    await expect(ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" })).rejects.toBeInstanceOf(Refused);
+    expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(0);
   });
   it("stops a person asking past the day's limit, lower for a key, and one assignee being pestered by keys", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const m = await w.metric(sara);

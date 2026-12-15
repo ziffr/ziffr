@@ -82,10 +82,8 @@ export async function ask(actor: Actor, input: AskInput): Promise<number> {
   await assertSeesMetrics(actor, [Number(input.metricId)]);
   await assertMembersIn(actor, [String(input.assigneeId)]);
   const ws = actor.workspaceId;
-  // Only Access Keys and assistants (`viaKey`, set by `creatorOf`, never by the caller's input) are refused an assignee who cannot see the
-  // Metric. The app's picker lists every non-Contact member and the product owner has not decided that the app should refuse them yet, so
-  // the app path is unchanged for now. Keying on the Actor, not an optional field, means a new API route cannot skip it.
-  if (actor.viaKey) await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
+  // Everyone is refused an assignee who cannot see the Metric, the app included (owner decision): the question would show them its name and number.
+  await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
   const { data: obs } = await db().from("observations").select("id").eq("metric_id", input.metricId).eq("period_start", input.period).eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1);
   const group = input.readGroupId ? (await db().from("groups").select("id").eq("id", input.readGroupId).eq("workspace_id", ws).maybeSingle()).data : null;
   const id = await insertWithinLimits(actor, {
