@@ -719,7 +719,9 @@ const anyFeed = () => {
 
 /** The Attio template sends figures of the quarter that is running, as they stand now, to a Feed set to State (spec 0110): every run sends them again. */
 const DAILY_AT_6 = { name: "Every day at 6", rule: { interval: [{ triggerAtHour: 6 }] }, when: "every day at 6 (change the hour in this node), and a minute or so after a change in Attio when you set up the webhook" };
-const ATTIO_FIGURES = ["pipeline", "commit", "worst", "best", "closedWon", "closedLost", "nextPipeline", "nextCommit", "nextWorst", "nextBest", "yearWon", "yearLost"];
+const ATTIO_FIGURES = ["pipeline", "commit", "worst", "best", "closedWon", "closedLost", "nextPipeline", "nextCommit", "nextWorst", "nextBest", "yearWon", "yearLost",
+  "pipelineDeals", "commitDeals", "nextPipelineDeals", "nextCommitDeals", "closedWonDeals", "closedLostDeals", "yearWonDeals", "yearLostDeals",
+  "closedWonCycleAvg", "closedWonCycleMedian", "closedLostCycleAvg", "closedLostCycleMedian", "yearWonCycleAvg", "yearWonCycleMedian", "yearLostCycleAvg", "yearLostCycleMedian"];
 const ATTIO_SLUGS = {
   pipeline: "REPLACE-WITH-THE-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   commit: "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
@@ -733,6 +735,22 @@ const ATTIO_SLUGS = {
   nextBest: "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   yearWon: "REPLACE-WITH-THE-YEARLY-WON-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   yearLost: "REPLACE-WITH-THE-YEARLY-LOST-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  pipelineDeals: "REPLACE-WITH-THE-NUMBER-OF-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  commitDeals: "REPLACE-WITH-THE-NUMBER-OF-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextPipelineDeals: "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextCommitDeals: "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonDeals: "REPLACE-WITH-THE-NUMBER-OF-DEALS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLostDeals: "REPLACE-WITH-THE-NUMBER-OF-DEALS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWonDeals: "REPLACE-WITH-THE-YEARLY-NUMBER-OF-DEALS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLostDeals: "REPLACE-WITH-THE-YEARLY-NUMBER-OF-DEALS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonCycleAvg: "REPLACE-WITH-THE-AVERAGE-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonCycleMedian: "REPLACE-WITH-THE-MEDIAN-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLostCycleAvg: "REPLACE-WITH-THE-AVERAGE-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLostCycleMedian: "REPLACE-WITH-THE-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWonCycleAvg: "REPLACE-WITH-THE-YEARLY-AVERAGE-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWonCycleMedian: "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLostCycleAvg: "REPLACE-WITH-THE-YEARLY-AVERAGE-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLostCycleMedian: "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
 };
 const ATTIO_FORECAST = {
   id: "attio-forecast", system: "attio-forecast", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",

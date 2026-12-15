@@ -454,6 +454,35 @@ describe("attio-forecast-feed.json", () => {
     expect(asked("Read won deals", undefined, "x\"}, {$or")).toEqual({ filter: { $or: [{ stage: "Won" }] }, limit: 500, offset: 0 });
     expect(asked("Read lost deals", { lost: [] })).toEqual({ limit: 1, offset: 0 });
   });
+  it("counts the deals and tells the sales cycle (close day minus the day Attio made the deal): average and median, won and lost, quarter and year", async () => {
+    const made = (d: ReturnType<typeof adeal>, at?: string) => (at ? { ...d, created_at: at } : d);
+    const slugs = Object.fromEntries(["pipelineDeals", "commitDeals", "nextPipelineDeals", "nextCommitDeals", "closedWonDeals", "closedLostDeals", "yearWonDeals", "yearLostDeals", "closedWonCycleAvg", "closedWonCycleMedian", "closedLostCycleAvg", "closedLostCycleMedian", "yearWonCycleAvg", "yearWonCycleMedian", "yearLostCycleAvg", "yearLostCycleMedian"].map((f) => [f + "Metric", "n-" + f.toLowerCase()]));
+    const won = apage([
+      made(adeal("w1", ATTIO_OWNER_A, "Won", 100, "EUR", closes("2026-10-02")), "2026-09-20T10:00:00.000Z"), // 12 days
+      made(adeal("w2", ATTIO_OWNER_A, "Won", 100, "EUR", closes("2026-10-18")), "2026-09-02T23:30:00.000Z"), // 46 days
+      made(adeal("w3", ATTIO_OWNER_B, "Won", 100, "EUR", closes("2026-10-12")), "2026-10-10T08:00:00.000Z"), // 2 days
+      made(adeal("w4", ATTIO_OWNER_B, "Won", 100, "EUR", closes("2026-09-30")), "2026-09-01T08:00:00.000Z"), // 29 days, third quarter
+    ]);
+    const lost = apage([
+      made(adeal("l1", ATTIO_OWNER_A, "Lost", 40, "EUR", closes("2026-10-11")), "2026-10-01T08:00:00.000Z"), // 10 days
+      adeal("l2", ATTIO_OWNER_A, "Lost", 60, "EUR", closes("2026-10-12")), // no creation time: counted, no days
+    ]);
+    const r = await run_(attio({ won: [won], lost: [lost] }), { settings: slugs });
+    const at = (metric: string, period: string) => r.items.find((i) => i.metric === metric && i.period === period)?.value;
+    expect(byMetric(r)).toMatchObject({
+      "n-pipelinedeals": 2, "n-commitdeals": 1, "n-nextpipelinedeals": 2, "n-nextcommitdeals": 1,
+      "n-closedwondeals": 3, "n-closedlostdeals": 2, "n-yearwondeals": 4, "n-yearlostdeals": 2,
+      "n-closedwoncycleavg": 20, "n-closedwoncyclemedian": 12, "n-closedlostcycleavg": 10, "n-closedlostcyclemedian": 10,
+      "n-yearwoncycleavg": 22.3, "n-yearwoncyclemedian": 20.5, "n-yearlostcycleavg": 10, "n-yearlostcyclemedian": 10,
+    });
+    // The third quarter is kept too, as its own row of the same Metrics.
+    expect(at("n-closedwondeals", "2026-07-01")).toBe(1);
+    expect(at("n-closedwoncycleavg", "2026-07-01")).toBe(29);
+    // A quarter with no closed deal has no sales cycle to send (not 0).
+    expect(at("n-closedwoncycleavg", "2026-01-01")).toBeUndefined();
+    expect(at("n-closedwondeals", "2026-01-01")).toBe(0);
+    expect(r.notes).toContain("1 closed deal(s) have no usable creation time");
+  });
   it("adds up every figure in the home currency with the rate of the day, filed under the quarter (the year under the year)", async () => {
     const r = await run_(attio());
     expect(byMetric(r)).toEqual({
