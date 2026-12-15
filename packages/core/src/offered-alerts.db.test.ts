@@ -389,6 +389,27 @@ describe("when it stops", () => {
     expect(await must(db().from("deliveries").select("mail_state, last_error").eq("workspace_id", s.target).eq("alert_id", id).single())).toMatchObject({ mail_state: "failed", last_error: "Not sent." });
   });
 
+  it("a queued message is not sent while the source or the target is closed or importing, nor a 'not in' one once the value is in", async () => {
+    const s = await setup(); await s.offer();
+    const id = await s.make(s.mine, "15");
+    await s.fire();
+    const missing = await createOfferedAlert(s.mine, { metricId: s.metric.id, condition: { kind: "missing_after_due" } });
+    await checkMissingAlerts(s.src.id, s.metric.id, "2026-03-01", "2026-03-10", "2026-03-11");
+    const row = async (alert: number) => (await must(db().from("deliveries").select("*").eq("workspace_id", s.target).eq("alert_id", alert).single())) as never;
+    for (const ws of [s.src.id, s.target]) {
+      for (const column of ["closed_by_admin_at", "importing_at"]) {
+        await must(db().from("workspaces").update({ [column]: new Date().toISOString() }).eq("id", ws));
+        expect(await archivedMetricHolds(await row(id))).toBe("Not sent.");
+        expect(await archivedMetricHolds(await row(missing))).toBe("Not sent.");
+        await must(db().from("workspaces").update({ [column]: null }).eq("id", ws));
+      }
+    }
+    expect(await archivedMetricHolds(await row(id))).toBeNull();
+    expect(await archivedMetricHolds(await row(missing))).toBeNull();
+    await s.src.value(s.metric.id, "2026-03-01", 30);
+    expect(await archivedMetricHolds(await row(missing))).toBe("Not sent.");
+  });
+
   it("an offered Alert changes what it waits for like any other, never to values not approved, and can be deleted", async () => {
     const s = await setup(); await s.offer();
     const id = await s.make(s.mine, "15");

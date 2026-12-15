@@ -11,7 +11,7 @@ import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
 import { numberIsIn } from "../period-still-asked";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
-import { mayTellOfOffered, offerServedTo } from "../offered-served";
+import { anyHeld, mayTellOfOffered, readServedOffer } from "../offered-served";
 import { approvalsStand } from "../approval-digest";
 import { composeAtSend, withCombinedLink } from "./combined-delivery";
 import { sendingLimit } from "../sending-limit";
@@ -114,12 +114,17 @@ async function toldStop(d: AboutMetric): Promise<string | null> {
 }
 
 /** Whether a queued message of an Alert on an Offered Metric may still leave: its Alert is still there, running, in this
- * Workspace, for this recipient and this Metric, and the Offer is still served to them as a member who is no Guest.
- * Anything else (an Alert deleted since, a Metric of another Workspace with no such Alert) is "no": fails closed. */
+ * Workspace, for this recipient and this Metric, neither the source nor this Workspace is held back (closed or still being
+ * imported), and the Offer is still served to them as a member who is no Guest. A "not in" message also stays once the
+ * period's value is served. Anything else (an Alert deleted since, a Metric of another Workspace with no such Alert, a
+ * failed read) is "no": fails closed. */
 async function offeredAlertStands(d: AboutMetric & { alert_id?: number | null }): Promise<boolean> {
   if (!d.alert_id || !d.alert_metric_id || !d.recipient_id) return false;
-  const { data } = await db().from("alerts").select("id").eq("id", d.alert_id).eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).eq("metric_id", d.alert_metric_id).not("source_workspace_id", "is", null).eq("paused_by_person", false).is("paused", null).maybeSingle();
-  return !!data && (await offerServedTo(d.workspace_id, d.recipient_id, d.alert_metric_id)) === "served";
+  const { data } = await db().from("alerts").select("source_workspace_id, kind, fired_period").eq("id", d.alert_id).eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).eq("metric_id", d.alert_metric_id).not("source_workspace_id", "is", null).eq("paused_by_person", false).is("paused", null).maybeSingle();
+  if (!data || (await anyHeld([d.workspace_id, data.source_workspace_id as string]))) return false;
+  const read = await readServedOffer(d.workspace_id, d.recipient_id, d.alert_metric_id);
+  if (read.state !== "served") return false;
+  return data.kind !== "missing_after_due" || !read.offered.series.some((p) => p.period === data.fired_period);
 }
 
 /** Why a Delivery must not go out because its Metric is archived (GLOSSARY: Archived Metric), or null. Checked when it
