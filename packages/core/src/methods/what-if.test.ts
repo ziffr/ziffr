@@ -34,6 +34,17 @@ function lcg(start: number) {
   let x = start;
   return () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
 }
+// For draws over many worlds (mulberry32). `lcg` above loses bits in floating point and falls into short cycles from some starts
+// (247 draws from 29954952, #3148), so its worlds repeat and no sampling error holds for them.
+function longRun(start: number) {
+  let x = start >>> 0;
+  return () => {
+    x = (x + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(x ^ (x >>> 15), x | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 const tenths = (v: number) => Math.round(v * 10) / 10;
 
@@ -964,7 +975,7 @@ describe("the coverage of the stated range on simulated data", () => {
   it(`holds the true effect at least four times in five for one link (within sampling error) and for a chain (${Math.max(numRuns, 200)} simulated worlds, seed ${seed})`, () => {
     const sims = Math.max(numRuns, 200);
     let [one, two, done] = [0, 0, 0];
-    const r = lcg(seed + 17);
+    const r = longRun(seed + 17);
     for (let i = 0; i < sims; i++) {
       const n = 24 + Math.floor(r() * 24);
       const a = Array.from({ length: n }, () => tenths(20 + r() * 60));

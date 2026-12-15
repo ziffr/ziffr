@@ -174,19 +174,26 @@ export function headsUpsFrom(rows: readonly PairRow[], names: ReadonlyMap<number
   const earlier = mine.map((row, i) => ({ row, i })).filter((x) => x.row.before !== null);
   const earlierReported = benjaminiHochberg([...earlier.map((x) => x.row.before!.p), ...skipped], rate);
   // The pairs that were moving together then and have the last 6 periods to judge: the drop is tried for each of them.
-  const had = earlier.filter((x, k) => earlierReported[k] && x.row.before!.meets && clearOfChance(x.row.before!) && x.row.before!.recent !== null);
-  const dropChances = [...had.map((x) => x.row.before!.recent!.dropP), ...skipped];
+  const judgeable = (row: PairRow) => row.before!.meets && clearOfChance(row.before!) && row.before!.recent !== null;
+  const had = earlier.filter((x, k) => earlierReported[k] && judgeable(x.row));
+  // A full scan can report more earlier histories than this one, since a pair not scanned may turn out to have a small chance, and then tries more drops. So the drop's correction
+  // counts, as chance 1, every scanned pair a full scan might have tried: the ones that pass with the pairs not scanned at chance 0, the most lenient they could be.
+  const lenient = benjaminiHochberg([...earlier.map((x) => x.row.before!.p), ...skipped.map(() => 0)], rate);
+  const might = earlier.filter((x, k) => lenient[k] && !earlierReported[k] && judgeable(x.row));
+  const dropChances = [...had.map((x) => x.row.before!.recent!.dropP), ...might.map(() => 1), ...skipped];
   const dropReported = benjaminiHochberg(dropChances, rate);
   const dropAdjusted = adjustedChances(dropChances);
   const stopped = new Map<number, number>();
   had.forEach((x, k) => { if (x.row.before!.recent!.low && dropReported[k]) stopped.set(x.i, dropAdjusted[k]); });
+  // With pairs not scanned, a pair a full scan might report as stopped is not reported as moving together instead.
+  const open = new Set(notScanned > 0 ? [...had, ...might].filter((x) => x.row.before!.recent!.low && x.row.before!.recent!.dropP <= rate).map((x) => x.i) : []);
   const out: PairHeadsUp[] = [];
   mine.forEach((row, i) => {
     const base = { metrics: [row.a, row.b] as [number, number], span: row.span, through: row.through };
     if (stopped.has(i)) {
       const before = row.before!;
       out.push({ ...base, key: `stopped-moving-together:${row.a}:${row.b}`, kind: "stopped-moving-together", ...whoMoved(row, before.lag), rank: roundedRank(Math.abs(before.r) - Math.sign(before.r) * before.recent!.r), takeaway: stoppedTakeaway(row, names, had.length, notScanned, stopped.get(i)!, ctx) });
-    } else if (reported[i] && row.full.meets && clearOfChance(row.full)) {
+    } else if (!open.has(i) && reported[i] && row.full.meets && clearOfChance(row.full)) {
       out.push({ ...base, key: `moving-together:${row.a}:${row.b}`, kind: "moving-together", ...whoMoved(row, row.full.lag), rank: roundedRank(Math.abs(row.full.r)), takeaway: movingTakeaway(row, names, mine.length, notScanned, adjusted[i], ctx) });
     }
   });
