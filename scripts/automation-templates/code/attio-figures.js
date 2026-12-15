@@ -10,7 +10,9 @@
 //  - worst: W of all of them;  best: B of all of them (committed included: W and B are the low and high end of the deal's own
 //    value, so C does not matter to them). A deal with no W (or no B) uses its own value V for that figure (a deal with no range
 //    is read as "no spread"), and the output says how many did, per figure. A W or B of 0 is a number and is used as it is. W above V and B below V are not checked, only noted;
-//  - closedWon, closedLost: deals won / lost this quarter up to now;  yearWon, yearLost: since the Fiscal Year began, filed under its first day;
+//  - closedWon, closedLost: deals won / lost this quarter up to now, and again for every EARLIER quarter of the Fiscal Year (the deals
+//    that closed inside that quarter), each filed under its quarter's first day, so the figure of a quarter that has ended is rebuilt
+//    from Attio on every run and a deal changed later corrects it;  yearWon, yearLost: since the Fiscal Year began, filed under its first day;
 //  - nextPipeline, nextCommit, nextWorst, nextBest: the same four for open deals that close NEXT quarter, filed under the current
 //    quarter (Ziffr takes no period that has not begun); they need closeDateAttribute;
 //  - the team's figures add up every owner; a line in Owners adds up that owner's deals only;
@@ -111,6 +113,8 @@ const figuresOf = (list) => {
     best: sum(now, 'b'),
     yearWon: sum(list.filter((l) => l.kind === 'won' && l.y)),
     yearLost: sum(list.filter((l) => l.kind === 'lost' && l.y)),
+    // One entry per earlier quarter of the Fiscal Year, in order (the quarter running is not in it: its figures are above).
+    earlier: p.quarters.slice(0, -1).map((k, i) => ({ period: k.first, closedWon: sum(list.filter((l) => l.kind === 'won' && l.qi === i)), closedLost: sum(list.filter((l) => l.kind === 'lost' && l.qi === i)) })),
     nextPipeline: sum(later),
     nextCommit: sum(later.filter((l) => l.commit)),
     nextWorst: sum(later, 'w'),
@@ -124,6 +128,8 @@ for (const f of FIGURES) {
 }
 const said = new Set();
 const rows = [];
+// Earlier quarters come after every current figure, so a call that is cut at its row limit loses history, not the quarter running.
+const history = [];
 const add = (slugs, list, who, nobody) => {
   if (!Object.values(slugs).some(Boolean)) return;
   if (list === null) { notes.push({ why: nobody }); return; }
@@ -133,6 +139,10 @@ const add = (slugs, list, who, nobody) => {
     if (left[f]) { if (!said.has(f)) { said.add(f); notes.push({ why: left[f] }); } continue; }
     rows.push({ metric: slugs[f], period: f.startsWith('year') ? p.yearFirst : p.quarterFirst, value: Math.round(values[f] * 100) / 100 });
   }
+  for (const f of ['closedWon', 'closedLost']) {
+    if (!slugs[f]) continue;
+    for (const k of values.earlier) history.push({ metric: slugs[f], period: k.period, value: Math.round(k[f] * 100) / 100 });
+  }
 };
 const read = (owner) => seen.some((o) => owner === undefined || ownerKey(o) === ownerKey(owner));
 add(team, read() ? lines : null, 'team', 'Attio showed no deal at all in the stages of the Stages node: nothing is sent for the team (not 0). Check that the key may read the deals.');
@@ -140,4 +150,5 @@ for (const person of people) add(person.slugs, read(person.owner) ? lines.filter
 // Ids only, to help fill the table: whose deals are in this read and have no line.
 const unlisted = [...new Set(seen.filter((o) => o !== '' && !seenOwners.has(ownerKey(o))))].filter((o) => OWNER.test(o));
 if (unlisted.length) notes.push({ why: 'Owner ids with deals and no line in Owners (they count towards the team only): ' + unlisted.slice(0, 50).join(', ') + (unlisted.length > 50 ? ' and more' : '') });
+rows.push(...history);
 return [{ json: { rows, skipped: notes, none: 'Nothing was sent for the quarter starting ' + p.quarterFirst + '. ' + notes.map((n) => n.why).join(' ') } }];

@@ -87,6 +87,9 @@ describe("every template in docs/automations: shape", () => {
 const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
+/** The quarters of a Fiscal Year from January, as the Period node of the Attio template lists them, up to and including the Nth. */
+const attioQuarters = (year: number, upTo: number) =>
+  [0, 1, 2, 3].slice(0, upTo).map((k) => ({ first: new Date(Date.UTC(year, k * 3, 1)).toISOString().slice(0, 10), last: new Date(Date.UTC(year, k * 3 + 3, 0)).toISOString().slice(0, 10), fromMs: Date.UTC(year, k * 3, 1), beforeMs: Date.UTC(year, k * 3 + 3, 1) }));
 /** The second way into the Attio template (a Webhook of Attio, near-time updates): its nodes are not on the weekly chain. */
 const ATTIO_WEBHOOK_PATH = new Set(["Attio update", "Is scheduled run", "Verify Attio event", "Read Deals object", "Pick Deals events", "Wait for more changes", "Release the lock"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
@@ -713,7 +716,7 @@ describe("every Feed template meets the same contract", () => {
       nodes: {
         ...nodes,
         Settings: [{ json: { closedWonMetric: "m-a", pipelineMetric: "m-b", homeCurrency: "eur" } }],
-        Period: [{ json: { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) } }],
+        Period: [{ json: { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", quarters: attioQuarters(2025, 4), today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) } }],
       },
     };
   };
@@ -762,12 +765,18 @@ describe("every Feed template meets the same contract", () => {
         expect(out.length).toBeGreaterThan(0);
         for (const i of out) { expect(Object.keys(i).every((k) => ["metric", "period", "value"].includes(k))).toBe(true); expect(String(i.metric)).toMatch(/^[a-z0-9][a-z0-9-]{0,99}$/); expect(Number.isFinite(i.value)).toBe(true); }
       });
-      it("does not send a past period that already has a value, and stops quietly when nothing is left", async () => {
+      // The Attio template is a State Feed that rebuilds the quarters that have ended on every run: it holds nothing back.
+      it.skipIf(t.id === "attio-forecast")("does not send a past period that already has a value, and stops quietly when nothing is left", async () => {
         const one = (await run(metricsOf([src.past])))[0].json;
         expect((one.items as Param[]).some((i) => i.metric === "m-a" && i.period === src.past)).toBe(false);
         expect(one.settled).toBe(1);
         const all = await run([{ slug: "m-a", period: "month", current: "2025-11-01", filled: [src.past] }, { slug: "m-b", period: "month", current: "2025-11-01", filled: [src.past] }]);
         expect(all.length === 0 || (all[0].json.items as Param[]).every((i) => !i.period)).toBe(true);
+      });
+      it.runIf(t.id === "attio-forecast")("sends a past period again, even when it has a value: its figure is rebuilt each run", async () => {
+        const one = (await run(metricsOf([src.past])))[0].json;
+        expect((one.items as Param[]).some((i) => i.metric === "m-a" && i.period === src.past)).toBe(true);
+        expect(one.settled).toBe(0);
       });
       it("sends the current period even when it has a value, since that value may still change", async () => {
         const out = (await run(metricsOf([src.past], src.past)))[0].json.items as Param[];
@@ -789,7 +798,9 @@ describe("every Feed template meets the same contract", () => {
       });
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
-        expect(finish(t.file)).toBe(finish("google-sheets-feed.json"));
+        // The Attio template differs by one line on purpose: it sends a past period again (a State Feed replaces what changed).
+        const same = (text: string) => text.replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
+        expect(same(finish(t.file))).toBe(finish("google-sheets-feed.json"));
       });
       it("is wired in one order: schedule, settings, what is filled, the source, figures, shape, send, check", () => {
         const order = ["Settings", "What is filled"];
@@ -1511,14 +1522,15 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
   const settings = (extra: V = {}) => ({ homeCurrency: "EUR", closeDateAttribute: "close_date", valueAttribute: "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value", commitAttribute: "commit", commitTrueValues: "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True", worstAttribute: "worst_value", bestAttribute: "best_value",
     pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "next-pipeline", nextCommitMetric: "next-commit", nextWorstMetric: "next-worst", nextBestMetric: "next-best",
     closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "year-won", yearLostMetric: "year-lost", ...extra });
-  const period = { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) };
+  const period = { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", quarters: attioQuarters(2025, 4), today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) };
   const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param }) =>
     runNode(wf, "Figures", { items: [{ json: {} }], nodes: {
       Period: [{ json: period }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
       "Read won deals": [{ json: { data: o.won ?? [] } }], "Read lost deals": [{ json: { data: o.lost ?? [] } }], "Read open deals": [{ json: { data: o.open ?? [] } }],
       "Read rates": [{ json: o.rates ?? { date: "2025-11-14", rates: { USD: 2 } } }],
     } });
-  const values = (out: { json: Param }[]) => Object.fromEntries((out[0].json.rows as { metric: string; value: number }[]).map((r) => [r.metric, r.value]));
+  // Closed won and lost also have rows for earlier quarters: the latest period of a Metric is the one that is running.
+  const values = (out: { json: Param }[]) => Object.fromEntries([...(out[0].json.rows as { metric: string; value: number; period: string }[])].sort((a, b) => a.period.localeCompare(b.period)).map((r) => [r.metric, r.value]));
   const noted = (out: { json: Param }[]) => (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
   const closed = (id: string, stage: string, v: number, close: string) => deal(id, { stage, v, close });
 
@@ -1544,7 +1556,9 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     expect(v).toEqual({ pipeline: 430, commit: 100, worst: 310, best: 575, won: 70, lost: 10, "next-pipeline": 800, "next-commit": 500, "next-worst": 600, "next-best": 900, "year-won": 100, "year-lost": 15 });
     const rows = out[0].json.rows as { metric: string; period: string }[];
     expect(rows.filter((r) => r.metric.startsWith("year")).every((r) => r.period === "2025-01-01")).toBe(true);
-    expect(rows.filter((r) => !r.metric.startsWith("year")).every((r) => r.period === "2025-10-01")).toBe(true);
+    // Everything but Closed won and lost (which also have earlier quarters, see below) is filed under the quarter running.
+    expect(rows.filter((r) => !r.metric.startsWith("year") && !["won", "lost"].includes(r.metric)).every((r) => r.period === "2025-10-01")).toBe(true);
+    expect(v.won).toBe(70);
     // The low and high case are Derived Metrics of the person: nothing here makes them.
     expect(Object.keys(v).some((k) => /low|high/.test(k))).toBe(false);
   });
@@ -1670,18 +1684,84 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   const settings = { homeCurrency: "USD", closeDateAttribute: "close_date", valueAttribute: "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value", commitAttribute: "commit_3", commitTrueValues: "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True", worstAttribute: "worst", bestAttribute: "best",
     pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "n-pipeline", nextCommitMetric: "n-commit", nextWorstMetric: "n-worst", nextBestMetric: "n-best", closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "y-won", yearLostMetric: "y-lost" };
   // Today 2026-12-15, Fiscal Year from January.
-  const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
+  const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", quarters: attioQuarters(2026, 4), today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
   const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as { status: { title: string } }).status.title));
   const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
     "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
 
   it("adds up the six real deals: worst and best are plain numbers in the deal's own currency, an unchecked box is not committed", async () => {
     const out = await run();
-    const v = Object.fromEntries((out[0].json.rows as { metric: string; value: number }[]).map((r) => [r.metric, r.value]));
+    const v = Object.fromEntries([...(out[0].json.rows as { metric: string; value: number; period: string }[])].sort((a, b) => a.period.localeCompare(b.period)).map((r) => [r.metric, r.value]));
     expect(v).toMatchObject({ pipeline: 5000, commit: 5000, worst: 3000, best: 6000, won: 3000, lost: 2250, "n-pipeline": 3000, "n-commit": 0, "n-worst": 2500, "n-best": 4500, "y-won": 3000, "y-lost": 2250 });
     const why = (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
     expect(why).toMatch(/Worst case: 1 of 2 deal\(s\) closing next quarter had no worst and counted its value/);
     expect(why).toMatch(/Best case: 1 of 2 deal\(s\) closing next quarter had no best and counted its value/);
+  });
+
+  describe("Closed won and Closed lost in every quarter of the Fiscal Year", () => {
+    const owner2 = "00000000-0000-4000-8000-0000000000cc";
+    /** A closed deal in EUR (or another currency) with its close day, and optionally another owner. */
+    const closedDeal = (n: number, stage: string, v: number, close: string, o: { code?: string; owner?: string } = {}) => {
+      const d = real(n, stage, v, null, null, false, close);
+      (d.values.value[0] as { currency_code: string }).currency_code = o.code ?? "EUR";
+      if (o.owner) (d.values.owner[0] as { referenced_actor_id: string }).referenced_actor_id = o.owner;
+      return d;
+    };
+    const eur = { ...settings, homeCurrency: "EUR" };
+    // Today 2026-12-15. Won: Q1 100, Q2 200 (+ a USD deal of 100 at 2 USD per EUR = 50, owner 2), Q3 300, Q4 400. Lost: Q1 10, Q2 20, Q3 none, Q4 40.
+    // Not counted: won on 2025-12-31 (an earlier Fiscal Year) and a won deal dated after today.
+    const history = [
+      closedDeal(1, "Won 🎉", 100, "2026-02-10"), closedDeal(2, "Won 🎉", 200, "2026-04-01"), closedDeal(3, "Won 🎉", 300, "2026-09-30"), closedDeal(4, "Won 🎉", 400, "2026-10-05"),
+      closedDeal(5, "Won 🎉", 100, "2026-05-20", { code: "USD", owner: owner2 }), closedDeal(6, "Won 🎉", 999, "2025-12-31"), closedDeal(7, "Won 🎉", 999, "2026-12-20"),
+      closedDeal(8, "Lost", 10, "2026-03-31"), closedDeal(9, "Lost", 20, "2026-06-30", { owner: owner2 }), closedDeal(10, "Lost", 40, "2026-12-15"),
+    ];
+    const runWith = (all: typeof deals, owners: Param[] = [], set: Param = eur, rates: Param = { date: "2026-12-14", rates: { USD: 2 } }) =>
+      runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: set }], Owners: [{ json: { owners } }], Stages: [{ json: { stages } }],
+        "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: rates }] } });
+    const table = (out: { json: Param }[], metric: string) => Object.fromEntries((out[0].json.rows as { metric: string; period: string; value: number }[]).filter((r) => r.metric === metric).map((r) => [r.period, r.value]));
+
+    it("files Won and Lost under the first day of every quarter of the Fiscal Year, the quarter running as before; a foreign currency converts, a quarter with no deal sends 0", async () => {
+      const out = await runWith(history);
+      expect(table(out, "won")).toEqual({ "2026-01-01": 100, "2026-04-01": 250, "2026-07-01": 300, "2026-10-01": 400 });
+      expect(table(out, "lost")).toEqual({ "2026-01-01": 10, "2026-04-01": 20, "2026-07-01": 0, "2026-10-01": 40 });
+      // The year's figures are what they were: the four quarters add up to them.
+      expect(table(out, "y-won")).toEqual({ "2026-01-01": 1050 });
+      expect(table(out, "y-lost")).toEqual({ "2026-01-01": 70 });
+      // The current quarter's rows come before every earlier one, so a call cut at its limit loses history first.
+      const rows = out[0].json.rows as { metric: string; period: string }[];
+      const lastCurrent = Math.max(...rows.map((r, i) => (["won", "lost", "pipeline"].includes(r.metric) && r.period === "2026-10-01" ? i : -1)));
+      const firstEarlier = rows.findIndex((r) => ["won", "lost"].includes(r.metric) && r.period < "2026-10-01");
+      expect(lastCurrent).toBeLessThan(firstEarlier);
+      expect(rows.length).toBeLessThanOrEqual(12 + 6);
+    });
+
+    it("sends the history per owner, and 0 for an owner's quarter without a deal; nothing for an owner Attio showed no deal of", async () => {
+      const owners = [{ owner: owner2, closedWon: "won-two", closedLost: "lost-two" }, { owner: "00000000-0000-4000-8000-0000000000dd", closedWon: "won-three" }];
+      const out = await runWith(history, owners);
+      expect(table(out, "won-two")).toEqual({ "2026-01-01": 0, "2026-04-01": 50, "2026-07-01": 0, "2026-10-01": 0 });
+      expect(table(out, "lost-two")).toEqual({ "2026-01-01": 0, "2026-04-01": 20, "2026-07-01": 0, "2026-10-01": 0 });
+      expect(table(out, "won-three")).toEqual({});
+      expect(table(out, "won")["2026-04-01"]).toBe(250);
+    });
+
+    it("sends no 0 for any quarter when Attio showed no deal at all, and skips a figure whose slug was left as it came", async () => {
+      const none = await runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: eur }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [] } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
+      expect(none[0].json.rows).toEqual([]);
+      const skip = await runWith(history, [], { ...eur, closedLostMetric: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP" });
+      expect(table(skip, "lost")).toEqual({});
+      expect(Object.keys(table(skip, "won"))).toHaveLength(4);
+    });
+
+    it("stops for a past quarter's foreign deal when there is no rate, as for the quarter running", async () => {
+      await expect(runWith(history, [], eur, { date: "2026-12-14", rates: {} })).rejects.toThrow(/No exchange rate for USD/);
+    });
+
+    it("sends earlier quarters again and reports a locked one as a proposed correction, not as a failure", async () => {
+      const shaped = await runNode(wf, "Shape values", { items: [{ json: { rows: [{ metric: "won", period: "2026-01-01", value: 100 }, { metric: "won", period: "2026-10-01", value: 400 }] } }], nodes: { "What is filled": [{ json: { metrics: { items: [{ slug: "won", current: "2026-10-01", filled: ["2026-01-01", "2026-10-01"] }] } } }] } });
+      expect((shaped[0].json.items as unknown[]).length).toBe(2); // the filled past quarter is not held back: it is rebuilt each run
+      const answered = await runNode(wf, "Check the answers", { items: [{ json: { results: [{ status: "locked", metric: "won", period: "2026-01-01", detail: "locked" }, { status: "recorded", metric: "won", period: "2026-10-01" }] } }], nodes: { "Shape values": [{ json: { settled: 0, skipped: [] } }] } });
+      expect(answered[0].json).toMatchObject({ recorded: 1, proposedAsCorrection: 1 });
+    });
   });
 
   it("a plain-number worst case on a deal whose value has no currency stops the run in plain words", async () => {

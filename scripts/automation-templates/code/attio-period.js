@@ -2,6 +2,7 @@
 // quarter that is running now, as they stand now: they are filed under the quarter's first day, the year's under the Fiscal
 // Year's first day, and every run sends them again: this Feed is set to State, so a later run replaces the earlier figures and
 // an identical one changes nothing. Quarters are counted from the month your Workspace's year starts in, which Ziffr says.
+// Closed won and lost are also filed under the first day of each earlier quarter of the Fiscal Year (deals closed inside that quarter).
 // Next quarter's figures are filed under the current quarter too, as Metrics of their own: Ziffr takes no period that has not begun.
 const DAY = 86400000;
 const s = $('Settings').first().json;
@@ -41,6 +42,9 @@ const month = (day, n) => { const d = new Date(day); return Date.UTC(d.getUTCFul
 const nextFirst = month(quarterFirst, 3);
 const nextEnd = month(quarterFirst, 6);
 const period = iso(quarterFirst);
+// Every quarter of the Fiscal Year so far, the one running last (at most four): Closed won and Closed lost are filed under each.
+const quarters = [];
+for (let first = yearFirst; first <= quarterFirst; first = month(first, 3)) quarters.push({ first: iso(first), last: iso(month(first, 3) - DAY), fromMs: startOfDay(first), beforeMs: startOfDay(month(first, 3)) });
 
 // Every Metric named here is quarterly (the year's are yearly), and Ziffr must count the same period as this run does.
 const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest'];
@@ -64,6 +68,7 @@ return [{ json: {
   nextFirst: iso(nextFirst),
   nextLast: iso(nextEnd - DAY),
   yearFirst: iso(yearFirst),
+  quarters,
   today: iso(today),
   // The same bounds as instants, for deals that keep dates with a time of day.
   nowMs,

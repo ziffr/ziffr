@@ -2,7 +2,8 @@
 // Needs: notes. Makes `counted`: one { owner, kind, amount, code, w, b, q, y, next, commit } per deal that counts, in the deal's
 // own currency. kind is 'won', 'lost' or 'open'; amount is the deal's value; w and b (open deals only) are its worst-case and
 // best-case values, each { amount, code } or null when the deal has none (or the attribute is not named); q: it counts for this
-// quarter, y: it was won or lost this Fiscal Year so far, next: an open deal that closes next quarter; commit: the deal's commit
+// quarter, y: it was won or lost this Fiscal Year so far, qi: which quarter of the Fiscal Year it closed in (an index into the
+// Period node's `quarters`, -1 for an open deal), next: an open deal that closes next quarter; commit: the deal's commit
 // flag is on. `seen` holds the owner of every deal read in a listed stage, whatever its date, to tell "no deals at all" from
 // "none this quarter".
 const p = $('Period').first().json;
@@ -89,7 +90,7 @@ const take = (d, kind, flags) => {
   if (!v) unpriced++;
   const open = kind === 'open';
   const dealCode = v ? v.code : '';
-  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, next: false, commit: false, ...flags });
+  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, qi: -1, next: false, commit: false, ...flags });
 };
 // A closed deal counts by its close date, or when its stage was set if there is no close date attribute.
 const closedOn = (d, what) => {
@@ -102,13 +103,14 @@ const closedOn = (d, what) => {
 };
 // Closed deals count from the first day up to now, never later: a close date still to come is not closed yet.
 const upToNow = (w, firstDay, fromMs) => within(w, firstDay, p.today, fromMs, p.nowMs + 1);
+const quarterOf = (w) => p.quarters.findIndex((k) => within(w, k.first, k.last, k.fromMs, k.beforeMs));
 for (const d of dealsOf('Read won deals')) {
   if (!STAGES.won.includes(titleOf(d))) continue;
   seen.push(ownerOf(d));
   const w = closedOn(d, 'won');
   const y = upToNow(w, p.yearFirst, p.yearFromMs);
   const q = y && upToNow(w, p.quarterFirst, p.fromMs);
-  if (y) take(d, 'won', { q, y });
+  if (y) take(d, 'won', { q, y, qi: quarterOf(w) });
 }
 for (const d of dealsOf('Read lost deals')) {
   if (!STAGES.lost.includes(titleOf(d))) continue;
@@ -117,7 +119,7 @@ for (const d of dealsOf('Read lost deals')) {
   const w = closedOn(d, 'lost');
   const y = upToNow(w, p.yearFirst, p.yearFromMs);
   const q = y && upToNow(w, p.quarterFirst, p.fromMs);
-  if (y) take(d, 'lost', { q, y });
+  if (y) take(d, 'lost', { q, y, qi: quarterOf(w) });
 }
 for (const d of dealsOf('Read open deals')) {
   const title = titleOf(d);
