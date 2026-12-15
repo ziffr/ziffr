@@ -86,14 +86,14 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
               className={cn("h-[max(16rem,calc(var(--h)*2.4rem))] min-w-0 sm:[grid-column:span_var(--sm)]", sparse ? "lg:h-[clamp(14rem,calc(var(--h)*3.5rem),26rem)] lg:[grid-column:auto]" : "lg:h-auto lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]", /* Stacked, a note is as tall as its words. */ w.template === "note" && "max-lg:h-auto")}
               style={{ "--x": w.x + 1, "--y": w.y + 1, "--w": w.w, "--h": w.h, "--sm": w.w >= 6 ? 2 : 1 } as React.CSSProperties}
             >
-              <WidgetFrame widget={w} data={data} targets={[]} readOnly={pub} />
+              <WidgetFrame widget={w} data={data} targets={[]} readOnly={pub} noMaximise />
             </OpenLarge>
           ))}
         </main>
       ) : (
         <main className="relative flex min-h-0 flex-1 flex-col px-3 pb-3 sm:px-6" {...step.swipe} style={{ touchAction: "pan-y" }}>
           <div className="mx-auto min-h-0 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] flex-1">
-            <WidgetFrame key={ordered[step.i].id} widget={ordered[step.i]} data={data} targets={[]} className="h-full" readOnly={pub} />
+            <WidgetFrame key={ordered[step.i].id} widget={ordered[step.i]} data={data} targets={[]} className="h-full" readOnly={pub} noMaximise />
           </div>
           <nav aria-label="Widgets" className="mt-2 flex items-center justify-center gap-3 text-sm">
             <Button type="button" variant="ghost" size="icon" onClick={step.prev} disabled={step.i === 0} aria-label="Previous"><ChevronLeft aria-hidden className="size-5" /></Button>
