@@ -11,7 +11,7 @@ import { accessLogOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { onValue } from "@ziffr/core/workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { matchRoute } from "@/lib/api-in-process";
-import { GET as list } from "./route";
+import { GET as list, POST as ask } from "./route";
 import { PATCH as change } from "./[id]/route";
 import { POST as done } from "./[id]/done/route";
 import { POST as replies } from "./[id]/replies/route";
@@ -130,5 +130,34 @@ describe("Actions over HTTP", () => {
   it("keeps the approval endpoint out of the remote MCP Server's reach", () => {
     expect(matchRoute("actions/5/approval")).toBeNull();
     expect(matchRoute("actions/5/replies")).not.toBeNull();
+  });
+});
+
+describe("asking a person over HTTP (scope actions:ask)", () => {
+  it("makes a Question once for a repeated Idempotency-Key, refuses without the scope and for an assignee who cannot see the Metric", async () => {
+    const { w, sara, ann, eve, cash } = await setup();
+    await w.share(cash.id, ann);
+    const body = { metric: cash.slug, period: "current", assignee: ann, kind: "question", text: "Why is cash down?" };
+    const withKey = (k: Awaited<ReturnType<typeof keyFor>>, b: unknown, idem?: string) => {
+      const r = k.req("POST", "/actions", b);
+      if (idem) r.headers.set("idempotency-key", idem);
+      return r;
+    };
+    const writer = await keyFor(w, sara, "owner", ["actions:write", "actions:read"]);
+    expect((await ask(withKey(writer, body), undefined)).status).toBe(403);
+    const k = await keyFor(w, sara, "owner", ["actions:ask"]);
+    const first = await ask(withKey(k, body, "ask-once-0001"), undefined);
+    expect(first.status, await first.clone().text()).toBe(201);
+    const made = await first.json();
+    expect(made).toMatchObject({ kind: "question", assignee: ann, question: "Why is cash down?" });
+    const again = await ask(withKey(k, body, "ask-once-0001"), undefined);
+    expect((await again.json()).id).toBe(made.id);
+    // The assignee cannot see the Metric: plain words, nothing made. Extra fields are refused.
+    const refused = await ask(withKey(k, { ...body, assignee: eve }), undefined);
+    expect(refused.status).toBe(422);
+    expect((await refused.json()).error.message).toMatch(/cannot see this Metric/);
+    expect((await ask(withKey(k, { ...body, via: "slack" }), undefined)).status).toBe(400);
+    expect((await ask(withKey(k, { ...body, text: "x".repeat(2001) }), undefined)).status).toBe(400);
+    expect((await ask(withKey(k, { ...body, metric: "no-such-metric" }), undefined)).status).toBe(404);
   });
 });
