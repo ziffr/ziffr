@@ -26,6 +26,7 @@ import { fontSet } from "./font-sets";
 import { knownTimeZone, workspaceClock } from "./workspace-clock";
 import { openWorkflowRows } from "./workflow-rows";
 import { mayReadItem } from "./checklist-rules";
+import { withoutKeptResult } from "./deck-content";
 import { NOT_IN_DASHBOARD_TEMPLATES, toDashboardTemplate, toDeckTemplate, toWorkflowTemplate } from "./team-templates";
 import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
@@ -431,7 +432,8 @@ async function dashboardRecords(c: Ctx): Promise<void> {
   const fontsOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.font_set as string | null]));
   const widgetsOf = new Map<number, Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[]>();
   for (const w of await openRows("widgets", ws, widgetRows)) {
-    const rest: Record<string, unknown> = { ...w };
+    // A pinned analysis is not carried (not a template view); the saved result of one is cut here as well, as it is its saver's own (spec 0116).
+    const rest: Record<string, unknown> = { ...withoutKeptResult(w) };
     delete rest.id;
     (widgetsOf.get(w.dashboard_id as number) ?? widgetsOf.set(w.dashboard_id as number, []).get(w.dashboard_id as number)!).push(rest as unknown as Widget);
   }

@@ -6,7 +6,7 @@ import { db } from "./db";
 import { createDashboard, placeWidget } from "./dashboards";
 import { createDashboardFromTemplate, dashboardTemplateChoices, listDashboardTemplates } from "./dashboard-templates";
 import { share } from "./sharing";
-import { deleteTemplate, saveDashboardTemplate } from "./templates";
+import { deleteTemplate, saveDashboardTemplate, widgetAsTemplate } from "./templates";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -86,5 +86,20 @@ describe("saving a dashboard as a template", () => {
     const forSara = (await listDashboardTemplates(w.actor(sara, "member"))).find((x) => x.id === t)!;
     expect(forSara.slots[0].exampleIds).toEqual([secret.id]);
     expect((await dashboardTemplateChoices(w.actor(ben, "member"))).metrics).toEqual([]);
+  });
+});
+
+describe("a pinned analysis's saved result (spec 0116)", () => {
+  it("is not in a template made from the dashboard, and a widget template of the pinned analysis is refused", async () => {
+    const w = await ws(); const sara = await w.person("member"); const rev = await w.metric(sara, { name: "Revenue" });
+    const d = await createDashboard(w.actor(sara, "member"), "Monthly");
+    await placeWidget(w.actor(sara, "member"), d, { type: "spec", template: "line", metricIds: [rev.id] });
+    const analysis = { entry: "lag", slots: { first: [rev.id], second: [rev.id] }, settings: {}, kept: { on: "2026-12-01", takeaway: { text: "THE-SAVERS-OWN-RUN" }, by: sara } };
+    const { data: pinned } = await db().from("widgets").insert({ owner_id: sara, dashboard_id: d, template: "analysis", metric_ids: [], settings: { analysis }, workspace_id: w.id }).select("id").single();
+    const t = await saveDashboardTemplate(w.actor(sara, "member"), { dashboardId: d, name: "Monthly", description: "", labels: ["Main"] });
+    const { data: row } = await db().from("team_templates").select("body, slots").eq("id", t).single();
+    expect(JSON.stringify(row)).not.toContain("THE-SAVERS-OWN-RUN");
+    expect(JSON.stringify(row)).not.toContain("kept");
+    await expect(widgetAsTemplate(w.actor(sara, "member"), pinned!.id as number)).rejects.toThrow();
   });
 });
