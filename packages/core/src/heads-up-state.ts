@@ -4,12 +4,14 @@
 //
 // Security: the list is `listHeadsUps` (only Heads-ups about Metrics the person may see, both of them) with the person's own
 // Not useful and mutes taken off, so a choice can only make the list shorter. A key or a Metric id from a browser is untrusted:
-// it is checked for its shape and, so that "not found" and "not yours to see" look the same, for sight of every Metric it names.
+// it is checked for its shape and, so that "not found" and "not yours to see" look the same, for sight of every Metric it names
+// (an Offered Metric counts while it is served to the person as themselves).
 import type { OfferedAudience } from "./heads-up-offered";
 import { Forbidden, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
 import { listHeadsUpsWith, type HeadsUpMetric } from "./heads-ups";
+import { MAX_OFFERED_METRICS, readOfferedNames } from "./offered-metrics";
 import type { HeadsUp } from "./methods/heads-up";
 import { visibleMetricIds } from "./access";
 import { allRows, getMetrics } from "./workspace-data";
@@ -99,12 +101,21 @@ export async function myHeadsUps(actor: Actor, opts: { now?: number; lane?: "pag
   return { on: true, items };
 }
 
-// The Metric ids of a request, as long as the person sees all of them. The same refusal whether a Metric does not exist or is
-// not theirs to see.
+// The Offered Metrics among `ids` that are served to this person now, as themselves: by the name the list uses. A Guest is told of none.
+async function offeredSeen(actor: Actor, ids: readonly number[]): Promise<Map<number, string>> {
+  if (actor.role === "guest" || !ids.length) return new Map();
+  const names = await readOfferedNames(actor, ids.slice(0, MAX_OFFERED_METRICS));
+  return new Map(Object.entries(names).flatMap(([id, o]) => (o ? [[Number(id), `${o.name} (${o.source})`] as const] : [])));
+}
+
+// The Metric ids of a request, as long as the person sees all of them, as their own or as Offered Metrics. The same refusal
+// whether a Metric does not exist or is not theirs to see.
 async function seenOnly(actor: Actor, ids: readonly number[]): Promise<void> {
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  if (!ids.every((id) => seen.has(id))) throw new Error("That Heads-up is not there any more.");
+  const rest = ids.filter((id) => !seen.has(id));
+  const offered = await offeredSeen(actor, rest);
+  if (!rest.every((id) => offered.has(id))) throw new Error("That Heads-up is not there any more.");
 }
 
 /** Marks a Heads-up Not useful for the actor: it is not shown or sent to them again. `key` is the Heads-up's key. */
@@ -151,5 +162,7 @@ export async function mutedMetrics(actor: Actor): Promise<{ id: number; name: st
   if (!muted.size) return [];
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  return metrics.filter((m) => muted.has(m.id) && seen.has(m.id) && !m.archived_at).map((m) => ({ id: m.id, name: m.name }));
+  const mine = metrics.filter((m) => muted.has(m.id) && seen.has(m.id) && !m.archived_at).map((m) => ({ id: m.id, name: m.name }));
+  const offered = await offeredSeen(actor, [...muted].filter((id) => !metrics.some((m) => m.id === id)));
+  return [...mine, ...[...offered].map(([id, name]) => ({ id, name }))];
 }

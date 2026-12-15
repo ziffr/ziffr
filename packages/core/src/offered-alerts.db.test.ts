@@ -4,9 +4,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor, KeyActor } from "./actor";
-import { Forbidden } from "./actor";
+import { creatorOf, Forbidden } from "./actor";
 import { ALERT_MESSAGES_PER_PERSON_PER_DAY } from "./alert-limits";
 import { checkAlerts } from "./alert-firing";
+import { updateAlertWithKey } from "./api-alerts";
 import { AlertRefused, createAlert, createOfferedAlert, listMyAlerts, refreshAlertSight, updateAlert, deleteAlert } from "./alerts";
 import { db } from "./db";
 import { archivedMetricHolds } from "./internal/delivery-send";
@@ -69,6 +70,19 @@ async function setup() {
 }
 type S = Awaited<ReturnType<typeof setup>>;
 const refused = async (p: Promise<unknown>) => { let e: unknown = null; try { await p; } catch (x) { e = x; } expect(e).toBeInstanceOf(Forbidden); };
+
+describe("an Access Key", () => {
+  it("cannot change an offered Alert in any way: nothing is written", async () => {
+    const s = await setup(); await s.offer();
+    const id = await s.make(s.mine);
+    const before = await s.alertRow(id);
+    const key: KeyActor = { ...s.mine, key: { id: randomUUID(), scopes: ["alerts:write", "metrics:read"] } };
+    await refused(updateAlertWithKey(key, id, { condition: s.above("1") }));
+    await refused(updateAlertWithKey(key, id, { paused: true }));
+    await refused(updateAlert(creatorOf(key), id, { condition: s.above("1") }));
+    expect(await s.alertRow(id)).toEqual(before);
+  });
+});
 
 describe("who may make one", () => {
   it("a non-Guest member of the target, with a live Offer served to them, can; the row is in the target and names the source", async () => {
@@ -356,14 +370,34 @@ describe("when it stops", () => {
     expect(await must(db().from("deliveries").select("mail_state, last_error").eq("workspace_id", s.target).eq("alert_id", id).single())).toMatchObject({ mail_state: "failed", last_error: "Not sent." });
   });
 
-  it("an offered Alert accepts only a pause and a way of telling, and can be deleted by its person", async () => {
+  it("an offered Alert changes what it waits for like any other, never to values not approved, and can be deleted", async () => {
     const s = await setup(); await s.offer();
     const id = await s.make(s.mine, "15");
-    await expect(updateAlert(s.mine, id, { condition: s.above("99") })).rejects.toBeInstanceOf(AlertRefused);
+    await updateAlert(s.mine, id, { condition: s.above("99") });
+    expect((await listMyAlerts(s.mine, undefined, { offered: true })).find((a) => a.id === id)?.condition).toEqual(s.above("99"));
+    await expect(updateAlert(s.mine, id, { condition: { kind: "missing_after_due" } })).rejects.toBeInstanceOf(AlertRefused);
+    await expect(updateAlert(s.mine, id, { includeUnapproved: true })).rejects.toBeInstanceOf(AlertRefused);
     await updateAlert(s.mine, id, { paused: true } as never);
     expect((await s.alertRow(id)).paused_by_person).toBe(true);
+    // Once the Offer is withdrawn the condition cannot be changed: the Metric is not there to be seen.
+    await s.patchOffer({ withdrawn_at: new Date().toISOString() });
+    await refused(updateAlert(s.mine, id, { condition: s.above("1") }));
     await deleteAlert(s.mine, id);
     expect(await must(db().from("alerts").select("id").eq("id", id))).toEqual([]);
+  });
+
+  it("waits for a share of the carried target: the Target Series of final periods only, never a plan ahead", async () => {
+    const s = await setup(); await s.offer();
+    const share = { kind: "share_of_target", share: "100" } as const;
+    await expect(createOfferedAlert(s.mine, { metricId: s.metric.id, condition: share })).rejects.toBeInstanceOf(AlertRefused);
+    const put = (period_start: string, value: number) => must(db().from("series_values").insert({ workspace_id: s.src.id, metric_id: s.metric.id, kind: "target", period_start, value }));
+    await put("2026-02-01", 20); await put("2027-01-01", 500);
+    const carried = (await offeredMetrics.readOfferedMetrics(s.mine, [s.metric.id], "member"))[s.metric.id]!;
+    expect(carried.target_series).toEqual([{ period: "2026-02-01", value: 20 }]);
+    const id = await createOfferedAlert(s.mine, { metricId: s.metric.id, condition: share });
+    await s.fire();
+    expect((await s.alertRow(id)).fired_period).toBe("2026-02-01");
+    expect(await s.messages()).toHaveLength(1);
   });
 });
 

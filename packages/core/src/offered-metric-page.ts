@@ -46,7 +46,7 @@ export async function offeredMetricPage(actor: Actor, id: unknown): Promise<Offe
     const cut = Math.max(0, read.series.length - OFFERED_PAGE_CAP);
     return {
       id: read.id, name: read.name, unit: read.unit, unit_position: read.unit_position, format: read.format, decimals: read.decimals, period: read.period,
-      polarity: read.polarity, target_min: read.target_min, target_max: read.target_max, ...(read.allowed_min !== undefined ? { allowed_min: read.allowed_min, allowed_max: read.allowed_max ?? null } : {}), source_workspace_name: read.source_workspace_name, owner_name: read.owner_name,
+      polarity: read.polarity, target_min: read.target_min, target_max: read.target_max, ...(read.target_series ? { target_series: read.target_series } : {}), ...(read.allowed_min !== undefined ? { allowed_min: read.allowed_min, allowed_max: read.allowed_max ?? null } : {}), source_workspace_name: read.source_workspace_name, owner_name: read.owner_name,
       series: read.series.slice(cut), cut, use: await useOf(actor, id),
     };
   } catch {

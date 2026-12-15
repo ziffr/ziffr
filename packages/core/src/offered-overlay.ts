@@ -69,6 +69,7 @@ export function overlayData(data: CanvasData, ids: number[]): Overlaid {
       metrics: [...data.metrics, ...shown],
       series: { ...data.series, ...Object.fromEntries(served.map((o) => [offeredKey(o.id), o.series.slice(-OFFERED_WINDOW)])) },
       breakdowns: { ...data.breakdowns, ...Object.fromEntries(served.map((o) => [o.id, o.breakdowns])) },
+      targets: { ...data.targets, ...Object.fromEntries(served.flatMap((o) => (o.target_series ? [[o.id, o.target_series]] : []))) },
     },
     shown, labels, unavailable: wanted.length - served.length, sources: [...new Set(served.map((o) => o.source_workspace_name))],
   };

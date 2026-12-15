@@ -418,11 +418,17 @@ async function readForAlert(ctx: OfferedCtx, a: Row): Promise<OfferedMetric | nu
 }
 
 /** The view of the offered Metric's latest final value: nothing pending or running (the Offer carries final values only). */
+/** The target of one period as for an own Metric: the carried Target Series, else the range. */
+function offeredTarget(o: OfferedMetric, period: string): View["target"] {
+  const t = targetFor(o, period, o.target_series);
+  return { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) };
+}
+
 function offeredView(o: OfferedMetric): View | null {
   const found = latestAndPrevious(o.series.map((p) => ({ period: p.period, value: plain(p.value) })));
   if (!found) return null;
   const before = shiftPeriod(found.latest.period, o.period, -1);
-  return { period: found.latest.period, value: found.latest.value, previous: found.previous?.period === before ? found.previous.value : null, pending: false, target: { min: o.target_min, max: o.target_max, value: null } };
+  return { period: found.latest.period, value: found.latest.value, previous: found.previous?.period === before ? found.previous.value : null, pending: false, target: offeredTarget(o, found.latest.period) };
 }
 
 /** The view of the offered Metric at one given period (the one an Alert fired for), or null when that period has no final value now. */
@@ -431,7 +437,7 @@ export function offeredViewAt(o: OfferedMetric, period: string): View | null {
   const at = points.find((p) => p.period === period);
   if (!at || at.value === null) return null;
   const before = shiftPeriod(period, o.period, -1);
-  return { period, value: at.value, previous: points.find((p) => p.period === before)?.value ?? null, pending: false, target: { min: o.target_min, max: o.target_max, value: null } };
+  return { period, value: at.value, previous: points.find((p) => p.period === before)?.value ?? null, pending: false, target: offeredTarget(o, period) };
 }
 
 /** What alertText needs of an offered Metric: its words and how to write its numbers, nothing else. */
@@ -440,7 +446,7 @@ export const wordsOf = (o: OfferedMetric) => ({ name: o.name, period: o.period, 
 /** One Alert on an Offered Metric against its Metric's latest final value, with the same rules and claim as handle(). */
 async function handleOffered(ctx: OfferedCtx, a: OfferedRow, imported: boolean): Promise<void> {
   const c = alertConditionOf(a);
-  if (!c || c.kind === "share_of_target" || c.kind === "missing_after_due") return;
+  if (!c || c.kind === "missing_after_due") return;
   const o = await readForAlert(ctx, a);
   if (!o) return;
   const view = offeredView(o);

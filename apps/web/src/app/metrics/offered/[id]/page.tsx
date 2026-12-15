@@ -1,6 +1,7 @@
 // The page of an Offered Metric (GLOSSARY: Offered Metric, Offer; spec 0100 ticket 12): a read-only Metric page for a number another Workspace
 // offers this one. Everything on it comes from the core's `offeredMetricPage`, which answers only a member for themselves and says "not available"
 // the same way for every refusal; the page only words it. No form here changes the Metric: it may be put on a Dashboard or analysed.
+import { targetFor } from "@ziffr/core/compare";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,6 +33,9 @@ export default async function OfferedMetricRoute({ params }: { params: Promise<{
   const metric = pageMetric(page);
   const last = page.series.at(-1);
   const prev = page.series.at(-2);
+  // The latest period's target: the carried Target Series, else the range.
+  const t = last && targetFor(metric, last.period, page.target_series);
+  const aimed = t ? { ...metric, target_min: t.min, target_max: t.max } : metric;
   const change = last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
   const from = page.source_workspace_name;
   // Only the Dashboards this person may change take a new tile.
@@ -46,14 +50,14 @@ export default async function OfferedMetricRoute({ params }: { params: Promise<{
       actions={<Badge variant="outline">Offered by {from}</Badge>}
     >
       <Figures label="The latest numbers">
-        <Figure label={last ? `Latest, ${periodLabel(last.period, page.period, yearStart)}` : "Latest"} note={last ? <TargetChip numberStyle={numberStyle} metric={metric} value={last.value} /> : undefined}>
+        <Figure label={last ? `Latest, ${periodLabel(last.period, page.period, yearStart)}` : "Latest"} note={last ? <TargetChip numberStyle={numberStyle} metric={aimed} value={last.value} /> : undefined}>
           {last ? formatValue(metric, last.value, numberStyle) : "No values yet"}
         </Figure>
         <Figure label={prev ? `Change vs. ${periodLabel(prev.period, page.period, yearStart)}` : "Change vs. previous period"}>
           <Change numberStyle={numberStyle} pct={change} size="size-6" />
         </Figure>
         <Figure label={`Target, ${POLARITY_LABEL[page.polarity].toLowerCase()}`}>
-          <span className="fig">{page.target_min === null && page.target_max === null ? "None" : targetText(metric, numberStyle)}</span>
+          <span className="fig">{aimed.target_min === null && aimed.target_max === null ? "None" : targetText(aimed, numberStyle)}</span>
         </Figure>
       </Figures>
       {page.series.length > 0 && (

@@ -41,6 +41,9 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
   const [pending, start] = useTransition();
   const router = useRouter();
   const unavailable = choices?.unavailable ?? {};
+  // An offered Metric brings no Workflow and only final values, so its Alert offers neither a missing value nor the option.
+  const offered = initial?.offered === true;
+  const kinds = offered ? KINDS.filter((k) => k !== "missing_after_due") : KINDS;
   const first = KINDS.find((k) => !unavailable[k]) ?? "at_or_above";
   const [kind, setKind] = useState<AlertKind>(initial?.condition.kind ?? first);
   const [num, setNum] = useState(numberOf(initial?.condition));
@@ -53,7 +56,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
   const sent = kind === "missing_after_due" ? [] : hooks;
   const save = () => start(async () => {
     try {
-      unwrap(initial ? await updateAlert(initial.id, { condition: condition(), delivery, includeUnapproved: include, webhookIds: sent }) : await createAlert({ metricId, condition: condition(), delivery, includeUnapproved: include, webhookIds: sent }));
+      unwrap(initial ? await updateAlert(initial.id, { condition: condition(), delivery, ...(offered ? {} : { includeUnapproved: include }), webhookIds: sent }) : await createAlert({ metricId, condition: condition(), delivery, includeUnapproved: include, webhookIds: sent }));
       toast.success(initial ? "Alert changed" : "Alert set", { description: "You will be told once each time it becomes true." });
       router.refresh();
       onDone();
@@ -65,7 +68,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
         <Field className="gap-1">
           <FieldLabel htmlFor="alert-kind">Tell me when this Metric</FieldLabel>
           <NativeSelect id="alert-kind" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as AlertKind)}>
-            {KINDS.map((k) => <NativeSelectOption key={k} value={k} disabled={Boolean(unavailable[k])}>{KIND_LABEL[k]}</NativeSelectOption>)}
+            {kinds.map((k) => <NativeSelectOption key={k} value={k} disabled={Boolean(unavailable[k])}>{KIND_LABEL[k]}</NativeSelectOption>)}
           </NativeSelect>
           {KINDS.filter((k) => unavailable[k]).map((k) => <FieldDescription key={k} className="text-xs">{unavailable[k]}</FieldDescription>)}
         </Field>
@@ -82,7 +85,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
           </NativeSelect>
           <FieldDescription className="text-xs">&ldquo;My usual way&rdquo; follows your Delivery Preference.</FieldDescription>
         </Field>
-        {kind !== "missing_after_due" && (
+        {!offered && kind !== "missing_after_due" && (
           <label className={TICK}>
             <Checkbox checked={include} onCheckedChange={(v) => setInclude(v === true)} className="mt-0.5" />
             <span>Include values not approved yet<span className="block text-xs text-muted-foreground">Off: you hear only about values that are published or approved.</span></span>
@@ -123,11 +126,11 @@ export function AlertRows({ alerts, showMetric, choices, offerTeams, webhooks = 
               <p className="text-xs text-muted-foreground">By {DELIVERY_WORDS[a.delivery]}{a.includeUnapproved ? ", values not approved yet included" : ""}. {standing(a)}.{a.offered && " Watching an offered Metric."}{a.webhookIds.length > 0 && ` Also sent to ${a.webhookIds.map((id) => webhooks.find((w) => w.id === id)?.name ?? "a Webhook").join(", ")}.`}</p>
             </div>
             <div className="flex gap-1">
-              {/* An Alert whose Offer ended stays stopped (nothing resumes it); an offered Alert has no condition to edit here. */}
+              {/* An Alert whose Offer ended stays stopped: nothing resumes or changes it. */}
               {a.paused !== "offer_ended" && <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")}>
                 {a.pausedByPerson ? <Play aria-hidden /> : <Pause aria-hidden />}
               </Button>}
-              {!a.offered && <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)}><Pencil aria-hidden /></Button>}
+              {a.paused !== "offer_ended" && <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)}><Pencil aria-hidden /></Button>}
               <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")}><Trash2 aria-hidden /></Button>
             </div>
           </div>

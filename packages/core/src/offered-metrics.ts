@@ -26,7 +26,7 @@ import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { getBreakdowns, getMetrics, getSeriesOf, withInputs } from "./workspace-data";
+import { getBreakdowns, getMetrics, getSeriesOf, withInputs, getSeriesValues } from "./workspace-data";
 import { NOT_FINAL_STATES } from "./value-state";
 import type { BreakdownRow, Format, Metric, Period, Point, Polarity, UnitPosition } from "./types";
 
@@ -38,7 +38,7 @@ export const MAX_OFFERED_METRICS = 200;
 export type OfferAudience = "member" | "beyond";
 
 /** What an Offer carries of a Metric, and nothing else (spec 0088, "What an Offer carries"): words, how to write its
- * numbers, its Target range, its final values and Breakdown labels, the Owner's name (`member` only) and the source's name. */
+ * numbers, its Target (range and Target Series), its final values and Breakdown labels, the Owner's name (`member` only) and the source's name. */
 export type OfferedMetric = {
   /** The Metric's id in the source: the key the caller asked with, never a slug (slugs repeat across Workspaces). */
   id: number;
@@ -52,6 +52,9 @@ export type OfferedMetric = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The Target Series points of the periods in `series`, and of no other: a target for a period without a final value (a plan
+   * ahead) never leaves the source. Absent when there is none; the range then applies (spec 0100, issue #2525). */
+  target_series?: Point[];
   /** The source Metric's Allowed range, read-only (the receiver cannot change it): present only for `member` and only when the Metric has one; never for `beyond`, a Derived Metric or a Total (spec 0107). */
   allowed_min?: number | null;
   allowed_max?: number | null;
@@ -207,10 +210,14 @@ async function carry(sourceId: string, sourceName: string, all: Metric[], served
   const notFinal = (metricId: number, period: string) => (waiting.data ?? []).some((r) => r.metric_id === metricId && r.period_start === period);
   const derived = (m: Metric) => Boolean(m.formula);
   const wiring = (m: Metric) => (derived(m) ? withInputs(all, [m.id]) : [m.id]);
-  const [series, breakdowns] = await Promise.all([getSeriesOf(sourceId, all, ids), getBreakdowns(sourceId, ids.filter((id) => !derived(all.find((m) => m.id === id)!)))]);
+  const [series, { targets }, breakdowns] = await Promise.all([getSeriesOf(sourceId, all, ids), getSeriesValues(sourceId, ids), getBreakdowns(sourceId, ids.filter((id) => !derived(all.find((m) => m.id === id)!)))]);
   const names = withOwner ? await ownerNames(served.map((m) => m.owner_id)) : new Map<string, string>();
   return new Map(served.map((m) => {
     const final = (period: string) => !wiring(m).some((id) => notFinal(id, period));
+    const values = (series[m.slug] ?? []).filter((p) => final(p.period)).map((p) => ({ period: p.period, value: p.value }));
+    // Cut to the periods that are carried (AGENTS rule 3): visibility of a target follows visibility of its value.
+    const shown = new Set(values.map((p) => p.period));
+    const aimed = (targets[m.id] ?? []).filter((p) => shown.has(p.period));
     const data: OfferedMetric = {
       id: m.id, name: m.name, description: m.description ?? "", unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals,
       period: m.period, polarity: m.polarity, target_min: m.target_min, target_max: m.target_max,
@@ -218,7 +225,8 @@ async function carry(sourceId: string, sourceName: string, all: Metric[], served
       ...(withOwner ? carriedRange(m) : {}),
       source_workspace_name: sourceName,
       owner_name: withOwner ? names.get(m.owner_id) ?? null : null,
-      series: (series[m.slug] ?? []).filter((p) => final(p.period)).map((p) => ({ period: p.period, value: p.value })),
+      series: values,
+      ...(aimed.length ? { target_series: aimed } : {}),
       breakdowns: Object.fromEntries(Object.entries(breakdowns[m.id] ?? {}).filter(([period]) => final(period))),
     };
     return [m.id, data] as const;
