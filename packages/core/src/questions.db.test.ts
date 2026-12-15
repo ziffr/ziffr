@@ -29,18 +29,24 @@ describe("questions and tasks", () => {
     const { data: sent } = await db().from("deliveries").select("recipient_id, workspace_id").eq("action_id", id);
     expect(sent).toEqual([{ recipient_id: ben, workspace_id: w.id }]);
   });
-  it("refuses an assignee who cannot see the Metric, in words that name only the person", async () => {
+  it("refuses a key or assistant call whose assignee cannot see the Metric, in words that name only the person", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const m = await w.metric(sara);
-    const err = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" }).catch((e) => e);
+    const viaKey = { ...w.actor(sara), viaKey: true as const };
+    const err = await ask(viaKey, { metricId: m.id, period: month, assigneeId: ben, text: "?" }).catch((e) => e);
     expect(err).toBeInstanceOf(Refused);
     expect(err.message).toMatch(/cannot see this Metric; share it with .+ first/);
     expect(err.message).not.toContain(m.slug);
     expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(0);
     await w.share(m.id, ben);
-    await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" });
+    await ask(viaKey, { metricId: m.id, period: month, assigneeId: ben, text: "?" });
     // A key's creator may not ask about a Metric the creator does not see either.
     const secret = await w.metric(ben);
     await expect(ask({ ...w.actor(sara), viaKey: true }, { metricId: secret.id, period: month, assigneeId: ben, text: "?" })).rejects.toEqual(forbidden);
+  });
+  it("leaves the app path unchanged: an assignee who cannot see the Metric is still asked (owner decision pending)", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const m = await w.metric(sara);
+    await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" });
+    expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(1);
   });
   it("stops a person asking past the day's limit, lower for a key, and one assignee being pestered by keys", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const m = await w.metric(sara);
@@ -61,6 +67,17 @@ describe("questions and tasks", () => {
     const message = await ask({ ...w.actor(ann, "member"), viaKey: true }, { metricId: m.id, period: month, assigneeId: cleo, text: "?" }).catch((e) => e);
     expect(message).toBeInstanceOf(Refused); expect(message.message).toMatch(/asked a lot today/);
     await ask(w.actor(ann, "member"), { metricId: m.id, period: month, assigneeId: cleo, text: "in the app" });
+  });
+  it("keeps to the cap when many asks are made at the same moment", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const m = await w.metric(sara);
+    await w.share(m.id, ben);
+    const rows = Array.from({ length: ASKS_PER_KEY_CREATOR_PER_DAY - 3 }, () => ({ workspace_id: w.id, metric_id: m.id, period_start: month, asker_id: sara, assignee_id: ann, question: "x", kind: "question" }));
+    await db().from("actions").insert(rows);
+    const viaKey = { ...w.actor(sara), viaKey: true as const };
+    const results = await Promise.allSettled(Array.from({ length: 5 }, (_, i) => ask(viaKey, { metricId: m.id, period: month, assigneeId: ben, text: `parallel ${i}` })));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(2);
+    expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(ASKS_PER_KEY_CREATOR_PER_DAY);
   });
   it("lets only the people on a Thread reply, only the asker close, only the assignee finish", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");

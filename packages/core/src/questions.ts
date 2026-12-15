@@ -5,7 +5,7 @@ import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { remindDueTasks } from "./scheduled-runs";
 import { format } from "date-fns";
 import { db } from "./db";
-import { insertSealed } from "./sealed-columns";
+import { reserveIds, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { assertMembersIn, assertSeesMetrics } from "./sharing";
 import { deliver, deliverPrompt } from "./deliveries";
@@ -46,22 +46,25 @@ async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: st
   throw new Refused(`${name} cannot see this Metric; share it with ${name === "This person" ? "them" : name} first.`);
 }
 
-/** Stops asking past the day's limits (ask-limits.ts), counted from the Actions made in the last 24 hours. A count that
- * cannot be made refuses, never lets the question through. */
-async function assertRoomToAsk(actor: Actor, assigneeId: string) {
+/** Saves the Action unless the day's limits (ask-limits.ts) are used up, counting and saving in one database transaction
+ * (`ask_within_limits` locks the asker, and for a key or assistant the assignee) so that asks made at the same moment cannot all
+ * pass the count. The words are sealed here as insertSealed does, as the key is not in the database. A count that cannot be made
+ * refuses, never lets the question through. Returns the new Action's id. */
+async function insertWithinLimits(actor: Actor, row: Record<string, unknown>): Promise<number> {
   const ws = actor.workspaceId;
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const count = async (column: "asker_id" | "assignee_id", person: string) => {
-    const { count: n, error } = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq(column, person).gte("created_at", since);
-    if (error || n === null) throw new Error("The day's questions and tasks could not be counted. Try again in a moment.");
-    return n;
-  };
-  const limit = actor.viaKey ? ASKS_PER_KEY_CREATOR_PER_DAY : ASKS_PER_PERSON_PER_DAY;
-  const asked = await count("asker_id", actor.personId);
-  if (asked >= limit) throw new Refused(`You have asked ${asked} questions and tasks today; try again tomorrow.`);
-  if (actor.viaKey && (await count("assignee_id", assigneeId)) >= ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS) {
-    throw new Refused("This person has been asked a lot today; try again tomorrow.");
-  }
+  const [id] = await reserveIds("actions", 1);
+  const sealedRow = await sealRow("actions", ws, { ...row, id, workspace_id: ws });
+  const { data, error } = await db().rpc("ask_within_limits", {
+    p_row: sealedRow,
+    p_asker_limit: actor.viaKey ? ASKS_PER_KEY_CREATOR_PER_DAY : ASKS_PER_PERSON_PER_DAY,
+    p_assignee_limit: actor.viaKey ? ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS : null,
+  });
+  const r = data as { id?: number | string; refused?: string; count?: number } | null;
+  if (error || !r) throw new Error("The question could not be sent.");
+  if (r.refused === "asker") throw new Refused(`You have asked ${r.count} questions and tasks today; try again tomorrow.`);
+  if (r.refused === "assignee") throw new Refused("This person has been asked a lot today; try again tomorrow.");
+  if (r.id === undefined) throw new Error("The question could not be sent.");
+  return Number(r.id);
 }
 
 /** Asks a member about a value of a Metric the actor sees, or assigns them a task on it. Returns the Action's id. */
@@ -79,20 +82,22 @@ export async function ask(actor: Actor, input: AskInput): Promise<number> {
   await assertSeesMetrics(actor, [Number(input.metricId)]);
   await assertMembersIn(actor, [String(input.assigneeId)]);
   const ws = actor.workspaceId;
-  await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
-  await assertRoomToAsk(actor, String(input.assigneeId));
+  // Only Access Keys and assistants (`viaKey`, set by `creatorOf`, never by the caller's input) are refused an assignee who cannot see the
+  // Metric. The app's picker lists every non-Contact member and the product owner has not decided that the app should refuse them yet, so
+  // the app path is unchanged for now. Keying on the Actor, not an optional field, means a new API route cannot skip it.
+  if (actor.viaKey) await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
   const { data: obs } = await db().from("observations").select("id").eq("metric_id", input.metricId).eq("period_start", input.period).eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1);
   const group = input.readGroupId ? (await db().from("groups").select("id").eq("id", input.readGroupId).eq("workspace_id", ws).maybeSingle()).data : null;
-  const [data] = await insertSealed("actions", ws, [{
+  const id = await insertWithinLimits(actor, {
     metric_id: input.metricId, period_start: input.period, observation_id: obs?.[0]?.id ?? null, asker_id: actor.personId,
     assignee_id: input.assigneeId, question: text, kind, due_date: input.due || null,
     breakdown_label: breakdownLabel,
     read_group_id: group ? input.readGroupId : null,
-  }]).catch((e) => { throw e instanceof Forbidden ? e : new Error("The question could not be sent."); }) as { id: number }[];
+  });
   // The assignee hears it where they want to, or where the asker chose for this one message.
   const via = input.via && (ws === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : null;
-  await deliver({ kind, actionId: data.id, senderId: actor.personId, recipientId: input.assigneeId, via });
-  return data.id;
+  await deliver({ kind, actionId: id, senderId: actor.personId, recipientId: input.assigneeId, via });
+  return id;
 }
 
 /** Replies in an Action's Thread; only the people on it may. A "Correction: …" line proposes a new value. */
