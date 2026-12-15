@@ -109,7 +109,7 @@ describe("@ziffr/sdk against the app", () => {
     const { w, ben, orders, ziffr } = await setup(["actions:ask"]);
     const ann = await w.person("member"); await w.share(orders.id, ann);
     const made = await ziffr.actions.ask({ metric: orders.slug, period: "current", assignee: ann, kind: "question", text: "Why so few?" });
-    expect(made).toMatchObject({ kind: "question", assignee: ann, question: "Why so few?", replayed: false });
+    expect(made).toMatchObject({ kind: "question", assignee: ann, question: "Why so few? (via SDK test)", replayed: false });
     const eve = await w.person("member");
     await expect(ziffr.actions.ask({ metric: orders.slug, period: "current", assignee: eve, kind: "task", text: "Look into it" })).rejects.toMatchObject({ status: 422 });
     await expect((await setup(["metrics:read"])).ziffr.actions.ask({ metric: orders.slug, period: "current", assignee: ben, kind: "question", text: "x" })).rejects.toMatchObject({ status: 403 });
