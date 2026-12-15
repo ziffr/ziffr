@@ -5,6 +5,12 @@ import { marketplaceKeyProblem } from "@ziffr/core/marketplace";
 import { sweepSpools } from "@ziffr/core/workspace-export-file";
 import { syncTrialLimits } from "@ziffr/core/trial-limits-in-effect";
 
+/** Gives the open core the run code of the paid Analyses (spec 0116); without `ee/analyses` the paid questions answer the plan sentence. */
+export async function registerPaidAnalysesAtStart(): Promise<void> {
+  const { registerPaidAnalyses } = await import("@ziffr/ee-analyses");
+  registerPaidAnalyses();
+}
+
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */
 export async function announceSetupCode(): Promise<void> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;

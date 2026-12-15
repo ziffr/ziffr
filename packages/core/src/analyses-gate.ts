@@ -4,6 +4,7 @@
 // locked line; the run code of the twelve is what a License carries. "Where does each stand?" keeps its own rule (peer standing).
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
+import { ANALYSIS_NOT_INCLUDED } from "./analyses-runners";
 import { FeatureUnavailable, assertFeature } from "./feature-access";
 import { getMetrics } from "./workspace-data";
 
@@ -21,8 +22,8 @@ export function isPaidAnalysis(entryId: unknown): entryId is PaidAnalysisId {
   return typeof entryId === "string" && (PAID_ANALYSES as readonly string[]).includes(entryId);
 }
 
-/** What a person is told when a paid question is not in their plan: the same words on every surface (API, MCP, Workflow, picker). */
-export const ANALYSIS_NOT_INCLUDED = "This question is included in the Business plan. Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B? are free.";
+// The plan sentence lives with the seam (analyses-runners.ts), which has no database; surfaces keep importing it from here.
+export { ANALYSIS_NOT_INCLUDED };
 
 /** What a person is told when a Metric is not theirs to see; it never says whether the Metric exists. Same words as the picker's. */
 export const ANALYSIS_METRIC_NOT_AVAILABLE = "One of those Metrics is not available to you.";

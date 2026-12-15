@@ -5,4 +5,5 @@ and the gate that says who may use them (Feature Access, `packages/core/src/feat
 
 - `release-lists/`: Release Lists and the Owner-only Release (spec 0081).
 - `own-powerpoint/`: a person's own uploaded PowerPoint that Ziffr fills (spec 0118): storage and its operations. Reading and filling a `.pptx` stays open (`packages/core/src/pptx`).
+- `analyses/`: the run code of the twelve paid questions of the Method picker (spec 0116), registered with the open core at start; the open core keeps the list, the gate and the picker entries.
 - `peer-standing/`: the Analysis "Where does each stand?" across peer Metrics (spec 0097). Free up to 3 peers, more with a grant (`peer_standing_peers`).
