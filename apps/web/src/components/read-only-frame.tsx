@@ -12,10 +12,9 @@ import { MAX_OFFERED_PER_WIDGET } from "@ziffr/core/offered-limits";
 import { offeredTitle, servedOf } from "@ziffr/core/offered-labels";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { cn } from "@/lib/utils";
-import { useRef } from "react";
 import { FullScreenButton } from "@/components/full-screen";
 import { TakeawayHostProvider, HIDDEN_TAKEAWAYS } from "@/views/takeaway-host";
-import { WidgetScaleProvider, widgetScaleStyle, useMeasuredWidgetScale } from "@/views/widget-scale";
+import { WidgetCard } from "@/components/widget-card";
 
 /** The parts of a widget its card draws. */
 export type FrameWidget = Pick<Widget, "template" | "metric_ids" | "settings" | "title"> & { id?: number; w?: number; h?: number };
@@ -56,22 +55,21 @@ export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, max
   const kind = templateOf(widget).kind;
   const title = frameTitle(widget, ms, data);
   const note = widget.template === "note";
-  // Its words, rows and axes grow with the card, as on a dashboard (#763).
-  const card = useRef<HTMLDivElement>(null);
-  const scale = useMeasuredWidgetScale(card);
   return (
-    <div ref={card} style={widgetScaleStyle(scale)} className={cn("stock flex h-full flex-col overflow-hidden rounded-[var(--radius-card)]", noteCardClass(widget), className)}>
-      <WidgetScaleProvider value={scale}>
+    <WidgetCard
+      frameClass={noteCardClass(widget)}
+      className={className}
+      title={title}
+      titleClass={cn(note && NOTE_HEADING)}
+      showHeader={!!title || !note}
+      action={maximise && <FullScreenButton label="Maximise" name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} /></FullScreenButton>}
+      bodyClass={cn(note && !title && "pt-3")}
+    >
       {/* A View Link, a Preview and a Snapshot show the chart and its footer line; the Takeaway words are for the signed-in card's ⋯ menu. */}
       <TakeawayHostProvider value={wordsUnder ? null : HIDDEN_TAKEAWAYS}>
-      {/* A note without a heading starts with its words. */}
-      {(title || !note) && <div className="flex items-center gap-2 px-4 pt-3 pb-1"><span className={cn("widget-text-sm block min-w-0 flex-1 truncate font-semibold max-sm:line-clamp-2 max-sm:whitespace-normal", note && NOTE_HEADING)}>{title}</span>{maximise && <FullScreenButton label="Maximise" name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} /></FullScreenButton>}</div>}
-      <div className={cn("flex min-h-0 flex-1 flex-col gap-1.5 px-4 pb-3", note && !title && "pt-3")}>
         <div className="@container min-h-0 flex-1"><WidgetBody widget={widget} data={data} /></div>
         {m && kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
-      </div>
       </TakeawayHostProvider>
-      </WidgetScaleProvider>
-    </div>
+    </WidgetCard>
   );
 }

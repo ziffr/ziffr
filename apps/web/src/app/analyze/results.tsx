@@ -1,19 +1,19 @@
 "use client";
 // The results of the Analysis Canvas (GLOSSARY: Analysis Canvas, Method, Takeaway; spec 0041): what a Method worked out, shown directly
 // under the canvas and not in the side panel, so the Metrics and their answer are read together. The newest comes first; the last three
-// are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). Each is a collapsible region
-// titled with its question and the Metrics it is about. The answer comes first (ticket #2839); under it sits the chart of the result (ticket
-// #1076), drawn from the very numbers of its words; the words are its text alternative. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
-import { useEffect, useRef, useState, useTransition } from "react";
-import { BookmarkPlus, ChevronDown, FileDown } from "lucide-react";
+// are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). Each is the card a
+// saved widget is drawn in (ticket #3161), titled with its question: the chart of the result (ticket #1076), drawn from the very numbers of its
+// words, then the words, which are its text alternative; what can be done with it stands outside the card. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
+import { useEffect, useRef, useTransition } from "react";
+import { BookmarkPlus, FileDown } from "lucide-react";
 import type { EntryView, PickerRun } from "@ziffr/core/analysis-picker";
-import { TakeawayView } from "@/components/takeaway-view";
+import { WidgetCard } from "@/components/widget-card";
+import { AnalysisResult } from "@/views/analysis-body";
 import { JudgementLine } from "@/components/judgement-line";
 import { ResultCharts } from "@/views/result";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
 import { keepAsWidget } from "./save-widget";
-import { cn } from "@/lib/utils";
 import { FullScreenButton } from "@/components/full-screen";
 import { Button } from "@/components/ui/button";
 
@@ -60,28 +60,13 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
 /** How a result writes its numbers and names its periods: the Workspace's own. */
 export type Writing = { style: NumberStyle; yearStart: YearStart };
 
-/** The chart of a result with its Full screen button; empty where the Method has no picture. The full view draws the same chart from the same numbers again, larger; nothing more is given to it. */
-function ChartWithFullScreen({ item, body, writing }: { item: ResultItem; body: string; writing: Writing }) {
-  const chart = item.done.takeaway.chart;
-  const draw = <ResultCharts chart={chart} describedBy={`${body}-words`} style={writing.style} yearStart={writing.yearStart} />;
-  return (
-    <div data-result-chart>
-      {chart && chart.length > 0 && <div className="-mb-1 flex justify-end"><FullScreenButton name={item.title} className="-my-1">{draw}</FullScreenButton></div>}
-      {draw}
-    </div>
-  );
-}
-
+/** One result: the very card a saved widget is drawn in, with the same body (chart, then words), so it looks like the widget it becomes. Its Full screen button sits where a widget's Maximise button does; what can be done with the result stands under the card. */
 function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean; writing: Writing }) {
-  const [open, setOpen] = useState(true);
   const [pending, start] = useTransition();
-  const head = useRef<HTMLHeadingElement>(null);
   const card = useRef<HTMLElement>(null);
-  // The newest result gets focus and is scrolled to, so a person who asked from the panel lands on the answer. The whole card is
-  // scrolled to, not its heading: the heading alone would stop at the bottom edge, with the answer under it still out of sight.
+  // The newest result is scrolled to, so a person who asked from the panel lands on the answer, the whole card and not only its title.
   useEffect(() => {
     if (!focus) return;
-    head.current?.focus({ preventScroll: true });
     card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [focus]);
   const save = () => {
@@ -90,27 +75,24 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
     if (!name) return;
     start(() => keepAsWidget(done.widget!, name));
   };
-  const body = `result-${item.key}`;
+  const words = `result-${item.key}-words`;
+  const { takeaway } = item.done;
+  const draw = <ResultCharts chart={takeaway.chart} describedBy={words} style={writing.style} yearStart={writing.yearStart} />;
+  const hasChart = !!takeaway.chart && takeaway.chart.length > 0;
   return (
-    <section ref={card} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card max-md:scroll-mb-[calc(3.25rem+1px+env(safe-area-inset-bottom))]" aria-label={`Result: ${item.title}`}>
-      <h3 ref={head} tabIndex={-1} className="m-0 text-sm font-medium outline-none">
-        <Button type="button" variant="ghost" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="h-auto w-full min-w-0 items-start justify-start gap-2 whitespace-normal p-3 text-left font-medium">
-          <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-          <span className="min-w-0 flex-1">
-            <span dir="auto" className="block break-words">{item.title}</span>
-            {item.about.length > 0 && <span dir="auto" className="block break-words text-xs font-normal text-muted-foreground">About {item.about.join(", ")}</span>}
-          </span>
-        </Button>
-      </h3>
-      <div id={body} hidden={!open} className="space-y-3 px-3 pb-3">
-        {/* The answer first, then its chart (ticket #2839): empty, and taking no room, where the Method has no picture. */}
-        <TakeawayView
-          id={`${body}-words`}
-          takeaway={item.done.takeaway}
-          picture={<ChartWithFullScreen item={item} body={body} writing={writing} />}
-        />
-        <ResultActions item={item} pending={pending} save={save} />
-      </div>
+    <section ref={card} className="space-y-2 max-md:scroll-mb-[calc(3.25rem+1px+env(safe-area-inset-bottom))]" aria-label={`Result: ${item.title}`}>
+      <WidgetCard
+        title={item.title}
+        scaled={false}
+        titleClass="whitespace-normal"
+        action={hasChart && <FullScreenButton name={item.title} className="-mr-1.5 max-md:-my-2.5">{draw}</FullScreenButton>}
+      >
+        <div className="@container min-h-0 flex-1">
+          <AnalysisResult takeaway={takeaway} words={words} style={writing.style} yearStart={writing.yearStart} picture={<div data-result-chart>{draw}</div>} />
+        </div>
+      </WidgetCard>
+      {item.about.length > 0 && <p dir="auto" className="break-words text-xs text-muted-foreground">About {item.about.join(", ")}</p>}
+      <ResultActions item={item} pending={pending} save={save} />
     </section>
   );
 }
