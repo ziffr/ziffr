@@ -15,7 +15,7 @@ import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
-import { readRecipe, recipeMetricIds, recipeName } from "./pinned-analysis";
+import { readRecipe, recipeMetricIds, recipeName, type KeptResult } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -221,6 +221,13 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     // A copy may only draw Metrics the actor sees, even from a dashboard shared with them.
     const s = settings(w.settings);
     await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids ?? [], s));
+    // A copy of a pinned analysis is a new save: the plan and sight are checked like a pin, and it keeps a result of the copier's own run, never the saver's.
+    if (w.template === "analysis") {
+      const recipe = readRecipe(s.analysis);
+      if (!recipe) throw new Forbidden();
+      await (await import("./analyses-save")).assertPinAllowed(actor, recipe);
+      s.analysis = { ...recipe, ...(await keptWith(actor, recipe, recipeMetricIds(recipe))) };
+    }
     // A widget that shows a Tag stays one in the copy, for a Tag the copier sees too.
     if (await checkTagSource(actor, w.template, s)) return { template: w.template, metric_ids: [], settings: s, title: w.title, w: w.w, h: w.h };
     return { template: w.template, metric_ids: w.metric_ids, settings: s, title: w.title, w: w.w, h: w.h };
@@ -243,13 +250,35 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   if (source.template === "analysis") {
     const recipe = readRecipe(s.analysis);
     if (!recipe) throw new Forbidden();
-    s.analysis = recipe;
     metricIds = recipeMetricIds(recipe);
+    // Who may save a paid question (spec 0116): refused in words before anything is made, every Metric of every Slot looked at first.
+    const { assertPinAllowed } = await import("./analyses-save"); // lazy: avoids a load cycle through Feature Access
+    await assertPinAllowed(actor, recipe);
+    s.analysis = { ...recipe, ...(await keptWith(actor, recipe, metricIds)) };
     s = analysisOnly(s);
   } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, title(visitorOptionalText(actor, source.title, "name"))), w: t.size.w, h: t.size.h };
+}
+
+// The result kept with a pin of a paid question over own Metrics (analyses-save.ts): `{ kept }` or nothing; never over an Offered Metric.
+async function keptWith(actor: Actor, recipe: NonNullable<ReturnType<typeof readRecipe>>, metricIds: number[]): Promise<{ kept?: KeptResult }> {
+  const { keptResult } = await import("./analyses-save");
+  const kept = await keptResult(actor, recipe, (await notOwn(actor.workspaceId, metricIds)).length > 0);
+  return kept ? { kept } : {};
+}
+
+// A pinned analysis that is another question or over other Metrics is a new save: it needs the plan and sight like a pin. One that is the
+// same keeps what it kept (a title or size change on a widget whose plan has lapsed is no new run), as does a browser's copy of it.
+async function pinnedForUpdate(actor: Actor, current: unknown, sent: unknown, given: number[] | undefined) {
+  const next = readRecipe(sent);
+  if (!next) throw new Refused("That analysis can't be pinned.");
+  const metricIds = given ?? recipeMetricIds(next);
+  const had = readRecipe(current);
+  if (had && JSON.stringify(had) === JSON.stringify(next)) return { analysis: (current ?? next) as WidgetSettings["analysis"], metricIds };
+  await (await import("./analyses-save")).assertPinAllowed(actor, next, metricIds);
+  return { analysis: { ...next, ...(await keptWith(actor, next, recipeMetricIds(next))) } as WidgetSettings["analysis"], metricIds };
 }
 
 /** Creates a dashboard owned by the actor; Guests create nothing. */
@@ -364,7 +393,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
     const keep = analysisOnly(newSettings);
     for (const k of Object.keys(newSettings)) if (!(k in keep)) delete (newSettings as Record<string, unknown>)[k];
   } else if (newSettings) delete newSettings.analysis;
-  if (template === "analysis" && newSettings?.analysis && !metricIds) { const r = readRecipe(newSettings.analysis); if (!r) throw new Refused("That analysis can't be pinned."); metricIds = recipeMetricIds(r); }
+  if (template === "analysis" && newSettings?.analysis) { const pinned = await pinnedForUpdate(actor, cur.settings?.analysis, newSettings.analysis, metricIds); newSettings.analysis = pinned.analysis; metricIds = pinned.metricIds; }
   if (newSettings && template === "design") newSettings.design = await allowedDesign(actor, newSettings.design, cur.settings?.design);
   else if (newSettings) delete newSettings.design;
   if (patch.template === "design" && !(newSettings?.design ?? cur.settings?.design)) throw new Forbidden();

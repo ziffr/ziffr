@@ -136,6 +136,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     numberStyle: full.numberStyle,
     attainmentMethod: full.attainmentMethod,
     ...(full.today ? { today: full.today } : {}),
+    // What the plan includes (the same for everyone): so a paid question is not worked out again on a link after a lapse (spec 0116).
+    ...(full.plan ? { plan: full.plan } : {}),
   };
 }
 
@@ -167,7 +169,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   if (type === "dashboard") {
     const { data } = await db().from("widgets").select("*").eq("dashboard_id", id).eq("workspace_id", ws).order("y").order("x");
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
-    widgets = ((await openRows("widgets", ws, data)) as Widget[]).map(widgetWithoutOutside);
+    widgets = ((await openRows("widgets", ws, data)) as Widget[]).map((w) => widgetWithoutOutside(w));
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);

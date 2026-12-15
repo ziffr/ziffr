@@ -391,6 +391,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     yearStart,
     numberStyle,
     attainmentMethod,
+    // What the plan includes of the paid Analyses and Recipes: the same for everyone, so a saved paid result can be drawn dated and a Recipe left unrun (spec 0116).
+    plan: await (await import("./analyses-plan")).analysesPlanOf(ws), // lazy: Feature Access reaches the Prompt code, and a static import would load that too early
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
     submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
   };

@@ -9,6 +9,7 @@ import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin } from "./packs";
 import { packLogoAddress } from "./brand-logo";
 import { ensureBaseline, recordVersion } from "./versions";
@@ -104,6 +105,8 @@ export type UpdateItem = {
   /** add: added; replace: the copy becomes the new version; offer: the copy stays, the new version waits beside it;
    * delete: removed with the Pack; unmark: kept, no longer from the Pack; skip: removed here, not added again; none. */
   outcome: "add" | "replace" | "offer" | "delete" | "unmark" | "skip" | "none";
+  /** An Analysis Recipe (or a template holding one) the plan does not include: an installed copy stays untouched, a new one is not added. */
+  leftOut?: true;
   /** A Metric entry whose new version suggests an Allowed range (spec 0107): the lowest and highest, either may be null.
    * Only a suggestion kept on the Metric Catalog entry: no Metric is given a range by an update, and nothing applies one
    * while the range is off for people. This plan is for Owners and Admins only (planUpdate). */
@@ -116,6 +119,8 @@ export type UpdatePlan = {
   /** A new major version "may change how things look or work". */
   major: boolean;
   items: UpdateItem[];
+  /** Names of the Recipes (and templates holding one) this plan leaves out, installed or new. */
+  leftOut?: string[];
   assistantTexts: { path: string; text: string }[];
   /** The logo before (its address on this site, null when none) and after (the new file's, a data address checked again),
    * and whether they differ, for the update page to show side by side (spec 0039). */
@@ -153,7 +158,8 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   if (!res.ok) return { ok: false as const, problems: res.problems };
   const pack = res.pack;
   const copies = await copiesOf(actor, installId);
-  const next = storedItems(pack);
+  // The same rule as installing: nothing that draws an Analysis Recipe is added where the plan has no Recipes (spec 0116).
+  const { stored: next, leftOut, leftOutKeys } = await withoutRecipesWhereNotIncluded(actor, storedItems(pack));
   const nextItems: { table: Table; key: string; kind: ItemKind; name: string; hash: string; row: Record<string, unknown> }[] = [
     ...next.catalog.map((r) => ({ table: "catalog" as const, key: r.key, kind: "metric" as const, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
     ...next.templates.map((r) => ({ table: "templates" as const, key: r.key, kind: r.kind as ItemKind, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
@@ -198,7 +204,12 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
       items.push({ key: n.key, kind: n.kind, name: c.name, change: "changed", changedHere, outcome: "offer" });
     }
   }
-  for (const c of copies) if (!nextKeys.has(c.key)) leave(c, "removed");
+  // A Recipe the plan leaves out is not "removed from the Pack": an installed copy stays as it is (a lapse must not delete work), named as left out.
+  for (const c of copies) {
+    if (nextKeys.has(c.key)) continue;
+    if (leftOutKeys.has(c.key)) items.push({ key: c.key, kind: c.kind, name: c.name, change: "same", changedHere: c.currentHash !== c.installedHash, outcome: "none", leftOut: true });
+    else leave(c, "removed");
+  }
   // Say which entries suggest a range, so the update page can show it beside the item.
   for (const n of nextItems) {
     if (n.table !== "catalog" || (n.row.allowed_min == null && n.row.allowed_max == null)) continue;
@@ -212,8 +223,8 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const was = oldLogo;
   const now = safeLogo(pack);
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
-  const plan: UpdatePlan = { from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
-  return { ok: true as const, plan, ops, pack, stored: next };
+  const plan: UpdatePlan = { from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
+  return { ok: true as const, plan, ops, pack, stored: next, keptKeys: copies.filter((c) => leftOutKeys.has(c.key) && !nextKeys.has(c.key)).map((c) => c.key) };
 }
 
 /** What updating an installed Pack from a newer file would do (Owners and Admins); nothing is written. */
@@ -242,7 +253,7 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   const logoChange = was === now ? "same" : !was ? "added" : !now ? "removed" : "changed";
   const { error } = await db().rpc("update_pack", {
     p_workspace: actor.workspaceId, p_install: Number(installId), p_by: actor.personId,
-    p_install_row: { version: res.pack.version, license: res.pack.license, manifest: keptManifest(res.pack, origin, res.stored), item_keys: itemKeys(res.stored), source: origin.source, signed: origin.signed },
+    p_install_row: { version: res.pack.version, license: res.pack.license, manifest: keptManifest(res.pack, origin, res.stored), item_keys: [...itemKeys(res.stored), ...res.keptKeys], source: origin.source, signed: origin.signed },
     p_ops: res.ops,
   });
   if (error?.code === "40001") throw new Error("Something of this Starter Kit changed meanwhile; choose the file again to see what an update does now.");

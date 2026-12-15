@@ -59,6 +59,8 @@ export async function addViewDesign(actor: Actor, text: string): Promise<AddResu
   assertManages(actor);
   const res = checkViewDesign(typeof text === "string" ? text : "");
   if (!res.ok) return res;
+  // A design that carries an Analysis Recipe is a Recipe added: it needs the plan's Recipes (spec 0116, decision 1). Nothing is stored otherwise.
+  if (res.design.analysis) await (await import("./analyses-save")).assertRecipesAllowed(actor);
   const { count } = await db().from("view_designs").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
   if ((count ?? 0) >= MAX_WORKSPACE_DESIGNS) throw new Error(`A Workspace keeps at most ${MAX_WORKSPACE_DESIGNS} View Designs; remove one first.`);
   const { data, error } = await db().from("view_designs").insert({ workspace_id: actor.workspaceId, name: res.design.name, body: res.design, added_by: actor.personId }).select("id").single();

@@ -134,6 +134,7 @@ function cut(data: CanvasData, ids: ReadonlySet<number>, series: Record<string, 
     numberStyle: data.numberStyle,
     attainmentMethod: data.attainmentMethod,
     today: data.today,
+    ...(data.plan ? { plan: data.plan } : {}),
   };
 }
 

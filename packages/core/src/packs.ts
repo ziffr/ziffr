@@ -26,6 +26,7 @@ import { cleanLogo, logoRatio, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { packOtherNames } from "./pack-other-names";
 import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
+import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
 import { madeUpPackId } from "./practice-relations";
@@ -320,6 +321,12 @@ export async function installPackFile(actor: Actor, text: string, confirmed: { u
 /** Installs a Pack's file from `origin`: an unsigned one only after the person confirmed it; texts aimed at assistants
  * only after they were read. Everything else as for an upload. */
 export async function installPack(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<number> {
+  return (await installPackReport(actor, text, origin, confirmed)).id;
+}
+
+/** `installPack`, and with the id the names of the Analysis Recipes left out because the plan has none (spec 0116: a Starter Kit's
+ * Recipes are not installed without `analysis_recipes`; the rest of the Pack is, and the person is told which were left out). */
+export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ id: number; leftOut: string[] }> {
   assertManages(actor);
   const res = checkPack(typeof text === "string" ? text : "");
   if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
@@ -328,7 +335,10 @@ export async function installPack(actor: Actor, text: string, origin: PackOrigin
   if (res.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   const blocked = await blockedFor(actor, pack);
   if (blocked) throw new Forbidden(blocked);
-  const stored = storedItems(pack);
+  const whole = storedItems(pack);
+  // Without Recipes in the plan the Pack's Analysis Recipes are left out (not refused whole): the manifest and keys follow what is kept.
+  // Also a View Design of the Pack that draws a Recipe, and a template that holds one in its design, is left out (not only the `analyses` list).
+  const { stored, leftOut } = await withoutRecipesWhereNotIncluded(actor, whole);
   const { data, error } = await db().rpc("install_pack", {
     p_workspace: actor.workspaceId,
     p_by: actor.personId,
@@ -346,8 +356,8 @@ export async function installPack(actor: Actor, text: string, origin: PackOrigin
     throw new Error(twice ? `${pack.name} is installed already.` : named ? "This Workspace's Metric Catalog has an entry of the same name as one of this Starter Kit's already; nothing was added." : "The Starter Kit could not be installed; nothing was added.");
   }
   const id = Number(data);
-  await audit(actor, { kind: "pack.installed", object: { type: "pack", id, name: pack.name }, details: { pack: pack.id, version: pack.version, source: origin.source, signed: origin.signed, ...(pack.logo === undefined ? {} : { logo: true, themes_with_logo: stored.themes.filter((t) => t.slides.logo).length }) } });
-  return id;
+  await audit(actor, { kind: "pack.installed", object: { type: "pack", id, name: pack.name }, details: { pack: pack.id, version: pack.version, source: origin.source, signed: origin.signed, ...(leftOut.length ? { recipes_left_out: leftOut } : {}), ...(pack.logo === undefined ? {} : { logo: true, themes_with_logo: stored.themes.filter((t) => t.slides.logo).length }) } });
+  return { id, leftOut };
 }
 
 /** One installed Pack as the Packs page lists it, with what it added that is still marked as from it. */

@@ -110,9 +110,22 @@ export function assertNoOutsideContent(document: unknown, what: "deck" | "layout
 }
 
 /** A widget as it may be shown: a free layout without anything from other sites (see stripOutsideContent). */
-export function widgetWithoutOutside<W extends { settings?: unknown }>(w: W): W {
-  const canvas = (w.settings as { canvas?: { document?: unknown } | null } | null | undefined)?.canvas;
-  if (!canvas?.document) return w;
+export function widgetWithoutOutside<W extends { settings?: unknown }>(w: W, keptFor?: string): W {
+  const one = withoutKeptResult(w, keptFor);
+  const canvas = (one.settings as { canvas?: { document?: unknown } | null } | null | undefined)?.canvas;
+  if (!canvas?.document) return one;
   const document = stripOutsideContent(canvas.document);
-  return document === canvas.document ? w : { ...w, settings: { ...(w.settings as object), canvas: { ...canvas, document } } };
+  return document === canvas.document ? one : { ...one, settings: { ...(one.settings as object), canvas: { ...canvas, document } } };
+}
+
+/** A pinned analysis's saved result (`settings.analysis.kept`, spec 0116) is the saver's own run, never cut for another viewer, so it
+ * leaves on the server: only the person who saved it (`keptFor`, and only while the plan has lapsed) is sent it back. Every View Link,
+ * Snapshot, deck and other viewer gets none and the plan sentence instead (spec 0116 decision 4, amended: visibility is the product). */
+export function withoutKeptResult<W extends { settings?: unknown }>(w: W, keptFor?: string): W {
+  const a = (w.settings as { analysis?: { kept?: { by?: unknown } } } | null | undefined)?.analysis;
+  if (!a || typeof a !== "object" || !("kept" in a)) return w;
+  if (keptFor !== undefined && a.kept?.by === keptFor) return w;
+  const rest = { ...a };
+  delete rest.kept;
+  return { ...w, settings: { ...(w.settings as object), analysis: rest } };
 }

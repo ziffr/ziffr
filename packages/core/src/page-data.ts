@@ -1,6 +1,7 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
 import { withoutAllowedRange } from "./outsider-cut";
+import { analysesPlanOf } from "./analyses-plan";
 import { choosable } from "./connectors/index";
 import { track } from "./analytics";
 import { mayReadMessage } from "./total-views";
@@ -17,6 +18,7 @@ import { withoutRound } from "./approval-takers";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures } from "./access";
+import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { getMetrics, getObservation, getSeriesOf, heldPeriods } from "./workspace-data";
 import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
@@ -293,7 +295,22 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
 /** The actor's saved widgets (their Pool). */
 export async function savedWidgets(actor: Actor): Promise<Widget[]> {
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("saved", true).order("id");
-  return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(widgetWithoutOutside), true);
+  return resolveTagWidgets(actor, await withoutOutsideFor(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]), true);
+}
+
+/** The widgets as they may be shown to `actor`: nothing from other sites, and a pinned analysis's saved result only to the person who saved it,
+ * only once the plan has lapsed, and only while they still see EVERY Metric it was worked out over (rule 3: losing sight of one ends it, so
+ * the saver then gets the plan sentence like anyone else; spec 0116 decision 4). */
+async function withoutOutsideFor(actor: Actor, widgets: Widget[]): Promise<Widget[]> {
+  const holdsKept = (w: Widget) => (w.settings as { analysis?: object } | null | undefined)?.analysis !== undefined && "kept" in ((w.settings as { analysis: object }).analysis);
+  const lapsed = widgets.some(holdsKept) && !(await analysesPlanOf(actor.workspaceId)).analysesPaid;
+  let seen: Set<number> | null = null;
+  if (lapsed) { const all = await getMetrics(actor.workspaceId); seen = await visibleMetricIds(actor.workspaceId, actor.personId, all); }
+  return widgets.map((w) => {
+    const recipe = seen ? readRecipe((w.settings as { analysis?: unknown } | null | undefined)?.analysis) : null;
+    const sees = !!recipe && !!seen && recipeMetricIds(recipe).every((id) => seen.has(id));
+    return widgetWithoutOutside(w, sees ? actor.personId : undefined);
+  });
 }
 
 /** A deck's slides as the slide editor and the decks list get them. A made deck's description never leaves here: it holds
@@ -336,7 +353,7 @@ export async function dashboardWidgets(actor: Actor, dashboardId: number): Promi
   if (!dash) throw new Forbidden();
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).order("y").order("x");
   // A widget of "all Metrics tagged X" draws what this viewer sees on their own, not what the dashboard's Share opens (spec 0038).
-  return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(widgetWithoutOutside), dash.role === "owner" || dash.role === "editor");
+  return resolveTagWidgets(actor, await withoutOutsideFor(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]), dash.role === "owner" || dash.role === "editor");
 }
 
 /** For a dashboard of the workspace that is not shared with the actor: whom to ask. Null when there is none here. */

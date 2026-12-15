@@ -24,7 +24,8 @@ import { db } from "./db";
 import { mapBreakdownLabels, openFrozenData, openObject, opening, sealFrozenData, sealing, sealObject, mapSettingsWords, WORD_KEYS } from "./sealed-words";
 import { openRows, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
-import { widgetWithoutOutside } from "./deck-content";
+import { widgetWithoutOutside, withoutKeptResult } from "./deck-content";
+import { analysesPlanOf } from "./analyses-plan";
 import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import type { OfferedTile } from "./offered-dashboards";
 import { dataAsOf, firstValueEnd, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
@@ -131,7 +132,7 @@ async function snapshotWidgets(actor: Actor, dashboardId: number): Promise<{ wid
   const { data: rows } = await db().from("widgets").select("*").eq("workspace_id", ws).eq("dashboard_id", dashboardId).order("y").order("x");
   // Nothing in a free layout may load from another site when shown (spec 0009).
   // A widget of "all Metrics tagged X" is kept with the Metrics the person taking it sees now, and follows the Tag no more (spec 0038).
-  const widgets = await recordedWidgets(actor, ((await openRows("widgets", ws, rows)) as Widget[]).map(widgetWithoutOutside));
+  const widgets = await recordedWidgets(actor, ((await openRows("widgets", ws, rows)) as Widget[]).map((w) => widgetWithoutOutside(w)));
   return { widgets, metricIds: [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))] };
 }
 
@@ -406,7 +407,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A View Link also keeps to the Metrics agreed when it was made.
   // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
   const visible = new Set([...(allowed ? [...seen].filter((m) => allowed.includes(m)) : seen), ...Object.keys(offered ?? {}).map(Number)]);
-  const shown = widgets.filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((m) => visible.has(m)));
+  const shown = widgets.filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((m) => visible.has(m))).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
   const ids = new Set(data.metrics.map((m) => m.id).filter((m) => visible.has(m)));
   // Quarters are drawn from the workspace's year start now: a Snapshot taken under another keeps its values, and
   // Comparisons are computed, so they follow (spec 0017). Its numbers are written in the Number Style of now, and a
@@ -420,7 +421,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A Total's period the copy kept is given only if it is open now, or the reader sees every Metric counted in it then.
   const totals = await allowedNow(actor.workspaceId, (data as KeptData).rests, (m) => visible.has(m));
   const gone = data.metrics.filter((m) => deleted.has(m.id) && ids.has(m.id)).map((m) => m.name);
-  return { widgets: shown, data: { ...shownData(kept, ids, themeId, totals), ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
+  return { widgets: shown, data: { ...shownData(kept, ids, themeId, totals), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
 }
 
 /** What a View Link to a Snapshot shows (#178), read from the Snapshot each time it is opened: what it kept and the

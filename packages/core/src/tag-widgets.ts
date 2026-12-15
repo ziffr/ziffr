@@ -11,6 +11,7 @@ import { tagSight } from "./tag-sight";
 import { openRows } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
 import type { Widget, WidgetSettings } from "./types";
+import { withoutKeptResult } from "./deck-content";
 
 /** Whether the widget shows a Tag instead of a list. */
 export const isTagWidget = (w: Pick<Widget, "settings">): boolean => tagSourceId(w.settings) !== null;
@@ -65,5 +66,6 @@ export async function tagWidgetsOf(workspaceId: string, dashboardId: number): Pr
 /** A widget as a copy that records the Metrics drawn now for the actor (a deck, a Snapshot): the list, no Tag to follow. */
 export async function recordedWidgets(actor: Actor, widgets: Widget[]): Promise<Widget[]> {
   const drawn = await resolveTagWidgets(actor, widgets, false);
-  return drawn.map((w) => (isTagWidget(w) ? { ...w, settings: withoutTagSource(w.settings) } : w));
+  // A saved analysis result is the saver's own run and is never copied into a deck or a Snapshot (see withoutKeptResult).
+  return drawn.map((w) => withoutKeptResult(isTagWidget(w) ? { ...w, settings: withoutTagSource(w.settings) } : w));
 }
