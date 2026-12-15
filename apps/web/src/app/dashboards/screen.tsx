@@ -9,6 +9,7 @@ import { useEffect, useState, useTransition } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
 import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users } from "lucide-react";
 import { NewDashboardDialog } from "@/components/new-dashboard-dialog";
+import { useDeleteDashboard } from "@/components/delete-dashboard-dialog";
 import { SaveDashboardTemplateDialog } from "@/components/save-dashboard-template-dialog";
 import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
 import { GridStage, scaledGrid, useAddWidget } from "@/components/dashboard-add";
@@ -252,6 +253,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   const mainEntry: MenuEntry = { label: "Set as main dashboard", icon: <Home aria-hidden />, checked: current?.id === homeShown, hint: current?.id === homeShown ? "Dashboards opens on this dashboard" : "Open Dashboards on this dashboard", onSelect: () => { if (current) setMain(current); } };
   const [newOpen, setNewOpen] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
+  const del = useDeleteDashboard(current, demo);
   const [makingDeck, setMakingDeck] = useState(false);
   const metricSet = useMetricSet(current, mayChange, demo, data);
   const newDashboard = () => setNewOpen(true);
@@ -263,6 +265,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       {snapshotEntry.dialogs}
       {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={inUse(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
       {makingDeck && current && <MakeDeckDialog key={current.id} source={{ dashboardId: current.id, snapshots: snapshots.filter((s) => s.shownAt) }} onClose={() => setMakingDeck(false)} />}
+      {del.dialog}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}
       <div className="min-w-0">
 
@@ -313,6 +316,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                   ...(editable && widgets.length ? [{ label: "Save as template", icon: <LayoutTemplate aria-hidden />, onSelect: () => setSavingTemplate(true) }] : []),
                   ] : []),
                 ]}
+                after={del.after}
               >
                 {/* Looking: Present and Edit. Editing: Add widget and Done (spec 0080). */}
                 {editing && mayChange && <Button variant="outline" aria-expanded={add.open} aria-controls={add.beside ? "add-widget" : undefined} onClick={add.open ? add.close : add.openAdd}><Plus aria-hidden /> Add widget</Button>}
