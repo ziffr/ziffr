@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import { db } from "./db";
+import { markNotUseful, muteMetric, mutedMetrics, myHeadsUps } from "./heads-up-state";
 import { listHeadsUps, resetHeadsUpBudget, scanWorkspace } from "./heads-ups";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -185,5 +186,25 @@ describe("when the Offer ends", () => {
     await s.scan();
     expect(await s.offeredRows()).toHaveLength(1); // a hide is not an end: kept
     expect(await s.told(s.mine, "member")).toEqual([]); // still hidden after the scan
+  });
+});
+
+describe("Not useful and Mute", () => {
+  it("a member mutes an Offered Metric and marks its Heads-up Not useful; a Guest and a Metric not offered are refused alike", async () => {
+    const s = await setup(); await s.offer(); await s.scan();
+    const list = async () => (await myHeadsUps(s.mine, { audience: "member" })).items.filter((h) => h.metrics.includes(s.visits.id));
+    const [head] = await list();
+    const gone = "That Heads-up is not there any more.";
+    await expect(muteMetric(s.actor(s.guest, "guest"), s.visits.id)).rejects.toThrow(gone);
+    const unoffered = await s.src.metric(s.owner, { name: "Private" });
+    await expect(muteMetric(s.mine, unoffered.id)).rejects.toThrow(gone);
+    await markNotUseful(s.mine, head.key);
+    expect((await list()).map((h) => h.key)).not.toContain(head.key);
+    await muteMetric(s.mine, s.visits.id);
+    expect(await list()).toEqual([]);
+    expect(await mutedMetrics(s.mine)).toEqual([{ id: s.visits.id, name: "Visits (Source dept)" }]);
+    await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.visits.id));
+    expect(await mutedMetrics(s.mine)).toEqual([]);
+    await expect(markNotUseful(s.mine, head.key)).rejects.toThrow(gone);
   });
 });

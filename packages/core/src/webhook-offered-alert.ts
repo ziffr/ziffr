@@ -42,7 +42,7 @@ export async function offeredAlertHearing(send: { workspace_id: string; webhook_
   if (!seat || !["owner", "admin", "member"].includes(String(seat.role))) return null;
   const [alert] = await openRows("alerts", ws, [data as Record<string, unknown>]);
   const c = alertConditionOf({ kind: alert.kind as never, level: (alert.level as string | null) ?? null });
-  if (!c || (c.kind !== "at_or_above" && c.kind !== "below" && c.kind !== "changed_more")) return null;
+  if (!c || c.kind === "missing_after_due") return null;
   const metricId = Number(data.metric_id);
   // Served to the person as a member first: an Offer that ended, a maker who lost the right or a Workspace that stopped
   // accepting sends nothing and says nothing. Only a Metric served to the members but not beyond them is the switch.
@@ -58,6 +58,6 @@ export async function offeredAlertHearing(send: { workspace_id: string; webhook_
   // The same cut as a View Link: what a tile shows, nothing inside-only.
   const tile = forOutsiders({ state: "available" as const, metric: { ...offered } });
   const value = formatValue(words, Number(view.value), ctx.style);
-  const level = c.kind === "changed_more" ? c.share : c.value;
+  const level = c.kind === "at_or_above" || c.kind === "below" ? c.value : c.share;
   return { full: buildAlertFiredMessage({ metric: { id: offered.id, name: tile.metric.name }, period, value, target: null, condition: { kind: c.kind, level: level ?? "" }, link: linkTo("/settings/alerts") }, env), redacted: null };
 }
