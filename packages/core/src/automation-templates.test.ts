@@ -662,6 +662,7 @@ describe("every Feed template meets the same contract", () => {
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
     any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
     excel: { items: [{ json: { metric: "m-a", value: 1, period: 45931 } }, { json: { Metric: "m-b", Value: 2 } }], past: "2025-10-01" },
+    notion: { items: [{ json: { properties: { Metric: { type: "title", title: [{ plain_text: "m-a" }] }, Value: { type: "number", number: 1 }, Period: { type: "date", date: { start: "2025-10-01" } } } } }, { json: { properties: { metric: { type: "rich_text", rich_text: [{ plain_text: "m-b" }] }, value: { type: "number", number: 2 } } } }], past: "2025-10-01" },
     airtable: { items: [{ json: { id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01" } } }, { json: { id: "rec2", fields: { metric: "m-b", value: 2 } } }], past: "2025-10-01" },
     "google-sheets": { items: [{ json: { metric: "m-a", value: "1", period: "2025-10-01" } }, { json: { metric: "m-b", value: "2" } }], past: "2025-10-01" },
     stripe: {
