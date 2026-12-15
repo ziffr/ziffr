@@ -164,6 +164,19 @@ describe("get_starter (ticket #1466)", () => {
     expect(tool?.description).toMatch(/Take what the person already said in this conversation and ask only for what is missing/);
   });
 
+  it("tells the weekly review and how-did-we-do apart, labels suggestions and reads directions from the figures", async () => {
+    const { client } = await connect();
+    const desc = (await client.listTools()).tools.find((t) => t.name === "get_starter")?.description ?? "";
+    expect(desc).toMatch(/^- how_did_we_do: .*how are we doing, what should we do/m);
+    expect(desc).toMatch(/^- weekly_review: .*routine weekly look[^]*how_did_we_do/m);
+    expect(desc).not.toMatch(/^- weekly_review: .*how things are going/m);
+    for (const name of ["how_did_we_do", "why_did_it_change", "will_we_make_it"]) {
+      const text = textOf(await client.getPrompt({ name }));
+      expect(text, name).toContain("My suggestion (not from Ziffr)");
+      expect(text, name).toMatch(/every direction \(up, down, faster, slower\)[^]*never from your memory of the trend[^]*latest period rose, say so, even when the longer trend is down/);
+    }
+  });
+
   it("answers every Starter with the prompt's own steps, and calls nothing in Ziffr", async () => {
     const { client, calls } = await connect();
     for (const name of STARTER_NAMES) {
