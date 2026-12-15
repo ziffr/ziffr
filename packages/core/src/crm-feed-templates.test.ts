@@ -33,7 +33,7 @@ function clockAt(at: string) {
 /** Runs one Code node as n8n does: an async function with `$` and `$input`. */
 async function run(wf: Workflow, name: string, nodes: Nodes, o: { input?: Item[]; at?: string } = {}): Promise<Item[]> {
   const input = o.input ?? [{ json: {} }];
-  const sandbox = { $: (n: string) => ({ first: () => nodes[n][0], all: () => nodes[n] }), $input: { first: () => input[0], all: () => input }, Date: clockAt(o.at ?? MONDAY) };
+  const sandbox = { $: (n: string) => ({ first: () => nodes[n][0], all: () => nodes[n] }), $input: { first: () => input[0], all: () => input }, $execution: { id: "42" }, Date: clockAt(o.at ?? MONDAY) };
   return (vm.runInNewContext(`(async function(){${nodeOf(wf, name).parameters.jsCode}})`, sandbox) as () => Promise<Item[]>)();
 }
 /** The value an n8n expression "={{ … }}" stands for, given what the earlier nodes handed over. */
@@ -422,7 +422,9 @@ describe("attio-forecast-feed.json", () => {
   const wf = load("attio");
   const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string; metrics?: Param[]; yearStart?: number } = {}) => attioFlow(reads, o);
   /** What n8n would send to Attio for one of the deal reads, with the Stages node's answer. */
-  const asked = (name: string, st?: Param) => JSON.parse(worked((nodeOf(wf, name).parameters as { jsonBody: string }).jsonBody, attio({ st })));
+  const SPAN = { yearFirst: "2026-01-01", today: "2026-12-15", quarterFirst: "2026-10-01", nextLast: "2027-03-31" };
+  const asked = (name: string, st?: Param, close = "close_date") => JSON.parse(worked((nodeOf(wf, name).parameters as { jsonBody: string }).jsonBody, { ...attio({ st }), Period: one(SPAN), Settings: settings({ closeDateAttribute: close }) }));
+  const dated = (stages: string[], from: string, to: string) => ({ filter: { $and: [{ $or: stages.map((stage) => ({ stage })) }, { close_date: { $gte: from } }, { close_date: { $lte: to } }] }, limit: 500, offset: 0 });
   it("only reads: stages with GET, deals with the query POST, rates with GET; the key in a credential, retried on a 429", () => {
     const http = crmReads(wf);
     expect(http.map((n) => n.name).sort()).toEqual(["Read Deals object", "Read lost deals", "Read open deals", "Read rates", "Read stages", "Read won deals"]);
@@ -435,16 +437,21 @@ describe("attio-forecast-feed.json", () => {
       expect(JSON.stringify(n.parameters.options)).toContain("$pageCount * 500");
       expect(JSON.stringify(n.parameters.options)).toContain('"maxRequests":100');
     }
-    expect(nodeOf(wf, "Read open deals").executeOnce).toBe(true);
-    expect(nodeOf(wf, "Read lost deals").executeOnce).toBe(true);
+    // The three reads start together from "Check stages" and each fills its own input of "Deals read", which waits for all three.
+    expect(wf.connections["Check stages"].main[0].map((c) => c.node)).toEqual(["Read won deals", "Read lost deals", "Read open deals"]);
+    expect(["Read won deals", "Read lost deals", "Read open deals"].map((n) => wf.connections[n].main[0][0])).toEqual([0, 1, 2].map((index) => ({ node: "Deals read", type: "main", index })));
     expect(nodeOf(wf, "Read rates").parameters).toMatchObject({ method: "GET", url: "https://api.frankfurter.dev/v1/latest", authentication: "none" });
     expect(nodeOf(wf, "Read rates").onError).toBe("continueRegularOutput");
     expect(JSON.stringify(wf)).not.toMatch(/n8n-nodes-attio/);
   });
   it("asks for the deals of the stages in the Stages node, nothing built from other text; an empty list asks for one deal it ignores", () => {
-    expect(asked("Read won deals")).toEqual({ filter: { $or: [{ stage: "Won" }] }, limit: 500, offset: 0 });
-    expect(asked("Read lost deals")).toEqual({ filter: { $or: [{ stage: "Lost" }] }, limit: 500, offset: 0 });
-    expect(asked("Read open deals")).toEqual({ filter: { $or: [{ stage: "Lead" }, { stage: "Negotiation" }] }, limit: 500, offset: 0 });
+    // Only deals closing in the span the figures need, a day wider each side (the Figures node checks the exact span): this Fiscal Year up to today for won and lost, this and next quarter for open.
+    expect(asked("Read won deals")).toEqual(dated(["Won"], "2025-12-31", "2026-12-16"));
+    expect(asked("Read lost deals")).toEqual(dated(["Lost"], "2025-12-31", "2026-12-16"));
+    expect(asked("Read open deals")).toEqual(dated(["Lead", "Negotiation"], "2026-09-30", "2027-04-01"));
+    // No close date attribute named (or one that is not a slug): the stages alone, as before; nothing is built from other text.
+    expect(asked("Read won deals", undefined, "")).toEqual({ filter: { $or: [{ stage: "Won" }] }, limit: 500, offset: 0 });
+    expect(asked("Read won deals", undefined, "x\"}, {$or")).toEqual({ filter: { $or: [{ stage: "Won" }] }, limit: 500, offset: 0 });
     expect(asked("Read lost deals", { lost: [] })).toEqual({ limit: 1, offset: 0 });
   });
   it("adds up every figure in the home currency with the rate of the day, filed under the quarter (the year under the year)", async () => {

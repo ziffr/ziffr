@@ -21,7 +21,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
 
-const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
+const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.merge", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
 const TRIGGERS = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"]);
 
 describe("every template in docs/automations: generated", () => {
@@ -782,7 +782,7 @@ describe("every Feed template meets the same contract", () => {
         const out = (await run(metricsOf([src.past], src.past)))[0].json.items as Param[];
         expect(out.some((i) => i.metric === "m-a" && i.period === src.past)).toBe(true);
       });
-      it("gives one key for the same figures, made from the figures only", async () => {
+      it("gives one key for the same figures in one run, made from the figures (and, for a State Feed, the run)", async () => {
         const a = String((await run(metricsOf([])))[0].json.key);
         expect(String((await run(metricsOf([])))[0].json.key)).toBe(a);
         expect(a).not.toMatch(/\d{4}-\d{2}-\d{2}/);
@@ -799,7 +799,7 @@ describe("every Feed template meets the same contract", () => {
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
         // The Attio template differs by one line on purpose: it sends a past period again (a State Feed replaces what changed).
-        const same = (text: string) => text.replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
+        const same = (text: string) => text.replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
         expect(same(finish(t.file))).toBe(finish("google-sheets-feed.json"));
       });
       it("is wired in one order: schedule, settings, what is filled, the source, figures, shape, send, check", () => {
@@ -809,13 +809,15 @@ describe("every Feed template meets the same contract", () => {
         for (;;) { seen.push(at); const next = wf.connections[at]?.main[0]?.[0]?.node; if (!next) break; at = next; }
         // The Attio template also has a Webhook path and a last node that frees its lock: not part of the weekly order.
         const weekly = seen.filter((n) => !ATTIO_WEBHOOK_PATH.has(n));
+        // The Attio template reads its deals side by side: the walk follows the first of them; the other two start from the same node and end in the same merge.
+        const PARALLEL_READS = new Set(wf.nodes.some((n) => n.name === "Deals read") ? ["Read lost deals", "Read open deals"] : []);
         expect(weekly.slice(1, 3)).toEqual(order);
         expect(weekly.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
         // Route's four ways out: done, wait (back to Send to Ziffr with the same key), stop (the one named error node), lookup (ask what Ziffr recorded, then the error node).
         expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
         expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
+        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !PARALLEL_READS.has(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
       });
       it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();
@@ -846,6 +848,7 @@ async function runNode(wf: Workflow, name: string, o: { items: { json: Param }[]
     $input: { first: () => o.items[0], all: () => o.items },
     $: (n: string) => ({ first: () => nodes[n][0], all: () => nodes[n] }),
     $getWorkflowStaticData: () => o.state ?? {},
+    $execution: { id: "42" },
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require: (m: string) => { if (m !== "crypto") throw new Error(`module ${m}`); return require("node:crypto"); },
     Buffer, Date: FakeDate, JSON, Object, Math, Set, Number, String, RegExp, Array,
