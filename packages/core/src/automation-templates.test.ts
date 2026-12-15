@@ -692,7 +692,7 @@ describe("every Feed template meets the same contract", () => {
   /** A CRM forecast template: its reads, beside what its nodes before the sums hand over (crm-feed-templates.test.ts). */
   const crm = (reads: Record<string, { json: Param }[]>) => ({
     nodes: {
-      Settings: [{ json: { closedMetric: "m-a", pipelineMetric: "m-b", currency: "eur" } }],
+      Settings: [{ json: { closedMetric: "m-a", pipelineMetric: "m-b", currency: "eur", homeCurrency: "eur" } }],
       Owners: [{ json: { owners: [] } }],
       Week: [{ json: { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", fromMs: Date.UTC(2025, 9, 1), wonBeforeMs: Date.UTC(2025, 9, 6), snapshot: true } }],
       ...reads,
@@ -728,6 +728,7 @@ describe("every Feed template meets the same contract", () => {
     "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
     "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
+    "attio-forecast": crm({ "Stages": [{ json: { stages: { won: ["Won"], open: ["Lead"], commit: [], bestCase: [] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
   };
   it("has a fixture for each template listed, and none for one that is not", () => {
     expect(Object.keys(SOURCES).sort()).toEqual(ids.map((t) => t.id).sort());

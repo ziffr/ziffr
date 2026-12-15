@@ -16,7 +16,7 @@ type Nodes = Record<string, Item[]>;
 const load = (crm: string) => JSON.parse(readFileSync(repoFile(`docs/automations/${crm}-forecast-feed.json`), "utf8")) as Workflow;
 const nodeOf = (wf: Workflow, name: string) => wf.nodes.find((n) => n.name === name)!;
 const one = (json: Param): Item[] => [{ json }];
-const CRMS = ["hubspot", "salesforce", "pipedrive"] as const;
+const CRMS = ["hubspot", "salesforce", "pipedrive", "attio"] as const;
 /** The requests of a template that go to Ziffr; every other one reads the CRM. */
 const TO_ZIFFR = ["What is filled", "Send to Ziffr", "What Ziffr recorded"];
 const crmReads = (wf: Workflow) => wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !TO_ZIFFR.includes(n.name));
@@ -336,8 +336,115 @@ describe("pipedrive-forecast-feed.json", () => {
   });
 });
 
+// ---- Attio: stages named by the person, a date attribute, amounts converted in the workflow ----
+const ST = { won: ["Won"], open: ["Lead", "Negotiation"], commit: ["Negotiation"], bestCase: [] as string[] };
+const ATTIO_OWNER_A = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+const ATTIO_OWNER_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
+const adeal = (id: string, owner: string, stage: string, amount: number | null, code: string | null, extra: Param = {}, activeFrom?: string) => ({
+  id: { record_id: id }, values: { name: [{ value: "SECRET deal" }], stage: [{ status: { title: stage }, ...(activeFrom ? { active_from: activeFrom } : {}) }], owner: [{ referenced_actor_type: "workspace-member", referenced_actor_id: owner }], ...(amount === null ? {} : { value: [{ currency_value: amount, currency_code: code }] }), ...extra },
+});
+const closes = (day: string) => ({ close_date: [{ value: day }] });
+const apage = (data: unknown[]) => ({ json: { data } });
+const fullPage = (n: number) => apage(Array.from({ length: n }, (_, i) => adeal("f" + i, ATTIO_OWNER_A, "Lead", 1, "EUR", closes("2026-11-01"))));
+/** Won: A won 100 EUR on 2 Oct and 110 USD on 3 Oct (rate 1.1: 100 EUR), B won 1000 on 18 Oct, one in September and one on 19 Oct (outside). Open: Lead 200 A, Negotiation 300 B, Lead 400 B in January (outside). */
+const attio = (o: { won?: Item[]; open?: Item[]; stages?: unknown[]; rates?: Param; st?: Param } = {}): Nodes => ({
+  Stages: one({ stages: { ...ST, ...o.st } }),
+  "Read stages": one({ data: o.stages ?? [{ title: "Lead" }, { title: "Negotiation" }, { title: "Won" }, { title: "Lost" }] }),
+  "Read won deals": o.won ?? [apage([
+    adeal("1", ATTIO_OWNER_A, "Won", 100, "EUR", closes("2026-10-02")), adeal("2", ATTIO_OWNER_A, "Won", 110, "USD", closes("2026-10-03")),
+    adeal("3", ATTIO_OWNER_B, "Won", 1000, "EUR", closes("2026-10-18")), adeal("4", ATTIO_OWNER_B, "Won", 999, "EUR", closes("2026-09-30")), adeal("5", ATTIO_OWNER_B, "Won", 888, "EUR", closes("2026-10-19")),
+  ])],
+  "Read open deals": o.open ?? [apage([
+    adeal("6", ATTIO_OWNER_A, "Lead", 200, "EUR", closes("2026-11-15")), adeal("7", ATTIO_OWNER_B, "Negotiation", 330, "USD", closes("2026-12-31")),
+    adeal("8", ATTIO_OWNER_B, "Lead", 400, "EUR", closes("2027-01-01")), adeal("9", ATTIO_OWNER_B, "Lead", 50, "EUR", {}),
+  ])],
+  "Read rates": one(o.rates ?? { base: "EUR", date: "2026-10-16", rates: { USD: 1.1 } }),
+});
+const ATTIO_SETTINGS = { homeCurrency: "eur", closeDateAttribute: "close_date" };
+
+describe("attio-forecast-feed.json", () => {
+  const wf = load("attio");
+  const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[] } = {}) => flow("attio", reads, { ...o, settings: { ...ATTIO_SETTINGS, ...o.settings } });
+  /** What n8n would send to Attio for one of the deal reads, with the Stages node's answer. */
+  const asked = (name: string) => JSON.parse(worked((nodeOf(wf, name).parameters as { jsonBody: string }).jsonBody, attio()));
+  it("only reads: stages with GET, deals with the query POST, rates with GET; the key in a credential, retried on a 429", () => {
+    const http = crmReads(wf);
+    expect(http.map((n) => n.name)).toEqual(["Read stages", "Read won deals", "Read open deals", "Read rates"]);
+    expect(nodeOf(wf, "Read stages").parameters).toMatchObject({ method: "GET", url: "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", genericAuthType: "httpHeaderAuth" });
+    for (const name of ["Read won deals", "Read open deals"]) {
+      const n = nodeOf(wf, name) as N8nNode & { retryOnFail?: boolean };
+      expect(n.parameters).toMatchObject({ method: "POST", url: "https://api.attio.com/v2/objects/deals/records/query", genericAuthType: "httpHeaderAuth" });
+      expect(n.retryOnFail).toBe(true);
+      expect(JSON.stringify(n.parameters.options)).toContain("$pageCount * 500");
+      expect(JSON.stringify(n.parameters.options)).toContain('"maxRequests":100');
+    }
+    expect(nodeOf(wf, "Read open deals").executeOnce).toBe(true);
+    expect(nodeOf(wf, "Read rates").parameters).toMatchObject({ method: "GET", url: "https://api.frankfurter.dev/v1/latest", authentication: "none" });
+    expect(nodeOf(wf, "Read rates").onError).toBe("continueRegularOutput");
+    expect(JSON.stringify(wf)).not.toMatch(/n8n-nodes-attio/);
+  });
+  it("asks for the deals of the stages in the Stages node, nothing built from other text", () => {
+    expect(asked("Read won deals")).toEqual({ filter: { $or: [{ stage: "Won" }] }, limit: 500, offset: 0 });
+    expect(asked("Read open deals")).toEqual({ filter: { $or: [{ stage: "Lead" }, { stage: "Negotiation" }] }, limit: 500, offset: 0 });
+  });
+  it("adds up in the home currency with the rate of the day, per team and owner, and lists the rates", async () => {
+    // Won: 100 + 110 USD / 1.1 + 1000 = 1200 (Sept and 19 Oct are out). Open: 200 + 330 USD / 1.1 = 500 (Jan and the undated are out).
+    const r = await run_(attio(), { owners: [{ owner: ATTIO_OWNER_A, closed: "closed-ana", pipeline: "pipeline-ana", commit: "commit-ana" }] });
+    expect(values(r)).toMatchObject({ closed: 1200, pipeline: 500, commit: 1200 + 300, "best-case": 1200 + 300, "closed-ana": 200, "pipeline-ana": 200, "commit-ana": 200 });
+    expect(r.notes).toMatch(/Rates used \(European Central Bank, 2026-10-16\): 1 EUR = 1.1 USD/);
+    expect(r.notes).toMatch(/1 open deal\(s\) have no date in close_date/);
+    expect(JSON.stringify(r.sent)).not.toMatch(/SECRET|aaaaaaaa/);
+  });
+  it("asks Frankfurter only for the currencies of deals that count", async () => {
+    const week = (await run(wf, "Week", { Settings: settings(ATTIO_SETTINGS), "What is filled": overview(), Owners: one({ owners: [] }) }, { at: MID_QUARTER }))[0];
+    const nodes = { ...attio(), Settings: settings(ATTIO_SETTINGS), Week: [week] };
+    expect((await run(wf, "Currencies", nodes))[0].json).toEqual({ base: "EUR", symbols: "USD" });
+    const none = { ...nodes, "Read won deals": [apage([adeal("1", ATTIO_OWNER_A, "Won", 5, "EUR", closes("2026-10-02"))])], "Read open deals": [apage([adeal("2", ATTIO_OWNER_A, "Lead", 5, "GBP", closes("2027-05-02"))])] };
+    expect((await run(wf, "Currencies", none))[0].json).toEqual({ base: "EUR", symbols: "USD" }); // nothing to convert: a harmless question
+    expect(await run_(attio({ rates: {}, won: none["Read won deals"], open: none["Read open deals"] }))).toBeTruthy();
+  });
+  it("stops, sending nothing, for a deal with no currency or a currency with no rate", async () => {
+    await expect(run_(attio({ won: [apage([adeal("1", ATTIO_OWNER_A, "Won", 5, null, closes("2026-10-02"))])] }))).rejects.toThrow(/no currency_code/);
+    await expect(run_(attio({ rates: { base: "EUR", rates: {} } }))).rejects.toThrow(/No exchange rate for USD/);
+    await expect(run_(attio({ rates: { error: "unreachable" } }))).rejects.toThrow(/No exchange rate for USD/);
+  });
+  it("counts without a close date attribute by when the stage became won, and says what that means", async () => {
+    const won = [apage([adeal("1", ATTIO_OWNER_A, "Won", 100, "EUR", {}, "2026-10-02T10:00:00.000000000Z"), adeal("2", ATTIO_OWNER_A, "Won", 7, "EUR", {}, "2026-09-30T10:00:00.000000000Z")])];
+    const r = await run_(attio({ won }), { settings: { closeDateAttribute: "" } });
+    expect(r.items.find((i) => i.metric === "closed")?.value).toBe(100);
+    expect(r.notes).toMatch(/closeDateAttribute is empty/);
+    await expect(run_(attio({ won: [apage([adeal("1", ATTIO_OWNER_A, "Won", 100, "EUR", {})])] }), { settings: { closeDateAttribute: "" } })).rejects.toThrow(/cannot be worked out/);
+  });
+  it("counts instants in the time zone: a close date with a time of day on the last evening", async () => {
+    const stamp = (at: string) => apage([adeal("1", ATTIO_OWNER_A, "Won", 5, "EUR", { close_date: [{ value: at }] })]);
+    expect((await run_(attio({ won: [stamp("2026-10-18T21:30:00Z")] }))).items.find((i) => i.metric === "closed")?.value).toBe(5);
+    expect((await run_(attio({ won: [stamp("2026-10-18T22:30:00Z")] }))).items.find((i) => i.metric === "closed")?.value).toBe(0);
+  });
+  it("stops when a stage you named is not Attio's, listing the stages it has", async () => {
+    const check = (st: Param, stages?: unknown[]) => run(wf, "Check stages", { ...attio({ st, stages }), Settings: settings(ATTIO_SETTINGS), Owners: one({ owners: [] }) });
+    await expect(check({ open: ["Lead", "Negociation"] })).rejects.toThrow(/“Negociation”.*It has: “Lead”, “Negotiation”, “Won”, “Lost”/);
+    await expect(check({})).resolves.toBeTruthy();
+    await expect(check({ won: [] })).rejects.toThrow(/won is empty/);
+    await expect(check({ won: ["Lead"] })).rejects.toThrow(/both won and open/);
+    await expect(check({ commit: ["Won"] })).rejects.toThrow(/also in open/);
+    await expect(check({ commit: [] })).rejects.toThrow(/commit is empty/);
+    await expect(run(wf, "Check stages", { ...attio({ stages: [] }), Stages: one({ stages: ST }), Settings: settings(ATTIO_SETTINGS), Owners: one({ owners: [] }) })).rejects.toThrow(/does not have/);
+  });
+  it("reads every page, and fails when the last page is still full", async () => {
+    const two = [fullPage(500), apage([adeal("x1", ATTIO_OWNER_A, "Lead", 1, "EUR", closes("2026-11-01"))])];
+    const r = await run_(attio({ open: two }));
+    expect(r.items.find((i) => i.metric === "pipeline")?.value).toBe(501);
+    await expect(run_(attio({ open: [fullPage(500)] }))).rejects.toThrow(/more deals than this template reads/);
+    await expect(run_(attio({ open: [{ json: { error: "x" } }] }))).rejects.toThrow(/did not answer/);
+  });
+  it("needs a home currency and a sound attribute slug", async () => {
+    await expect(run_(attio(), { settings: { homeCurrency: "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR" } })).rejects.toThrow(/homeCurrency/);
+    await expect(run_(attio(), { settings: { closeDateAttribute: "close date" } })).rejects.toThrow(/closeDateAttribute/);
+  });
+});
+
 describe("CRM forecast templates: shape", () => {
-  const logins = { hubspot: ["api.hubapi.com", "HubSpot App Token"], salesforce: ["acme.my.salesforce.com", "Salesforce account"], pipedrive: ["api.pipedrive.com", "Pipedrive API Token"] } as const;
+  const logins = { hubspot: ["api.hubapi.com", "HubSpot App Token"], salesforce: ["acme.my.salesforce.com", "Salesforce account"], pipedrive: ["api.pipedrive.com", "Pipedrive API Token"], attio: ["api.attio.com", "Attio API Key"] } as const;
   for (const crm of CRMS) {
     it(`${crm}: the Feed Key goes only to Ziffr, and the CRM login only to the CRM`, () => {
       const nodes: Nodes = { Settings: settings() };
@@ -347,8 +454,10 @@ describe("CRM forecast templates: shape", () => {
       expect(requests.filter((n) => TO_ZIFFR.includes(n.name)).map((n) => n.name).sort()).toEqual([...TO_ZIFFR].sort());
       for (const n of requests) {
         const ziffr = TO_ZIFFR.includes(n.name);
-        expect([to(n).protocol, to(n).host], n.name).toEqual(["https:", ziffr ? "z.example" : host]);
-        expect(Object.values(n.credentials).map((c) => c.name), n.name).toEqual([ziffr ? "Ziffr Feed Key" : login]);
+        // Attio's exchange rates come from a public service with no login at all: nothing of Ziffr's or the CRM's goes there.
+        const rates = n.name === "Read rates";
+        expect([to(n).protocol, to(n).host], n.name).toEqual(["https:", ziffr ? "z.example" : rates ? "api.frankfurter.dev" : host]);
+        expect(Object.values(n.credentials ?? {}).map((c) => c.name), n.name).toEqual(ziffr ? ["Ziffr Feed Key"] : rates ? [] : [login]);
       }
     });
     it(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {

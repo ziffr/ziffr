@@ -99,6 +99,14 @@
       "needs": "The API token of a Pipedrive user who sees all deals. Pipedrive cannot limit a token to reading; the workflow only reads."
     },
     {
+      "id": "attio-forecast",
+      "label": "Attio forecast",
+      "file": "attio-forecast-feed.json",
+      "guide": "attio-forecast-feed.md",
+      "reads": "Deal values, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
+      "needs": "An Attio API key that can read records and the object configuration, and nothing else."
+    },
+    {
       "id": "any",
       "label": "Any system",
       "file": "any-feed.json",
