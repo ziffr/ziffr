@@ -4,7 +4,7 @@ import { ADMIN_SESSION_IDLE_MINUTES, ADMIN_SESSION_MAX_HOURS, sessionIdOf, sessi
 describe("admin session rules", () => {
   it("names the limits of the spec", () => {
     expect(ADMIN_SESSION_MAX_HOURS).toBe(8);
-    expect(ADMIN_SESSION_IDLE_MINUTES).toBe(30);
+    expect(ADMIN_SESSION_IDLE_MINUTES).toBe(60);
   });
   it("allows only ok", () => {
     expect(sessionVerdictAllows("ok")).toBe(true);

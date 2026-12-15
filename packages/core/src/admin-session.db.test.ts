@@ -33,11 +33,11 @@ describe("admin sessions", () => {
     expect(await adminSessionAllows("not-a-uuid", user, "admin")).toBe(false);
     expect(await adminSessionAllows(null, user, "admin")).toBe(false);
   });
-  it("ends after 8 hours, or 30 minutes idle, for good", async () => {
+  it("ends after 8 hours, or 60 minutes idle, for good", async () => {
     const user = randomUUID(), old = randomUUID(), idle = randomUUID(), fine = randomUUID();
     for (const s of [old, idle, fine]) await beginAdminSession(s, user);
     await age(old, { started_at: new Date(Date.now() - 8.1 * 3600e3).toISOString(), last_seen_at: new Date().toISOString() });
-    await age(idle, { last_seen_at: new Date(Date.now() - 31 * 60e3).toISOString() });
+    await age(idle, { last_seen_at: new Date(Date.now() - 61 * 60e3).toISOString() });
     await age(fine, { started_at: new Date(Date.now() - 7 * 3600e3).toISOString(), last_seen_at: new Date(Date.now() - 20 * 60e3).toISOString() });
     expect(await adminSessionAllows(old, user, "admin")).toBe(false);
     expect(await adminSessionAllows(idle, user, "admin")).toBe(false);

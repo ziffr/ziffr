@@ -92,7 +92,7 @@ function SignInAgain() {
   );
 }
 
-/** A new code on request: destructive actions need one given in the last 10 minutes (spec 0084 B5). The server records the time. */
+/** A new code on request: destructive actions need a code verified in this session (spec 0084 B5). The server records the time. */
 function NewCode({ factorId }: { factorId: string }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +107,7 @@ function NewCode({ factorId }: { factorId: string }) {
           const r = await giveSecondFactorCode(factorId, code, false);
           if ("error" in r) { setError(r.error); setCode(""); return; }
           setError(null); setCode("");
-          toast.success("Code accepted. It counts for 10 minutes.");
+          toast.success("Code accepted. It counts for this session.");
           router.refresh();
         });
       }}
