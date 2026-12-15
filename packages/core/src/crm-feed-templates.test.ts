@@ -483,6 +483,16 @@ describe("attio-forecast-feed.json", () => {
     expect(at("n-closedwondeals", "2026-01-01")).toBe(0);
     expect(r.notes).toContain("1 closed deal(s) have no usable creation time");
   });
+  it("tells the sales cycle from the Created on attribute when the deal has one, else from the time Attio made it", async () => {
+    const won = apage([
+      { ...adeal("c1", ATTIO_OWNER_A, "Won", 100, "EUR", { ...closes("2026-10-12"), created_on: [{ value: "2026-09-30" }] }), created_at: "2026-10-10T08:00:00.000Z" }, // 12 days by the field (2 by the record)
+      { ...adeal("c2", ATTIO_OWNER_A, "Won", 100, "EUR", closes("2026-10-12")), created_at: "2026-10-05T08:00:00.000Z" }, // no field: 7 days by the record
+    ]);
+    const settingsWith = (created: string) => ({ closedWonCycleAvgMetric: "n-cavg", closedWonCycleMedianMetric: "n-cmed", createdDateAttribute: created });
+    expect(byMetric(await run_(attio({ won: [won] }), { settings: settingsWith("created_on") }))).toMatchObject({ "n-cavg": 9.5, "n-cmed": 9.5 });
+    // Not named: the time Attio made the deal, as before (2 and 7 days).
+    expect(byMetric(await run_(attio({ won: [won] }), { settings: settingsWith("") }))).toMatchObject({ "n-cavg": 4.5, "n-cmed": 4.5 });
+  });
   it("adds up every figure in the home currency with the rate of the day, filed under the quarter (the year under the year)", async () => {
     const r = await run_(attio());
     expect(byMetric(r)).toEqual({

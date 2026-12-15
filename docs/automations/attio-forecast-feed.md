@@ -43,6 +43,10 @@ How the numbers are taken: every deal in Attio carries its own numbers, in attri
 
 "Up to now" is the moment of the run. A deal that nothing adds up to still sends **0** when Attio showed deals; when Attio showed **no deal at all** (for the team, or for a salesperson of **Owners**) nothing is sent, because that is more often a missing right or a wrong id than a real nothing.
 
+## Number of deals and sales cycle
+
+Besides the amounts, sixteen more Metrics are optional, each with its own slug in **Settings**: the **number of deals** behind pipeline, commit, won and lost (this quarter, next quarter, this year) and the **sales cycle** of closed deals, as an **average** and a **median** in days, for won and for lost deals, for every quarter of the Fiscal Year and for the year. The sales cycle of a deal is its close date minus the day it was made (`createdDateAttribute`, else the time Attio created the record), in whole days. A closed deal with no usable day, or one that closes before it was made, is counted in the numbers of deals and in the amounts, and left out of the days; the run says how many. A period with no closed deal sends no sales cycle (not 0).
+
 ## Period
 
 - The quarter is a **Fiscal Year quarter**: counted from the month your Workspace's year starts in, which Ziffr tells the workflow, in the `timeZone` of the Settings node. Every figure but the two of the year is filed under the **first day of the current quarter**; **Won this year** and **Lost this year** are filed under the **first day of the current Fiscal Year**.
@@ -77,6 +81,7 @@ Before any deal is read the run asks Attio for the stages of the Deals object an
 | `worstAttribute` | W, the worst-case value, for example `worst`: a number or a currency attribute. A currency attribute carries its own `currency_code`; worst and best are read in the currency of the deal's own value if they are plain numbers. | No worst-case figure can be sent: naming a worst Metric then stops the run with a message. |
 | `bestAttribute` | B, the best-case value, for example `best`: a number or a currency attribute, read the same way. | The same for best. |
 | `commitAttribute` | C, the commit flag, for example `commit_3`. | Commit needs it: naming a commit Metric without it stops the run. Worst and best do not use it. Pipeline needs no flag. |
+| `createdDateAttribute` | The day a deal was made, a date attribute, for example `created_on`. Used for the sales cycle only. | Empty, or a deal without a value in it: the time Attio created the record. Name one for deals imported from another system, which Attio dates with the import. |
 | `commitTrueValues` | The words that mean yes for a commit flag that is a select, status or text: a comma-separated line (`Yes,True`) or a list (`["Yes","True"]`), not case-sensitive. | `Yes,True`. |
 
 **Shapes of the commit flag that are read:** a **checkbox** (checked is committed; Attio sends no value for an unchecked box, and that is read as not committed); a **select** or a **status**, committed when the title of the chosen option is one of `commitTrueValues`; and a **text** attribute whose text is one of them. A deal with no flag set is **not committed**. Any other attribute type (a number, a currency, a date) stops the run with a message naming `commitAttribute`; the flag is never guessed.

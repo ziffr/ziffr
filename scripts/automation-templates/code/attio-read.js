@@ -26,6 +26,7 @@ const valueAttr = attr('valueAttribute', 'value');
 const worstAttr = attr('worstAttribute', '');
 const bestAttr = attr('bestAttribute', '');
 const commitAttr = attr('commitAttribute', '');
+const createdAttr = attr('createdDateAttribute', '');
 // The words that mean "yes" for a commit flag that is a select or status (or text): a list, or a comma-separated line. Not case-sensitive.
 const yes = (() => {
   let raw = cfg.commitTrueValues;
@@ -105,10 +106,18 @@ const closedOn = (d, what) => {
 };
 // Closed deals count from the first day up to now, never later: a close date still to come is not closed yet.
 const upToNow = (w, firstDay, fromMs) => within(w, firstDay, p.today, fromMs, p.nowMs + 1);
-// The sales cycle of a closed deal: whole days from the day Attio made the deal (its created_at, in UTC) to its close day. null (and counted
-// in `noCycle`) when Attio gave no creation time or the close day is before it; such a deal is in the counts and sums, not in the days.
+// The sales cycle of a closed deal: whole days from the day the deal was made to its close day. The day it was made is the date attribute
+// named in createdDateAttribute when the deal has a value there (for deals imported from another system, which Attio dates with the import),
+// else the time Attio created the record (created_at, in UTC). null (and counted in `noCycle`) when there is no usable day, or the close
+// day is before it; such a deal is in the counts and sums, not in the days.
+const madeAt = (d) => {
+  const c = createdAttr ? valueOf(d, createdAttr) : null;
+  const w = c ? when(c.value) : null;
+  if (w) return w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;
+  return Date.parse(d.created_at);
+};
 const cycleDays = (d, w) => {
-  const made = Date.parse(d.created_at);
+  const made = madeAt(d);
   const closed = w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;
   const n = Number.isFinite(made) && Number.isFinite(closed) ? Math.floor(closed / 864e5) - Math.floor(made / 864e5) : -1;
   if (n < 0) { noCycle++; return null; }
