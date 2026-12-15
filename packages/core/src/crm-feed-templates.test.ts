@@ -2,6 +2,7 @@
 // Salesforce and Pipedrive figures for the week that has just ended. Their Code nodes are run as n8n runs them, against
 // answers written after each CRM's API description, and the expressions of their requests are worked out the same way.
 // No n8n and no CRM account is used: whether the CRMs answer like this is tried by hand (each guide says if it was).
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
@@ -369,7 +370,8 @@ describe("attio-forecast-feed.json", () => {
   const asked = (name: string) => JSON.parse(worked((nodeOf(wf, name).parameters as { jsonBody: string }).jsonBody, attio()));
   it("only reads: stages with GET, deals with the query POST, rates with GET; the key in a credential, retried on a 429", () => {
     const http = crmReads(wf);
-    expect(http.map((n) => n.name)).toEqual(["Read stages", "Read won deals", "Read open deals", "Read rates"]);
+    expect(http.map((n) => n.name).sort()).toEqual(["Read Deals object", "Read open deals", "Read rates", "Read stages", "Read won deals"]);
+    expect(nodeOf(wf, "Read Deals object").parameters).toMatchObject({ method: "GET", url: "https://api.attio.com/v2/objects/deals", genericAuthType: "httpHeaderAuth" });
     expect(nodeOf(wf, "Read stages").parameters).toMatchObject({ method: "GET", url: "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", genericAuthType: "httpHeaderAuth" });
     for (const name of ["Read won deals", "Read open deals"]) {
       const n = nodeOf(wf, name) as N8nNode & { retryOnFail?: boolean };
@@ -440,6 +442,97 @@ describe("attio-forecast-feed.json", () => {
   it("needs a home currency and a sound attribute slug", async () => {
     await expect(run_(attio(), { settings: { homeCurrency: "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR" } })).rejects.toThrow(/homeCurrency/);
     await expect(run_(attio(), { settings: { closeDateAttribute: "close date" } })).rejects.toThrow(/closeDateAttribute/);
+  });
+});
+
+// ---- Attio near-time updates: a webhook delivery starts the same full read after a pause ----
+describe("attio-forecast-feed.json: near-time updates by Attio's webhook", () => {
+  const wf = load("attio");
+  const SECRET = "whsec-test-secret";
+  const DEALS = "dddddddd-0000-4000-8000-dddddddddddd";
+  const body = (events: Param[]) => JSON.stringify({ webhook_id: "w1", events });
+  const ev = (event_type: string, object_id: string) => ({ event_type, id: { workspace_id: "ws", object_id, record_id: "r1", attribute_id: null }, actor: { type: "workspace-member", id: "a" } });
+  const sign = (raw: string, secret = SECRET) => createHmac("sha256", secret).update(raw).digest("hex");
+  /** A Code node of the webhook path, run as n8n runs it: with crypto, the raw body as binary data, and the workflow's static data. */
+  async function go(name: string, o: { raw?: string; headers?: Record<string, string>; settings?: Param; nodes?: Nodes; state?: Param; at?: string }) {
+    const raw = o.raw ?? body([]);
+    const nodes: Nodes = { Settings: settings({ attioWebhookSecret: SECRET, ...o.settings }), ...o.nodes };
+    const state = o.state ?? {};
+    const input = [{ json: { headers: o.headers ?? {}, body: {} } }];
+    const sandbox = { require: (m: string) => (m === "crypto" ? require("node:crypto") : undefined), Buffer, $: (n: string) => ({ first: () => nodes[n][0] }), $input: { first: () => input[0], all: () => input }, $getWorkflowStaticData: () => state, Date: clockAt(o.at ?? MONDAY) };
+    const fn = vm.runInNewContext(`(async function(){${nodeOf(wf, name).parameters.jsCode}})`, sandbox) as () => Promise<Item[]>;
+    return { out: await fn.call({ helpers: { getBinaryDataBuffer: async () => Buffer.from(raw, "utf8") } }), state };
+  }
+  const verify = (raw: string, headers: Record<string, string>, settings?: Param) => go("Verify Attio event", { raw, headers, settings });
+  const pick = (events: Param[], o: { settings?: Param; state?: Param; at?: string; deals?: Param } = {}) =>
+    go("Pick Deals events", { ...o, nodes: { "Read Deals object": one(o.deals ?? { data: { id: { object_id: DEALS }, api_slug: "deals" } }), "Verify Attio event": one({ events }) } });
+
+  it("answers Attio at once and reads only: a POST webhook with the raw body, then the weekly path joins after a wait", () => {
+    expect(nodeOf(wf, "Attio update")).toMatchObject({ type: "n8n-nodes-base.webhook", parameters: { httpMethod: "POST", responseMode: "onReceived", options: { rawBody: true } } });
+    expect(String(nodeOf(wf, "Attio update").parameters.path)).toMatch(/REPLACE-WITH-/);
+    const to = (n: string) => wf.connections[n].main.map((o) => o.map((l) => l.node));
+    expect(to("Attio update")).toEqual([["Settings"]]);
+    expect(to("Settings")).toEqual([["Is scheduled run"]]);
+    expect(to("Is scheduled run")).toEqual([["What is filled"], ["Verify Attio event"]]);
+    expect(to("Wait for more changes")).toEqual([["What is filled"]]);
+    expect(nodeOf(wf, "Wait for more changes").parameters).toMatchObject({ unit: "seconds", amount: "={{ $json.waitSeconds }}" });
+    expect(nodeOf(wf, "Settings").parameters.assignments).toMatchObject({ assignments: expect.arrayContaining([expect.objectContaining({ name: "attioWebhookSecret" }), expect.objectContaining({ name: "updateDelaySeconds" })]) });
+  });
+  it("accepts a delivery with the right signature, in either header, and keeps only kinds and object ids", async () => {
+    const raw = body([ev("record.updated", DEALS), ev("record.deleted", "other"), ev("note.created", DEALS)]);
+    const want = { events: [{ event_type: "record.updated", object_id: DEALS }, { event_type: "record.deleted", object_id: "other" }] };
+    expect((await verify(raw, { "Attio-Signature": sign(raw) })).out[0].json).toEqual(want);
+    expect((await verify(raw, { "x-attio-signature": sign(raw).toUpperCase() })).out[0].json).toEqual(want);
+  });
+  it("rejects a wrong, altered, empty or missing signature, and a missing secret", async () => {
+    const raw = body([ev("record.updated", DEALS)]);
+    await expect(verify(raw, { "Attio-Signature": sign(raw, "other-secret") })).rejects.toThrow(/signature/);
+    await expect(verify(raw + " ", { "Attio-Signature": sign(raw) })).rejects.toThrow(/signature/);
+    await expect(verify(raw, { "Attio-Signature": "abc" })).rejects.toThrow(/signature/);
+    await expect(verify(raw, {})).rejects.toThrow(/signature/);
+    await expect(verify(raw, { "Attio-Signature": sign(raw, "") }, { attioWebhookSecret: "" })).rejects.toThrow(/attioWebhookSecret/);
+    await expect(verify(raw, { "Attio-Signature": sign(raw) }, { attioWebhookSecret: "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES" })).rejects.toThrow(/attioWebhookSecret/);
+  });
+  it("takes an array of events, and drops a signed delivery with nothing about records", async () => {
+    const raw = body([ev("record.created", "x"), ev("record.merged", DEALS)]);
+    expect(((await verify(raw, { "attio-signature": sign(raw) })).out[0].json.events as unknown[]).length).toBe(2);
+    const none = body([ev("list-entry.created", DEALS)]);
+    expect((await verify(none, { "attio-signature": sign(none) })).out).toEqual([]);
+    const junk = "not json";
+    expect((await verify(junk, { "attio-signature": sign(junk) })).out).toEqual([]);
+  });
+  it("ignores events of other objects, and starts a wait for any of the four record events on Deals", async () => {
+    expect((await pick([{ event_type: "record.updated", object_id: "people" }])).out).toEqual([]);
+    for (const kind of ["record.created", "record.updated", "record.deleted", "record.merged"]) expect((await pick([{ event_type: kind, object_id: DEALS }])).out[0].json).toEqual({ waitSeconds: 60 });
+    // one Deals event among others, in an array
+    expect((await pick([{ event_type: "record.updated", object_id: "people" }, { event_type: "record.updated", object_id: DEALS }])).out).toHaveLength(1);
+    await expect(pick([{ event_type: "record.updated", object_id: DEALS }], { deals: { error: "x" } })).rejects.toThrow(/Deals object/);
+  });
+  it("takes the delay from the Settings: 60 as shipped, from 10 to 300, plain message otherwise", async () => {
+    const e = [{ event_type: "record.updated", object_id: DEALS }];
+    const wait = async (v: string) => (await pick(e, { settings: { updateDelaySeconds: v } })).out[0]?.json.waitSeconds;
+    expect(await wait("REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60")).toBe(60);
+    expect(await wait("")).toBe(60);
+    expect(await wait("10")).toBe(10);
+    expect(await wait(" 120 ")).toBe(120);
+    for (const bad of ["9", "0", "-5", "abc", "1.5", "301", "10s"]) await expect(wait(bad), bad).rejects.toThrow(/updateDelaySeconds is the seconds to wait.*10 to 300/);
+  });
+  it("collapses a burst into one run, lets the next one start when the lock is released or has expired", async () => {
+    const e = [{ event_type: "record.updated", object_id: DEALS }];
+    const state: Param = {};
+    expect((await pick(e, { state, at: "2026-10-05T12:00:00Z" })).out).toHaveLength(1);
+    expect((await pick(e, { state, at: "2026-10-05T12:00:05Z" })).out).toEqual([]);
+    expect((await pick(e, { state, at: "2026-10-05T12:09:59Z" })).out).toEqual([]);
+    // the lock of a run that died expires after 10 minutes
+    expect((await pick(e, { state, at: "2026-10-05T12:10:01Z" })).out).toHaveLength(1);
+    // a finished run frees it
+    const sandboxState: Param = { attioRun: { at: Date.parse("2026-10-05T12:10:01Z") } };
+    await go("Release the lock", { state: sandboxState });
+    expect(sandboxState.attioRun).toBeUndefined();
+    expect((await pick(e, { state: sandboxState, at: "2026-10-05T12:10:02Z" })).out).toHaveLength(1);
+  });
+  it("sends no key and no deal into the document: the secret is a placeholder", () => {
+    expect(JSON.stringify(wf)).not.toMatch(/whsec|Bearer [A-Za-z0-9]/);
   });
 });
 

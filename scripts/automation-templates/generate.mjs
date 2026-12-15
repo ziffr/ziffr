@@ -352,6 +352,7 @@ function feedFlow(s, reads) {
   w.link("Route", "What Ziffr recorded", 3);
   w.link("What Ziffr recorded", "Ziffr did not take the values");
   w.link("Wait to try again", "Send to Ziffr");
+  s.extend?.(w);
   return w;
 }
 const sheetsFeed = () => feedFlow({ ...SHEETS, figures: fill(code("sheets-figures"), { LABEL: SHEETS.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"]], fillIn: "where the figures are", readNames: ["Read the sheet"] }, (w, x, y) => {
@@ -593,7 +594,7 @@ function crmFeed(s, reads) {
     RULES: categories ? CATEGORY_RULES : `//  - ${s.crm} has no forecast category, so there is no commit or best case here;\n`,
   });
   const owners = fill(code("crm-owners"), { OWNER: s.ownerHelp, EXAMPLE: s.ownerExample, MORE: categories ? ", commit: 'commit-ana', bestCase: 'best-case-ana'" : "" });
-  return feedFlow({ ...s, key: s.id, system: s.id, figures, schedule: WEEKLY, settings: crmSettings(s.figures, s.own), extraNote: CRM_NOTE }, (w, x, y) => {
+  return feedFlow({ ...s, key: s.id, system: s.id, figures, schedule: WEEKLY, settings: crmSettings(s.figures, s.own), extraNote: CRM_NOTE + (s.noteMore ?? "") }, (w, x, y) => {
     w.code("Owners", owners, x, y);
     w.code("Week", fill(code("crm-week"), { CHECK: s.check ?? "" }), x + 220, y);
     return ["Owners", "Week", ...reads(w, x + 440, y)];
@@ -709,7 +710,8 @@ const ATTIO_FORECAST = {
   needs: "An Attio API key that can read records and the object configuration, and nothing else.",
   fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read open deals", "Read rates"],
   figures: WITH_CATEGORIES, ownerHelp: "Attio's id of the deal owner, the workspace member (owner, referenced_actor_id), a UUID", ownerExample: "5f1feef5-fe73-4c0e-9d97-5b0a96a7d32b",
-  own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"]],
+  own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"], ["attioWebhookSecret", "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES"], ["updateDelaySeconds", "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60"]],
+  noteMore: " Near-time: the Webhook \"Attio update\" runs the same read after a change to a deal in Attio (see the guide); the weekly run stays as a safety net.",
   check: `const home = String(s.homeCurrency ?? '').trim();
 if (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');
 const closeAttr = String(s.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
@@ -727,7 +729,27 @@ function attioDeals(w, name, stages, x, y) {
   n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "offset", value: "={{ $pageCount * 500 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ $response.body.data.length < 500 }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 300 } } };
   return attioRetry(n);
 }
-const attioForecast = () => crmFeed({ ...ATTIO_FORECAST, source: fill(code("crm-attio"), { READ: code("attio-read").trimEnd() }) }, (w, x, y) => {
+/** The second way in: Attio's webhook. It answers 200 at once (Attio waits 5 seconds), checks the signature, waits, then joins the weekly path. */
+function attioWebhook(w) {
+  w.add("Attio update", "n8n-nodes-base.webhook", { httpMethod: "POST", path: "attio-REPLACE-WITH-A-LONG-RANDOM-STRING", responseMode: "onReceived", options: { rawBody: true } }, 0, 560, 2, { webhookId: nid(w.key, "webhookId") });
+  w.add("Is scheduled run", "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict" }, conditions: [{ id: nid(w.key, "isScheduled"), leftValue: "={{ $json.headers === undefined }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" }, options: {} }, 440, 300, 2.2);
+  w.code("Verify Attio event", code("attio-verify"), 440, 560);
+  attioRetry(w.http("Read Deals object", "GET", "https://api.attio.com/v2/objects/deals", ATTIO_CREDENTIAL, 660, 560));
+  w.code("Pick Deals events", code("attio-pick"), 880, 560);
+  w.add("Wait for more changes", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, 1100, 560, 1.1, { webhookId: nid(w.key, "waitId") });
+  w.code("Release the lock", code("attio-release"), 0, 0);
+  w.conn.Settings = { main: [] };
+  w.link("Attio update", "Settings");
+  w.link("Settings", "Is scheduled run");
+  w.link("Is scheduled run", "What is filled", 0);
+  w.link("Is scheduled run", "Verify Attio event", 1);
+  for (const [a, b] of [["Verify Attio event", "Read Deals object"], ["Read Deals object", "Pick Deals events"], ["Pick Deals events", "Wait for more changes"], ["Wait for more changes", "What is filled"]]) w.link(a, b);
+  const last = w.nodes.find((n) => n.name === "Check the answers");
+  const release = w.nodes.find((n) => n.name === "Release the lock");
+  release.position = [last.position[0] + 220, last.position[1]];
+  w.link("Check the answers", "Release the lock");
+}
+const attioForecast = () => crmFeed({ ...ATTIO_FORECAST, extend: attioWebhook, source: fill(code("crm-attio"), { READ: code("attio-read").trimEnd() }) }, (w, x, y) => {
   w.code("Stages", code("attio-stages"), x, y);
   attioRetry(w.http("Read stages", "GET", "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", ATTIO_CREDENTIAL, x + 220, y, { query: [["show_archived", "true"]] }));
   w.code("Check stages", code("attio-check-stages"), x + 440, y);

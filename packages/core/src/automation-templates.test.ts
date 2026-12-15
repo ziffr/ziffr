@@ -87,6 +87,8 @@ describe("every template in docs/automations: shape", () => {
 const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
+/** The second way into the Attio template (a Webhook of Attio, near-time updates): its nodes are not on the weekly chain. */
+const ATTIO_WEBHOOK_PATH = new Set(["Attio update", "Is scheduled run", "Verify Attio event", "Read Deals object", "Pick Deals events", "Wait for more changes", "Release the lock"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -109,7 +111,9 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       for (const n of wf.nodes) expect(FEED_ALLOWED.has(n.type), `${n.name}: ${n.type}`).toBe(true);
       const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type));
       // Airtable can push (spec 0110): its change path adds a webhook and a daily visit, both shipped switched off.
-      expect(triggers.map((n) => n.type)).toEqual(file in CHANGE_PATH ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"] : ["n8n-nodes-base.scheduleTrigger"]);
+      // Attio can push too (a Webhook of Attio, near-time updates): the weekly schedule and the webhook.
+      const types = triggers.map((n) => n.type);
+      expect(file === "attio-forecast-feed.json" ? [...types].sort() : types).toEqual(file in CHANGE_PATH ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"] : file === "attio-forecast-feed.json" ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook"] : ["n8n-nodes-base.scheduleTrigger"]);
       if (file in CHANGE_PATH) expect(triggers.map((n) => (n as { disabled?: boolean }).disabled === true)).toEqual([false, true, true]);
       const reached = new Set(triggers.map((n) => n.name));
       for (let grew = true; grew; ) { grew = false; for (const [from, out] of Object.entries(wf.connections)) if (reached.has(from)) for (const l of out.main.flat()) if (!reached.has(l.node)) { reached.add(l.node); grew = true; } }
@@ -778,13 +782,15 @@ describe("every Feed template meets the same contract", () => {
         let at = Object.entries(wf.connections).find(([from]) => wf.nodes.find((n) => n.name === from && n.type === "n8n-nodes-base.scheduleTrigger"))![0];
         const seen: string[] = [];
         for (;;) { seen.push(at); const next = wf.connections[at]?.main[0]?.[0]?.node; if (!next) break; at = next; }
-        expect(seen.slice(1, 3)).toEqual(order);
-        expect(seen.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
+        // The Attio template also has a Webhook path and a last node that frees its lock: not part of the weekly order.
+        const weekly = seen.filter((n) => !ATTIO_WEBHOOK_PATH.has(n));
+        expect(weekly.slice(1, 3)).toEqual(order);
+        expect(weekly.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
         // Route's four ways out: done, wait (back to Send to Ziffr with the same key), stop (the one named error node), lookup (ask what Ziffr recorded, then the error node).
         expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
         expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(seen.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
+        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
       });
       it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();
