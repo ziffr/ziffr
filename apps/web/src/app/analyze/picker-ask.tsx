@@ -33,6 +33,35 @@ export function chooseFor(answers: Answers, slot: string, ids: number[]): Answer
   return { ...answers, slots };
 }
 
+/** A Metric picked in the sheet goes where it belongs in the question: into the first Slot that is still empty, else into a Slot that takes several (while it has room), else it replaces the one in the last single Slot. Already in the question, it stays where it is. */
+export function pickInto(e: EntryView, answers: Answers, id: number): Answers {
+  if (Object.values(answers.slots).some((v) => v.includes(id))) return answers;
+  const slots = e.slots.filter((s) => !s.optional);
+  const have = (s: SlotDef) => answers.slots[s.id] ?? [];
+  const empty = slots.find((s) => have(s).length === 0);
+  if (empty) return chooseFor(answers, empty.id, [id]);
+  const room = slots.find((s) => s.many && have(s).length < s.many.max);
+  if (room) return chooseFor(answers, room.id, [...have(room), id]);
+  const single = [...slots].reverse().find((s) => !s.many);
+  if (single) return chooseFor(answers, single.id, [id]);
+  const last = slots.at(-1);
+  return last ? chooseFor(answers, last.id, [...have(last).slice(0, -1), id]) : answers;
+}
+
+/** Takes one Metric out of the question (it stays on the canvas). */
+export function takeOut(answers: Answers, id: number): Answers {
+  return { ...answers, slots: Object.fromEntries(Object.entries(answers.slots).map(([k, v]) => [k, v.filter((i) => i !== id)])) };
+}
+
+/** The answers kept for a question when the canvas has changed under them: Metrics that are no longer on it drop out, and a Slot that lost its Metrics starts again from the list's defaults. */
+export function keepOn(e: EntryView, answers: Answers, known: Set<number>): Answers {
+  const slots = Object.fromEntries(Object.entries(answers.slots).map(([k, v]) => {
+    const kept = v.filter((i) => known.has(i));
+    return [k, kept.length === 0 && v.length > 0 ? [...(e.defaults[k] ?? [])] : kept];
+  }));
+  return { ...answers, slots };
+}
+
 /** The question of one Slot: a list to choose a Metric from, or ticks where the Slot takes several. */
 export function SlotQuestion({ slot, canvas, chosen, onChange }: { slot: SlotDef; canvas: CanvasMetric[]; chosen: number[]; onChange: (ids: number[]) => void }) {
   if (slot.many) {

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { MetricSheet } from "./metric-sheet";
-import { chooseFor, startAnswers, titleOf, type Answers } from "./picker-ask";
+import { chooseFor, keepOn, pickInto, startAnswers, takeOut, titleOf, type Answers } from "./picker-ask";
 import { QuestionSheet, LockedHelp } from "./question-sheet";
 import type { Done, ResultItem } from "./results";
 import { optionName, PHRASES, sentenceText } from "./sentence";
@@ -26,6 +26,8 @@ export type Sheet = "question" | "metric" | null;
 
 const EMPTY: Answers = { slots: {}, settings: {} };
 const namesIn = (canvas: PickerList["canvas"], ids: number[]) => ids.flatMap((id) => canvas.find((m) => m.id === id)?.name ?? []);
+/** How the Metrics of a Slot read in the sentence: one or two by name, more as the first and a count ("Cost +3"). */
+export const metricsText = (names: string[]) => (names.length === 0 ? "choose a Metric" : names.length <= 2 ? names.join(" and ") : `${names[0]} +${names.length - 1}`);
 
 // A chip of the sentence: a button that opens the sheet of that part.
 function Part({ label, children, onClick, empty }: { label: string; children: React.ReactNode; onClick: () => void; empty?: boolean }) {
@@ -33,17 +35,17 @@ function Part({ label, children, onClick, empty }: { label: string; children: Re
 }
 
 /** The bar. `list` is what the core gave for the Metrics on the canvas (null while it loads). */
-export function SentenceBar({ list, failed, data, ids, writes, openEntry, ask, sheet, onSheet, onAdd, onClear, onResult }: { list: (PickerList & { key: string }) | null; failed: boolean; data: CanvasData; ids: number[]; writes: boolean; openEntry: EntryId | null; ask: Ask | null; sheet: Sheet; onSheet: (s: Sheet) => void; onAdd: (s: DropSource) => void; onClear: () => void; onResult: (r: Omit<ResultItem, "key">) => void }) {
+export function SentenceBar({ list, failed, data, ids, explained = null, writes, openEntry, ask, sheet, onSheet, onAdd, onClear, onResult }: { list: (PickerList & { key: string }) | null; failed: boolean; data: CanvasData; ids: number[]; /** The Metric the person came for (from a Metric page): named in the sentence while the list is still loading. */ explained?: number | null; writes: boolean; openEntry: EntryId | null; ask: Ask | null; sheet: Sheet; onSheet: (s: Sheet) => void; onAdd: (s: DropSource) => void; onClear: () => void; onResult: (r: Omit<ResultItem, "key">) => void }) {
   const all = list?.groups.flatMap((g) => g.entries) ?? [];
   const usable = (e: EntryView) => e.fit.ok && !e.locked;
   const [chosen, setChosen] = useState<EntryId | null>(openEntry);
   const entryId = chosen ?? (all.find((e) => e.id === "usual" && usable(e)) ?? all.find(usable) ?? all.find((e) => e.id === "usual"))?.id ?? "usual";
   const entry = all.find((e) => e.id === entryId) ?? null;
-  // The answers belong to the question and to the canvas they were filled from: another canvas starts again on its own defaults.
-  const sig = `${entryId}:${list?.key ?? ""}`;
-  const [held, setHeld] = useState<{ sig: string; answers: Answers } | null>(null);
-  const answers = held?.sig === sig ? held.answers : entry ? startAnswers(entry) : EMPTY;
-  const setAnswers = (a: Answers) => { setHeld({ sig, answers: a }); setMessage(null); asked.current++; };
+  // The answers belong to the question. A Metric put on the canvas or taken off changes the list (and its key) but not what the person has
+  // chosen: only a Metric that is no longer on the canvas drops out. Another question starts on its own defaults.
+  const [held, setHeld] = useState<{ entry: EntryId; answers: Answers } | null>(null);
+  const answers = !entry ? EMPTY : held?.entry === entryId ? keepOn(entry, held.answers, new Set(ids)) : startAnswers(entry);
+  const setAnswers = (a: Answers) => { setHeld({ entry: entryId, answers: a }); setMessage(null); asked.current++; };
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const asked = useRef(0);
@@ -57,12 +59,21 @@ export function SentenceBar({ list, failed, data, ids, writes, openEntry, ask, s
       let a = startAnswers(e);
       if (ask.metricId && e.slots[0]) a = chooseFor(a, e.slots[0].id, [ask.metricId]);
       if (ask.settings) a = { ...a, settings: { ...a.settings, ...ask.settings } };
-      setHeld({ sig: `${ask.entry}:${list.key}`, answers: a });
+      setHeld({ entry: ask.entry, answers: a });
     }
     setMessage(null);
   }
-  const canvas = list?.canvas ?? [];
+  // The canvas as far as the page knows it: the list's Metrics, and any the person put on it a moment ago that the list has not reloaded for.
+  const known = list?.canvas ?? [];
+  const canvas = [...known, ...ids.filter((id) => !known.some((m) => m.id === id)).flatMap((id) => data.metrics.filter((m) => m.id === id).map((m) => ({ id: m.id, name: m.name, period: m.period })))];
+  // A Metric picked in the sheet goes on the canvas (when it is not there yet) and into the question.
+  const pick = (s: DropSource) => {
+    if (s.type !== "metric") { onAdd(s); return; }
+    if (!ids.includes(s.id)) onAdd(s);
+    if (entry) setAnswers(pickInto(entry, answers, s.id));
+  };
   const slots = (entry?.slots ?? []).filter((s) => !s.optional || (answers.slots[s.id]?.length ?? 0) > 0);
+  const cameFor = data.metrics.find((m) => m.id === explained)?.name ?? null;
   const title = entry ? titleOf(entry, answers, canvas) : "";
   const metricNames = slots.flatMap((s) => namesIn(canvas, answers.slots[s.id] ?? []));
   const typed = sentenceText(entryId, metricNames, (entry?.settings ?? []).map((d) => ({ id: d.id, value: answers.settings[d.id] ?? "" })));
@@ -91,10 +102,10 @@ export function SentenceBar({ list, failed, data, ids, writes, openEntry, ask, s
           {slots.length > 0 && <span>for</span>}{" "}
           {slots.map((s, i) => {
             const names = namesIn(canvas, answers.slots[s.id] ?? []);
-            const text = names.length === 0 ? "choose a Metric" : names.length > 2 ? `${names.length} Metrics` : names.join(" and ");
+            const text = metricsText(names);
             return <span key={s.id}>{i > 0 && <span> with </span>}<Part label={`Metric: ${names.join(", ") || "none chosen"}. Change it`} onClick={() => onSheet("metric")} empty={names.length === 0}>{text}</Part>{" "}</span>;
           })}
-          {entry === null && <Part label="Metric: none chosen. Change it" onClick={() => onSheet("metric")} empty>choose a Metric</Part>}
+          {entry === null && (cameFor ? <Part label={`Metric: ${cameFor}. Change it`} onClick={() => onSheet("metric")}>{cameFor}</Part> : <Part label="Metric: none chosen. Change it" onClick={() => onSheet("metric")} empty>choose a Metric</Part>)}
         </p>
         {entry && entry.settings.length > 0 && usable(entry) && (
           <div className="flex flex-wrap gap-3">
@@ -120,7 +131,7 @@ export function SentenceBar({ list, failed, data, ids, writes, openEntry, ask, s
         {entry?.locked ? <LockedHelp help={list?.planHelp} /> : <Button type="submit" disabled={!mayRun} className="min-h-11 w-full sm:w-auto">{pending ? "Working it out…" : "Work it out"}</Button>}
       </form>
       <QuestionSheet open={sheet === "question"} onOpenChange={(o) => onSheet(o ? "question" : null)} list={list} failed={failed} writes={writes} onPick={pickQuestion} />
-      <MetricSheet open={sheet === "metric"} onOpenChange={(o) => onSheet(o ? "metric" : null)} data={data} ids={ids} list={list} entry={entry} answers={answers} onAnswers={setAnswers} onAdd={onAdd} onClear={onClear} />
+      <MetricSheet open={sheet === "metric"} onOpenChange={(o) => onSheet(o ? "metric" : null)} data={data} ids={ids} list={list} entry={entry} answers={answers} onAnswers={setAnswers} onAdd={pick} onClear={onClear} />
     </section>
   );
 }

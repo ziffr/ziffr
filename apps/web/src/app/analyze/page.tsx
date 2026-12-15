@@ -27,7 +27,11 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   const before = await canvasState(actor);
   const named = slug ? (await getCanvasData(viewer, before.ids)).metrics.find((m) => m.slug === slug && !m.archived_at)?.id ?? null : null;
   const wanted = adding ?? named;
-  if (wanted !== null && !demo) { await canvasAdd(actor, [wanted]).catch(() => {}); if (named !== null) await canvasExplain(actor, named).catch(() => {}); }
+  // The Metric the person came for is the one to explain, whether they came with its slug or with its id (`?add=` from a Metric's menu): the
+  // sentence starts on it, not on whatever was on the canvas before.
+  // Only the new layout explains a Metric that came by id; the usual one explains the one named by slug, as in v0.37.0.
+  const newLayout = await newAnalyzeLayoutOn();
+  if (wanted !== null && !demo) { await canvasAdd(actor, [wanted]).catch(() => {}); if (named !== null || newLayout) await canvasExplain(actor, wanted).catch(() => {}); }
   // `?headsup=<key>` comes from Look on a Heads-up: its Metrics go first on the canvas, so the picker's Slots start on them, and what
   // was there stays after them. The core looks the key up among this person's own Heads-ups only; any other is as if it were not there.
   const heads = sp.headsup ? await headsUpOnCanvas(actor, sp.headsup) : null;
@@ -48,8 +52,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   // default, is the screen of v0.37.0 (./legacy); on is the new one. The two are never mixed. No server action, API route or MCP tool belongs to the
   // new layout alone: both call canvasAdd, canvasSet, pickerList, pickerRun and the save-widget action, so none needs to refuse when it is off. The one
   // action of the usual layout only, canvasExplain (canvas-actions.ts), stays available, as before.
-  const newLayout = await newAnalyzeLayoutOn();
-  const props = { data, demo, onCanvas, offeredIds, writes: actor.role === "owner" || actor.role === "admin", explained: demo ? heads?.ids[0] ?? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null, open: named !== null, headsUp: heads };
+  const props = { data, demo, onCanvas, offeredIds, writes: actor.role === "owner" || actor.role === "admin", explained: demo ? heads?.ids[0] ?? (newLayout ? wanted : named) : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null, open: named !== null, headsUp: heads };
   return (
     <>
       <PageHeader title="Analyze" sub={newLayout ? "Ask a question of your numbers: finish the sentence at the bottom and read the answer." : "Ask a question of your numbers: add a Metric, pick a question, read the answer."} />

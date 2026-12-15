@@ -211,6 +211,7 @@ const CASES: Record<string, Case> = {
   "dashboards/widget-metrics-actions:saveWidgetMetrics": { nothing: "the widget these cases use takes no list of Metrics, so it answers before any write", open: (i) => [i.widget, [i.metric]] },
   "dashboards/metric-set-actions:countForEveryWidget": { reads: (i) => [i.dashboard, i.metric] },
   "dashboards/metric-set-actions:saveMetricSet": { blocked: (i) => [i.dashboard, [i.metric]] },
+  "dashboards/delete-actions:deleteDashboardAction": { blocked: (i) => [i.dashboard, "Anything"] },
   "dashboards/metric-set-actions:addMetricToEveryWidget": { blocked: (i) => [i.dashboard, i.metric] },
   "picker-actions:pickerExample": { reads: () => ["forecast", "month"] },
   "picker-actions:pickerList": { reads: (i) => [[i.metric]] },

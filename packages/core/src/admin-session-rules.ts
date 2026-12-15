@@ -5,7 +5,7 @@
 /** Hours an Admin session lasts at most, from its sign-in. */
 export const ADMIN_SESSION_MAX_HOURS = 8;
 /** Minutes without a request after which an Admin session asks for sign-in again. */
-export const ADMIN_SESSION_IDLE_MINUTES = 30;
+export const ADMIN_SESSION_IDLE_MINUTES = 60;
 
 /** Where a request reached: the Admin Address or the app's own address. */
 export type SessionSide = "admin" | "app";

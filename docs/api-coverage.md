@@ -848,3 +848,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `runAnalysisSteps` (analyses-save.ts): the building block that stops a Workflow or Recipe run at the first paid question the plan does not include (spec 0116); no step of a Workflow or a Key's call runs an Analysis yet, so no route reaches it
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
+- `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused

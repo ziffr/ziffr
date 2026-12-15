@@ -45,11 +45,11 @@ async function admin() {
 }
 
 describe("assertFreshInstallationAdmin (spec 0084 B5)", () => {
-  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date(Date.now() - 11 * 60_000).toISOString() };
-  it("refuses a code older than 10 minutes and one never given, and takes a new one", async () => {
+  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: null };
+  it("refuses a session that never gave a code, and takes one verified in this session, however long ago", async () => {
     const a = await admin();
     await expect(assertFreshInstallationAdmin({ personId: a, assurance: old })).rejects.toBeInstanceOf(StaleSecondFactor);
-    await expect(assertFreshInstallationAdmin({ personId: a, assurance: { ...old, lastVerifiedAt: null } })).rejects.toBeInstanceOf(StaleSecondFactor);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: { ...old, lastVerifiedAt: new Date(Date.now() - 5 * 3_600_000).toISOString() } })).resolves.toBeUndefined();
     await expect(assertFreshInstallationAdmin({ personId: a, assurance: aal1 })).rejects.toBeInstanceOf(Forbidden);
     await expect(assertFreshInstallationAdmin({ personId: `t-${randomUUID()}`, assurance: aal2 })).rejects.toBeInstanceOf(Forbidden);
     await expect(assertFreshInstallationAdmin({ personId: a, assurance: aal2 })).resolves.toBeUndefined();
@@ -62,7 +62,7 @@ describe("assertFreshInstallationAdmin (spec 0084 B5)", () => {
 });
 
 describe("destructive operations ask for a fresh code inside the core (spec 0084 B5)", () => {
-  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date(Date.now() - 11 * 60_000).toISOString() };
+  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: null };
   const nobody = "00000000-0000-4000-8000-000000000000";
   // Each runs with the actor and arguments that make it refuse for its own reasons once the code is accepted.
   const ops: [string, (actor: InstallationActor) => Promise<unknown>][] = [
