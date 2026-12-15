@@ -125,6 +125,7 @@ export function withoutKeptResult<W extends { settings?: unknown }>(w: W, keptFo
   const a = (w.settings as { analysis?: { kept?: { by?: unknown } } } | null | undefined)?.analysis;
   if (!a || typeof a !== "object" || !("kept" in a)) return w;
   if (keptFor !== undefined && a.kept?.by === keptFor) return w;
-  const { kept: _kept, ...rest } = a;
+  const rest = { ...a };
+  delete rest.kept;
   return { ...w, settings: { ...(w.settings as object), analysis: rest } };
 }
