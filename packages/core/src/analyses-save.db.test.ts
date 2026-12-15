@@ -168,7 +168,8 @@ describe("the saved result is the saver's own", () => {
     const row = (await db().from("widgets").select("*").eq("id", placed).single()).data!;
     const analysis = { ...(row.settings as { analysis: object }).analysis, kept: { on: "2026-12-01", takeaway, by: member } };
     // The member's own saved copy (their Pool): no dashboard of theirs gives them sight of the Metrics.
-    const { id: _id, ...copy } = row;
+    const copy: Record<string, unknown> = { ...row };
+    delete copy.id;
     const { data: saved } = await db().from("widgets").insert({ ...copy, owner_id: member, dashboard_id: null, saved: true, settings: { analysis } }).select("id").single();
     const kept = async () => ((await savedWidgets(actor)).find((x) => x.id === saved!.id)?.settings as { analysis?: { kept?: unknown } }).analysis?.kept;
     await onPlan(owner, { analyses_paid: false });
