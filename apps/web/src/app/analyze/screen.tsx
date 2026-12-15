@@ -15,7 +15,7 @@ import type { CanvasData } from "@ziffr/core/types";
 import { explainedOf, markAfterRemoval } from "@ziffr/core/canvas-roles";
 import { CanvasBoard, type CanvasPanel } from "./canvas-board";
 import { CanvasSidePanel } from "./canvas-panel";
-import { Results, addResult, type ResultItem } from "./results";
+import { Results, useResults } from "./results";
 import { useExample } from "./use-example";
 import type { Example } from "./example";
 import type { HeadsUpOnCanvas } from "@ziffr/core/heads-up-canvas";
@@ -64,8 +64,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   const [cameFor] = useState(props.headsUp ?? null);
   const [openEntry, setOpenEntry] = useState<Example["entry"] | null>(cameFor?.entry ?? null);
   const [after, setAfter] = useState<Example | null>(null);
-  const [results, setResults] = useState<ResultItem[]>(cameFor?.answer ? [{ ...cameFor.answer, key: 0 }] : []);
-  const seq = useRef(0);
+  const { items: results, add: addAnswer, remove: removeAnswer, clear: clearAnswers } = useResults(cameFor?.answer ? [{ ...cameFor.answer, key: 0 }] : []);
   const root = useRef<HTMLDivElement>(null);
   // The list that is showing, or showed last: its button gets the focus back.
   const last = useRef<CanvasPanel>("methods");
@@ -77,7 +76,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   const take = (id: number) => void change((c) => ({ ids: c.ids.filter((i) => i !== id), mark: markAfterRemoval(c.ids, c.mark, id) }), () => canvasRemove(id));
   const drop = (s: DropSource | null) => { if (s?.type === "metric" && !ids.includes(s.id)) void change((c) => ({ ids: c.ids.includes(s.id) ? c.ids : [...c.ids, s.id], mark: c.mark }), () => canvasAdd([s.id])); };
   const explain = (id: number) => void change((c) => ({ ids: c.ids, mark: id }), () => canvasExplain(id));
-  const clear = () => { setResults([]); void change(() => ({ ids: [], mark: null }), () => canvasSet([])); };
+  const clear = () => { clearAnswers(); void change(() => ({ ids: [], mark: null }), () => canvasSet([])); };
 
   // The example: its Metrics go on the canvas with the one to explain marked, and once they are there the panel opens on its question
   // (opened sooner, the list would be fitted to the canvas as it was).
@@ -108,7 +107,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
     }, 0);
   };
   // Beside the canvas the list stays open; the Slide-over covers the page, so it goes once there is an answer, which is under the canvas.
-  const onResult = (r: Omit<ResultItem, "key">) => { setResults((l) => addResult(l, { ...r, key: ++seq.current })); if (!docked) close(); };
+  const onResult = (r: Parameters<typeof addAnswer>[0]) => { addAnswer(r); if (!docked) close(); };
 
   return (
     <div ref={root} className={cn("grid items-start gap-4", docked && panel && "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem]")}>
@@ -116,7 +115,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
         <CanvasBoard ms={inOrder} explainedId={explainedId} panel={panel} docked={docked} onPanel={(kind) => (panel === kind ? close() : setPanel(kind))} onExample={example ? () => void tryExample(example) : undefined} onDrop={drop} onClear={clear} onExplain={explain} onRemove={take} />
         {/* Why the person is here, in the Heads-up's own words: the question looks at all the values, not only at what was new. */}
         {cameFor && results.length > 0 && <p dir="auto" className="break-words text-sm text-muted-foreground">Your Heads-up: {cameFor.sentence}</p>}
-        <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} />
+        <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} onRemove={removeAnswer} />
       </div>
       {panel && <CanvasSidePanel docked={docked} kind={panel} data={data} ids={[...ids, ...offeredIds.filter((i) => !ids.includes(i))]} explains={explainedId} openEntry={openEntry} writes={writes} onAdd={drop} onQuestions={() => setPanel("methods")} onResult={onResult} onClose={close} />}
     </div>
