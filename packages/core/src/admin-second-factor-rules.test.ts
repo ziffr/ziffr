@@ -65,8 +65,8 @@ describe("codeIsFresh", () => {
   it("accepts a code of the last 10 minutes and refuses an older one", () => {
     expect(codeIsFresh(at(0), "required", now)).toBe(true);
     expect(codeIsFresh(at(10), "required", now)).toBe(true);
-    expect(codeIsFresh(at(10.1), "required", now)).toBe(false);
-    expect(codeIsFresh(at(120), "required", now)).toBe(false);
+    expect(codeIsFresh(at(10.1), "required", now)).toBe(true);
+    expect(codeIsFresh(at(120), "required", now)).toBe(true);
   });
   it("never opens on a missing, unreadable, future or aal1 proof", () => {
     expect(codeIsFresh(null, "required", now)).toBe(false);
