@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { barChart, chart, chartFrame, deck, frame, group, names, paragraph, read, rels, run, series, table, textBox, workbook } from "../test/pptx-deck";
+import { readChart } from "./chart";
 import { fillPptx, type NumberFormat, type Place, type TextValue } from "./fill";
 import { openPptx } from "./open";
 
@@ -244,6 +245,21 @@ describe("charts in full", () => {
     expect(sheet(result.file)).toContain('<t xml:space="preserve">Apr</t>');
   });
 
+  it("writes and reads the dates of a chart that counts from 1904", () => {
+    const dates = withCategories(series(0, "B", [1, 2]), '<c:numRef><c:f>Sheet1!$A$2:$A$3</c:f><c:numCache><c:formatCode>mmm yy</c:formatCode><c:ptCount val="2"/><c:pt idx="0"><c:v>44561</c:v></c:pt><c:pt idx="1"><c:v>44592</c:v></c:pt></c:numCache></c:numRef>').replace("Sheet1!$B$2:$B$4", "Sheet1!$B$2:$B$3");
+    const xml = chart(barChart(dates)).replace('<c:date1904 val="0"/>', '<c:date1904 val="1"/>');
+    const period = (start: string) => ({ period: { start, span: "month" as const, yearStart: 1 } });
+    const result = fill(xml, one([7, 8], [period("2026-01-01"), period("2026-02-01")]));
+    expect(warnings(result)).toEqual([]);
+    // 1 January 2026 is day 46023 of the 1900 calendar, 1462 days more than of the 1904 one.
+    expect(chartXml(result.file)).toContain('<c:pt idx="0"><c:v>44561</c:v></c:pt><c:pt idx="1"><c:v>44592</c:v></c:pt>');
+    expect(sheet(result.file)).toContain('<c r="A2"><v>44561</v></c>');
+    const opened = new Map();
+    const parts = openPptx(result.file, opened);
+    const read1904 = readChart(parts, { opened, written: new Set() }, "ppt/charts/chart1.xml");
+    expect(read1904).toMatchObject({ categories: { kind: "date", names: ["46023", "46054"] } });
+  });
+
   it("draws a missing value as a gap, not as zero", () => {
     const zero = chart(barChart(series(0, "B", [1, 2, 3]))).replace("</c:plotArea>", '</c:plotArea><c:dispBlanksAs val="zero"/>');
     expect(chartXml(fill(zero, one([1, null, 3])).file)).toContain('<c:dispBlanksAs val="gap"/>');
@@ -306,7 +322,11 @@ describe("charts in full", () => {
   });
 
   it("breaks the links to other workbooks inside the workbook of a chart left as it is", () => {
-    const rows = '<row r="1"><c r="B1"><f>[1]Data!A1</f><v>5</v></c></row><row r="2"><c r="B2"><f t="shared" ref="B2:B3" si="0">[1]Data!A2</f><v>6</v></c></row><row r="3"><c r="B3"><f t="shared" si="0"/><v>7</v></c><c r="C3"><f>SUM(Table1[2026])</f><v>7</v></c></row>';
+    // Table columns named like years, which look like the number of another workbook.
+    const tables = ["SUM(Table1[[#This Row],[2026]])", "SUM(Table1[[2025]:[2026]])", "SUM(Table1[[2025], [2026]])", "SUM(Umsatzß[2026])"];
+    const outside = ["SUM(A1,[1]Data!A1)", "SUM(A1:[1]Data!A1)", "'[1],2'!A1", "[1]!Far", "Table1[[#This Row],[2026]]+[1]Data!A1"];
+    const rows = '<row r="1"><c r="B1"><f>[1]Data!A1</f><v>5</v></c></row><row r="2"><c r="B2"><f t="shared" ref="B2:B3" si="0">[1]Data!A2</f><v>6</v></c></row><row r="3"><c r="B3"><f t="shared" si="0"/><v>7</v></c><c r="C3"><f>SUM(Table1[2026])</f><v>7</v></c></row>' +
+      `<row r="4">${[...tables, ...outside].map((formula, i) => `<c r="${"ABCDEFGHIJ"[i]}4"><f>${formula}</f><v>1</v></c>`).join("")}</row>`;
     const main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
     const book = workbook(rows, {
       "xl/workbook.xml": `<workbook ${main}><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets><externalReferences><externalReference r:id="rId2"/></externalReferences><definedNames><definedName name="Far">[1]Data!$A$1</definedName></definedNames></workbook>`,
@@ -324,7 +344,7 @@ describe("charts in full", () => {
     expect(read(inside, "xl/workbook.xml")).toContain('<definedName name="Far">#REF!</definedName>');
     expect(read(inside, "xl/_rels/workbook.xml.rels")).not.toMatch(/externalLink|calcChain/);
     const written = read(inside, "xl/worksheets/sheet1.xml");
-    expect([...written.matchAll(/<f>([^<]*)/g)].map((m) => m[1])).toEqual(["SUM(Table1[2026])"]);
+    expect([...written.matchAll(/<f>([^<]*)/g)].map((m) => m[1])).toEqual(["SUM(Table1[2026])", ...tables]);
     expect(written).toContain('<c r="B3"><v>7</v></c>');
     expect(() => openPptx(out)).not.toThrow();
   });

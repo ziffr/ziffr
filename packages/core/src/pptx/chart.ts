@@ -164,7 +164,8 @@ function spend(books: Books, root: Element): void {
     throw new PptxRefused("too-large");
 }
 
-/** The workbooks of a file by part name, each opened once by `openPptx`, and the names of those written to. */
+/** The workbooks of a file by part name, as `openPptx` opened them or as made for a linked chart, and
+ * the names of those written to. */
 export type Books = { opened: Map<string, Parts>; written: Set<string>; points?: number };
 
 /** Whether the chart takes its data from a workbook outside the file. */
