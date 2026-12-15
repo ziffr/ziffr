@@ -36,6 +36,7 @@ const READS: readonly string[] = [
   "setup/actions:readSetupSteps",
   "canvas-actions:getHistory",
   "canvas-actions:offeredPick",
+  "canvas-actions:peopleWhoSee",
   "dashboards/metric-set-actions:loadMetricSet",
   "dashboards/metric-set-actions:countForEveryWidget",
   "dashboards/widget-metrics-actions:loadWidgetMetrics",
