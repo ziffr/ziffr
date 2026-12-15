@@ -19,7 +19,10 @@ import { getMetrics } from "./workspace-data";
 import { openRows, sealedPatch } from "./sealed-columns";
 import { reencryptionJob } from "./workspace-key-job";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { workspace } from "./test/db-fixtures";
+import { workspace, openedVersions } from "./test/db-fixtures";
+import { versionWithoutKept } from "./deck-content";
+import { mapSettingsWords } from "./sealed-words";
+import { share } from "./sharing";
 import { forgetWorkspaceKey, isSealed } from "./workspace-keys";
 
 const saved = process.env.ZIFFR_SECRETS_KEY;
@@ -396,7 +399,7 @@ describe("a Workflow's numbers and a Metric Version's name and Targets", () => {
   });
 });
 
-describe("a pinned analysis's saved result (spec 0116)", () => {
+describe("a pinned analysis's saved result (sealed by spec 0111; who sees it is spec 0116)", () => {
   const keptOf = (marker: string) => ({ on: "2026-12-01", by: "p1", takeaway: { text: `Sales ${marker} rose by 4217` } });
   const store = async (ws: string, id: number, marker: string) => {
     const patch = await sealedPatch("widgets", ws, id, { settings: { analysis: { entry: "lag", slots: {}, settings: {}, kept: keptOf(marker) } } });
@@ -441,5 +444,41 @@ describe("a pinned analysis's saved result (spec 0116)", () => {
     const after = JSON.stringify((await db().from("widgets").select("settings").eq("id", id).single()).data);
     expect(after).not.toContain("plain-marker");
     expect(await opened(w.id, id)).toEqual(keptOf("plain-marker"));
+  });
+
+  it("is never read out of a Version: an Editor who is not the saver gets none in the list, and a restore still brings it back sealed", async () => {
+    const { w, sara, actor, dash, finding } = await setup();
+    const marker = "kept-marker-editor";
+    await store(w.id, finding, marker);
+    const ben = await w.person("member");
+    await share(actor, "dashboard", dash, ben, "editor");
+    await saveNamedVersion(actor, "dashboard", dash, "With a saved result");
+    const asEditor = w.actor(ben);
+    const listed = await listVersions(asEditor, "dashboard", dash);
+    expect(listed.canRestore).toBe(true);
+    expect(JSON.stringify(listed)).not.toContain(marker);
+    expect(JSON.stringify(await listVersions(actor, "dashboard", dash))).not.toContain(marker);
+    // The stored Version does hold it (opened), and the reader's cut takes it out of both shapes.
+    const { data } = await db().from("versions").select("version, snapshot").eq("workspace_id", w.id).eq("object_type", "dashboard").eq("object_id", dash).order("version", { ascending: false });
+    const [latest] = await openedVersions(w.id, "dashboard", dash, data);
+    expect(JSON.stringify(latest.snapshot)).toContain(marker);
+    expect(JSON.stringify(versionWithoutKept(latest.snapshot))).not.toContain(marker);
+    expect(JSON.stringify(versionWithoutKept({ settings: { analysis: { kept: { by: sara } } } }))).not.toContain("kept");
+    // Restoring writes the stored value back, sealed.
+    await saveDashboardText(actor, dash, { intro: "Changed" });
+    const { versions } = await listVersions(actor, "dashboard", dash);
+    await restoreVersion(actor, versions.find((v) => v.name === "With a saved result")!.id);
+    // A dashboard restore makes its widgets again, so they are read by dashboard.
+    const rows = (await db().from("widgets").select("*").eq("dashboard_id", dash)).data!;
+    expect(JSON.stringify(rows)).not.toContain(marker);
+    const back = await openRows("widgets", w.id, rows);
+    expect(back.map((r) => (r.settings as { analysis?: { kept?: unknown } }).analysis?.kept)).toContainEqual(keptOf(marker));
+  });
+
+  it("never returns a sealed text as an opened value: a result that opens to sealed text is dropped", () => {
+    const sealedText = `w1.1.${"a".repeat(16)}.abc.${"b".repeat(22)}`;
+    expect(isSealed(sealedText)).toBe(true);
+    const out = mapSettingsWords({ analysis: { entry: "lag", kept: sealedText } }, () => sealedText) as { analysis: object };
+    expect(out.analysis).not.toHaveProperty("kept");
   });
 });

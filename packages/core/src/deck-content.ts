@@ -118,7 +118,7 @@ export function widgetWithoutOutside<W extends { settings?: unknown }>(w: W, kep
   return document === canvas.document ? one : { ...one, settings: { ...(one.settings as object), canvas: { ...canvas, document } } };
 }
 
-/** A pinned analysis's saved result (`settings.analysis.kept`, spec 0116) is the saver's own run, never cut for another viewer, so it
+/** A pinned analysis's saved result (`settings.analysis.kept`, spec 0116 decision 4 for who sees it; spec 0111 seals it at rest) is the saver's own run, never cut for another viewer, so it
  * leaves on the server: only the person who saved it (`keptFor`, and only while the plan has lapsed) is sent it back. Every View Link,
  * Snapshot, deck and other viewer gets none and the plan sentence instead (spec 0116 decision 4, amended: visibility is the product). */
 export function withoutKeptResult<W extends { settings?: unknown }>(w: W, keptFor?: string): W {
@@ -128,6 +128,16 @@ export function withoutKeptResult<W extends { settings?: unknown }>(w: W, keptFo
   const rest = { ...a };
   delete rest.kept;
   return { ...w, settings: { ...(w.settings as object), analysis: rest } };
+}
+
+/** An opened Version's snapshot with every saved analysis result taken out, for any reader that hands Version content to a
+ * person (spec 0116: only the saver sees their dated result, on their own screens, never through Version history). Shapes:
+ * `settings.analysis.kept` (a widget) and `widgets[i].settings.analysis.kept` (a dashboard). A restore writes the stored value back and does not use it. */
+export function versionWithoutKept<S extends Record<string, unknown>>(snapshot: S): S {
+  const own = withoutKeptResult(snapshot as { settings?: unknown }) as unknown as S;
+  const widgets = (own as { widgets?: unknown }).widgets;
+  if (!Array.isArray(widgets)) return own;
+  return { ...own, widgets: widgets.map((w) => (w && typeof w === "object" ? withoutKeptResult(w as { settings?: unknown }) : w)) };
 }
 
 /** An old-editor deck document with every widget shape's hand-typed `settings.analysis.kept` taken out (the same rule as

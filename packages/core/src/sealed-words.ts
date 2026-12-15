@@ -42,8 +42,8 @@ export function mapSettingsWords(settings: unknown, change: Change, base = "sett
   return out;
 }
 
-/** A pinned analysis's saved result (`analysis.kept`, spec 0116) is a computed Takeaway with numbers and words from the
- * person's Metrics, so it is sealed as one text like any other words: `{ kept: "w1..." }` while sealed, the plain object
+/** A pinned analysis's saved result (`analysis.kept`; spec 0116 says who sees it) is a computed Takeaway with numbers and words from the
+ * person's Metrics, so it is sealed (spec 0111) as one text like any other words: `{ kept: "w1..." }` while sealed, the plain object
  * where nothing is sealed. A kept result that does not open (or is left out) is dropped: the plan sentence shows instead. */
 function keptChange(kept: unknown, change: Change, column: string): Obj {
   const text = typeof kept === "string" ? kept : isObj(kept) ? JSON.stringify(kept) : null;
@@ -51,7 +51,8 @@ function keptChange(kept: unknown, change: Change, column: string): Obj {
   const next = change(column, text);
   if (next === undefined) return {};
   if (next === text && isObj(kept)) return { kept };
-  if (isSealed(next)) return { kept: next };
+  // Opening a sealed text that itself opens to sealed text is no result: no sealed string is ever returned as an opened value.
+  if (isSealed(next)) return typeof kept === "string" && isSealed(kept) ? {} : { kept: next };
   try {
     const parsed = JSON.parse(next);
     return isObj(parsed) ? { kept: parsed } : {};
