@@ -22,7 +22,7 @@ import { DemoTextRefused, inDemoVisit, visitorOptionalText } from "./demo-visito
 import { visitorDue, visitorNumber } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { workspaceToday } from "./workspace-clock";
-import { visibleMetricIds } from "./access";
+import { peopleFor, visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY } from "./ask-limits";
 
@@ -50,10 +50,14 @@ async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: st
  * `ask` is not met by choosing. Nothing is returned for a Metric the actor does not see. */
 export async function whoCanBeAsked(actor: Actor, metricId: number, candidateIds: string[]): Promise<string[]> {
   await assertSeesMetrics(actor, [Number(metricId)]);
+  // Only people the actor may be shown by name (a Guest: only themselves), never Contacts, each once and at most 50: asking about anyone else
+  // would tell a Guest whether the owner sees the Metric. The batched check (visibilityOfMany) lacks the Guest narrowing for offered
+  // inputs that visibleMetricIds applies, so each person is checked with the single rule, and the work is bounded by the cap.
+  const wanted = new Set(candidateIds.map(String));
+  const shown = (await peopleFor(actor)).filter((p) => wanted.has(p.id) && !p.contact).slice(0, 50);
   const metrics = await getMetrics(actor.workspaceId);
-  const ids = candidateIds.slice(0, 500).map(String);
-  const sees = await Promise.all(ids.map(async (id) => (await visibleMetricIds(actor.workspaceId, id, metrics)).has(Number(metricId))));
-  return ids.filter((_, i) => sees[i]);
+  const sees = await Promise.all(shown.map(async (p) => (await visibleMetricIds(actor.workspaceId, p.id, metrics)).has(Number(metricId))));
+  return shown.filter((_, i) => sees[i]).map((p) => p.id);
 }
 
 /** Saves the Action unless the day's limits (ask-limits.ts) are used up, counting and saving in one database transaction

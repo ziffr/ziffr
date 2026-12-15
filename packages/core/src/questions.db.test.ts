@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY } from "./ask-limits";
 import { db } from "./db";
-import { ask, askForMissingValues, markTaskDone, reply, sendDueReminders, setActionStatus, setPreference } from "./questions";
+import { ask, askForMissingValues, whoCanBeAsked, markTaskDone, reply, sendDueReminders, setActionStatus, setPreference } from "./questions";
 import { simulateMessage, simulateReply } from "./demo-channels";
 import { approveValue, lockPeriod, saveWorkflow, setAway, setMetricWorkflow, setStandIn, closeWorkflowPeriod } from "./workflows";
 import { submitValue } from "./submissions";
@@ -88,6 +88,12 @@ describe("questions and tasks", () => {
     const [saved] = await rowsOf("actions", { id: (data as { id: number }).id });
     expect(saved.status).toBe("open");
     expect(String(saved.created_at).startsWith("2001")).toBe(false);
+  });
+  it("offers only people who see the Metric, and shows a Guest no one but themselves", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const gus = await w.person("guest"); const m = await w.metric(sara);
+    await w.share(m.id, ben); await w.share(m.id, gus);
+    expect((await whoCanBeAsked(w.actor(sara), m.id, [ben, ann, ben, gus])).sort()).toEqual([ben, gus].sort());
+    expect(await whoCanBeAsked(w.actor(gus, "guest"), m.id, [sara, ben, gus])).toEqual([gus]);
   });
   it("lets only the people on a Thread reply, only the asker close, only the assignee finish", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
