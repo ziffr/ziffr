@@ -494,10 +494,10 @@ export type Action = {
   updated_at: string;
 };
 
-/** Which Actions to list: those waiting for the key's creator (`assignee`) or asked by them (`asker`), both when left out; those not closed unless `status` says. */
 /** What `actions.ask` sends: nothing but the Metric's slug, the period, the person's id, the kind, the words and an optional due day. */
 export type AskPersonInput = { metric: string; period: string; assignee: string; kind: "question" | "task"; text: string; due?: string | null };
 
+/** Which Actions to list: those waiting for the key's creator (`assignee`) or asked by them (`asker`), both when left out; those not closed unless `status` says. */
 export type ActionListOptions = PageOptions & { role?: "assignee" | "asker"; status?: "open" | "answered" | "closed" };
 
 /** What an Alert waits for (GLOSSARY: Alert); a share or a value is text such as "80" or "-0.5". */
