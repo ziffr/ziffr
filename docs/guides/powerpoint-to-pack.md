@@ -2,7 +2,7 @@
 
 You have a report or meeting deck in PowerPoint (or as a PDF) and want its numbers in Ziffr. There are two ways, and they differ in what happens to your slides:
 
-- **Keep your own file and fill it.** You upload the presentation, say once which number is which Metric (the mapping), and each period Ziffr writes the new figures into your file and you download it. The design is yours and stays exactly as it is: layouts, fonts, colours, pictures. Ziffr changes only the numbers you mapped. This is [Fill your own PowerPoint](../user-guide/14-decks-and-themes.md#fill-your-own-powerpoint-not-yet-available), which is built but not yet available.
+- **Keep your own file and fill it.** You upload the presentation, say once which number is which Metric (the mapping), and each period Ziffr writes the new figures into your file and you download it. The design is yours and stays exactly as it is: layouts, fonts, colours, pictures. Ziffr changes only the numbers you mapped. This is [Fill your own PowerPoint](../user-guide/14-decks-and-themes.md#fill-your-own-powerpoint).
 - **Rebuild it in Ziffr (this page).** An assistant reads the file and proposes Metrics, a dashboard, a deck that Ziffr makes, and a Theme. The slides are made new in Ziffr's own layout.
 
 The rest of this page is the second way. Give the file and the prompt below to Claude, ChatGPT or another assistant that reads attachments. It proposes what to build, waits for your yes, and writes two things:
@@ -12,7 +12,7 @@ The rest of this page is the second way. Give the file and the prompt below to C
 
 What you get is built new in Ziffr, not a copy of your slides:
 
-- **Your slide layout does not come along in this way.** Ziffr lays out slides and Widgets itself, and the Theme carries only your report's colours and closest fonts. To keep your own design, [fill your own file](../user-guide/14-decks-and-themes.md#fill-your-own-powerpoint-not-yet-available) instead. Pictures, drawings, free text boxes, background images and long text are lost.
+- **Your slide layout does not come along in this way.** Ziffr lays out slides and Widgets itself, and the Theme carries only your report's colours and closest fonts. To keep your own design, [fill your own file](../user-guide/14-decks-and-themes.md#fill-your-own-powerpoint) instead. Pictures, drawings, free text boxes, background images and long text are lost.
 - **Fonts are the closest of Ziffr's own.** A Starter Kit carries no font files.
 - **The logo is left out.** A Starter Kit can hold one, but an assistant cannot be relied on to copy a picture into the file, and the file may be shared. [Add your logo](#add-the-file-to-ziffr) to the Theme in Ziffr.
 

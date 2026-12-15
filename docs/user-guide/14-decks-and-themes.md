@@ -207,9 +207,7 @@ Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dash
 - **A View Link to a made deck** opens as its presented slides: only the slides and Metrics there when you made the link, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A slide you show later is not part of the link. Names read "Someone" unless you ticked **Show names**.
 - **A View Link to a deck made with the old editor** lists the typed words of the slides that name only Metrics the link shows, and none of a slide that kept numbers.
 
-## Fill your own PowerPoint (not yet available)
-
-**This is not available yet.** It is built but switched off, so you will not find it in your Ziffr. This section says how it is meant to work.
+## Fill your own PowerPoint
 
 You upload a presentation you already use, say once which number is which Metric, and then each period check the new figures and download the file. An **Own PowerPoint** is that uploaded file. It is not a Deck: Ziffr does not make it or show it. The file you download is a **Filled Copy**.
 
