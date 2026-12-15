@@ -95,6 +95,7 @@ export function shareOf(key: CaseKey, w: PickWorld, p: Picked, take: (name: stri
   return rows ? take(m.name, rows) : refuse(key, w, `${m.name} has no Breakdown for its latest period.`);
 }
 
+/** Will we reach the Target?: the forecast and the chance of reaching the end of the Target Range. */
 function reachOf(w: PickWorld, p: Picked): Takeaway {
   const m = one(p, "metric");
   const ends = endsOf(m);
