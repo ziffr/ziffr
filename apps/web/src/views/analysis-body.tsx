@@ -27,7 +27,7 @@ export function AnalysisBody({ widget, data, forPerson = false }: { widget: Pick
     const ids = recipeMetricIds(recipe);
     // A paid question saved while the plan allowed it is drawn as saved, dated, and not worked out again (spec 0116). The server sends the kept
     // result only to the person who saved it (decision 4: never to a link, Snapshot, deck or another viewer), so anyone else has none here and
-    // gets the plan sentence; the check below is no cut, it only keeps the saver's own result from showing a Metric they no longer see.
+    // gets the plan sentence. The server also sends it to the saver only while they still see every Metric in it; the check below is a second line, not the cut.
     if (isKeptNow(recipe, data.plan)) {
       const kept = readKept(widget.settings.analysis);
       if (!ids.every((id) => data.metrics.some((m) => m.id === id))) return { problem: NOT_AVAILABLE_SAVED };

@@ -19,9 +19,9 @@ export function embedsRecipe(body: unknown, depth = 0): boolean {
 }
 
 /** The items of a Starter Kit without those that draw an Analysis Recipe, and their names, when the plan has no Recipes; unchanged otherwise. */
-export async function withoutRecipesWhereNotIncluded<S extends { views: (Named & Record<string, unknown>)[]; templates: (Named & Record<string, unknown>)[] }>(actor: Actor, whole: S): Promise<{ stored: S; leftOut: string[] }> {
+export async function withoutRecipesWhereNotIncluded<S extends { views: (Named & Record<string, unknown>)[]; templates: (Named & Record<string, unknown>)[] }>(actor: Actor, whole: S): Promise<{ stored: S; leftOut: string[]; leftOutKeys: Set<string> }> {
   const on = await featureAccess(actor, "analysis_recipes").then((a) => a.value !== false && a.value !== 0);
-  if (on) return { stored: whole, leftOut: [] };
+  if (on) return { stored: whole, leftOut: [], leftOutKeys: new Set() };
   const viewOut = whole.views.filter((v) => embedsRecipe({ design: v.body }));
   const outKeys = new Set(viewOut.map((v) => v.key));
   const templateOut = whole.templates.filter((t) => embedsRecipe(t.body));
@@ -30,5 +30,7 @@ export async function withoutRecipesWhereNotIncluded<S extends { views: (Named &
   return {
     stored: { ...whole, views: whole.views.filter((v) => !outKeys.has(v.key)), templates: whole.templates.filter((t) => !templateKeys.has(t.key)) },
     leftOut: [...viewOut.map((v) => v.name), ...templateOut.map((t) => t.name)],
+    // The keys too: an update must not read an installed copy of one of them as "removed from the Pack".
+    leftOutKeys: new Set([...outKeys, ...templateKeys]),
   };
 }

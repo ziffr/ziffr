@@ -7,12 +7,16 @@ import { RECIPES_NOT_INCLUDED, RecipesNotIncluded, runAnalysisSteps } from "./an
 import { analysesPlanOf } from "./analyses-plan";
 import { BUILT_IN_RECIPES } from "./built-in-recipes";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
-import { dashboardWidgets } from "./page-data";
+import { dashboardWidgets, savedWidgets } from "./page-data";
 import { withoutKeptResult } from "./deck-content";
 import { shownData } from "./view-links";
 import { assertPinAllowed } from "./analyses-save";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { db } from "./db";
+import { installPackFile } from "./packs";
+import { readPackUpdate, updatePackFile } from "./pack-updates";
+import { PACK } from "./pack.test";
+import type { Pack } from "./pack";
 import { designWithRecipe } from "./design-files";
 import { drawRecipe } from "./design-analysis";
 import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
@@ -154,6 +158,24 @@ describe("the saved result is the saver's own", () => {
     expect((withoutKeptResult(elsewhere).settings as { analysis: object }).analysis).not.toHaveProperty("kept");
     expect((withoutKeptResult(elsewhere, owner).settings as { analysis: object }).analysis).toHaveProperty("kept");
   });
+  it("goes to the saver only while they still see every Metric in it; after losing sight of one they get the plan sentence too", async () => {
+    const { w, owner, actor: ownerActor, dash, metric, other } = await owned();
+    const member = await w.person("member");
+    const actor = w.actor(member);
+    await w.share(metric.id, member); await w.share(other.id, member);
+    await onPlan(owner, { analyses_paid: true });
+    const placed = await placeWidget(ownerActor, dash, pin({ entry: "lag", slots: { first: [metric.id], second: [other.id] }, settings: {} }));
+    const row = (await db().from("widgets").select("*").eq("id", placed).single()).data!;
+    const analysis = { ...(row.settings as { analysis: object }).analysis, kept: { on: "2026-12-01", takeaway, by: member } };
+    // The member's own saved copy (their Pool): no dashboard of theirs gives them sight of the Metrics.
+    const { id: _id, ...copy } = row;
+    const { data: saved } = await db().from("widgets").insert({ ...copy, owner_id: member, dashboard_id: null, saved: true, settings: { analysis } }).select("id").single();
+    const kept = async () => ((await savedWidgets(actor)).find((x) => x.id === saved!.id)?.settings as { analysis?: { kept?: unknown } }).analysis?.kept;
+    await onPlan(owner, { analyses_paid: false });
+    expect(await kept()).toMatchObject({ by: member });
+    await w.unshare(other.id, member);
+    expect(await kept()).toBeUndefined();
+  });
   it("a hidden Metric and one that does not exist answer the same when pinning", async () => {
     const { w, owner } = await owned();
     const hidden = await w.metric(owner, { name: "Private 2" });
@@ -177,6 +199,30 @@ describe("a Starter Kit's Recipes", () => {
     expect(out.leftOut).toEqual(["A recipe design", "Holds one"]);
     await onPlan(owner, { analysis_recipes: true });
     expect((await withoutRecipesWhereNotIncluded(actor, whole)).leftOut).toEqual([]);
+  });
+  it("an update with Recipes off keeps an installed Recipe, names it as left out, and loses nothing when Recipes are on again", async () => {
+    const { owner, actor } = await owned();
+    const withRecipe = (version: string, keep = true): Pack => ({ ...PACK, version, contents: { ...PACK.contents, analyses: keep ? [{ key: "ma", recipe: BUILT_IN_RECIPES["moving-average"] }] : [] } } as Pack);
+    const yes = { unsigned: true, assistantTexts: true };
+    await onPlan(owner, { analysis_recipes: true });
+    const installId = await installPackFile(actor, JSON.stringify(withRecipe("1.2.0")), yes);
+    const design = async () => (await db().from("view_designs").select("id, name").eq("workspace_id", actor.workspaceId).eq("pack_key", "ma").maybeSingle()).data;
+    const first = await design();
+    expect(first).not.toBeNull();
+    await onPlan(owner, { analysis_recipes: false });
+    const read = await readPackUpdate(actor, installId, JSON.stringify(withRecipe("1.3.0")));
+    expect(read.ok && read.plan.items.find((i) => i.key === "ma")).toMatchObject({ outcome: "none", leftOut: true });
+    expect(read.ok && read.plan.leftOut).toContain(first!.name);
+    await updatePackFile(actor, installId, JSON.stringify(withRecipe("1.3.0")), yes);
+    expect(await design()).toEqual(first);
+    expect(((await db().from("pack_installs").select("item_keys").eq("id", installId).single()).data!.item_keys as string[])).toContain("ma");
+    await onPlan(owner, { analysis_recipes: true });
+    await updatePackFile(actor, installId, JSON.stringify(withRecipe("1.4.0")), yes);
+    expect(await design()).toEqual(first);
+    // A Recipe really gone from the new file is still removed, with Recipes off as before.
+    await onPlan(owner, { analysis_recipes: false });
+    await updatePackFile(actor, installId, JSON.stringify(withRecipe("1.5.0", false)), yes);
+    expect(await design()).toBeNull();
   });
 });
 
