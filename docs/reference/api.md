@@ -2336,6 +2336,62 @@ The Actions (Questions and Tasks, including the Approvals and Self-checks a Work
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Ask a person a question, or give them a task, about a Metric
+
+`POST /actions` · scope `actions:ask`
+
+Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too; the person is told at once, in the way they chose. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `Idempotency-Key` | header | string | no | A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metric` | string | yes | The Metric's slug, from GET /metrics. One the key's creator does not see is not found. |
+| `period` | string | yes | The period the question is about. The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. |
+| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
+| `kind` | `"question"`, `"task"` | yes | `question` asks them to answer; `task` asks them to do something and mark it done. |
+| `text` | string, at most 2000 characters | yes | The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data. |
+| `due` | string or null | no | The day it is due, YYYY-MM-DD. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `kind` | `"question"`, `"task"` | yes |  |
+| `status` | `"open"`, `"answered"`, `"closed"` | yes |  |
+| `purpose` | `"approval"`, `"self_check"`, `"escalation"`, `"checklist"` or null | yes | What the Workflow made it for (an Approval waiting, a Self-check, an Escalation, a checklist item to tick off), or null for a plain Question or Task. |
+| `metric` | object or null | yes | The Metric it is about; null when the key's creator does not see that Metric, and for a checklist Task, which has none. |
+| `workflow` | object or null | yes | The Workflow a checklist Task is about (with its period); null for every other Action. |
+| `period` | string | yes | The period's first day, YYYY-MM-DD. |
+| `asked_by` | string | yes | A person's id, as GET /people gives it. |
+| `asked_by_name` | string or null | yes |  |
+| `assignee` | string | yes | The person it is assigned to. |
+| `assignee_name` | string or null | yes |  |
+| `assigned_to_me` | boolean | yes | Whether it waits for the key's creator. |
+| `asked_by_me` | boolean | yes | Whether the key's creator asked it. |
+| `question` | string | yes | The Question or Task in the asker's words. |
+| `due_date` | string or null | yes |  |
+| `created_at` | string | yes |  |
+| `updated_at` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. A Metric the creator does not see, or none.
+- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 422: The person cannot see the Metric or is not in the Workspace, the day's limit is reached, or the period or words are not usable.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Close or reopen an Action
 
 `PATCH /actions/{id}` · scope `actions:write`

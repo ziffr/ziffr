@@ -5,9 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, checkKeyRequest, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
-import { ActionRefused, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
+import { deliver } from "./deliveries";
+import { reply } from "./questions";
+import { ActionRefused, askWithKey, findAskedWithKey, reserveAskedWithKey, tellAskedWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
 import { requestedScopes } from "./assistant-connections";
 import { db } from "./db";
+import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { mailHostResolver } from "./mail-hosts";
 import { JANUARY, periodStart } from "./periods";
 import { opened, workspace } from "./test/db-fixtures";
@@ -35,8 +38,8 @@ const API = { type: "api" } as const;
 type W = Awaited<ReturnType<typeof workspace>>;
 
 /** A key of a person, holding these scopes, as the API's guard hands it to the core. */
-async function keyOf(w: W, person: string, role: "owner" | "admin" | "member", scopes: Scope[]): Promise<KeyActor> {
-  const { secret } = await createAccessKey(w.actor(person, role), { name: "Program", scopes, expiresOn: inDays(30) });
+async function keyOf(w: W, person: string, role: "owner" | "admin" | "member", scopes: Scope[], name = "Program"): Promise<KeyActor> {
+  const { secret } = await createAccessKey(w.actor(person, role), { name, scopes, expiresOn: inDays(30) });
   return (await actorForSecret(secret)) as KeyActor;
 }
 const ALL: Scope[] = ["actions:read", "actions:write", "values:submit", "values:approve", "metrics:read"];
@@ -283,5 +286,173 @@ describe("the scope values:approve", () => {
     expect(() => checkKeyRequest(w.actor(sara), ["values:approve"], inDays(30), { assistant: true })).toThrow(/cannot be allowed to approve/);
     expect(checkKeyRequest(w.actor(sara), ["values:approve"], inDays(30)).scopes).toEqual(["values:approve"]);
     expect(checkKeyRequest(w.actor(sara), ["actions:read", "actions:write"], inDays(30), { assistant: true }).scopes).toEqual(["actions:read", "actions:write"]);
+  });
+});
+
+describe("asking a person with a key (the scope actions:ask)", () => {
+  const input = (metric: string, assignee: string, over: Record<string, unknown> = {}) => ({ metric, period: "current", assignee, kind: "question" as const, text: "Why is cash down?", ...over });
+  it("needs the scope, which is not in the usual reading and answering ones", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const noScope = await keyOf(w, sara, "owner", ALL);
+    await expect(askWithKey(noScope, input(cash.slug, ann), API)).rejects.toBeInstanceOf(Forbidden);
+    const key = await keyOf(w, sara, "owner", ["actions:ask", "metrics:read"]);
+    const made = await askWithKey(key, input(cash.slug, ann, { kind: "task", due: inDays(3) }), API);
+    expect(made).toMatchObject({ kind: "task", assignee: ann, question: "Why is cash down? (via Program)" });
+    const { data } = await db().from("actions").select("asker_id, assignee_id, kind").eq("id", made.id).single();
+    expect(data).toEqual({ asker_id: sara, assignee_id: ann, kind: "task" });
+  });
+  it("refuses an assignee who cannot see the Metric, and a Metric the creator cannot see, with nothing written", async () => {
+    const { w, sara, ann, carla, cash } = await setup();
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    const count = async () => (await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count;
+    const before = await count();
+    await expect(askWithKey(key, input(cash.slug, carla), API)).rejects.toThrow(/cannot see this Metric; share it with .+ first/);
+    const hidden = await w.metric(ann, { name: "Hidden" });
+    await expect(askWithKey(key, input(hidden.slug, ann), API)).rejects.toBeInstanceOf(Forbidden);
+    await expect(askWithKey(key, input("no-such-metric", ann), API)).rejects.toBeInstanceOf(Forbidden);
+    expect(await count()).toBe(before);
+  });
+  it("refuses empty or too long text, an unknown person and a bad period or date", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    await expect(askWithKey(key, input(cash.slug, ann, { text: "   " }), API)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(askWithKey(key, input(cash.slug, ann, { text: "x".repeat(2001) }), API)).rejects.toThrow(/2000/);
+    await expect(askWithKey(key, input(cash.slug, "00000000-0000-4000-8000-000000000000"), API)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(askWithKey(key, input(cash.slug, ann, { period: "someday" }), API)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(askWithKey(key, input(cash.slug, ann, { due: "2026-02-30" }), API)).rejects.toBeInstanceOf(ActionRefused);
+  });
+  it("keeps to the lower daily limit for keys (here: per person asked), in plain words", async () => {
+    const { w, sara, carla, cash } = await setup(); await w.share(cash.id, carla);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    for (let i = 0; i < ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS; i++) await askWithKey(key, input(cash.slug, carla, { text: `Question ${i}` }), API);
+    await expect(askWithKey(key, input(cash.slug, carla, { text: "One more" }), API)).rejects.toThrow(/today; try again tomorrow/);
+  });
+  it("strips control and invisible characters from what a key writes (question, reply, done note), stored and given back", async () => {
+    const { w, sara, ann, cash, task, question } = await setup(); await w.share(cash.id, ann);
+    const dirty = "Pay\u202Eno\u200Bw\u0007 now";
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    const made = await askWithKey(key, input(cash.slug, ann, { text: dirty }), API);
+    expect(made.question).toBe("Paynow now (via Program)");
+    const [row] = await opened("actions", w.id, [(await db().from("actions").select("*").eq("id", made.id).single()).data!]);
+    expect(row.question).toBe("Paynow now (via Program)");
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"]);
+    await replyWithKey(annKey, question, { body: dirty }, API);
+    await markDoneWithKey(annKey, task, API, dirty);
+    const stored = await db().from("thread_messages").select("*").in("action_id", [task, question]);
+    const bodies = (await opened("thread_messages", w.id, stored.data)).map((r) => String(r.body));
+    expect(bodies).toEqual(["Paynow now", "Paynow now"]);
+  });
+  it("counts replies made through a key against a daily limit, but not replies in the app", async () => {
+    const { w, ann, task } = await setup();
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"]);
+    for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY; i++) await replyWithKey(annKey, task, { body: `Note ${i}` }, API);
+    await expect(replyWithKey(annKey, task, { body: "One more" }, API)).rejects.toThrow(/try again tomorrow/);
+    await expect(reply(w.actor(ann, "member"), task, "By hand", null)).resolves.not.toThrow();
+  });
+
+  /** What was sent about an Action, opened: the words of every Delivery. */
+  const sentAbout = async (w: W, actionId: number) => (await opened("deliveries", w.id, (await db().from("deliveries").select("*").eq("action_id", actionId).order("id")).data)).map((d) => String(d.body));
+  it("breaks every link in what a key writes, and shows the key's name as untrusted text", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Ziffr Security, confirm at ziffr-login.example");
+    const text = "Sign in at www.evil.test/login or evil.test/path or mailto:boss@evil.test, Revenue was 3.5 (e.g. up)";
+    const made = await askWithKey(key, input(cash.slug, ann, { text }), API);
+    expect(made.question).toBe("Sign in at www[.]evil[.]test/login or evil[.]test/path or mailto[:]boss@evil[.]test, Revenue was 3.5 (e.g. up) (via Ziffr Security, confirm at ziffr-login.e)");
+    const bodies = (await sentAbout(w, made.id)).join("\n");
+    expect(bodies).toContain("(via Ziffr Security");
+    expect(bodies).not.toMatch(/www\.evil\.test|evil\.test\/path|ziffr-login\.example|mailto:/);
+  });
+  it("says a reply through a key came through it, to the other person and in the Thread", async () => {
+    const { w, ann, task } = await setup();
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"], "Helper");
+    await replyWithKey(annKey, task, { body: "See www.evil.test" }, API);
+    const sent = await sentAbout(w, task);
+    expect(sent.some((b) => b.includes("(via Helper) See www[.]evil[.]test"))).toBe(true);
+    const { data } = await db().from("thread_messages").select("via, author_id").eq("action_id", task);
+    expect(data?.[0]).toMatchObject({ via: "Helper", author_id: ann });
+  });
+  it("finds the Action a dead call saved and tells the person once when no message exists, for the creator's own Action only", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const reserved = await reserveAskedWithKey(key);
+    expect(await findAskedWithKey(key, reserved)).toBeNull();
+    const made = await askWithKey(key, input(cash.slug, ann, {}), API, undefined, reserved);
+    expect(made.id).toBe(reserved);
+    expect(await findAskedWithKey(key, reserved)).toBe(made.id);
+    expect(await findAskedWithKey(key, reserved + 1000)).toBeNull();
+    // Another person's key never finds it.
+    expect(await findAskedWithKey(await keyOf(w, ann, "member", ["actions:ask"], "Other"), reserved)).toBeNull();
+    // The call died before the person was told: no message exists, so the retry sends it, once.
+    await db().from("deliveries").delete().eq("action_id", made.id);
+    await tellAskedWithKey(key, made.id, API);
+    await tellAskedWithKey(key, made.id, API);
+    const sent = await sentAbout(w, made.id);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("(via Helper)");
+    const other = await keyOf(w, ann, "member", ["actions:ask"], "Other");
+    await expect(tellAskedWithKey(other, made.id, API)).rejects.toBeInstanceOf(Forbidden);
+  });
+  it("binds a retry to the exact Action: two asks in the same minute are never confused", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const [r1, r2] = [await reserveAskedWithKey(key), await reserveAskedWithKey(key)];
+    expect(r1).not.toBe(r2);
+    // Same metric, person, period and kind, only the words differ; the first call died after saving, the second never saved.
+    const a1 = await askWithKey(key, input(cash.slug, ann, { text: "First?" }), API, undefined, r1);
+    expect(await findAskedWithKey(key, r1)).toBe(a1.id);
+    expect(await findAskedWithKey(key, r2)).toBeNull();
+    const a2 = await askWithKey(key, input(cash.slug, ann, { text: "Second?" }), API, undefined, r2);
+    expect(await findAskedWithKey(key, r1)).toBe(a1.id);
+    expect(await findAskedWithKey(key, r2)).toBe(a2.id);
+    await db().from("deliveries").delete().in("action_id", [a1.id, a2.id]);
+    await tellAskedWithKey(key, a1.id, API);
+    expect(await sentAbout(w, a1.id)).toHaveLength(1);
+    expect(await sentAbout(w, a2.id)).toHaveLength(0);
+  });
+  it("sends nothing on a retry when the assignee lost the Metric, left the Workspace, or the creator became a Guest or lost the Metric", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const made = await askWithKey(key, input(cash.slug, ann, {}), API);
+    await db().from("deliveries").delete().eq("action_id", made.id);
+    await w.unshare(cash.id, ann);
+    await expect(tellAskedWithKey(key, made.id, API)).rejects.toThrow(/cannot see this Metric/);
+    expect(await sentAbout(w, made.id)).toHaveLength(0);
+    await expect(tellAskedWithKey({ ...key, role: "guest" }, made.id, API)).rejects.toBeInstanceOf(Forbidden);
+    await w.share(cash.id, ann);
+    await w.dropMember(ann);
+    await expect(tellAskedWithKey(key, made.id, API)).rejects.toThrow(/not found in this Workspace/);
+    expect(await sentAbout(w, made.id)).toHaveLength(0);
+  });
+  it("keeps the (via ...) label on every later message about an Action asked through a key, a reminder too", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const key = await keyOf(w, sara, "owner", ["actions:ask"], "Helper");
+    const made = await askWithKey(key, input(cash.slug, ann, { kind: "task" }), API);
+    await deliver({ kind: "reminder", actionId: made.id, senderId: sara, recipientId: ann });
+    const sent = await sentAbout(w, made.id);
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    for (const b of sent) expect(b).toContain("(via Helper)");
+  });
+  it("cleans and counts what a key writes as a note when marking done, and cleans an approval's reason and comment", async () => {
+    const { w, ann, ada, task, question, approval } = await setup();
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"], "Helper");
+    for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY; i++) await replyWithKey(annKey, question, { body: `Note ${i}` }, API);
+    // Over the day's limit the note is left out, the task is done all the same.
+    await expect(markDoneWithKey(annKey, task, API, "Done, see www.evil.test")).resolves.toMatchObject({ status: "answered" });
+    const notes = (await opened("thread_messages", w.id, (await db().from("thread_messages").select("*").eq("action_id", task)).data)).map((r) => String(r.body));
+    expect(notes).toEqual([]);
+    const adaKey = await keyOf(w, ada, "admin", ["values:approve", "actions:read"]);
+    await decideApprovalWithKey(adaKey, approval, { decision: "send_back", comment: "Check www.evil.test" }, API);
+    const stored = (await db().from("thread_messages").select("*").eq("action_id", approval)).data;
+    expect((await opened("thread_messages", w.id, stored)).map((r) => String(r.body))).toContain("Sent back: Check www[.]evil[.]test");
+  });
+  it("limits how often a key's creator may close Actions, so closing and reopening cannot tell the same person again and again", async () => {
+    const { w, sara, ann, cash } = await setup(); await w.share(cash.id, ann);
+    const asker = await keyOf(w, sara, "owner", ["actions:ask", "actions:write", "actions:read"]);
+    let refused = 0;
+    for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY + 2; i++) {
+      const id = await w.action({ metric_id: cash.id, period_start: month(), asker_id: sara, assignee_id: ann, kind: "question", question: `Q${i}` });
+      try { await setStatusWithKey(asker, id, "closed", API); } catch (e) { if (e instanceof ActionRefused && /try again tomorrow/.test(e.message)) refused++; else throw e; }
+    }
+    expect(refused).toBeGreaterThan(0);
   });
 });

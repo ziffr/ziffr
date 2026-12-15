@@ -15,7 +15,7 @@ export type PreferenceKind = "question" | "task" | "reminder" | "update";
 /** Everything a connector needs to word one Delivery. */
 export type DeliveryEvent = {
   kind: DeliveryKind;
-  action: { id: number; kind: "question" | "task"; question: string; metric: string; period: string; due: string | null };
+  action: { id: number; kind: "question" | "task"; question: string; metric: string; period: string; due: string | null; /** The key the Action was asked through (its name, from the "(via …)" kept with the question): a reminder says so too, as it holds none of the words. */ via?: string };
   sender: Profile;
   recipient: Profile;
   /** The new reply, decision or reminder text. */
@@ -128,7 +128,7 @@ export function headline(e: DeliveryEvent): string {
   switch (e.kind) {
     case "question": return `${who} asks you about ${about}`;
     case "task": return `${who} assigned you a task on ${about}${e.action.due ? `, due ${e.action.due}` : ""}`;
-    case "reminder": return `Reminder: your task on ${about}${e.action.due ? ` is due ${e.action.due}` : " is still open"}`;
+    case "reminder": return `Reminder: your task on ${about}${e.action.due ? ` is due ${e.action.due}` : " is still open"}${e.action.via ? ` (via ${e.action.via})` : ""}`;
     case "reply": return `${who} replied on ${about}`;
     case "correction": return `${who} proposes a correction for ${about}`;
     case "decision": return `${who} ${e.text === "accepted" ? "accepted" : "declined"} your correction for ${about}`;

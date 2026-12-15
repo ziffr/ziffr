@@ -1,7 +1,7 @@
 // The mapping from the consent screen's two lists to permissions per Workspace (GLOSSARY: Access Key): a narrowed
 // permission never reaches a Workspace it was not ticked for, and none reaches a Workspace that does not offer it.
 import { describe, expect, it } from "vitest";
-import { allowedLine, blocker, isNarrowed, narrow, offeredScopes, rows, selectAllWorkspaces, widen, type Choice, type ConsentWorkspace } from "./consent-choice";
+import { allowedLine, blocker, isNarrowed, narrow, offeredScopes, rows, selectAllScopes, selectAllWorkspaces, widen, type Choice, type ConsentWorkspace } from "./consent-choice";
 
 const ws = (id: string, canCreate = true): ConsentWorkspace => ({ id, name: id.toUpperCase(), canCreate });
 const all = [ws("a"), ws("b"), ws("c")];
@@ -62,5 +62,16 @@ describe("the two lists to permissions per Workspace", () => {
   it("selects all Workspaces up to the limit, keeping the ticked ones", () => {
     expect(selectAllWorkspaces(all, { ...start, workspaces: ["c"] }, 2).workspaces).toEqual(["c", "a"]);
     expect(selectAllWorkspaces(all, start, 10).workspaces).toEqual(every);
+  });
+});
+
+describe("Select all for permissions", () => {
+  it("leaves out the ones that tell or send to other people, and keeps one already ticked", () => {
+    const listed = offeredScopes(all);
+    const picked = selectAllScopes(listed, ["metrics:read"]);
+    for (const s of ["actions:ask", "actions:write", "decks:send", "metrics:edit", "workflows:write"] as const) expect(picked).not.toContain(s);
+    expect(picked).toContain("metrics:read");
+    expect(picked).toContain("dashboards:write");
+    expect(selectAllScopes(listed, ["actions:ask"])).toContain("actions:ask");
   });
 });

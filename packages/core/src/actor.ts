@@ -13,6 +13,8 @@ export type Actor = {
   key?: undefined;
   /** Set only by `creatorOf` below, for an Access Key's creator (every api-*.ts): it still acts as the person, but the key's limits hold, so nothing offered by another Workspace is read for it. */
   viaKey?: true;
+  /** Set with `viaKey` by `creatorOf`: the key's name as shown after "via" (already shortened and with its links broken, see `viaName`), so a reply written through the key says so. */
+  viaLabel?: string;
 };
 
 /** An Access Key acting for its creator in one Workspace (GLOSSARY: Access Key). Deny by default: only functions
@@ -22,7 +24,7 @@ export type KeyActor = Omit<Actor, "key"> & { key: { id: string; scopes: string[
 /** An Access Key's creator as a person's Actor, the ONE way to make it (every api-*.ts uses it): it acts as the person but is marked
  * `viaKey`, so the key's limits hold and nothing offered by another Workspace is read for it (spec 0100 decision 10; `offered-canvas.ts`
  * `forThemselves`). A local copy that forgot the mark would let a key read an offered id; offered-saved-analysis.guard.test.ts forbids one. */
-export const creatorOf = (actor: Actor | KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, viaKey: true });
+export const creatorOf = (actor: Actor | KeyActor, viaLabel?: string): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, viaKey: true, ...(viaLabel ? { viaLabel } : {}) });
 
 /** A Feed Key acting for its Feed (GLOSSARY: Feed, Feed Key; spec 0012). It is nobody: it has no person and no role,
  * so no function written for people or their keys accepts it (they need `personId`). Only the Feed functions take it. */
@@ -92,22 +94,33 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * the app with their own sign-in. It is the one sharing scope an assistant may hold, because it changes nobody's access. 
  * "decks:read" (ticket #2732) lists the decks its person may open, reads their slides and hands over its file (PowerPoint or PDF), which
  * holds what that person may see and can be passed on: never ticked by default.
+ * "actions:ask" lets a key, and so an assistant, create a Question or Task about a Metric for another person, who is told by their own
+ * Delivery Preference. It is outward-facing and the text could come from a prompt injection, so it is never ticked by default, is
+ * listed in the scope groups only so the key form and the consent screen can show it (never ticked from a group), is never added to an existing key, and an assistant holds it only when the person ticks it on the consent
+ * screen (askWithKey, api-actions.ts, adds the lower daily limits and refuses an assignee who cannot see the Metric).
  * "decks:send" (ticket #2934, deck-mails.ts) prepares a Deck Mail, and sends it only to an address its person approved: never
  * ticked by default, and refused to Guests. */
-export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run";
+export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "actions:ask" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run";
 
 /** Every scope a key can have. */
-export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run"];
+export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "actions:ask", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run"];
 
 /** The scopes only a program's key may hold: approving is a person's check (ticket #427), and text in a Thread could
  * talk an assistant into it, so no assistant is offered them and none can be granted them. */
 export const KEY_ONLY_SCOPES: Scope[] = ["values:approve", "view-links:write", "usage:read", "workflows:people", "shares:write", "groups:write", "people:write", "tags:write", "feeds:write", "workflows:run"];
 
+/** The scopes whose tools make Ziffr message other people (a question or task, a reply in a Thread, a deck mail, people added as Submitters
+ * and so asked at once, Workflows that remind). The consent screen's "Select all" leaves them out so each is ticked on its own; the single
+ * list. Left out on purpose: "metrics:write" (create_metric messages only the creator unless `submitters` is given, which needs
+ * "metrics:edit"), "alerts:write" (an Alert tells its creator only) and "workflows:people" (key-only already). "workflows:write" is in: an
+ * assistant cannot choose who a Tell step tells, but a Workflow it builds reminds the Submitters of the Metrics it is given to. */
+export const OUTWARD_SCOPES: Scope[] = ["actions:ask", "actions:write", "decks:send", "metrics:edit", "workflows:write", "people:write", "workflows:run"];
+
 /** The scopes an assistant may be given on the consent screen (spec 0023). */
 export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.includes(s));
 
 /** Each scope by the label the key form and the consent screen give it, so a refusal names what to tick. */
-export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now" };
+export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "actions:ask": "Ask questions and tasks", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now" };
 
 /** Why a key without this scope is refused, in the same words wherever it is refused (API and core alike). */
 export const scopeRefusal = (scope: Scope) => `This key lacks the scope "${SCOPE_LABEL[scope]}" (${scope}).`;

@@ -11,3 +11,8 @@ export const ASKS_PER_KEY_CREATOR_PER_DAY = 20;
 /** Questions and Tasks one person may be sent in 24 hours when the asker is a key or an assistant, so one assignee cannot be
  * pestered by a loop. Counted over all their Actions of that day. */
 export const ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS = 10;
+
+/** Replies one person may write in Threads in 24 hours when the call is made through an Access Key or an assistant (each reply tells the other
+ * person). The same number as for asking; counted over all the person's replies of that day, since a reply carries no key. Replying by hand
+ * in the app has no such limit. */
+export const REPLIES_PER_KEY_CREATOR_PER_DAY = 20;

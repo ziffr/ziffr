@@ -6,7 +6,7 @@ const GROUPS = [
   { title: "Metrics", scopes: ["metrics:read", "values:submit", "metrics:write", "metrics:edit"] },
   { title: "Dashboards", scopes: ["dashboards:read", "dashboards:write", "view-links:write"] },
   { title: "Decks", scopes: ["decks:read", "decks:send"] },
-  { title: "Questions and approvals", scopes: ["actions:read", "actions:write", "values:approve"] },
+  { title: "Questions and approvals", scopes: ["actions:read", "actions:write", "actions:ask", "values:approve"] },
   { title: "Workflows", scopes: ["workflows:write", "workflows:run", "workflows:people"] },
   { title: "People and sharing", scopes: ["shares:write", "shares:propose", "groups:write", "people:write"] },
   { title: "Workspace", scopes: ["alerts:write", "usage:read", "tags:write", "feeds:write"] },

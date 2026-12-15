@@ -105,6 +105,15 @@ describe("@ziffr/sdk against the app", () => {
     await expect(ziffr.actions.close(task)).rejects.toMatchObject({ status: 422 });
     await expect(ziffr.actions.approve(task)).rejects.toMatchObject({ status: 403 });
   });
+  it("asks a person a Question about a Metric they can see, and is refused with the scope missing", async () => {
+    const { w, ben, orders, ziffr } = await setup(["actions:ask"]);
+    const ann = await w.person("member"); await w.share(orders.id, ann);
+    const made = await ziffr.actions.ask({ metric: orders.slug, period: "current", assignee: ann, kind: "question", text: "Why so few?" });
+    expect(made).toMatchObject({ kind: "question", assignee: ann, question: "Why so few? (via SDK test)", replayed: false });
+    const eve = await w.person("member");
+    await expect(ziffr.actions.ask({ metric: orders.slug, period: "current", assignee: eve, kind: "task", text: "Look into it" })).rejects.toMatchObject({ status: 422 });
+    await expect((await setup(["metrics:read"])).ziffr.actions.ask({ metric: orders.slug, period: "current", assignee: ben, kind: "question", text: "x" })).rejects.toMatchObject({ status: 403 });
+  });
   it("throws a ZiffrError with the API's code", async () => {
     const { extra, ziffr } = await setup(["metrics:read"]);
     await expect(ziffr.metrics.get("no-such-metric")).rejects.toMatchObject({ status: 404, code: "not_found" });

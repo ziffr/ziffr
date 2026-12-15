@@ -2,7 +2,7 @@
 // permissions, each permission either for all ticked Workspaces or narrowed to some, turned into the permissions per
 // Workspace that are sent. Pure, so the mapping is tested; the server checks every row again.
 import type { Scope } from "@ziffr/core/actor";
-import { ASSISTANT_SCOPES, CREATING_SCOPES } from "@ziffr/core/actor";
+import { ASSISTANT_SCOPES, CREATING_SCOPES, OUTWARD_SCOPES } from "@ziffr/core/actor";
 
 /** A Workspace the person may connect the assistant to. */
 export type ConsentWorkspace = { id: string; name: string; canCreate: boolean };
@@ -56,6 +56,13 @@ export function widen(c: Choice, s: Scope): Choice {
 /** "Select all" for Workspaces: the ticked ones stay, the others follow as far as one connection holds. */
 export const selectAllWorkspaces = (all: ConsentWorkspace[], c: Choice, max: number): Choice =>
   ({ ...c, workspaces: [...c.workspaces, ...all.map((w) => w.id).filter((id) => !c.workspaces.includes(id))].slice(0, max) });
+
+/** Permissions that can message other people (the list is core's OUTWARD_SCOPES): never ticked by "Select all", each only on its own click. */
+export { OUTWARD_SCOPES };
+
+/** "Select all" for permissions: every one that stays inside Ziffr; the outward-facing ones stay as the person had them. */
+export const selectAllScopes = (listed: Scope[], current: Scope[]): Scope[] =>
+  listed.filter((s) => !OUTWARD_SCOPES.includes(s) || current.includes(s));
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 

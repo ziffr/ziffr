@@ -494,6 +494,9 @@ export type Action = {
   updated_at: string;
 };
 
+/** What `actions.ask` sends: nothing but the Metric's slug, the period, the person's id, the kind, the words and an optional due day. */
+export type AskPersonInput = { metric: string; period: string; assignee: string; kind: "question" | "task"; text: string; due?: string | null };
+
 /** Which Actions to list: those waiting for the key's creator (`assignee`) or asked by them (`asker`), both when left out; those not closed unless `status` says. */
 export type ActionListOptions = PageOptions & { role?: "assignee" | "asker"; status?: "open" | "answered" | "closed" };
 
@@ -1015,6 +1018,13 @@ export class Ziffr {
     list: (options: ActionListOptions = {}) => this.get<Page<Action>>("/actions", options),
     /** Every one of them, page by page. */
     all: (options: Omit<ActionListOptions, "cursor" | "limit"> = {}) => this.every<Action>((cursor) => this.actions.list({ ...options, cursor, limit: 100 })),
+    /** Asks a person about a Metric, or gives them a Task (scope actions:ask, off unless ticked), as the key's creator; the person is told at once
+     * and must be able to see the Metric. `period` is a first day or a word such as `current` or `last`; `text` is at most 2,000 characters.
+     * One Idempotency-Key (made when none is given) makes a retry answer with the first Action, `replayed` true. */
+    ask: async (input: AskPersonInput, options: { idempotencyKey?: string } = {}): Promise<Action & { replayed: boolean }> => {
+      const { body, headers } = await this.request<Action>("POST", "/actions", undefined, input, options.idempotencyKey ?? newIdempotencyKey());
+      return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
+    },
     /** Replies in an Action's Thread, with a Correction (a value) when given. Only words: never decides a Self-check or an Approval. */
     reply: async (id: number, body: string, correction?: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/replies`, undefined, correction === undefined ? { body } : { body, correction })).body,
     /** Closes an Action the creator asked. */

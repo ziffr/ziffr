@@ -174,6 +174,7 @@ describe("/mcp", () => {
       ["update_alert", { id: 1, paused: true }],
       ["delete_alert", { id: 1 }],
       ["list_actions", {}],
+      ["ask_person", { metric: orders.slug, period: "current", assignee: "someone", kind: "question", text: "x" }],
       ["reply_to_action", { id: 1, body: "x" }],
       ["set_action_status", { id: 1, status: "closed" }],
       ["mark_task_done", { id: 1 }],
