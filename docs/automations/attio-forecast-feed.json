@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Attio forecast to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for.\n2. Add the credentials: a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>) on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every Monday at 12, for the week that has just ended (UTC).\n\nDeal values, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.\n\nSalespeople with Metrics of their own go in the node \"Owners\". Pipeline, commit and best case are what the CRM says at the moment of the run and are sent only on a Monday or Tuesday.",
+        "content": "Attio forecast to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for.\n2. Add the credentials: a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>) on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every Monday at 12, for the week that has just ended (UTC).\n\nDeal values, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.\n\nSalespeople with Metrics of their own go in the node \"Owners\". Pipeline, commit and best case are what the CRM says at the moment of the run and are sent only on a Monday or Tuesday. Near-time: the Webhook \"Attio update\" runs the same read after a change to a deal in Attio (see the guide); the weekly run stays as a safety net.",
         "width": 460,
         "height": 420
       },
@@ -59,6 +59,18 @@
               "id": "2a53f40f-0353-59b4-ade4-e0274fa50652",
               "name": "closeDateAttribute",
               "value": "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY",
+              "type": "string"
+            },
+            {
+              "id": "d9e2c6a0-4ed6-5ecc-a822-0bf1730508a2",
+              "name": "attioWebhookSecret",
+              "value": "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES",
+              "type": "string"
+            },
+            {
+              "id": "3385cad7-a397-5d10-9c1f-bcd741c72406",
+              "name": "updateDelaySeconds",
+              "value": "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60",
               "type": "string"
             },
             {
@@ -724,6 +736,138 @@
         3730,
         300
       ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "attio-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "8f81439c-bf86-5bf2-9569-b3981b0d1d0c",
+      "name": "Attio update",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        560
+      ],
+      "webhookId": "5fdea548-9faf-5798-b20a-c6d0190e32d0"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "6e9bac71-5fe5-594d-8cb5-bd5a710ce696",
+              "leftValue": "={{ $json.headers === undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "60bda442-3ae2-5722-8ace-9006a396a4e9",
+      "name": "Is scheduled run",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attio -> this workflow: checks that a webhook delivery really comes from Attio, and keeps the record events.\n// Attio signs the raw request body with HMAC-SHA256 (hex) and the webhook's secret, in the header Attio-Signature (also\n// sent as X-Attio-Signature). A delivery whose signature does not match, or a missing secret, stops the run here.\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.\nconst crypto = require('crypto');\nconst input = $input.first().json;\nconst secret = String($('Settings').first().json.attioWebhookSecret ?? '').trim();\nif (!secret || secret.startsWith('REPLACE-WITH-')) throw new Error('Settings: attioWebhookSecret is empty. Put the secret Attio gave you when you made the webhook there. The delivery was not used.');\nconst headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst given = Buffer.from(String(headers['attio-signature'] || headers['x-attio-signature'] || '').trim().toLowerCase());\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst expected = Buffer.from(crypto.createHmac('sha256', secret).update(raw).digest('hex'));\n// Constant time; a different length is already a mismatch (timingSafeEqual would throw).\nif (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) throw new Error('Attio webhook: the signature is missing or does not match, so the delivery was not used.');\n\n// Attio sends { webhook_id, events: [{ event_type, id: { workspace_id, object_id, record_id, ... }, actor }] }, one event a\n// delivery today, an array in principle. The events carry no values: they only say that something changed.\nlet body;\ntry { body = JSON.parse(raw.toString('utf8')); } catch (e) { return []; }\nconst KINDS = ['record.created', 'record.updated', 'record.deleted', 'record.merged'];\nconst events = (body && Array.isArray(body.events) ? body.events : [])\n  .filter((e) => e && KINDS.includes(e.event_type) && e.id && typeof e.id.object_id === 'string')\n  .slice(0, 1000)\n  .map((e) => ({ event_type: e.event_type, object_id: e.id.object_id }));\nif (!events.length) return [];\nreturn [{ json: { events } }];\n"
+      },
+      "id": "3d06a6fc-7244-58ee-a350-72dd5e5b02d5",
+      "name": "Verify Attio event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.attio.com/v2/objects/deals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "9635b3c2-d294-5b59-aac8-cec146bb54f1",
+      "name": "Read Deals object",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only a change to a deal starts a run, and only one run waits at a time.\n//  - The events say which object changed, not what changed; other objects (people, companies) are ignored here.\n//  - updateDelaySeconds (Settings, 60 if left as shipped) is how long to wait after the first change before the same\n//    full read as the weekly run: bursts of changes become one run. Nothing is ever added up from the events.\n//  - The lock is in the workflow's static data (kept only while the workflow is active). It is released at the end of a\n//    run, and expires after 10 minutes so a run that died cannot block the next ones for ever.\nconst s = $('Settings').first().json;\nconst got = $('Read Deals object').first().json;\nconst dealsId = got && got.data && got.data.id && got.data.id.object_id;\nif (typeof dealsId !== 'string' || !dealsId) throw new Error('Attio did not say which object is the Deals object, so the change was not used. The weekly run is not affected.');\nif (!$('Verify Attio event').first().json.events.some((e) => e.object_id === dealsId)) return [];\n\nconst text = String(s.updateDelaySeconds ?? '').trim();\nlet delay = 60;\nif (text !== '' && !text.startsWith('REPLACE-WITH-')) {\n  delay = /^\\d{1,6}$/.test(text) ? Number(text) : NaN;\n  if (!(delay >= 10 && delay <= 300)) throw new Error('Settings: updateDelaySeconds is the seconds to wait after a change in Attio, a whole number from 10 to 300. Leave it as it is for 60.');\n}\n\nconst state = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst EXPIRES = 10 * 60 * 1000;\nif (state.attioRun && Number.isFinite(state.attioRun.at) && now - state.attioRun.at < EXPIRES) return [];\nstate.attioRun = { at: now };\nreturn [{ json: { waitSeconds: delay } }];\n"
+      },
+      "id": "f0ccc658-7f97-5135-a4d4-1610731eb0f0",
+      "name": "Pick Deals events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "e3aa19bc-0132-5e6c-ba78-a9b384e472e5",
+      "name": "Wait for more changes",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        560
+      ],
+      "webhookId": "eacfc140-2803-5fae-a083-7b5b37a9acc0"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The run is over: a change in Attio may start the next one. (A run that stops with an error leaves the lock, which\n// expires by itself after 10 minutes.)\ndelete $getWorkflowStaticData('global').attioRun;\nreturn $input.all();\n"
+      },
+      "id": "85915a4c-c85a-556d-8784-a5d2ea23ea4a",
+      "name": "Release the lock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        200
+      ]
     }
   ],
   "connections": {
@@ -742,7 +886,7 @@
       "main": [
         [
           {
-            "node": "What is filled",
+            "node": "Is scheduled run",
             "type": "main",
             "index": 0
           }
@@ -951,6 +1095,90 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attio update": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is scheduled run": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify Attio event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Attio event": {
+      "main": [
+        [
+          {
+            "node": "Read Deals object",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Deals object": {
+      "main": [
+        [
+          {
+            "node": "Pick Deals events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Deals events": {
+      "main": [
+        [
+          {
+            "node": "Wait for more changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for more changes": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the answers": {
+      "main": [
+        [
+          {
+            "node": "Release the lock",
             "type": "main",
             "index": 0
           }
