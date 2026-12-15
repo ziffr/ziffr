@@ -3,13 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ANALYSIS_NOT_INCLUDED as FROM_GATE } from "./analyses-gate";
 import { ANALYSIS_NOT_INCLUDED, registerAnalysisRunners, registeredRunner, unregisterAnalysisRunners } from "./analyses-runners";
-import { FREE_ANALYSES } from "./analyses-gate";
+import { FREE_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
 import { registerPaidAnalyses } from "../../../ee/analyses/src/index";
 import { ENTRIES } from "./method-picker";
 import { exampleRun } from "./method-picker-example";
 
-// The paid questions whose run code is in ee/analyses so far; the last part of the move adds its group here.
-const MOVED = ["change-point", "after-date", "bridge", "top-share", "pareto", "matrix", "rank", "partial"] as const;
+// The paid questions whose run code is in ee/analyses: all twelve.
+const MOVED = ["change-point", "after-date", "bridge", "top-share", "pareto", "matrix", "rank", "partial", "lag", "moves", "needs", "what-if"] as const;
 
 // The set-up registers ee/analyses for every test; these tests take it out and put it back.
 beforeEach(() => unregisterAnalysisRunners());
@@ -33,6 +33,15 @@ describe("without ee/analyses", () => {
       expect(takeaway.refusal, id).toBe(ANALYSIS_NOT_INCLUDED);
       expect(takeaway.sentence, id).toBeFalsy();
     }
+  });
+});
+
+describe("the twelve", () => {
+  it("are every paid question, and ee/analyses registers exactly them", () => {
+    expect([...MOVED].sort()).toEqual([...PAID_ANALYSES].sort());
+    registerPaidAnalyses();
+    for (const id of PAID_ANALYSES) expect(registeredRunner(id), id).toBeDefined();
+    for (const id of FREE_ANALYSES) expect(registeredRunner(id), id).toBeUndefined();
   });
 });
 
