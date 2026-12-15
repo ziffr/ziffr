@@ -41,8 +41,8 @@ async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: st
   const ws = actor.workspaceId;
   const seen = await visibleMetricIds(ws, assigneeId, await getMetrics(ws));
   if (seen.has(metricId)) return;
-  const { data } = await db().from("profiles").select("name").eq("id", assigneeId).maybeSingle();
-  const name = String(data?.name ?? "").trim() || "This person";
+  // The name comes only from people the asker may be shown: an id from elsewhere must not reveal whose it is.
+  const name = String((await peopleFor(actor)).find((p) => p.id === assigneeId)?.name ?? "").trim() || "This person";
   throw new Refused(`${name} cannot see this Metric; share it with ${name === "This person" ? "them" : name} first.`);
 }
 
