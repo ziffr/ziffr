@@ -41,9 +41,8 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
   const [pending, start] = useTransition();
   const router = useRouter();
   const unavailable = choices?.unavailable ?? {};
-  // An offered Metric brings no Workflow and only final values, so its Alert offers neither a missing value nor the option.
+  // An offered Metric brings only final values, so its Alert has no option for values not approved yet.
   const offered = initial?.offered === true;
-  const kinds = offered ? KINDS.filter((k) => k !== "missing_after_due") : KINDS;
   const first = KINDS.find((k) => !unavailable[k]) ?? "at_or_above";
   const [kind, setKind] = useState<AlertKind>(initial?.condition.kind ?? first);
   const [num, setNum] = useState(numberOf(initial?.condition));
@@ -68,7 +67,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
         <Field className="gap-1">
           <FieldLabel htmlFor="alert-kind">Tell me when this Metric</FieldLabel>
           <NativeSelect id="alert-kind" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as AlertKind)}>
-            {kinds.map((k) => <NativeSelectOption key={k} value={k} disabled={Boolean(unavailable[k])}>{KIND_LABEL[k]}</NativeSelectOption>)}
+            {KINDS.map((k) => <NativeSelectOption key={k} value={k} disabled={Boolean(unavailable[k])}>{KIND_LABEL[k]}</NativeSelectOption>)}
           </NativeSelect>
           {KINDS.filter((k) => unavailable[k]).map((k) => <FieldDescription key={k} className="text-xs">{unavailable[k]}</FieldDescription>)}
         </Field>

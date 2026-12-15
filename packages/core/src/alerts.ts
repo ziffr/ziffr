@@ -309,6 +309,9 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
       if (hooks.some((h) => !had.includes(h)) && !(await mayNameWebhooks(actor, Number(data.metric_id)))) throw new AlertRefused(OFFER_NOT_OUTSIDE);
       own.webhook_ids = hooks;
     }
+    const hooksAfter = (own.webhook_ids as string[] | undefined) ?? ((data.webhook_ids as string[] | null) ?? []);
+    const offeredKind = change.condition !== undefined ? split(change.condition).kind : (data.kind as AlertKind);
+    if (hooksAfter.length && offeredKind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
     // A new condition is checked against what the Offer serves this person now, and starts armed.
     if (change.condition !== undefined) {
       const { kind, level } = await checkOffered(actor, await servedToMember(actor, Number(data.metric_id)), change.condition);
@@ -401,15 +404,10 @@ export async function refreshAlertSight(workspaceId: string): Promise<{ paused: 
 
 // ---- Alerts on an Offered Metric (spec 0088 ticket 8, #1997; GLOSSARY: Alert, Offer, Offered Metric) ----
 
-/** The kinds an Alert on an Offered Metric can use: those that need only what an Offer carries (final values and the Target).
- * "Missing" needs the Workflow's Due Date, which is not carried. */
-const OFFERED_KINDS: readonly AlertKind[] = ["at_or_above", "below", "changed_more", "share_of_target"];
-
 /** Checks a condition against what the Offer carries of the Metric, and returns it split for storing. */
 async function checkOffered(actor: Actor, o: OfferedMetric, condition: AlertCondition): Promise<ReturnType<typeof split>> {
   if (!validCondition(condition)) throw new AlertRefused("That is not a condition an Alert can wait for.");
   const parts = split(condition);
-  if (!OFFERED_KINDS.includes(parts.kind)) throw new AlertRefused("An Alert on an offered Metric can wait for a level, a change or a share of its target, not for a missing value.");
   if (parts.kind === "share_of_target" && !o.target_series && !targetAllowsShare({ polarity: o.polarity, attainment_method: null }, { min: o.target_min, max: o.target_max }, await attainmentMethodOf(actor.workspaceId))) {
     throw new AlertRefused("This Metric has no target with a percentage, so an Alert on a share of target is not possible.");
   }
@@ -429,7 +427,7 @@ async function servedToMember(actor: Actor, metricId: number): Promise<OfferedMe
 /** Makes an Alert on a Metric offered to the acting person's Workspace; returns its id. Only a signed-in, non-Guest member
  * of the target (never a key), while the Offer is live and served to them (readOfferedMetrics, audience `member`); every
  * refusal that would say whether a Metric exists is "not found". The database checks the Offer again (alerts_offered_guard).
- * Switched off with the Offers gate. Never in the demo. No missing value. A Personal Webhook (the person's
+ * Switched off with the Offers gate. Never in the demo. One on a missing value is heard only if the source asks for the number with a Due Date, which is not said here. A Personal Webhook (the person's
  * own, never a key's) only with the Offer's beyond-members switch on: the core asks `beyond` and the database decides again. */
 export async function createOfferedAlert(actor: Actor, input: { metricId: number; condition: AlertCondition; delivery?: AlertDelivery; /** The person's own Personal Webhooks that also hear it: only while the Offer's beyond-members switch is on (spec 0088 ticket 11). */ webhookIds?: string[] }): Promise<number> {
   refuseInDemo(actor);
@@ -440,6 +438,7 @@ export async function createOfferedAlert(actor: Actor, input: { metricId: number
   const { delivery } = checkOptions(input.delivery, undefined);
   const { kind, level } = await checkOffered(actor, offered, input.condition);
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
+  if (webhookIds.length && kind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
   if (webhookIds.length && !(await mayNameWebhooks(actor, input.metricId))) throw new AlertRefused(OFFER_NOT_OUTSIDE);
   const [id] = await reserveIds("alerts", 1);
   const row = await sealRow("alerts", actor.workspaceId, { id, level });
