@@ -35,7 +35,29 @@ export function mapSettingsWords(settings: unknown, change: Change, base = "sett
   }
   const seed = out.canvasSeed;
   if (isObj(seed) && isObj(seed.settings)) out.canvasSeed = { ...seed, settings: mapSettingsWords(seed.settings, change, `${base}canvas_seed.settings.`) };
+  if (isObj(out.analysis) && "kept" in out.analysis) {
+    const { kept: _was, ...rest } = out.analysis;
+    out.analysis = { ...rest, ...keptChange(_was, change, `${base}analysis.kept`) };
+  }
   return out;
+}
+
+/** A pinned analysis's saved result (`analysis.kept`; spec 0116 says who sees it) is a computed Takeaway with numbers and words from the
+ * person's Metrics, so it is sealed (spec 0111) as one text like any other words: `{ kept: "w1..." }` while sealed, the plain object
+ * where nothing is sealed. A kept result that does not open (or is left out) is dropped: the plan sentence shows instead. */
+function keptChange(kept: unknown, change: Change, column: string): Obj {
+  const text = typeof kept === "string" ? kept : isObj(kept) ? JSON.stringify(kept) : null;
+  if (text === null) return {};
+  const next = change(column, text);
+  if (next === undefined) return {};
+  if (next === text && isObj(kept)) return { kept };
+  if (isSealed(next)) return { kept: next };
+  try {
+    const parsed = JSON.parse(next);
+    return isObj(parsed) ? { kept: parsed } : {};
+  } catch {
+    return {};
+  }
 }
 
 /** The change that seals a word for a place; an empty word holds nothing and stays as it is. */
@@ -45,7 +67,12 @@ export function sealing(cipher: WorkspaceCipher, table: string, row: string | nu
 
 /** The change that opens a word of a place: a plain one as it is, a sealed one that does not open left out. */
 export function opening(cipher: WorkspaceCipher, table: string, row: string | number): Change {
-  return (column, text) => (isSealed(text) ? cipher.open({ table, column, row }, text) ?? undefined : text);
+  // A word that opens to sealed text again is no opened value (it would leave as ciphertext): it is left out like one that does not open.
+  return (column, text) => {
+    if (!isSealed(text)) return text;
+    const opened = cipher.open({ table, column, row }, text);
+    return opened === null || isSealed(opened) ? undefined : opened;
+  };
 }
 
 /** A word that may be sealed, opened for its place: null when it does not open. */

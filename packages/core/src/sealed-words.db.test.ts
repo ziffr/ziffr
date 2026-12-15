@@ -16,9 +16,12 @@ import { readKeptNumbers } from "./deck-snapshots";
 import { listVersions, restoreVersion } from "./version-history";
 import { createViewLink, openViewLink } from "./view-links";
 import { getMetrics } from "./workspace-data";
-import { openRows } from "./sealed-columns";
+import { openRows, sealedPatch } from "./sealed-columns";
+import { reencryptionJob } from "./workspace-key-job";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { workspace } from "./test/db-fixtures";
+import { workspace, openedVersions } from "./test/db-fixtures";
+import { versionWithoutKept } from "./deck-content";
+import { share } from "./sharing";
 import { forgetWorkspaceKey, isSealed } from "./workspace-keys";
 
 const saved = process.env.ZIFFR_SECRETS_KEY;
@@ -392,5 +395,82 @@ describe("a Workflow's numbers and a Metric Version's name and Targets", () => {
     forgetWorkspaceKey(w.id);
     const { versions } = await listVersions(actor, "metric", rev.id);
     expect(versions.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a pinned analysis's saved result (sealed by spec 0111; who sees it is spec 0116)", () => {
+  const keptOf = (marker: string) => ({ on: "2026-12-01", by: "p1", takeaway: { text: `Sales ${marker} rose by 4217` } });
+  const store = async (ws: string, id: number, marker: string) => {
+    const patch = await sealedPatch("widgets", ws, id, { settings: { analysis: { entry: "lag", slots: {}, settings: {}, kept: keptOf(marker) } } });
+    await db().from("widgets").update(patch).eq("id", id);
+  };
+  const opened = async (ws: string, id: number) => ((await openRows("widgets", ws, [(await db().from("widgets").select("*").eq("id", id).single()).data!]))[0].settings as { analysis: { kept?: unknown } }).analysis.kept;
+
+  it("is sealed at rest with the Workspace Key, in the widget and in its Versions, and read back whole", async () => {
+    const { w, actor, dash, finding } = await setup();
+    const marker = "kept-marker-9";
+    await store(w.id, finding, marker);
+    const raw = JSON.stringify((await db().from("widgets").select("settings").eq("id", finding).single()).data);
+    expect(raw).not.toContain(marker);
+    expect(raw).not.toContain("4217");
+    expect(await opened(w.id, finding)).toEqual(keptOf(marker));
+    await saveDashboardText(actor, dash, { intro: "Second one" });
+    const { data: versions } = await db().from("versions").select("snapshot").eq("workspace_id", w.id);
+    expect(JSON.stringify(versions)).not.toContain(marker);
+    expect(JSON.stringify(versions)).not.toContain("4217");
+    // Stored for another row it does not open: it reads as missing, never as its ciphertext.
+    const { data: row } = await db().from("widgets").select("*").eq("id", finding).single();
+    const other = await openRows("widgets", w.id, [{ ...row!, id: finding + 99999 }]);
+    expect((other[0].settings as { analysis: object }).analysis).not.toHaveProperty("kept");
+  });
+
+  it("stays plain where nothing is sealed, and a key turned on later seals it", async () => {
+    delete process.env.ZIFFR_SECRETS_KEY;
+    const w = await workspace("Kept plain");
+    cleanups.push(async () => { forgetWorkspaceKey(w.id); await w.cleanup(); });
+    const sara = await w.person("owner");
+    const actor = w.actor(sara);
+    const rev = await w.metric(sara, { name: "Revenue" });
+    const dash = await createDashboard(actor, "Plain");
+    const id = await placeWidget(actor, dash, { type: "spec", template: "story", metricIds: [rev.id], title: "T", settings: { headline: "H", panels: [] } });
+    await store(w.id, id, "plain-marker");
+    const stored = (await db().from("widgets").select("settings").eq("id", id).single()).data!.settings as { analysis: { kept: unknown } };
+    expect(stored.analysis.kept).toEqual(keptOf("plain-marker"));
+    expect(await opened(w.id, id)).toEqual(keptOf("plain-marker"));
+    process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 71).toString("base64");
+    forgetWorkspaceKey(w.id);
+    await reencryptionJob({ only: [w.id] });
+    const after = JSON.stringify((await db().from("widgets").select("settings").eq("id", id).single()).data);
+    expect(after).not.toContain("plain-marker");
+    expect(await opened(w.id, id)).toEqual(keptOf("plain-marker"));
+  });
+
+  it("is never read out of a Version: an Editor who is not the saver gets none in the list, and a restore still brings it back sealed", async () => {
+    const { w, sara, actor, dash, finding } = await setup();
+    const marker = "kept-marker-editor";
+    await store(w.id, finding, marker);
+    const ben = await w.person("member");
+    await share(actor, "dashboard", dash, ben, "editor");
+    await saveNamedVersion(actor, "dashboard", dash, "With a saved result");
+    const asEditor = w.actor(ben);
+    const listed = await listVersions(asEditor, "dashboard", dash);
+    expect(listed.canRestore).toBe(true);
+    expect(JSON.stringify(listed)).not.toContain(marker);
+    expect(JSON.stringify(await listVersions(actor, "dashboard", dash))).not.toContain(marker);
+    // The stored Version does hold it (opened), and the reader's cut takes it out of both shapes.
+    const { data } = await db().from("versions").select("version, snapshot").eq("workspace_id", w.id).eq("object_type", "dashboard").eq("object_id", dash).order("version", { ascending: false });
+    const [latest] = await openedVersions(w.id, "dashboard", dash, data);
+    expect(JSON.stringify(latest.snapshot)).toContain(marker);
+    expect(JSON.stringify(versionWithoutKept(latest.snapshot))).not.toContain(marker);
+    expect(JSON.stringify(versionWithoutKept({ settings: { analysis: { kept: { by: sara } } } }))).not.toContain("kept");
+    // Restoring writes the stored value back, sealed.
+    await saveDashboardText(actor, dash, { intro: "Changed" });
+    const { versions } = await listVersions(actor, "dashboard", dash);
+    await restoreVersion(actor, versions.find((v) => v.name === "With a saved result")!.id);
+    // A dashboard restore makes its widgets again, so they are read by dashboard.
+    const rows = (await db().from("widgets").select("*").eq("dashboard_id", dash)).data!;
+    expect(JSON.stringify(rows)).not.toContain(marker);
+    const back = await openRows("widgets", w.id, rows);
+    expect(back.map((r) => (r.settings as { analysis?: { kept?: unknown } }).analysis?.kept)).toContainEqual(keptOf(marker));
   });
 });

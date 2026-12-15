@@ -17,6 +17,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { withoutUnaskedMetrics } from "./slide-text";
 import { isDashboardView, isView } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
+import { versionWithoutKept } from "./deck-content";
 import { diffSummary, openVersionSnapshot, recordVersion, VERSION_TYPES, type VersionType } from "./versions";
 import { openOne, sealedPatch } from "./sealed-columns";
 import { cleanAllowedRange, rangeOf } from "./allowed-range";
@@ -104,7 +105,8 @@ export async function listVersions(actor: Actor, type: VersionType, id: number) 
   const { data } = await q.order("version", { ascending: false }).limit(60);
   const rows = data ?? [];
   // Compared as the words were written: sealed ones (spec 0028) are opened first.
-  const kept = await Promise.all(rows.map((v) => openVersionSnapshot(actor.workspaceId, type, id, v.version, v.snapshot)));
+  // A saved analysis result in a Version is its saver's own (spec 0116): none is read here, for any Editor.
+  const kept = await Promise.all(rows.map(async (v) => versionWithoutKept(await openVersionSnapshot(actor.workspaceId, type, id, v.version, v.snapshot))));
   return {
     canRestore: a.edit,
     versions: rows.map((v, i) => ({
