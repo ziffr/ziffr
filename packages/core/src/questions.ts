@@ -6,7 +6,7 @@ import { remindDueTasks } from "./scheduled-runs";
 import { format } from "date-fns";
 import { db } from "./db";
 import { insertSealed } from "./sealed-columns";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { assertMembersIn, assertSeesMetrics } from "./sharing";
 import { deliver, deliverPrompt } from "./deliveries";
 import { startAsking, stepOf } from "./asking-run";
@@ -22,6 +22,9 @@ import { DemoTextRefused, inDemoVisit, visitorOptionalText } from "./demo-visito
 import { visitorDue, visitorNumber } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { workspaceToday } from "./workspace-clock";
+import { visibleMetricIds } from "./access";
+import { getMetrics } from "./workspace-data";
+import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY } from "./ask-limits";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: PreferenceKind[] = ["question", "task", "reminder", "update"];
@@ -31,6 +34,35 @@ export type AskInput = {
   metricId: number; period: string; assigneeId: string; kind?: ActionKind; text: string;
   due?: string | null; breakdownLabel?: string | null; via?: ConnectorId | null; readGroupId?: number | null;
 };
+
+/** Refuses to ask someone who may not see the Metric: the question would show them its name and number. The asker has been
+ * checked to see the Metric, so only the person is named, never anything of the Metric. */
+async function assertAssigneeSees(actor: Actor, metricId: number, assigneeId: string) {
+  const ws = actor.workspaceId;
+  const seen = await visibleMetricIds(ws, assigneeId, await getMetrics(ws));
+  if (seen.has(metricId)) return;
+  const { data } = await db().from("profiles").select("name").eq("id", assigneeId).maybeSingle();
+  const name = String(data?.name ?? "").trim() || "This person";
+  throw new Refused(`${name} cannot see this Metric; share it with ${name === "This person" ? "them" : name} first.`);
+}
+
+/** Stops asking past the day's limits (ask-limits.ts), counted from the Actions made in the last 24 hours. A count that
+ * cannot be made refuses, never lets the question through. */
+async function assertRoomToAsk(actor: Actor, assigneeId: string) {
+  const ws = actor.workspaceId;
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const count = async (column: "asker_id" | "assignee_id", person: string) => {
+    const { count: n, error } = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq(column, person).gte("created_at", since);
+    if (error || n === null) throw new Error("The day's questions and tasks could not be counted. Try again in a moment.");
+    return n;
+  };
+  const limit = actor.viaKey ? ASKS_PER_KEY_CREATOR_PER_DAY : ASKS_PER_PERSON_PER_DAY;
+  const asked = await count("asker_id", actor.personId);
+  if (asked >= limit) throw new Refused(`You have asked ${asked} questions and tasks today; try again tomorrow.`);
+  if (actor.viaKey && (await count("assignee_id", assigneeId)) >= ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS) {
+    throw new Refused("This person has been asked a lot today; try again tomorrow.");
+  }
+}
 
 /** Asks a member about a value of a Metric the actor sees, or assigns them a task on it. Returns the Action's id. */
 export async function ask(actor: Actor, input: AskInput): Promise<number> {
@@ -47,6 +79,8 @@ export async function ask(actor: Actor, input: AskInput): Promise<number> {
   await assertSeesMetrics(actor, [Number(input.metricId)]);
   await assertMembersIn(actor, [String(input.assigneeId)]);
   const ws = actor.workspaceId;
+  await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
+  await assertRoomToAsk(actor, String(input.assigneeId));
   const { data: obs } = await db().from("observations").select("id").eq("metric_id", input.metricId).eq("period_start", input.period).eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1);
   const group = input.readGroupId ? (await db().from("groups").select("id").eq("id", input.readGroupId).eq("workspace_id", ws).maybeSingle()).data : null;
   const [data] = await insertSealed("actions", ws, [{

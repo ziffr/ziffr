@@ -1,12 +1,13 @@
 // Questions, tasks, Deliveries and Workflows through the core, against the real database (ticket #15).
 import { afterEach, describe, expect, it } from "vitest";
-import { Forbidden } from "./actor";
+import { Forbidden, Refused } from "./actor";
+import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY } from "./ask-limits";
 import { db } from "./db";
 import { ask, askForMissingValues, markTaskDone, reply, sendDueReminders, setActionStatus, setPreference } from "./questions";
 import { simulateMessage, simulateReply } from "./demo-channels";
 import { approveValue, lockPeriod, saveWorkflow, setAway, setMetricWorkflow, setStandIn, closeWorkflowPeriod } from "./workflows";
 import { submitValue } from "./submissions";
-import { workspace } from "./test/db-fixtures";
+import { rowsOf, workspace } from "./test/db-fixtures";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -23,14 +24,48 @@ describe("questions and tasks", () => {
     await expect(ask(w.actor(sara), { metricId: secret.id, period: month, assigneeId: ben, text: "?" })).rejects.toEqual(forbidden);
     const other = await ws("Other"); const zoe = await other.person("owner");
     await expect(ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: zoe, text: "?" })).rejects.toEqual(forbidden);
+    await w.share(m.id, ben);
     const id = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "Why so high?" });
     const { data: sent } = await db().from("deliveries").select("recipient_id, workspace_id").eq("action_id", id);
     expect(sent).toEqual([{ recipient_id: ben, workspace_id: w.id }]);
   });
+  it("refuses an assignee who cannot see the Metric, in words that name only the person", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const m = await w.metric(sara);
+    const err = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" }).catch((e) => e);
+    expect(err).toBeInstanceOf(Refused);
+    expect(err.message).toMatch(/cannot see this Metric; share it with .+ first/);
+    expect(err.message).not.toContain(m.slug);
+    expect(await rowsOf("actions", { workspace_id: w.id })).toHaveLength(0);
+    await w.share(m.id, ben);
+    await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" });
+    // A key's creator may not ask about a Metric the creator does not see either.
+    const secret = await w.metric(ben);
+    await expect(ask({ ...w.actor(sara), viaKey: true }, { metricId: secret.id, period: month, assigneeId: ben, text: "?" })).rejects.toEqual(forbidden);
+  });
+  it("stops a person asking past the day's limit, lower for a key, and one assignee being pestered by keys", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const m = await w.metric(sara);
+    await w.share(m.id, ben); await w.share(m.id, ann);
+    const rows = (n: number, asker: string, assignee: string) => Array.from({ length: n }, () => ({ workspace_id: w.id, metric_id: m.id, period_start: month, asker_id: asker, assignee_id: assignee, question: "x", kind: "question" }));
+    // Under the person's cap the app's path is unchanged.
+    await db().from("actions").insert(rows(ASKS_PER_KEY_CREATOR_PER_DAY, sara, ann));
+    await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "still fine" });
+    // At the lower cap a key stops, naming the number; the same person in the app does not.
+    const viaKey = { ...w.actor(sara), viaKey: true as const };
+    await expect(ask(viaKey, { metricId: m.id, period: month, assigneeId: ben, text: "?" })).rejects.toThrow(/You have asked \d+ questions and tasks today; try again tomorrow/);
+    // The person's own cap.
+    await db().from("actions").insert(rows(ASKS_PER_PERSON_PER_DAY, sara, ann));
+    await expect(ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "?" })).rejects.toBeInstanceOf(Refused);
+    // One assignee asked by keys: other askers fill Ben's day.
+    const cleo = await w.person("owner"); await w.share(m.id, cleo);
+    await db().from("actions").insert(rows(ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ann, cleo));
+    const message = await ask({ ...w.actor(ann, "member"), viaKey: true }, { metricId: m.id, period: month, assigneeId: cleo, text: "?" }).catch((e) => e);
+    expect(message).toBeInstanceOf(Refused); expect(message.message).toMatch(/asked a lot today/);
+    await ask(w.actor(ann, "member"), { metricId: m.id, period: month, assigneeId: cleo, text: "in the app" });
+  });
   it("lets only the people on a Thread reply, only the asker close, only the assignee finish", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
     const m = await w.metric(sara);
-    const id = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "Check this", kind: "task" });
+    await w.share(m.id, ben); const id = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: ben, text: "Check this", kind: "task" });
     await expect(reply(w.actor(ann, "member"), id, "me too", null)).rejects.toThrow(/people on this thread/);
     await reply(w.actor(ben, "member"), id, "On it", null);
     await expect(setActionStatus(w.actor(ben, "member"), id, "closed")).rejects.toEqual(forbidden);
