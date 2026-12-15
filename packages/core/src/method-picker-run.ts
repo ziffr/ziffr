@@ -8,15 +8,13 @@ import { commonPeriod, correlate } from "./correlation";
 import { latestOfEach, resolverFrom, seriesBy } from "./display-periods";
 import type { CondensedPoint } from "./condensed-parts";
 import { ENTRIES, type EntryId, type PickerEntry, type SettingDef } from "./method-picker";
-import { afterDateTakeaway } from "./methods/before-after";
-import { bridgeTakeaway, type Part } from "./methods/bridge";
-import { changePointTakeaway } from "./methods/change-point";
-import { paretoTakeaway, topShareTakeaway, type Row } from "./methods/concentration";
+import { paretoTakeaway, type Row } from "./methods/concentration";
 import { laggedTakeaway } from "./methods/lagged-correlation";
 import { partialTakeaway } from "./methods/partial-correlation";
 import { usualRangeTakeaway } from "./methods/quantiles";
 import { spearmanTakeaway } from "./methods/spearman";
 import { shiftPeriod, type Span } from "./periods";
+import { ANALYSIS_NOT_INCLUDED, registeredRunner } from "./analyses-runners";
 import { ANALYSIS_FORMAT_2, type AnalysisRecipe2 } from "./analysis-recipe";
 import { forecastTakeaway, endsOf, maxAhead } from "./takeaways/forecast";
 import { whatMoves, whatNeeds } from "./takeaways/fit-takeaway";
@@ -47,10 +45,12 @@ export type Picked = { slots: Record<string, Metric[]>; settings: Record<string,
 
 // A Metric's own values by its own period, whole periods only.
 // Stryker disable next-line ArrayDeclaration: a Metric whose values were not read has none; a single made-up element is one value, far below every minimum, and is refused in the same words
-const ownPoints = (w: PickWorld, m: Metric): Point[] => latestOfEach(w.series[m.slug] ?? []).map((p) => ({ period: p.period, value: p.value }));
+/** A Metric's own values by its own period, whole periods only (for the run code of the questions, free and paid). */
+export const ownPoints = (w: PickWorld, m: Metric): Point[] => latestOfEach(w.series[m.slug] ?? []).map((p) => ({ period: p.period, value: p.value }));
 
 // What a refusal of the picker's own says: the Method's name and the reason.
-const refuse = (key: CaseKey, w: PickWorld, why: string): Takeaway => refusalTakeaway(sayIn(key, {}, w.ctx), [why]);
+/** The refusal a question makes in its own name, with the reason. */
+export const refuse = (key: CaseKey, w: PickWorld, why: string): Takeaway => refusalTakeaway(sayIn(key, {}, w.ctx), [why]);
 
 // The Metrics put on their common period (the longest), whole periods only; the reason where one cannot be combined.
 function onCommon(w: PickWorld, metrics: Metric[]): { span: Span; series: Point[][] } | string {
@@ -70,9 +70,11 @@ function pairOn(a: Point[], b: Point[], span: Span): { basis: Basis; a: Point[];
   return { basis, a: basis === "changes" ? changes(a, span) : a, b: basis === "changes" ? changes(b, span) : b };
 }
 
-const one = (p: Picked, slot: string): Metric => p.slots[slot][0];
+/** The one Metric of a single-Metric Slot. */
+export const one = (p: Picked, slot: string): Metric => p.slots[slot][0];
 
-type Runner = (w: PickWorld, p: Picked) => Takeaway;
+/** The run code of one question. */
+export type Runner = (w: PickWorld, p: Picked) => Takeaway;
 
 // A comparison of Metrics on their common period, or the refusal that says why they cannot be put on one.
 function compared(key: CaseKey, w: PickWorld, ms: Metric[], run: (span: Span, series: Point[][]) => Takeaway): Takeaway {
@@ -81,27 +83,18 @@ function compared(key: CaseKey, w: PickWorld, ms: Metric[], run: (span: Span, se
 }
 
 // The latest Breakdown of a Metric as rows, or why there are none.
-function rowsOf(w: PickWorld, m: Metric, period: string | undefined): Row[] | null {
+/** The latest Breakdown of a Metric as rows, or null where there are none. */
+export function rowsOf(w: PickWorld, m: Metric, period: string | undefined): Row[] | null {
   // Stryker disable next-line ConditionalExpression: a Metric has no rows under an undefined period either, so the lookup without this test finds none
   const rows = period === undefined ? undefined : w.breakdowns[m.id]?.[period];
   return rows && rows.length > 0 ? rows.map((r) => ({ label: r.label, value: r.value })) : null;
 }
 
-const latestPeriod = (points: Point[]): string | undefined => points.at(-1)?.period;
+/** The latest period of a series, if it has one. */
+export const latestPeriod = (points: Point[]): string | undefined => points.at(-1)?.period;
 
-function bridgeOf(key: CaseKey, w: PickWorld, p: Picked): Takeaway {
-  const m = one(p, "metric");
-  const pts = ownPoints(w, m);
-  const [was, now] = [rowsOf(w, m, pts.at(-2)?.period), rowsOf(w, m, pts.at(-1)?.period)];
-  // Rows for both periods mean both periods have a value.
-  if (!was || !now) return refuse(key, w, `${m.name} needs a Breakdown for its latest period and the one before.`);
-  const labels = [...new Set([...was, ...now].map((r) => r.label))];
-  const at = (rows: Row[], l: string) => rows.find((r) => r.label === l)?.value ?? null;
-  const parts: Part[] = labels.map((label) => ({ label, before: at(was, label), after: at(now, label) }));
-  return bridgeTakeaway(m.name, parts, m, w.ctx, { before: pts.at(-2)!.value, after: pts.at(-1)!.value });
-}
-
-function shareOf(key: CaseKey, w: PickWorld, p: Picked, take: (name: string, rows: Row[]) => Takeaway): Takeaway {
+/** A question over the rows of a Metric's latest Breakdown, or the refusal that there are none. */
+export function shareOf(key: CaseKey, w: PickWorld, p: Picked, take: (name: string, rows: Row[]) => Takeaway): Takeaway {
   const m = one(p, "metric");
   const period = latestPeriod(ownPoints(w, m));
   const rows = period ? rowsOf(w, m, period) : null;
@@ -122,6 +115,11 @@ function reachOf(w: PickWorld, p: Picked): Takeaway {
 
 // The Metrics a fit takes besides its target: the ones chosen, in the order chosen.
 const driversOf = (p: Picked): Metric[] => p.slots.drivers;
+
+// A paid question runs the code `ee/analyses` registered; without it the question answers the plan sentence, as a refusal, never a crash.
+function paid(id: EntryId): Runner {
+  return (w, p) => registeredRunner(id)?.(w, p) ?? refusalTakeaway(ENTRIES.find((e) => e.id === id)!.name, [ANALYSIS_NOT_INCLUDED]);
+}
 
 /** The Takeaway rule of each entry: the function that writes its Recipe's Takeaway. An entry has no way to run without one, so no Method can skip a rule. */
 export const RUNNERS: Record<EntryId, Runner> = {
@@ -155,24 +153,20 @@ export const RUNNERS: Record<EntryId, Runner> = {
   "what-if": (w, p) => whatIfRecipe(one(p, "metric"), "by" in p.settings ? { by: p.settings.by as number } : { percent: p.settings.percent as number }, p.slots.others, resolverFrom(w.metrics, w.series, w), { yearStart: w.yearStart, ctx: w.ctx }),
   /** What does B need?: the fit turned round, as its Recipe. */
   needs: (w, p) => whatNeeds(one(p, "metric"), driversOf(p), p.settings.goal as number, resolverFrom(w.metrics, w.series, w), { yearStart: w.yearStart, ctx: w.ctx }),
-  /** Did it work?: the periods after a day against the earlier trend. */
-  "after-date": (w, p) => {
-    const m = one(p, "metric");
-    const beside = p.slots.beside?.[0];
-    return afterDateTakeaway(m.name, ownPoints(w, m), m.period as Span, p.settings.date as string, m, w.ctx, beside && { name: beside.name, points: ownPoints(w, beside), unit: beside });
-  },
-  /** Did something change, and when?: the change point. */
-  "change-point": (w, p) => changePointTakeaway(one(p, "metric").name, ownPoints(w, one(p, "metric")), one(p, "metric").period as Span, one(p, "metric"), w.ctx),
-  /** Why did it change?: the Breakdown rows of the last two periods as a bridge. */
-  bridge: (w, p) => bridgeOf("numbers-method-bridge", w, p),
+  /** Did it work?: paid, run by ee/analyses. */
+  "after-date": paid("after-date"),
+  /** Did something change, and when?: paid, run by ee/analyses. */
+  "change-point": paid("change-point"),
+  /** Why did it change?: paid, run by ee/analyses. */
+  bridge: paid("bridge"),
   /** What is usual?: the usual range and where a value stands. */
   usual: (w, p) => {
     const m = one(p, "metric");
     const value = p.settings.value;
     return usualRangeTakeaway(m.name, ownPoints(w, m), m.period as Span, m, w.ctx, { value: value as number | undefined });
   },
-  /** How much do the biggest rows make up?: the share of the top rows. */
-  "top-share": (w, p) => shareOf("numbers-method-share", w, p, (name, rows) => topShareTakeaway(name, rows, p.settings.rows as number, w.ctx)),
+  /** How much do the biggest rows make up?: paid, run by ee/analyses. */
+  "top-share": paid("top-share"),
   /** Which few rows make up most of it?: the Pareto rows. */
   pareto: (w, p) => shareOf("numbers-method-pareto", w, p, (name, rows) => paretoTakeaway(name, rows, w.ctx)),
 };

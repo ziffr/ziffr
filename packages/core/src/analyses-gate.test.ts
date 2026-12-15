@@ -43,4 +43,10 @@ describe("paid only adds", () => {
     const bad = files.filter((f) => /from\s+["'][^"']*(\.\.\/)+ee\/|from\s+["']@ziffr\/ee/.test(readFileSync(join(__dirname, f), "utf8")));
     expect(bad).toEqual([]);
   });
+  it("has no free question named in the code of ee/analyses", () => {
+    // The ee package registers by entry id; a free id there would mean free code moved behind the licence.
+    const src = join(__dirname, "../../../ee/analyses/src");
+    const text = readdirSync(src).filter((n) => /\.ts$/.test(n) && !/\.test\.ts$/.test(n)).map((n) => readFileSync(join(src, n), "utf8")).join("\n");
+    for (const free of FREE_ANALYSES) expect(text.includes(`"${free}"`), free).toBe(false);
+  });
 });
