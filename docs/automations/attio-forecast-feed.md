@@ -20,21 +20,22 @@ How the numbers are taken: every deal in Attio carries its own numbers, in attri
 |---|---|---|
 | `pipelineMetric` | Pipeline | **V** of all open deals closing this quarter, committed ones included. |
 | `commitMetric` | Commit | **V** of the open deals closing this quarter whose **C** is on. A plain sum: it does **not** include closed won. |
-| `worstMetric` | Worst | **W** of the open deals closing this quarter whose **C** is **off** (uncommitted deals only). |
-| `bestMetric` | Best | **B** of the open deals closing this quarter whose **C** is **off** (uncommitted deals only). |
+| `worstMetric` | Worst | **W** of **all** open deals closing this quarter, committed ones included. |
+| `bestMetric` | Best | **B** of **all** open deals closing this quarter, committed ones included. |
 | `closedWonMetric` | Closed won | **V** of deals in a `won` stage whose close date is in the quarter, up to now. |
 | `closedLostMetric` | Closed lost | **V** of deals in a `lost` stage whose close date is in the quarter, up to now. |
 | `nextPipelineMetric`, `nextCommitMetric`, `nextWorstMetric`, `nextBestMetric` | Next quarter | The same four, for open deals whose close date is in the **next** quarter. There is no closed part: nothing can be closed in a quarter that has not begun. |
 | `yearWonMetric`, `yearLostMetric` | Won this year, lost this year | Deals in a `won` / `lost` stage from the Fiscal Year's first day up to now, same close date rule. **Yearly** Metrics. |
 
-**Two things the owner's own definitions imply.** In theory **Worst + Commit <= Pipeline** (worst case only counts deals that are not committed, and a worst-case value is at most the deal's value). **Best + Commit may exceed Pipeline** (a best-case value can be above the deal's value). The workflow does not check or enforce either: a worst-case value above V, or a best-case value below V, is used as it is and the output of the node **Figures** says how many deals have one, so you can look at them.
+**How the figures relate.** Commit is a subset of Pipeline: the committed deals only. Worst and Best are the low and high end of the same open deals as Pipeline, committed ones included, so the commit flag does not change them. Worst <= Pipeline holds when each deal's worst-case value is at most its value, and Best >= Pipeline when each deal's best-case value is at least its value, but Ziffr does not enforce it and the workflow does not check it: a worst-case value above V, or a best-case value below V, is used as it is and the output of the node **Figures** says how many deals have one, so you can look at them.
 
-**Low case and high case are not worked out here.** They are sums of Metrics, so you make them in Ziffr as **Derived Metrics** (the workflow does no such arithmetic; Ziffr's own Derived Metrics do):
+**Low case, high case and commit view are not worked out here.** They are sums of Metrics, so you make them in Ziffr as **Derived Metrics** (the workflow does no such arithmetic; Ziffr's own Derived Metrics do):
 
-- Low case = Closed won + Commit + Worst
-- High case = Closed won + Commit + Best
+- Low case = Closed won + Worst
+- High case = Closed won + Best
+- Commit view = Closed won + Commit
 
-**A deal with no worst-case or best-case value counts 0 for that figure.** This is a choice. The other way (counting the deal's own value V instead) would put a number into the forecast that nobody wrote down, and it would hide a deal that was simply not filled in. With 0 the figure is a floor you can trust, and a missing number is visible: the output of **Figures** says, per figure and per period, how many uncommitted deals lacked it ("3 of 12 uncommitted deal(s) closing this quarter have no worst_value and count 0 in the worst case"). A deal with no value V counts 0 as well and is counted in the output.
+**A deal with no worst-case or best-case value counts 0 for that figure.** This is a choice. The other way (counting the deal's own value V instead) would put a number into the forecast that nobody wrote down, and it would hide a deal that was simply not filled in. With 0 the figure is a floor you can trust, and a missing number is visible: the output of **Figures** says, per figure and per period, how many deals lacked it ("3 of 12 deal(s) closing this quarter have no worst_value and count 0 in the worst case"). A deal with no value V counts 0 as well and is counted in the output.
 
 "Up to now" is the moment of the run. A deal that nothing adds up to still sends **0** when Attio showed deals; when Attio showed **no deal at all** (for the team, or for a salesperson of **Owners**) nothing is sent, because that is more often a missing right or a wrong id than a real nothing.
 
@@ -71,7 +72,7 @@ Before any deal is read the run asks Attio for the stages of the Deals object an
 | `valueAttribute` | The deal's value V, a currency attribute. | The standard `value`. |
 | `worstAttribute` | W, the worst-case value, for example `worst`: a number or a currency attribute. A currency attribute carries its own `currency_code`; worst and best are read in the currency of the deal's own value if they are plain numbers. | No worst-case figure can be sent: naming a worst Metric then stops the run with a message. |
 | `bestAttribute` | B, the best-case value, for example `best`: a number or a currency attribute, read the same way. | The same for best. |
-| `commitAttribute` | C, the commit flag, for example `commit_3`. | Commit, worst and best need it (worst and best count uncommitted deals only): naming one of those Metrics without it stops the run. Pipeline needs no flag. |
+| `commitAttribute` | C, the commit flag, for example `commit_3`. | Commit needs it: naming a commit Metric without it stops the run. Worst and best do not use it. Pipeline needs no flag. |
 | `commitTrueValues` | The words that mean yes for a commit flag that is a select, status or text: a comma-separated line (`Yes,True`) or a list (`["Yes","True"]`), not case-sensitive. | `Yes,True`. |
 
 **Shapes of the commit flag that are read:** a **checkbox** (checked is committed; Attio sends no value for an unchecked box, and that is read as not committed); a **select** or a **status**, committed when the title of the chosen option is one of `commitTrueValues`; and a **text** attribute whose text is one of them. A deal with no flag set is **not committed**. Any other attribute type (a number, a currency, a date) stops the run with a message naming `commitAttribute`; the flag is never guessed.
@@ -109,7 +110,7 @@ For salespeople with Metrics of their own, fill in the node **Owners**: one line
 3. In n8n, import `attio-forecast-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address in it (**Fill from n8n**).
 4. **Settings** node: your Ziffr address, `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals (`commitAttribute`, `worstAttribute`, `bestAttribute`, and `valueAttribute` if it is not `value`) and the slugs of the Metrics you want to fill. Check each Metric's address in Ziffr. Leave a figure's slug as it came to skip it.
 5. **Stages** node: your won, lost and open stage titles, as above.
-   If you want the low and high case, make the two Derived Metrics in Ziffr (see [The figures](#the-figures)).
+   If you want the low case, high case and commit view, make the Derived Metrics in Ziffr (see [The figures](#the-figures)).
 6. In n8n add a **Header Auth** credential named `Attio API Key` (name `Authorization`, value `Bearer ` and your key) and choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**, and add the one named `Ziffr Feed Key` on **Send to Ziffr**.
 7. Press **Execute workflow** once to try it, then activate it. To run at another hour than 6 (UTC), change it in the node **Every day at 6**.
 

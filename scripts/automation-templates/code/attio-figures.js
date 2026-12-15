@@ -7,8 +7,9 @@
 // What is sent (each figure only when it has a Metric slug in the Settings node, or in a line of Owners). Of the open deals that
 // close this quarter (V is a deal's value, W its worst-case value, B its best-case value, C its commit flag):
 //  - pipeline: V of all of them, committed included;  commit: V of those with C on (a plain sum, not plus closed won);
-//  - worst: W of those with C off;  best: B of those with C off. A deal with no W (or no B) counts 0 for that figure, and the
-//    output says how many did: a missing number is shown, never made up. W below V and B above V are not checked, only noted;
+//  - worst: W of all of them;  best: B of all of them (committed included: W and B are the low and high end of the deal's own
+//    value, so C does not matter to them). A deal with no W (or no B) counts 0 for that figure, and the output says how many
+//    did: a missing number is shown, never made up. W above V and B below V are not checked, only noted;
 //  - closedWon, closedLost: deals won / lost this quarter up to now;  yearWon, yearLost: since the Fiscal Year began, filed under its first day;
 //  - nextPipeline, nextCommit, nextWorst, nextBest: the same four for open deals that close NEXT quarter, filed under the current
 //    quarter (Ziffr takes no period that has not begun); they need closeDateAttribute;
@@ -16,8 +17,8 @@
 //  - 0 is sent when Attio showed deals and the figure's own deals add up to nothing. When it showed no deal at all (for the
 //    team, or for an owner of the table), nothing is sent: that is more often a missing right or a wrong id than a real
 //    nothing, and a missing value can be typed in, while a wrong 0 would stay.
-// The low case (closed won + commit + worst) and the high case (closed won + commit + best) are not worked out here: they are
-// Derived Metrics (sums of Metrics) that the person makes in Ziffr.
+// The low case (closed won + worst), the high case (closed won + best) and the commit view (closed won + commit) are not worked
+// out here: they are Derived Metrics (sums of Metrics) that the person makes in Ziffr.
 // Every run sends the figures as they are now; Ziffr (a Feed set to State) replaces the earlier ones and ignores identical ones.
 const lines = [];
 const notes = [];
@@ -39,16 +40,16 @@ if (foreign.length) {
 }
 const conv = (m) => (m === null ? null : { amount: m.code === home || m.amount === 0 ? m.amount : m.amount / rates[m.code], code: home });
 for (const l of counted) lines.push({ ...l, amount: conv(l).amount, code: home, w: conv(l.w), b: conv(l.b) });
-// Worst and best case count only the deals that are not committed. An empty value there counts 0, and is reported (a choice:
+// Worst and best case count every open deal of the period, committed ones too. An empty value counts 0, and is reported (a choice:
 // counting the deal's own value instead would invent a number nobody wrote down). A value on the "wrong" side of V is used as given.
 for (const [when, key] of [['this quarter', 'q'], ['next quarter', 'next']]) {
-  const open = lines.filter((l) => l.kind === 'open' && l[key] && !l.commit);
+  const open = lines.filter((l) => l.kind === 'open' && l[key]);
   for (const [attrName, field, label, odd, oddWhy] of [[worstAttr, 'w', 'worst case', (l) => l.w.amount > l.amount + 0.005, 'above the deal\'s value'], [bestAttr, 'b', 'best case', (l) => l.b.amount < l.amount - 0.005, 'below the deal\'s value']]) {
     if (!attrName) continue;
     const lacking = open.filter((l) => l[field] === null).length;
-    if (lacking) notes.push({ why: lacking + ' of ' + open.length + ' uncommitted deal(s) closing ' + when + ' have no ' + attrName.slice(0, 60) + ' and count 0 in the ' + label });
+    if (lacking) notes.push({ why: lacking + ' of ' + open.length + ' deal(s) closing ' + when + ' have no ' + attrName.slice(0, 60) + ' and count 0 in the ' + label });
     const strange = open.filter((l) => l[field] !== null && odd(l)).length;
-    if (strange) notes.push({ why: strange + ' uncommitted deal(s) closing ' + when + ' have a ' + label + ' value ' + oddWhy + ' (' + attrName.slice(0, 60) + '); it is used as it is' });
+    if (strange) notes.push({ why: strange + ' deal(s) closing ' + when + ' have a ' + label + ' value ' + oddWhy + ' (' + attrName.slice(0, 60) + '); it is used as it is' });
   }
 }
 if (unpriced) notes.push({ why: unpriced + ' deal(s) have no value and count as 0' });
@@ -98,20 +99,19 @@ const figuresOf = (list) => {
   const open = list.filter((l) => l.kind === 'open');
   const now = open.filter((l) => l.q);
   const later = open.filter((l) => l.next);
-  const uncommitted = (x) => x.filter((l) => !l.commit);
   return {
     closedWon: sum(list.filter((l) => l.kind === 'won' && l.q)),
     closedLost: sum(list.filter((l) => l.kind === 'lost' && l.q)),
     pipeline: sum(now),
     commit: sum(now.filter((l) => l.commit)),
-    worst: sum(uncommitted(now), 'w'),
-    best: sum(uncommitted(now), 'b'),
+    worst: sum(now, 'w'),
+    best: sum(now, 'b'),
     yearWon: sum(list.filter((l) => l.kind === 'won' && l.y)),
     yearLost: sum(list.filter((l) => l.kind === 'lost' && l.y)),
     nextPipeline: sum(later),
     nextCommit: sum(later.filter((l) => l.commit)),
-    nextWorst: sum(uncommitted(later), 'w'),
-    nextBest: sum(uncommitted(later), 'b'),
+    nextWorst: sum(later, 'w'),
+    nextBest: sum(later, 'b'),
   };
 };
 // A figure that cannot be told is left out, and the run says why once.
