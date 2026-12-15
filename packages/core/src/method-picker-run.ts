@@ -2,17 +2,15 @@
 // layer: the very function that writes the Takeaway of its Recipe (whatMoves, whatNeeds, forecastTakeaway, ...), with the Slots and
 // settings the person gave, so a picked Method and its Recipe give the same Takeaway and none can skip a rule (the minimums, the
 // basis, the range, the strength word, the footer). Pure: it works on the Metrics it is given, which the caller took from what the
-// person may see. Settings come from a browser, so they are read here with their limits and refused in words.
+// person may see. The paid questions run code that `ee/analyses` registers (analyses-runners.ts). Settings come from a browser, so they are read here with their limits and refused in words.
 import { basisFor, changes, type Basis } from "./basis";
 import { commonPeriod, correlate } from "./correlation";
 import { latestOfEach, resolverFrom, seriesBy } from "./display-periods";
 import type { CondensedPoint } from "./condensed-parts";
 import { ENTRIES, type EntryId, type PickerEntry, type SettingDef } from "./method-picker";
-import { paretoTakeaway, type Row } from "./methods/concentration";
+import type { Row } from "./methods/concentration";
 import { laggedTakeaway } from "./methods/lagged-correlation";
-import { partialTakeaway } from "./methods/partial-correlation";
 import { usualRangeTakeaway } from "./methods/quantiles";
-import { spearmanTakeaway } from "./methods/spearman";
 import { shiftPeriod, type Span } from "./periods";
 import { ANALYSIS_NOT_INCLUDED, registeredRunner } from "./analyses-runners";
 import { ANALYSIS_FORMAT_2, type AnalysisRecipe2 } from "./analysis-recipe";
@@ -22,7 +20,6 @@ import { whatIfRecipe } from "./takeaways/what-if-takeaway";
 import { correlationTakeaway, refusalTakeaway, sayIn, type Takeaway, type TakeawayContext } from "./takeaways/takeaway";
 import type { CaseKey } from "./takeaways/wording";
 import { outsideRangeNotes, withOutsideRangeNotes } from "./takeaways/outside-range-note";
-import { matrixTakeaway } from "./takeaways/matrix-takeaway";
 import type { BreakdownRow, Metric, Point } from "./types";
 import type { YearStart } from "./periods";
 
@@ -64,8 +61,8 @@ function onCommon(w: PickWorld, metrics: Metric[]): { span: Span; series: Point[
   return { span, series };
 }
 
-// Two series compared on the basis the rule gives (by change where both grow), as the Recipes do.
-function pairOn(a: Point[], b: Point[], span: Span): { basis: Basis; a: Point[]; b: Point[] } {
+/** Two series compared on the basis the rule gives (by change where both grow), as the Recipes do. */
+export function pairOn(a: Point[], b: Point[], span: Span): { basis: Basis; a: Point[]; b: Point[] } {
   const basis = basisFor(a, b, span);
   return { basis, a: basis === "changes" ? changes(a, span) : a, b: basis === "changes" ? changes(b, span) : b };
 }
@@ -76,8 +73,8 @@ export const one = (p: Picked, slot: string): Metric => p.slots[slot][0];
 /** The run code of one question. */
 export type Runner = (w: PickWorld, p: Picked) => Takeaway;
 
-// A comparison of Metrics on their common period, or the refusal that says why they cannot be put on one.
-function compared(key: CaseKey, w: PickWorld, ms: Metric[], run: (span: Span, series: Point[][]) => Takeaway): Takeaway {
+/** A comparison of Metrics on their common period, or the refusal that says why they cannot be put on one. */
+export function compared(key: CaseKey, w: PickWorld, ms: Metric[], run: (span: Span, series: Point[][]) => Takeaway): Takeaway {
   const on = onCommon(w, ms);
   return typeof on === "string" ? refuse(key, w, on) : run(on.span, on.series);
 }
@@ -132,16 +129,12 @@ export const RUNNERS: Record<EntryId, Runner> = {
     const [a, b] = [one(p, "first"), one(p, "second")];
     return correlationTakeaway(a, b, correlate(a, b, resolverFrom(w.metrics, w.series, w), { yearStart: w.yearStart, today: w.today }), w.ctx);
   },
-  /** How do these Metrics move together?: every pair, worded as the Correlation is. */
-  matrix: (w, p) => matrixTakeaway(p.slots.metrics, resolverFrom(w.metrics, w.series, w), { yearStart: w.yearStart, today: w.today }, w.ctx),
-  /** Rank correlation, for skewed values. */
-  rank: (w, p) => compared("numbers-method-spearman", w, [one(p, "first"), one(p, "second")], (span, [a, b]) => {
-    const pair = pairOn(a, b, span);
-    return spearmanTakeaway(one(p, "first").name, one(p, "second").name, pair.a, pair.b, span, pair.basis, w.ctx, [one(p, "first"), one(p, "second")]);
-  }),
-  /** Partial correlation with the Metrics held the same. */
-  partial: (w, p) => compared("numbers-method-partial", w, [one(p, "first"), one(p, "second"), ...p.slots.held], (span, [a, b, ...held]) =>
-    partialTakeaway({ a: one(p, "first").name, b: one(p, "second").name, held: p.slots.held.map((m) => m.name) }, a, b, held, span, w.ctx, [one(p, "first"), one(p, "second")])),
+  /** How do these Metrics move together?: paid, run by ee/analyses. */
+  matrix: paid("matrix"),
+  /** Rank correlation, for skewed values: paid, run by ee/analyses. */
+  rank: paid("rank"),
+  /** Partial correlation with the Metrics held the same: paid, run by ee/analyses. */
+  partial: paid("partial"),
   /** Lagged correlation: which delay fits best. */
   lag: (w, p) => compared("numbers-method-lag", w, [one(p, "first"), one(p, "second")], (span, [a, b]) => {
     const pair = pairOn(a, b, span);
@@ -167,8 +160,8 @@ export const RUNNERS: Record<EntryId, Runner> = {
   },
   /** How much do the biggest rows make up?: paid, run by ee/analyses. */
   "top-share": paid("top-share"),
-  /** Which few rows make up most of it?: the Pareto rows. */
-  pareto: (w, p) => shareOf("numbers-method-pareto", w, p, (name, rows) => paretoTakeaway(name, rows, w.ctx)),
+  /** Which few rows make up most of it?: paid, run by ee/analyses. */
+  pareto: paid("pareto"),
 };
 
 /** Runs an entry on what the person picked, through its Takeaway rule. */

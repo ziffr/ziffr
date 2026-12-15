@@ -8,8 +8,8 @@ import { registerPaidAnalyses } from "../../../ee/analyses/src/index";
 import { ENTRIES } from "./method-picker";
 import { exampleRun } from "./method-picker-example";
 
-// The paid questions whose run code is in ee/analyses so far; the next two parts of the move add theirs here.
-const MOVED = ["change-point", "after-date", "bridge", "top-share"] as const;
+// The paid questions whose run code is in ee/analyses so far; the last part of the move adds its group here.
+const MOVED = ["change-point", "after-date", "bridge", "top-share", "pareto", "matrix", "rank", "partial"] as const;
 
 // The set-up registers ee/analyses for every test; these tests take it out and put it back.
 beforeEach(() => unregisterAnalysisRunners());
