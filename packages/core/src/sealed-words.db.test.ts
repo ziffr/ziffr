@@ -21,7 +21,6 @@ import { reencryptionJob } from "./workspace-key-job";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace, openedVersions } from "./test/db-fixtures";
 import { versionWithoutKept } from "./deck-content";
-import { mapSettingsWords } from "./sealed-words";
 import { share } from "./sharing";
 import { forgetWorkspaceKey, isSealed } from "./workspace-keys";
 
@@ -473,12 +472,5 @@ describe("a pinned analysis's saved result (sealed by spec 0111; who sees it is 
     expect(JSON.stringify(rows)).not.toContain(marker);
     const back = await openRows("widgets", w.id, rows);
     expect(back.map((r) => (r.settings as { analysis?: { kept?: unknown } }).analysis?.kept)).toContainEqual(keptOf(marker));
-  });
-
-  it("never returns a sealed text as an opened value: a result that opens to sealed text is dropped", () => {
-    const sealedText = `w1.1.${"a".repeat(16)}.abc.${"b".repeat(22)}`;
-    expect(isSealed(sealedText)).toBe(true);
-    const out = mapSettingsWords({ analysis: { entry: "lag", kept: sealedText } }, () => sealedText) as { analysis: object };
-    expect(out.analysis).not.toHaveProperty("kept");
   });
 });

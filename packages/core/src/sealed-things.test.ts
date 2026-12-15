@@ -3,7 +3,7 @@
 // the rule for when a column must be scanned again.
 import { describe, expect, it } from "vitest";
 import { scanDue } from "./workspace-key-job";
-import { openObject as openObjectOf } from "./sealed-words";
+import { mapSettingsWords, openObject as openObjectOf, opening } from "./sealed-words";
 import { resealThing, SEALED_THINGS } from "./sealed-things";
 import { cipherFromKeys, isSealed, sealedVersion, type WorkspaceCipher } from "./workspace-keys";
 
@@ -140,5 +140,51 @@ describe("scanDue", () => {
     // Settled, and the last scan began after it: done.
     expect(scanDue({ ...done, scan_started_at: "2026-11-21T10:20:00Z" }, 2, retired, Date.parse("2026-11-21T10:30:00Z"))).toBe(false);
     expect(scanDue({ ...done, scan_started_at: null }, 2, retired, Date.parse("2026-11-21T10:30:00Z"))).toBe(true);
+  });
+});
+
+describe("a pinned analysis's saved result (sealed by spec 0111; who sees it is spec 0116)", () => {
+  const kept = { on: "2026-12-01", by: "p1", takeaway: { text: "Sales rose" } };
+  const analysis = { entry: "lag", slots: {}, settings: {}, kept };
+  const keptAt = (v: unknown) => (v as { analysis: { kept?: unknown } }).analysis.kept;
+
+  it("moves from key version 1 to 2 in a widget without loss, and a current one next to a plain word is left as it is", () => {
+    const sealed = resealThing(one, thing("widgets", "settings"), { id: 7, value: { analysis } }).value;
+    expect(isSealed(keptAt(sealed) as string)).toBe(true);
+    const moved = resealThing(two, thing("widgets", "settings"), { id: 7, value: sealed });
+    expect(moved.changed).toBe(true);
+    expect(sealedVersion(keptAt(moved.value) as string)).toBe(2);
+    expect(JSON.parse(two.open({ table: "widgets", column: "settings.analysis.kept", row: 7 }, keptAt(moved.value) as string)!)).toEqual(kept);
+    // Already current, with another word in the row still plain: only the plain word is sealed, the result is kept as it is.
+    const current = resealThing(two, thing("widgets", "settings"), { id: 7, value: { kicker: "Plain", analysis: { ...analysis, kept: keptAt(moved.value) } } });
+    expect(current.changed).toBe(true);
+    const v = current.value as { kicker: string; analysis: { kept: string } };
+    expect(isSealed(v.kicker)).toBe(true);
+    expect(v.analysis.kept).toBe(keptAt(moved.value));
+  });
+
+  it("moves in a Version (dashboard widgets and a widget's own settings) without loss", () => {
+    const at = (object_type: string, value: unknown) => ({ id: 5, value, object_type, object_id: 9, version: 3 });
+    const place = (type: string) => `${type}-9-3`;
+    const widgetVersion = at("widget", { settings: { analysis } });
+    const dashVersion = at("dashboard", { widgets: [{ settings: { analysis } }] });
+    for (const [row, column, read] of [
+      [widgetVersion, "snapshot.settings.analysis.kept", (v: unknown) => (v as { settings: { analysis: { kept: string } } }).settings.analysis.kept],
+      [dashVersion, "snapshot.widgets.0.settings.analysis.kept", (v: unknown) => (v as { widgets: { settings: { analysis: { kept: string } } }[] }).widgets[0].settings.analysis.kept],
+    ] as const) {
+      const sealed = resealThing(one, thing("versions", "snapshot"), row);
+      expect(isSealed(read(sealed.value))).toBe(true);
+      const moved = resealThing(two, thing("versions", "snapshot"), { ...row, value: sealed.value });
+      expect(moved.changed).toBe(true);
+      expect(sealedVersion(read(moved.value))).toBe(2);
+      expect(JSON.parse(two.open({ table: "versions", column, row: place(row.object_type) }, read(moved.value))!)).toEqual(kept);
+    }
+  });
+
+  it("is never returned as sealed text when opening: a result that opens to sealed text is left out", () => {
+    const inner = one.seal({ table: "widgets", column: "x", row: 7 }, "text");
+    const doubled = one.seal({ table: "widgets", column: "settings.analysis.kept", row: 7 }, inner);
+    const out = mapSettingsWords({ analysis: { entry: "lag", kept: doubled } }, opening(one, "widgets", 7), "settings.");
+    expect(out).toEqual({ analysis: { entry: "lag" } });
   });
 });

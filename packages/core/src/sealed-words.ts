@@ -51,8 +51,7 @@ function keptChange(kept: unknown, change: Change, column: string): Obj {
   const next = change(column, text);
   if (next === undefined) return {};
   if (next === text && isObj(kept)) return { kept };
-  // Opening a sealed text that itself opens to sealed text is no result: no sealed string is ever returned as an opened value.
-  if (isSealed(next)) return typeof kept === "string" && isSealed(kept) ? {} : { kept: next };
+  if (isSealed(next)) return { kept: next };
   try {
     const parsed = JSON.parse(next);
     return isObj(parsed) ? { kept: parsed } : {};
@@ -68,7 +67,12 @@ export function sealing(cipher: WorkspaceCipher, table: string, row: string | nu
 
 /** The change that opens a word of a place: a plain one as it is, a sealed one that does not open left out. */
 export function opening(cipher: WorkspaceCipher, table: string, row: string | number): Change {
-  return (column, text) => (isSealed(text) ? cipher.open({ table, column, row }, text) ?? undefined : text);
+  // A word that opens to sealed text again is no opened value (it would leave as ciphertext): it is left out like one that does not open.
+  return (column, text) => {
+    if (!isSealed(text)) return text;
+    const opened = cipher.open({ table, column, row }, text);
+    return opened === null || isSealed(opened) ? undefined : opened;
+  };
 }
 
 /** A word that may be sealed, opened for its place: null when it does not open. */
