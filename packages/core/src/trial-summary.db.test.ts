@@ -114,10 +114,24 @@ describe("the Trial Summary", () => {
   });
 
   it("names at most 20 and counts the rest", () => {
-    const t = { name: "A", owners: ["B"], startedAt: new Date(day).toISOString(), endsAt: new Date(day).toISOString() };
+    const t = { name: "A", owners: [{ name: "B", email: null }], startedAt: new Date(day).toISOString(), endsAt: new Date(day).toISOString() };
     const m = trialSummaryMail({ to: "a@example.test", url: "https://z.test/x", trials: Array.from({ length: 20 }, () => t), total: 23, running: 1, customers: 0 });
     expect(m.text.match(/^• /gm)).toHaveLength(20);
     expect(m.text).toContain("and 3 more");
     expect(m.text).toContain("1 trial running, 0 paying customers.");
+  });
+
+  it("names each Owner with the email address, drops an invalid one, and copes with no Owner", () => {
+    const at = new Date(day).toISOString();
+    const t = (owners: { name: string; email: string | null }[]) => ({ name: "Demo workspace", owners, startedAt: at, endsAt: at });
+    const text = (owners: { name: string; email: string | null }[]) =>
+      trialSummaryMail({ to: "a@example.test", url: "https://z.test/x", trials: [t(owners)], total: 1, running: 1, customers: 0 });
+    const ok = text([{ name: "hello", email: "hello@example.test" }]);
+    expect(ok.text).toContain("Demo workspace (hello, hello@example.test): started");
+    expect(ok.html).toContain("hello@example.test");
+    const bad = text([{ name: "Eve", email: "eve@x.test><script>" }, { name: "Bob", email: "not an address" }]);
+    expect(bad.text).toContain("(Eve; Bob)");
+    expect(bad.html).not.toContain("<script>");
+    expect(text([]).text).toContain("• Demo workspace: started");
   });
 });

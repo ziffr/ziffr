@@ -2,11 +2,13 @@
 // Admins about the trials that started since the last one, and the scheduled job that sends it. Off unless the
 // Installation Admin's switch (ZIFFR_TRIAL_SUMMARY) is on.
 // Who: Installation Admins with a sign-in and a proven address, nobody else; there is no address to type.
-// What: only what the Installation's Workspaces page shows them about a trial (name, Owners' names, when it started and
-// ends) and two counts. Never anything a Workspace holds, and never the name of a paying customer. The demo and
+// What: only what the Installation's Workspaces page shows them about a trial (name, Owners' names and email addresses,
+// when it started and ends) and two counts. Never anything a Workspace holds, and never the name of a paying customer. The demo and
 // Practice Workspaces are left out.
 // Never twice: the stretch of time is claimed before anything is sent, and only one run can claim it.
 // The names are typed by strangers: they are cut short, kept on one line and broken so that no mail app makes a link.
+// An Owner's address is an account fact (proven at sign-in), not typed text: it is shown whole, as it is, only when it
+// passes isAddress, on one line, with nothing that could be markup or a control character in it.
 import { installationHref } from "./admin-address";
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
@@ -30,7 +32,7 @@ const SETTLE_MS = 5 * 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** One new trial as the summary names it. */
-export type SummaryTrial = { name: string; owners: string[]; startedAt: string; endsAt: string };
+export type SummaryTrial = { name: string; owners: { name: string; email: string | null }[]; startedAt: string; endsAt: string };
 
 const counted = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
@@ -41,13 +43,21 @@ const shown = (name: string) => {
   return line.length > 60 ? `${line.slice(0, 59)}…` : line;
 };
 
+// An Owner as one short piece of text: the name, then the address if there is a valid one. The @ stays: the address is
+// not a stranger's free text, and isAddress allows no space, angle bracket or control character.
+const ownerShown = (o: { name: string; email: string | null }) => {
+  const name = shown(o.name);
+  const address = o.email && isAddress(o.email) && !/[\p{Cc}\p{Cf}<>\s]/u.test(o.email) && o.email.length <= 80 ? o.email : "";
+  return address ? (name ? `${name}, ${address}` : address) : name;
+};
+
 /** The summary to one Installation Admin. `trials` are the newest first, at most 20 of the `total` that started;
  * `running` and `customers` are counts; `url` is the Installation's list of trials. */
 export function trialSummaryMail(i: { to: string; url: string; trials: SummaryTrial[]; total: number; running: number; customers: number }): OutgoingMail {
   const subject = `${counted(i.total, "new trial")} on your Ziffr`;
   const figures = `${counted(i.running, "trial")} running, ${counted(i.customers, "paying customer")}.`;
   const lines = i.trials.slice(0, LINES).map((t) => {
-    const owners = t.owners.slice(0, 3).map(shown).filter(Boolean).join(", ");
+    const owners = t.owners.slice(0, 3).map(ownerShown).filter(Boolean).join("; ");
     return `• ${shown(t.name) || "No name"}${owners ? ` (${owners})` : ""}: started ${trialDay(t.startedAt)}, ends ${trialDay(t.endsAt)}`;
   });
   const more = i.total - lines.length;
@@ -104,7 +114,7 @@ async function started(after: string, until: string): Promise<{ trials: SummaryT
   if (error) throw new Error("The new trials could not be read.");
   const owners = await ownersOf((data ?? []).map((w) => w.id as string));
   const trials = (data ?? []).map((w) => ({
-    name: w.name as string, owners: (owners.get(w.id as string) ?? []).map((o) => o.name),
+    name: w.name as string, owners: owners.get(w.id as string) ?? [],
     startedAt: w.trial_started_at as string, endsAt: w.trial_ends_at as string,
   }));
   return { trials, total: count ?? trials.length };
