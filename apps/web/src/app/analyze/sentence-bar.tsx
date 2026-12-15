@@ -29,7 +29,7 @@ const namesIn = (canvas: PickerList["canvas"], ids: number[]) => ids.flatMap((id
 
 // A chip of the sentence: a button that opens the sheet of that part.
 function Part({ label, children, onClick, empty }: { label: string; children: React.ReactNode; onClick: () => void; empty?: boolean }) {
-  return <button type="button" aria-label={label} onClick={onClick} dir="auto" className={cn("mx-0.5 inline-flex min-h-11 max-w-full items-center rounded-full border px-3 text-left align-middle font-medium break-words", empty ? "border-dashed border-foreground/40 text-muted-foreground" : "border-primary/40 bg-primary/10 text-primary")}>{children}</button>;
+  return <Button type="button" variant="outline" aria-label={label} onClick={onClick} dir="auto" className={cn("mx-0.5 h-auto min-h-11 whitespace-normal max-w-full items-center rounded-full border px-3 text-left align-middle font-medium break-words", empty ? "border-dashed border-foreground/40 text-muted-foreground" : "border-primary/40 bg-primary/10 text-primary")}>{children}</Button>;
 }
 
 /** The bar. `list` is what the core gave for the Metrics on the canvas (null while it loads). */

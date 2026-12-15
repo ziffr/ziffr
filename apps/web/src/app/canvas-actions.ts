@@ -154,14 +154,6 @@ export async function canvasSet(metricIds: number[], explains?: number | null) {
   });
 }
 
-/** Marks which Metric on the viewer's Analysis Canvas is the one to explain; the order of the canvas does not change. */
-export async function canvasExplain(metricId: number) {
-  return attempt(async () => {
-    await dash.canvasExplain(await currentActor(), Number(metricId));
-    done();
-  });
-}
-
 /** The Offered Metrics the person may place, for a picker: names and ids of what the core serves to them as a member, or null.
  * The core decides who gets a list (not a Guest, not a key, only an owner or Editor of the Dashboard); nothing else is sent. */
 export async function offeredPick(dashboardId?: number) {

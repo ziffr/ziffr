@@ -27,10 +27,10 @@ export type Done = Extract<PickerRun, { ok: true }>;
 export type ResultItem = { key: number; entry: EntryView; title: string; about: string[]; done: Done; /** The sentence that asked it ("Show me what is usual for Cost"), drawn above the card. */ asked?: string; /** The Metric of the first Slot and the settings as typed, so "Ask next" and "Change the question" can start from them. */ first?: number | null; settings?: Record<string, string> };
 
 /** How many results stay under the canvas. */
-export const KEPT_RESULTS = 3;
+const KEPT_RESULTS = 3;
 
 /** The new result first, then the ones before it, no more than `KEPT_RESULTS`. */
-export function addResult(list: ResultItem[], next: ResultItem): ResultItem[] {
+function addResult(list: ResultItem[], next: ResultItem): ResultItem[] {
   return [next, ...list].slice(0, KEPT_RESULTS);
 }
 
@@ -145,7 +145,7 @@ function Folded({ item, onOpen, onRemove }: { item: ResultItem; onOpen: () => vo
   const { strengthText } = item.done.takeaway;
   return (
     <div className="stock flex items-center gap-1 rounded-[var(--radius-card)] pl-1">
-      <button type="button" aria-expanded="false" aria-controls={`result-${item.key}-open`} onClick={onOpen} dir="auto" className="min-h-11 min-w-0 flex-1 px-2 text-left text-sm font-medium break-words">{item.title}</button>
+      <Button type="button" variant="ghost" aria-expanded="false" aria-controls={`result-${item.key}-open`} onClick={onOpen} dir="auto" className="h-auto min-h-11 min-w-0 flex-1 justify-start px-2 text-left text-sm font-medium break-words whitespace-normal">{item.title}</Button>
       {strengthText && <span className="shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-muted-foreground">{strengthText}</span>}
       <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this answer" title="Remove this answer" data-result-remove onClick={onRemove} className="size-11 shrink-0 text-muted-foreground"><X aria-hidden className="size-4" /></Button>
     </div>
