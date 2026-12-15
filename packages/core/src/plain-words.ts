@@ -4,5 +4,5 @@
 
 /** The text without control and invisible format characters; line breaks and tabs stay, and the joiner inside emoji stays. */
 export function plainWords(text: string): string {
-  return String(text ?? "").replace(/(?:(?!‍)(?![\n\t])[\p{Cc}\p{Cf}  ])+/gu, "");
+  return String(text ?? "").replace(/(?:(?!\u200d)(?![\n\t])[\p{Cc}\p{Cf}\u2028\u2029])+/gu, "");
 }

@@ -93,8 +93,8 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * "decks:read" (ticket #2732) lists the decks its person may open, reads their slides and hands over its file (PowerPoint or PDF), which
  * holds what that person may see and can be passed on: never ticked by default.
  * "actions:ask" lets a key, and so an assistant, create a Question or Task about a Metric for another person, who is told by their own
- * Delivery Preference. It is outward-facing and the text could come from a prompt injection, so it is never ticked by default, is in
- * no scope group of a preset, is never added to an existing key, and an assistant holds it only when the person ticks it on the consent
+ * Delivery Preference. It is outward-facing and the text could come from a prompt injection, so it is never ticked by default, is
+ * listed in the scope groups only so the key form and the consent screen can show it (never ticked from a group), is never added to an existing key, and an assistant holds it only when the person ticks it on the consent
  * screen (askWithKey, api-actions.ts, adds the lower daily limits and refuses an assignee who cannot see the Metric).
  * "decks:send" (ticket #2934, deck-mails.ts) prepares a Deck Mail, and sends it only to an address its person approved: never
  * ticked by default, and refused to Guests. */

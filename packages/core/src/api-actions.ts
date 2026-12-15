@@ -10,6 +10,7 @@
 import { assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
+import { plainWords } from "./plain-words";
 import { ask, markTaskDone, reply, setActionStatus } from "./questions";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
@@ -123,6 +124,8 @@ async function refusing<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
+    // The day's limit on replies is said as it is.
+    if (e instanceof Refused) throw new ActionRefused(e.message);
     if (e instanceof Forbidden && e.message === "Forbidden") throw new ActionRefused("That is not yours to change, or it is done.");
     if (e instanceof Error && e.constructor === Error) throw new ActionRefused(e.message);
     throw e;
@@ -159,19 +162,21 @@ export const MAX_ASK_TEXT = 2000;
  * person is told, and the words may come from an assistant that read text it should not trust, so the creator's role may still ask (never a Guest),
  * the Metric must be one they see, `ask` refuses an assignee who cannot see it, and the lower daily limits of a key apply (creatorOf marks the
  * Actor as acting via a key). The `source` is the way in (API or MCP). A refusal of `ask` that names no Metric passes on in its own words. */
-export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source: ActionSource): Promise<ApiAction> {
+export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source: ActionSource, onSaved?: (id: number) => Promise<void> | void): Promise<ApiAction> {
   assertScope(actor, "actions:ask");
-  void source;
   // A Guest asks nobody, even if the key was made while the person was a Member.
   if (actor.role === "guest") throw new Forbidden("The key's creator may not ask questions or tasks.");
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
   const metric = metrics.find((m) => m.slug === String(input.metric));
-  // A Metric that is missing and one the creator may not see answer the same (Forbidden: 404).
-  if (!metric || !(await visibleToPrograms(ws, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  // A Metric that is missing and one the creator may not see answer the same (Forbidden: 404), after the same work: the visible set is
+  // always worked out, so the answer's speed does not tell a hidden Metric from one that is not there.
+  const visible = await visibleToPrograms(ws, actor.personId, metrics);
+  if (!metric || !visible.has(metric.id)) throw new Forbidden();
   const kind = input.kind;
   if (kind !== "question" && kind !== "task") throw new ActionRefused("Say whether this is a question or a task.");
-  const text = String(input.text ?? "").trim();
+  // Control and invisible characters (bidi overrides, zero-width marks) never reach the person.
+  const text = plainWords(String(input.text ?? "")).trim();
   if (!text) throw new ActionRefused("Write the question first.");
   if (text.length > MAX_ASK_TEXT) throw new ActionRefused(`Keep it to ${MAX_ASK_TEXT} characters.`);
   let period = String(input.period);
@@ -186,16 +191,28 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
   if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)))) throw new ActionRefused("Give the due date as YYYY-MM-DD.");
   const { data: member } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", String(input.assignee)).maybeSingle();
   if (!member) throw new ActionRefused("That person was not found in this Workspace.");
-  let id: number;
+  // The words are told as coming through this key: "(via <name>)" on the message, with no clickable link (the key's name is its creator's own).
+  const { data: keyRow } = await db().from("access_keys").select("name").eq("id", Number(actor.key.id)).eq("workspace_id", ws).maybeSingle();
+  const viaLabel = plainWords(String(keyRow?.name ?? "an assistant")).slice(0, 80) || "an assistant";
+  let id: number | undefined;
   try {
-    id = await ask(creatorOf(actor), { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due });
+    await ask(creatorOf(actor), { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
   } catch (e) {
+    // Saved already: a failure after that (telling the person) must not read as "nothing was sent" nor make a retry ask twice.
+    if (id !== undefined) { console.error("An Action was saved but telling the person failed.", e); return answer(actor, id); }
     // The refusal about who can see the Metric, and the day's limits, are `Refused`: said as they are.
     if (e instanceof Refused) throw new ActionRefused(e.message);
     if (e instanceof Forbidden) throw new ActionRefused("This could not be sent.");
     if (e instanceof Error && e.constructor === Error) throw new ActionRefused(e.message);
     throw e;
   }
+  return answer(actor, id as number);
+}
+
+/** The Action as the creator may read it now (scope actions:ask), for the answer to a repeated Idempotency-Key: one that is gone or no longer
+ * readable is Forbidden, as everywhere. */
+export async function readAskedWithKey(actor: KeyActor, id: number): Promise<ApiAction> {
+  assertScope(actor, "actions:ask");
   return answer(actor, id);
 }
 
@@ -206,7 +223,7 @@ export async function replyWithKey(actor: KeyActor, id: number, input: { body: s
   assertScope(actor, "actions:write");
   const a = await load(actor, id);
   // A Self-check and an Approval are decided only by their own calls: a reply to one is a note, never a decision.
-  await refusing(() => reply(creatorOf(actor), a.id, input.body, input.correction ?? null, source, false));
+  await refusing(() => reply(creatorOf(actor), a.id, plainWords(input.body).trim() || "…", input.correction ?? null, source, false));
   return answer(actor, id);
 }
 
@@ -227,7 +244,7 @@ export async function markDoneWithKey(actor: KeyActor, id: number, source: Actio
   assertScope(actor, "actions:write");
   const a = await load(actor, id);
   if (a.assignee_id !== actor.personId) throw new ActionRefused("Only the person it is assigned to can mark this done.");
-  await refusing(() => markTaskDone(creatorOf(actor), a.id, source, note));
+  await refusing(() => markTaskDone(creatorOf(actor), a.id, source, note == null ? note : plainWords(note)));
   return answer(actor, id);
 }
 

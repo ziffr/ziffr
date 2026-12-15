@@ -5,10 +5,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, checkKeyRequest, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
+import { reply } from "./questions";
 import { ActionRefused, askWithKey, decideApprovalWithKey, listActionsWithKey, markDoneWithKey, replyWithKey, selfCheckWithKey, setStatusWithKey } from "./api-actions";
 import { requestedScopes } from "./assistant-connections";
 import { db } from "./db";
-import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS } from "./ask-limits";
+import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { mailHostResolver } from "./mail-hosts";
 import { JANUARY, periodStart } from "./periods";
 import { opened, workspace } from "./test/db-fixtures";
@@ -324,5 +325,27 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     const key = await keyOf(w, sara, "owner", ["actions:ask"]);
     for (let i = 0; i < ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS; i++) await askWithKey(key, input(cash.slug, carla, { text: `Question ${i}` }), API);
     await expect(askWithKey(key, input(cash.slug, carla, { text: "One more" }), API)).rejects.toThrow(/today; try again tomorrow/);
+  });
+  it("strips control and invisible characters from what a key writes (question, reply, done note), stored and given back", async () => {
+    const { w, sara, ann, cash, task, question } = await setup(); await w.share(cash.id, ann);
+    const dirty = "Pay\u202Eno\u200Bw\u0007 now";
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    const made = await askWithKey(key, input(cash.slug, ann, { text: dirty }), API);
+    expect(made.question).toBe("Paynow now");
+    const [row] = await opened("actions", w.id, [(await db().from("actions").select("*").eq("id", made.id).single()).data!]);
+    expect(row.question).toBe("Paynow now");
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"]);
+    await replyWithKey(annKey, question, { body: dirty }, API);
+    await markDoneWithKey(annKey, task, API, dirty);
+    const stored = await db().from("thread_messages").select("*").in("action_id", [task, question]);
+    const bodies = (await opened("thread_messages", w.id, stored.data)).map((r) => String(r.body));
+    expect(bodies).toEqual(["Paynow now", "Paynow now"]);
+  });
+  it("counts replies made through a key against a daily limit, but not replies in the app", async () => {
+    const { w, ann, task } = await setup();
+    const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"]);
+    for (let i = 0; i < REPLIES_PER_KEY_CREATOR_PER_DAY; i++) await replyWithKey(annKey, task, { body: `Note ${i}` }, API);
+    await expect(replyWithKey(annKey, task, { body: "One more" }, API)).rejects.toThrow(/try again tomorrow/);
+    await expect(reply(w.actor(ann, "member"), task, "By hand", null)).resolves.not.toThrow();
   });
 });

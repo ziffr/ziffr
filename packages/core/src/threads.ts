@@ -2,7 +2,9 @@
 // Every function looks the Action up in one Workspace only.
 import { db } from "./db";
 import { track } from "./analytics";
-import { insertSealed } from "./sealed-columns";
+import { insertSealed, reserveIds, sealRow } from "./sealed-columns";
+import { Refused } from "./actor";
+import { REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { deliver } from "./deliveries";
 import { changeActionState } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
@@ -16,12 +18,26 @@ export async function participants(ws: string, actionId: number) {
   return { ...a, owner_id: (a.metrics as unknown as { owner_id: string } | null)?.owner_id ?? a.asker_id };
 }
 
+/** Saves a reply made through a key unless the day's limit is used up, counting and saving in one database transaction
+ * (`reply_within_limit`), so replies made at the same moment cannot all pass the count. The words are sealed here as insertSealed does.
+ * A count that cannot be made refuses. Returns the new message's id. */
+async function insertReplyWithinLimit(ws: string, row: Record<string, unknown>): Promise<number> {
+  const [id] = await reserveIds("thread_messages", 1);
+  const sealedRow = await sealRow("thread_messages", ws, { ...row, id, workspace_id: ws });
+  const { data, error } = await db().rpc("reply_within_limit", { p_row: sealedRow, p_limit: REPLIES_PER_KEY_CREATOR_PER_DAY });
+  const r = data as { id?: number | string; refused?: string; count?: number } | null;
+  if (error || !r) throw new Error("The reply could not be sent.");
+  if (r.refused) throw new Refused(`You have replied ${r.count} times today this way; try again tomorrow.`);
+  if (r.id === undefined) throw new Error("The reply could not be sent.");
+  return Number(r.id);
+}
+
 /** Adds a reply and tells the others, through each one's Connector. On an approval task, "approve" or
  * "send back: …" from the approver decide it, from Ziffr or from Slack, email or WhatsApp. On a Self-check,
  * "confirm" or "Correction: <value>" from the submitter it is for decide it the same way. `commands` is false for words that
  * are only words (a program's reply, a Webhook's). `opts.via` names the Webhook a reply came through (shown as "via <name>");
  * `opts.keepState` adds the message without moving the Action to answered. */
-export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean } = {}) {
+export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean } = {}) {
   const a = await participants(ws, actionId);
   // Whom a Checklist Task was handed on from keeps answering it only while they are still in the Workspace.
   const handedFrom = a?.previous_assignee_id === authorId && (await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", authorId).maybeSingle()).data ? authorId : null;
@@ -48,7 +64,7 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     if (correction !== null) { await correctSelfCheck(ws, actionId, authorId, correction, source); return; }
     if (/^\s*(confirm(ed)?|yes)\b/i.test(body)) { await confirmSelfCheck(ws, actionId, authorId, source); return; }
   }
-  const [message] = await insertSealed("thread_messages", ws, [{
+  const row = {
     action_id: actionId,
     author_id: authorId,
     body: body || (correction !== null ? "Proposing a correction." : "…"),
@@ -56,7 +72,8 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     correction_status: correction !== null ? "proposed" : null,
     via: opts.via ?? null,
     via_webhook_id: opts.viaWebhookId ?? null,
-  }]);
+  };
+  const [message] = opts.limited ? [{ id: await insertReplyWithinLimit(ws, row) }] : await insertSealed("thread_messages", ws, [row]);
   const messageId = Number(message?.id) || null;
   // A comment is a reply in a Thread; "on" says what the Thread is about, no more (Metric and period, a Metric, or neither).
   track({ personId: authorId, workspaceId: ws }, "comment_posted", { on: a.metric_id && a.period_start ? "value" : a.metric_id ? "metric" : "other" });

@@ -82,7 +82,7 @@ async function insertWithinLimits(actor: Actor, row: Record<string, unknown>): P
 }
 
 /** Asks a member about a value of a Metric the actor sees, or assigns them a task on it. Returns the Action's id. */
-export async function ask(actor: Actor, input: AskInput): Promise<number> {
+export async function ask(actor: Actor, input: AskInput, opts: { /** The way in (API or MCP), told to the Webhooks that hear `action.created`. */ source?: ChangeSource; /** Who the words came through (a key's name): the message says "(via …)" and holds no link. */ viaLabel?: string; /** Called at once when the Action is saved, before anyone is told, so a caller can keep its id. */ onSaved?: (id: number) => Promise<void> | void } = {}): Promise<number> {
   const kind: ActionKind = input.kind ?? "question";
   if (kind !== "question" && kind !== "task") throw new Forbidden();
   if (!DAY.test(String(input.period))) throw new Forbidden();
@@ -108,7 +108,9 @@ export async function ask(actor: Actor, input: AskInput): Promise<number> {
   });
   // The assignee hears it where they want to, or where the asker chose for this one message.
   const via = input.via && (ws === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : null;
-  await deliver({ kind, actionId: id, senderId: actor.personId, recipientId: input.assigneeId, via });
+  // Saved already: a caller that keeps the id must not stop the message, and a failure of its own is not the asker's.
+  try { await opts.onSaved?.(id); } catch { /* the message still goes */ }
+  await deliver({ kind, actionId: id, senderId: actor.personId, recipientId: input.assigneeId, via, source: opts.source, viaLabel: opts.viaLabel });
   return id;
 }
 
@@ -118,7 +120,8 @@ export async function reply(actor: Actor, actionId: number, body: string, correc
   // A visitor of the demo: the words pass the text rules and a proposed value is a reasonable number (spec 0051, ticket 11).
   visitorNumber(actor, value);
   const words = String(visitorOptionalText(actor, String(body ?? ""), "message"));
-  await postReply(actor.workspaceId, Number(actionId), actor.personId, words.trim().slice(0, 5000), value, source, commands);
+  // A reply through a key counts against the day's limit (ask-limits.ts) and says it came through the key.
+  await postReply(actor.workspaceId, Number(actionId), actor.personId, words.trim().slice(0, 5000), value, source, commands, actor.viaKey ? { limited: true } : {});
 }
 
 /** The asker closes or reopens an Action. Never a Self-check: its submitter is its asker too, and one closed by hand

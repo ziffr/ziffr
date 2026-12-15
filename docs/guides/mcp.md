@@ -52,7 +52,7 @@ Whether an assistant can then attach the file to a mail depends on the assistant
 
 ## Sending a deck by mail (ticket #2934)
 
-"Ask Ben why cash is down" needs `actions:ask` ("Ask questions and tasks of other people"), off unless ticked. The assistant reads the Metric, finds Ben with `list_people`, and calls `ask_person` with your own words. Ben is told at once, in the way he chose, so the assistant only does this when you clearly asked it to. It works only if Ben can see the Metric; if not, it tells you and you share the Metric yourself. Ben can be asked this way only a few times a day (fewer than in the app).
+"Ask Ben why cash is down" needs `actions:ask` ("Ask questions and tasks of other people"), off unless ticked. The assistant reads the Metric, finds Ben with `list_people`, and calls `ask_person` with your own words. Ben is told at once, in the way he chose, so the assistant only does this when you clearly asked it to: it reads back the person, the Metric, the period and the exact words first and waits for your yes. The message says it came through your assistant. "Select all" on the consent screen leaves this choice out; tick it on its own. It works only if Ben can see the Metric; if not, it tells you and you share the Metric yourself. Ben can be asked this way only a few times a day (fewer than in the app).
 
 "Send the quarterly deck to the chairman" needs `decks:read` and `decks:send` ("Send decks"), both off unless ticked. The assistant finds the deck, asks which format, and calls `prepare_deck_mail` with one address. Nothing is sent yet.
 
