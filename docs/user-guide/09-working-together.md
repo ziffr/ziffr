@@ -49,12 +49,13 @@ Being a Member of the Workspace gives you no Metric by itself. For the exact rul
 
 ## Calculating from someone else's Metrics
 
-A calculated Metric (a Derived Metric) can use only Metrics you own or edit. Being shown a Metric is not enough, because a calculated Metric shows its inputs' values to everyone it is shared with.
+A calculated Metric (a Derived Metric) can use only Metrics of your Workspace that you own or edit, or numbers another Workspace of your Organisation offers you with calculations allowed. Being shown a Metric is not enough, because a calculated Metric shows its inputs' values to everyone it is shared with.
 
-There are two ways around it:
+There are three ways around it:
 
 - The owner of the input Metric makes you an Editor of it. You can then pick it.
 - The owner builds the calculation, and shares the result.
+- The other Workspace offers you the number with **Allow use in calculated Metrics** switched on. Ziffr then keeps the worked-out values as your Workspace's own. See [Offered Metrics](21-offered-metrics.md) and [Calculated from other Metrics](10-metrics.md#calculated-from-other-metrics).
 
 If you later lose the right to edit one of the inputs, the calculated Metric shows no values until you may again. See [Calculated from other Metrics](10-metrics.md#calculated-from-other-metrics).
 
