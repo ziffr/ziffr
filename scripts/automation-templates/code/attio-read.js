@@ -13,7 +13,8 @@ const cfg = $('Settings').first().json;
 const home = String(cfg.homeCurrency ?? '').trim().toUpperCase();
 const closeAttr = String(cfg.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
 const named = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !String(v).trim().startsWith('REPLACE-WITH-');
-const wantsLost = [cfg.closedLostMetric, cfg.yearLostMetric, ...[].concat($('Owners').first().json.owners ?? []).flatMap((l) => [l?.closedLost, l?.yearLost])].some(named);
+const LOST_FIGURES = ['closedLost', 'yearLost', 'closedLostDeals', 'yearLostDeals', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];
+const wantsLost = [...LOST_FIGURES.map((f) => cfg[f + 'Metric']), ...[].concat($('Owners').first().json.owners ?? []).flatMap((l) => LOST_FIGURES.map((f) => l?.[f]))].some(named);
 // The deal attributes of the Settings node. A slug left as it came counts as not set (the value attribute is then `value`).
 const slugOf = (v, dflt) => { const t = String(v ?? '').trim(); return t === '' || t.startsWith('REPLACE-WITH-') ? dflt : t; };
 const attr = (key, dflt) => {
@@ -57,6 +58,7 @@ const seen = [];
 let unpriced = 0;
 let undated = 0;
 let stagedClosed = 0;
+let noCycle = 0;
 const ownerOf = (d) => { const a = valueOf(d, 'owner'); return String((a && a.referenced_actor_id) || ''); };
 const titleOf = (d) => { const v = valueOf(d, 'stage'); return v && v.status ? String(v.status.title) : ''; };
 // A money attribute of a deal: null when it has no value, else { amount, code } (a value needs a currency, unless it is 0).
@@ -90,7 +92,7 @@ const take = (d, kind, flags) => {
   if (!v) unpriced++;
   const open = kind === 'open';
   const dealCode = v ? v.code : '';
-  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, qi: -1, next: false, commit: false, ...flags });
+  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, qi: -1, next: false, commit: false, days: null, ...flags });
 };
 // A closed deal counts by its close date, or when its stage was set if there is no close date attribute.
 const closedOn = (d, what) => {
@@ -103,6 +105,15 @@ const closedOn = (d, what) => {
 };
 // Closed deals count from the first day up to now, never later: a close date still to come is not closed yet.
 const upToNow = (w, firstDay, fromMs) => within(w, firstDay, p.today, fromMs, p.nowMs + 1);
+// The sales cycle of a closed deal: whole days from the day Attio made the deal (its created_at, in UTC) to its close day. null (and counted
+// in `noCycle`) when Attio gave no creation time or the close day is before it; such a deal is in the counts and sums, not in the days.
+const cycleDays = (d, w) => {
+  const made = Date.parse(d.created_at);
+  const closed = w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;
+  const n = Number.isFinite(made) && Number.isFinite(closed) ? Math.floor(closed / 864e5) - Math.floor(made / 864e5) : -1;
+  if (n < 0) { noCycle++; return null; }
+  return n;
+};
 const quarterOf = (w) => p.quarters.findIndex((k) => within(w, k.first, k.last, k.fromMs, k.beforeMs));
 for (const d of dealsOf('Read won deals')) {
   if (!STAGES.won.includes(titleOf(d))) continue;
@@ -110,7 +121,7 @@ for (const d of dealsOf('Read won deals')) {
   const w = closedOn(d, 'won');
   const y = upToNow(w, p.yearFirst, p.yearFromMs);
   const q = y && upToNow(w, p.quarterFirst, p.fromMs);
-  if (y) take(d, 'won', { q, y, qi: quarterOf(w) });
+  if (y) take(d, 'won', { q, y, qi: quarterOf(w), days: cycleDays(d, w) });
 }
 for (const d of dealsOf('Read lost deals')) {
   if (!STAGES.lost.includes(titleOf(d))) continue;
@@ -119,7 +130,7 @@ for (const d of dealsOf('Read lost deals')) {
   const w = closedOn(d, 'lost');
   const y = upToNow(w, p.yearFirst, p.yearFromMs);
   const q = y && upToNow(w, p.quarterFirst, p.fromMs);
-  if (y) take(d, 'lost', { q, y, qi: quarterOf(w) });
+  if (y) take(d, 'lost', { q, y, qi: quarterOf(w), days: cycleDays(d, w) });
 }
 for (const d of dealsOf('Read open deals')) {
   const title = titleOf(d);

@@ -58,12 +58,17 @@ for (const [when, key] of [['this quarter', 'q'], ['next quarter', 'next']]) {
   }
 }
 if (unpriced) notes.push({ why: unpriced + ' deal(s) have no value and count as 0' });
+if (noCycle) notes.push({ why: noCycle + ' closed deal(s) have no usable creation time or close before they were made: they count in the totals and the numbers of deals, not in the sales cycle days' });
 if (undated) notes.push({ why: undated + ' open deal(s) have no date in ' + closeAttr.slice(0, 60) + ' and are not in the pipeline' });
 if (!closeAttr) notes.push({ why: 'closeDateAttribute is empty: a closed deal counts by the time its stage was set (' + stagedClosed + ' deal(s) read so), and every open deal is in the pipeline of this quarter, whatever its date' });
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const OWNER = /^[A-Za-z0-9-]{1,40}$/;
-const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest'];
+const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest',
+  // How many deals, and the sales cycle in days (close day minus the day Attio made the deal) of the closed ones: the average and the median.
+  'pipelineDeals', 'commitDeals', 'nextPipelineDeals', 'nextCommitDeals',
+  'closedWonDeals', 'closedLostDeals', 'yearWonDeals', 'yearLostDeals',
+  'closedWonCycleAvg', 'closedWonCycleMedian', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearWonCycleAvg', 'yearWonCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];
 const s = cfg;
 const slugIn = (value, where) => {
   const v = String(value ?? '').trim();
@@ -100,25 +105,44 @@ const people = table.map((line, i) => {
 if (used.size === 0) throw new Error('Name at least one Metric to fill, in the Settings node or in Owners.');
 
 const sum = (list, field) => list.reduce((total, l) => total + (field === undefined ? l.amount : l[field] === null ? 0 : l[field].amount), 0);
+const timed = (l) => l.filter((x) => x.days !== null && x.days !== undefined);
+const mean = (l) => (l.length ? Math.round((l.reduce((t, x) => t + x.days, 0) / l.length) * 10) / 10 : null);
+const median = (l) => {
+  if (!l.length) return null;
+  const d = l.map((x) => x.days).sort((x, y) => x - y);
+  const m = d.length >> 1;
+  return d.length % 2 ? d[m] : (d[m - 1] + d[m]) / 2;
+};
+// What the closed deals of a span add up to: the amount, how many, and their sales cycle (a figure with no deal to tell it from is null and is not sent).
+const closedSet = (list, keep, prefix) => {
+  const won = list.filter((l) => l.kind === 'won' && keep(l));
+  const lost = list.filter((l) => l.kind === 'lost' && keep(l));
+  return {
+    [prefix + 'Won']: sum(won), [prefix + 'Lost']: sum(lost), [prefix + 'WonDeals']: won.length, [prefix + 'LostDeals']: lost.length,
+    [prefix + 'WonCycleAvg']: mean(timed(won)), [prefix + 'WonCycleMedian']: median(timed(won)), [prefix + 'LostCycleAvg']: mean(timed(lost)), [prefix + 'LostCycleMedian']: median(timed(lost)),
+  };
+};
 const figuresOf = (list) => {
   const open = list.filter((l) => l.kind === 'open');
   const now = open.filter((l) => l.q);
   const later = open.filter((l) => l.next);
   return {
-    closedWon: sum(list.filter((l) => l.kind === 'won' && l.q)),
-    closedLost: sum(list.filter((l) => l.kind === 'lost' && l.q)),
+    ...closedSet(list, (l) => l.q, 'closed'),
+    ...closedSet(list, (l) => l.y, 'year'),
     pipeline: sum(now),
     commit: sum(now.filter((l) => l.commit)),
     worst: sum(now, 'w'),
     best: sum(now, 'b'),
-    yearWon: sum(list.filter((l) => l.kind === 'won' && l.y)),
-    yearLost: sum(list.filter((l) => l.kind === 'lost' && l.y)),
+    pipelineDeals: now.length,
+    commitDeals: now.filter((l) => l.commit).length,
     // One entry per earlier quarter of the Fiscal Year, in order (the quarter running is not in it: its figures are above).
-    earlier: p.quarters.slice(0, -1).map((k, i) => ({ period: k.first, closedWon: sum(list.filter((l) => l.kind === 'won' && l.qi === i)), closedLost: sum(list.filter((l) => l.kind === 'lost' && l.qi === i)) })),
+    earlier: p.quarters.slice(0, -1).map((k, i) => ({ period: k.first, ...closedSet(list, (l) => l.qi === i, 'closed') })),
     nextPipeline: sum(later),
     nextCommit: sum(later.filter((l) => l.commit)),
     nextWorst: sum(later, 'w'),
     nextBest: sum(later, 'b'),
+    nextPipelineDeals: later.length,
+    nextCommitDeals: later.filter((l) => l.commit).length,
   };
 };
 // A figure that cannot be told is left out, and the run says why once.
@@ -137,11 +161,12 @@ const add = (slugs, list, who, nobody) => {
   for (const f of FIGURES) {
     if (!slugs[f]) continue;
     if (left[f]) { if (!said.has(f)) { said.add(f); notes.push({ why: left[f] }); } continue; }
+    if (values[f] === null) continue; // no closed deal to tell a sales cycle from
     rows.push({ metric: slugs[f], period: f.startsWith('year') ? p.yearFirst : p.quarterFirst, value: Math.round(values[f] * 100) / 100 });
   }
-  for (const f of ['closedWon', 'closedLost']) {
+  for (const f of FIGURES.filter((x) => x.startsWith('closed'))) {
     if (!slugs[f]) continue;
-    for (const k of values.earlier) history.push({ metric: slugs[f], period: k.period, value: Math.round(k[f] * 100) / 100 });
+    for (const k of values.earlier) if (k[f] !== null) history.push({ metric: slugs[f], period: k.period, value: Math.round(k[f] * 100) / 100 });
   }
 };
 const read = (owner) => seen.some((o) => owner === undefined || ownerKey(o) === ownerKey(owner));
