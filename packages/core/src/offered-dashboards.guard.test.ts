@@ -28,6 +28,7 @@ const ALLOWED = new Set([
   "packages/core/src/offered-beyond.ts", // beyond members (spec 0088 ticket 7): links and Deck shares read as `beyond` only, through the switch
   "packages/core/src/heads-up-offered.ts", // Heads-ups (spec 0088 ticket 10): the target's scan and lists read offered Metrics as `member` or `beyond` only
   "packages/core/src/heads-ups.ts", // the scan and list ask heads-up-offered; the type of an offered Metric only
+  "packages/core/src/heads-up-state.ts", // Not useful and Mute (spec 0100): names only, for the person as themselves, never a Guest
   "packages/core/src/offered-copies.ts", // copies (spec 0088 ticket 6): who keeps offered numbers in a Snapshot, how a Deck reads them live
   "packages/core/src/snapshots.ts", // type of a kept tile only; the readers of a person alone put offered numbers back (offeredKeptFor)
   "packages/core/src/offered-deck.ts", // Deck rules (spec 0100 ticket 4): tells offered ids from own ones and reads the fills as `member` only
