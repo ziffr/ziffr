@@ -1541,7 +1541,7 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
   it("adds up the twelve figures from the deals' own numbers, converted in the workflow, and worst and best take every open deal, committed included", async () => {
     const out = await run({ open, won, lost });
     const v = values(out);
-    expect(v).toEqual({ pipeline: 430, commit: 100, worst: 260, best: 575, won: 70, lost: 10, "next-pipeline": 800, "next-commit": 500, "next-worst": 100, "next-best": 400, "year-won": 100, "year-lost": 15 });
+    expect(v).toEqual({ pipeline: 430, commit: 100, worst: 310, best: 575, won: 70, lost: 10, "next-pipeline": 800, "next-commit": 500, "next-worst": 600, "next-best": 900, "year-won": 100, "year-lost": 15 });
     const rows = out[0].json.rows as { metric: string; period: string }[];
     expect(rows.filter((r) => r.metric.startsWith("year")).every((r) => r.period === "2025-01-01")).toBe(true);
     expect(rows.filter((r) => !r.metric.startsWith("year")).every((r) => r.period === "2025-10-01")).toBe(true);
@@ -1549,13 +1549,13 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     expect(Object.keys(v).some((k) => /low|high/.test(k))).toBe(false);
   });
 
-  it("counts an empty worst or best case as 0 and says how many deals lacked it; a worst case above V or a best case below V is noted, not refused", async () => {
+  it("counts the deal\'s own value for an empty worst or best case and says how many deals did; a worst case above V or a best case below V is noted, not refused", async () => {
     const why = noted(await run({ open, won, lost }));
-    expect(why).toMatch(/1 of 5 deal\(s\) closing this quarter have no worst_value and count 0 in the worst case/);
+    expect(why).toMatch(/Worst case: 1 of 5 deal\(s\) closing this quarter had no worst_value and counted its value/);
     expect(why).toMatch(/1 deal\(s\) closing this quarter have a worst case value above the deal's value/);
     expect(why).toMatch(/1 deal\(s\) closing this quarter have a best case value below the deal's value/);
-    expect(why).not.toMatch(/of 5 deal\(s\) closing this quarter have no best_value/);
-    expect(why).toMatch(/1 of 2 deal\(s\) closing next quarter have no best_value/); // the committed deal counts too
+    expect(why).not.toMatch(/of 5 deal\(s\) closing this quarter had no best_value/);
+    expect(why).toMatch(/Best case: 1 of 2 deal\(s\) closing next quarter had no best_value and counted its value/); // the committed deal counts too
     expect(why).toMatch(/1 EUR = 2 USD/);
     expect(why).toMatch(/1 open deal\(s\) have no date in close_date/);
   });
@@ -1568,6 +1568,16 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     // The node that asks for the rates also asks for a currency that only a worst or best case has.
     const ask = await runNode(wf, "Currencies", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings() }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: mixed } }] } });
     expect(ask[0].json).toEqual({ base: "EUR", symbols: "GBP" });
+  });
+
+  it("an explicit worst case of 0 stays 0, and a fallback value in a foreign currency is converted", async () => {
+    const zero = [deal("z1", { v: 100, w: 0, b: 150, commit: { value: false } })];
+    expect(values(await run({ open: zero })).worst).toBe(0);
+    expect(noted(await run({ open: zero }))).not.toMatch(/Worst case:/);
+    const usd = [deal("z2", { v: 100, code: "USD", w: null, b: null, commit: { value: false } })];
+    const v = values(await run({ open: usd }));
+    expect(v.worst).toBe(50); // 100 USD at 2 USD to 1 EUR
+    expect(v.best).toBe(50);
   });
 
   it("reads the commit flag as a checkbox, a select, a status or a text, with the words for yes in a setting, and a missing flag as not committed", async () => {
@@ -1606,7 +1616,7 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
 
   it("adds up a salesperson's own deals for the new figures", async () => {
     const v = values(await run({ open, owners: [{ owner: "A", pipeline: "pipe-a", worst: "worst-a", commit: "commit-a", best: "best-a" }] }));
-    expect(v).toMatchObject({ "pipe-a": 250, "worst-a": 120, "commit-a": 0, "best-a": 330 });
+    expect(v).toMatchObject({ "pipe-a": 250, "worst-a": 170, "commit-a": 0, "best-a": 330 });
     expect(v.pipeline).toBe(430);
     // A committed deal's worst and best ARE counted: only Commit looks at the flag.
     const two = [deal("c1", { v: 100, w: 60, b: 130, commit: { value: true }, owner: "B" }), deal("c2", { v: 40, w: 10, b: 55, commit: { value: false }, owner: "B" })];
@@ -1668,10 +1678,10 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   it("adds up the six real deals: worst and best are plain numbers in the deal's own currency, an unchecked box is not committed", async () => {
     const out = await run();
     const v = Object.fromEntries((out[0].json.rows as { metric: string; value: number }[]).map((r) => [r.metric, r.value]));
-    expect(v).toMatchObject({ pipeline: 5000, commit: 5000, worst: 3000, best: 6000, won: 3000, lost: 2250, "n-pipeline": 3000, "n-commit": 0, "n-worst": 500, "n-best": 2500, "y-won": 3000, "y-lost": 2250 });
+    expect(v).toMatchObject({ pipeline: 5000, commit: 5000, worst: 3000, best: 6000, won: 3000, lost: 2250, "n-pipeline": 3000, "n-commit": 0, "n-worst": 2500, "n-best": 4500, "y-won": 3000, "y-lost": 2250 });
     const why = (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
-    expect(why).toMatch(/1 of 2 deal\(s\) closing next quarter have no worst and count 0/);
-    expect(why).toMatch(/1 of 2 deal\(s\) closing next quarter have no best and count 0/);
+    expect(why).toMatch(/Worst case: 1 of 2 deal\(s\) closing next quarter had no worst and counted its value/);
+    expect(why).toMatch(/Best case: 1 of 2 deal\(s\) closing next quarter had no best and counted its value/);
   });
 
   it("a plain-number worst case on a deal whose value has no currency stops the run in plain words", async () => {

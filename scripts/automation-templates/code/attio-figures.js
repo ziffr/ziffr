@@ -8,8 +8,8 @@
 // close this quarter (V is a deal's value, W its worst-case value, B its best-case value, C its commit flag):
 //  - pipeline: V of all of them, committed included;  commit: V of those with C on (a plain sum, not plus closed won);
 //  - worst: W of all of them;  best: B of all of them (committed included: W and B are the low and high end of the deal's own
-//    value, so C does not matter to them). A deal with no W (or no B) counts 0 for that figure, and the output says how many
-//    did: a missing number is shown, never made up. W above V and B below V are not checked, only noted;
+//    value, so C does not matter to them). A deal with no W (or no B) uses its own value V for that figure (a deal with no range
+//    is read as "no spread"), and the output says how many did, per figure. A W or B of 0 is a number and is used as it is. W above V and B below V are not checked, only noted;
 //  - closedWon, closedLost: deals won / lost this quarter up to now;  yearWon, yearLost: since the Fiscal Year began, filed under its first day;
 //  - nextPipeline, nextCommit, nextWorst, nextBest: the same four for open deals that close NEXT quarter, filed under the current
 //    quarter (Ziffr takes no period that has not begun); they need closeDateAttribute;
@@ -40,14 +40,17 @@ if (foreign.length) {
 }
 const conv = (m) => (m === null ? null : { amount: m.code === home || m.amount === 0 ? m.amount : m.amount / rates[m.code], code: home });
 for (const l of counted) lines.push({ ...l, amount: conv(l).amount, code: home, w: conv(l.w), b: conv(l.b) });
-// Worst and best case count every open deal of the period, committed ones too. An empty value counts 0, and is reported (a choice:
-// counting the deal's own value instead would invent a number nobody wrote down). A value on the "wrong" side of V is used as given.
+// Worst and best case count every open deal of the period, committed ones too. An empty value counts the deal's own value (already in the
+// home currency here), and is reported, per figure. A value on the "wrong" side of V is used as given.
 for (const [when, key] of [['this quarter', 'q'], ['next quarter', 'next']]) {
   const open = lines.filter((l) => l.kind === 'open' && l[key]);
   for (const [attrName, field, label, odd, oddWhy] of [[worstAttr, 'w', 'worst case', (l) => l.w.amount > l.amount + 0.005, 'above the deal\'s value'], [bestAttr, 'b', 'best case', (l) => l.b.amount < l.amount - 0.005, 'below the deal\'s value']]) {
     if (!attrName) continue;
     const lacking = open.filter((l) => l[field] === null).length;
-    if (lacking) notes.push({ why: lacking + ' of ' + open.length + ' deal(s) closing ' + when + ' have no ' + attrName.slice(0, 60) + ' and count 0 in the ' + label });
+    if (lacking) {
+      notes.push({ why: label[0].toUpperCase() + label.slice(1) + ': ' + lacking + ' of ' + open.length + ' deal(s) closing ' + when + ' had no ' + attrName.slice(0, 60) + ' and counted its value' });
+      for (const l of open) if (l[field] === null) l[field] = { amount: l.amount, code: home };
+    }
     const strange = open.filter((l) => l[field] !== null && odd(l)).length;
     if (strange) notes.push({ why: strange + ' deal(s) closing ' + when + ' have a ' + label + ' value ' + oddWhy + ' (' + attrName.slice(0, 60) + '); it is used as it is' });
   }
