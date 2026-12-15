@@ -12,7 +12,7 @@ import { Trash2 } from "lucide-react";
 import type { MenuEntry } from "./object-toolbar";
 
 /** The dialog that asks for the dashboard's name before it is deleted for good. */
-export function DeleteDashboardDialog({ dashboardId, name, onClose }: { dashboardId: number; name: string; onClose: () => void }) {
+function DeleteDashboardDialog({ dashboardId, name, onClose }: { dashboardId: number; name: string; onClose: () => void }) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [pending, start] = useTransition();
