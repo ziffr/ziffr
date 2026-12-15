@@ -1,7 +1,8 @@
 // What happened in a Showcase Workspace before (GLOSSARY: Showcase), written as records only: Prompts asked and answered,
 // reminders gone or skipped, Approvals decided or stuck, comment threads and To-dos. This is the ONE operation that writes
 // history, and it is built so that nothing can leave:
-//   1. it refuses any Workspace that is not a Showcase Workspace (`isShowcaseWorkspace`) and any actor but its Owner;
+//   1. it refuses any Workspace that is not a Showcase Workspace (`isShowcaseWorkspace`), any actor but its Owner, and
+//      any Owner the Showcase Runner or an Installation Admin does not stand behind (history is not the Owner's to make up);
 //   2. it never calls `deliver`, `deliverPrompt` or a sender: it writes rows, in their answered or decided state;
 //   3. every Delivery row it writes is in the Outbox (`mail_state: "outbox"`), and the database holds that for a Showcase
 //      Workspace too (`practice_holds_delivery` refuses "sending" and "sent", `practice_refuses` the tables that reach out).
@@ -9,9 +10,13 @@
 import type { Actor } from "./actor";
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { yearStartOf } from "./fiscal-year";
+import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { isPeriodStart, type Span } from "./periods";
 import { PracticeRefused, SHOWCASE_REFUSED, isShowcaseWorkspace } from "./practice";
 import { insertSealed } from "./sealed-columns";
 import { assertMembersIn } from "./sharing";
+import { isShowcaseRunnerActor } from "./showcase-runner-actor";
 import { getMetrics } from "./workspace-data";
 
 /** The most items of each kind one call writes (the file's own limit is the same). */
@@ -35,9 +40,11 @@ const day = (v: unknown, what: string) => (typeof v === "string" && DAY.test(v) 
 const moment = (v: unknown, what: string) => (typeof v === "string" && MOMENT.test(v) && !Number.isNaN(Date.parse(v)) ? v : bad(what));
 const words = (v: unknown, what: string) => (typeof v === "string" && v.trim() && v.length <= TEXT_MAX ? v : bad(what));
 
-/** Writes the history of a Showcase Workspace as records. Its Owner only; never anywhere but a Showcase Workspace; sends nothing. */
-export async function writeShowcaseHistory(actor: Actor, input: ShowcaseHistoryInput): Promise<{ prompts: number; approvals: number; threads: number }> {
-  if (actor.role !== "owner") throw new Forbidden();
+/** Writes the history of a Showcase Workspace as records. Its Owner only, with the Showcase Runner or an Installation Admin
+ * (`by`) behind them; never anywhere but a Showcase Workspace; sends nothing. */
+export async function writeShowcaseHistory(actor: Actor, input: ShowcaseHistoryInput, by: InstallationActor): Promise<{ prompts: number; approvals: number; threads: number }> {
+  if (actor.role !== "owner" || actor.personId !== by.personId) throw new Forbidden();
+  if (!isShowcaseRunnerActor(by)) await assertInstallationAdmin(by);
   if (!(await isShowcaseWorkspace(actor.workspaceId))) throw new PracticeRefused(SHOWCASE_REFUSED);
   const ws = actor.workspaceId;
   for (const list of [input.prompts, input.approvals, input.threads]) if (!Array.isArray(list) || list.length > HISTORY_ITEMS_MAX) bad(`more than ${HISTORY_ITEMS_MAX} items of one kind`);
@@ -48,6 +55,10 @@ export async function writeShowcaseHistory(actor: Actor, input: ShowcaseHistoryI
   for (const t of input.threads) { people.add(t.askerId); people.add(t.assigneeId); for (const r of t.replies ?? []) people.add(r.authorId); }
   await assertMembersIn(actor, [...people]);
   const known = (id: number) => metrics.get(id) ?? bad("a Metric that is not in this Workspace");
+  // A period is named by its first day in the Metric's own span: any other day would be a period nothing else shows.
+  const yearStart = await yearStartOf(ws);
+  const periodOf = (v: unknown, m: { period: string }, what: string) => (isPeriodStart(v, m.period as Span, yearStart) ? v : bad(what));
+  for (const x of [...input.prompts, ...input.approvals, ...input.threads]) periodOf(x.period, known(x.metricId), "a period that is not the start of one of its Metric's periods");
 
   // The Delivery of a history item: in the Outbox, as it was never sent. `sent_at` says when it would have gone.
   const outbox = (row: Record<string, unknown>) => ({ connector: "email", sender_id: null, mail_state: "outbox", ...row });
@@ -57,7 +68,7 @@ export async function writeShowcaseHistory(actor: Actor, input: ShowcaseHistoryI
 
   for (const p of input.prompts) {
     const m = known(p.metricId);
-    day(p.period, "a Prompt's period"); moment(p.askedAt, "when a Prompt was asked");
+    moment(p.askedAt, "when a Prompt was asked");
     if (p.answeredAt !== null) { moment(p.answeredAt, "when a Prompt was answered"); if (p.answeredAt < p.askedAt) bad("a Prompt answered before it was asked"); if (!ANSWER_SOURCES.has(String(p.source))) bad("the channel a Prompt was answered by"); }
     const question = `${m.name}: what is the value for ${p.period}?`;
     const [prompt] = await insertSealed("prompts", ws, [{ metric_id: m.id, submitter_id: p.personId, source: p.source ?? "web_form", text: question, period_start: p.period, sent_at: p.askedAt, answered_at: p.answeredAt, answered_source: p.answeredAt ? p.source : null }]) as { id: number }[];
@@ -75,7 +86,7 @@ export async function writeShowcaseHistory(actor: Actor, input: ShowcaseHistoryI
 
   for (const a of input.approvals) {
     const m = known(a.metricId);
-    day(a.period, "an Approval's period"); moment(a.askedAt, "when an Approval was asked");
+    moment(a.askedAt, "when an Approval was asked");
     if (!["approved", "sent-back", "waiting"].includes(a.outcome)) bad("how an Approval went");
     if (a.outcome !== "waiting") { moment(a.decidedAt, "when an Approval was decided"); if ((a.decidedAt as string) < a.askedAt) bad("an Approval decided before it was asked"); }
     const comment = a.comment === null ? null : words(a.comment, "an Approval's comment");
@@ -93,7 +104,7 @@ export async function writeShowcaseHistory(actor: Actor, input: ShowcaseHistoryI
 
   for (const t of input.threads) {
     const m = known(t.metricId);
-    day(t.period, "a thread's period"); moment(t.madeAt, "when a thread was made");
+    moment(t.madeAt, "when a thread was made");
     if (t.kind !== "question" && t.kind !== "todo") bad("a thread's kind");
     if (t.dueOn !== null) day(t.dueOn, "a To-do's Due Date");
     const text = words(t.text, "a thread's text");
