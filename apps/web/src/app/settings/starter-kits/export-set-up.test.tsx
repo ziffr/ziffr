@@ -10,6 +10,7 @@ import type { PackExportTry } from "@ziffr/core/pack-export-try";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="dashboard-drawing" />, Preview: () => <div /> }));
 vi.mock("@/components/slide-preview", () => ({ SlidesPreview: () => <div data-testid="slides-drawing" /> }));
+vi.mock("@/components/fill-from-zapier", () => ({ FillFromZapier: () => null }));
 vi.mock("@/components/fill-from-n8n", () => ({ FillFromN8n: () => null }));
 // Every server action the dialog or the screens could reach.
 const actions = vi.hoisted(() => ({

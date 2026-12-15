@@ -16,6 +16,7 @@ import { approversStart, lineSetupStart, openSlots, setupStart, type LineRow } f
 import { DashboardPick, WorkflowPick } from "./setup-templates";
 import { RepeatLines } from "./setup-lines";
 import { FillFromN8n } from "@/components/fill-from-n8n";
+import { FillFromZapier } from "@/components/fill-from-zapier";
 import { PackNumbersView } from "@/components/pack-numbers";
 import { ownRequests, RequestsAfterSetUp, SendFirstRequests } from "@/components/first-requests";
 import { lineStart, packSetup, setUpPack } from "@/app/pack-setup-actions";
@@ -94,7 +95,14 @@ function FillAfterSetUp({ options, made }: { options: PackSetupOptions; made: Pa
     return template && metrics.length ? [{ template, metrics }] : [];
   });
   if (!values.length) return null;
-  if (!named.length) return <FillFromN8n metrics={values} feeds={options.feeds} templates={options.templates} />;
+  if (!named.length) {
+    return (
+      <>
+        <FillFromN8n metrics={values} feeds={options.feeds} templates={options.templates} />
+        <FillFromZapier metrics={values} feeds={options.feeds} />
+      </>
+    );
+  }
   return (
     <>
       {named.map(({ template, metrics }) => (
@@ -103,6 +111,7 @@ function FillAfterSetUp({ options, made }: { options: PackSetupOptions; made: Pa
           <FillFromN8n metrics={metrics} feeds={options.feeds} templates={[template]} />
         </div>
       ))}
+      <FillFromZapier metrics={values} feeds={options.feeds} />
     </>
   );
 }

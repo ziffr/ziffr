@@ -6,6 +6,8 @@ A step-by-step guide for a Zap that sends a number from another system to Ziffr,
 
 You need to be an Owner or Admin in Ziffr, and a Zapier plan with **Webhooks by Zapier**, which the free plan does not have. Your Ziffr must be reachable from the internet.
 
+**Let Ziffr fill it in.** On a Metric, under **Who submits**, choose **Fill from Zapier** (also offered after **Use a Pack**). It adds the Feed to the Metric, makes a Feed Key if you ask, and shows the URL, headers and body of [step 3](#3-send-it) with your address and slug in them. Then you only need steps 2, 4 and 5.
+
 ## 1. Make the Feed and its key
 
 1. Make the Metric, or pick one you have. Note its **slug**, the last part of its address, such as `pipeline-value`.

@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ open: vi.fn(), close: vi.fn() }) }));
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => null, Preview: () => null }));
 vi.mock("@/components/slide-preview", () => ({ SlidesPreview: () => null }));
+vi.mock("@/components/fill-from-zapier", () => ({ FillFromZapier: () => null }));
 vi.mock("@/components/fill-from-n8n", () => ({ FillFromN8n: () => null }));
 vi.mock("./find", () => ({ FindPacks: () => <p>The Marketplace search</p> }));
 vi.mock("./marketplace", () => ({ MarketplaceUpdate: ({ version }: { version: string }) => <button>Version {version} on the Marketplace…</button> }));
