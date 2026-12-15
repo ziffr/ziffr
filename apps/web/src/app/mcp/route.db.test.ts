@@ -68,7 +68,7 @@ describe("/mcp", () => {
     expect((await client.listResourceTemplates()).resourceTemplates).toEqual((await local.listResourceTemplates()).resourceTemplates);
     expect(client.getServerVersion()).toEqual(local.getServerVersion());
     // The Starters too, filled in and refused the same way.
-    expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(["what_can_i_do", "my_week", "weekly_review", "how_did_we_do", "record_values", "build_dashboard", "explain_metric", "start_tracking", "set_targets", "alert_me", "share_numbers"]);
+    expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(["what_can_i_do", "my_week", "weekly_review", "how_did_we_do", "why_did_it_change", "will_we_make_it", "how_is_the_close_going", "answer_my_open_questions", "meeting_prep", "tidy_my_metrics", "record_values", "build_dashboard", "explain_metric", "start_tracking", "set_targets", "alert_me", "share_numbers"]);
     expect((await client.listPrompts()).prompts).toEqual((await local.listPrompts()).prompts);
     const args = { name: "record_values", arguments: { text: "3 coffees today" } };
     expect(await client.getPrompt(args)).toEqual(await local.getPrompt(args));
