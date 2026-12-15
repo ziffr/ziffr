@@ -103,7 +103,7 @@
       "label": "Attio forecast",
       "file": "attio-forecast-feed.json",
       "guide": "attio-forecast-feed.md",
-      "reads": "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline value, and if you like commit, best case, worst case, closed this year and the same for next quarter's pipeline, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
+      "reads": "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
       "needs": "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr."
     },
     {

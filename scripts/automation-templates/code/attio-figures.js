@@ -4,24 +4,27 @@
 // running it, which may name owner ids and stay in n8n. Only the rows are sent to Ziffr: no deal, name, email or owner id leaves n8n.
 // All adding up and all converting happens here: a deal in another currency is converted at the rate of the day of the run
 // (the European Central Bank, via Frankfurter); a deal without a currency, or a currency without a rate, stops the run.
-// What is sent (each figure only when it has a Metric slug in the Settings node, or in a line of Owners):
-//  - closedWon: deals won this quarter up to now;  closedLost: deals lost this quarter up to now;
-//  - pipeline: the open deals that close this quarter;
-//  - commit, bestCase, worstCase: closedWon plus the open deals of this quarter in the stages of that case (Stages node);
-//  - yearClosed: deals won since the Fiscal Year began, filed under its first day;
-//  - nextPipeline, nextCommit, nextBestCase, nextWorstCase: the same for open deals that close NEXT quarter, without the closed
-//    part, filed under the current quarter (Ziffr takes no period that has not begun); they need closeDateAttribute;
+// What is sent (each figure only when it has a Metric slug in the Settings node, or in a line of Owners). Of the open deals that
+// close this quarter (V is a deal's value, W its worst-case value, B its best-case value, C its commit flag):
+//  - pipeline: V of all of them, committed included;  commit: V of those with C on (a plain sum, not plus closed won);
+//  - worst: W of those with C off;  best: B of those with C off. A deal with no W (or no B) counts 0 for that figure, and the
+//    output says how many did: a missing number is shown, never made up. W below V and B above V are not checked, only noted;
+//  - closedWon, closedLost: deals won / lost this quarter up to now;  yearWon, yearLost: since the Fiscal Year began, filed under its first day;
+//  - nextPipeline, nextCommit, nextWorst, nextBest: the same four for open deals that close NEXT quarter, filed under the current
+//    quarter (Ziffr takes no period that has not begun); they need closeDateAttribute;
 //  - the team's figures add up every owner; a line in Owners adds up that owner's deals only;
 //  - 0 is sent when Attio showed deals and the figure's own deals add up to nothing. When it showed no deal at all (for the
 //    team, or for an owner of the table), nothing is sent: that is more often a missing right or a wrong id than a real
 //    nothing, and a missing value can be typed in, while a wrong 0 would stay.
+// The low case (closed won + commit + worst) and the high case (closed won + commit + best) are not worked out here: they are
+// Derived Metrics (sums of Metrics) that the person makes in Ziffr.
 // Every run sends the figures as they are now; Ziffr (a Feed set to State) replaces the earlier ones and ignores identical ones.
 const lines = [];
 const notes = [];
 @@READ@@
 const rates = {};
 let rateDate = '';
-const foreign = [...new Set(counted.filter((l) => l.amount !== 0 && l.code !== home).map((l) => l.code))];
+const foreign = [...new Set(counted.flatMap(moneys).filter((m) => m.amount !== 0 && m.code !== home).map((m) => m.code))];
 if (foreign.length) {
   const got = $('Read rates').first().json;
   // Frankfurter v1: { base, date, rates: { USD: 1.08 } }, "1 base is this many of the currency".
@@ -34,14 +37,27 @@ if (foreign.length) {
   rateDate = String(got.date ?? '').slice(0, 10);
   notes.push({ why: 'Rates used (European Central Bank' + (rateDate ? ', ' + rateDate : '') + '): ' + foreign.map((c) => '1 ' + home + ' = ' + rates[c] + ' ' + c).join('; ') });
 }
-for (const l of counted) lines.push({ ...l, amount: l.code === home || l.amount === 0 ? l.amount : l.amount / rates[l.code] });
+const conv = (m) => (m === null ? null : { amount: m.code === home || m.amount === 0 ? m.amount : m.amount / rates[m.code], code: home });
+for (const l of counted) lines.push({ ...l, amount: conv(l).amount, code: home, w: conv(l.w), b: conv(l.b) });
+// Worst and best case count only the deals that are not committed. An empty value there counts 0, and is reported (a choice:
+// counting the deal's own value instead would invent a number nobody wrote down). A value on the "wrong" side of V is used as given.
+for (const [when, key] of [['this quarter', 'q'], ['next quarter', 'next']]) {
+  const open = lines.filter((l) => l.kind === 'open' && l[key] && !l.commit);
+  for (const [attrName, field, label, odd, oddWhy] of [[worstAttr, 'w', 'worst case', (l) => l.w.amount > l.amount + 0.005, 'above the deal\'s value'], [bestAttr, 'b', 'best case', (l) => l.b.amount < l.amount - 0.005, 'below the deal\'s value']]) {
+    if (!attrName) continue;
+    const lacking = open.filter((l) => l[field] === null).length;
+    if (lacking) notes.push({ why: lacking + ' of ' + open.length + ' uncommitted deal(s) closing ' + when + ' have no ' + attrName.slice(0, 60) + ' and count 0 in the ' + label });
+    const strange = open.filter((l) => l[field] !== null && odd(l)).length;
+    if (strange) notes.push({ why: strange + ' uncommitted deal(s) closing ' + when + ' have a ' + label + ' value ' + oddWhy + ' (' + attrName.slice(0, 60) + '); it is used as it is' });
+  }
+}
 if (unpriced) notes.push({ why: unpriced + ' deal(s) have no value and count as 0' });
 if (undated) notes.push({ why: undated + ' open deal(s) have no date in ' + closeAttr.slice(0, 60) + ' and are not in the pipeline' });
 if (!closeAttr) notes.push({ why: 'closeDateAttribute is empty: a closed deal counts by the time its stage was set (' + stagedClosed + ' deal(s) read so), and every open deal is in the pipeline of this quarter, whatever its date' });
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const OWNER = /^[A-Za-z0-9-]{1,40}$/;
-const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'bestCase', 'worstCase', 'yearClosed', 'nextPipeline', 'nextCommit', 'nextBestCase', 'nextWorstCase'];
+const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest'];
 const s = cfg;
 const slugIn = (value, where) => {
   const v = String(value ?? '').trim();
@@ -77,31 +93,31 @@ const people = table.map((line, i) => {
 });
 if (used.size === 0) throw new Error('Name at least one Metric to fill, in the Settings node or in Owners.');
 
-const sum = (list) => list.reduce((total, l) => total + l.amount, 0);
+const sum = (list, field) => list.reduce((total, l) => total + (field === undefined ? l.amount : l[field] === null ? 0 : l[field].amount), 0);
 const figuresOf = (list) => {
-  const closed = sum(list.filter((l) => l.kind === 'won' && l.q));
   const open = list.filter((l) => l.kind === 'open');
   const now = open.filter((l) => l.q);
   const later = open.filter((l) => l.next);
+  const uncommitted = (x) => x.filter((l) => !l.commit);
   return {
-    closedWon: closed,
+    closedWon: sum(list.filter((l) => l.kind === 'won' && l.q)),
     closedLost: sum(list.filter((l) => l.kind === 'lost' && l.q)),
     pipeline: sum(now),
-    commit: closed + sum(now.filter((l) => l.commit)),
-    bestCase: closed + sum(now.filter((l) => l.best)),
-    worstCase: closed + sum(now.filter((l) => l.worst)),
-    yearClosed: sum(list.filter((l) => l.kind === 'won' && l.y)),
+    commit: sum(now.filter((l) => l.commit)),
+    worst: sum(uncommitted(now), 'w'),
+    best: sum(uncommitted(now), 'b'),
+    yearWon: sum(list.filter((l) => l.kind === 'won' && l.y)),
+    yearLost: sum(list.filter((l) => l.kind === 'lost' && l.y)),
     nextPipeline: sum(later),
     nextCommit: sum(later.filter((l) => l.commit)),
-    nextBestCase: sum(later.filter((l) => l.best)),
-    nextWorstCase: sum(later.filter((l) => l.worst)),
+    nextWorst: sum(uncommitted(later), 'w'),
+    nextBest: sum(uncommitted(later), 'b'),
   };
 };
 // A figure that cannot be told is left out, and the run says why once.
 const left = {};
 for (const f of FIGURES) {
   if (f.startsWith('next') && !closeAttr) left[f] = 'closeDateAttribute is empty, so next quarter\'s deals cannot be told from this quarter\'s: no next-quarter figure is sent. Name a close date attribute of your deals in the Settings node.';
-  else if (/orst/.test(f) && !STAGES.worstCase.length) left[f] = 'Stages: worstCase is empty, so no worst case is sent. Name the stages of your worst case, or leave the Metric setting empty.';
 }
 const said = new Set();
 const rows = [];
@@ -112,7 +128,7 @@ const add = (slugs, list, who, nobody) => {
   for (const f of FIGURES) {
     if (!slugs[f]) continue;
     if (left[f]) { if (!said.has(f)) { said.add(f); notes.push({ why: left[f] }); } continue; }
-    rows.push({ metric: slugs[f], period: f === 'yearClosed' ? p.yearFirst : p.quarterFirst, value: Math.round(values[f] * 100) / 100 });
+    rows.push({ metric: slugs[f], period: f.startsWith('year') ? p.yearFirst : p.quarterFirst, value: Math.round(values[f] * 100) / 100 });
   }
 };
 const read = (owner) => seen.some((o) => owner === undefined || ownerKey(o) === ownerKey(owner));

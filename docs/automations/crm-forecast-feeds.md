@@ -10,8 +10,8 @@ Four [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **
 |---|---|---|
 | `closedMetric` | Closed this quarter | Deals won since the quarter began, up to the end of the week. |
 | `pipelineMetric` | Pipeline value | Open deals that close in this quarter, those in the commit included, those won not. |
-| `commitMetric` (optional) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. HubSpot, Salesforce and Attio only. |
-| `bestCaseMetric` (optional) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. HubSpot, Salesforce and Attio only (Attio has no forecast category: you say which stages are meant). |
+| `commitMetric` (optional) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. HubSpot and Salesforce only (Attio has its own definition: see its page). |
+| `bestCaseMetric` (optional) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. HubSpot and Salesforce only (Attio has its own definition: see its page). |
 
 Commit and best case are off until you put a slug in their settings. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so send it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: leave the team's settings empty and list each salesperson under [Owners](#each-salespersons-own-figures). The calculated Metrics need nothing.
 

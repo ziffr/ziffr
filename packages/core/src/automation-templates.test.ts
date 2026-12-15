@@ -746,7 +746,7 @@ describe("every Feed template meets the same contract", () => {
     "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
     "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
-    "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"], commit: [], bestCase: [], worstCase: [] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
+    "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
   };
   it("has a fixture for each template listed, and none for one that is not", () => {
     expect(Object.keys(SOURCES).sort()).toEqual(ids.map((t) => t.id).sort());
@@ -1486,5 +1486,141 @@ describe("airtable-feed.json: how it updates (spec 0110)", () => {
         expect(js, name).not.toMatch(/\.reduce\(|\bsum\b|total\b|value\s*[-+]/i);
       }
     });
+  });
+});
+
+// ---- Attio forecast: the figures from each deal's own numbers (value, worst case, best case, commit flag) ----
+
+describe("attio-forecast: commit, worst and best case from the deals' own attributes", () => {
+  const wf = load("attio-forecast-feed.json");
+  type V = Record<string, unknown>;
+  const money = (amount: number | null, code = "EUR") => (amount === null ? [] : [{ currency_value: amount, currency_code: code }]);
+  /** One Attio deal: stage, value, optional worst/best, commit flag (any shape), close date, owner. */
+  const deal = (id: string, o: { stage?: string; v?: number | null; code?: string; w?: number | null; b?: number | null; wCode?: string; bCode?: string; commit?: unknown; close?: string | null; owner?: string }) => ({
+    id: { record_id: id },
+    values: {
+      stage: [{ status: { title: o.stage ?? "Lead" }, active_from: "2025-10-02T10:00:00Z" }],
+      value: money(o.v === undefined ? 10 : o.v, o.code),
+      worst_value: money(o.w ?? null, o.wCode ?? o.code),
+      best_value: money(o.b ?? null, o.bCode ?? o.code),
+      ...(o.commit === undefined ? {} : { commit: [o.commit] }),
+      close_date: o.close === null ? [] : [{ value: o.close ?? "2025-12-01" }],
+      owner: [{ referenced_actor_id: o.owner ?? "B" }],
+    } as V,
+  });
+  const settings = (extra: V = {}) => ({ homeCurrency: "EUR", closeDateAttribute: "close_date", valueAttribute: "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value", commitAttribute: "commit", commitTrueValues: "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True", worstAttribute: "worst_value", bestAttribute: "best_value",
+    pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "next-pipeline", nextCommitMetric: "next-commit", nextWorstMetric: "next-worst", nextBestMetric: "next-best",
+    closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "year-won", yearLostMetric: "year-lost", ...extra });
+  const period = { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) };
+  const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param }) =>
+    runNode(wf, "Figures", { items: [{ json: {} }], nodes: {
+      Period: [{ json: period }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
+      "Read won deals": [{ json: { data: o.won ?? [] } }], "Read lost deals": [{ json: { data: o.lost ?? [] } }], "Read open deals": [{ json: { data: o.open ?? [] } }],
+      "Read rates": [{ json: o.rates ?? { date: "2025-11-14", rates: { USD: 2 } } }],
+    } });
+  const values = (out: { json: Param }[]) => Object.fromEntries((out[0].json.rows as { metric: string; value: number }[]).map((r) => [r.metric, r.value]));
+  const noted = (out: { json: Param }[]) => (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
+  const closed = (id: string, stage: string, v: number, close: string) => deal(id, { stage, v, close });
+
+  // The owner's example. Open deals closing this quarter: d1 committed 100; d2 200 (W 120, B 260); d3 50 (no W, B 70); d4 100 USD
+  // (W 40 USD, B 150 USD, rate 2 USD to 1 EUR: 50, 20, 75); d5 30 (W 40 above V, B 20 below V). d8 has no date. Next quarter: d6 committed 500; d7 300 (W 100, B 400).
+  const open = [
+    deal("d1", { v: 100, w: 80, b: 150, commit: { value: true } }),
+    deal("d2", { v: 200, w: 120, b: 260, commit: { value: false }, owner: "A" }),
+    deal("d3", { v: 50, w: null, b: 70, commit: { value: false }, owner: "A" }),
+    deal("d4", { v: 100, code: "USD", w: 40, b: 150, commit: { value: false } }),
+    deal("d5", { v: 30, w: 40, b: 20, commit: { value: false } }),
+    deal("d6", { v: 500, commit: { value: true }, close: "2026-02-10" }),
+    deal("d7", { v: 300, w: 100, b: 400, commit: { value: false }, close: "2026-02-11" }),
+    deal("d8", { v: 999, close: null }),
+    deal("d9", { v: 999, close: "2026-07-01" }),
+  ];
+  const won = [closed("w1", "Won", 70, "2025-11-01"), closed("w2", "Won", 30, "2025-03-01"), closed("w3", "Won", 5, "2025-12-20")];
+  const lost = [closed("l1", "Lost", 10, "2025-11-02"), closed("l2", "Lost", 5, "2025-02-02")];
+
+  it("adds up the twelve figures from the deals' own numbers, converted in the workflow, and the owner's two invariants hold", async () => {
+    const out = await run({ open, won, lost });
+    const v = values(out);
+    expect(v).toEqual({ pipeline: 430, commit: 100, worst: 180, best: 425, won: 70, lost: 10, "next-pipeline": 800, "next-commit": 500, "next-worst": 100, "next-best": 400, "year-won": 100, "year-lost": 15 });
+    expect(v.worst + v.commit).toBeLessThanOrEqual(v.pipeline); // in theory Worst + Commit <= Pipeline
+    expect(v.best + v.commit).toBeGreaterThan(v.pipeline); // Best + Commit may exceed Pipeline
+    const rows = out[0].json.rows as { metric: string; period: string }[];
+    expect(rows.filter((r) => r.metric.startsWith("year")).every((r) => r.period === "2025-01-01")).toBe(true);
+    expect(rows.filter((r) => !r.metric.startsWith("year")).every((r) => r.period === "2025-10-01")).toBe(true);
+    // The low and high case are Derived Metrics of the person: nothing here makes them.
+    expect(Object.keys(v).some((k) => /low|high/.test(k))).toBe(false);
+  });
+
+  it("counts an empty worst or best case as 0 and says how many deals lacked it; a worst case above V or a best case below V is noted, not refused", async () => {
+    const why = noted(await run({ open, won, lost }));
+    expect(why).toMatch(/1 of 4 uncommitted deal\(s\) closing this quarter have no worst_value and count 0 in the worst case/);
+    expect(why).toMatch(/1 uncommitted deal\(s\) closing this quarter have a worst case value above the deal's value/);
+    expect(why).toMatch(/1 uncommitted deal\(s\) closing this quarter have a best case value below the deal's value/);
+    expect(why).not.toMatch(/have no best_value/);
+    expect(why).toMatch(/1 EUR = 2 USD/);
+    expect(why).toMatch(/1 open deal\(s\) have no date in close_date/);
+  });
+
+  it("converts a worst or best case in a currency of its own at the day's rate, and stops when there is no rate for it", async () => {
+    const mixed = [deal("m1", { v: 100, w: 30, wCode: "GBP", b: 300, bCode: "GBP", commit: { value: false } })];
+    expect(values(await run({ open: mixed, rates: { date: "2025-11-14", rates: { GBP: 0.5 } } })).worst).toBe(60);
+    await expect(run({ open: mixed, rates: { date: "2025-11-14", rates: { USD: 2 } } })).rejects.toThrow(/No exchange rate for GBP/);
+    await expect(run({ open: [deal("m2", { v: 1, w: 5, wCode: "", commit: { value: false } })] })).rejects.toThrow(/no currency_code/);
+    // The node that asks for the rates also asks for a currency that only a worst or best case has.
+    const ask = await runNode(wf, "Currencies", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings() }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: mixed } }] } });
+    expect(ask[0].json).toEqual({ base: "EUR", symbols: "GBP" });
+  });
+
+  it("reads the commit flag as a checkbox, a select, a status or a text, with the words for yes in a setting, and a missing flag as not committed", async () => {
+    const shapes = [
+      deal("c1", { v: 1, commit: { value: true } }), // checkbox on
+      deal("c2", { v: 2, commit: { value: false } }), // checkbox off
+      deal("c3", { v: 4, commit: { option: { title: "Yes" } } }), // select
+      deal("c4", { v: 8, commit: { option: { title: "No" } } }),
+      deal("c5", { v: 16, commit: { status: { title: "true" } } }), // status, any case
+      deal("c6", { v: 32, commit: { value: "yes" } }), // text
+      deal("c7", { v: 64 }), // no flag
+      deal("c8", { v: 128, commit: { option: { title: "Maybe" } } }),
+    ];
+    expect(values(await run({ open: shapes })).commit).toBe(1 + 4 + 16 + 32);
+    expect(values(await run({ open: shapes, set: { commitTrueValues: "Maybe, Ja" } })).commit).toBe(1 + 128);
+    expect(values(await run({ open: shapes, set: { commitTrueValues: '["Maybe"]' } })).commit).toBe(1 + 128);
+    await expect(run({ open: [deal("c9", { v: 1, commit: { currency_value: 3, currency_code: "EUR" } })] })).rejects.toThrow(/commitAttribute \(commit\) is not a checkbox, select, status or text/);
+  });
+
+  it("does not need a worst or best attribute for the figures that do not use it, and reads the value from valueAttribute when set", async () => {
+    const d = deal("v1", { v: 10, commit: { value: true } });
+    (d.values as V).amount = money(77);
+    const v = values(await run({ open: [d], set: { worstMetric: "", bestMetric: "", nextWorstMetric: "", nextBestMetric: "", worstAttribute: "", bestAttribute: "", valueAttribute: "amount" } }));
+    expect(v.pipeline).toBe(77);
+    expect(v.commit).toBe(77);
+    expect(v.worst).toBeUndefined();
+  });
+
+  it("sends no next-quarter figure without a close date attribute, and says why", async () => {
+    const out = await run({ open, set: { closeDateAttribute: "" } });
+    const v = values(out);
+    expect(Object.keys(v).filter((k) => k.startsWith("next"))).toEqual([]);
+    expect(noted(out)).toMatch(/closeDateAttribute is empty, so next quarter/);
+    expect(v.pipeline).toBe(430 + 999 + 999 + 800); // every open deal is in this quarter's pipeline, whatever its date
+  });
+
+  it("adds up a salesperson's own deals for the new figures", async () => {
+    const v = values(await run({ open, owners: [{ owner: "A", pipeline: "pipe-a", worst: "worst-a", commit: "commit-a", best: "best-a" }] }));
+    expect(v).toMatchObject({ "pipe-a": 250, "worst-a": 120, "commit-a": 0, "best-a": 330 });
+    expect(v.pipeline).toBe(430);
+    await expect(run({ open, owners: [{ owner: "A", bestCase: "x" }] })).rejects.toThrow(/“bestCase” is not known/);
+  });
+
+  it("checks before any deal is read that what a named Metric needs is named, and that the old stage lists are gone", async () => {
+    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
+    await expect(check({ worstMetric: "worst", commitAttribute: "commit" })).rejects.toThrow(/worstAttribute is not set/);
+    await expect(check({ bestMetric: "best", worstAttribute: "w" })).rejects.toThrow(/commitAttribute is not set/);
+    await expect(check({ nextBestMetric: "nb", commitAttribute: "commit" })).rejects.toThrow(/bestAttribute is not set/);
+    await expect(check({ yearLostMetric: "yl" }, { won: ["Won"], lost: [], open: ["Lead"] })).rejects.toThrow(/Stages: lost is empty/);
+    expect((await check({ pipelineMetric: "p", worstMetric: "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP" }))[0].json.found).toEqual(["Won", "Lost", "Lead"]);
+    expect((await check({ worstMetric: "worst", bestMetric: "best", commitMetric: "c", commitAttribute: "commit", worstAttribute: "w", bestAttribute: "b" }))[0].json.found).toEqual(["Won", "Lost", "Lead"]);
+    const stages = String(wf.nodes.find((n) => n.name === "Stages")!.parameters.jsCode);
+    expect(stages).not.toMatch(/commit:|bestCase|worstCase/);
   });
 });
