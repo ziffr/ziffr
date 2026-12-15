@@ -7,6 +7,11 @@ import { RECIPES_NOT_INCLUDED, RecipesNotIncluded, runAnalysisSteps } from "./an
 import { analysesPlanOf } from "./analyses-plan";
 import { BUILT_IN_RECIPES } from "./built-in-recipes";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
+import { dashboardWidgets } from "./page-data";
+import { withoutKeptResult } from "./deck-content";
+import { shownData } from "./view-links";
+import { assertPinAllowed } from "./analyses-save";
+import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { db } from "./db";
 import { designWithRecipe } from "./design-files";
 import { drawRecipe } from "./design-analysis";
@@ -109,8 +114,8 @@ describe("a saved result when the plan ends", () => {
     expect(isKeptNow({ entry: "lag" }, { analysesPaid: true })).toBe(false);
     expect(isKeptNow({ entry: "usual" }, { analysesPaid: false })).toBe(false);
     expect(isKeptNow({ entry: "lag" }, undefined)).toBe(false);
-    expect(readKept({ kept: { on: "2026-12-01", takeaway: { text: "x" } } })).toMatchObject({ on: "2026-12-01" });
-    expect(readKept({ kept: { on: "yesterday", takeaway: {} } })).toBeNull();
+    expect(readKept({ kept: { on: "2026-12-01", takeaway: { text: "x" }, by: "p1" } })).toMatchObject({ on: "2026-12-01" });
+    expect(readKept({ kept: { on: "yesterday", takeaway: {}, by: "p1" } })).toBeNull();
   });
 });
 
@@ -128,5 +133,56 @@ describe("steps of a Workflow or a Recipe", () => {
     expect(run.stopped?.message).toBe(ANALYSIS_METRIC_NOT_AVAILABLE);
     const r2 = await runAnalysisSteps(actor, [{ entry: "usual", metricIds: [], recipe: true }], async () => 1);
     expect(r2.stopped?.message).toBe(RECIPES_NOT_INCLUDED);
+  });
+});
+
+describe("the saved result is the saver's own", () => {
+  const takeaway = { text: "the saver's run" };
+  it("goes only to the person who saved it, and only once the plan has lapsed; never to anyone else", async () => {
+    const { owner, actor, dash, metric, other } = await owned();
+    await onPlan(owner, { analyses_paid: true });
+    const id = await placeWidget(actor, dash, pin({ entry: "lag", slots: { first: [metric.id], second: [other.id] }, settings: {} }));
+    const row = (await db().from("widgets").select("settings").eq("id", id).single()).data!;
+    const analysis = { ...(row.settings as { analysis: object }).analysis, kept: { on: "2026-12-01", takeaway, by: owner } };
+    await db().from("widgets").update({ settings: { analysis } }).eq("id", id);
+    const kept = async (a: typeof actor) => ((await dashboardWidgets(a, dash)).find((x) => x.id === id)?.settings as { analysis?: { kept?: unknown } }).analysis?.kept;
+    expect(await kept(actor)).toBeUndefined(); // the plan allows it: it runs live, nothing kept goes out
+    await onPlan(owner, { analyses_paid: false });
+    expect(await kept(actor)).toMatchObject({ by: owner, on: "2026-12-01" }); // the saver, after a lapse
+    const elsewhere = { settings: { analysis: { entry: "lag", slots: {}, settings: {}, kept: { on: "2026-12-01", takeaway, by: owner } } } };
+    expect((withoutKeptResult(elsewhere, "someone else").settings as { analysis: object }).analysis).not.toHaveProperty("kept");
+    expect((withoutKeptResult(elsewhere).settings as { analysis: object }).analysis).not.toHaveProperty("kept");
+    expect((withoutKeptResult(elsewhere, owner).settings as { analysis: object }).analysis).toHaveProperty("kept");
+  });
+  it("a hidden Metric and one that does not exist answer the same when pinning", async () => {
+    const { w, owner } = await owned();
+    const hidden = await w.metric(owner, { name: "Private 2" });
+    const guest = w.actor(await w.person("guest"));
+    const ask = (id: number) => assertPinAllowed(guest, { entry: "lag", slots: { first: [id], second: [id] }, settings: {} }).catch((e: Error) => e.message);
+    expect(await ask(hidden.id)).toBe(await ask(987654321));
+  });
+});
+
+describe("a Starter Kit's Recipes", () => {
+  it("leaves out a View Design and a template that draw a Recipe, and says so by name, without the plan", async () => {
+    const { owner, actor } = await owned();
+    const body = designWithRecipe(BUILT_IN_RECIPES["moving-average"]);
+    const whole = {
+      views: [{ key: "r", name: "A recipe design", body }, { key: "p", name: "Plain", body: { name: "Plain" } }],
+      templates: [{ key: "t", name: "Holds one", body: { widgets: [{ settings: { design: { id: null, body } } }] } }, { key: "u", name: "Holds none", body: { widgets: [{ settings: {} }] } }],
+    };
+    const out = await withoutRecipesWhereNotIncluded(actor, whole);
+    expect(out.stored.views.map((v) => v.key)).toEqual(["p"]);
+    expect(out.stored.templates.map((t) => t.key)).toEqual(["u"]);
+    expect(out.leftOut).toEqual(["A recipe design", "Holds one"]);
+    await onPlan(owner, { analysis_recipes: true });
+    expect((await withoutRecipesWhereNotIncluded(actor, whole)).leftOut).toEqual([]);
+  });
+});
+
+describe("screens that build their own data carry the plan", () => {
+  it("a View Link's data holds the plan, so a paid question or Recipe is not worked out there after a lapse", () => {
+    const full = { metrics: [], series: {}, targets: {}, pending: {}, projections: {}, condensed: {}, breakdowns: {}, people: [], themes: [], locked: {}, plan: { analysesPaid: false, recipes: false } } as never;
+    expect(shownData(full, new Set(), null, () => true).plan).toEqual({ analysesPaid: false, recipes: false });
   });
 });

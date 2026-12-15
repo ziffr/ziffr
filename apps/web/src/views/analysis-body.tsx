@@ -25,8 +25,9 @@ export function AnalysisBody({ widget, data, forPerson = false }: { widget: Pick
     // A pinned standing is worked out on the server (the paid feature); the data this viewer was given is not its input.
     if (recipe.entry === STANDING_ENTRY) return { standing: recipe };
     const ids = recipeMetricIds(recipe);
-    // A paid question saved while the plan allowed it is drawn as saved, dated, and not worked out again (spec 0116). It shows only to a viewer
-    // who has every Metric of it in the data they were given; the Takeaway kept is the saver's own, over own Metrics only.
+    // A paid question saved while the plan allowed it is drawn as saved, dated, and not worked out again (spec 0116). The server sends the kept
+    // result only to the person who saved it (decision 4: never to a link, Snapshot, deck or another viewer), so anyone else has none here and
+    // gets the plan sentence; the check below is no cut, it only keeps the saver's own result from showing a Metric they no longer see.
     if (isKeptNow(recipe, data.plan)) {
       const kept = readKept(widget.settings.analysis);
       if (!ids.every((id) => data.metrics.some((m) => m.id === id))) return { problem: NOT_AVAILABLE_SAVED };

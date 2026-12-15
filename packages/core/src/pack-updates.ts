@@ -9,6 +9,7 @@ import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin } from "./packs";
 import { packLogoAddress } from "./brand-logo";
 import { ensureBaseline, recordVersion } from "./versions";
@@ -153,7 +154,8 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   if (!res.ok) return { ok: false as const, problems: res.problems };
   const pack = res.pack;
   const copies = await copiesOf(actor, installId);
-  const next = storedItems(pack);
+  // The same rule as installing: nothing that draws an Analysis Recipe is added where the plan has no Recipes (spec 0116).
+  const next = (await withoutRecipesWhereNotIncluded(actor, storedItems(pack))).stored;
   const nextItems: { table: Table; key: string; kind: ItemKind; name: string; hash: string; row: Record<string, unknown> }[] = [
     ...next.catalog.map((r) => ({ table: "catalog" as const, key: r.key, kind: "metric" as const, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
     ...next.templates.map((r) => ({ table: "templates" as const, key: r.key, kind: r.kind as ItemKind, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),

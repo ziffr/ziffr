@@ -221,6 +221,13 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     // A copy may only draw Metrics the actor sees, even from a dashboard shared with them.
     const s = settings(w.settings);
     await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids ?? [], s));
+    // A copy of a pinned analysis is a new save: the plan and sight are checked like a pin, and it keeps a result of the copier's own run, never the saver's.
+    if (w.template === "analysis") {
+      const recipe = readRecipe(s.analysis);
+      if (!recipe) throw new Forbidden();
+      await (await import("./analyses-save")).assertPinAllowed(actor, recipe);
+      s.analysis = { ...recipe, ...(await keptWith(actor, recipe, recipeMetricIds(recipe))) };
+    }
     // A widget that shows a Tag stays one in the copy, for a Tag the copier sees too.
     if (await checkTagSource(actor, w.template, s)) return { template: w.template, metric_ids: [], settings: s, title: w.title, w: w.w, h: w.h };
     return { template: w.template, metric_ids: w.metric_ids, settings: s, title: w.title, w: w.w, h: w.h };

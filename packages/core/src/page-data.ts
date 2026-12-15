@@ -1,6 +1,7 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
 import { withoutAllowedRange } from "./outsider-cut";
+import { analysesPlanOf } from "./analyses-plan";
 import { choosable } from "./connectors/index";
 import { track } from "./analytics";
 import { mayReadMessage } from "./total-views";
@@ -293,7 +294,8 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
 /** The actor's saved widgets (their Pool). */
 export async function savedWidgets(actor: Actor): Promise<Widget[]> {
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("saved", true).order("id");
-  return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(widgetWithoutOutside), true);
+  const lapsed = !(await analysesPlanOf(actor.workspaceId)).analysesPaid;
+  return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map((w) => widgetWithoutOutside(w, (lapsed ? actor.personId : undefined))), true);
 }
 
 /** A deck's slides as the slide editor and the decks list get them. A made deck's description never leaves here: it holds
@@ -335,8 +337,10 @@ export async function dashboardWidgets(actor: Actor, dashboardId: number): Promi
   const dash = (await visibleDashboards(actor.workspaceId, actor.personId)).find((d) => d.id === dashboardId);
   if (!dash) throw new Forbidden();
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).order("y").order("x");
+  // A saved analysis result goes only to the person who saved it, and only once the plan has lapsed (see withoutKeptResult).
+  const lapsed = !(await analysesPlanOf(actor.workspaceId)).analysesPaid;
   // A widget of "all Metrics tagged X" draws what this viewer sees on their own, not what the dashboard's Share opens (spec 0038).
-  return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(widgetWithoutOutside), dash.role === "owner" || dash.role === "editor");
+  return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map((w) => widgetWithoutOutside(w, (lapsed ? actor.personId : undefined))), dash.role === "owner" || dash.role === "editor");
 }
 
 /** For a dashboard of the workspace that is not shared with the actor: whom to ask. Null when there is none here. */

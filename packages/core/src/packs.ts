@@ -26,7 +26,7 @@ import { cleanLogo, logoRatio, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { packOtherNames } from "./pack-other-names";
 import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
-import { featureAccess } from "./feature-access";
+import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
 import { madeUpPackId } from "./practice-relations";
@@ -337,10 +337,8 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   if (blocked) throw new Forbidden(blocked);
   const whole = storedItems(pack);
   // Without Recipes in the plan the Pack's Analysis Recipes are left out (not refused whole): the manifest and keys follow what is kept.
-  const recipesOn = await featureAccess(actor, "analysis_recipes").then((a) => a.value !== false && a.value !== 0);
-  const recipeKeys = new Set(recipesOn ? [] : (pack.contents.analyses ?? []).map((a) => a.key));
-  const stored = recipeKeys.size ? { ...whole, views: whole.views.filter((v) => !recipeKeys.has(v.key)) } : whole;
-  const leftOut = (pack.contents.analyses ?? []).filter((a) => recipeKeys.has(a.key)).map((a) => whole.views.find((v) => v.key === a.key)?.name ?? a.key);
+  // Also a View Design of the Pack that draws a Recipe, and a template that holds one in its design, is left out (not only the `analyses` list).
+  const { stored, leftOut } = await withoutRecipesWhereNotIncluded(actor, whole);
   const { data, error } = await db().rpc("install_pack", {
     p_workspace: actor.workspaceId,
     p_by: actor.personId,

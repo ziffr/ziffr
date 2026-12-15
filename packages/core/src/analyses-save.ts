@@ -6,7 +6,7 @@
 // A result that was saved while the plan allowed it is never re-checked on reading: it is shown dated and not worked out again (see
 // `keptResult` and the pinned analysis's body); it runs again when the plan returns.
 import { Forbidden, type Actor } from "./actor";
-import { assertAnalysisAllowed } from "./analyses-gate";
+import { ANALYSIS_METRIC_NOT_AVAILABLE, assertAnalysisAllowed } from "./analyses-gate";
 import { isPaidAnalysis, RECIPES_NOT_INCLUDED } from "./analyses-list";
 export { RECIPES_NOT_INCLUDED, RECIPES_NOT_RUNNING } from "./analyses-list";
 import { FeatureUnavailable, assertFeature } from "./feature-access";
@@ -40,6 +40,9 @@ export async function assertRecipesAllowed(actor: Actor): Promise<void> {
  * widget's own Metric ids, passed too so none is left out. Nothing is made when this throws. */
 export async function assertPinAllowed(actor: Actor, recipe: PinnedRecipe, alsoNamed: readonly number[] = []): Promise<void> {
   const all = [...new Set([...recipeMetricIds(recipe), ...alsoNamed])];
+  // Sight first, for every id (own or Offered): a hidden Metric and one that does not exist then answer alike, before any plan sentence.
+  const { assertSeesMetricsOrOffered } = await import("./offered-dashboards"); // dynamic: avoids a load cycle with the dashboards
+  await assertSeesMetricsOrOffered(actor, all).catch((e) => { throw e instanceof Forbidden ? new Forbidden(ANALYSIS_METRIC_NOT_AVAILABLE) : e; });
   // An Offered Metric belongs to another Workspace: its sight is the Offer's own check, made where the widget is
   // placed. Every Metric of this Workspace goes to the gate, so a hidden one answers "not available" before any plan sentence.
   const own = new Set((await getMetrics(actor.workspaceId)).map((m) => m.id));
@@ -55,7 +58,7 @@ export async function keptResult(actor: Actor, recipe: PinnedRecipe, offered: bo
   if (offered || recipe.entry === STANDING_ENTRY || !isPaidAnalysis(recipe.entry)) return null;
   const { runPicker } = await import("./analysis-picker"); // dynamic: the picker reads the dashboards this module serves
   const run = await runPicker(actor, { entry: recipe.entry, slots: recipe.slots, settings: recipe.settings });
-  return run.ok ? { on: await workspaceToday(actor.workspaceId), takeaway: run.takeaway } : null;
+  return run.ok ? { on: await workspaceToday(actor.workspaceId), takeaway: run.takeaway, by: actor.personId } : null;
 }
 
 /** One step of a Workflow or an Analysis Recipe that asks a question of the Methods. */

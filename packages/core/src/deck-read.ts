@@ -80,6 +80,7 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     yearStart: full.yearStart,
     numberStyle: full.numberStyle,
     attainmentMethod: full.attainmentMethod,
+    ...(full.plan ? { plan: full.plan } : {}),
   };
 }
 
