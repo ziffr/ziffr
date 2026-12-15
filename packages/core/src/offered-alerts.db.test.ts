@@ -4,9 +4,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor, KeyActor } from "./actor";
-import { Forbidden } from "./actor";
+import { creatorOf, Forbidden } from "./actor";
 import { ALERT_MESSAGES_PER_PERSON_PER_DAY } from "./alert-limits";
 import { checkAlerts } from "./alert-firing";
+import { updateAlertWithKey } from "./api-alerts";
 import { AlertRefused, createAlert, createOfferedAlert, listMyAlerts, refreshAlertSight, updateAlert, deleteAlert } from "./alerts";
 import { db } from "./db";
 import { archivedMetricHolds } from "./internal/delivery-send";
@@ -69,6 +70,19 @@ async function setup() {
 }
 type S = Awaited<ReturnType<typeof setup>>;
 const refused = async (p: Promise<unknown>) => { let e: unknown = null; try { await p; } catch (x) { e = x; } expect(e).toBeInstanceOf(Forbidden); };
+
+describe("an Access Key", () => {
+  it("cannot change an offered Alert in any way: nothing is written", async () => {
+    const s = await setup(); await s.offer();
+    const id = await s.make(s.mine);
+    const before = await s.alertRow(id);
+    const key: KeyActor = { ...s.mine, key: { id: randomUUID(), scopes: ["alerts:write", "metrics:read"] } };
+    await refused(updateAlertWithKey(key, id, { condition: s.above("1") }));
+    await refused(updateAlertWithKey(key, id, { paused: true }));
+    await refused(updateAlert(creatorOf(key), id, { condition: s.above("1") }));
+    expect(await s.alertRow(id)).toEqual(before);
+  });
+});
 
 describe("who may make one", () => {
   it("a non-Guest member of the target, with a live Offer served to them, can; the row is in the target and names the source", async () => {
@@ -360,7 +374,7 @@ describe("when it stops", () => {
     const s = await setup(); await s.offer();
     const id = await s.make(s.mine, "15");
     await updateAlert(s.mine, id, { condition: s.above("99") });
-    expect((await listMyAlerts(s.mine)).find((a) => a.id === id)?.condition).toEqual(s.above("99"));
+    expect((await listMyAlerts(s.mine, undefined, { offered: true })).find((a) => a.id === id)?.condition).toEqual(s.above("99"));
     await expect(updateAlert(s.mine, id, { condition: { kind: "missing_after_due" } })).rejects.toBeInstanceOf(AlertRefused);
     await expect(updateAlert(s.mine, id, { includeUnapproved: true })).rejects.toBeInstanceOf(AlertRefused);
     await updateAlert(s.mine, id, { paused: true } as never);

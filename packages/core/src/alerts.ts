@@ -293,6 +293,8 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
   // An Alert on an Offered Metric changes like any other, except that it only hears final values. Sight of the Metric is the
   // Offer's: asked for a new condition, and by the fan-out at every fire.
   if (data.source_workspace_id) {
+    // Nothing offered by another Workspace is changed through an Access Key: answered like an Alert that is not there.
+    if (actor.viaKey) throw new Forbidden(NOT_FOUND);
     if (change.includeUnapproved !== undefined) throw new AlertRefused("An Alert on an offered Metric only hears final values.");
     const o = change.delivery === undefined ? null : checkOptions(change.delivery, undefined);
     if (change.paused !== undefined && typeof change.paused !== "boolean") throw new AlertRefused("An Alert is paused or not.");

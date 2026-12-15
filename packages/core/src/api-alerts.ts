@@ -73,8 +73,6 @@ export async function createAlertWithKey(actor: KeyActor, input: { metric: strin
 export async function updateAlertWithKey(actor: KeyActor, id: number, change: { condition?: AlertCondition; delivery?: AlertDelivery; include_unapproved?: boolean; paused?: boolean }): Promise<ApiAlert> {
   assertWriting(actor);
   const creator = creatorOf(actor);
-  // A key cannot set an Alert on an Offered Metric, so it does not change what one waits for either.
-  if (change.condition !== undefined && (await listMyAlerts(creator)).some((a) => a.id === id && a.offered)) throw new Forbidden("A key cannot set an Alert on an offered Metric.");
   const patch: AlertChange = { condition: change.condition, delivery: change.delivery, includeUnapproved: change.include_unapproved, paused: change.paused };
   await updateAlert(creator, id, patch);
   return one(creator, id);
