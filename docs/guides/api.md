@@ -195,6 +195,7 @@ A key acts on the **Actions** (Questions and Tasks, including the Approvals and 
 | Call | Scope | What it does |
 | --- | --- | --- |
 | `GET /api/v1/actions` | `actions:read` | The Actions that wait for the creator and those they asked, newest first, a page at a time (`role=assignee` or `asker`, `status`; not closed unless `status` says). `purpose` tells an Approval or Self-check from a plain one. |
+| `POST /api/v1/actions` | `actions:ask` | Asks one person a Question or gives them a Task about a Metric (`metric`, `period`, `assignee`, `kind`, `text` of at most 2,000 characters, optional `due`), as the key's creator. The assignee is told at once and must be able to see the Metric, or the answer is 422 and nothing is sent. Daily limits are lower than in the app. Never in a preset group: tick it on purpose. `Idempotency-Key` makes a repeat answer the same Action. |
 | `POST /api/v1/actions/{id}/replies` | `actions:write` | Replies in the Thread (`body`, optional `correction`), as someone on it. A reply is only words: "approve", "send back" or "confirm" in it decides nothing. |
 | `PATCH /api/v1/actions/{id}` | `actions:write` | `{ "status": "closed" }` or `"open"`: the asker closes or reopens. Never a Self-check. |
 | `POST /api/v1/actions/{id}/done` | `actions:write` | The assignee marks their open Task done, with an optional `{ "note": "..." }` of at most 2,000 characters kept as the Thread's last reply. A Workflow's checklist Task (`purpose: "checklist"`, `metric: null`, `workflow: { id, name }`) is closed by it. |
@@ -253,6 +254,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `alerts:write` | Manage alerts | keys and assistants | no |
 | `actions:read` | Read questions and tasks | keys and assistants | no |
 | `actions:write` | Answer questions and tasks | keys and assistants | no |
+| `actions:ask` | Ask questions and tasks | keys and assistants | no |
 | `values:approve` | Approve values | programs' Access Keys only | no |
 | `view-links:write` | Manage View Links | programs' Access Keys only | yes |
 | `usage:read` | Read usage figures | programs' Access Keys only | no |
