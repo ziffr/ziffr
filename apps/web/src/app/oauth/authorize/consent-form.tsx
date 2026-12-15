@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import type { Scope } from "@ziffr/core/actor";
 import { READING, SCOPE_HINT, SCOPE_LABEL } from "@/lib/assistant-scopes";
 import { answerConsent, type ConsentState } from "./actions";
-import { allowedLine, appliesTo, blocker, chosenWorkspaces, isNarrowed, narrow, offeredScopes, offers, rows, selectAllWorkspaces, widen, type Choice, type ConsentWorkspace } from "./consent-choice";
+import { allowedLine, appliesTo, blocker, chosenWorkspaces, isNarrowed, narrow, offeredScopes, offers, OUTWARD_SCOPES, rows, selectAllScopes, selectAllWorkspaces, widen, type Choice, type ConsentWorkspace } from "./consent-choice";
 
 /** A question's heading with its "Select all" and "Clear". */
 function Question({ id, children, onAll, onClear }: { id: string; children: string; onAll?: () => void; onClear?: () => void }) {
@@ -49,6 +49,7 @@ function Permission({ scope, workspaces, choice, onChange }: { scope: Scope; wor
             {SCOPE_LABEL[scope]}
             {/* On a line of its own, so the label never wraps beside it. */}
             {SCOPE_HINT[scope] && <span className="block text-xs text-muted-foreground">{SCOPE_HINT[scope]}</span>}
+            {OUTWARD_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">Tells or sends to other people, so “Select all” leaves it out: tick it on its own.</span>}
             {missing.length > 0 && <span className="block text-xs break-words text-muted-foreground">Not offered in {missing.map((w) => w.name).join(", ")}.</span>}
           </span>
         </label>
@@ -145,7 +146,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
         </section>
       )}
       <section aria-labelledby="may-h">
-        <Question id="may-h" onAll={() => setChoice((c) => ({ ...c, scopes: listed }))} onClear={() => setChoice((c) => ({ ...c, scopes: [] }))}>What may it do there?</Question>
+        <Question id="may-h" onAll={() => setChoice((c) => ({ ...c, scopes: selectAllScopes(listed, c.scopes) }))} onClear={() => setChoice((c) => ({ ...c, scopes: [] }))}>What may it do there?</Question>
         {!several && <p className="text-sm text-muted-foreground">In <strong className="break-words text-foreground">{workspaces[0].name}</strong></p>}
         <ul className="mt-1 divide-y divide-border">
           {listed.map((s) => <Permission key={s} scope={s} workspaces={workspaces} choice={choice} onChange={setChoice} />)}

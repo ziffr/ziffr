@@ -57,6 +57,13 @@ export function widen(c: Choice, s: Scope): Choice {
 export const selectAllWorkspaces = (all: ConsentWorkspace[], c: Choice, max: number): Choice =>
   ({ ...c, workspaces: [...c.workspaces, ...all.map((w) => w.id).filter((id) => !c.workspaces.includes(id))].slice(0, max) });
 
+/** Permissions that tell or send something to another person: never ticked by "Select all", each only on its own click. */
+export const OUTWARD_SCOPES: Scope[] = ["actions:ask", "decks:send", "people:write", "workflows:run"];
+
+/** "Select all" for permissions: every one that stays inside Ziffr; the outward-facing ones stay as the person had them. */
+export const selectAllScopes = (listed: Scope[], current: Scope[]): Scope[] =>
+  listed.filter((s) => !OUTWARD_SCOPES.includes(s) || current.includes(s));
+
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** The one line before Connect. */

@@ -44,6 +44,7 @@ describe("@ziffr/mcp against the app", () => {
     ]);
     // Deleting cannot be undone, so the tool only reads: the person deletes in Ziffr (ticket #1497).
     expect(tools.find((t) => t.name === "delete_metric")?.annotations).toMatchObject({ destructiveHint: false, readOnlyHint: true });
+    expect(tools.find((t) => t.name === "ask_person")?.annotations).toMatchObject({ destructiveHint: true, openWorldHint: true, readOnlyHint: false });
     const metrics = json(await client.callTool({ name: "list_metrics", arguments: {} })).metrics;
     expect(metrics.map((m: { slug: string }) => m.slug)).toEqual([orders.slug]);
     expect(JSON.stringify(metrics)).not.toContain(hidden.slug);
