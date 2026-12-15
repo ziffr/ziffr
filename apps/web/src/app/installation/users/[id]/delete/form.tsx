@@ -18,14 +18,15 @@ export function DeleteWithWorkspaces({ userId, who, email, facts, leave, stays }
   const [typed, setTyped] = useState("");
   const [reason, setReason] = useState("");
   const [checked, setChecked] = useState(false);
+  const [nowChecked, setNowChecked] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
   const others = facts.reduce((n, w) => n + w.people.owner + w.people.admin + w.people.member + w.people.guest - 1, 0);
-  const go = (mode: "account_only" | "account_and_workspaces") => start(async () => {
-    const r = await requestAccountDeletion(userId, typed, mode, reason, checked);
+  const go = (mode: "account_only" | "account_and_workspaces", immediately = false) => start(async () => {
+    const r = await requestAccountDeletion(userId, typed, mode, reason, immediately ? nowChecked : checked, immediately, facts.map((w) => w.workspaceId));
     if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
     toast.success(r.message ?? "Requested.");
-    router.push("/installation/deletions");
+    router.push(immediately ? "/installation/users" : "/installation/deletions");
   });
   if (!email) return <p className="text-sm">This person has no email address, so they cannot be told and nothing can be requested.</p>;
   return (
@@ -54,6 +55,12 @@ export function DeleteWithWorkspaces({ userId, who, email, facts, leave, stays }
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="min-h-11" disabled={pending || !typed.trim()} onClick={() => go("account_only")}>Delete account only</Button>
+      </div>
+      <div className="space-y-2 rounded-[var(--radius-card)] border border-destructive/60 p-4">
+        <p className="font-medium">Delete now, without the seven days</p>
+        <p>For when it cannot wait. {who} is signed out and erased at once{facts.length ? `, with ${plural(facts.length, "Workspace")} and everything in ${facts.length === 1 ? "it" : "them"}` : ""}. Nobody is told beforehand, nobody can keep it, and it cannot be undone. Needs the address and a reason above.</p>
+        <label className="flex min-h-11 items-center gap-2"><Checkbox checked={nowChecked} onCheckedChange={(on) => setNowChecked(on === true)} /> I have checked: delete now{facts.length ? ", with the Workspaces" : ""}.</label>
+        <Button type="button" variant="destructive" className="min-h-11" disabled={pending || !nowChecked || !typed.trim() || reason.trim().length < 3 || !!stays} onClick={() => go(facts.length ? "account_and_workspaces" : "account_only", true)}>Delete now</Button>
       </div>
       {facts.length > 0 && (
         <div className="space-y-2 rounded-[var(--radius-card)] border border-destructive/60 p-4">

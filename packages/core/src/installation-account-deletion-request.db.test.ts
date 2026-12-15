@@ -120,6 +120,19 @@ describe("an Installation Admin's request", () => {
     expect((await db().from("profiles").select("id").eq("id", me).maybeSingle()).data).not.toBeNull();
   });
 
+  it("Delete now erases at once, with a reason and the box, and is audited; without them nothing happens", async () => {
+    const a = await admin(); const w = await ws(); await w.person("owner"); const me = await w.person("member");
+    const u = await signsIn(me);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true })).rejects.toThrow(/why/i);
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true, reason: "abuse case" })).rejects.toThrow(/Tick the box/);
+    expect(await rowOf(me)).toBeNull();
+    const r = await requestUserAccountDeletion(a, u.userId, u.email, undefined, { immediately: true, reason: "abuse case", workspacesChecked: true, confirmedWorkspaceIds: [] });
+    expect(r.immediately).toBe(true);
+    expect((await db().from("profiles").select("id").eq("id", me).maybeSingle()).data).toBeNull();
+    expect(await auditOf("user.deletion_requested_now", me)).toHaveLength(1);
+    expect(await auditOf("account_deletion.done", me)).toHaveLength(1);
+  });
+
   it("on the day erases the person with the same job", async () => {
     const a = await admin(); const w = await ws(); await w.person("owner"); const me = await w.person("member");
     const u = await signsIn(me);
