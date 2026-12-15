@@ -202,6 +202,7 @@ const CASES: Record<string, Case> = {
   "canvas-actions:canvasAdd": { blocked: (i) => [[i.metric]] },
   "canvas-actions:canvasRemove": { nothing: "nothing is on the demo's analysis canvas to remove", blocked: (i) => [i.metric] },
   "canvas-actions:canvasSet": { blocked: (i) => [[i.metric]] },
+  "canvas-actions:canvasExplain": { nothing: "nothing is on the demo's analysis canvas to mark", blocked: (i) => [i.metric] },
   "canvas-actions:getHistory": { reads: (i) => [i.metric] },
   "canvas-actions:offeredPick": { reads: (i) => [i.dashboard] },
   "dashboards/metric-set-actions:loadMetricSet": { reads: (i) => [i.dashboard] },
