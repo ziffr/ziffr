@@ -48,14 +48,15 @@ class WF {
   http(name, method, url, cred, x, y, { body, headers, query } = {}) {
     const p = { method, url };
     let creds;
-    if (cred[0] === "predefined") { p.authentication = "predefinedCredentialType"; p.nodeCredentialType = cred[1]; }
+    if (cred[0] === "none") { p.authentication = "none"; } // a public service that wants no login
+    else if (cred[0] === "predefined") { p.authentication = "predefinedCredentialType"; p.nodeCredentialType = cred[1]; }
     else { p.authentication = "genericCredentialType"; p.genericAuthType = cred[1]; }
-    creds = { [cred[1]]: { name: cred[2] } };
+    creds = cred[0] === "none" ? undefined : { [cred[1]]: { name: cred[2] } };
     if (query) { p.sendQuery = true; p.queryParameters = { parameters: query.map(([name, value]) => ({ name, value })) }; }
     if (headers) { p.sendHeaders = true; p.headerParameters = { parameters: headers.map(([name, value]) => ({ name, value })) }; }
     if (body) Object.assign(p, { sendBody: true, contentType: "json", specifyBody: "json", jsonBody: body });
     p.options = {};
-    return this.add(name, "n8n-nodes-base.httpRequest", p, x, y, 4.2, { credentials: creds });
+    return this.add(name, "n8n-nodes-base.httpRequest", p, x, y, 4.2, creds ? { credentials: creds } : {});
   }
   settings(fields, x, y) {
     const assignments = fields.map(([name, value]) => ({ id: nid(this.key, "set" + name), name, value, type: "string" }));
@@ -588,7 +589,7 @@ const CATEGORY_RULES = "//  - commit: closed plus the open amounts in the foreca
 function crmFeed(s, reads) {
   const categories = s.figures.includes("commit");
   const figures = fill(code("crm-figures"), {
-    SOURCE: code(`crm-${s.system}`).trimEnd(), LABEL: s.crm, FIGURES: s.figures.map((f) => `'${f}'`).join(", "),
+    SOURCE: (s.source ?? code(`crm-${s.system}`)).trimEnd(), LABEL: s.crm, FIGURES: s.figures.map((f) => `'${f}'`).join(", "),
     RULES: categories ? CATEGORY_RULES : `//  - ${s.crm} has no forecast category, so there is no commit or best case here;\n`,
   });
   const owners = fill(code("crm-owners"), { OWNER: s.ownerHelp, EXAMPLE: s.ownerExample, MORE: categories ? ", commit: 'commit-ana', bestCase: 'best-case-ana'" : "" });
@@ -702,7 +703,45 @@ const anyFeed = () => {
   return w;
 };
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
+const ATTIO_FORECAST = {
+  id: "attio-forecast", system: "attio", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",
+  reads: "Deal values, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson. Which stage means what is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
+  needs: "An Attio API key that can read records and the object configuration, and nothing else.",
+  fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read open deals", "Read rates"],
+  figures: WITH_CATEGORIES, ownerHelp: "Attio's id of the deal owner, the workspace member (owner, referenced_actor_id), a UUID", ownerExample: "5f1feef5-fe73-4c0e-9d97-5b0a96a7d32b",
+  own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"]],
+  check: `const home = String(s.homeCurrency ?? '').trim();
+if (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');
+const closeAttr = String(s.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
+if (closeAttr !== '' && !/^[a-z0-9_]{1,60}$/.test(closeAttr)) throw new Error('Settings: closeDateAttribute is the slug of a date attribute of your deals (lower case letters, digits and underscores), or empty.');
+`,
+};
+const ATTIO_CREDENTIAL = ["generic", "httpHeaderAuth", "Attio API Key"];
+/** Reads can be retried: Attio answers 429 with Retry-After when more than 100 reads a second are asked, and nothing is changed by asking again. */
+const attioRetry = (n) => Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+/** Every page of the deals in some stages: 500 a page, up to 100 pages; the Figures node fails if the last page is still full. */
+function attioDeals(w, name, stages, x, y) {
+  const n = w.http(name, "POST", "https://api.attio.com/v2/objects/deals/records/query", ATTIO_CREDENTIAL, x, y, {
+    body: `={{ JSON.stringify({ filter: { $or: $('Stages').first().json.stages.${stages}.map((t) => ({ stage: t })) }, limit: 500, offset: 0 }) }}`,
+  });
+  n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "offset", value: "={{ $pageCount * 500 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ $response.body.data.length < 500 }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 300 } } };
+  return attioRetry(n);
+}
+const attioForecast = () => crmFeed({ ...ATTIO_FORECAST, source: fill(code("crm-attio"), { READ: code("attio-read").trimEnd() }) }, (w, x, y) => {
+  w.code("Stages", code("attio-stages"), x, y);
+  attioRetry(w.http("Read stages", "GET", "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", ATTIO_CREDENTIAL, x + 220, y, { query: [["show_archived", "true"]] }));
+  w.code("Check stages", code("attio-check-stages"), x + 440, y);
+  attioDeals(w, "Read won deals", "won", x + 660, y);
+  attioDeals(w, "Read open deals", "open", x + 880, y).executeOnce = true; // asked once, not once a page of the read before
+  w.code("Currencies", fill(code("attio-currencies"), { READ: code("attio-read").trimEnd() }), x + 1100, y);
+  // The rates of the day, from the European Central Bank through Frankfurter: free, no key; only currency codes are sent.
+  const rates = w.http("Read rates", "GET", "https://api.frankfurter.dev/v1/latest", ["none"], x + 1320, y, { query: [["base", "={{ $('Currencies').first().json.base }}"], ["symbols", "={{ $('Currencies').first().json.symbols }}"]] });
+  attioRetry(rates).onError = "continueRegularOutput"; // not needed when every deal is in the home currency; the sums say what is missing when it is
+  return ["Stages", "Read stages", "Check stages", "Read won deals", "Read open deals", "Currencies", "Read rates"];
+});
+
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -714,7 +753,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
