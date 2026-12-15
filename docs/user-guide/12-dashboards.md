@@ -89,6 +89,7 @@ The **⋯** menu holds, in this order, what you may use:
 | **View links…** | The owner | Links for people outside the team (see [View Links](#view-links)). |
 | **Theme…** | The owner and Editors | Picks the dashboard's Theme and **Fonts**. |
 | **Versions** | Everyone | The dashboard's history in a panel beside it (see [Versions](#versions)). |
+| **Delete dashboard…** | The owner only, last in the menu, in red; not in the demo | Deletes the dashboard at once, after you type its name (see [Deleting a dashboard](#deleting-a-dashboard)). |
 
 A deck's **⋯** menu has the same **Who can see this** and **View links…** entries, with the same panels (see [Decks](14-decks-and-themes.md)).
 
@@ -559,6 +560,16 @@ An outside visitor sees this:
 
 Search engines are asked not to list these pages.
 
+## Deleting a dashboard
+
+**Delete dashboard…** is the last entry of the **⋯** menu, in red, for the dashboard's owner only: not for Editors, Admins or Owners of the Workspace who do not own it. It asks you to type the dashboard's name, exactly, and then deletes it at once. There is no list to bring it back from. Ziffr takes you to **All dashboards** and says "Dashboard deleted".
+
+- **Goes with it:** its Widgets and Findings, its Snapshots and their words, its Versions, who it was shared with, its View Links (they stop working), its pins and the main-dashboard choice of anyone who had it, its Metric set and its automatic Snapshots.
+- **Stays:** your Metrics and their values, Widgets you saved, templates, and decks. A deck that drew a Snapshot of the dashboard shows that the Snapshot is not available.
+- **Not possible:** with an Access Key, and in the demo.
+
+The Audit Log records who deleted it and its name, nothing of what it showed.
+
 ## Snapshots
 
 How Snapshots, Locks and corrections fit together: [How your numbers are kept](08-how-your-numbers-are-kept.md).
@@ -603,7 +614,7 @@ The owner and Editors have these buttons:
 | **Write** / **Done** | Opens the words to write: the **Introduction** ("What happened in this period, in a sentence or two"), then each part: a **Title** (which may use Placeholders), or for a Finding its **Kicker**, **Headline**, **Subline**, **Footnote** and **Source**, or for a Note widget its **Heading** and words. Empty fields fall back to what the data says. **Save words** keeps them. Only the words change; the values, charts and layout stay as they were. |
 | **Show to everyone with access** | Ends the draft. From then on, whoever may open the dashboard may open the Snapshot, and sees in it only the Metrics they may see now. |
 | **Versions** | Every change to its words (see [Versions](#versions)). Everyone who can open it sees this. |
-| **Delete** | The owner only. Asks first; the Snapshot's values and words go for good, the dashboard and its values stay. |
+| **Delete** | The owner only. Asks first; the Snapshot's values and words go for good, the dashboard and its values stay. A Snapshot is kept only while its dashboard stays: [deleting the dashboard](#deleting-a-dashboard) deletes its Snapshots too. |
 
 ### Example: the annual review
 

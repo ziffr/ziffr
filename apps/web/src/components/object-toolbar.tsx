@@ -37,18 +37,20 @@ export type ObjectToolbarProps = {
    * choices instead (a dashboard to add to); `danger` marks one that cannot be undone; `separated` puts a rule above it;
    * `checked` makes it a switch that shows whether it is on ("Set as main dashboard"), and `dimmed` draws it as off while it still answers. */
   menu?: MenuEntry[];
+  /** Entries after Versions, below a rule, such as Delete dashboard…; the ⋯ sheet on a phone ends with them too. */
+  after?: MenuEntry[];
   /** The page's one main action (Record a value), shown first; Share then stops being the primary button. */
   lead?: React.ReactNode;
 };
 
 /** A row of the phone sheet: the same entries as the ⋯ menu. */
-type SheetRow = { label: string; icon: React.ReactNode; checked?: boolean; go: () => void };
+type SheetRow = { label: string; icon: React.ReactNode; checked?: boolean; danger?: boolean; go: () => void };
 
 /** One entry of a page's ⋯ menu. */
 export type MenuEntry = { label: string; icon: React.ReactNode; onSelect?: () => void; sub?: { key: string | number; label: string; onSelect: () => void; separated?: boolean }[]; danger?: boolean; separated?: boolean; checked?: boolean; dimmed?: boolean; hint?: string; /** Only in the phone's sheet: a bigger screen has a button of its own for it. */ phoneOnly?: boolean; /** Left out of the phone's sheet: the page's own button already stands there. */ notInSheet?: boolean };
 
 /** Share as the main button, the page's own buttons, and a ⋯ menu with Who can see this, View links, Theme and Versions. */
-export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, theme, fonts, menu, lead }: ObjectToolbarProps) {
+export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, theme, fonts, menu, after, lead }: ObjectToolbarProps) {
   const [open, setOpen] = useState<Open>(null);
   const [sheet, setSheet] = useState(false);
   const openVersions = useOpenVersions();
@@ -89,8 +91,9 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
                   { label: "Who can see this", icon: <Eye aria-hidden />, go: () => { setSheet(false); setTimeout(() => showWho(type, id), 0); } },
                   ...(viewLinks ? [{ label: "View links…", icon: <Link2 aria-hidden />, go: () => { setSheet(false); setTimeout(() => showLinks("dashboard", id), 0); } }] : []),
                   ...(theme ? [{ label: "Theme…", icon: <Palette aria-hidden />, go: () => { setSheet(false); setOpen("theme"); } }] : []),
-                  { label: "Versions", icon: <History aria-hidden />, go: () => { setSheet(false); setTimeout(() => openVersions(true), 0); } }] as SheetRow[]).map((r) => (
-                  <li key={r.label}><Button type="button" variant="ghost" onClick={r.go} aria-pressed={r.checked} className="h-11 w-full justify-start gap-3 px-2 text-left font-normal whitespace-normal [&_svg]:text-muted-foreground">{r.icon}{r.label}{r.checked && <Check aria-hidden className="ml-auto" />}</Button></li>
+                  { label: "Versions", icon: <History aria-hidden />, go: () => { setSheet(false); setTimeout(() => openVersions(true), 0); } },
+                  ...(after ?? []).map((m) => ({ label: m.label, icon: m.icon, danger: m.danger, go: () => { setSheet(false); setTimeout(() => m.onSelect?.(), 0); } }))] as SheetRow[]).map((r) => (
+                  <li key={r.label}><Button type="button" variant="ghost" onClick={r.go} aria-pressed={r.checked} className={cn("h-11 w-full justify-start gap-3 px-2 text-left font-normal whitespace-normal [&_svg]:text-muted-foreground", r.danger && "text-destructive [&_svg]:text-destructive")}>{r.icon}{r.label}{r.checked && <Check aria-hidden className="ml-auto" />}</Button></li>
                 ))}
               </ul>
             </SheetContent>
@@ -109,6 +112,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
           {viewLinks && <DropdownMenuItem onClick={() => setTimeout(() => showLinks("dashboard", id), 0)}><Link2 aria-hidden /> View links…</DropdownMenuItem>}
           {theme && <DropdownMenuItem onClick={show("theme")}><Palette aria-hidden /> Theme…</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => setTimeout(() => openVersions(true), 0)}><History aria-hidden /> Versions</DropdownMenuItem>
+          {after?.map((m, i) => <MenuRow key={m.label} m={i === 0 ? { ...m, separated: true } : m} />)}
         </DropdownMenuContent>
       </DropdownMenu>
       <VersionsSheetOpen type={type} id={id} people={people} />
