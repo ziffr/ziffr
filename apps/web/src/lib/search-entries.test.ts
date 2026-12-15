@@ -7,7 +7,11 @@ const labels = (r: { label: string }[]) => r.map((e) => e.label);
 describe("pageEntries", () => {
   it("offers a Guest only the pages their menus lead to", () => {
     const guest = labels(pageEntries("guest"));
-    expect(guest).toEqual(expect.arrayContaining(["Schedule", "Metrics", "My schedule"]));
+    expect(guest).toEqual(expect.arrayContaining(["Schedule", "Dashboards", "Decks", "My schedule"]));
+    // The menu leaves out Metrics and Analyze for a Guest (#3086), so search does too; a member still has them.
+    expect(guest).not.toContain("Metrics");
+    expect(guest).not.toContain("Analyze");
+    expect(labels(pageEntries("member"))).toEqual(expect.arrayContaining(["Metrics", "Analyze"]));
     // A Guest sees only what is shared with them (#504): no member list, Workflows or Access Keys.
     expect(guest).not.toContain("Members and Groups");
     expect(guest).not.toContain("Workflows");

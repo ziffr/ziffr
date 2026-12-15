@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
 import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow } from "lucide-react";
+import { forGuest } from "@/lib/guest-menu";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
@@ -129,14 +130,19 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <SidebarContent>
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
-                <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", home)} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
-                {phone.list(TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!)).map((l) => (
-                  <Fragment key={l.href}>
-                    {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
-                    <SidebarItem render={<Link href={l.href === "/dashboards" ? dashboardsHref : l.href} onClick={() => go(l.href === "/dashboards" ? dashboardsHref : l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href === "/dashboards" ? dashboardsHref : l.href, (isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`)))} />
-                    {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
-                  </Fragment>
-                ))}
+                <WaitingCount due={due}>{(n) => (
+                  <>
+                    {/* A Guest has no Home, Metrics or Analyze, and Schedule only while something waits (#3086). */}
+                    {!account?.guest && <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", home)} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}
+                    {forGuest(phone.list(TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!)), account?.guest, n).map((l) => (
+                      <Fragment key={l.href}>
+                        {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
+                        <SidebarItem render={<Link href={l.href === "/dashboards" ? dashboardsHref : l.href} onClick={() => go(l.href === "/dashboards" ? dashboardsHref : l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href === "/dashboards" ? dashboardsHref : l.href, (isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`)))} />
+                        {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
+                      </Fragment>
+                    ))}
+                  </>
+                )}</WaitingCount>
               </SidebarGroup>
               <WorkspaceGroup workspace={phone.list(workspace)} settings={settings.map((g) => ({ ...g, links: phone.list(g.links) })).filter((g) => g.links.length > 0)} path={path} />
             </nav>
@@ -401,16 +407,17 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
   return (
     <>
       <TabBar aria-label="Tabs">
-        <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", home)} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
+        {!account?.guest && <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", home)} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>}
         {!phone.hides(dashboardsHref) && <TabBarItem render={<Link href={dashboardsHref} onClick={() => go(dashboardsHref)} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on(dashboardsHref, isOn(path, "/dashboards"))} />}
-        {!phone.hides("/metrics") && <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />}
+        {account?.guest && !phone.hides("/decks") && <TabBarItem render={<Link href="/decks" onClick={() => go("/decks")} />} icon={ICONS["/decks"]} label="Decks" active={on("/decks", isOn(path, "/decks"))} />}
+        {!account?.guest && !phone.hides("/metrics") && <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />}
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />
         <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
       </TabBar>
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
+          <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<WaitingCount due={due}>{(n) => <MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} waiting={n} onHelp={() => setMore(false)} />}</WaitingCount></div>
         </SheetContent>
       </Sheet>
     </>
@@ -420,7 +427,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
 /** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Search). Pinned dashboards (#509); "Work" (Schedule, Decks,
  * Analyze); "This Workspace" (the current Workspace, which opens switching, its settings pages with Packs among them, Help, which holds the
  * Setup Guide); "You" (Your settings, Plan and billing, Installation settings for admins, Sign out last). Every row has an icon. */
-function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
+function MoreRows({ pinned, workspace, account, guide, demoPages, waiting, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; waiting: number; onHelp: () => void }) {
   const path = usePathname();
   const openHelp = useOpenHelp(guide);
   const [pages, setPages] = useState(false);
@@ -435,7 +442,8 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
   );
   const others = phone.list([...(account?.plan ? [PLAN] : []), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])]);
   const shownWorkspace = phone.list(workspace);
-  const shownPages = phone.list([{ href: "/schedule", label: "Schedule" }, { href: "/decks", label: "Decks" }, { href: "/analyze", label: "Analyze" }]);
+  // A Guest has Decks in the bar, and Schedule here only while something waits (#3086).
+  const shownPages = forGuest(phone.list([{ href: "/schedule", label: "Schedule" }, { href: "/decks", label: "Decks" }, { href: "/analyze", label: "Analyze" }]), account?.guest, waiting).filter((l) => !(account?.guest && l.href === "/decks"));
   return (
     <>
       {pinned.length > 0 && (

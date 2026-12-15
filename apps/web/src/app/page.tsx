@@ -22,7 +22,7 @@ export default async function Home() {
   // Only a page loaded anew leads to First Steps: someone who chose Home inside the app is not sent back.
   const loaded = (await headers()).get("sec-fetch-dest") !== "empty";
   const firstSteps = loaded ? await leadToFirstSteps(actor).catch(() => false) : false;
-  const to = homeRedirect({ firstSteps });
+  const to = homeRedirect({ firstSteps, guest: actor.role === "guest" });
   if (to) redirect(to);
   const demo = await isDemo();
   // Each section reads for itself inside its own Suspense boundary: Home paints at once and fills in as the reads finish.

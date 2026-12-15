@@ -24,11 +24,11 @@ if (!window.matchMedia) window.matchMedia = ((q: string) => ({ matches: false, m
 
 const account: Account = { name: "Ada", workspaces: [{ id: "w", name: "Acme" }], current: "w", plan: true };
 let host: HTMLElement; let root: Root;
-async function show(path: string, as: Account | null, demo = false) {
+async function show(path: string, as: Account | null, demo = false, due = 0) {
   at.path = path;
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   const people = demo ? { profiles: [], current: "p" } : undefined;
-  await act(async () => { root.render(<AppShell workspace={[]} settings={[]} pinned={[]} due={0} account={as} people={people} guide="/guide" collapsed={false}>page</AppShell>); });
+  await act(async () => { root.render(<AppShell workspace={[]} settings={[]} pinned={[]} due={due} account={as} people={people} guide="/guide" collapsed={false}>page</AppShell>); });
 }
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 
@@ -64,5 +64,35 @@ describe("Your settings", () => {
     expect([...dialog.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/settings/profile", "/settings/plan"]));
     expect(dialog.querySelector('a[href="/settings/alerts"]')).toBeNull();
     expect(dialog.textContent).not.toContain("Setup Guide");
+  });
+});
+
+// A Guest's shorter menu (#3086): the sidebar, the bar and More list the same rows.
+describe("a Guest's menu", () => {
+  const guest: Account = { ...account, guest: true, plan: false };
+  const side = () => [...document.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.getAttribute("href"));
+  const tabs = () => [...document.querySelectorAll('nav[aria-label="Tabs"] a, nav[aria-label="Tabs"] button')].map((a) => a.textContent);
+  const more = async () => {
+    await act(async () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!.click());
+    return document.querySelector('[role="dialog"]')!;
+  };
+
+  it("has Dashboards and Decks, no Home, Metrics or Analyze, and no Schedule while nothing waits", async () => {
+    await show("/dashboards", guest);
+    expect(side()).toEqual(["/dashboards", "/decks"]);
+    expect(tabs()).toEqual(["Dashboards", "Decks", "Search", "More"]);
+    const dialog = await more();
+    expect(["/schedule", "/analyze", "/metrics", "/"].filter((h) => dialog.querySelector(`a[href="${h}"]`))).toEqual([]);
+  });
+
+  it("has Schedule in the sidebar and in More when something waits", async () => {
+    await show("/dashboards", guest, false, 2);
+    expect(side()).toEqual(["/dashboards", "/schedule", "/decks"]);
+    expect((await more()).querySelector('a[href="/schedule"]')).not.toBeNull();
+  });
+
+  it("leaves a Member's menu as it was", async () => {
+    await show("/", account);
+    expect(side()).toEqual(["/", "/dashboards", "/metrics", "/schedule", "/decks", "/analyze"]);
   });
 });
