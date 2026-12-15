@@ -157,8 +157,10 @@ export function fillWorkbook(book: Parts, writes: RangeWrite[]): { commit: () =>
   return { commit: () => changed.forEach(([part, text]) => writePart(book, part, text)) };
 }
 
-/** A reference into another workbook, as in "[1]Sheet1!A1". A table's column has the table's name before the bracket. */
-const OUTSIDE = /(?<![\w.\]])\[\d+\]/;
+/** A reference into another workbook, as in "[1]Sheet1!A1". A table's column has the table's name before the bracket,
+ * or, as in "Table1[[#This Row],[2026]]", stands between the brackets and separators of such a reference; no reference
+ * into another workbook is followed by one of those, as its sheet or "!" comes next. */
+const OUTSIDE = /(?<![\p{L}\p{N}_.\]])(?!(?<=[[,:]\s*)\[\d+\]\s*[\],:])\[\d+\]/u;
 
 /** Removes the elements `gone` picks from one XML part; true when there were any. */
 function drop(book: Parts, name: string, gone: (root: Element) => Element[]): boolean {
