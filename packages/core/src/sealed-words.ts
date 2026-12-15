@@ -35,7 +35,29 @@ export function mapSettingsWords(settings: unknown, change: Change, base = "sett
   }
   const seed = out.canvasSeed;
   if (isObj(seed) && isObj(seed.settings)) out.canvasSeed = { ...seed, settings: mapSettingsWords(seed.settings, change, `${base}canvas_seed.settings.`) };
+  if (isObj(out.analysis) && "kept" in out.analysis) {
+    const { kept: _was, ...rest } = out.analysis;
+    out.analysis = { ...rest, ...keptChange(_was, change, `${base}analysis.kept`) };
+  }
   return out;
+}
+
+/** A pinned analysis's saved result (`analysis.kept`, spec 0116) is a computed Takeaway with numbers and words from the
+ * person's Metrics, so it is sealed as one text like any other words: `{ kept: "w1..." }` while sealed, the plain object
+ * where nothing is sealed. A kept result that does not open (or is left out) is dropped: the plan sentence shows instead. */
+function keptChange(kept: unknown, change: Change, column: string): Obj {
+  const text = typeof kept === "string" ? kept : isObj(kept) ? JSON.stringify(kept) : null;
+  if (text === null) return {};
+  const next = change(column, text);
+  if (next === undefined) return {};
+  if (next === text && isObj(kept)) return { kept };
+  if (isSealed(next)) return { kept: next };
+  try {
+    const parsed = JSON.parse(next);
+    return isObj(parsed) ? { kept: parsed } : {};
+  } catch {
+    return {};
+  }
 }
 
 /** The change that seals a word for a place; an empty word holds nothing and stays as it is. */
