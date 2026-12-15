@@ -86,7 +86,7 @@ describe("Metrics picked in the Choose a Metric sheet (#3178)", () => {
     expect(metricsText(["Cost", "Revenue"])).toBe("Cost and Revenue");
     expect(metricsText(["Cost", "Revenue", "Sales", "Tax"])).toBe("Cost +3");
     const matrix = entryOf("matrix", ids);
-    let answers = { slots: { metrics: [] as number[] }, settings: {} };
+    let answers: Answers = { slots: { metrics: [] }, settings: {} };
     for (const id of ids) answers = pickInto(matrix, answers, id);
     expect(answers.slots.metrics).toEqual(ids);
     expect(pickInto(matrix, answers, a.id)).toBe(answers);
