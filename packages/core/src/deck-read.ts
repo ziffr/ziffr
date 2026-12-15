@@ -4,6 +4,7 @@ import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
+import { withoutKeptInDocument } from "./deck-content";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
 import { fontSet, inFontSet, withFontSet } from "./font-sets";
@@ -182,7 +183,7 @@ export async function readOldDeck(actor: Actor, id: number): Promise<OldDeck> {
   if (!row || describedDeck(row.document, row.made) !== undefined) throw new Forbidden();
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   const { document, left } = oldSlidesFor(row.document as unknown, (m) => seen.has(m), role !== "viewer");
-  return { name: String(row.name), role, slides: oldDeckWords(document), left };
+  return { name: String(row.name), role, slides: oldDeckWords(withoutKeptInDocument(document)), left };
 }
 
 /** What a deck's card on the Decks page draws its small picture from: the deck's name and footer, a description that holds

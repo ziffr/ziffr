@@ -129,3 +129,17 @@ export function withoutKeptResult<W extends { settings?: unknown }>(w: W, keptFo
   delete rest.kept;
   return { ...w, settings: { ...(w.settings as object), analysis: rest } };
 }
+
+/** An old-editor deck document with every widget shape's hand-typed `settings.analysis.kept` taken out (the same rule as
+ * `withoutKeptResult`; the shape's settings are a JSON string or an object). Returned as it is when nothing is removed. */
+export function withoutKeptInDocument<T>(document: T): T {
+  let changed = false;
+  const entries = records(document).map(([key, r]): [string, Rec] => {
+    const settings = r.typeName === "shape" ? settingsOf(r) : null;
+    const cut = settings ? withoutKeptResult({ settings }) : null;
+    if (!settings || !cut || cut.settings === settings) return [key, r];
+    changed = true;
+    return [key, { ...r, props: { ...r.props, settings: typeof r.props?.settings === "string" ? JSON.stringify(cut.settings) : cut.settings } }];
+  });
+  return changed ? ({ ...(document as object), store: Object.fromEntries(entries) } as T) : document;
+}

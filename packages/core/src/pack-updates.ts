@@ -224,7 +224,8 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const now = safeLogo(pack);
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
   const plan: UpdatePlan = { from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
-  return { ok: true as const, plan, ops, pack, stored: next, keptKeys: copies.filter((c) => leftOutKeys.has(c.key) && !nextKeys.has(c.key)).map((c) => c.key) };
+  return { ok: true as const, plan, ops, pack, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
+    keptKeys: [...leftOutKeys].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
 }
 
 /** What updating an installed Pack from a newer file would do (Owners and Admins); nothing is written. */

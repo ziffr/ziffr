@@ -1,6 +1,6 @@
 // What on a slide or free layout would load from another site (spec 0009, ticket #131).
 import { describe, expect, it } from "vitest";
-import { deckOutsideContent, stripOutsideContent, widgetWithoutOutside } from "./deck-content";
+import { deckOutsideContent, stripOutsideContent, widgetWithoutOutside, withoutKeptInDocument } from "./deck-content";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 const doc = (store: Record<string, unknown>) => ({ schema: { schemaVersion: 2 }, store });
@@ -78,5 +78,21 @@ describe("content from other sites", () => {
       "shape:a": shape("shape:a", "arrow"), "binding:start": bind("binding:start", "shape:a", "shape:e", "start"), "binding:end": bind("binding:end", "shape:a", "shape:w", "end"),
     });
     expect(Object.keys(stripOutsideContent(d).store).sort()).toEqual(["binding:end", "shape:a", "shape:w"]);
+  });
+});
+
+describe("withoutKeptInDocument", () => {
+  const analysis = { method: "lag", kept: { on: "2026-01-01", takeaway: { text: "secret" }, by: "p1" } };
+  it("takes a hand-typed kept result out of a widget shape's settings, as a string or an object", () => {
+    const asString = doc({ "shape:w": shape("shape:w", "ziffr-widget", { settings: JSON.stringify({ analysis }) }) });
+    const asObject = doc({ "shape:w": shape("shape:w", "ziffr-widget", { settings: { analysis } }) });
+    const a = withoutKeptInDocument(asString).store["shape:w"] as { props: { settings: string } };
+    expect(JSON.parse(a.props.settings).analysis).toEqual({ method: "lag" });
+    const b = withoutKeptInDocument(asObject).store["shape:w"] as { props: { settings: { analysis: object } } };
+    expect(b.props.settings.analysis).toEqual({ method: "lag" });
+  });
+  it("returns the same document when there is nothing to take out", () => {
+    const plain = doc({ "shape:w": shape("shape:w", "ziffr-widget", { settings: JSON.stringify({ analysis: { method: "lag" } }) }) });
+    expect(withoutKeptInDocument(plain)).toBe(plain);
   });
 });
