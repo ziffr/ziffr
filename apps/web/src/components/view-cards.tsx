@@ -66,7 +66,8 @@ export function ViewPicture({ template, view = NOTHING, drawing = false, data, r
 }
 
 type CardProps = Omit<React.LiHTMLAttributes<HTMLLIElement>, "children"> & {
-  name: string;
+  /** The name; a node where a search marks the part that matched. */
+  name: React.ReactNode;
   blurb?: string;
   /** Why the picture shows Sample Data, if it does for a reason. */
   why?: string | null;

@@ -1,11 +1,13 @@
 "use client";
-// A dashboard's Add widget panel (GLOSSARY: Pool, Widget Template, Preview, Slot, Slide-over; #1338): the Pool as cards. Every
-// style is drawn with the picked Metric, as in the Gallery, after the Note Widget; then come the Metrics, the saved widgets, the
-// team's templates and the View Designs. On a wide screen it stands beside the dashboard, so cards are dragged onto it; on a narrower one
-// it is the Slide-over and a card is tapped. It draws only what the page holds of the person (series it lacks are fetched
+// A dashboard's Add widget panel (GLOSSARY: Pool, Widget Template, Preview, Slot, Slide-over; #1338, #3163): the Pool as cards,
+// search first. One search field on top, the recent Metrics as chips (a quicker way to set "Show"), then sections that fold, each
+// with a count and a header that stays while you scroll: My widgets, Your words, Views, Analyses, Findings, Metrics, then the
+// team's templates. Typing opens only the sections with a match and marks it. Which sections are folded is local state, kept nowhere.
+// Every style is drawn with the picked Metric, as in the Gallery. On a wide screen it stands beside the dashboard, so cards are
+// dragged onto it; on a narrower one it is the Slide-over (a bottom sheet on a phone) and a card is tapped. It draws only what the page holds of the person (series it lacks are fetched
 // through the core, for Metrics they see), and adding goes through the caller, to the same placeWidget as before.
 import { useMemo, useState, useTransition } from "react";
-import { GripVertical, Info, Plus, Search, Sigma, StickyNote, Trash2 } from "lucide-react";
+import { ChevronRight, GripVertical, Info, Plus, Search, Sigma, StickyNote, Trash2 } from "lucide-react";
 import { tellApart } from "@ziffr/core/metric-names";
 import { inUse } from "@ziffr/core/metric-row";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
@@ -57,7 +59,7 @@ type Props = {
 
 /** The panel beside the dashboard (`docked`), else in the Slide-over; there a card is tapped, not dragged. */
 export function AddWidget({ docked, onClose, onDrag, ...props }: Props & { docked: boolean; onClose: () => void }) {
-  if (!docked) return <SlideOverWindow title="Add widget" description="Tap a card to add it to the dashboard." onClose={onClose}><Cards {...props} /></SlideOverWindow>;
+  if (!docked) return <SlideOverWindow short title="Add widget" description="Tap a card to add it to the dashboard." onClose={onClose}><Cards {...props} /></SlideOverWindow>;
   return (
     <BesidePanel id="add-widget" title="Add widget" hint="Drag a card onto the dashboard, or press + for the next free place." onClose={onClose}>
       <Cards {...props} onDrag={onDrag} />
@@ -87,18 +89,47 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   // What was deleted from here goes at once, also in the Slide-over, which shows what it was opened with.
   const [gone, setGone] = useState<string[]>([]);
   const [about, setAbout] = useState<number | null>(null);
+  // The sections that are unfolded: My widgets when there are some, else the Views (a new person would meet a list of folded headers only).
+  const [open, setOpen] = useState<Set<string>>(() => new Set([saved.some((w) => w.template !== "canvas") ? "my" : "metric"]));
+  // The Metrics the chips offer: those the person's saved widgets draw first, then the first by name; a pick moves to the front.
+  const [recent, setRecent] = useState<number[]>(() => {
+    const own = saved.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings));
+    return [...new Set([...(metricId !== null ? [metricId] : []), ...own, ...choices.map((m) => m.id)])].filter((id) => choices.some((m) => m.id === id)).slice(0, 6);
+  });
+  const choose = (id: number) => { setPicked(id); onPick(id); setRecent((r) => (r.includes(id) ? r : [id, ...r].slice(0, 6))); };
   // Offered Metrics, as their own rows below the Workspace's: names only, drawn once added (the page holds no numbers of them).
   const offer = useOfferedPick(dashboardId, dashboardId !== undefined);
 
-  const match = (...words: string[]) => words.some((w) => w.toLowerCase().includes(q.trim().toLowerCase()));
-  const note = match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words");
-  const styles = TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((t) => t.kind === g.kind && match(t.label, t.blurb)) })).filter((g) => g.items.length);
-  const metrics = choices.filter((m) => match(m.name));
-  const widgets = saved.filter((w) => !gone.includes(`w${w.id}`) && w.template !== "canvas" && match(w.title ?? "", templateOf(w).label));
-  const templates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && !gone.includes(`t${t.id}`) && match(t.name, t.description));
-  const { own, packs } = widgetTemplatesByPack(templates);
-  const designs = (data.designs ?? []).filter((d) => match(d.name, d.body.description ?? ""));
-  const nothing = !!q && !note && !styles.length && !metrics.length && !widgets.length && !templates.length && !designs.length;
+  /** What the panel offers for a search text ("" is everything): the counts of a folded section come from the same lists. */
+  const find = (text: string) => {
+    const t = text.trim().toLowerCase();
+    const match = (...words: string[]) => words.some((w) => w.toLowerCase().includes(t));
+    const templates = data.templates.filter((x): x is WidgetTemplate => x.kind === "widget" && !gone.includes(`t${x.id}`) && match(x.name, x.description));
+    return {
+      note: match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words"),
+      styles: TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((x) => x.kind === g.kind && match(x.label, x.blurb)) })).filter((g) => g.items.length),
+      metrics: choices.filter((m) => match(m.name)),
+      widgets: saved.filter((w) => !gone.includes(`w${w.id}`) && w.template !== "canvas" && match(w.title ?? "", templateOf(w).label)),
+      templates: widgetTemplatesByPack(templates),
+      designs: (data.designs ?? []).filter((d) => match(d.name, d.body.description ?? "")),
+      offered: (offer?.groups ?? []).map((g) => ({ source: g.source, rows: g.metrics.filter((m) => match(m.name)) })),
+    };
+  };
+  const query = q.trim();
+  const found = find(q);
+  const all = find("");
+  const { note, styles, metrics, widgets, designs } = found;
+  const { own, packs } = found.templates;
+  const nothing = !!query && !note && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !found.offered.some((g) => g.rows.length);
+  // A search opens every section with a match; otherwise the person's own folding rules (kept in this panel only).
+  const isOpen = (id: string) => (query ? true : open.has(id));
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
+  /** A name with the text searched for marked in it. */
+  const hl = (text: string) => <Marked text={text} find={query} />;
+  /** A folding section: a header that is a button (hidden unless something matches a search), its content only while open. */
+  const fold = (id: string, title: string, count: number, total: number, children: React.ReactNode, hint?: string) => (
+    <Fold key={id} id={id} title={title} hint={hint} count={query ? `${count} of ${total}` : String(total)} open={isOpen(id)} onToggle={() => toggle(id)}>{children}</Fold>
+  );
   const startWith = metric ? [metric.id] : [];
   /** One Widget Template's card, in the team's section and in each Pack's. */
   const templateCard = (t: WidgetTemplate) => card({
@@ -126,7 +157,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
       <ViewCard
         key={id}
         compact
-        name={name}
+        name={hl(name)}
         blurb={blurb}
         why={why}
         title={blurb}
@@ -161,8 +192,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
     );
   };
 
-  const styleCards = (g: (typeof styles)[number]) => (
-    <Section key={g.kind} title={g.title}>
+  const styleCards = (g: (typeof styles)[number]) => fold(g.kind, g.title, g.items.length, all.styles.find((x) => x.kind === g.kind)?.items.length ?? g.items.length, (
       <ul className={CARDS}>
         {g.items.map((t) => {
           const view = viewOf(t.id);
@@ -174,77 +204,95 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
           });
         })}
       </ul>
-    </Section>
-  );
+  ));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="space-y-2">
+        <div className="relative">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search widgets and Metrics" aria-label="Search what you can add" autoComplete="off" className="pl-8 max-lg:h-11" />
+        </div>
+        {recent.length > 0 && (
+          // One row that scrolls on its own: the page and the panel never scroll sideways.
+          <div role="group" aria-label="Show with a recent Metric" className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+            {recent.map((id) => {
+              const m = choices.find((c) => c.id === id)!;
+              const label = `${m.name}${notes.has(m.id) ? ` (${notes.get(m.id)})` : ""}`;
+              return (
+                <Button key={id} type="button" variant={metric?.id === id ? "default" : "outline"} size="sm" aria-pressed={metric?.id === id} title={label} className="max-w-48 shrink-0 rounded-full max-lg:h-11" onClick={() => choose(id)}>
+                  <span className="truncate">{label}</span>
+                </Button>
+              );
+            })}
+          </div>
+        )}
         {choices.length > 0 ? (
           <label className="flex items-center gap-2 text-sm">
             <span className="shrink-0 font-medium">Show:</span>
-            <NativeSelect className="w-full min-w-0 [&>select]:max-lg:h-11" value={metric?.id ?? ""} onChange={(e) => { setPicked(Number(e.target.value)); onPick(Number(e.target.value)); }}>
+            <NativeSelect className="w-full min-w-0 [&>select]:max-lg:h-11" value={metric?.id ?? ""} onChange={(e) => choose(Number(e.target.value))}>
               {choices.map((m) => <NativeSelectOption key={m.id} value={m.id}>{m.name}{notes.has(m.id) ? ` (${notes.get(m.id)})` : ""}</NativeSelectOption>)}
             </NativeSelect>
           </label>
         ) : (
           <p className="text-sm text-muted-foreground">No metrics yet. <PhoneAwareLink plain href="/metrics/new" className="underline">Describe your first one</PhoneAwareLink>; metrics teammates share with you show up here too.</p>
         )}
-        <div className="relative">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search what you can add" className="pl-8 max-lg:h-11" />
-        </div>
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">{nothing ? "Nothing matches." : ""}</p>
-      {note && (
-        <Section title="Your words">
-          <div data-card="note">
-            {row({
-              name: TEMPLATES.note.label,
-              source: { type: "spec", template: "note", metricIds: [] },
-              children: <><span className="flex items-center gap-1.5"><StickyNote aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />{TEMPLATES.note.label}</span><span className="block text-xs text-muted-foreground">{TEMPLATES.note.blurb}</span></>,
-            })}
-          </div>
-        </Section>
-      )}
+      {(widgets.length > 0 || !query) && fold("my", "My widgets", widgets.length, all.widgets.length, (
+        <ul className={CARDS}>
+          {widgets.map((w) => card({
+            id: `w${w.id}`, name: w.title ?? templateOf(w).label, blurb: templateOf(w).label, source: { type: "widget", id: w.id },
+            // A saved widget is the person's own: its card draws their data, never more than placing it would show.
+            picture: () => <SavedPicture widget={w} data={data} reflow={phone} />,
+            more: <Button variant="ghost" size="icon-sm" className="max-lg:size-11" title="Delete saved widget" aria-label={`Delete ${w.title}`} onClick={() => start(async () => { if (!told(await deleteSavedWidget(w.id))) setGone((g) => [...g, `w${w.id}`]); })}><Trash2 aria-hidden /></Button>,
+          }))}
+        </ul>
+      ), widgets.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Widget”.")}
+      {note && fold("note", "Your words", 1, 1, (
+        <div data-card="note">
+          {row({
+            name: TEMPLATES.note.label,
+            source: { type: "spec", template: "note", metricIds: [] },
+            children: <><span className="flex items-center gap-1.5"><StickyNote aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />{hl(TEMPLATES.note.label)}</span><span className="block text-xs text-muted-foreground">{TEMPLATES.note.blurb}</span></>,
+          })}
+        </div>
+      ))}
       {styles.map(styleCards)}
-      {metrics.length > 0 && (
-        <Section title="Metrics" hint="On its own, as Number + sparkline.">
-          <ul className="space-y-0.5">
-            {metrics.map((m) => (
-              <li key={m.id}>
-                {/* Pointing at it starts fetching its series, so it is usually there by the time it is dropped (ticket #125). */}
-                {row({
-                  name: m.name,
-                  source: { type: "metric", id: m.id },
-                  onPointerEnter: () => void ensure([m.id]),
-                  more: <Button variant="ghost" size="icon-sm" className="max-lg:size-11" title="About it" aria-label={`About ${m.name}`} aria-expanded={about === m.id} onClick={() => { void ensure([m.id]); setAbout(about === m.id ? null : m.id); }}><Info aria-hidden /></Button>,
-                  children: <>
-                    <span className="flex items-center gap-1.5"><span className="break-words">{m.name}</span>{m.formula && <Sigma aria-label="derived" className="size-3.5 shrink-0 text-muted-foreground" />}</span>
-                    <span className="block text-xs text-muted-foreground">{notes.get(m.id) ?? [PERIOD_LABEL[m.period], m.owner_id !== data.viewer && firstName(m.owner_id)].filter(Boolean).join(", ")}</span>
-                  </>,
-                })}
-                {about === m.id && <div className="stock mx-2 mb-2 rounded-[var(--radius-card)] p-3"><MetricPreview metric={m} data={data} /></div>}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {offer && offer.groups.map((g) => {
-        const rows = g.metrics.filter((m) => match(m.name));
-        if (!rows.length) return null;
+      {metrics.length > 0 && fold("metrics", "Metrics", metrics.length, all.metrics.length, (
+        <ul className="space-y-0.5">
+          {metrics.map((m) => (
+            <li key={m.id}>
+              {/* Pointing at it starts fetching its series, so it is usually there by the time it is dropped (ticket #125). */}
+              {row({
+                name: m.name,
+                source: { type: "metric", id: m.id },
+                onPointerEnter: () => void ensure([m.id]),
+                more: <Button variant="ghost" size="icon-sm" className="max-lg:size-11" title="About it" aria-label={`About ${m.name}`} aria-expanded={about === m.id} onClick={() => { void ensure([m.id]); setAbout(about === m.id ? null : m.id); }}><Info aria-hidden /></Button>,
+                children: <>
+                  <span className="flex items-center gap-1.5"><span className="break-words">{hl(m.name)}</span>{m.formula && <Sigma aria-label="derived" className="size-3.5 shrink-0 text-muted-foreground" />}</span>
+                  <span className="block text-xs text-muted-foreground">{notes.get(m.id) ?? [PERIOD_LABEL[m.period], m.owner_id !== data.viewer && firstName(m.owner_id)].filter(Boolean).join(", ")}</span>
+                </>,
+              })}
+              {about === m.id && <div className="stock mx-2 mb-2 rounded-[var(--radius-card)] p-3"><MetricPreview metric={m} data={data} /></div>}
+            </li>
+          ))}
+        </ul>
+      ), "On its own, as Number + sparkline.")}
+      {offer && found.offered.map((g, i) => {
+        if (!g.rows.length) return null;
         const full = offer.used >= offer.limit;
-        return (
-          <Section key={g.source} title={`From ${g.source}`} hint="Offered to this Workspace. On its own, as Number + sparkline.">
+        return fold(`from-${g.source}`, `From ${g.source}`, g.rows.length, all.offered[i]?.rows.length ?? g.rows.length, (
+          <>
             <ul className="space-y-0.5">
-              {rows.map((m) => (
+              {g.rows.map((m) => (
                 <li key={m.id}>
                   {row({
                     name: m.name,
                     source: { type: "metric", id: m.id },
                     disabled: full,
                     children: <>
-                      <span className="flex items-center gap-1.5"><span className="break-words">{m.name}</span><OfferedBadge /></span>
+                      <span className="flex items-center gap-1.5"><span className="break-words">{hl(m.name)}</span><OfferedBadge /></span>
                       <span className="block text-xs text-muted-foreground">{PERIOD_LABEL[m.period]}{m.unit ? `, ${m.unit}` : ""}</span>
                     </>,
                   })}
@@ -252,43 +300,25 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               ))}
             </ul>
             {full && <p role="status" className="px-2 pt-1 text-xs text-muted-foreground">{OFFERED_PICK_WORDS.dashboardFull}</p>}
-          </Section>
-        );
+          </>
+        ), "Offered to this Workspace. On its own, as Number + sparkline.");
       })}
-      {(widgets.length > 0 || !q) && (
-        <Section title="My Widgets" hint={widgets.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Widget”."}>
-          <ul className={CARDS}>
-            {widgets.map((w) => card({
-              id: `w${w.id}`, name: w.title ?? templateOf(w).label, blurb: templateOf(w).label, source: { type: "widget", id: w.id },
-              // A saved widget is the person's own: its card draws their data, never more than placing it would show.
-              picture: () => <SavedPicture widget={w} data={data} reflow={phone} />,
-              more: <Button variant="ghost" size="icon-sm" className="max-lg:size-11" title="Delete saved widget" aria-label={`Delete ${w.title}`} onClick={() => start(async () => { if (!told(await deleteSavedWidget(w.id))) setGone((g) => [...g, `w${w.id}`]); })}><Trash2 aria-hidden /></Button>,
-            }))}
-          </ul>
-        </Section>
-      )}
-      {(own.length > 0 || !q) && (
-        <Section title="The team’s templates" hint={own.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Template”."}>
-          <ul className={CARDS}>{own.map(templateCard)}</ul>
-        </Section>
-      )}
-      {packs.map((p) => (
-        <Section key={p.pack} title={p.title}>
-          <ul className={CARDS}>{p.items.map(templateCard)}</ul>
-        </Section>
+      {(own.length > 0 || !query) && fold("team", "The team’s templates", own.length, all.templates.own.length, (
+        <ul className={CARDS}>{own.map(templateCard)}</ul>
+      ), own.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Template”.")}
+      {packs.map((p) => fold(`pack-${p.pack}`, p.title, p.items.length, all.templates.packs.find((x) => x.pack === p.pack)?.items.length ?? p.items.length, (
+        <ul className={CARDS}>{p.items.map(templateCard)}</ul>
+      )))}
+      {designs.length > 0 && fold("designs", "The Workspace’s View Designs", designs.length, all.designs.length, (
+        <ul className={CARDS}>
+          {designs.map((d) => card({
+            id: `d${d.id}`, name: d.name, blurb: d.body.description,
+            // Placed with the design as the Workspace keeps it; the core looks it up again by its id.
+            source: { type: "spec", template: "design", metricIds: [], settings: { ...designTemplate(d.body).settings, design: { id: d.id, body: d.body } } },
+            picture: () => <DesignPicture design={d} data={data} reflow={phone} />,
+          }))}
+        </ul>
       ))}
-      {designs.length > 0 && (
-        <Section title="The Workspace’s View Designs">
-          <ul className={CARDS}>
-            {designs.map((d) => card({
-              id: `d${d.id}`, name: d.name, blurb: d.body.description,
-              // Placed with the design as the Workspace keeps it; the core looks it up again by its id.
-              source: { type: "spec", template: "design", metricIds: [], settings: { ...designTemplate(d.body).settings, design: { id: d.id, body: d.body } } },
-              picture: () => <DesignPicture design={d} data={data} reflow={phone} />,
-            }))}
-          </ul>
-        </Section>
-      )}
     </div>
   );
 }
@@ -296,16 +326,32 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
 /** Two cards to a row; one on a phone, where a picture scaled to half the screen cannot be read. */
 const CARDS = "grid grid-cols-1 gap-3 sm:grid-cols-2";
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+/** A section that folds: its header is a button (a disclosure) that stays at the top while the list scrolls; the count says how much is inside. */
+function Fold({ id, title, hint, count, open, onToggle, children }: { id: string; title: string; hint?: string; count: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="space-y-2">
-      <div>
-        <h3 className="text-xs font-medium tracking-normal text-muted-foreground">{title}</h3>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
-      {children}
+      <h3 className="sticky top-0 z-10 text-sm font-semibold tracking-normal">
+        <Button type="button" variant="outline" aria-expanded={open} aria-controls={`add-widget-${id}`} onClick={onToggle} className="h-auto min-h-11 w-full justify-start gap-2 bg-card px-3 dark:bg-card dark:hover:bg-muted text-left text-sm font-semibold">
+          <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+          <span className="min-w-0 flex-1 truncate">{title}</span>
+          <span className="shrink-0 text-xs font-normal text-muted-foreground">{count}</span>
+        </Button>
+      </h3>
+      {open && (
+        <div id={`add-widget-${id}`} className="space-y-2">
+          {hint && <p className="px-1 text-xs text-muted-foreground">{hint}</p>}
+          {children}
+        </div>
+      )}
     </section>
   );
+}
+
+/** A name with the first place the search text occurs marked; plain when nothing is searched. */
+function Marked({ text, find }: { text: string; find: string }) {
+  const at = find ? text.toLowerCase().indexOf(find.toLowerCase()) : -1;
+  if (at < 0) return <>{text}</>;
+  return <>{text.slice(0, at)}<mark className="rounded-sm bg-chart-3/35 text-inherit">{text.slice(at, at + find.length)}</mark>{text.slice(at + find.length)}</>;
 }
 
 /** A saved widget drawn from the person's data; its series are asked for once its card is in view. */

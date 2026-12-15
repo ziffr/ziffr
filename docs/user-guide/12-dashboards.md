@@ -145,14 +145,15 @@ On a phone, edit mode shows a note at the top that this is easier on a larger sc
 
 ### Adding a widget
 
-**Add widget** (in the toolbar, or the empty card on the grid) opens a panel with everything you can put on the dashboard, drawn as cards like those in the [Gallery](#gallery). On a wide screen (1024 pixels and more) the panel stands on the right and the dashboard stays in view and usable beside it; where that leaves little room, the dashboard keeps its arrangement and is drawn smaller while the panel is open. On a narrower screen the panel opens over the page (it covers a phone). Close it with **×** or Escape. [Analyze](13-analyze.md#putting-metrics-on-the-canvas) adds Metrics to its canvas the same way.
+**Add widget** (in the toolbar, or the empty card on the grid) opens a panel with everything you can put on the dashboard, drawn as cards like those in the [Gallery](#gallery). On a wide screen (1024 pixels and more) the panel stands on the right and the dashboard stays in view and usable beside it; where that leaves little room, the dashboard keeps its arrangement and is drawn smaller while the panel is open. On a narrower screen the panel opens over the page; on a phone it rises from the bottom as a sheet. Close it with **×** or Escape. [Analyze](13-analyze.md#putting-metrics-on-the-canvas) adds Metrics to its canvas the same way.
 
-- **Show:** picks the Metric the cards are drawn with. It starts with the first Metric by name that the dashboard does not show yet. Metrics that share a name show their owner (or, for one owner, the period and unit) next to the name.
-- **Search** narrows everything in the panel by name.
+- **Search**, at the top, narrows everything in the panel by name. While you type, only the sections with a match are open, each shows how many of its cards match ("3 of 11"), and the matching letters are marked.
+- **Show:** picks the Metric the cards are drawn with. It starts with the first Metric by name that the dashboard does not show yet. Metrics that share a name show their owner (or, for one owner, the period and unit) next to the name. Above it, a row of the Metrics you used last is a faster way to set it: tap one. The row scrolls sideways inside itself.
+- The rest of the panel is sections that fold: tap a section's title to open or close it. Only **My widgets** is open when the panel opens (**Views** if you saved none yet); the folding is remembered only while the panel is open. The sections are, in this order:
 - **Your words**: the [Note widget](#note-widget), for your own words beside the numbers.
 - **Views**, **Analyses** and **Findings** are the built-in **Widget Templates**, each drawn with the picked Metric. A card that your Metric cannot fill is drawn with **Sample Data**; on a phone the reason is written under it, on a wider screen it shows when you point at the card.
 - **Metrics**: every Metric you can see, except **Archived Metrics**, to add on its own. A derived Metric has a Σ mark. **ⓘ** shows what a Metric is before you add it, as [on Analyze](13-analyze.md): its description, how often it is counted and in which unit, its owner and where its values come from, as far as you may see them, then its latest value with the period and a small line of its recent values. If you see no Metric yet, the panel links to **Describe your first one**.
-- **My Widgets**: the Widgets you saved (see [Saving a widget](#saving-a-widget)), drawn with your own values. The bin on a card deletes it from your saved Widgets, without asking; Widgets already placed from it stay.
+- **My widgets**, first: the Widgets you saved (see [Saving a widget](#saving-a-widget)), drawn with your own values. The bin on a card deletes it from your saved Widgets, without asking; Widgets already placed from it stay.
 - **The team's templates**: Widget Templates colleagues saved, drawn with Sample Data. Each has its own **⋯** menu. Everyone sees **Versions…**, which opens the versions in a panel beside the page. Only the person who saved it sees **Rename…** (its name and "What it is for") and **Delete**. Deleting asks first; Widgets made from it stay as they are.
 - **From the Starter Kit “…”**: the Widget Templates an installed [Starter Kit](19-starter-kits.md) brought, in a group of their own for each Starter Kit, under the Starter Kit's name. They work like the team's templates. One that stays when the Starter Kit is [uninstalled](19-starter-kits.md#uninstalling-a-starter-kit) moves to the team's templates.
 - **The Workspace's View Designs**, when Owners or Admins added some (see [View Designs](13-analyze.md#view-designs)).
@@ -339,7 +340,7 @@ A Widget that takes a list of Metrics, such as the Correlation matrix, can show 
 
 ### Saving a widget
 
-**Save as…** → **Widget** asks for a name ("Save to your widgets as:") and keeps a copy in **My Widgets**. From there you can add it to any dashboard with [Add widget](#adding-a-widget), or drag it onto a slide from a deck's Pool. Each placement is an independent copy.
+**Save as…** → **Widget** asks for a name ("Save to your widgets as:") and keeps a copy in **My widgets**. From there you can add it to any dashboard with [Add widget](#adding-a-widget), or drag it onto a slide from a deck's Pool. Each placement is an independent copy.
 
 **Save as…** → **Template…** saves the Widget as a team Widget Template that everyone in the Workspace can use with their own Metrics. Only you can change it later. The panel asks:
 
@@ -449,7 +450,7 @@ A **Note widget** holds your own words, to say what is behind the numbers beside
 
 Only the dashboard's owner and its Editors write it; everyone who sees the dashboard reads it, in Grid and Read, when presenting, in a Snapshot, on a View Link and on a deck's slide you add it to. The words are shown exactly as written, as plain text: nothing in them becomes a link or formatting, and Placeholders such as {latest} are not filled in. Where the words are longer than the Widget, it scrolls; in the Read view and in a phone's one column it is as tall as its words need.
 
-A Snapshot keeps the note as it was; its owner and Editors can correct the words under **Write**, like any words of a Snapshot. A Note widget is moved, resized, copied (**Add to…**), saved to **My Widgets** and restored from **Versions** like any other. Templates keep no notes: saving a dashboard as a Dashboard Template, or a slide with a note as a layout, leaves the note out and says so, so no Starter Kit carries one either. The Workspace Export does not carry Note widgets and lists the dashboards that lose them. A program or assistant reads a note with the dashboard and neither adds nor changes one.
+A Snapshot keeps the note as it was; its owner and Editors can correct the words under **Write**, like any words of a Snapshot. A Note widget is moved, resized, copied (**Add to…**), saved to **My widgets** and restored from **Versions** like any other. Templates keep no notes: saving a dashboard as a Dashboard Template, or a slide with a note as a layout, leaves the note out and says so, so no Starter Kit carries one either. The Workspace Export does not carry Note widgets and lists the dashboards that lose them. A program or assistant reads a note with the dashboard and neither adds nor changes one.
 
 ## Free layout
 
