@@ -176,6 +176,8 @@ describe("get_starter (ticket #1466)", () => {
     for (const name of ["how_did_we_do", "why_did_it_change", "will_we_make_it"]) {
       const text = textOf(await client.getPrompt({ name }));
       expect(text, name).toContain("My suggestion (not from Ziffr)");
+      expect(text, name).toMatch(/never 91\.53846153846153[^]*under budget[^]*never "104 % of budget"[^]*only for the span you read/);
+      expect(text, name).toContain("on every suggested next step in any later message");
       expect(text, name).toMatch(/every direction \(up, down, faster, slower\)[^]*never from your memory of the trend[^]*latest period rose, say so, even when the longer trend is down/);
     }
   });
