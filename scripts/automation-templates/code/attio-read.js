@@ -58,17 +58,23 @@ let undated = 0;
 let stagedClosed = 0;
 const ownerOf = (d) => { const a = valueOf(d, 'owner'); return String((a && a.referenced_actor_id) || ''); };
 const titleOf = (d) => { const v = valueOf(d, 'stage'); return v && v.status ? String(v.status.title) : ''; };
-// A currency attribute of a deal: null when it has no value, else { amount, code } (a value needs a currency, unless it is 0).
-const price = (d, slug, what) => {
+// A money attribute of a deal: null when it has no value, else { amount, code } (a value needs a currency, unless it is 0).
+// A currency attribute carries its own code. A plain number attribute (Attio's "number" type, `value`) has none: it is read in the
+// currency of the deal's own value (`dealCode`).
+const price = (d, slug, what, dealCode) => {
   const v = valueOf(d, slug);
-  if (!v || v.currency_value === null || v.currency_value === undefined) return null;
-  const amount = Number(v.currency_value);
+  if (!v) return null;
+  const plain = v.currency_value === null || v.currency_value === undefined;
+  const raw = plain ? v.value : v.currency_value;
+  if (raw === null || raw === undefined || (plain && typeof raw !== 'number' && typeof raw !== 'string')) return null;
+  const amount = Number(raw);
   if (!Number.isFinite(amount)) throw new Error('Attio gave a deal ' + what + ' that is not a number. No figure was sent.');
-  const code = v.currency_code === null || v.currency_code === undefined ? '' : String(v.currency_code).trim().toUpperCase();
+  const own = v.currency_code === null || v.currency_code === undefined ? '' : String(v.currency_code).trim().toUpperCase();
+  const code = own !== '' ? own : plain ? dealCode : '';
   if (amount !== 0 && !/^[A-Z]{3}$/.test(code)) throw new Error('A deal that counts has a ' + what + ' (' + slug.slice(0, 60) + ') but no currency_code, so it cannot be added up. Set a currency on it in Attio. No figure was sent.');
   return { amount, code };
 };
-// The commit flag: a checkbox (value true/false), or a select or status whose title (or a text whose value) is one of commitTrueValues.
+// The commit flag: a checkbox (value true; an unchecked one has no value at all, which is not committed), or a select or status whose title (or a text whose value) is one of commitTrueValues.
 const isCommit = (d) => {
   if (!commitAttr) return false;
   const v = valueOf(d, commitAttr);
@@ -82,7 +88,8 @@ const take = (d, kind, flags) => {
   const v = price(d, valueAttr, 'value');
   if (!v) unpriced++;
   const open = kind === 'open';
-  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value') : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value') : null, q: false, y: false, next: false, commit: false, ...flags });
+  const dealCode = v ? v.code : '';
+  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, next: false, commit: false, ...flags });
 };
 // A closed deal counts by its close date, or when its stage was set if there is no close date attribute.
 const closedOn = (d, what) => {

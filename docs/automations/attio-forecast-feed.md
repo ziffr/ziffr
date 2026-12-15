@@ -58,19 +58,23 @@ Attio's stages are free text and Attio has no forecast category, so the template
 | `lost` | Stages that mean a deal is lost. | `Lost` |
 | `open` | Stages of a deal that can still close. This is how "open" is decided. | `Lead`, `In Progress` |
 
+The titles must match exactly, emoji included. Copy them from the message of the run: when a title is wrong it lists the stages Attio has, printed exactly. For a default Attio the four lists are: open: `Lead`, `In Progress`; won: `Won 🎉`; lost: `Lost`.
+
 Before any deal is read the run asks Attio for the stages of the Deals object and **stops, listing what it found,** if a title is not one of them, if a title is in two of `won`, `lost` and `open`, or if you named a Metric for lost deals and left `lost` empty. (Commit, worst and best case are no longer set by stage.)
+
+`closeDateAttribute` is the slug of a date attribute, for example `close_date`.
 
 **The node Settings** names the attributes of your deals that hold the numbers. Their slugs are yours, so they have **no real default**: as shipped each is a placeholder, which counts as "not set".
 
 | Setting | What it is | Not set means |
 |---|---|---|
 | `valueAttribute` | The deal's value V, a currency attribute. | The standard `value`. |
-| `worstAttribute` | W, the worst-case value: a currency attribute (any currency; it carries its own `currency_code`). | No worst-case figure can be sent: naming a worst Metric then stops the run with a message. |
-| `bestAttribute` | B, the best-case value, a currency attribute. | The same for best. |
-| `commitAttribute` | C, the commit flag. | Commit, worst and best need it (worst and best count uncommitted deals only): naming one of those Metrics without it stops the run. Pipeline needs no flag. |
+| `worstAttribute` | W, the worst-case value, for example `worst`: a number or a currency attribute. A currency attribute carries its own `currency_code`; worst and best are read in the currency of the deal's own value if they are plain numbers. | No worst-case figure can be sent: naming a worst Metric then stops the run with a message. |
+| `bestAttribute` | B, the best-case value, for example `best`: a number or a currency attribute, read the same way. | The same for best. |
+| `commitAttribute` | C, the commit flag, for example `commit_3`. | Commit, worst and best need it (worst and best count uncommitted deals only): naming one of those Metrics without it stops the run. Pipeline needs no flag. |
 | `commitTrueValues` | The words that mean yes for a commit flag that is a select, status or text: a comma-separated line (`Yes,True`) or a list (`["Yes","True"]`), not case-sensitive. | `Yes,True`. |
 
-**Shapes of the commit flag that are read:** a **checkbox** (on is committed, off is not); a **select** or a **status**, committed when the title of the chosen option is one of `commitTrueValues`; and a **text** attribute whose text is one of them. A deal with no flag set is **not committed**. Any other attribute type (a number, a currency, a date) stops the run with a message naming `commitAttribute`; the flag is never guessed.
+**Shapes of the commit flag that are read:** a **checkbox** (checked is committed; Attio sends no value for an unchecked box, and that is read as not committed); a **select** or a **status**, committed when the title of the chosen option is one of `commitTrueValues`; and a **text** attribute whose text is one of them. A deal with no flag set is **not committed**. Any other attribute type (a number, a currency, a date) stops the run with a message naming `commitAttribute`; the flag is never guessed.
 
 Amount is the deal's value attribute; owner is the deal's `owner`, Attio's workspace member id (a UUID). All of V, W and B are converted like any amount, each with its **own** currency (see [Other currencies](#other-currencies)).
 

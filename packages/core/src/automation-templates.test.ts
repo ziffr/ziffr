@@ -1624,3 +1624,66 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     expect(stages).not.toMatch(/commit:|bestCase|worstCase/);
   });
 });
+
+// ---- Attio forecast: a real Attio workspace's shapes (ids replaced; numbers, titles and dates kept) ----
+
+describe("attio-forecast: deals as a real Attio workspace sends them", () => {
+  const wf = load("attio-forecast-feed.json");
+  const item = (extra: Param) => ({ active_from: "2026-01-01T00:00:00.000000000Z", active_until: null, created_by_actor: { type: "workspace-member", id: "00000000-0000-4000-8000-0000000000aa" }, ...extra });
+  /** worst/best are plain numbers (no currency_code), the commit checkbox has an EMPTY values array when unchecked. */
+  const real = (n: number, stage: string, v: number, worst: number | null, best: number | null, commit: boolean, close: string) => ({
+    id: { workspace_id: "00000000-0000-4000-8000-000000000001", object_id: "00000000-0000-4000-8000-000000000002", record_id: "00000000-0000-4000-8000-00000000000" + n },
+    values: {
+      name: [item({ attribute_type: "text", value: "Deal " + n })],
+      stage: [item({ attribute_type: "status", status: { id: { status_id: "00000000-0000-4000-8000-0000000001" + n }, title: stage, is_archived: false } })],
+      value: [item({ attribute_type: "currency", currency_value: v, currency_code: "USD" })],
+      worst: worst === null ? [] : [item({ attribute_type: "number", value: worst })],
+      best: best === null ? [] : [item({ attribute_type: "number", value: best })],
+      commit_3: commit ? [item({ attribute_type: "checkbox", value: true })] : [],
+      close_date: [item({ attribute_type: "date", value: close })],
+      owner: [item({ attribute_type: "actor-reference", referenced_actor_type: "workspace-member", referenced_actor_id: "00000000-0000-4000-8000-0000000000bb" })],
+    },
+  });
+  const deals = [
+    real(1, "Lead", 1000, 500, 2500, false, "2027-03-31"),
+    real(2, "In Progress", 2000, null, null, false, "2027-02-01"),
+    real(3, "Won 🎉", 3000, 3000, 3000, true, "2026-12-01"),
+    real(4, "Lost", 500, 1000, 1500, false, "2026-12-14"),
+    real(5, "In Progress", 5000, 3000, 6000, true, "2026-12-31"),
+    real(6, "Lost", 1750, null, 2650, true, "2026-12-15"),
+  ];
+  const stages = { won: ["Won 🎉"], lost: ["Lost"], open: ["Lead", "In Progress"] };
+  const settings = { homeCurrency: "USD", closeDateAttribute: "close_date", valueAttribute: "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value", commitAttribute: "commit_3", commitTrueValues: "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True", worstAttribute: "worst", bestAttribute: "best",
+    pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "n-pipeline", nextCommitMetric: "n-commit", nextWorstMetric: "n-worst", nextBestMetric: "n-best", closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "y-won", yearLostMetric: "y-lost" };
+  // Today 2026-12-15, Fiscal Year from January.
+  const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
+  const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as { status: { title: string } }).status.title));
+  const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
+    "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
+
+  it("adds up the six real deals: worst and best are plain numbers in the deal's own currency, an unchecked box is not committed", async () => {
+    const out = await run();
+    const v = Object.fromEntries((out[0].json.rows as { metric: string; value: number }[]).map((r) => [r.metric, r.value]));
+    expect(v).toMatchObject({ pipeline: 5000, commit: 5000, worst: 0, best: 0, won: 3000, lost: 2250, "n-pipeline": 3000, "n-commit": 0, "n-worst": 500, "n-best": 2500, "y-won": 3000, "y-lost": 2250 });
+    expect(v.worst + v.commit).toBeLessThanOrEqual(v.pipeline);
+    expect(v["n-worst"] + v["n-commit"]).toBeLessThanOrEqual(v["n-pipeline"]);
+    const why = (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
+    expect(why).toMatch(/1 of 2 uncommitted deal\(s\) closing next quarter have no worst and count 0/);
+    expect(why).toMatch(/1 of 2 uncommitted deal\(s\) closing next quarter have no best and count 0/);
+  });
+
+  it("a plain-number worst case on a deal whose value has no currency stops the run in plain words", async () => {
+    const bad = real(7, "Lead", 100, 50, null, false, "2026-12-20");
+    (bad.values.value[0] as { currency_code: string | null }).currency_code = null;
+    await expect(run([...deals, bad])).rejects.toThrow(/no currency_code/);
+  });
+
+  it("matches the stage titles exactly, emoji included, and prints the titles Attio has so they can be copied", async () => {
+    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
+    expect((await check(stages))[0].json.found).toEqual(["Lead", "In Progress", "Won 🎉", "Lost"]);
+    await expect(check({ ...stages, won: ["Won"] })).rejects.toThrow(/It has: “Lead”, “In Progress”, “Won 🎉”, “Lost”/);
+    // The request filters by the exact title; the emoji travels in JSON.
+    const body = String(wf.nodes.find((n) => n.name === "Read won deals")!.parameters.jsonBody ?? wf.nodes.find((n) => n.name === "Read won deals")!.parameters.body);
+    expect(body).toMatch(/\$or/);
+  });
+});
