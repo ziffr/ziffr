@@ -163,7 +163,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
           </NativeSelect>
         </label>
         <div className="min-w-0 text-sm">
-          <span className="text-muted-foreground">Theme</span>
+          <span className="text-muted-foreground">App Content</span>
           <div className="mt-1 grid gap-2">
             <ThemePicker themes={themes} canAdd={canAddThemes} value={themeId} onChange={(v) => redrawn(themeOfMadeDeck(id, v))} />
             <FontsPicker value={fontSet} tokens={themeFor(themes, themeId)?.tokens} teamDefault={teamFontSet} help="A PowerPoint or Keynote file uses Arial and Georgia: there the fonts change only serif or sans." onChange={(key) => redrawn(setDeckFontSet(id, key))} />
