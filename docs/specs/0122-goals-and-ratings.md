@@ -28,7 +28,7 @@ The domain-modeling check, against the glossary:
 - **Decided (owner, 2026-12-16): the name is Goal.** **Goal** is the thing a person states in words and rates. **Target Range** stays, with `Avoid: threshold, goal, limits, expected range` becomes `Avoid: threshold, limits, expected range`. **Target Series** `Avoid: Budget, plan, goal series` becomes `Avoid: Budget, plan`. Both lines keep their other words.
 - Two terms, kept apart:
   - **Rating**: the kind of Metric whose values are steps on a scale, not numbers. It is what the first slices build.
-  - **Goal**: in the first slices, what a person calls a Rating Metric on a Dashboard tile (the **Goal tile**). In the later slice 4, a Goal becomes its own object with Key Results. Until slice 4 there is no Goal object; the glossary says so.
+  - **Goal**: in the first slices, what a person calls a Rating Metric on a Dashboard (the **Goal tile**). In the later slice 4, a Goal becomes its own object with Key Results. Until slice 4 there is no Goal object; the glossary says so.
 - Glossary changes in slice 1: new **Rating**, **Scale**, **Step**, **Goal** (and **Goal tile** in slice 3); the `_Avoid_` lines of Target Range ("goal" removed) and Target Series ("goal series" removed) as above, so "goal" is free; the Metric entry mentions the Rating kind. `pnpm precheck` checks the glossary names.
 
 ## Decisions (owner, 2026-12-16)
