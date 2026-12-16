@@ -15,7 +15,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { readWorkspaceAppLook, saveWorkspaceAppLook } from "@/app/settings-actions";
 import { DEFAULT_APP_LOOK, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import { FONTS } from "@ziffr/core/themes";
-import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, fixLook, groupCauses, groupOf, keepInStep, variableForElement, type LookVariable } from "@/lib/app-look-draft";
+import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, fixLook, groupCauses, groupOf, keepInStep, labelOf, variableForElement, type LookVariable } from "@/lib/app-look-draft";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -56,6 +56,8 @@ function Editor() {
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
   const [moved, setMoved] = useState<string[]>([]);
   const [fixNote, setFixNote] = useState<string | null>(null);
+  // What "Fix it for me" moved (the colours that were typed) and the fields before it, for its Undo.
+  const [fixUndo, setFixUndo] = useState<{ before: Fields; names: string[] } | null>(null);
   const [pending, start] = useTransition();
   const panel = useRef<HTMLElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -128,18 +130,18 @@ function Editor() {
     return () => { document.removeEventListener("click", click, true); root.style.cursor = was; };
   }, [picking]);
 
-  const resetMarks = () => { setPinned(new Set()); setMoved([]); setFixNote(null); };
+  const resetMarks = () => { setPinned(new Set()); setMoved([]); setFixNote(null); setFixUndo(null); };
   // A colour typed or picked by hand is pinned; with the switch on, the colours that would otherwise fail follow it.
   const set = (m: "light" | "dark", name: string, v: string) => {
     const nextPinned = new Set(pinned).add(`${m}:${name}`);
     const next: Fields = { ...f, [m]: { ...f[m], [name]: v } };
-    setPinned(nextPinned); setFixNote(null);
+    setPinned(nextPinned); setFixNote(null); setFixUndo(null);
     if (sync) { const r = keepInStep(inputOf(next), nextPinned); setF(mergeMoved(next, r.fields)); setMoved(r.moved); } else { setF(next); setMoved([]); }
   };
   const mergeMoved = (typedFields: Fields, synced: Fields): Fields => ({ light: { ...typedFields.light, ...synced.light }, dark: { ...typedFields.dark, ...synced.dark } });
   const followAgain = (m: "light" | "dark", name: string) => {
     const nextPinned = new Set(pinned); nextPinned.delete(`${m}:${name}`);
-    setPinned(nextPinned);
+    setPinned(nextPinned); setFixUndo(null);
     if (sync) { const r = keepInStep(inputOf(f), nextPinned); setF((p) => mergeMoved(p, r.fields)); setMoved(r.moved); }
   };
   const dirty = JSON.stringify(inputOf(f)) !== JSON.stringify(inputOf(fieldsOf(saved ?? null)));
@@ -172,10 +174,19 @@ function Editor() {
     setMoved([]); setFixNote(null);
   };
   const fixCauses = () => {
-    const fixed = fixLook(inputOf(f), pinned);
+    const typed = inputOf(f);
+    const fixed = fixLook(typed, pinned);
     if (!fixed) { setFixNote("I could not find a shade that works for this colour. Use Undo this change."); return; }
+    // Only the colours the person typed count as moved: a colour worked out for them is not news.
+    const names: string[] = [];
+    for (const mode of ["light", "dark"] as const) for (const [n, v] of Object.entries(fixed[mode])) {
+      const was = typed[mode][n];
+      if (was !== undefined && was.toUpperCase() !== v.toUpperCase()) names.push(`${labelOf(n)} (${mode})`);
+    }
+    setFixUndo(names.length ? { before: f, names } : null);
     setF(fixed); setFixNote(null); setMoved([]);
   };
+  const undoFix = () => { if (!fixUndo) return; setF(fixUndo.before); setFixUndo(null); setMoved([]); };
 
   const row = (v: LookVariable) => {
     const shownFor = (m: "light" | "dark") => f[m][v.name] ?? "";
@@ -233,7 +244,8 @@ function Editor() {
         {picking && <p role="status" className="text-sm">Click anything on the page to jump to its colour. Nothing you click is opened. Escape stops.</p>}
         {pickNote && <p role="status" className="text-sm text-destructive">{pickNote}</p>}
         {!checked.ok && (
-          <div role="status" className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-muted p-3 text-sm">
+          <div role="status" className="sticky top-0 z-10 flex flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-muted p-3 text-sm">
+            <p>The page keeps your last working look until this is fixed.</p>
             {checked.reasons.length > 0 && (
               <>
                 <p className="font-medium">Some fields are not filled in correctly yet, so the look cannot be saved. The page keeps the last good one.</p>
@@ -255,6 +267,12 @@ function Editor() {
                 </details>
               </>
             )}
+          </div>
+        )}
+        {fixUndo && (
+          <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+            <p>Fix it for me moved {fixUndo.names.length} {fixUndo.names.length === 1 ? "colour" : "colours"}: {fixUndo.names.join(", ")}.</p>
+            <Button type="button" variant="outline" onClick={undoFix} className="min-h-11"><Undo2 aria-hidden />Undo this change</Button>
           </div>
         )}
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={sync} onChange={(e) => { setSync(e.target.checked); setMoved([]); }} className="size-5" />Keep matching colours in step</label>

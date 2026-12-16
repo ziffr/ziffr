@@ -61,7 +61,7 @@ export function AppearanceForm({ current, demo }: { current: Appearance; demo: b
   return (
     <SettingsSection
       title="Look"
-      description={`${demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep the look of their Theme.`}
+      description={`${demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep the look of their App Content.`}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">Look</FieldLegend>
