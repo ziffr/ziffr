@@ -1,5 +1,6 @@
 "use client";
 // Your Appearance (#505): four choices drawn as small previews. The choice applies at once and is saved when picked.
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
@@ -61,7 +62,7 @@ export function AppearanceForm({ current, demo }: { current: Appearance; demo: b
   return (
     <SettingsSection
       title="Look"
-      description={`${demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep the look of their App Content.`}
+      description={<>{demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep their own look, called <Link href="/themes" className="underline underline-offset-2">App Content</Link>.</>}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">Look</FieldLegend>
