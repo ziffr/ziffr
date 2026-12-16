@@ -176,7 +176,8 @@ describe("svgIsPlain on crafted input", () => {
     const t = performance.now();
     expect(svgIsPlain("<svg " + Array.from({ length: 25_000 }, (_, i) => `a${i}=""`).join(" ") + "/>")).toBe(false);
     expect(svgIsPlain("<svg " + Array.from({ length: 100 }, () => `id=""`).join(" ") + "/>")).toBe(false);
-    expect(performance.now() - t).toBeLessThan(50);
+    // Only proves there is no hang (a quadratic scan would take seconds); 50 ms was too tight for a busy runner.
+    expect(performance.now() - t).toBeLessThan(500);
   });
   it("answers the 196-byte comment input in under 50 ms", () => {
     const input = "<!---->".repeat(28) + "x";

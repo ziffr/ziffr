@@ -227,9 +227,12 @@ describe("history, moves and large flat Breakdowns", () => {
     await w.send(ROWS, 150);
     const before = await w.stored();
     await w.send([{ label: "Only", value: 1 }, { label: "Part", value: 1, parent: "Only" }], 1);
-    const { data } = await db().from("breakdown_history").select("row_id, parent_row_id, label").eq("workspace_id", w.id).order("id");
+    const { data } = await db().from("breakdown_history").select("row_id, parent_row_id, label").eq("workspace_id", w.id);
     const idOf = (label: string) => before.find((x) => x.label === label)!.id;
-    expect(data!.map((h) => [h.row_id, h.parent_row_id])).toEqual(before.map((r) => [r.id, r.parent_id]));
+    // A bulk delete writes its history rows in no promised order, so both sides are compared as sets, sorted by row id:
+    // every parent row kept, none lost, none extra.
+    const pairs = (xs: [string, string | null][]) => xs.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+    expect(pairs(data!.map((h) => [h.row_id, h.parent_row_id]))).toEqual(pairs(before.map((r) => [r.id, r.parent_id])));
     expect(data!.find((h) => h.row_id === idOf("Berlin"))!.parent_row_id).toBe(idOf("Germany"));
   });
 

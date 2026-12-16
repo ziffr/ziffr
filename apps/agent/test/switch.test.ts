@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ModelClient } from "../src/agent.ts";
 import { loadConfig } from "../src/config.ts";
 import { openDb } from "../src/db.ts";
@@ -68,8 +68,11 @@ describe("GET /status", () => {
   });
   it("is counted per address at 120 a minute, apart from the chat limit", async () => {
     expect(IP_LIMITS.statusPerMinute).toBe(120);
+    // A frozen clock inside a minute: with the real one, the 60 s window can roll over mid-test and allow more than 120.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 60_000) * 60_000 + 1_000));
     const codes: number[] = [];
-    for (let i = 0; i < 125; i++) codes.push((await status()).status);
+    try { for (let i = 0; i < 125; i++) codes.push((await status()).status); } finally { vi.useRealTimers(); }
     expect(codes.filter((c) => c === 429).length).toBeGreaterThanOrEqual(1);
     expect(codes.filter((c) => c === 200).length).toBeLessThanOrEqual(120);
   });
