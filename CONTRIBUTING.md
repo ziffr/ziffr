@@ -15,7 +15,7 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 ## Domain language
 
-`GLOSSARY.md` is the vocabulary of Ziffr: a Metric, an Observation, a Prompt, a Delivery, a Workflow. Code, UI text, docs, issues and pull requests use these words and never the ones listed under _Avoid_. A new concept, or a sharper meaning for an existing one, updates the glossary in the same pull request. The glossary holds definitions only, no implementation. CI warns about a new capitalised name in UI text that the glossary lacks (`scripts/glossary-names.mjs`).
+`GLOSSARY.md` is the vocabulary of Ziffr: a Metric, an Observation, a Prompt, a Delivery, a Workflow. Code, UI text, docs, issues and pull requests use these words and never the ones listed under _Avoid_. A new concept, or a sharper meaning for an existing one, updates the glossary in the same pull request. The glossary holds definitions only, no implementation. CI warns about a new capitalised name in UI text that the glossary lacks (`scripts/glossary-names.mjs`). It also warns when a line added to a screen (`apps/web/src/**/*.tsx`) or the user guide uses an _Avoid_ word of a glossary term (`scripts/glossary-avoid.mjs`; ordinary words that would only cause noise are listed with a reason in `scripts/glossary-avoid-ignore.json`).
 
 ## How the code is organised
 
