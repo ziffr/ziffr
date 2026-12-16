@@ -1,14 +1,21 @@
 #!/usr/bin/env node
-// Starts a command with the Supabase anon key sign-in needs (and the address, when not set). Locally they come from
-// `supabase status` (the anon key is public by design); where they are already set, nothing is changed.
+// Starts a command with the Supabase address and keys the app needs, as the anon key for sign-in and, for the server
+// code and `next build`, the address and service role key. Locally they come from `supabase status` (the anon key is
+// public by design); where they are already set, nothing is changed.
 import { execFileSync, spawn } from "node:child_process";
 
 const env = { ...process.env };
-if (!env.SUPABASE_ANON_KEY && !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+// The server code (apps/web/src/lib/db.ts) also reads SUPABASE_URL and the service role key, and `next build` reads them
+// while collecting page data: without them a production build fails with "supabaseUrl is required". Locally the service
+// role key belongs to this machine's own throwaway stack; where any of these is already set, it is left alone.
+const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].some((name) => !env[name]);
+if ((!env.SUPABASE_ANON_KEY && !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) || missing) {
   try {
     const status = JSON.parse(execFileSync("supabase", ["status", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
     env.NEXT_PUBLIC_SUPABASE_URL ??= status.API_URL;
+    env.SUPABASE_URL ??= status.API_URL;
     env.SUPABASE_ANON_KEY ??= status.ANON_KEY;
+    env.SUPABASE_SERVICE_ROLE_KEY ??= status.SERVICE_ROLE_KEY;
   } catch {
     console.warn("Could not read `supabase status`; is local Supabase running? Sign-in will not work.");
   }
