@@ -720,7 +720,7 @@ const anyFeed = () => {
 /** The Attio template sends figures of the quarter that is running, as they stand now, to a Feed set to State (spec 0110): every run sends them again. */
 const DAILY_AT_6 = { name: "Every day at 6", rule: { interval: [{ triggerAtHour: 6 }] }, when: "every day at 6 (change the hour in this node), and a minute or so after a change in Attio when you set up the webhook" };
 const ATTIO_FIGURES = ["pipeline", "commit", "worst", "best", "closedWon", "closedLost", "nextPipeline", "nextCommit", "nextWorst", "nextBest", "yearWon", "yearLost",
-  "pipelineDeals", "commitDeals", "nextPipelineDeals", "nextCommitDeals", "closedWonDeals", "closedLostDeals", "yearWonDeals", "yearLostDeals",
+  "closedWonCommit", "pipelineDeals", "commitDeals", "nextPipelineDeals", "nextCommitDeals", "closedWonDeals", "closedLostDeals", "yearWonDeals", "yearLostDeals",
   "closedWonCycleAvg", "closedWonCycleMedian", "closedLostCycleAvg", "closedLostCycleMedian", "yearWonCycleAvg", "yearWonCycleMedian", "yearLostCycleAvg", "yearLostCycleMedian"];
 const ATTIO_SLUGS = {
   pipeline: "REPLACE-WITH-THE-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
@@ -735,6 +735,7 @@ const ATTIO_SLUGS = {
   nextBest: "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   yearWon: "REPLACE-WITH-THE-YEARLY-WON-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   yearLost: "REPLACE-WITH-THE-YEARLY-LOST-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonCommit: "REPLACE-WITH-THE-WON-FROM-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   pipelineDeals: "REPLACE-WITH-THE-NUMBER-OF-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   commitDeals: "REPLACE-WITH-THE-NUMBER-OF-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
   nextPipelineDeals: "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",

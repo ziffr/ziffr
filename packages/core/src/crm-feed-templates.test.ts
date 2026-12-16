@@ -483,6 +483,17 @@ describe("attio-forecast-feed.json", () => {
     expect(at("n-closedwondeals", "2026-01-01")).toBe(0);
     expect(r.notes).toContain("1 closed deal(s) have no usable creation time");
   });
+  it("tells how much of the won amount was committed (the commit flag the deal had when it was won), for every quarter", async () => {
+    const won = apage([
+      adeal("k1", ATTIO_OWNER_A, "Won", 100, "EUR", { ...closes("2026-10-02"), commit: [{ value: true }] }),
+      adeal("k2", ATTIO_OWNER_A, "Won", 250, "EUR", closes("2026-10-18")),
+      adeal("k3", ATTIO_OWNER_B, "Won", 40, "EUR", { ...closes("2026-09-30"), commit: [{ value: true }] }),
+    ]);
+    const r = await run_(attio({ won: [won] }), { settings: { closedWonCommitMetric: "n-wonc" } });
+    const at = (period: string) => r.items.find((i) => i.metric === "n-wonc" && i.period === period)?.value;
+    expect(at("2026-10-01")).toBe(100); // the quarter running: only k1 was committed
+    expect(at("2026-07-01")).toBe(40); // an earlier quarter is sent too
+  });
   it("tells the sales cycle from the Created on attribute when the deal has one, else from the time Attio made it", async () => {
     const won = apage([
       { ...adeal("c1", ATTIO_OWNER_A, "Won", 100, "EUR", { ...closes("2026-10-12"), created_on: [{ value: "2026-09-30" }] }), created_at: "2026-10-10T08:00:00.000Z" }, // 12 days by the field (2 by the record)
