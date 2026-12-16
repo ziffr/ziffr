@@ -31,6 +31,7 @@ export const REFUSED: Record<string, string> = {
   rejected_duplicate: "This period already has a value, and the Metric's rule rejects a second one.",
   rejected_derived: "This is a Derived Metric: it is computed, never submitted.",
   rejected_archived: "This Metric is archived.",
+  rejected_not_a_step: "This Metric is a Rating: a value is one of the Steps of its Scale.",
   rejected_period_condensed: "This period was condensed; it takes no more values.",
   rejected_raw_allowance: RAW_ALLOWANCE_WORDS,
   rejected_source: "This Metric does not take values from the API.",

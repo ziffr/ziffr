@@ -1,0 +1,3 @@
+# ee/goals
+
+Ratings and Goals (spec 0122): the paid operations that make a Rating Metric with its Scale (`createRating`) and copy one with a different Scale (`copyRatingWithScale`). Each calls `assertFeature(actor, "goals_ratings")`. The open core keeps the Scale rules (`packages/core/src/rating-scale.ts`), the check of a value against its Scale (`rating-values.ts`), the immutability rule in the database and everything that only reads a Rating, so an existing Rating stays readable, exportable and shown after a lapse. Later slices add the check-in and the Goal tile here. Ziffr Business License, see `../LICENSE`.

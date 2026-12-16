@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { ratingValueRefusal } from "./rating-values";
 import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
@@ -286,7 +287,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     value = answer.value;
     period = answer.period;
   }
-  const may = await periodStage({ byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
+  const may = await periodStage({ value, hasBreakdown: breakdown !== null, byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
   const fv = (v: number) => formatValue(metric, v, style);
@@ -506,7 +507,10 @@ async function admitStage(preview: boolean, i: { ws: string; bulk: unknown[]; se
   return admitted.ok ? null : { outcome: "rejected_rate_limited", detail: admitted.detail, retryAfter: admitted.retryAfter };
 }
 
-async function periodStage(i: { byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
+async function periodStage(i: { value: number; hasBreakdown: boolean; byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
+  // A Rating takes one of its Scale's Steps and nothing else, whichever way the value came (spec 0122).
+  const notAStep = await ratingValueRefusal(i.metric, i.ws, i.value, i.hasBreakdown);
+  if (notAStep) return { refused: notAStep };
   const earlierByLink = i.byLink && i.period !== i.current;
   if (earlierByLink && !(await askedPeriods(i.ws, i.metric, i.token, i.current, i.yearStart)).includes(i.period)) return { refused: LINK_PERIOD_REFUSED };
   const outside = !i.preview && visitHeaders() ? demoValuePeriodRefusal(i.period, i.current, new Date()) : null;

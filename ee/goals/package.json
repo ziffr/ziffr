@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-goals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ratings and Goals: making a Rating Metric with its Scale and copying one with a different Scale (spec 0122). Paid feature: Ziffr Business License, see ../LICENSE.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}
