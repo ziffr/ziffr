@@ -4,6 +4,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition } from "react";
+import { UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { addSubmitter, removeSubmitter } from "@/app/submitter-actions";
@@ -110,7 +111,7 @@ export function RemoveSubmitter({ metricId, personId, name, says }: { metricId: 
   };
   return (
     <>
-      <Button size="sm" variant="ghost" className="max-md:min-h-11 pointer-coarse:min-h-11" disabled={pending} aria-label={`Remove ${name} from Who submits`} onClick={remove}>Remove</Button>
+      <Button size="sm" variant="outline" className="max-md:min-h-11 pointer-coarse:min-h-11" disabled={pending} aria-label={`Remove ${name} from Who submits`} onClick={remove}><UserMinus aria-hidden /> Remove</Button>
       {dialog}
     </>
   );

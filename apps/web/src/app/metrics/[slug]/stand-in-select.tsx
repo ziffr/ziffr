@@ -13,10 +13,10 @@ export function StandInSelect({ metricId, submitterId, value, people, guestNote 
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
-    <div className="basis-full pl-8 text-xs">
+    <div className="text-xs">
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
         Stand-in
-        <NativeSelect size="sm" disabled={pending} value={value ?? ""} className="min-w-48" onChange={(e) => start(async () => { try { unwrap(await setStandIn(metricId, submitterId, e.target.value || null)); router.refresh(); } catch (err) { toast.error("Not done", { description: shown(err) }); } })}>
+        <NativeSelect size="sm" disabled={pending} value={value ?? ""} className="min-w-44" onChange={(e) => start(async () => { try { unwrap(await setStandIn(metricId, submitterId, e.target.value || null)); router.refresh(); } catch (err) { toast.error("Not done", { description: shown(err) }); } })}>
           <NativeSelectOption value="">Nobody</NativeSelectOption>
           {people.filter((p) => p.id !== submitterId).map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
         </NativeSelect>

@@ -2,7 +2,8 @@
 // it, and for its owner and Editors the ways to add and remove people and Feeds. A server component: it gets only the
 // Tokens the page may show (a form code only where metricExtras hands one out) and asks the core whom it may offer.
 import Link from "next/link";
-import { KeyRound } from "lucide-react";
+import { ExternalLink, KeyRound } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import type { Actor } from "@ziffr/core/actor";
 import { SOURCE_LABEL } from "@ziffr/core/format";
 import { submitterChoices } from "@ziffr/core/who-submits";
@@ -67,27 +68,27 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
       <h3 className="mb-2 text-sm font-medium">People</h3>
       <ul className="space-y-2">
         {tokens.filter((t) => !t.feed && !t.stands_in_for).map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <span className="flex flex-wrap items-center gap-x-2">
+          <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="flex min-w-0 items-center gap-x-2">
               <Person p={people[t.submitter_id]} />
-            </span>
-            <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2">
-              {!t.code ? null : webForm ? (
-                <Link href={`/submit/${t.code}`} className="inline-flex items-center text-xs underline max-md:min-h-11 pointer-coarse:min-h-11">Open form link</Link>
-              ) : <code className="fig text-xs text-muted-foreground [overflow-wrap:anywhere]">{t.code}</code>}
-              {changes && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
             </span>
             {isOwner && !demo && <StandInSelect metricId={metric.id} submitterId={t.submitter_id} value={t.stand_in_id ?? null} people={peopleList.filter((x) => x.id !== t.submitter_id)} guestNote={guestStandIn[t.submitter_id] ? `A Guest cannot fill in for ${people[t.submitter_id]?.name.split(" ")[0] ?? "them"}: choose another Stand-in.` : undefined} />}
             {canEdit && !isOwner && t.stand_in_id && (() => {
               // The Stand-in sits with the Submitter they cover; their own form link is theirs, so only who may change the Metric sees it.
               const sit = tokens.find((x) => x.stands_in_for === t.submitter_id);
               return (
-                <p className="basis-full pl-8 text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Stand-in: <span className="text-foreground">{people[t.stand_in_id]?.name ?? "someone"}</span>
                   {sit?.code && webForm && <> · <Link href={`/submit/${sit.code}`} className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center">Open form link</Link></>}
                 </p>
               );
             })()}
+            <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {!t.code ? null : webForm ? (
+                <Link href={`/submit/${t.code}`} className={buttonVariants({ size: "sm", variant: "outline", className: "max-md:min-h-11 pointer-coarse:min-h-11" })}><ExternalLink aria-hidden /> Open form link</Link>
+              ) : <code className="fig text-xs text-muted-foreground [overflow-wrap:anywhere]">{t.code}</code>}
+              {changes && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
+            </span>
             {promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
             {!t.stands_in_for && t.submitter_id !== actor.personId && <StoppedRow metricId={metric.id} person={stopped.find((p) => p.id === t.submitter_id)} code={webForm ? t.code : null} />}
           </li>
