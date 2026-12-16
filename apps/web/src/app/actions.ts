@@ -68,7 +68,7 @@ export async function createDerivedMetric(_previous: ActionError | null, form: F
   const num = (k: string) => (text(k) === undefined || !Number.isFinite(Number(text(k))) ? undefined : Number(text(k)));
   const made = await attemptAsVisitor("actions:createDerivedMetric", async () => coreCreateDerivedMetric(await currentActor(), {
     name: String(form.get("name") ?? ""), formula: String(form.get("formula") ?? "").replace(/\r\n/g, "\n"), description: text("description"), calculationNote: text("calculation_note"), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: text("unit"), decimals: num("decimals"),
-    period: text("period"), polarity: text("polarity"), targetMin: num("target_min"), targetMax: num("target_max"),
+    period: text("period"), polarity: text("polarity"), targetMin: num("target_min"), targetMax: num("target_max"), hidden: form.get("hidden") === "1",
   }));
   if (isActionError(made)) return made;
   revalidatePath("/", "layout");

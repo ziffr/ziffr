@@ -46,6 +46,15 @@ describe("createDerivedMetric", () => {
     expect(series.profit).toEqual([{ period: "2026-01-01", value: 40 }]);
   });
 
+  it("makes it hidden from lists when asked (spec 0119), and not otherwise", async () => {
+    const { w, sara, as } = await setup();
+    await w.metric(sara, { name: "Revenue", slug: "revenue" });
+    await w.metric(sara, { name: "Cost", slug: "cost" });
+    const shown = await createDerivedMetric(as, { name: "Profit", formula: "{revenue} - {cost}" });
+    const hid = await createDerivedMetric(as, { name: "Margin base", formula: "{revenue} - {cost}", hidden: true });
+    expect((await row(w.id, shown.id)).hidden_from_lists).toBeFalsy();
+    expect(await row(w.id, hid.id)).toMatchObject({ hidden_from_lists: true, formula: "{revenue} - {cost}", owner_id: sara });
+  });
   it("makes kilometres per day from an odometer with change(), counted by the odometer's own period", async () => {
     const { w, sara, as } = await setup();
     const odo = await w.metric(sara, { name: "Odometer", slug: "odometer", unit: "km", period: "week", aggregation: "last" });

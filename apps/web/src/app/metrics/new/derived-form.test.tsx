@@ -15,6 +15,11 @@ describe("DerivedForm", () => {
     expect(html).toContain('name="target_max"');
     expect(html).not.toMatch(/name="target_m(in|ax)"[^>]*required/);
   });
+  it("offers the switch Hide from lists, off, which the create action reads as `hidden`", () => {
+    expect(html).toContain('name="hidden"');
+    expect(html).toContain("Hide from lists");
+    expect(html).not.toMatch(/name="hidden"[^>]*checked/);
+  });
   it("offers no allowed range, note question or Target Series", () => {
     expect(html).not.toContain('name="allowed_min"');
     expect(html).not.toContain('name="ask_note"');

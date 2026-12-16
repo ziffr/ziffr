@@ -39,6 +39,8 @@ Under a Metric's name, its **Tags** show as small chips, at most three and then 
 
 In the same row, **Origin** (**Made here**, or a Starter Kit) and **Kind** (**Takes values** or **Calculated**) narrow the list further, together with the Tags. Each shows only when there is more than one choice; click a picked one again to drop it. A Guest is shown no Starter Kit and no **Origin**.
 
+A Metric you set to **Hide from lists** (see [Hiding a Metric from lists](#hiding-a-metric-from-lists)) is not in the list. Its Metric Owner and the Workspace Owners see a collapsed block **Hidden (n)** under the list instead; each row there opens the Metric's page. Everyone else sees no sign of it.
+
 **Sort** above the list sets the order: **Oldest first** (the order they were made, and what you see until you choose), **Newest created**, **Name**, **Last updated** (the Metric with the latest value first, those without a value last), **Due date** (**Late** first, then the soonest, those with nothing due last) and **Off target first**. On a computer you can also click the column heads **Metric**, **Latest** and **Target** to sort by them; click the same head again to reverse the order, and an arrow marks the current one. The order is in the page address like the filters, so a link keeps it, and it only reorders the Metrics you already see.
 
 On a phone (under 640 px wide) each Metric is a small card instead of a table row, value first: its name with the quick-look button, then the latest value large, the change as an arrow and a signed percentage, and its period with how often it is counted, such as "1 Dec · daily". A small line under them appears only when something is off: **Off target** (such as "Too high"), **Due today**, "Due" with the date (such as "Due 7 Dec") or **Late**. Nothing shows for the normal case. How values arrive, the target, Tags and the Starter Kit are on the Metric's page and in the quick look. Nothing is cut off at the side, text is at least 14 px, and the whole card is one tap. In the **Metric Catalog** on **New metric**, the category chips are one row that scrolls sideways, so the first entries stay on screen. **Paste values** is made for a computer: with the phone block on, a phone says it needs a larger screen. Click a row to open the Metric's page. **New metric** (top right) starts a new one. **Paste values** opens a page that records many values at once from a spreadsheet (see [Paste values from a spreadsheet](#paste-values-from-a-spreadsheet)). With no Metrics yet, the list says "No metrics yet" and offers **New metric**.
@@ -539,6 +541,10 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 **Save** keeps the change as a new **Version**.
 
 A Derived Metric's formula is shown here, but not edited: to change it, make a new Derived Metric (see below).
+
+### Hiding a Metric from lists
+
+A Metric that only feeds a calculation, such as a raw count you never look at yourself, can be hidden. On its page, under **Details**, the **In lists** row has a switch **Hide from lists**: the Metric then stays out of lists and pickers and can still be used in calculated Metrics. Only the Metric Owner and the Workspace Owners see the switch. It hides nothing from anyone's permissions: whoever may see the Metric still opens it by its address and sees it where it is already drawn. The same switch is under the form of a calculated Metric, so a Metric you make only as an intermediate step can be hidden from the start. Metrics of the demo cannot be hidden.
 
 ### Calculated from other Metrics
 

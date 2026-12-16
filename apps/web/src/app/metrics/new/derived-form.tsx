@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CalculationNoteField } from "../calculation-note-field";
 import { OtherNamesField } from "../other-names-field";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormulaField } from "./formula-field";
 
@@ -112,6 +113,14 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
               </>
             )}
           </div>
+        </section>
+        <section className="stock rounded-[var(--radius-card)] p-5">
+          <h2 className="mb-1 font-medium">In lists</h2>
+          <label className="flex min-h-11 items-center gap-3 sm:min-h-0">
+            <NativeCheckbox name="hidden" value="1" className="size-5 sm:size-4" aria-describedby="derived-hidden-help" />
+            <span>Hide from lists</span>
+          </label>
+          <p id="derived-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>
         </section>
       </div>
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">

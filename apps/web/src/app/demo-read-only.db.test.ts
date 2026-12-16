@@ -467,6 +467,7 @@ const CASES: Record<string, Case> = {
   "metric-file-actions:createMetricsFromMetricFile": { blocked: () => ["Name\nA Metric", "key"] },
   "series-actions:handOverMetricTo": { blocked: (i) => [i.ownMetric, "t-nobody"] },
   "series-actions:archiveMetric": { open: (i) => [i.ownMetric] },
+  "series-actions:setMetricHidden": { open: (i) => [i.ownMetric, true] },
   "series-actions:restoreMetric": { nothing: "no Metric of the demo is archived", open: (i) => [i.ownMetric] },
   "tag-actions:addTags": { open: (i) => [i.ownMetric, ["visitor"]] },
   "tag-actions:removeTag": { open: (i) => [i.ownMetric, "visitor"] },

@@ -1,0 +1,12 @@
+// The "In lists" row of a Metric's Details (GLOSSARY: Hidden Metric; spec 0119): shown only to the people who may set the
+// switch, never in the demo. A server component, so the page stays within its size limit; `setMetricHidden` decides again.
+import { mayHideMetric } from "@ziffr/core/hidden-metrics-may";
+import type { Actor } from "@ziffr/core/actor";
+import { HideFromLists } from "./hide-from-lists";
+import { Row } from "./settings-rows";
+
+/** The row with the switch, or nothing for a person who may not set it. */
+export function HideFromListsRow({ actor, ownerId, metricId, hidden, demo }: { actor: Actor; ownerId: string; metricId: number; hidden: boolean; demo: boolean }) {
+  if (!mayHideMetric(actor, ownerId, demo)) return null;
+  return <Row k="In lists"><HideFromLists metricId={metricId} hidden={hidden} /></Row>;
+}

@@ -18,6 +18,7 @@ import { Refused } from "@ziffr/core/actor";
 import { DemoReadOnly, DemoStale } from "@ziffr/core/demo";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { archiveMetric as coreArchiveMetric, restoreMetric as coreRestoreMetric } from "@ziffr/core/archived-metrics";
+import { setMetricHidden as coreSetMetricHidden } from "@ziffr/core/hidden-metrics";
 import { sameNamedMetrics as coreSameNamedMetrics } from "@ziffr/core/metric-name-check";
 import { setAskNote, setMetricSources as coreSetMetricSources, updateMetricDetails as coreUpdateMetricDetails, type MetricDetails, removeSeriesRows as coreRemoveSeriesRows, saveSeriesRows as coreSaveSeriesRows } from "@ziffr/core/metrics";
 
@@ -44,6 +45,15 @@ export async function removeSeriesRows(metricId: number, kind: "target" | "proje
 export async function archiveMetric(metricId: number) {
   return attemptAsVisitor("series-actions:archiveMetric", async () => {
     const r = await coreArchiveMetric(await currentActor(), Number(metricId));
+    revalidatePath("/", "layout");
+    return r;
+  });
+}
+
+/** The Metric's owner or an Owner switches "Hide from lists" (GLOSSARY: Hidden Metric); the core decides who, and refuses in words naming what is in the way. */
+export async function setMetricHidden(metricId: number, on: boolean) {
+  return attemptAsVisitor("series-actions:setMetricHidden", async () => {
+    const r = await coreSetMetricHidden(await currentActor(), Number(metricId), on === true);
     revalidatePath("/", "layout");
     return r;
   });

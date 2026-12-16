@@ -7,6 +7,7 @@ import { Forbidden, Refused } from "@ziffr/core/actor";
 import { MetricChangeRefused } from "@ziffr/core/api-metrics";
 import { RestoreRefused } from "@ziffr/core/archived-metrics";
 import { DefaultWorkspaceTaken, LimitReached } from "@ziffr/core/workspace-limits";
+import { HideRefused } from "@ziffr/core/hidden-metrics";
 import { MailHostError } from "@ziffr/core/mail-hosts";
 import { MarketplaceUnavailable } from "@ziffr/core/marketplace";
 import { MetricKept } from "@ziffr/core/metrics";
@@ -20,7 +21,7 @@ export type { ActionError } from "./action-error";
 export function forPeople(e: unknown): string | null {
   if (!(e instanceof Error)) return null;
   if (e instanceof Forbidden) return e.message === "Forbidden" ? "You may not do that here." : e.message;
-  if (e instanceof Refused || e instanceof MetricKept || e instanceof MetricChangeRefused || e instanceof TrialRefused || e instanceof MailHostError || e instanceof RestoreRefused || e instanceof LimitReached || e instanceof MarketplaceUnavailable || e instanceof DefaultWorkspaceTaken) return e.message;
+  if (e instanceof Refused || e instanceof MetricKept || e instanceof MetricChangeRefused || e instanceof TrialRefused || e instanceof MailHostError || e instanceof RestoreRefused || e instanceof HideRefused || e instanceof LimitReached || e instanceof MarketplaceUnavailable || e instanceof DefaultWorkspaceTaken) return e.message;
   // Exactly Error, not a subclass such as TypeError or a provider's error.
   return Object.getPrototypeOf(e) === Error.prototype && e.message ? e.message : null;
 }

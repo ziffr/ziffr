@@ -22,6 +22,8 @@ import { formatValue, health, SOURCE_LABEL } from "@ziffr/core/format";
 import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { Change, COLOUR_LEGEND, TargetChip } from "@/components/target-chip";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
+import { isHidden, listable } from "@ziffr/core/hidden-metrics";
+import { mayHideMetric } from "@ziffr/core/hidden-metrics-may";
 import { inUse, isArchived } from "@ziffr/core/metric-row";
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { cn } from "@/lib/utils";
@@ -98,15 +100,20 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const seen = all.filter((m) => visible.has(m.id));
   // Archived Metrics (GLOSSARY: Archived Metric) are listed only under their own filter.
   const showArchived = sp.show === "archived";
-  const archivedCount = seen.filter(isArchived).length;
-  const byView = showArchived ? seen.filter(isArchived) : inUse(seen);
+  // Hidden Metrics (GLOSSARY: Hidden Metric) leave the list; the people who may set the switch find them under "Hidden" below it.
+  const archivedCount = listable(seen).filter(isArchived).length;
+  const viewAll = showArchived ? seen.filter(isArchived) : inUse(seen);
+  const byView = listable(viewAll);
   // The Origin and Kind filters (GLOSSARY: Origin, Derived Metric) narrow what the Tag filter shows. Someone who is told
   // no Origin (a Guest) gets no Origin choice, and an Origin in their address matches nothing.
   const origin = originFromParam(sp.origin);
   const kind = kindFromParam(sp.kind);
   const originOf = (id: number) => (origins ? (origins.get(id)?.packId ?? MADE_HERE) : null);
   const kindOf = (m: (typeof byView)[number]): MetricKind => (m.formula || m.total ? "calculated" : "values");
-  const filteredMetrics = byView.filter((m) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind));
+  const passes = (m: (typeof byView)[number]) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind);
+  const filteredMetrics = byView.filter(passes);
+  // Only for who may switch it (the Metric Owner, a Workspace Owner), among the Metrics they see, under the same filters; not in the demo.
+  const hiddenMetrics = demo ? [] : viewAll.filter((m) => isHidden(m) && mayHideMetric(actor, m.owner_id) && passes(m));
   // The Target Series of the listed Metrics only, all of which this person sees.
   const { targets: own } = await getSeriesValues(filteredMetrics.map((m) => m.id));
   // The order (an unknown word in the address is creation order). Only the Metrics already listed are reordered. The Due order waits
@@ -284,6 +291,23 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         {/* The demo does not offer the download (spec 0056). */}
         {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} />}
         </>
+      )}
+      {hiddenMetrics.length > 0 && (
+        // Closed until opened; each row opens the Metric's page, where the switch is turned off again.
+        <details className="stock rounded-[var(--radius-card)]">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Hidden ({hiddenMetrics.length})</summary>
+          <p className="px-4 pb-2 text-xs text-muted-foreground">Left out of lists and pickers, and still used in calculated Metrics. Only you and the Workspace Owners see this block.</p>
+          <ul className="divide-y divide-border border-t border-border">
+            {hiddenMetrics.map((m) => (
+              <li key={m.id}>
+                <Link href={`/metrics/${m.slug}`} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 no-underline hover:bg-[var(--muted)]">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{m.name}{kindOf(m) === "calculated" && <Sigma aria-hidden className="ml-1 inline size-3.5 align-middle text-muted-foreground" />}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{PERIOD_LABEL[m.period]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {offeredToMe && offeredToMe.groups.length > 0 && (
         <section aria-label="Offered to this Workspace" className="flex flex-col gap-2">

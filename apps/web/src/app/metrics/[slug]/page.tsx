@@ -22,6 +22,7 @@ import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
 import { calculationStopWords } from "@ziffr/core/calculated-stop";
+import { HideFromListsRow } from "./hide-from-lists-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
@@ -362,6 +363,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <SettingsGroup title="About" first>
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
                 <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
+                {/* A display setting for the Metric's owner and the Workspace Owners; the core decides again (spec 0119). */}
+                <HideFromListsRow actor={actor} ownerId={metric.owner_id} metricId={metric.id} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />
                 {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
                 <Row k={CALCULATION_NOTE_LABEL}>
                   {metric.calculation_note || derived
