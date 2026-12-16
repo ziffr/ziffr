@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { applyShort, cannotChangeSlides, gate, hasFullChecks, needsDatabase, scope } from "./ci-scope.mjs";
+import { applyShort, gate, hasFullChecks, needsDatabase, needsSlides, scope } from "./ci-scope.mjs";
 
 const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
 const all = { slides: true, pictures: true, database: true, numbers: true };
@@ -28,7 +28,8 @@ test("the database tests run for what they import, run or read; a new or unliste
     assert.equal(pull(["CONTRIBUTING.md", file]).database, false, file);
   }
   assert.equal(pull(["scripts/verify-pr.sh", "supabase/config.toml"]).database, true);
-  assert.equal(pull(["something/new.ts", "something/else.ts"]).slides, true, "an unlisted path still runs the slide check");
+  assert.deepEqual(pull(["something/new.ts", "scripts/verify-pr.sh", ".github/workflows/other.yml", "apps/docs/index.md"]), { slides: false, pictures: false, database: false, numbers: false }, "an unlisted path runs neither");
+  assert.equal(pull(["apps/web/src/app/globals.css"]).slides, true, "the app's stylesheets can change a slide");
 });
 
 test("the Showcase package cannot change a slide, but the core and its database tests import it", () => {
@@ -58,7 +59,7 @@ test("anything but a pull request runs everything; pictures only for drawing cod
   }
 });
 
-test("nothing the slide check imports counts as unable to change slides", async () => {
+test("everything the slide check imports is on the list that runs it", async () => {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   const { build } = createRequire(`${root}apps/web/package.json`)("esbuild");
   const { metafile } = await build({
@@ -77,7 +78,7 @@ test("nothing the slide check imports counts as unable to change slides", async 
   });
   const files = Object.keys(metafile.inputs).filter((file) => !file.includes("node_modules"));
   assert.ok(files.some((file) => file.startsWith("packages/core/src/deck-drawing/")), "the drawing is among the imports");
-  assert.deepEqual(files.filter(cannotChangeSlides), []);
+  assert.deepEqual(files.filter((file) => !needsSlides(file)), []);
 });
 
 test("the label full-checks: a code pull request without it is unlabelled, documents need none, other events run all", () => {

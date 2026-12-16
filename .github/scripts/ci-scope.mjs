@@ -1,7 +1,7 @@
 // What a change needs of CI (.github/workflows/ci.yml, job "what this change needs"): whether the slide check, its
 // pictures, the database tests (`core-db`) and the full verification of calculations (`numbers`) run. Only a pull request
 // may skip any of them; a push to main runs them all. When it cannot tell what changed, everything runs. The database
-// tests run only for paths named in NEEDS_DATABASE; the slide check still runs for any path not named as unable to change slides. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
+// tests run only for paths named in NEEDS_DATABASE; the slide check only for paths named in NEEDS_SLIDES. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
 // Use: node .github/scripts/ci-scope.mjs <base ref>, with EVENT naming the event.
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -28,33 +28,25 @@ const NEEDS_DATABASE = [
   /^docker\/migrate\.mjs$/,
 ];
 
-// Documents that no app build or app test reads (the slide check and the unit tests have their own lists below).
-const DOCUMENTS_NOBODY_READS = [
-  /^docs\/(adr|specs|reviews|security|reference)\/.+\.md$/,
-  /^docs\/api-coverage\.md$/,
-  /^\.changeset\/[^/]+\.md$/,
-  /^(AGENTS|CHANGELOG|CLA|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|SECURITY)\.md$/,
-];
-
 // Documents no unit test reads (checked with git grep: the only mentions are strings in tests of path rules, and the
 // agent's corpus walk leaves these folders out). Not here: .changeset, CHANGELOG, docs/api-coverage.md, docs/reference and
 // docs/security, which unit tests read. A pull request of only these files runs no unit tests, labelled or not.
 const NO_UNIT = [/^docs\/(specs|adr|reviews)\/.+\.md$/];
 
-// What cannot change how a slide is laid out. ci-scope.test.mjs holds this list against everything the browser tests and
-// the PowerPoint check import: none of those files may be on it.
-const NO_SLIDES = [
-  ...DOCUMENTS_NOBODY_READS,
-  /^(README|GLOSSARY)\.md$/,
-  /^docs\//,
-  /^packages\/[^/]+\/README\.md$/,
-  /^supabase\//,
-  /^docker\//,
-  /^apps\/docs\//,
-  /^apps\/web\/phone\//,
-  /^apps\/web\/src\/app\/(?!.*\.css$)/,
-  /^packages\/(sdk|mcp|feed-kit|feed-sql|showcase)\//,
-  /\.db\.test\.ts$/,
+// What the slide check needs (`slides`): a pull request runs it only when it changes one of these. The code the browser
+// tests and the PowerPoint check import (the core, the Pack format, the figures and the Design Tokens, the deck and canvas
+// code of the app), the stylesheets of the app, the Packs and fonts they draw, the scripts of the check, the root files
+// that decide what is installed, and the workflow. ci-scope.test.mjs bundles the check's tests and fails if one of the
+// files they import is not on this list. Everything else, a new folder included, skips it; pushes to main run it.
+const NEEDS_SLIDES = [
+  /^packages\/(core|pack|figures|design-tokens)\//,
+  /^apps\/web\/src\/(decks|canvas|test)\//,
+  /^apps\/web\/src\/.+\.css$/,
+  /^apps\/web\/(package\.json|tsconfig\.json|vitest\.slides\.config\.ts|playwright\.config\.ts)$/,
+  /^packs\//,
+  /^scripts\/(deck-fonts\.mjs|pptx-validate\.sh|pptx-validate\/)/,
+  /^[^./][^/]*\.(json|ya?ml|mjs|cjs|js|ts|toml|lock)$/,
+  /^\.github\/workflows\/ci\.yml$/,
 ];
 
 // The code that draws slides: only a change here is worth new pictures of them.
@@ -65,8 +57,8 @@ const matches = (patterns, file) => patterns.some((pattern) => pattern.test(file
 /** Whether a file is one the database tests import, run or read. */
 export const needsDatabase = (file) => matches(NEEDS_DATABASE, file);
 
-/** Whether a file is one that cannot change how a slide is laid out. */
-export const cannotChangeSlides = (file) => matches(NO_SLIDES, file);
+/** Whether a file is one the slide check imports, runs or reads. */
+export const needsSlides = (file) => matches(NEEDS_SLIDES, file);
 
 /**
  * What runs. `files` are the changed paths, or null when they are not known; `calculates` is what
@@ -76,8 +68,7 @@ export function scope({ event, files, calculates }) {
   const known = Array.isArray(files) && files.length > 0;
   const pictures = !known || files.some((file) => matches(DRAWING, file));
   if (event !== "pull_request") return { slides: true, pictures, database: true, numbers: true };
-  const needs = (skippable) => !known || !files.every((file) => matches(skippable, file));
-  return { slides: needs(NO_SLIDES), pictures, database: !known || files.some(needsDatabase), numbers: !known || calculates !== false };
+  return { slides: !known || files.some(needsSlides), pictures, database: !known || files.some(needsDatabase), numbers: !known || calculates !== false };
 }
 
 /**
