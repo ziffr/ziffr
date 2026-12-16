@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
-import { ClipboardPaste, FileSpreadsheet, Plus, Sigma } from "lucide-react";
+import { FileSpreadsheet, Plus, Sigma } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
@@ -162,9 +162,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       title="Metrics"
       actions={creates ? (
         <>
-          <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "outline" })}>
-            <ClipboardPaste aria-hidden /> Paste values
-          </PhoneAwareLink>
           {fromFile && (
             <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "outline" })}>
               <FileSpreadsheet aria-hidden /> Create from a file
