@@ -5,7 +5,6 @@ import Link from "next/link";
 import { KeyRound } from "lucide-react";
 import type { Actor } from "@ziffr/core/actor";
 import { SOURCE_LABEL } from "@ziffr/core/format";
-import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { submitterChoices } from "@ziffr/core/who-submits";
 import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
@@ -100,7 +99,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
       {(canEdit || tokens.some((t) => t.feed)) && (
         <div className="mt-5 border-t border-border pt-4">
           <h3 className="mb-1 text-sm font-medium">Feeds</h3>
-          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. To have n8n or Zapier send them, set up the flow here: Ziffr makes the Feed and the flow to paste.</p>
+          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connectors.</p>
           <ul className="space-y-2">
             {tokens.filter((t) => t.feed).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-2">
@@ -110,7 +109,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}
           </ul>
-      {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} role={actor.role} demo={demo} templates={feedTemplates()} />}
+      {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} />}
         </div>
       )}
     </section>

@@ -856,7 +856,7 @@ To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty
 
 Only Owners and Admins see Feed Keys and their Access Logs.
 
-To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** under a Metric's **Who submits** (see [The Metrics screens](10-metrics.md#who-submits)) or on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
+To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
 
 ## Webhooks
 
