@@ -53,9 +53,23 @@ Slice 2 is the Haiku job: a list of known files and known replacements. Slices 1
 
 Changing layout, adding new components or custom CSS. Per-person looks. Looks per dashboard (that is the Theme). Changing the Ziffr wordmark artwork: whether the Workspace logo may replace it in the side bar is a question below.
 
-## Questions for the owner
+## Owner decisions, 2026-12-16
 
-1. A colour that fails contrast: refuse it with the reason, or show a readable shade of it (as the brand does today)?
-2. May the Workspace logo replace the Ziffr wordmark in the side bar, or only sit beside it?
-3. Should the Workspace's Theme and App Look be set together ("use my Theme for the app too" as one switch), or always separately?
-4. Is "App Look" the right name?
+- **Logo:** no. The Ziffr wordmark stays in the side bar; the Workspace logo sits beside it as today, never in its place.
+- **One switch:** no. A Theme and an App Look are chosen separately.
+- **Where it is chosen:** the person chooses on today's Appearance page (Your settings), which gains the App Looks on offer (Ziffr's own, the Workspace's, those from imported Packs) next to System, Light, Dark and High contrast. Owners and Admins can set one as the Workspace's default for people who have not chosen.
+- **Theme editor:** has two flavours, **Theme** (content) and **App Look** (Ziffr's own screens), as two tabs or two entries of one editor, each with its own preview.
+- **Name:** "App Look" stays.
+
+## Contrast, in plain words
+
+Text is only readable if it differs enough in lightness from what it sits on: pale grey on white is hard to read, dark grey on white is fine. The measure is a ratio, 4.5 : 1 for normal text. A look that says "button text is light yellow on a white button" would be unreadable for many people. "Failing contrast" is such a pair of colours. Open question 1 is only what Ziffr does then:
+
+- **Refuse:** the editor says "this text colour is too pale on this background (2.1 : 1, needs 4.5 : 1)" and will not save until it is changed. The look is always what the author chose, and always readable.
+- **Adjust:** it saves, and Ziffr darkens or lightens the colour a little when drawing so it stays readable (as the Workspace brand does today). Easier, but the screen no longer shows exactly the colour chosen.
+
+Recommendation: refuse in the editor with the reason, and adjust only for a look that arrives in a Pack (the importer cannot be asked).
+
+## Question left
+
+1. Refuse or adjust a failing colour (recommendation above)?
