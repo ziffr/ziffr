@@ -49,6 +49,16 @@ Only validated variables reach the browser, as inline custom properties on the b
 
 Slice 2 is the Haiku job: a list of known files and known replacements. Slices 1, 3 and 4 touch validation or what people can see and change, so they go to Sonnet with a security review of slice 1 and 4.
 
+## Every screen, panel and element wears it
+
+An App Look is worth little if some corners ignore it. Three measures, all part of the work:
+
+1. **One audit, then a fix.** A first count in `apps/web/src` (tests, decks and canvas left out) found no fixed Tailwind palette classes, but about 13 `bg-white`, `text-black` or `border-white` uses, about 7 `rgb()`, `hsl()` or `oklch()` values in code, 1 arbitrary colour class, and the hex colours in the Appearance form, wordmark and app colours. Slice 2 clears these (colour words become variables such as `bg-card`, `text-foreground`, `text-primary-foreground`). Charts take `--chart-1` to `-5`, good, bad and the target band from variables, never their own colours.
+2. **A guard so it stays true.** `pnpm precheck` gains a check that fails on a fixed colour (hex, `rgb()`, `hsl()`, `oklch()`, a palette class, `bg-white` or `text-black`, an inline style colour) in `apps/web/src` and `packages/` components, with a short allow-list for what must stay fixed (the wordmark artwork, the brand swatches in the Appearance form that show what each Appearance looks like, deck and canvas files that have a Theme of their own, tests) and a comment on each entry saying why.
+3. **A proof on the screen.** A test applies a loud App Look (every variable a distinct, clearly wrong colour) and a browser check walks the main screens, the Sheets, dialogs, menus, toasts, tooltips and the phone menu in light and dark, and reports any element still wearing the old colours. Done once per slice that adds screens, by one agent at a time.
+
+Rule for the future: a new component takes its colours, fonts, corners and shadows from the variables. A new variable is added to the token file and the allowed list together, not invented in a component. This goes into `CONTRIBUTING.md` with slice 2.
+
 ## Not in this spec
 
 Changing layout, adding new components or custom CSS. Per-person looks. Looks per dashboard (that is the Theme). Changing the Ziffr wordmark artwork: whether the Workspace logo may replace it in the side bar is a question below.
