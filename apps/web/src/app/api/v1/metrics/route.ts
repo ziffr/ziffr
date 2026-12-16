@@ -15,9 +15,9 @@ import { CreateMetric, MetricDetail, MetricList, metricsQuery } from "../schemas
 /** Lists the visible Metrics. */
 export const GET = keyRoute("metrics:read", async (actor, req) => {
   // `tag` may repeat, which query() would collapse into the last one.
-  const { limit, cursor, archived, tag } = metricsQuery.parse({ ...query(req), tag: new URL(req.url).searchParams.getAll("tag") });
-  const page = await listMetrics(actor, { after: cursor, limit, archived, tags: tag });
-  return json(MetricList.parse({ items: page.items, next: toCursor(page.next) }));
+  const { limit, cursor, archived, tag, include_hidden } = metricsQuery.parse({ ...query(req), tag: new URL(req.url).searchParams.getAll("tag") });
+  const page = await listMetrics(actor, { after: cursor, limit, archived, tags: tag, includeHidden: include_hidden });
+  return json(MetricList.parse({ items: page.items, next: toCursor(page.next), hidden_left_out: page.hidden_left_out }));
 });
 
 /** Creates a Metric. 201 with the Metric; 403 when the creator's role may not create; 409 for a reused

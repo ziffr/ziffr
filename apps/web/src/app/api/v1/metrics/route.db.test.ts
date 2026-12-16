@@ -40,7 +40,7 @@ describe("GET /api/v1/metrics", () => {
     const body = await first.json();
     expect(body.items.map((m: { name: string }) => m.name)).toEqual(["A", "B"]);
     const rest = await (await call(`/api/v1/metrics?limit=2&cursor=${body.next}`, key)).json();
-    expect(rest).toEqual({ items: [expect.objectContaining({ name: "C" })], next: null });
+    expect(rest).toEqual({ items: [expect.objectContaining({ name: "C" })], next: null, hidden_left_out: 0 });
   });
   it("answers 400 for a bad limit or cursor", async () => {
     const key = await setup();

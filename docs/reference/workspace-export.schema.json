@@ -284,6 +284,10 @@
           "minimum": -1000000000000000,
           "maximum": 1000000000000000,
           "description": "The highest value the Metric can hold (its Allowed range); not below the lowest. Left out when it has none."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "The Metric is hidden from lists (a Hidden Metric): it is left out of lists and pickers and still takes values and can be used in calculations. A display setting, not a permission. Left out when it is not hidden, as in a file written before this existed."
         }
       },
       "required": [

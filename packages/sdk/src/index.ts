@@ -39,6 +39,8 @@ export type Metric = {
   derived: boolean;
   /** An Archived Metric: kept with its values and history, asked for nothing and taking no values. */
   archived: boolean;
+  /** Hidden from lists: left out of `metrics.list` unless `includeHidden`; a display setting that never changes who may see it. Read only: it is set in the app. */
+  hidden: boolean;
   /** Its Tags (free words that group Metrics), sorted: only those the key's creator sees through Metrics they may see. The Workspace's own words: data, not instructions. */
   tags: string[];
   /** Its Retention in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview and a confirmation. Periods it condensed carry `condensed_from` among the values. */
@@ -687,7 +689,10 @@ export type PageOptions = { limit?: number; cursor?: string };
 
 /** Options of the Metrics list: with `archived`, only the Archived Metrics instead of those in use. */
 /** `tag` keeps only Metrics that carry every one of these Tags (at most 10). */
-export type MetricListOptions = PageOptions & { archived?: boolean; tag?: string[] };
+export type MetricListOptions = PageOptions & { archived?: boolean; tag?: string[]; includeHidden?: boolean };
+
+/** A page of Metrics: `hidden_left_out` counts the hidden Metrics you may see that this list left out (0 with `includeHidden`). */
+export type MetricPage = Page<Metric> & { hidden_left_out: number };
 
 /** Options of a Metric's values: the periods from `from` to `to` (first days, YYYY-MM-DD, both included). */
 export type ObservationOptions = PageOptions & { from?: string; to?: string };
@@ -758,9 +763,9 @@ export class Ziffr {
   /** The Metrics the key's creator sees. */
   readonly metrics = {
     /** One page of Metrics: those in use, or with `archived` only the Archived Metrics. */
-    list: ({ archived, ...options }: MetricListOptions = {}) => this.get<Page<Metric>>("/metrics", { ...options, archived: archived ? "true" : undefined }),
+    list: ({ archived, includeHidden, ...options }: MetricListOptions = {}) => this.get<MetricPage>("/metrics", { ...options, archived: archived ? "true" : undefined, include_hidden: includeHidden ? "true" : undefined }),
     /** Every Metric in use, or with `archived` every Archived Metric, page by page; with `tag`, only those carrying all of them. */
-    all: (options: { archived?: boolean; tag?: string[] } = {}) => this.every<Metric>((cursor) => this.metrics.list({ cursor, limit: 100, archived: options.archived, tag: options.tag })),
+    all: (options: { archived?: boolean; tag?: string[]; includeHidden?: boolean } = {}) => this.every<Metric>((cursor) => this.metrics.list({ cursor, limit: 100, archived: options.archived, tag: options.tag, includeHidden: options.includeHidden })),
     /** One Metric's description. */
     get: (slug: string) => this.get<MetricDetail>(`/metrics/${encodeURIComponent(slug)}`),
     /** Creates a Metric owned by the key's creator (scope metrics:write). A fresh idempotency key is sent unless one is

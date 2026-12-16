@@ -10,6 +10,7 @@
 // each record is held to the format's closed schema by the writer. What does not fit the format is left out and said,
 // never cut short; the Audit Log records that it started and how it ended, never what it held.
 import { readParts } from "./total-parts";
+import { isHidden } from "./hidden-filter";
 import { can, Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { assertNotMadeUp } from "./made-up-person";
@@ -371,7 +372,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     contactSubmitters += subs.filter((p) => !personLabel.has(p)).length;
     const owner = personLabel.get(m.owner_id);
     const others = otherNames.get(m.id) ?? [];
-    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m) };
+    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m), ...(isHidden(m) ? { hidden: true } : {}) };
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.
