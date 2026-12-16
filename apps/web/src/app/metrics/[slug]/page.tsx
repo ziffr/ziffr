@@ -357,7 +357,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "settings" && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className="flat-cards">
           <PageCard title="Details" action={canEdit && <EditDetails metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <div className="space-y-5 text-sm">
               <SettingsGroup title="About" first>
