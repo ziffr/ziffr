@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  APP_LOOK_COLOURS, APP_LOOK_NAMES, DEFAULT_APP_LOOK, appLookVars, contrastRefusals, parseColour, parseShadow, resolveAppLook, validateAppLook,
+  APP_LOOK_COLOURS, APP_LOOK_NAMES, CONTRAST_PAIRS, runtimeName, DEFAULT_APP_LOOK, appLookVars, contrastRefusals, parseColour, parseShadow, resolveAppLook, validateAppLook,
 } from "./app-look";
 import { contrastRatio } from "./theme-look";
 
@@ -147,6 +147,32 @@ describe("what reaches the browser", () => {
   it("re-reads values, so a look that was not validated cannot write anything but plain values", () => {
     const evil = { light: { "--color-primary": "red; background:url(x)", "--font-sans": "x", "--radius": "9999px", "--color-nope": "#000000", "--shadow-card": "0 0 0 url(x)" }, dark: {} };
     expect(appLookVars(evil).vars).toEqual({});
+  });
+  it("emits the same colours that were contrast-checked, also for a dark-only colour", () => {
+    // The exploit: a pale-on-pale dark set with no light partner for any but foreground.
+    const dark = Object.fromEntries(APP_LOOK_COLOURS.map((n) => [n, DEFAULT_APP_LOOK.light[n]]));
+    const r = validateAppLook({ light: { "--color-foreground": "#1C1B18" }, dark });
+    if (r.ok) {
+      const { vars } = appLookVars(r.look);
+      for (const [fg, bg, min] of CONTRAST_PAIRS) {
+        const pick = (n: string, i: 0 | 1) => /light-dark\((#\w+), (#\w+)\)/.exec(vars[runtimeName(n)] ?? "")?.[i + 1];
+        for (const i of [0, 1] as const) {
+          const a = pick(fg, i) ?? (i ? DEFAULT_APP_LOOK.dark : DEFAULT_APP_LOOK.light)[fg];
+          const b = pick(bg, i) ?? (i ? DEFAULT_APP_LOOK.dark : DEFAULT_APP_LOOK.light)[bg];
+          if (a && b) expect(contrastRatio(a, b), `${fg} on ${bg}`).toBeGreaterThanOrEqual(min);
+        }
+      }
+    } else expect(r.refusals.length).toBeGreaterThan(0);
+  });
+  it("emits a dark-only colour with the checked light value", () => {
+    const r = validateAppLook({ dark: { "--color-primary": "#8FE0A8" } });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(appLookVars(r.look).vars["--primary"]).toBe(`light-dark(${DEFAULT_APP_LOOK.light["--color-primary"]}, #8FE0A8)`);
+  });
+  it("stops listing unknown top-level parts after twenty", () => {
+    const r = validateAppLook({ light: {}, ...Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`x${i}`, 1])) });
+    expect(!r.ok && r.refusals.length).toBe(20);
   });
   it("resolves a look without touching the default", () => {
     const before = JSON.stringify(DEFAULT_APP_LOOK);

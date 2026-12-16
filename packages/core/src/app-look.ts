@@ -4,7 +4,9 @@
 // shadow of at most three layers), nothing else (AGENTS.md rule 4). Colours carry a light and a dark value (shown with
 // `light-dark()`); a missing dark value is worked out from the light one with the Theme's own methods (theme-dark) and
 // checked. Contrast is checked on the whole result and a pair that fails is REFUSED with its reason, never adjusted:
-// Ziffr never draws a colour other than the one chosen (spec 0121, owner decision). Only the cleaned variables go to the
+// Ziffr never draws a colour other than the one chosen (spec 0121, owner decision). The one adjustment: a default dark
+// text colour whose ground the look changed (and which the look did not set) is nudged to read on that new ground, and
+// the result is then checked like everything else. Only the cleaned variables go to the
 // browser (AGENTS.md rule 3). Pure; High contrast ignores an App Look (the caller does not apply it).
 import { contrastRatio, readableOn } from "@ziffr/pack/theme-dark";
 import { fromHsl, toHsl } from "./theme-dark";
@@ -196,6 +198,8 @@ export const CONTRAST_PAIRS: readonly (readonly [string, string, number])[] = [
   ["--color-sidebar-foreground", "--color-sidebar", 4.5], ["--color-sidebar-accent-foreground", "--color-sidebar-accent", 4.5], ["--color-sidebar-primary-foreground", "--color-sidebar-primary", 4.5],
   ["--color-good", "--color-good-ground", 4.5], ["--color-bad", "--color-bad-ground", 4.5], ["--color-good", "--color-card", 4.5], ["--color-bad", "--color-card", 4.5],
   ["--color-ring", "--color-background", 3], ["--color-ring", "--color-card", 3], ["--color-sidebar-ring", "--color-sidebar", 3], ["--color-input", "--color-card", 3],
+  ["--color-sidebar-primary", "--color-sidebar", 3], ["--color-destructive", "--color-card", 3], ["--color-destructive", "--color-background", 3],
+  ["--color-good-ground", "--color-card", 1.05],
   ["--color-primary", "--color-card", 3], ["--color-chart-1", "--color-card", 3], ["--color-chart-2", "--color-card", 3], ["--color-chart-3", "--color-card", 3],
   ["--color-chart-4", "--color-card", 3], ["--color-chart-5", "--color-card", 3],
 ];
@@ -221,7 +225,8 @@ export function contrastRefusals(r: ResolvedLook, derived: ReadonlySet<string> =
 
 const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 
-/** Reads untrusted input `{ light?: {...}, dark?: {...} }` (a bare map of names to values counts as light). Returns the
+/** Refusal reasons hold untrusted text (a cut-off name from the input): render them as text only, never as HTML.
+ * Reads untrusted input `{ light?: {...}, dark?: {...} }` (a bare map of names to values counts as light). Returns the
  * cleaned look and the full resolved sets, or every refusal with its reason: an unknown name, a value of the wrong kind,
  * an oversize input, and any contrast pair that fails. Nothing is stored or drawn from a refused look. */
 export function validateAppLook(input: unknown): { ok: true; look: AppLook; resolved: ResolvedLook } | { ok: false; refusals: AppLookRefusal[] } {
@@ -229,7 +234,8 @@ export function validateAppLook(input: unknown): { ok: true; look: AppLook; reso
   if (!isPlain(input)) return { ok: false, refusals: [{ name: null, reason: "an App Look is an object of variable names and values" }] };
   const keyed = "light" in input || "dark" in input;
   const maps: Record<"light" | "dark", unknown> = keyed ? { light: input.light ?? {}, dark: input.dark ?? {} } : { light: input, dark: {} };
-  if (keyed) for (const k of Object.keys(input)) if (k !== "light" && k !== "dark") refusals.push({ name: null, reason: `unknown part "${k.slice(0, 40)}": an App Look has only light and dark values` });
+  // Cap the refusals for unknown parts: a hostile input must not make a long list.
+  if (keyed) for (const k of Object.keys(input).filter((k) => k !== "light" && k !== "dark").slice(0, 20)) refusals.push({ name: null, reason: `unknown part "${k.slice(0, 40)}": an App Look has only light and dark values` });
   const look: AppLook = { light: {}, dark: {} };
   for (const mode of ["light", "dark"] as const) {
     const m = maps[mode];
@@ -256,21 +262,26 @@ export function validateAppLook(input: unknown): { ok: true; look: AppLook; reso
 /** The runtime custom property a variable sets: Tailwind's `--color-x` is read by the app as `--x` (globals.css maps it). */
 export const runtimeName = (name: string): string => (COLOUR_SET.has(name) ? `--${name.slice("--color-".length)}` : name);
 
-/** The custom properties to put on the page for a cleaned look: only the variables it sets, a colour as
- * `light-dark(light, dark)`, a font as its stack, and the stylesheets the fonts need. Values are read again here, so
- * nothing but a hex colour, a known font, a px length or a canonical shadow can be written out whatever the caller held. */
+/** The custom properties to put on the page for a cleaned look: only the variables it sets (a colour counts when it has a
+ * light or a dark value), a colour as `light-dark(light, dark)` from the SAME resolved sets the contrast check ran on, a font as its stack, and the stylesheets the fonts need. Values are read again here, so
+ * nothing but a hex colour, a known font, a px length or a canonical shadow can be written out whatever the caller held.
+ * This re-checks the FORM of each value, not contrast: only a look that passed `validateAppLook` may be stored or passed in. */
 export function appLookVars(look: AppLook): { vars: Record<string, string>; fonts: string[] } {
   const vars: Record<string, string> = {};
   const fonts: string[] = [];
-  const dark = resolveAppLook(look).dark;
-  for (const name of Object.keys(look.light)) {
+  const resolved = resolveAppLook(look);
+  const names = new Set([...Object.keys(look.light), ...Object.keys(look.dark).filter((n) => COLOUR_SET.has(n))]);
+  for (const name of names) {
     if (!APP_LOOK_NAMES.includes(name)) continue;
+    if (COLOUR_SET.has(name)) {
+      // A dark-only colour pairs with the light value that was checked (the default's, or the look's).
+      const l = parseColour(resolved.light[name]), d = parseColour(resolved.dark[name]);
+      if (l && d) vars[runtimeName(name)] = `light-dark(${l}, ${d})`;
+      continue;
+    }
     const v = cleanValue(name, look.light[name], false);
     if ("reason" in v) continue;
-    if (COLOUR_SET.has(name)) {
-      const d = parseColour(dark[name]);
-      if (d) vars[runtimeName(name)] = `light-dark(${v.value}, ${d})`;
-    } else if ((APP_LOOK_FONTS as readonly string[]).includes(name)) {
+    if ((APP_LOOK_FONTS as readonly string[]).includes(name)) {
       const f = fontOf(v.value as FontId);
       if (f) { vars[name] = f.stack; if (f.href) fonts.push(f.href); }
     } else vars[name] = v.value;
