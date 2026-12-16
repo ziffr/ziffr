@@ -118,7 +118,9 @@ export type PersonRecord = { kind: "person"; id: string; name: string; email: st
  * Submitters. */
 export type MetricRecord = { kind: "metric"; id: string; key: string; metric: MetricFile; otherNames?: string[]; tags?: string[]; owner?: string; submitters?: string[];
   /** The Metric's Allowed range, the lowest and the highest value it can hold (spec 0107); each optional, both left out when it has none. A Derived Metric has none. */
-  allowedMin?: number; allowedMax?: number };
+  allowedMin?: number; allowedMax?: number;
+  /** The Metric is hidden from lists (GLOSSARY: Hidden Metric; spec 0119); left out when it is not, and an older file without it means not hidden. */
+  hidden?: boolean };
 /** What makes a Metric of this file a Total (GLOSSARY: Total): the Metrics of the file it adds up, each from the first
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
@@ -278,6 +280,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       submitters: refs("the people who send its values", L.submitters),
       allowedMin: number("The lowest value the Metric can hold (its Allowed range), as a number of at most 10^15 either way. Left out when it has none; a Derived Metric has none. A restore does not check the values against it."),
       allowedMax: number("The highest value the Metric can hold (its Allowed range); not below the lowest. Left out when it has none."),
+      hidden: { type: "boolean", description: "The Metric is hidden from lists (a Hidden Metric): it is left out of lists and pickers and still takes values and can be used in calculations. A display setting, not a permission. Left out when it is not hidden, as in a file written before this existed." },
     }, ["id", "key", "metric"]),
     record("total", "What makes a Metric of the file a Total, a sum over a list of Metrics: its record then has no formula. A file with such a record is read by a Ziffr that knows Totals.", {
       metric: ref("the Metric that is the Total"),

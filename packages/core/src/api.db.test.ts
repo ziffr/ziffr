@@ -26,7 +26,7 @@ describe("listMetrics", () => {
     expect(first.items.map((m) => m.slug)).toEqual([a.slug, b.slug]);
     expect(first.next).toBe(b.id);
     const second = await listMetrics(key, { after: first.next, limit: 2 });
-    expect(second).toEqual({ items: [expect.objectContaining({ slug: c.slug, name: "C", derived: false })], next: null });
+    expect(second).toEqual({ items: [expect.objectContaining({ slug: c.slug, name: "C", derived: false })], next: null, hidden_left_out: 0 });
     expect(JSON.stringify([first, second])).not.toContain(hidden.slug);
     expect(Object.keys(second.items[0])).not.toContain("owner_id");
   });

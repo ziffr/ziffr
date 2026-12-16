@@ -48,6 +48,16 @@ describe("@ziffr/mcp against the app", () => {
     const metrics = json(await client.callTool({ name: "list_metrics", arguments: {} })).metrics;
     expect(metrics.map((m: { slug: string }) => m.slug)).toEqual([orders.slug]);
     expect(JSON.stringify(metrics)).not.toContain(hidden.slug);
+    // A Metric its creator hid is left out and counted; include_hidden lists it again; the one this key's person may not see stays unseen (spec 0119).
+    expect(json(await client.callTool({ name: "list_metrics", arguments: {} })).hidden_left_out).toBe(0);
+    await db().from("metrics").update({ hidden_from_lists: true }).eq("id", orders.id);
+    const left = json(await client.callTool({ name: "list_metrics", arguments: {} }));
+    expect(left.metrics).toEqual([]);
+    expect(left.hidden_left_out).toBe(1);
+    const back = json(await client.callTool({ name: "list_metrics", arguments: { include_hidden: true } }));
+    expect(back.metrics.map((m: { slug: string; hidden: boolean }) => [m.slug, m.hidden])).toEqual([[orders.slug, true]]);
+    expect(JSON.stringify(back)).not.toContain(hidden.slug);
+    await db().from("metrics").update({ hidden_from_lists: false }).eq("id", orders.id);
     const got = json(await client.callTool({ name: "get_metric", arguments: { slug: orders.slug, from: "2026-01-01" } }));
     expect(got).toMatchObject({ metric: { slug: orders.slug, name: "Orders" }, values: [{ period: "2026-01-01", value: 3 }] });
     expect(got.values[0]).toMatchObject({ has_thread: false, source: expect.any(String) });

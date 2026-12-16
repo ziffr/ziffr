@@ -526,7 +526,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `chooseTrialExample` (trial-example.ts): "Try the example" on Home, which also sets the person's own Home (#1292)
 - `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
-- `setMetricHidden` (hidden-metrics.ts): the switch has no screen or route yet; spec 0119 ticket 4 adds `hidden` to the API create and update, and this line goes then
+- `setMetricHidden` (hidden-metrics.ts): the switch is set in the app only; programs read `hidden` and never set it (spec 0119, decision 6)
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
 - `tellEditorFacts` (tell.ts): what the Workflow editor shows about its Tell steps

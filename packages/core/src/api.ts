@@ -12,6 +12,7 @@ import { condensedFor } from "./condensed-values";
 import { restsOnTotal } from "./totals";
 import { readParts, totalParts, unapprovedTotals } from "./total-parts";
 import { db } from "./db";
+import { isHidden, listable } from "./hidden-filter";
 import { formulaInputs } from "./formula";
 import { metricIdsWithTags, metricTagNames, visibleTags } from "./tag-sight";
 import { normaliseTagName, tagKey } from "./tag-names";
@@ -45,6 +46,8 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
    * Metric or Total, which nobody sends values. */
   ask_for_note: AskNote | null;
   derived: boolean; archived: boolean; tags: string[];
+  /** Hidden from lists (GLOSSARY: Hidden Metric; spec 0119): a display setting only, read-only for programs. It never changes who may see the Metric. */
+  hidden: boolean;
   /** Its Allowed range (GLOSSARY: Allowed range): the status always, the numbers only for a key that may read values; left out while the range is off. */
   allowed_range?: ApiAllowedRange;
 } & ApiRetention;
@@ -57,7 +60,7 @@ export const toApi = (m: Metric, stored?: StoredColumns | null, tags: string[] =
   decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
   ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
-  archived: Boolean(m.archived_at), tags, ...retentionForApi(stored?.retention, stored?.retention_pending),
+  archived: Boolean(m.archived_at), tags, hidden: isHidden(m), ...retentionForApi(stored?.retention, stored?.retention_pending),
 });
 
 /** The columns of a stored Metric row that the loaded Metric does not carry. */
@@ -79,8 +82,9 @@ export const TAG_FILTERS_MAX = 10;
 /** The Metrics the key's creator sees, in a stable order (by id), one page after `after` (scope metrics:read): those
  * in use, or with `archived` only the Archived Metrics (GLOSSARY: Archived Metric), which are listed only when asked.
  * With `tags`, only the Metrics that carry every one of those Tags (GLOSSARY: Tag): a word that is not a Tag the creator
- * sees matches nothing, whatever else the Workspace holds. Each Metric lists its Tags (those the creator sees, sorted). */
-export async function listMetrics(actor: Actor | KeyActor, page: { after?: number | null; limit: number; archived?: boolean; tags?: string[] }): Promise<Page<ApiMetric>> {
+ * sees matches nothing, whatever else the Workspace holds. Each Metric lists its Tags (those the creator sees, sorted).
+ * Hidden Metrics (spec 0119) are left out through `listable` unless `includeHidden`; `hidden_left_out` counts them. */
+export async function listMetrics(actor: Actor | KeyActor, page: { after?: number | null; limit: number; archived?: boolean; tags?: string[]; includeHidden?: boolean }): Promise<Page<ApiMetric> & { hidden_left_out: number }> {
   assertScope(actor, "metrics:read");
   const limit = clampLimit(page.limit);
   const after = Number.isInteger(page.after) ? (page.after as number) : 0;
@@ -90,11 +94,15 @@ export async function listMetrics(actor: Actor | KeyActor, page: { after?: numbe
   // The filter is untrusted text, compared in memory over the Tags the creator sees: never a query filter.
   const asked = [...new Set((page.tags ?? []).slice(0, TAG_FILTERS_MAX).map(normaliseTagName).map(tagKey))];
   const tagged = asked.length ? new Set(await metricIdsWithTags(creatorOf(actor), asked)) : null;
-  const rest = metrics.filter((m) => visible.has(m.id) && m.id > after && Boolean(m.archived_at) === archived && (!tagged || tagged.has(m.id))).sort((a, b) => a.id - b.id);
+  // What the key's creator sees and asked for; hidden ones are left out unless asked (a display setting, never a permission:
+  // `include_hidden` brings back only Metrics they already see), and counted over the whole answer, not one page.
+  const asked_for = metrics.filter((m) => visible.has(m.id) && Boolean(m.archived_at) === archived && (!tagged || tagged.has(m.id)));
+  const shown = page.includeHidden === true ? asked_for : listable(asked_for);
+  const rest = shown.filter((m) => m.id > after).sort((a, b) => a.id - b.id);
   const items = rest.slice(0, limit);
   const [stored, names] = await Promise.all([storedColumns(actor.workspaceId, items.map((m) => m.id)), metricTagNames(creatorOf(actor), items.map((m) => m.id))]);
   const mayRead = mayReadRange(actor);
-  return { items: items.map((m) => ({ ...toApi(m, stored.get(m.id), names.get(m.id)), ...apiAllowedRange(m, mayRead) })), next: rest.length > limit ? items[items.length - 1].id : null };
+  return { items: items.map((m) => ({ ...toApi(m, stored.get(m.id), names.get(m.id)), ...apiAllowedRange(m, mayRead) })), next: rest.length > limit ? items[items.length - 1].id : null, hidden_left_out: asked_for.length - shown.length };
 }
 
 /** A Tag as a program sees it: its name and how many Metrics the key's creator sees it on, in use and archived. */

@@ -463,3 +463,15 @@ describe("version 4: what lives inside the Workspace", () => {
     expect(messages(text(RECORDS))).toEqual([]);
   });
 });
+
+describe("a Metric that is hidden from lists (spec 0119)", () => {
+  const i = at("metric", 1);
+  it("takes `hidden` as true or false, and a file without it is sound", () => {
+    expect(problems(text(edit(i, (r) => ({ ...r, hidden: true }))))).toEqual([]);
+    expect(problems(text(edit(i, (r) => ({ ...r, hidden: false }))))).toEqual([]);
+    expect(problems(text(RECORDS))).toEqual([]);
+  });
+  it("refuses anything but a boolean, since the file is untrusted", () => {
+    for (const bad of ["true", 1, null, {}]) expect(problems(text(edit(i, (r) => ({ ...r, hidden: bad })))).length).toBeGreaterThan(0);
+  });
+});
