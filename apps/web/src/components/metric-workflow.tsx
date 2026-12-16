@@ -15,7 +15,11 @@ import type { FillInOffer } from "@ziffr/core/fill-in-offer";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { FillIn } from "@/app/metrics/[slug]/fill-in";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
-import { PhoneAwareLink } from "@/components/phone-menu";
+import { useRouter } from "next/navigation";
+import { PhoneAwareLink, usePhoneMenu } from "@/components/phone-menu";
+
+/** The dropdown value that leads to the Workflows page instead of choosing a Workflow. */
+const NEW = "new";
 
 const STATE: Record<PeriodState["state"], string> = { asked: "asked, waiting for the value", submitted: "in, not approved yet", approval: "waiting for approval", published: "published", locked: "published and locked" };
 
@@ -27,13 +31,17 @@ export function MetricWorkflow({ metric, workflowId, workflows, period, state, i
   numberStyle: NumberStyle;
 }) {
   const [pending, start] = useTransition();
+  const router = useRouter();
+  const { hides } = usePhoneMenu();
   const wf = workflows.find((w) => w.id === workflowId);
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   return (
     <PageCard title={<span className="flex items-center gap-2"><GitPullRequestArrow aria-hidden className="size-4" /> Workflow</span>}>
-      <NativeSelect aria-label="Workflow" disabled={!isOwner || pending} value={workflowId ?? ""} onChange={(e) => run(() => setMetricWorkflow(metric.id, e.target.value ? Number(e.target.value) : null), "Workflow set")} className="w-full">
+      <NativeSelect aria-label="Workflow" disabled={!isOwner || pending} value={workflowId ?? ""} onChange={(e) => { if (e.target.value === NEW) { router.push("/workflows"); return; } run(() => setMetricWorkflow(metric.id, e.target.value ? Number(e.target.value) : null), "Workflow set"); }} className="w-full">
         <NativeSelectOption value="">None: values publish as they come</NativeSelectOption>
         {workflows.map((w) => <NativeSelectOption key={w.id} value={w.id}>{w.name}</NativeSelectOption>)}
+        {/* Making one happens on the Workflows page, which a phone is not offered. */}
+        {isOwner && !hides("/workflows") && <NativeSelectOption value={NEW}>Create a Workflow…</NativeSelectOption>}
       </NativeSelect>
       {wf && (
         <div className="mt-3 space-y-1 text-xs">

@@ -25,11 +25,8 @@ export function ValuesFlow({ computed, tokens, people: byId, workflows, workflow
       <p className="text-sm">
         {senders.length ? <>{list(senders)} {senders.length > 1 ? "send" : "sends"} the values. </> : <span className="text-muted-foreground">Nobody sends values yet. </span>}
         {workflow ? <>Then <span className="font-medium">{workflow.name}</span> takes them from there. </> : <>They are published as they come. </>}
-        {workflow
-          ? <PhoneAwareLink href={`/workflows?id=${workflow.id}`} className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center">Open this Workflow</PhoneAwareLink>
-          : <PhoneAwareLink href="/workflows" className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center">Create a Workflow</PhoneAwareLink>}
+        {workflow && <PhoneAwareLink href={`/workflows?id=${workflow.id}`} className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center">Open this Workflow</PhoneAwareLink>}
       </p>
-      {!workflow && <p className="mt-1 text-xs text-muted-foreground">A Workflow asks people on a schedule, reminds them and can have a value approved. Once you have made one, choose it below.</p>}
     </section>
   );
 }
