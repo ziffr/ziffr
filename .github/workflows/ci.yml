@@ -349,6 +349,9 @@ jobs:
       - name: Calculations against the reference, new seed
         env:
           NUMBERS_RUNS: ${{ github.event_name == 'pull_request' && '250' || '1000' }}
+          # A pull request uses the fixed seed, so a statistical test that fails there fails because of the change, not
+          # because of a new draw; the runs after merge and the nightly run keep a new seed each time.
+          NUMBERS_SEED: ${{ github.event_name == 'pull_request' && '115' || 'random' }}
         run: pnpm --filter @ziffr/core test:numbers --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # Mutation testing starts from the nightly run's results (numbers.yml): only mutants on lines this change touches,

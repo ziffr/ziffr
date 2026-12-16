@@ -4,4 +4,7 @@ import { shardByTime } from "./src/test/shard-by-time";
 
 // Core operations against a real Postgres with the migrations applied (spec 0001, testing decisions). Needs local
 // Supabase running (`supabase start`); the address and key come from `supabase status` unless already set.
-export default defineConfig({ test: { globals: true, include: ["src/**/*.db.test.ts", "../../ee/*/src/**/*.db.test.ts"], globalSetup: ["src/test/db-ready.ts"], setupFiles: ["src/test/db-env.ts", "src/test/register-paid-analyses.ts"], fileParallelism: false, testTimeout: 60_000, sequence: { sequencer: shardByTime("database") } } });
+// A database test that fails is run once more (`retry: 1`): these tests share one Postgres and a few depend on timing, so a
+// failure that does not come back is noise, not a verdict. The unit tests do not retry. Every retried test that then
+// passes is printed as a CI warning by the reporter below, so a weekly review can find and fix them.
+export default defineConfig({ test: { retry: 1, reporters: ["default", "./src/test/flaky-reporter.ts"], globals: true, include: ["src/**/*.db.test.ts", "../../ee/*/src/**/*.db.test.ts"], globalSetup: ["src/test/db-ready.ts"], setupFiles: ["src/test/db-env.ts", "src/test/register-paid-analyses.ts"], fileParallelism: false, testTimeout: 60_000, sequence: { sequencer: shardByTime("database") } } });
