@@ -1,7 +1,7 @@
 // What a change needs of CI (.github/workflows/ci.yml, job "what this change needs"): whether the slide check, its
 // pictures, the database tests (`core-db`) and the full verification of calculations (`numbers`) run. Only a pull request
-// may skip any of them, and only for paths named here; a push to main runs them all. When it cannot tell what changed,
-// everything runs, and a path nobody named runs everything too. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
+// may skip any of them; a push to main runs them all. When it cannot tell what changed, everything runs. The database
+// tests run only for paths named in NEEDS_DATABASE; the slide check still runs for any path not named as unable to change slides. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
 // Use: node .github/scripts/ci-scope.mjs <base ref>, with EVENT naming the event.
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -9,11 +9,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Documents that no database test, app build or app test reads. Not here, because they are read there: README.md,
-// GLOSSARY.md, docs/guides and docs/user-guide (their examples run against the app, the guide is built into it), the
-// packages' READMEs and docs/automations (imported by the core). The unit tests that read documents still run
-// (see NO_UNIT for the few documents they do not read).
-const NO_DATABASE = [
+// What the database tests need (`core-db`): a pull request runs them only when it changes one of these, so a new folder or
+// file nobody listed skips them (CI on main still runs everything). Short on purpose. The code the tests import and run
+// (every package, extension and ee/ folder, the app), the database itself and the data they read at run time (supabase/,
+// packs/), the documents they read (README, GLOSSARY, docs/guides, docs/user-guide, docs/automations: their examples run against
+// the app, the guide is built into it, the core imports the automations), the root files that decide what is installed or
+// built, and the scripts the database jobs run. ci-scope.test.mjs holds this list against everything the tests import.
+const NEEDS_DATABASE = [
+  /^(packages|extensions|ee|supabase|packs)\//,
+  /^apps\/web\//,
+  /^(README|GLOSSARY)\.md$/,
+  /^docs\/(guides|user-guide|automations)\//,
+  /^[^./][^/]*\.(json|ya?ml|mjs|cjs|js|ts|toml|lock)$/,
+  /^\.(npmrc|nvmrc)$/,
+  /^\.github\/workflows\/ci\.yml$/,
+  /^\.github\/scripts\/(supabase-start\.sh|dump-test\.mjs|app-db-access\.mjs)$/,
+  /^scripts\/upgrade-test\.sh$/,
+  /^docker\/migrate\.mjs$/,
+];
+
+// Documents that no app build or app test reads (the slide check and the unit tests have their own lists below).
+const DOCUMENTS_NOBODY_READS = [
   /^docs\/(adr|specs|reviews|security|reference)\/.+\.md$/,
   /^docs\/api-coverage\.md$/,
   /^\.changeset\/[^/]+\.md$/,
@@ -28,7 +44,7 @@ const NO_UNIT = [/^docs\/(specs|adr|reviews)\/.+\.md$/];
 // What cannot change how a slide is laid out. ci-scope.test.mjs holds this list against everything the browser tests and
 // the PowerPoint check import: none of those files may be on it.
 const NO_SLIDES = [
-  ...NO_DATABASE,
+  ...DOCUMENTS_NOBODY_READS,
   /^(README|GLOSSARY)\.md$/,
   /^docs\//,
   /^packages\/[^/]+\/README\.md$/,
@@ -46,6 +62,9 @@ const DRAWING = [/^packages\/core\/src\/(deck-drawing\/|font-sets)/, /^apps\/web
 
 const matches = (patterns, file) => patterns.some((pattern) => pattern.test(file));
 
+/** Whether a file is one the database tests import, run or read. */
+export const needsDatabase = (file) => matches(NEEDS_DATABASE, file);
+
 /** Whether a file is one that cannot change how a slide is laid out. */
 export const cannotChangeSlides = (file) => matches(NO_SLIDES, file);
 
@@ -58,7 +77,7 @@ export function scope({ event, files, calculates }) {
   const pictures = !known || files.some((file) => matches(DRAWING, file));
   if (event !== "pull_request") return { slides: true, pictures, database: true, numbers: true };
   const needs = (skippable) => !known || !files.every((file) => matches(skippable, file));
-  return { slides: needs(NO_SLIDES), pictures, database: needs(NO_DATABASE), numbers: !known || calculates !== false };
+  return { slides: needs(NO_SLIDES), pictures, database: !known || files.some(needsDatabase), numbers: !known || calculates !== false };
 }
 
 /**
