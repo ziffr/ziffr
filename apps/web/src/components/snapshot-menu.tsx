@@ -69,7 +69,7 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
   const id = useId();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogTitle>Take a Snapshot</DialogTitle>
         <DialogDescription>
           The dashboard as it is now, with the values up to the end of the period. Its numbers never change; you write its words afterwards. It is a draft for you and the dashboard&rsquo;s Editors until you show it.
@@ -115,7 +115,7 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
   const id = useId();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogTitle>Take Snapshots by themselves</DialogTitle>
         <DialogDescription>
           Each period&rsquo;s Snapshot is taken in your name as soon as every Metric on the dashboard is Locked for it, or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.

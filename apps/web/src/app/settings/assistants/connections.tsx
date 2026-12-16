@@ -53,7 +53,7 @@ function RowSheet({ card, row, canCreate, onClose }: { card: AssistantCard; row:
   });
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent short className="overflow-y-auto">
+      <SheetContent short>
         <SheetHeader>
           <SheetTitle className="break-words">{row.workspaceName}</SheetTitle>
           <SheetDescription>What {card.name} may do here.</SheetDescription>
@@ -85,7 +85,7 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
   });
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent short className="overflow-y-auto">
+      <SheetContent short>
         <SheetHeader>
           <SheetTitle>Add a workspace</SheetTitle>
           <SheetDescription>{card.name} can then work there too, as far as you allow.</SheetDescription>

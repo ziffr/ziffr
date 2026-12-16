@@ -28,7 +28,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
       : STEP_SAYS[5];
   return (
     <DraftFrame id={draft.id} name={draft.name || "Starter Kit Draft"} step={5} says={heading}>
-      <div className="max-w-2xl space-y-4 text-sm [overflow-wrap:anywhere]">
+      <div className="layout-reading space-y-4 text-sm [overflow-wrap:anywhere]">
         <WhereItStands id={draft.id} status={status} ask={on} />
         {!on ? (
           <>

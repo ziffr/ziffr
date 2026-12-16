@@ -56,7 +56,7 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${SCROLLING_DIALOG} sm:max-w-xl`}>
+      <DialogContent size="lg" className={SCROLLING_DIALOG}>
         <DialogTitle className={SCROLLING_DIALOG_TITLE}>Fill past periods of {metric.name}</DialogTitle>
         <div className={SCROLLING_DIALOG_BODY}>
           <p className="text-sm text-muted-foreground">Pick the way that suits where your numbers are. Whichever you choose, Ziffr checks every value as it checks any other, and shows what each would do before it records.</p>

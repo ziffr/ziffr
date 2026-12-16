@@ -89,6 +89,7 @@ import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsOffered } from "@ziffr/core/teams-api";
+import { Empty } from "@/components/ui/empty";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 
@@ -121,12 +122,12 @@ function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boo
 /** What a person sees for a Metric that is not shared with them: who owns it, and a way to ask for access. */
 function NotShared({ metric, owner }: { metric: { id: number; name: string }; owner?: { name: string } }) {
   return (
-    <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-border p-8 text-center text-sm">
-      <Lock className="mx-auto mb-2 size-6 text-muted-foreground" />
+    <Empty className="layout-reading border p-8 text-sm">
+      <Lock className="mb-2 size-6 text-muted-foreground" />
       <p className="font-medium">{metric.name} isn’t shared with you</p>
       <p className="mt-1 text-muted-foreground">{owner ? `${owner.name} owns it.` : "Its owner can share it with you."}</p>
       <RequestAccess type="metric" id={metric.id} owner={owner?.name.split(" ")[0] ?? "the owner"} />
-    </div>
+    </Empty>
   );
 }
 
@@ -312,7 +313,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "targets" && (
-        <PageCard title="Targets and planned values" className="max-w-2xl">
+        <PageCard title="Targets and planned values" className="layout-reading">
           <TargetsExplained metric={shown} style={numberStyle} />
           {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
             <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />

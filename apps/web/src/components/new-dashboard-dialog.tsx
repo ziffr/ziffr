@@ -116,7 +116,7 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
   const ways = WAYS.filter((w) => w.way !== "pack" || packOffered);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent initialFocus={startWith === "template" ? templateWay : nameField} className="flex max-h-[min(52rem,calc(100dvh-2rem))] flex-col gap-3 sm:max-w-3xl">
+      <DialogContent size="lg" initialFocus={startWith === "template" ? templateWay : nameField} className="flex flex-col gap-3">
         <DialogTitle className="flex items-center gap-2"><LayoutDashboard aria-hidden className="size-4" /> New dashboard</DialogTitle>
         {/* Only the middle scrolls: the name and the buttons stay at the bottom. */}
         <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (ready && !pending) make(); }}>

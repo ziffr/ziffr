@@ -26,7 +26,7 @@ export default async function ShareProposalPage({ params, searchParams }: { para
   // Said before the person confirms: what the link leaves out because it was deleted since the Snapshot (spec 0065).
   const deleted = preview && p.snapshot ? await deletedInLink(actor, p.dashboard.id, p.snapshot.id).catch(() => []) : [];
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="layout-reading">
       <Link href={safeBack(back) ?? "/schedule"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
       <PageHeader title={proposalTitle(p)} keepOnPhone sub="An assistant or program prepared this. Nothing is shared and nothing is sent until you confirm here." />
       <div className="stock space-y-4 rounded-[var(--radius-card)] p-5">

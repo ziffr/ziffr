@@ -25,15 +25,17 @@ function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
 }
 
 /** The panel, with a dimmed backdrop; `side` is the edge it slides in from (right by default, bottom on phones' menus).
- * A `short` panel on the right side is a bottom sheet on a phone and the usual right panel from 640px up. */
+ * A `short` panel on the right side is a bottom sheet on a phone and the usual right panel from 640px up. `size` is the
+ * panel's width from 640px up: `default` 26rem, `wide` 48rem; every bottom sheet has the same height cap. */
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
   short = false,
+  size = "default",
   ...props
-}: SheetPrimitive.Popup.Props & { side?: "right" | "left" | "bottom"; showCloseButton?: boolean; short?: boolean }) {
+}: SheetPrimitive.Popup.Props & { side?: "right" | "left" | "bottom"; showCloseButton?: boolean; short?: boolean; size?: "default" | "wide" }) {
   // Decided by CSS alone, so a window that is resized or turned changes shape without losing what is typed in it.
   const rises = short && side === "right"
   const themed = useThemedPortal()
@@ -48,13 +50,14 @@ function SheetContent({
         data-side={side}
         data-short={rises || undefined}
         className={cn(
-          "fixed z-[var(--z-popup)] flex min-w-0 flex-col gap-3 overflow-x-hidden overscroll-contain bg-popover text-sm text-popover-foreground popup-edge outline-none duration-200 ease-out data-open:animate-in data-closed:animate-out motion-reduce:animate-none max-sm:[overflow-wrap:anywhere]",
-          side === "right" && "inset-y-0 right-0 h-full w-full max-w-[min(26rem,100vw)]",
+          "fixed z-[var(--z-popup)] flex min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-popover text-sm text-popover-foreground popup-edge outline-none duration-200 ease-out data-open:animate-in data-closed:animate-out motion-reduce:animate-none max-sm:[overflow-wrap:anywhere]",
+          side === "right" && "inset-y-0 right-0 h-full w-full",
+          side === "right" && (size === "wide" ? "max-w-[min(var(--overlay-sheet-wide),100vw)]" : "max-w-[min(var(--overlay-sheet),100vw)]"),
           side === "right" && !rises && "data-open:slide-in-from-right data-closed:slide-out-to-right",
           // The two slides sit in media queries that exclude each other, so neither has to undo the other.
-          rises && "sm:data-open:slide-in-from-right sm:data-closed:slide-out-to-right max-sm:top-auto max-sm:left-0 max-sm:h-auto max-sm:max-h-[85dvh] max-sm:max-w-none max-sm:rounded-t-[var(--radius-card)] max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom",
+          rises && "sm:data-open:slide-in-from-right sm:data-closed:slide-out-to-right max-sm:top-auto max-sm:left-0 max-sm:h-auto max-sm:max-h-(--overlay-sheet-height) max-sm:max-w-none max-sm:rounded-t-[var(--radius-card)] max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom",
           side === "left" && "inset-y-0 left-0 h-full w-full max-w-[min(20rem,100vw)] data-open:slide-in-from-left data-closed:slide-out-to-left",
-          side === "bottom" && "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[var(--radius-card)] pb-[env(safe-area-inset-bottom)] data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
+          side === "bottom" && "inset-x-0 bottom-0 max-h-(--overlay-sheet-height) rounded-t-[var(--radius-card)] pb-[env(safe-area-inset-bottom)] data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
           className
         )}
         {...props}

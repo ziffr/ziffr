@@ -29,7 +29,7 @@ function DeleteDashboardDialog({ dashboardId, name, onClose }: { dashboardId: nu
   });
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !pending) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader className="min-w-0 break-words">
           <DialogTitle>Delete {name}?</DialogTitle>
           <DialogDescription>

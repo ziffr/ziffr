@@ -62,7 +62,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
     <>
       <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => { setMade(null); setOpen(true); }}><LayoutTemplate aria-hidden /> From a Deck Template</Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[min(48rem,calc(100vh-2rem))] flex-col sm:max-w-2xl">
+        <DialogContent size="lg" className="flex flex-col">
           <DialogTitle className="flex items-center gap-2"><LayoutTemplate aria-hidden className="size-4" /> New deck from a Deck Template</DialogTitle>
           <DialogDescription>{made ? "The deck is made. This is what Ziffr left out." : "Pick a template, then a Metric for each of its places, once even when several slides show it. The deck is yours; the template stays as it is."}</DialogDescription>
           {made ? (

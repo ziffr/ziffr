@@ -244,7 +244,7 @@ function TakeawayPanel({ v, host, title }: { v: DesignValues; host: Extract<NonN
   if (!has) return null;
   return (
     <Dialog open={host.open} onOpenChange={host.setOpen}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent size="lg">
         <DialogTitle>Takeaway: {title}</DialogTitle>
         <DialogDescription className="sr-only">What this Widget shows, in words, with how it was worked out.</DialogDescription>
         <div className="text-sm">

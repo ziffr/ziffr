@@ -76,7 +76,7 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
     warning: preview.open ? "This period is not over yet. Readings that arrive later start counting again from this figure." : null,
   } : null;
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="layout-reading">
       {safeBack(back) ? <BackLink back={back} /> : <Link href={`/metrics/${m.slug}?tab=history`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> {m.name}</Link>}
       <section className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

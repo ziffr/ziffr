@@ -415,7 +415,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
         <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
       </TabBar>
       <Sheet open={more} onOpenChange={setMore}>
-        <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
+        <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
           <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<WaitingCount due={due}>{(n) => <MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} waiting={n} onHelp={() => setMore(false)} />}</WaitingCount></div>
         </SheetContent>

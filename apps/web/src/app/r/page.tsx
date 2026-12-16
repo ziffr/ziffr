@@ -14,7 +14,7 @@ export default async function RecipientReaderPage() {
   const actor = await recipientFromSession((await cookies()).get("zr_session")?.value);
   if (!actor) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-4 sm:p-6">
+      <main className="layout-public flex min-h-dvh flex-col justify-center gap-4 p-4 sm:p-6">
         <h1 className="text-xl font-semibold">Numbers shared with you</h1>
         <p className="text-sm text-muted-foreground">Enter the address you were invited with. We send a link that works once, in this browser.</p>
         <AskForLink />
@@ -24,7 +24,7 @@ export default async function RecipientReaderPage() {
   const lists = await recipientLists(actor);
   const links = await listImportLinks(actor);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 p-4 sm:p-6">
+    <main className="layout-reading mx-auto flex min-h-dvh flex-col gap-6 p-4 sm:p-6">
       <h1 className="text-xl font-semibold">Numbers shared with you</h1>
       {lists.length === 0 && <p className="text-sm text-muted-foreground">Nothing is shared with you now.</p>}
       {lists.map((l) => (

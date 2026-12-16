@@ -85,7 +85,7 @@ export function StartFrame({ person, guide, collapsed, banners, children }: { pe
           <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
         </TabBar>
         <Sheet open={more} onOpenChange={setMore}>
-          <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
+          <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)] md:hidden">
             <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
             <MoreRows {...own} />
           </SheetContent>

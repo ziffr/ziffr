@@ -257,7 +257,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
       {importing && <ImportDialog onClose={() => setImporting(false)} onImported={(id) => { setImporting(false); toast.success("Theme imported"); router.push(`/themes?id=${id}`); router.refresh(); }} />}
       {versions && (
         <Dialog open onOpenChange={(o) => { if (!o) setVersions(false); }}>
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent size="lg">
             <DialogTitle className="sr-only">Versions of {current.name}</DialogTitle>
             <VersionsPanel type="theme" id={current.id} people={data.people} onRestored={() => router.refresh()} />
           </DialogContent>
@@ -284,7 +284,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   };
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent size="lg">
         <DialogTitle>Import a Theme file</DialogTitle>
         <p className="text-sm text-muted-foreground">Paste the file or upload it. It holds colours, fonts and slide settings only, never a logo or an image; set those after importing.</p>
         <Textarea aria-label="The Theme file" value={text} onChange={(e) => { setRefused(null); setText(e.target.value); }} rows={10} spellCheck={false} className="font-mono text-xs" placeholder='{ "format": "ziffr.theme/1", … }' />

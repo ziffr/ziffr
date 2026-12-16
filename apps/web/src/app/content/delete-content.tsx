@@ -11,7 +11,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { downloadRecord, RecordDeleteSteps } from "@/components/record-delete-steps";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
-import { cn } from "@/lib/utils";
 import type { ContentDeletePlan } from "@ziffr/core/content-delete";
 import { deleteContentAction, previewContentDeleteAction } from "./actions";
 
@@ -135,7 +134,7 @@ function Flow({ items, onClose }: { items: Item[]; onClose: () => void }) {
 export function DeleteContentDialog({ items, onClose }: { items: Item[]; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className={cn(SCROLLING_DIALOG, "sm:max-w-lg")}>
+      <DialogContent size="lg" className={SCROLLING_DIALOG}>
         <Flow items={items} onClose={onClose} />
       </DialogContent>
     </Dialog>

@@ -16,7 +16,7 @@ export function DeleteDeckDialog({ deckId, name, made = false, onClose }: { deck
   const router = useRouter();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogTitle>Delete {name}?</DialogTitle>
         <p className="text-sm text-muted-foreground">Its slides, Shares and View Links go with it, and this cannot be undone. {made ? "The Metrics behind them stay." : "Its widgets and the Metrics behind them stay."}</p>
         <Button

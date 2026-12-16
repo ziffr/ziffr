@@ -211,7 +211,7 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
 export function DeleteMetrics({ open, ...props }: Props) {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className={cn(SCROLLING_DIALOG, "sm:max-w-lg")}>
+      <DialogContent size="lg" className={SCROLLING_DIALOG}>
         {open && <Flow {...props} />}
       </DialogContent>
     </Dialog>

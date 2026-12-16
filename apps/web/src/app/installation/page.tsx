@@ -82,7 +82,7 @@ export default async function InstallationPage() {
       <PanelShell current="overview" title="Overview" sub={`What needs you, and how this Ziffr is used. Only Installation Admins see this page.${version ? ` This is Ziffr ${version}.` : ""}`}>
         <LegacyAnchor targets={targets} />
         {!(await atAdminAddress()) && <DesktopOnly path="/installation" />}
-        <div className="max-w-5xl space-y-10 text-sm">
+        <div className="layout-reading space-y-10 text-sm">
           <section aria-labelledby="needs-heading" className="space-y-3">
             <h2 id="needs-heading" className="text-lg font-medium">Needs you</h2>
             {needs.length ? (

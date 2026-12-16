@@ -72,7 +72,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
 
       <Dialog open={!!plan} onOpenChange={(o) => { if (!o) close(); }}>
         {plan && (
-          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogContent size="lg">
             <DialogTitle>Update {plan.name} from {plan.from} to {plan.to}</DialogTitle>
             <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Starter Kit, such as Metrics or dashboards, changes.</DialogDescription>
             <LogoChange logo={plan.logo} author={plan.author} />
@@ -112,7 +112,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
 
       <Dialog open={!!leaving} onOpenChange={(o) => { if (!o) setLeaving(null); }}>
         {leaving && (
-          <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          <DialogContent size="lg">
             <DialogTitle>Uninstall {name}?</DialogTitle>
             <DialogDescription>Metrics, dashboards, decks and Workflows made from it stay as they are.</DialogDescription>
             <div className="space-y-3 text-sm">
