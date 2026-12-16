@@ -7,7 +7,7 @@ import { AggregationSelect } from "../new/aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
-import { useTransition } from "react";
+import { useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { usePanel } from "@/lib/panel-param";
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { POLARITY_LABEL, RULE_LABEL } from "@ziffr/core/format";
-import type { Metric, Period, Polarity, SubmissionRule, UnitPosition } from "@ziffr/core/types";
+import type { Metric, Polarity, SubmissionRule, UnitPosition } from "@ziffr/core/types";
 import { NameField } from "../name-field";
 import { UnitFields } from "../unit-fields";
 import { CalculationNoteField } from "../calculation-note-field";
@@ -27,7 +27,7 @@ import { OtherNamesField } from "../other-names-field";
 import { AskNoteField } from "../ask-note-field";
 import { AttainmentMethodField } from "../attainment-method-field";
 import type { AttainmentMethod } from "@ziffr/core/attainment-method";
-import { PERIOD_LABEL } from "@ziffr/core/periods";
+import { PeriodOptions } from "@/components/period-options";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "@ziffr/core/number-style";
 import { readNumber } from "@ziffr/core/numbers";
 import { otherNamesFromLines } from "@ziffr/core/other-names";
@@ -37,7 +37,7 @@ type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
-export function EditDetails({ metric, otherNames, fixed, money, numberStyle, attainmentMethod, allowedRange }: { metric: M; /** Set only for the Metric's owner while the Allowed range is on for people: whether nobody else could approve a value outside it. */ allowedRange?: { noApprover: boolean }; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
+export function EditDetails({ metric, otherNames, fixed, money, numberStyle, attainmentMethod, allowedRange, inLists }: { metric: M; /** The switch "Hide from lists" for someone who may set it (drawn by the page, which knows who that is), otherwise nothing. */ inLists?: ReactNode; /** Set only for the Metric's owner while the Allowed range is on for people: whether nobody else could approve a value outside it. */ allowedRange?: { noApprover: boolean }; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
   // In the address, so Edit in the page header opens the form on this tab; the dialog then takes the focus.
   const [open, setOpen] = usePanel(EDIT_PANEL);
   const [pending, start] = useTransition();
@@ -93,7 +93,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           <div>
             <Label htmlFor="ed-period">Period</Label>
             <NativeSelect id="ed-period" name="period" defaultValue={metric.period} disabled={Boolean(fixed)} className="w-full">
-              {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
+              <PeriodOptions />
             </NativeSelect>
             {fixed && <p className="mt-1 text-xs text-muted-foreground">{fixed === "values" ? "Fixed once values exist; duplicate the Metric for another period." : "Fixed while it has targets or projections by period; remove them first."}</p>}
           </div>
@@ -128,6 +128,13 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
             </div>
           )}
           {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}
+          {inLists && (
+            <div className="sm:col-span-2">
+              <h3 className="mb-1 font-medium">In lists</h3>
+              {inLists}
+              <p className="mt-1 max-w-prose text-xs text-muted-foreground">It applies at once; Save is not needed for it.</p>
+            </div>
+          )}
           <div className="flex justify-end gap-2 sm:col-span-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={pending}>Save</Button>

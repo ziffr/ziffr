@@ -529,7 +529,7 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | **Name**, **Description**, **How it is defined** | As on the new metric form. Links to the Metric keep working when its name changes. A change of how it is defined is named in the Metric's **Versions**, so everyone can see when it changed. |
 | **Other names** | As on the new metric form. The field is open when the Metric has names; otherwise choose **Add other names**. Empty it to take them all away. |
 | **Format**, **Unit**, **Stands**, **Decimals** | As on the new metric form; decimals here go up to 6. |
-| **Period** | Fixed once the Metric has values: "duplicate the Metric for another period". |
+| **Period** | **Daily**, **Weekly**, **Monthly**, **Quarterly** or **Yearly**, the same list as on the new metric form. Fixed once the Metric has values (the box still shows the one it has): "duplicate the Metric for another period". |
 | **Which way is good** | The Polarity. |
 | **Aggregation** | Sum, Average, Last value or Does not combine. |
 | **Target from**, **Target up to** | The Target Range, for every period without its own target. The lower end may not be above the upper one. A value Ziffr cannot read as a number is not saved, and Ziffr says so. |
@@ -537,6 +537,7 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | **Attainment** | **As the workspace**, **By ratio** or **By distance**. Snapshots taken earlier keep the method they were taken with. |
 | **How a period's value is made** | The In-period Aggregation. Not shown for a Derived Metric. |
 | **Ask for a note** | When it [asks for a note](#asking-for-a-note). Changed with **Edit details…** by the owner and Editors. Not shown for a Derived Metric or a Total. |
+| **In lists** | The switch **Hide from lists**, at the end of the form, only for the Metric Owner and the Workspace Owners (see [Hiding a Metric from lists](#hiding-a-metric-from-lists)). It works as on the Settings tab: it applies at once and does not wait for **Save**; if Ziffr refuses, the reason shows under the switch. |
 
 **Save** keeps the change as a new **Version**.
 
