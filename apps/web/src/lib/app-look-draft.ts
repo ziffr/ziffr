@@ -109,7 +109,7 @@ const HEX6 = /^#[0-9A-F]{6}$/i;
 const shade = (hex: string, dir: "light" | "dark", step: number) => mixHex(dir === "light" ? "#FFFFFF" : "#000000", hex, step * 100);
 
 /** The nearest colour, lighter or darker, for which `ok` holds, moving in steps of 2 %; null when none does. */
-function nearest(from: string, ok: (c: string) => boolean): { value: string; dir: "light" | "dark" } | null {
+function nearest(from: string, ok: (c: string) => boolean): { value: string; dir: "light" | "dark"; i: number } | null {
   let best: { value: string; dir: "light" | "dark"; i: number } | null = null;
   for (const dir of ["light", "dark"] as const) {
     for (let i = 1; i <= 50; i++) { const c = shade(from, dir, i * 0.02); if (ok(c)) { if (!best || i < best.i) best = { value: c, dir, i }; break; } }
@@ -120,7 +120,7 @@ function nearest(from: string, ok: (c: string) => boolean): { value: string; dir
 const withValue = (look: AppLook, mode: "light" | "dark", name: string, value: string): AppLook => ({ light: { ...look.light }, dark: { ...look.dark }, [mode]: { ...look[mode], [name]: value } });
 
 /** The smallest change to one colour that makes every pair it is in pass in its Appearance, or null when none does. */
-function cureFor(look: AppLook, name: string, mode: "light" | "dark"): { value: string; dir: "light" | "dark" } | null {
+function cureFor(look: AppLook, name: string, mode: "light" | "dark"): { value: string; dir: "light" | "dark"; i: number } | null {
   const cur = resolveAppLook(look)[mode][name];
   if (!cur || !HEX6.test(cur)) return null;
   // A dark colour that is worked out from its light one follows it, so changing the light one must clear both Appearances.
@@ -157,19 +157,82 @@ export function groupCauses(notes: readonly ContrastNote[], look: AppLook, typed
   });
 }
 
-/** Nudges each cause's colour in small steps, lighter or darker, until its pairs pass; light and dark separately. Returns the
- * fixed fields, or null when some cause has no colour that works (nothing is changed then). */
-export function fixLook(fields: LookFields): LookFields | null {
+/** The colours that sit under things (a surface other colours are drawn on): moving one of these shifts the whole look. */
+const GROUNDS = new Set(CONTRAST_PAIRS.map((p) => p[1]));
+
+/** One colour set to a value in an Appearance. */
+type Assign = { mode: "light" | "dark"; name: string; value: string };
+
+/** For a colour that is too pale or too dark against its card (a pastel button whose text was already moved dark), the nearest
+ * shade for which the text drawn on it, snapped to white or black, passes as well. Moves both; null when no shade does. */
+function cureWithText(look: AppLook, name: string, mode: "light" | "dark"): { steps: Assign[]; i: number } | null {
+  const texts = [...new Set(CONTRAST_PAIRS.filter((p) => p[1] === name && p[2] >= 4.5).map((p) => p[0]))];
+  const cur = resolveAppLook(look)[mode][name];
+  if (!texts.length || !cur || !HEX6.test(cur)) return null;
+  const both = mode === "light" && !(name in look.dark);
+  const set = (c: string): AppLook => texts.reduce((w, t) => withValue(w, mode, t, contrastRatio(c, "#FFFFFF") >= contrastRatio(c, "#000000") ? "#FFFFFF" : "#000000"), withValue(look, mode, name, c));
+  const hit = nearest(cur, (c) => { const w = set(c); return !contrastNotes(w).some((n) => (n.mode === mode || both) && (n.names.includes(name) || n.names.some((x) => texts.includes(x)))); });
+  if (!hit) return null;
+  const w = set(hit.value);
+  return { steps: [name, ...texts].map((n) => ({ mode, name: n, value: w[mode][n] })), i: hit.i };
+}
+
+/** The colour (or colour with its text) to move for one cause: its own, or the other end of a pair it fails in when its own
+ * cannot be cured (a card can be too close to a pale field edge for any card colour to help, while the edge can simply be
+ * darkened). Among those that can be cured the smallest move wins, a surface counting double because it carries the look;
+ * moving the text along with a colour is the last resort. Null when nothing works. */
+function pickCure(work: AppLook, cause: ContrastCause, notes: readonly ContrastNote[]): Assign[] | null {
+  const cands = new Map<string, { mode: "light" | "dark"; name: string }>([[`${cause.mode}:${cause.name}`, { mode: cause.mode, name: cause.name }]]);
+  for (const n of notes) {
+    if (!n.names.includes(cause.name) || (n.mode !== cause.mode && !(n.mode === "dark" && cause.mode === "light"))) continue;
+    for (const x of n.names) {
+      // A dark colour that is worked out from the light one is moved through the light one.
+      const mode = n.mode === "dark" && !(x in work.dark) && x in work.light ? "light" : n.mode;
+      cands.set(`${mode}:${x}`, { mode, name: x });
+    }
+  }
+  // The cause's own colour first: one move that clears every pair it is in.
+  const own = cureFor(work, cause.name, cause.mode);
+  if (own) return [{ mode: cause.mode, name: cause.name, value: own.value }];
+  let best: { steps: Assign[]; cost: number } | null = null;
+  for (const c of cands.values()) {
+    const cure = cureFor(work, c.name, c.mode);
+    if (!cure) continue;
+    const cost = cure.i * (GROUNDS.has(c.name) ? 2 : 1);
+    if (!best || cost < best.cost) best = { steps: [{ ...c, value: cure.value }], cost };
+  }
+  if (best) return best.steps;
+  for (const c of cands.values()) {
+    const cure = cureWithText(work, c.name, c.mode);
+    if (cure && (!best || cure.i < best.cost)) best = { steps: cure.steps, cost: cure.i };
+  }
+  return best?.steps ?? null;
+}
+
+/** Nudges each cause's colour in small steps, lighter or darker, until its pairs pass; light and dark separately. Where the
+ * cause's own colour cannot be cured the other end of its pairs is nudged instead. Returns the fixed fields, or null when
+ * some cause has no colour that works (nothing is changed then). */
+export function fixLook(fields: LookFields, pinned: ReadonlySet<string> = new Set()): LookFields | null {
+  const first = fixFrom(fields);
+  if (first || !pinned.size) return first;
+  // Colours that followed a typed one (kept in step) may have been moved into a corner no single nudge leaves (a status
+  // ground pushed dark because its pale text was typed): start again from the colours set by hand only.
+  const hand: LookFields = { light: {}, dark: {} };
+  for (const mode of ["light", "dark"] as const) for (const [n, v] of Object.entries(fields[mode])) if (pinned.has(`${mode}:${n}`)) hand[mode][n] = v;
+  return fixFrom(hand);
+}
+
+function fixFrom(fields: LookFields): LookFields | null {
   const { look, reasons } = cleanForm(fields);
   if (reasons.length) return null;
   let work = look;
-  for (let round = 0; round < 40; round++) {
-    const causes = groupCauses(contrastNotes(work), work);
+  for (let round = 0; round < 80; round++) {
+    const notes = contrastNotes(work);
+    const causes = groupCauses(notes, work);
     if (!causes.length) return { light: { ...work.light }, dark: { ...work.dark } };
-    const c = causes[0];
-    const cure = cureFor(work, c.name, c.mode);
-    if (!cure) return null;
-    work = withValue(work, c.mode, c.name, cure.value);
+    const steps = pickCure(work, causes[0], notes);
+    if (!steps) return null;
+    for (const st of steps) work = withValue(work, st.mode, st.name, st.value);
   }
   return null;
 }

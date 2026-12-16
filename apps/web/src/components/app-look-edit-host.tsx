@@ -172,7 +172,7 @@ function Editor() {
     setMoved([]); setFixNote(null);
   };
   const fixCauses = () => {
-    const fixed = fixLook(inputOf(f));
+    const fixed = fixLook(inputOf(f), pinned);
     if (!fixed) { setFixNote("I could not find a shade that works for this colour. Use Undo this change."); return; }
     setF(fixed); setFixNote(null); setMoved([]);
   };
