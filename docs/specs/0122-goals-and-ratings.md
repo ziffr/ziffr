@@ -1,6 +1,6 @@
 # 0122: Goals and Ratings: qualitative goals as a kind of Metric
 
-**Status:** draft, 2026-12-16, owner answers applied the same day. Nothing is built; no tickets yet. The roll-up is decided; a few questions are open at the end. The number 0122 is the next after the highest on `metric-settings` (0121); two drafts carry 0119, so check for a clash before the tracking issue is opened.
+**Status:** accepted, 2026-12-16, owner answers applied the same day. Nothing is built; no tickets yet. All questions are answered. The number 0122 is the next after the highest on `metric-settings` (0121); two drafts carry 0119, so check for a clash before the tracking issue is opened.
 
 ## Why
 
@@ -101,7 +101,7 @@ Ratings and Goals are a **paid-plan feature** (owner, 2026-12-16). The earlier p
 - **Open core (always, no `ee/`):** the `kind` and `scale` columns and the immutability rule, the Scale and Step validation (`@ziffr/pack` too), the Pack and Workspace Export format, and **reading**: listing, charts, history, export and a View Link of an existing Rating work on every plan. The gate and the "needs a paid plan" sentence live here, so the open code can refuse a file with a Rating on a free plan in plain words.
 - **`ee/goals/` (own licence, only adds):** creating a Rating Metric and its Scale, the check-in question (Rating Prompt wording, answer choices, the operation that records Step and note together), and the **Goal tile** with its Deck and Snapshot rendering. Each operation calls `assertFeature(actor, "goals_ratings")`; the Dashboard picker lists the Goal tile only when it passes. Without `ee/goals/` the rest of Ziffr works unchanged.
 - **A free Workspace** sees no Rating option in the Metric form and no Goal tile in the picker; "Ratings and Goals are part of a paid plan" with the way to the Plan page. Creating a Rating through the API or MCP is refused with the same sentence.
-- **After a downgrade or an ended License (proposed):** existing Ratings and their history stay **readable, exportable and shown on Dashboards, Snapshots and Decks, read-only: never deleted, locked or hidden**; no new Rating, no new check-in value, no Prompt sent. Reason: a number someone already rated must not vanish for a billing event. A returning paid plan switches asking back on with the history intact. Metric limits are not touched (a Rating counts as a Metric like any other where those limits apply).
+- **After a downgrade or an ended License (decided 2026-12-16):** existing Ratings and their history stay **readable, exportable and shown on Dashboards, Snapshots and Decks, read-only: never deleted, locked or hidden**; no new Rating, no new check-in value, no Prompt sent. Reason: a number someone already rated must not vanish for a billing event. A returning paid plan switches asking back on with the history intact. Metric limits are not touched (a Rating counts as a Metric like any other where those limits apply).
 - **A possible conflict with 0087 D2 and spec 0081 decision 7** ("what exists keeps working; only what adds reach or updates something is refused"): taken literally, an existing Rating would keep collecting check-ins after a lapse. This spec proposes the stricter read-only reading, because a check-in is the paid act. Owner to say which (Questions).
 
 ## Phone
@@ -130,7 +130,5 @@ Each slice is one or two pull requests, a user guide chapter update (Metrics, Da
 
 ## Questions left
 
-Answered by the owner on 2026-12-16 and moved into Decisions: the name (Goal), paid, a Target Range for Ratings, the weekly preselected cadence, the roll-up. What is open:
+Answered by the owner on 2026-12-16 and moved into Decisions: the name (Goal), paid, a Target Range for Ratings, the weekly preselected cadence, the roll-up, read-only after a lapse (stricter than specs 0087 D2 and 0081 decision 7 on purpose), and the plans: every paid plan, Founder onward, carries `goals_ratings`. Nothing is open.
 
-1. **After a lapse, may an existing Rating still collect check-ins?** Proposed no (read-only), which is stricter than spec 0087 D2 and spec 0081 decision 7 as written; if the owner prefers the letter of 0087, existing Ratings keep their Prompts and only new Ratings and new Goal tiles are refused.
-2. **Which plans carry `goals_ratings`?** The Plan values are Ziffr Cloud's data (Founder, Team, Business); this spec does not choose them.
