@@ -58,8 +58,8 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   const choices = changes ? await submitterChoices(actor, metric.id) : [];
   const webForm = metric.sources.includes("web_form");
   return (
-    <section id="who-submits" className="stock scroll-mt-20 rounded-[var(--radius-card)] p-5 text-sm">
-      <h2 className="mb-1 flex items-center gap-2 font-medium"><KeyRound className="size-4" /> Who submits</h2>
+    <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
+      <h2 className="mb-1 flex items-center gap-2 text-base leading-snug font-semibold"><KeyRound aria-hidden className="size-4" /> Who submits</h2>
       <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric. Ziffr recognises them by their Slack name or mail address, or by their form link.</p>
       <ul className="space-y-2">
         {tokens.map((t) => (

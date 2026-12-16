@@ -52,7 +52,8 @@ export function MetricWorkflow({ metric, workflowId, workflows, period, state, t
         </div>
       )}
       {isOwner && (
-        <div className="mt-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 text-xs">
+          {state?.state !== "approval" && state?.state !== "submitted" && <span className="text-muted-foreground">{state?.state === "locked" ? `${periodLabel(period, metric.period, yearStart)} is locked: nobody can change it.` : `Lock ${periodLabel(period, metric.period, yearStart)} once its figure is final, so nobody can change it.`}</span>}
           {state?.state === "locked" ? (
             <Button size="sm" variant="outline" disabled={pending} onClick={() => { const r = window.prompt(`Why unlock ${periodLabel(period, metric.period, yearStart)}? It shows in the history.`); if (r) run(() => lockPeriod(metric.id, period, false, r), "Unlocked"); }}><LockOpen aria-hidden /> Unlock {periodLabel(period, metric.period, yearStart, true)}</Button>
           ) : state?.state === "approval" || state?.state === "submitted" ? (
