@@ -39,10 +39,10 @@ async function inTheWay(ws: string, metricId: number): Promise<string[]> {
   const onBoards = widgets.filter((w) => widgetMetricIds(w.metric_ids, w.settings).includes(metricId)).length;
   const onDecks = decks.filter((d) => allDeckMetricIds(d.document, d.made).includes(metricId)).length;
   const out: string[] = [];
-  if (shares.count) out.push("it is shared with other people or Groups: stop sharing it first");
-  if (onBoards) out.push("it is drawn on a dashboard: take it off the dashboards first");
-  if (onDecks) out.push("it is on a deck: take it off the decks first");
-  if (offers.count) out.push("it is offered to another Workspace: withdraw the offer first");
+  if (shares.count) out.push("it is shared with other people or Groups (stop sharing it first)");
+  if (onBoards) out.push("it is drawn on a dashboard (take it off the dashboards first)");
+  if (onDecks) out.push("it is on a deck (take it off the decks first)");
+  if (offers.count) out.push("it is offered to another Workspace (withdraw the offer first)");
   return out;
 }
 
