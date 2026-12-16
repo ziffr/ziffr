@@ -14,7 +14,7 @@ type Props = { type: "dashboard" | "deck" | "metric" | "snapshot"; id: number; p
 function VersionsContent({ type, id, people, reload }: Props) {
   const router = useRouter();
   return (
-    <SheetContent className="sm:max-w-md">
+    <SheetContent>
       <SheetHeader>
         <SheetTitle>Versions</SheetTitle>
         <SheetDescription>Who changed what and when. Restoring writes an old version back as a new one.</SheetDescription>

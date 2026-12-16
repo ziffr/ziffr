@@ -89,7 +89,7 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
         </section>
       ))}
       <Dialog open={!!destination} onOpenChange={(o) => { if (!o) setDestination(null); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogTitle>Add it to…</DialogTitle>
           <p className="text-sm text-muted-foreground">Choose a dashboard of yours{canCreate ? ", or make a new one" : ""}. You can move and resize it there.</p>
           <ul className="max-h-72 space-y-1 overflow-y-auto">

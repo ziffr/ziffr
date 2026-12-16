@@ -42,7 +42,7 @@ export function useConfirm() {
 function ConfirmDialog({ title, description, confirmLabel, destructive = true, onAnswer }: ConfirmOptions & { onAnswer: (ok: boolean) => void }) {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onAnswer(false); }}>
-      <DialogContent role="alertdialog" showCloseButton={false} className="sm:max-w-md">
+      <DialogContent role="alertdialog" showCloseButton={false}>
         {/* A name that is one very long word would otherwise widen the dialog past a phone's edge. */}
         <DialogHeader className="min-w-0 break-words">
           <DialogTitle>{title}</DialogTitle>

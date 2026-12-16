@@ -35,7 +35,7 @@ export function RevealHost() {
   if (!req) return null;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) answer(false); }}>
-      <DialogContent role="alertdialog" showCloseButton={false} className="sm:max-w-md">
+      <DialogContent role="alertdialog" showCloseButton={false}>
         <DialogHeader className="min-w-0 break-words">
           <DialogTitle>Show this to more people?</DialogTitle>
           <DialogDescription>{revealWords(req.ask)}</DialogDescription>

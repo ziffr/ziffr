@@ -24,7 +24,7 @@ export function CreateLinksDialog({ items, names, onClose, onDone }: { items: It
   const copyAll = () => copy(made!.filter((m) => m.address).map((m) => `${m.name}: ${m.address}`).join("\n"));
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !pending) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{made ? "View Links" : `Make ${n} View ${n === 1 ? "Link" : "Links"}?`}</DialogTitle>
           <DialogDescription>

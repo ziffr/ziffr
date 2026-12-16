@@ -41,7 +41,7 @@ export function SaveWorkflowTemplate({ workflow, mine }: { workflow: Workflow; m
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><LayoutTemplate aria-hidden /> Save as template…</Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogTitle>Save as Workflow Template</DialogTitle>
           <DialogDescription>Everyone on the team can start a Workflow from it. It keeps the Due Date and the steps, with the words of its checklist items; the Approvers and the people a checklist item goes to are picked again each time it is used. Checklist items you may not read, and items kept to a Group, stay behind. Only you can change it.</DialogDescription>
           <form className="space-y-4 text-sm" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -92,7 +92,7 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
     <>
       <Button variant="ghost" className="w-full justify-start" onClick={() => setOpen(true)}><LayoutTemplate aria-hidden /> New from a template</Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogTitle>New Workflow from a template</DialogTitle>
           <DialogDescription>The Workflow is yours: change its steps as you like. The template stays as it is.</DialogDescription>
           <form className="space-y-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>

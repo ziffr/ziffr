@@ -47,7 +47,7 @@ export function TotalOpening({ metricId, open, addedTargets, period, yearStart }
         </>
       )}
       <Dialog open={shown !== null} onOpenChange={(o) => { if (!o) setShown(null); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent size="lg">
           {shown && (
             <>
               <DialogTitle className="pr-10 leading-snug [overflow-wrap:anywhere]">Show {shown.name} to people who do not see every Metric?</DialogTitle>

@@ -58,7 +58,7 @@ function Form({ ids, onDone }: { ids: number[]; onDone: () => void }) {
 export function AskNoteMetrics({ ids, onClose }: { ids: number[] | null; onClose: () => void }) {
   return (
     <Dialog open={ids !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogTitle>Ask for a note</DialogTitle>
         <DialogDescription>For {metrics(ids?.length ?? 0)}. Those you may not change are left as they are.</DialogDescription>
         {ids && <Form ids={ids} onDone={onClose} />}

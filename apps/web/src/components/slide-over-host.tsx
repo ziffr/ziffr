@@ -96,7 +96,7 @@ export function SlideOverProvider({ children }: { children: React.ReactNode }) {
       {children}
       <Sheet open={Boolean(current)} onOpenChange={(o) => { if (!o) close(); }}>
         {current && (
-          <SheetContent short={current.short} className={isWide ? "max-w-[min(48rem,100vw)] sm:w-[48rem]" : "sm:w-[26rem]"} data-slide-over finalFocus={opener} initialFocus={current.wide ? scroller : undefined}>
+          <SheetContent short={current.short} size={isWide ? "wide" : "default"} data-slide-over finalFocus={opener} initialFocus={current.wide ? scroller : undefined}>
             <SheetHeader>
               {steps.length > 1 && (
                 <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={back}><ArrowLeft aria-hidden /> Back</Button>

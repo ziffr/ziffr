@@ -55,7 +55,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger className={buttonVariants({ variant: "outline", size: "sm" })}><PencilLine aria-hidden /> Edit details…</SheetTrigger>
-      <SheetContent className="max-w-[min(34rem,100vw)] gap-0 p-0">
+      <SheetContent size="wide" className="gap-0 p-0">
         <div className="border-b border-border px-5 py-4 pr-12"><SheetTitle className="leading-snug [overflow-wrap:anywhere]">Edit {metric.name}</SheetTitle></div>
         <form
           className="phone-fields flex min-h-0 flex-1 flex-col"

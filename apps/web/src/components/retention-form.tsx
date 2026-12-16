@@ -230,7 +230,7 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
         <p className="mt-2 text-xs text-muted-foreground">Only Owners, Admins and the Metric&rsquo;s owner set it.</p>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent size="lg">
           <DialogTitle className="pr-8">{setting?.then === "delete" ? "Delete old values" : "Condense old values"} of {name}?</DialogTitle>
           {shown && <Counts p={shown} />}
           {setting?.then === "delete" && setting && (
@@ -301,7 +301,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
         <p className="text-xs text-muted-foreground">Only Owners set it.</p>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent size="lg">
           <DialogTitle className="pr-8">Apply to {shown ? plural(shown.applies, "Metric") : "existing Metrics"}?</DialogTitle>
           {shown && <AllCounts p={shown} />}
           <p className="text-sm text-muted-foreground">Each Metric starts on the 8th day. Until then it can be cancelled on its own page, and nothing is changed. The owner of each Metric gets a message now and one the day before.</p>

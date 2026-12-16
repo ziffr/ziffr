@@ -26,7 +26,7 @@ export function HandOverDialog({ subject, takers, exclude, what, onClose, run }:
   const toName = choices.find((t) => t.id === to)?.name;
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !pending) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Hand over {subject}{toName ? ` to ${toName}` : ""}?</DialogTitle>
           <DialogDescription>

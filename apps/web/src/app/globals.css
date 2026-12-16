@@ -83,6 +83,9 @@
  * main content is a big table or board. Public card: a one-task page of the phone shell, centred. Full is edge to edge
  * (slides, decks, print) and needs no class. A page never sets its own max width: it takes one of these. */
 :root { --layout-reading: 48rem; --layout-wide: 80rem; --layout-public: 28rem; }
+/* Overlays (same spec): a Sheet is 26rem from the right, 48rem when `wide`, and a bottom sheet on a phone with one height cap;
+ * a Dialog is `md` or `lg` with one height cap. Components in components/ui take these; a screen sets none of its own. */
+:root { --overlay-sheet: 26rem; --overlay-sheet-wide: 48rem; --overlay-sheet-height: 85dvh; --overlay-dialog-md: 28rem; --overlay-dialog-lg: 40rem; --overlay-dialog-height: min(85dvh, 52rem); }
 @utility layout-reading { width: 100%; max-width: var(--layout-reading); }
 @utility layout-wide { width: 100%; max-width: var(--layout-wide); }
 @utility layout-public { width: 100%; max-width: var(--layout-public); margin-inline: auto; }
