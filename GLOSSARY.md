@@ -95,7 +95,11 @@ _Avoid_: Label, category, folder, hashtag, keyword
 
 **Archived Metric**:
 A Metric kept with its description, values and history that asks for nothing and takes no values, shown only under Archived. It does not count towards the Workspace Limit; bringing it back counts again. Not a Snapshot, which keeps what a dashboard showed; that is why "archive" belongs to Metrics and a Snapshot is never called an archived copy.
-_Avoid_: Deleted metric, inactive metric, hidden metric
+_Avoid_: Deleted metric, inactive metric; for a Metric left out of lists but still in use, see Hidden Metric
+
+**Hidden Metric**:
+A Metric with the switch Hide from lists on. It is left out of the places where people choose something to look at (the main Metrics list, Search, the pickers for widgets, decks, analyses and Alerts, the lists programs read, automatic Heads-ups and Takeaways, the Offer picker), and still takes values, keeps its Workflow and history, counts towards the Workspace Limit, and can be an input of a Derived Metric. Only the Metric Owner and the Workspace Owners set the switch, and they still see it in the list under Hidden. It is a display setting, never a permission: it shows no more and no less than Shares and Groups allow, so it cannot be switched on while the Metric is shared, drawn on a dashboard or deck, or offered. A Derived Metric over a Hidden Metric is listed and shared by its own rules. Not an Archived Metric, which takes no values and asks for nothing.
+_Avoid_: Private metric, secret metric, helper metric, inactive metric
 
 **Retention**:
 How long a Metric's values are kept, set per Metric with a default for the Workspace: none (the default, so nothing is ever lost unasked), or after a number of months either condensed into a Condensed Value or deleted. Condensing needs an Aggregation other than none. A confirmed Retention starts after 7 days that can be used to cancel it; then a daily job does it in small steps, never takes more than the counts the person confirmed, checks each Condensed Value against the original values before deleting them, and leaves periods that open work holds. Only Owners set the Workspace's default, which is copied into new Metrics. Snapshots, decks and View Links keep what they showed; the Audit Log has its own keeping. The Usage page suggests one for Metrics with many old values nobody opens, which only fills in the form; the API and the MCP Server read it, never set it. Not archiving, which sets a whole Metric aside.

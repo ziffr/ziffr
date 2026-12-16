@@ -1,6 +1,6 @@
 # 0119: Hide a Metric from lists, keep it for calculations
 
-**Status:** draft, 2026-12-16. The owner's answers to the five questions are recorded at the end. Nothing is built; no tickets yet.
+**Status:** in progress (ticket 1 built, 2026-12-16). The owner's answers to the five questions are recorded at the end.
 
 ## Why
 

@@ -83,6 +83,8 @@ export type Metric = MetricDescription & {
   created_at: string;
   /** When it was archived (GLOSSARY: Archived Metric); null or missing while it is in use. */
   archived_at?: string | null;
+  /** Hidden Metric (spec 0119): left out of lists and pickers, still calculated and asked for. */
+  hidden_from_lists?: boolean | null;
   /** The Retention in force and one confirmed but not yet started, as stored (GLOSSARY: Retention). Only rows read from
    * the database whole carry them; `normalizeMetric` drops them, and `retentionFor` (retention-setting.ts) reads them. */
   retention?: unknown;
