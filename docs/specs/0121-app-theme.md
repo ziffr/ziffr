@@ -70,6 +70,19 @@ Colours are one part. The owner's bar is a calm, professional, consistent app: e
 - **A browser scan** (viewport check extended, run in CI as the phone check is): for every route in the table at 390 and 1280 wide, light and dark, it measures the content column width and alignment, the width and edge of Sheets and dialogs, header and button placement, and sideways scroll, and compares them to the layout the route declares. Differences are listed per route.
 - **First run is an audit:** it lists every page that differs today (for example the Metric page's 48rem column against a wide one elsewhere), and the owner decides which layout each belongs to before pages are changed.
 
+## The three levers, written down
+
+The owner's goal: when he says "this does not look good", the answer is always one of three known levers, never a one-off fix in a page.
+
+1. **Primitives** (the design system: the 35 components in `components/ui`, the page templates, the shared Sheet and dialog): size, spacing, variants, states. Changing one changes every screen that uses it.
+2. **App Look** (Tailwind variables): colour, fonts, corners, shadows of Ziffr's own screens.
+3. **Theme** (content): colour, fonts, cards, slides of what Ziffr draws for others.
+
+To make this usable, not only true:
+- **A design-system reference page**, generated from the code, in `docs/guides/design-system.md` (generated reference is never edited by hand): every primitive with its variants and sizes, every page layout, every App Look variable with what it controls and where it shows, and a short "to change X, pull lever Y" table.
+- **A living gallery screen** (Owners and Admins, and in development) that draws every primitive, layout, Sheet, dialog and chart in the current App Look, light and dark, with the loud-look switch of the proof step. It is what the owner looks at to judge a look, and what a builder checks a change against.
+- **A rule for builders** in AGENTS.md: to change how something looks, change a primitive variant, a layout or a variable, in that order; never add a one-off style to a page. The conformance scan holds it.
+
 ## Not in this spec
 
 Changing layout, adding new components or custom CSS. Per-person looks. Looks per dashboard (that is the Theme). Changing the Ziffr wordmark artwork: whether the Workspace logo may replace it in the side bar is a question below.
