@@ -22,7 +22,7 @@ import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
 import { calculationStopWords } from "@ziffr/core/calculated-stop";
-import { HideFromListsRow } from "./hide-from-lists-row";
+import { HideFromListsInEdit, HideFromListsRow } from "./hide-from-lists-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
@@ -358,7 +358,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title="Details" action={canEdit && <EditDetails inLists={<HideFromListsInEdit actor={actor} ownerId={metric.owner_id} metricId={metric.id} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />} metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <div className="space-y-5 text-sm">
               <SettingsGroup title="About" first>
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>

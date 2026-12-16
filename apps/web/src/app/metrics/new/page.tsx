@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { POLARITY_LABEL, RULE_LABEL } from "@ziffr/core/format";
-import type { CatalogMetric, MetricDescription, Period, Polarity, SourceId, SubmissionRule } from "@ziffr/core/types";
+import type { CatalogMetric, MetricDescription, Polarity, SourceId, SubmissionRule } from "@ziffr/core/types";
 import { SOURCES } from "@/sources";
 import { isDemo } from "@/lib/auth";
 import { NameField } from "../name-field";
@@ -45,7 +45,7 @@ import { totalChoices } from "@ziffr/core/total-page";
 import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
-import { PERIOD_LABEL } from "@ziffr/core/periods";
+import { PeriodOptions } from "@/components/period-options";
 import { teamsOffered } from "@ziffr/core/teams-api";
 import { AggregationSelect } from "./aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
@@ -160,7 +160,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />
               <F label="How often" hint="One value per period.">
                 <NativeSelect name="period" defaultValue={d.period} className="w-full">
-                  {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
+                  <PeriodOptions />
                 </NativeSelect>
               </F>
               <F label="Which way is good">
