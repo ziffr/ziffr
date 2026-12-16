@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APP_LOOK_NAMES, DEFAULT_APP_LOOK } from "@ziffr/core/app-look";
-import { LOOK_GROUPS, LOOK_PROPERTIES, applyToStyle, checkDraft, contrastNotes, draftVars, groupOf, labelOf, notesFor, parseCssColour, pickVariable } from "./app-look-draft";
+import { LOOK_GROUPS, LOOK_PROPERTIES, applyToStyle, checkDraft, contrastNotes, draftVars, fixLook, groupCauses, keepInStep, groupOf, labelOf, notesFor, parseCssColour, pickVariable } from "./app-look-draft";
 
 /** A style object that remembers what is set, like `element.style`. */
 function fakeStyle(initial: Record<string, string> = {}) {
@@ -81,5 +81,49 @@ describe("pick mode", () => {
   });
   it("says nothing when no variable draws that colour", () => {
     expect(pickVariable(c(1, 2, 3), "background", colours)).toBeNull();
+  });
+});
+
+describe("one cause, one calm line", () => {
+  const bad = { light: { "--color-card": "#504949" }, dark: {} };
+  it("groups the refusals of one dark Card colour into one sentence without ratios", () => {
+    const look = { light: bad.light, dark: {} };
+    const notes = contrastNotes(look);
+    expect(notes.length).toBeGreaterThan(3);
+    const causes = groupCauses(notes, look);
+    expect(causes).toHaveLength(1);
+    expect(causes[0]).toMatchObject({ name: "--color-card", mode: "light" });
+    expect(causes[0].sentence).toMatch(/^Cards \(light\) is too dark: /);
+    expect(causes[0].sentence).not.toMatch(/\d to \d|needs/);
+    expect(causes[0].details).toHaveLength(notes.length);
+  });
+  it("fixes it with small steps so that the core accepts the look", () => {
+    const fixed = fixLook(bad);
+    expect(fixed).not.toBeNull();
+    expect(checkDraft(fixed!).ok).toBe(true);
+  });
+  it("leaves a look that cannot be read alone", () => {
+    expect(fixLook({ light: { "--color-card": "nope" }, dark: {} })).toBeNull();
+  });
+});
+
+describe("matching colours in step", () => {
+  it("moves only unpinned partners when a surface moves, and names them", () => {
+    const f = { light: { "--color-sidebar": "#1B2A4A", "--color-sidebar-foreground": "#2B2B2B" }, dark: {} };
+    const r = keepInStep(f, new Set(["light:--color-sidebar"]));
+    expect(r.moved).toContain("Text in the sidebar");
+    expect(r.fields.light["--color-sidebar"]).toBe("#1B2A4A");
+    expect(r.fields.light["--color-sidebar-foreground"]).not.toBe("#2B2B2B");
+    expect(checkDraft(r.fields).ok).toBe(true);
+  });
+  it("never changes a pinned partner, and the failure is left for the calm message", () => {
+    const f = { light: { "--color-sidebar": "#1B2A4A", "--color-sidebar-foreground": "#2B2B2B" }, dark: {} };
+    const r = keepInStep(f, new Set(["light:--color-sidebar", "light:--color-sidebar-foreground"]));
+    expect(r.fields.light["--color-sidebar-foreground"]).toBe("#2B2B2B");
+    expect(r.fields.light["--color-sidebar"]).toBe("#1B2A4A");
+    expect(checkDraft(r.fields).ok).toBe(false);
+  });
+  it("moves nothing when everything passes", () => {
+    expect(keepInStep({ light: {}, dark: {} }, new Set())).toEqual({ fields: { light: {}, dark: {} }, moved: [] });
   });
 });

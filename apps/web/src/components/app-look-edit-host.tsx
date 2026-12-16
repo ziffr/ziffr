@@ -10,12 +10,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Crosshair, FileDown, RotateCcw, Sparkles, Undo2, Upload } from "lucide-react";
+import { Crosshair, FileDown, Pin, RotateCcw, Sparkles, Undo2, Upload } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { readWorkspaceAppLook, saveWorkspaceAppLook } from "@/app/settings-actions";
 import { DEFAULT_APP_LOOK, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import { FONTS } from "@ziffr/core/themes";
-import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, groupOf, notesFor, variableForElement, type LookVariable } from "@/lib/app-look-draft";
+import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, fixLook, groupCauses, groupOf, keepInStep, notesFor, variableForElement, type LookVariable } from "@/lib/app-look-draft";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -51,6 +51,11 @@ function Editor() {
   const [pickNote, setPickNote] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(["brand"]));
+  // Matching colours move together while this is on; a colour set by hand is "pinned" and never moves on its own.
+  const [sync, setSync] = useState(true);
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
+  const [moved, setMoved] = useState<string[]>([]);
+  const [fixNote, setFixNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const panel = useRef<HTMLElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -66,7 +71,8 @@ function Editor() {
   const checked = useMemo(() => checkDraft(inputOf(f)), [f]);
   // The page keeps the last look that passed while the one being typed does not.
   const lastGood = useRef<AppLook | null>(null);
-  if (checked.ok) lastGood.current = checked.look;
+  const lastGoodFields = useRef<Fields | null>(null);
+  if (checked.ok) { lastGood.current = checked.look; lastGoodFields.current = fieldsOf(checked.look); }
   const wear = checked.ok ? checked.look : lastGood.current ?? saved ?? null;
 
   // The page wears the draft (never under High contrast, which ignores any look); closing puts the saved look back at once.
@@ -122,7 +128,20 @@ function Editor() {
     return () => { document.removeEventListener("click", click, true); root.style.cursor = was; };
   }, [picking]);
 
-  const set = (m: "light" | "dark", name: string, v: string) => setF((p) => ({ ...p, [m]: { ...p[m], [name]: v } }));
+  const resetMarks = () => { setPinned(new Set()); setMoved([]); setFixNote(null); };
+  // A colour typed or picked by hand is pinned; with the switch on, the colours that would otherwise fail follow it.
+  const set = (m: "light" | "dark", name: string, v: string) => {
+    const nextPinned = new Set(pinned).add(`${m}:${name}`);
+    const next: Fields = { ...f, [m]: { ...f[m], [name]: v } };
+    setPinned(nextPinned); setFixNote(null);
+    if (sync) { const r = keepInStep(inputOf(next), nextPinned); setF(mergeMoved(next, r.fields)); setMoved(r.moved); } else { setF(next); setMoved([]); }
+  };
+  const mergeMoved = (typedFields: Fields, synced: Fields): Fields => ({ light: { ...typedFields.light, ...synced.light }, dark: { ...typedFields.dark, ...synced.dark } });
+  const followAgain = (m: "light" | "dark", name: string) => {
+    const nextPinned = new Set(pinned); nextPinned.delete(`${m}:${name}`);
+    setPinned(nextPinned);
+    if (sync) { const r = keepInStep(inputOf(f), nextPinned); setF((p) => mergeMoved(p, r.fields)); setMoved(r.moved); }
+  };
   const dirty = JSON.stringify(inputOf(f)) !== JSON.stringify(inputOf(fieldsOf(saved ?? null)));
   const save = (input: unknown, done: string, then?: () => void) => start(async () => {
     try { unwrap(await saveWorkspaceAppLook(input as never)); toast.success(done); then?.(); } catch (err) { toast.error("Not saved", { description: shown(err) }); }
@@ -145,9 +164,20 @@ function Editor() {
   };
   const resolved = resolveAppLook(wear ?? { light: {}, dark: {} });
   const notes = checked.notes;
+  const causes = useMemo(() => (!checked.ok && checked.look && notes.length ? groupCauses(notes, checked.look, pinned) : []), [checked, notes, pinned]);
+  const undoCauses = () => {
+    const good = lastGoodFields.current ?? fieldsOf(saved ?? null);
+    setF((p) => { const n = fieldsOf({ light: p.light, dark: p.dark }); for (const c of causes) { const v = good[c.mode][c.name]; if (v === undefined) delete n[c.mode][c.name]; else n[c.mode][c.name] = v; } return n; });
+    setPinned((p) => { const n = new Set(p); for (const c of causes) n.delete(`${c.mode}:${c.name}`); return n; });
+    setMoved([]); setFixNote(null);
+  };
+  const fixCauses = () => {
+    const fixed = fixLook(inputOf(f));
+    if (!fixed) { setFixNote("I could not find a shade that works for this colour. Use Undo this change."); return; }
+    setF(fixed); setFixNote(null); setMoved([]);
+  };
 
   const row = (v: LookVariable) => {
-    const mine = notesFor(notes, v.name);
     const shownFor = (m: "light" | "dark") => f[m][v.name] ?? "";
     const fallback = (m: "light" | "dark") => resolved[m][v.name] ?? DEFAULT_APP_LOOK.light["--color-card"];
     const hexOf = (m: "light" | "dark") => (/^#[0-9a-f]{6}$/i.test(shownFor(m)) ? shownFor(m) : fallback(m));
@@ -173,7 +203,11 @@ function Editor() {
         {(v.kind === "radius" || v.kind === "shadow") && (
           <Input aria-label={v.label} value={f.light[v.name] ?? ""} placeholder={DEFAULT_APP_LOOK.light[v.name]} onChange={(e) => set("light", v.name, e.target.value)} spellCheck={false} maxLength={v.kind === "radius" ? 12 : 200} className="h-11 font-mono md:h-9" />
         )}
-        {mine.map((n, i) => <p key={i} role="status" className="text-xs text-destructive">{n.sentence}</p>)}
+        {v.kind === "colour" && (["light", "dark"] as const).filter((m) => pinned.has(`${m}:${v.name}`)).map((m) => (
+          <p key={m} className="flex items-center gap-1.5 text-xs text-muted-foreground"><Pin aria-hidden className="size-3" />Set by you in {m}. Matching colours leave it alone.
+            <Button type="button" variant="ghost" size="sm" onClick={() => followAgain(m, v.name)} className="min-h-11 px-2 text-xs">Follow again<span className="sr-only"> ({v.label}, {m})</span></Button></p>
+        ))}
+        {causes.filter((c) => c.name === v.name).map((c) => <p key={c.mode} role="status" className="text-xs text-foreground">{c.sentence}</p>)}
       </div>
     );
   };
@@ -181,10 +215,13 @@ function Editor() {
   const links = SCREENS.map(([href, label]) => <Link key={href} href={`${href}?${PARAM}=1`} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-border px-3 text-sm" aria-current={pathname === href ? "page" : undefined}>{label}</Link>);
   const fonts = vars?.fonts ?? [];
   return (
-    <LookPanel ref={panel} label="Edit the Workspace's look" onClose={close} footer={<>
+    <LookPanel ref={panel} label="Edit the Workspace's look" onClose={close} footer={<div className="flex w-full flex-col gap-1.5">
+        {!checked.ok && <p className="px-1 text-xs text-muted-foreground">{causes.length ? "Fix the colour marked above to save." : "Fix the field named above to save."}</p>}
+        <div className="flex items-center gap-2">
         <Button type="button" disabled={pending || !checked.ok || !dirty || saved === undefined} onClick={() => save(inputOf(f), "App Look saved", () => { router.refresh(); close(); })} className="min-h-11 flex-1">Save the look</Button>
         <Button type="button" variant="outline" onClick={close} className="min-h-11">Close</Button>
-      </>}>
+        </div>
+      </div>}>
       {fonts.map((href) => <link key={href} href={href} rel="stylesheet" precedence="theme-font" data-theme-font={href} />)}
         {contrast && <p role="status" className="text-sm text-muted-foreground">High contrast is on in your Appearance, and it ignores any look, so the page does not show this draft. Switch to Light, Dark or System to see it.</p>}
         <div className="flex flex-wrap gap-2">
@@ -196,21 +233,38 @@ function Editor() {
         {picking && <p role="status" className="text-sm">Click anything on the page to jump to its colour. Nothing you click is opened. Escape stops.</p>}
         {pickNote && <p role="status" className="text-sm text-destructive">{pickNote}</p>}
         {!checked.ok && (
-          <div role="alert" className="text-sm text-destructive">
-            <p className="font-medium">This look cannot be saved yet; the page keeps the last good one.</p>
-            <ul className="mt-1 list-disc pl-5">
-              {checked.reasons.slice(0, 6).map((r, i) => <li key={`r${i}`}>{r}</li>)}
-              {checked.notes.slice(0, 6).map((n, i) => <li key={`n${i}`}>{n.sentence}</li>)}
-              {checked.notes.length > 6 && <li>and {checked.notes.length - 6} more</li>}
-            </ul>
+          <div role="status" className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-muted p-3 text-sm">
+            {checked.reasons.length > 0 && (
+              <>
+                <p className="font-medium">Some fields are not filled in correctly yet, so the look cannot be saved. The page keeps the last good one.</p>
+                <ul className="list-disc pl-5">{checked.reasons.slice(0, 6).map((r, i) => <li key={`r${i}`}>{r}</li>)}</ul>
+              </>
+            )}
+            {causes.length > 0 && (
+              <>
+                <p className="font-medium">This colour makes some text hard to read, so it cannot be saved yet.</p>
+                <ul className="list-disc pl-5">{causes.map((c) => <li key={`${c.mode}${c.name}`}>{c.sentence}</li>)}</ul>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={undoCauses} className="min-h-11"><Undo2 aria-hidden />Undo this change</Button>
+                  <Button type="button" onClick={fixCauses} className="min-h-11"><Sparkles aria-hidden />Fix it for me</Button>
+                </div>
+                {fixNote && <p>{fixNote}</p>}
+                <details className="text-xs text-muted-foreground">
+                  <summary className="min-h-11 cursor-pointer py-3">Details</summary>
+                  <ul className="list-disc pl-5">{causes.flatMap((c) => c.details).map((d, i) => <li key={i}>{d}</li>)}</ul>
+                </details>
+              </>
+            )}
           </div>
         )}
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={sync} onChange={(e) => { setSync(e.target.checked); setMoved([]); }} className="size-5" />Keep matching colours in step</label>
+        {sync && moved.length > 0 && <p role="status" className="text-xs text-muted-foreground">Moved with it: {moved.slice(0, 6).join(", ")}{moved.length > 6 ? ` and ${moved.length - 6} more` : ""}.</p>}
         <p className="text-xs text-muted-foreground">Leave a field empty to keep Ziffr&apos;s colour; an empty dark colour is worked out from the light one. Write colours as #RRGGBB, rgb or oklch.</p>
         {LOOK_GROUPS.map((g) => {
           const isOpen = openGroups.has(g.id);
-          const failing = g.variables.some((v) => notesFor(notes, v.name).length > 0);
+          const failing = g.variables.some((v) => causes.some((c) => c.name === v.name));
           return (
-            <LookGroupSection key={g.id} label={g.label} hint={g.hint} open={isOpen} flag={failing ? "needs a look" : null} onToggle={() => setOpenGroups((p) => { const n = new Set(p); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })}>
+            <LookGroupSection key={g.id} label={g.label} hint={g.hint} open={isOpen} flag={failing ? "has a colour to fix" : null} onToggle={() => setOpenGroups((p) => { const n = new Set(p); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })}>
               {g.variables.map(row)}
             </LookGroupSection>
           );
@@ -220,9 +274,9 @@ function Editor() {
           <div className="flex flex-wrap gap-2">{links}</div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => setF({ light: { ...DEFAULT_APP_LOOK.light }, dark: { ...DEFAULT_APP_LOOK.dark } })} className="min-h-11"><Sparkles aria-hidden />Start from Ziffr&apos;s look</Button>
-          <Button type="button" variant="outline" disabled={!dirty} onClick={() => setF(fieldsOf(saved ?? null))} className="min-h-11"><Undo2 aria-hidden />Undo my changes</Button>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => { setF(fieldsOf(null)); save(null, "Back to Ziffr's look", () => router.refresh()); }} className="min-h-11"><RotateCcw aria-hidden />Reset to Ziffr&apos;s look</Button>
+          <Button type="button" variant="outline" onClick={() => { setF({ light: { ...DEFAULT_APP_LOOK.light }, dark: { ...DEFAULT_APP_LOOK.dark } }); resetMarks(); }} className="min-h-11"><Sparkles aria-hidden />Start from Ziffr&apos;s look</Button>
+          <Button type="button" variant="outline" disabled={!dirty} onClick={() => { setF(fieldsOf(saved ?? null)); resetMarks(); }} className="min-h-11"><Undo2 aria-hidden />Undo my changes</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => { setF(fieldsOf(null)); resetMarks(); save(null, "Back to Ziffr's look", () => router.refresh()); }} className="min-h-11"><RotateCcw aria-hidden />Reset to Ziffr&apos;s look</Button>
           <Button type="button" variant="outline" disabled={!checked.ok} onClick={download} className="min-h-11"><FileDown aria-hidden />Download the look</Button>
           <Button type="button" variant="outline" onClick={() => file.current?.click()} className="min-h-11"><Upload aria-hidden />Load a look file</Button>
           <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="App Look file" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />

@@ -4,7 +4,7 @@
 // DOM except `applyToStyle`, which takes the style object it writes to. The draft only ever reaches the page through the
 // core's `appLookVars` (validated forms only), never as raw text. It dresses Ziffr's own screens: the deck, slide and
 // PowerPoint code never reads it.
-import { contrastRatio } from "@ziffr/pack/theme-dark";
+import { contrastRatio, mixHex } from "@ziffr/pack/theme-dark";
 import { APP_LOOK_NAMES, CONTRAST_PAIRS, DEFAULT_APP_LOOK, appLookVars, parseColour, parseRadius, parseShadow, resolveAppLook, runtimeName, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import { fontOf } from "@ziffr/core/themes";
 import type { FontId } from "@ziffr/core/types";
@@ -72,7 +72,7 @@ export function applyToStyle(style: StyleLike, vars: Record<string, string>): ()
 // Contrast beside the swatch.
 
 /** A pair that reads badly: which variables, in which Appearance, and the sentence for the person. */
-export type ContrastNote = { names: [string, string]; mode: "light" | "dark"; sentence: string };
+export type ContrastNote = { names: [string, string]; mode: "light" | "dark"; sentence: string; need: number };
 
 const ratioText = (r: number) => (Math.floor(r * 10) / 10).toFixed(1);
 
@@ -89,10 +89,120 @@ export function contrastNotes(draft: AppLook): ContrastNote[] {
       if (ratio >= need) continue;
       const kind = need >= 4.5 ? "is too faint" : "does not stand out enough";
       // Both ends are named by their labels (the label of a text colour already says "Text on ...").
-      out.push({ names: [fg, bg], mode, sentence: `"${labelOf(fg)}" ${kind} against "${labelOf(bg)}" in ${mode} (${ratioText(ratio)} to 1, needs ${need}).` });
+      out.push({ names: [fg, bg], mode, need, sentence: `"${labelOf(fg)}" ${kind} against "${labelOf(bg)}" in ${mode} (${ratioText(ratio)} to 1, needs ${need}).` });
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// One cause, one calm line; undoing, fixing and keeping matching colours in step. All pure, and the core's validator stays
+// the authority: nothing here is trusted by the page, every result still goes through `checkDraft`.
+
+/** The typed values of an App Look, as the editor holds them. */
+export type LookFields = { light: Record<string, string>; dark: Record<string, string> };
+/** The colour a person changed that several contrast refusals come from, with one calm sentence and the technical ones. */
+export type ContrastCause = { name: string; mode: "light" | "dark"; sentence: string; details: string[] };
+
+const HEX6 = /^#[0-9A-F]{6}$/i;
+const MODES = ["light", "dark"] as const;
+/** The colour moved toward white or black by `step` (0 to 1): plain hex. */
+const shade = (hex: string, dir: "light" | "dark", step: number) => mixHex(dir === "light" ? "#FFFFFF" : "#000000", hex, step * 100);
+
+/** The nearest colour, lighter or darker, for which `ok` holds, moving in steps of 2 %; null when none does. */
+function nearest(from: string, ok: (c: string) => boolean): { value: string; dir: "light" | "dark" } | null {
+  let best: { value: string; dir: "light" | "dark"; i: number } | null = null;
+  for (const dir of ["light", "dark"] as const) {
+    for (let i = 1; i <= 50; i++) { const c = shade(from, dir, i * 0.02); if (ok(c)) { if (!best || i < best.i) best = { value: c, dir, i }; break; } }
+  }
+  return best;
+}
+
+const withValue = (look: AppLook, mode: "light" | "dark", name: string, value: string): AppLook => ({ light: { ...look.light }, dark: { ...look.dark }, [mode]: { ...look[mode], [name]: value } });
+
+/** The smallest change to one colour that makes every pair it is in pass in its Appearance, or null when none does. */
+function cureFor(look: AppLook, name: string, mode: "light" | "dark"): { value: string; dir: "light" | "dark" } | null {
+  const cur = resolveAppLook(look)[mode][name];
+  if (!cur || !HEX6.test(cur)) return null;
+  // A dark colour that is worked out from its light one follows it, so changing the light one must clear both Appearances.
+  const both = mode === "light" && !(name in look.dark);
+  return nearest(cur, (c) => !contrastNotes(withValue(look, mode, name, c)).some((n) => (n.mode === mode || both) && n.names.includes(name)));
+}
+
+/** The failing notes grouped by the colour that caused them: the colour the person set (preferring one they typed, then the one
+ * most pairs fail on, then the ground). `typed` holds `light:--color-card`-style keys. Each cause has one calm sentence with no
+ * ratios, and the technical sentences as `details`. */
+export function groupCauses(notes: readonly ContrastNote[], look: AppLook, typed: ReadonlySet<string> = new Set()): ContrastCause[] {
+  const count = new Map<string, number>();
+  for (const n of notes) for (const x of n.names) count.set(`${n.mode}:${x}`, (count.get(`${n.mode}:${x}`) ?? 0) + 1);
+  // A dark colour the person did not set is worked out from the light one: its refusals belong to the light colour.
+  const owner = (mode: "light" | "dark", name: string): "light" | "dark" => (mode === "dark" && !(name in look.dark) && name in look.light ? "light" : mode);
+  const rank = (mode: "light" | "dark", name: string) => (typed.has(`${mode}:${name}`) ? 1000 : 0) + (name in look[mode] ? 100 : 0) + (count.get(`${mode}:${name}`) ?? 0);
+  const causes = new Map<string, { name: string; mode: "light" | "dark"; notes: ContrastNote[] }>();
+  for (const n of notes) {
+    const [fg, bg] = n.names;
+    const name = rank(n.mode, fg) > rank(n.mode, bg) ? fg : bg;
+    const mode = owner(n.mode, name);
+    const key = `${mode}:${name}`;
+    const c = causes.get(key) ?? { name, mode, notes: [] };
+    c.notes.push(n); causes.set(key, c);
+  }
+  return [...causes.values()].map((c) => {
+    const label = `${labelOf(c.name)} (${c.mode})`;
+    const others = [...new Set(c.notes.map((n) => labelOf(n.names[0] === c.name ? n.names[1] : n.names[0])))].slice(0, 2).join(" and ");
+    const cure = cureFor(look, c.name, c.mode);
+    const isGround = c.notes.some((n) => n.names[1] === c.name);
+    const tail = isGround ? (c.notes.some((n) => n.need >= 4.5) ? "text on it would be hard to read" : "things drawn on it would be hard to see") : `it would be hard to see against ${others}`;
+    const sentence = cure ? `${label} is too ${cure.dir === "light" ? "dark" : "light"}: ${tail}.` : `${label} is too close in tone to ${others}: they would blur together.`;
+    return { name: c.name, mode: c.mode, sentence, details: c.notes.map((n) => n.sentence) };
+  });
+}
+
+/** Nudges each cause's colour in small steps, lighter or darker, until its pairs pass; light and dark separately. Returns the
+ * fixed fields, or null when some cause has no colour that works (nothing is changed then). */
+export function fixLook(fields: LookFields): LookFields | null {
+  const { look, reasons } = cleanForm(fields);
+  if (reasons.length) return null;
+  let work = look;
+  for (let round = 0; round < 40; round++) {
+    const causes = groupCauses(contrastNotes(work), work);
+    if (!causes.length) return { light: { ...work.light }, dark: { ...work.dark } };
+    const c = causes[0];
+    const cure = cureFor(work, c.name, c.mode);
+    if (!cure) return null;
+    work = withValue(work, c.mode, c.name, cure.value);
+  }
+  return null;
+}
+
+/** Keeps matching colours in step: for each pair that fails, moves the colour drawn on the surface (or, when the person typed
+ * that one, the surface) just far enough for the pair to pass. Colours in `typed` (`light:--color-card`) are never moved. Only
+ * colours that would otherwise fail move. Returns the fields and the plain names of what moved, such as "Text on cards". */
+export function keepInStep(fields: LookFields, typed: ReadonlySet<string>): { fields: LookFields; moved: string[] } {
+  const { look, reasons } = cleanForm(fields);
+  if (reasons.length) return { fields, moved: [] };
+  let work = look;
+  const moved = new Set<string>();
+  const stuck = new Set<string>();
+  for (let round = 0; round < 80; round++) {
+    // The colour drawn on a surface moves; the surface moves only when the person typed the colour drawn on it. A colour moves
+    // until all its pairs pass, and one that no shade helps is left for the calm message.
+    let step: { mode: "light" | "dark"; name: string; value: string } | null = null;
+    for (const n of contrastNotes(work)) {
+      const [fg, bg] = n.names;
+      const name = !typed.has(`${n.mode}:${fg}`) ? fg : !typed.has(`${n.mode}:${bg}`) ? bg : null;
+      if (!name || stuck.has(`${n.mode}:${name}`)) continue;
+      const cure = cureFor(work, name, n.mode);
+      if (cure) { step = { mode: n.mode, name, value: cure.value }; break; }
+      stuck.add(`${n.mode}:${name}`);
+    }
+    if (!step) break;
+    work = withValue(work, step.mode, step.name, step.value);
+    moved.add(`${step.mode}:${step.name}`);
+  }
+  const out: LookFields = { light: { ...fields.light }, dark: { ...fields.dark } };
+  for (const key of moved) { const [mode, name] = key.split(":") as ["light" | "dark", string]; out[mode][name] = work[mode][name]; }
+  return { fields: out, moved: [...moved].map((k) => { const [mode, name] = k.split(":"); return mode === "dark" ? `${labelOf(name)} (dark)` : labelOf(name); }) };
 }
 
 /** The notes that mention a variable, for the swatch of that variable. */
