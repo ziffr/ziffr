@@ -28,7 +28,8 @@ export function AddSubmitter({ metric, choices }: { metric: About; choices: Choi
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(false);
   const person = choices.find((c) => c.id === picked);
-  if (!choices.length) return null;
+  // Said, not hidden: with nobody left to add, a missing picker looks like "only one person may submit".
+  if (!choices.length) return <p className="mt-3 text-xs text-muted-foreground">Add as many people as you like. Everyone in the Workspace who can be added is on this Metric already.</p>;
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>

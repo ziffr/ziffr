@@ -32,9 +32,10 @@ async function pick(id: string) {
 }
 
 describe("adding a Submitter", () => {
-  it("offers nothing when there is nobody to add", async () => {
+  it("offers no picker, and says why, when there is nobody to add", async () => {
     await mount(<AddSubmitter metric={metric} choices={[]} />);
-    expect(host.textContent).toBe("");
+    expect(host.querySelector("select")).toBeNull();
+    expect(host.textContent).toContain("Add as many people as you like");
   });
 
   it("says what a Contact gets and asks now only when left ticked", async () => {

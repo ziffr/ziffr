@@ -17,7 +17,7 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   const [feed, setFeed] = useState(choices[0]?.id ?? "");
   const [pending, start] = useTransition();
   const router = useRouter();
-  if (!choices.length) return null;
+  if (!choices.length) return <p className="mt-3 text-xs text-muted-foreground">Add as many Feeds as you like. Every Feed of this Workspace sends values here already, or none exists yet: set one up with the buttons below.</p>;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`feed-${metricId}`}>Values from a Feed</label>
