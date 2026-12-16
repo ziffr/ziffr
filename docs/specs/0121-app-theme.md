@@ -26,7 +26,7 @@ An **App Look** is a set of Tailwind theme variables (`--color-*`, `--font-*`, `
 
 - An App Look is **data, not CSS**: a fixed list of allowed variable names, each with a value checked on the server (a colour in a known notation, a length in a range, a font from the fixed list). Never a stylesheet, never a URL, never free text put into a style (AGENTS.md rule 4).
 - It sets the light values, and the dark values next to them (`light-dark()`, as the brand already does). A missing dark value is worked out from the light one with the same method as a Theme's dark variant, and checked for contrast.
-- Contrast is checked on save, not trusted: text on surface, accent fill, focus ring and good/bad on their ground at 4.5 : 1 (3 : 1 for large text and outlines). A value that fails is refused with the reason, or shown as a readable shade of itself as the brand does today; ticket 1 settles which.
+- Contrast is checked on save, not trusted: text on surface, accent fill, focus ring and good/bad on their ground at 4.5 : 1 (3 : 1 for large text and outlines). A value that fails is refused with the reason (decided below).
 - High contrast ignores an App Look entirely (it is for readability first).
 
 ## Where it lives and who sets it
@@ -70,6 +70,8 @@ Text is only readable if it differs enough in lightness from what it sits on: pa
 
 Recommendation: refuse in the editor with the reason, and adjust only for a look that arrives in a Pack (the importer cannot be asked).
 
-## Question left
+- **Failing contrast: refuse** (owner, 2026-12-16). The editor refuses it with the reason. A look that arrives in a Pack is refused the same way: the import skips the App Look, says why, and imports the rest of the Pack. Ziffr never draws a colour other than the one chosen.
 
-1. Refuse or adjust a failing colour (recommendation above)?
+## Questions left
+
+None.
