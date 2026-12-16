@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { applyShort, cannotChangeSlides, gate, hasFullChecks, scope } from "./ci-scope.mjs";
+import { applyShort, cannotChangeSlides, gate, hasFullChecks, needsDatabase, scope } from "./ci-scope.mjs";
 
 const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
 const all = { slides: true, pictures: true, database: true, numbers: true };
@@ -20,13 +20,15 @@ test("documents that the app or its tests read run the database tests, not the s
   }
 });
 
-test("one other file among documents runs everything it could touch, and an unknown path runs it all but pictures", () => {
-  for (const file of ["something/new.ts", "pnpm-lock.yaml", ".github/workflows/ci.yml", "packages/core/src/format.ts", "packages/figures/src/index.ts", "apps/web/src/app/globals.css", "docs/new-folder.txt"]) {
-    const needs = pull(["CONTRIBUTING.md", file]);
-    assert.equal(needs.database, true, file);
-    assert.equal(needs.slides, file !== "docs/new-folder.txt", file);
-    assert.equal(needs.pictures, false, file);
+test("the database tests run for what they import, run or read; a new or unlisted path skips them", () => {
+  for (const file of ["pnpm-lock.yaml", ".github/workflows/ci.yml", "packages/core/src/format.ts", "packages/figures/src/index.ts", "apps/web/src/app/globals.css", "supabase/migrations/20270101000000_x.sql", "packs/sales.pack.json", "scripts/upgrade-test.sh"]) {
+    assert.equal(pull(["CONTRIBUTING.md", file]).database, true, file);
   }
+  for (const file of ["something/new.ts", "docs/new-folder.txt", "scripts/verify-pr.sh", ".github/workflows/other.yml", ".github/scripts/ci-scope.mjs", "apps/docs/index.md", "docker/compose.yml", ".gitleaks.toml"]) {
+    assert.equal(pull(["CONTRIBUTING.md", file]).database, false, file);
+  }
+  assert.equal(pull(["scripts/verify-pr.sh", "supabase/config.toml"]).database, true);
+  assert.equal(pull(["something/new.ts", "something/else.ts"]).slides, true, "an unlisted path still runs the slide check");
 });
 
 test("the Showcase package cannot change a slide, but the core and its database tests import it", () => {
@@ -35,7 +37,8 @@ test("the Showcase package cannot change a slide, but the core and its database 
 
 test("drawing code saves pictures", () => {
   for (const file of ["packages/core/src/deck-drawing/draw-deck.ts", "packages/core/src/font-sets.ts", "apps/web/src/decks/slides/slide-view.tsx", "scripts/deck-fonts.mjs", "packs/saas.pack.json"]) {
-    assert.deepEqual(pull([file]), { slides: true, pictures: true, database: true, numbers: false }, file);
+    // The font script is not imported or read by a database test, so only the slides and their pictures run.
+    assert.deepEqual(pull([file]), { slides: true, pictures: true, database: file !== "scripts/deck-fonts.mjs", numbers: false }, file);
   }
 });
 
@@ -110,4 +113,24 @@ test("the short path: only a pull request, no calculation path, a yes from the s
     const r = applyShort(scope({ event: extra.event ?? "pull_request", files, calculates: false }), { event: "pull_request", calculates: false, short: yes, ...extra });
     assert.equal(r.database, true, JSON.stringify(extra));
   }
+});
+
+test("everything the database tests import is on the list that runs them", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const { execFileSync } = await import("node:child_process");
+  const { build } = createRequire(`${root}apps/web/package.json`)("esbuild");
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter(Boolean);
+  const entryPoints = tracked.filter((file) => /\.db\.test\.tsx?$/.test(file) || /(^|\/)vitest\.db\.config\.ts$/.test(file));
+  assert.ok(entryPoints.length > 100, "the database tests are found");
+  const { metafile } = await build({
+    absWorkingDir: root,
+    entryPoints,
+    bundle: true, write: false, metafile: true, platform: "node", format: "esm", outdir: "unused", logLevel: "silent", jsx: "automatic",
+    tsconfig: "apps/web/tsconfig.json",
+    external: ["vitest", "vitest/*", "@playwright/test", "playwright", "playwright-core", "esbuild", "fsevents"],
+    loader: { ".css": "empty", ".node": "empty" },
+  });
+  const files = Object.keys(metafile.inputs).filter((file) => !file.includes("node_modules"));
+  assert.ok(files.some((file) => file.startsWith("packages/core/src/")), "the core is among the imports");
+  assert.deepEqual(files.filter((file) => !needsDatabase(file)), []);
 });
