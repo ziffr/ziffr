@@ -87,15 +87,14 @@ export function MetricWorkspace({
             <Link href={periodRecordUrl(metric.slug, selected)} className="text-xs underline">Open this period</Link>
             <Button variant="ghost" size="icon-sm" onClick={() => setSelected(null)} className="ml-auto" aria-label="Cancel"><X /></Button>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          {others.length === 0 ? <p className="text-sm text-muted-foreground">Nobody else can see this Metric yet. Share it first to ask about it.</p> : <div className="flex flex-col gap-2 sm:flex-row">
             <label className="flex shrink-0 items-center gap-2 text-sm">
               Assign to
               <NativeSelect aria-label="Assign to" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
                 {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name.split(" ")[0]} ({p.role})</NativeSelectOption>)}
               </NativeSelect>
             </label>
-            {others.length === 0 && <p className="text-sm text-muted-foreground">Nobody else can see this Metric yet. Share it first to ask about it.</p>}
-            <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} className="min-h-9 flex-1" />
+            <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} className="min-h-9 min-w-0 flex-1" />
             <Button
               disabled={pending || !question.trim() || !assignee}
               onClick={() =>
@@ -107,7 +106,7 @@ export function MetricWorkspace({
             >
               Assign Action
             </Button>
-          </div>
+          </div>}
         </div>
       )}
     </PageCard>
