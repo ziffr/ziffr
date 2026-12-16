@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Crosshair, FileDown, RotateCcw, Sparkles, Undo2, Upload, X } from "lucide-react";
+import { Crosshair, FileDown, RotateCcw, Sparkles, Undo2, Upload } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { readWorkspaceAppLook, saveWorkspaceAppLook } from "@/app/settings-actions";
 import { DEFAULT_APP_LOOK, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";

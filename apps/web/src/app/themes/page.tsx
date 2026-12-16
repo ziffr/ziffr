@@ -26,7 +26,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Promi
   if (appLookFlavour) {
     return (
       <>
-        <PageHeader title="Themes" sub="The App Look dresses Ziffr's own screens for everyone in the Workspace who has not chosen Ziffr's look. App Content dresses what Ziffr draws for others." />
+        <PageHeader title="Look" sub="The App Look dresses Ziffr's own screens for everyone in the Workspace who has not chosen Ziffr's look. App Content dresses what Ziffr draws for others." />
         {flavours}
         <div className="layout-reading flex flex-col gap-3">
           <p className="text-sm">Pick a screen to start from. The look opens in a panel over it, and the whole page wears every change as you make it.</p>
@@ -46,7 +46,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Promi
     : data.themes.find((t) => t.id === Number(sp.id)) ?? data.themes.find((t) => t.is_default) ?? data.themes[0];
   return (
     <>
-      <PageHeader title="Themes" sub="The look of every dashboard and deck: colours, fonts and cards. The team default applies everywhere a dashboard or deck has not picked another, and dresses the emails, the form link and View Links." />
+      <PageHeader title="App Content" sub="The look of every dashboard and deck: colours, fonts and cards. The team default applies everywhere a dashboard or deck has not picked another, and dresses the emails, the form link and View Links." />
       {flavours}
       {current ? <ThemesScreen key={`${std?.key ?? current.id}-${current.updated_at}`} data={data} current={current} standardKey={std?.key ?? null} workspaceName={await workspaceName(actor)} /> : <p className="text-sm text-muted-foreground">No themes yet.</p>}
     </>
