@@ -1,0 +1,19 @@
+[
+  "apps/web/src/app/analyze/metric-sheet.tsx :: overlay max-w-xl",
+  "apps/web/src/app/analyze/question-sheet.tsx :: overlay max-w-xl",
+  "apps/web/src/app/content/controls.tsx :: overlay max-h-[85dvh]",
+  "apps/web/src/app/content/controls.tsx :: overlay md:max-w-lg",
+  "apps/web/src/app/dashboards/page.tsx :: mx-auto",
+  "apps/web/src/app/decks/page.tsx :: mx-auto",
+  "apps/web/src/app/installation/health/page.tsx :: max-w-md",
+  "apps/web/src/app/organisation/plan/page.tsx :: sm:max-w-xs",
+  "apps/web/src/app/r/page.tsx :: mx-auto",
+  "apps/web/src/app/showcase/partner/page.tsx :: max-w-3xl",
+  "apps/web/src/app/showcase/partner/page.tsx :: mx-auto",
+  "apps/web/src/app/showcase/partner/upload/page.tsx :: max-w-3xl",
+  "apps/web/src/app/showcase/partner/upload/page.tsx :: mx-auto",
+  "apps/web/src/app/v/open/[key]/page.tsx :: max-w-2xl",
+  "apps/web/src/app/v/open/[key]/page.tsx :: max-w-3xl",
+  "apps/web/src/app/v/open/[key]/page.tsx :: mx-auto",
+  "apps/web/src/components/search-dialog.tsx :: overlay sm:max-w-xl"
+]

@@ -15,7 +15,7 @@ export function AssistantPrompt({ metric, open, onOpenChange }: { metric: Backfi
   const text = backfillPrompt(metric);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${SCROLLING_DIALOG} sm:max-w-2xl`}>
+      <DialogContent size="lg" className={SCROLLING_DIALOG}>
         <DialogTitle className={SCROLLING_DIALOG_TITLE}>Fill past periods with my assistant</DialogTitle>
         <div className={SCROLLING_DIALOG_BODY}>
           <p className="text-sm text-muted-foreground">Copy this text into an assistant that is connected to Ziffr and can read the place where your numbers are. It fills in the past once; it is not a schedule. Add where the numbers are, where the text says so. Ziffr does not run it and gives the assistant no key: what it records is recorded as you, by this Metric&rsquo;s rules.</p>

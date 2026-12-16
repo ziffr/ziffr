@@ -33,6 +33,21 @@ The table is [`apps/web/src/lib/route-tiers.ts`](../../apps/web/src/lib/route-ti
 
 A dashboard's page is Phone-first for looking at it. Editing on the same page is made for a larger screen, so Edit mode shows the desktop-only note.
 
+## Page layouts
+
+A page has one of a few layouts, named once in `apps/web/src/app/globals.css` and declared per route in `ROUTE_LAYOUTS` (`apps/web/src/lib/route-tiers.ts`; a test fails for a page without one). A page never sets its own max width or alignment.
+
+| Layout | Width | Use for | Take it from |
+| --- | --- | --- | --- |
+| Reading | 48rem (`--layout-reading`), left-aligned | forms, details, Actions, settings, text; an aside stands to the right where the page has one | `FormPage`, `ListPage`, or `layout-reading` |
+| Wide | 80rem (`--layout-wide`, the shell's width) | a page whose main content is a big table or board: Metrics list, Dashboards, Workflows, Analyze, home | `ListPage wide`, `FormPage wide`, or `layout-wide` |
+| Full | edge to edge | presenting and print: slides, decks, print views | no class |
+| Public | 28rem (`--layout-public`), centred | a one-task page outside the app shell (sign-in, a submit link, OAuth) | `layout-public` |
+
+Never half and half: a table inside a reading page stays in the column and scrolls sideways in its own box, never the page. A settings table that needs more room becomes rows and a detail Sheet. An empty state is the shared `Empty`, centred inside the column.
+
+Overlays have shared sizes too (`components/ui`): a Sheet opens from the right at 26rem, `size="wide"` at 48rem, and `short` is a bottom sheet on a phone; every bottom sheet has one height cap. A Dialog is `md` (28rem, a short question or a confirmation) or `lg` (40rem, a small form), with one height cap. The values are `--overlay-*` variables in `globals.css`.
+
 ## Breakpoints
 
 Take these. Do not invent others.

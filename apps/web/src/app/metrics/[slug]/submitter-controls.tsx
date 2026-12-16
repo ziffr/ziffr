@@ -66,7 +66,7 @@ function ConfirmAdd({ metric, person, onClose }: { metric: About; person: Choice
   });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(false); }}>
-      <DialogContent showCloseButton={false} className={`${SCROLLING_DIALOG} sm:max-w-md`}>
+      <DialogContent showCloseButton={false} className={SCROLLING_DIALOG}>
         <DialogTitle className="leading-snug [overflow-wrap:anywhere]">Add {person.name} to Who submits?</DialogTitle>
         <div className={SCROLLING_DIALOG_BODY}>
           {addingWords({ name: person.name, contact, webForm: metric.webForm, ways: metric.ways }).map((line) => <p key={line}>{line}</p>)}

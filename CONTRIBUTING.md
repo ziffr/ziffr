@@ -70,7 +70,8 @@ Every calculation on values is listed in the Calculation Catalogue (`docs/refere
 
 A new or changed screen follows [docs/guides/phone-screens.md](docs/guides/phone-screens.md), which holds the Route Tiers, the breakpoints, the shared building blocks and the check. In short:
 
-- A new page gets its Route Tier in `apps/web/src/lib/route-tiers.ts`, or a test fails.
+- A new page gets its Route Tier and its layout (`ROUTE_LAYOUTS`) in `apps/web/src/lib/route-tiers.ts`, or a test fails.
+- A page takes one of the shared layouts (`layout-reading`, `layout-wide`, `layout-public`, or a page template) and an overlay the shared sizes (Dialog `size`, Sheet `size`); it sets no max width or alignment of its own. `scripts/layout-scan.mjs` (in `pnpm precheck`) fails a new deviation; `scripts/layout-scan-baseline.json` lists the old ones, and you only ever delete lines from it.
 - Look at the screen in a real browser at 390 and 320 wide, light and dark.
 - No sideways page scroll, nothing to tap under 44 px, no field with text under 16 px, plain words.
 - A phone shows only what the person may see, as everywhere.

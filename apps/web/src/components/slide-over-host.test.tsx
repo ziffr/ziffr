@@ -67,7 +67,7 @@ describe("SlideOverProvider", () => {
 
   it("draws a view of its own at the wider width, with no button to choose it", async () => {
     await act(async () => api.open({ ...share, wide: true })); await tick();
-    expect(dialog()!.className).toContain("sm:w-[48rem]");
+    expect(dialog()!.className).toContain("max-w-[min(var(--overlay-sheet-wide),100vw)]");
     expect(labels().some((l) => /Wider|Narrower/.test(l))).toBe(false);
   });
 
