@@ -55,13 +55,17 @@ export function encodeOrdinals(numbers: number[]): string {
   const max = numbers.reduce((m, n) => Math.max(m, n), 0);
   const bytes = new Uint8Array(Math.ceil(max / 8));
   for (const n of numbers) bytes[(n - 1) >> 3]! |= 1 << ((n - 1) & 7);
-  return Buffer.from(bytes).toString("base64url");
+  // btoa, not Buffer: this runs in the browser too, whose Buffer has no base64url.
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 /** The numbers of a bit set made by `encodeOrdinals`; anything that is not one is refused. */
 export function decodeOrdinals(text: string): number[] {
   if (text.length > Math.ceil((MAX_BITS / 8) * 4 / 3) + 4 || !/^[A-Za-z0-9_-]*$/.test(text)) throw new ImportSelectionProblem("The selection is not readable.");
-  const bytes = Buffer.from(text, "base64url");
+  const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (text.length % 4)) % 4));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   const out: number[] = [];
   for (let i = 0; i < bytes.length * 8; i++) if (bytes[i >> 3]! & (1 << (i & 7))) out.push(i + 1);
   return out;

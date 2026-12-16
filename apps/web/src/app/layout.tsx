@@ -11,6 +11,7 @@ import { demoEnabled } from "@/lib/demo-mode";
 import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
 import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { mayAddPack } from "@ziffr/core/packs";
+import { importOffered } from "@ziffr/core/workspace-import";
 import { showsOrganisationRequests } from "@/lib/organisation-requests-link";
 import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
@@ -267,7 +268,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, organisationRequests)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, organisationRequests, importOffered())} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>

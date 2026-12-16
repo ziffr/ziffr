@@ -214,7 +214,7 @@ export function ImportForm() {
         <p className="mt-2 break-all text-muted-foreground" aria-live="polite">{chosen?.name ?? "No file chosen yet."}</p>
       </div>
       <Button type="submit" className="w-full" disabled={busy}>
-        {busy ? "Checking the file" : "Check the file"}
+        {busy ? "Checking the file" : "Continue"}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">

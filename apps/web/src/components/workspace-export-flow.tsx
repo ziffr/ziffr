@@ -95,11 +95,11 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
             <h2 className="mb-3 text-base font-semibold">Your file</h2>
             {summary}
             {problem && <p role="alert" className="mt-3 text-destructive">{problem}</p>}
-            <Button type="button" className="mt-4 min-h-11 w-full" disabled={pending || chosen.size === 0} onClick={check}>Check the file</Button>
+            <Button type="button" className="mt-4 min-h-11 w-full" disabled={pending || chosen.size === 0} onClick={check}>Continue</Button>
           </aside>
           <div className="sticky bottom-0 z-20 -mx-4 flex items-center gap-3 border-t border-border bg-card px-4 py-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] 2xl:hidden">
             <div className="min-w-0 flex-1"><b className="tabular-nums">{chosen.size.toLocaleString("en")}</b> of {items.length.toLocaleString("en")} chosen<div className="truncate text-sm text-muted-foreground">{left.length ? `${left.length.toLocaleString("en")} left out by you` : "Everything is in"}</div>{problem && <div role="alert" className="text-sm text-destructive">{problem}</div>}</div>
-            <Button type="button" className="min-h-11" disabled={pending || chosen.size === 0} onClick={check}>Check the file</Button>
+            <Button type="button" className="min-h-11" disabled={pending || chosen.size === 0} onClick={check}>Continue</Button>
           </div>
         </div>
       )}
