@@ -16,7 +16,7 @@ export default async function ImportPage() {
   // One import at a time: one that runs is followed, not started again.
   if (running && (running.status !== "done" && running.status !== "failed" && running.status !== "stopped")) redirect(`/welcome/import/${running.id}`);
   return (
-    <AuthShell>
+    <AuthShell className="max-w-3xl">
       <AuthHeading title="From a Workspace Export">Choose the file you downloaded from another Ziffr. It becomes a new Workspace, and you are its Owner. The file is as private as the Workspace was: Ziffr reads it once and does not keep it.</AuthHeading>
       <DesktopOnly path="/welcome/import" />
       <ImportForm />

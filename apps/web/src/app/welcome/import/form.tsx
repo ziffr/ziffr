@@ -2,20 +2,54 @@
 // The file picker of New Workspace > From a Workspace Export (spec 0040 ticket 9, spec 0111 ticket 4): the file is sent
 // once to be checked, which writes nothing and answers with a report (counts, sums, the Contacts' list, what is left
 // out and why); the person reads it and confirms, and the same file is sent again with the report's confirmation to be
-// imported. Then the job is followed on its progress page.
-import { useRef, useState } from "react";
+// imported. Between the two the person chooses, by name, what of the file comes in (Dashboards, Decks, Workflows, Metrics, Themes,
+// people): the choice is sent as a header, the file is checked again with it, and the report that comes back names what was left out and why.
+// Then the job is followed on its progress page.
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { UNEXPECTED } from "@/lib/action-error";
 import { PHONE_BUTTON } from "@/app/setup/phone";
+import { ItemChooser, itemKey, type ChooserItem, type ChooserSection } from "@/components/item-chooser";
+import { encodeOrdinals, type ImportContents, type ImportKind, type LeftOutRecord } from "@ziffr/core/workspace-import-selection";
 
 type Report = {
   version: number; workspaceName: string; counts: Record<string, number>; valuesTotal: { count: number; sum: number };
   contacts: { name: string; email: string | null }[]; contactsListed: boolean; leftOut: { kind: string; count: number; why: string }[];
   invitations: number; mustConfirm: boolean; confirmation: string;
+  contents: ImportContents; selected?: { chosen: Record<ImportKind, number>; leftOut: LeftOutRecord[] };
 };
+
+// What the file holds, in the order it is shown; the kind in the chooser is the singular, the one in a selection the plural.
+const SECTIONS: (ChooserSection & { plural: ImportKind })[] = [
+  { kind: "dashboard", plural: "dashboards", title: "Dashboards", one: "dashboard", open: true },
+  { kind: "deck", plural: "decks", title: "Decks", one: "deck", open: true },
+  { kind: "workflow", plural: "workflows", title: "Workflows", one: "Workflow", open: true },
+  { kind: "metric", plural: "metrics", title: "Metrics", one: "Metric" },
+  { kind: "theme", plural: "themes", title: "Themes", one: "Theme" },
+  { kind: "person", plural: "people", title: "People (held as invitations)", one: "person" },
+];
+// A ticked dashboard, deck or Workflow needs the Metrics it shows: they stay ticked while it is.
+const BRINGERS = ["dashboard", "deck", "workflow"];
+const ROLES: Record<string, string> = { admin: "Admin", member: "Member", guest: "Guest", owner: "Owner" };
+
+/** Everything the report lists, as items to tick; a kind with more records than the report lists is not offered (it comes in whole). */
+function itemsOf(c: ImportContents): ChooserItem[] {
+  return SECTIONS.filter((s) => c.listed[s.plural]).flatMap((s) => c[s.plural].map((r): ChooserItem => ({ kind: s.kind, id: r.n, name: r.name, group: r.group ?? null, uses: r.uses, values: r.values, lastPeriod: r.lastPeriod, note: r.role ? (ROLES[r.role] ?? r.role) : undefined })));
+}
+/** The header that says what is ticked: a kind that is ticked whole (or not offered) is left out, so a file taken whole sends nothing. */
+function selectionHeader(c: ImportContents, items: ChooserItem[], chosen: Set<string>): string | null {
+  const out: Partial<Record<ImportKind, string>> = {};
+  for (const s of SECTIONS) {
+    if (!c.listed[s.plural]) continue;
+    const mine = items.filter((i) => i.kind === s.kind);
+    const ticked = mine.filter((i) => chosen.has(itemKey(i)));
+    if (ticked.length !== mine.length) out[s.plural] = encodeOrdinals(ticked.map((i) => i.id));
+  }
+  return Object.keys(out).length ? JSON.stringify(out) : null;
+}
 
 const KINDS: [string, string][] = [["metric", "Metrics"], ["group", "Groups"], ["person", "People (held as invitations)"], ["dashboard", "Dashboards"], ["deck", "Decks"], ["workflow", "Workflows"], ["value", "Values"], ["target", "Targets"], ["projection", "Projections"], ["note", "Value Notes"], ["lock", "Locks"], ["alert", "Alerts (made paused)"], ["contact", "Contacts"]];
 
@@ -27,10 +61,16 @@ export function ImportForm() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [sure, setSure] = useState(false);
+  // The first check lists everything the file holds (`base`); the person ticks from it, and the file is checked again with the choice.
+  const [base, setBase] = useState<Report | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [step, setStep] = useState<"choose" | "check">("choose");
+  const items = useMemo(() => (base ? itemsOf(base.contents) : []), [base]);
+  const selection = base ? selectionHeader(base.contents, items, ticked) : null;
   // The file lives in state, not only in the input: the report view replaces the form, and the input with it, yet the same file is sent again to import.
   const [chosen, setChosen] = useState<File | null>(null);
 
-  async function post(headers: Record<string, string>) {
+  async function post(headers: Record<string, string>, first = false) {
     const f = chosen;
     if (!f) return setError("Choose the file first.");
     setBusy(true);
@@ -40,6 +80,11 @@ export function ImportForm() {
       const body = (await res.json().catch(() => null)) as { id?: string; report?: Report; error?: string } | null;
       if (res.ok && body?.report) {
         setBusy(false);
+        if (first) {
+          setBase(body.report);
+          setTicked(new Set(itemsOf(body.report.contents).map(itemKey)));
+          setStep("choose");
+        } else setStep("check");
         return setReport(body.report);
       }
       if (res.ok && body?.id) return router.push(`/welcome/import/${body.id}`);
@@ -51,8 +96,31 @@ export function ImportForm() {
   }
   const check = (e: React.FormEvent) => {
     e.preventDefault();
-    void post({ "x-ziffr-import-mode": "check" });
+    void post({ "x-ziffr-import-mode": "check" }, true);
   };
+  // The choice is sent again with the check, so the report (and the confirmation that belongs to it) is about what will be imported.
+  const checkChoice = () => void post({ "x-ziffr-import-mode": "check", ...(selection ? { "x-ziffr-import-selection": selection } : {}) });
+  const startOver = () => { setReport(null); setBase(null); setSure(false); setChosen(null); setStep("choose"); };
+
+  if (base && step === "choose") {
+    const left = items.filter((i) => !ticked.has(itemKey(i)));
+    return (
+      <div className="space-y-4">
+        <h2 className="text-base font-medium">Choose what comes in</h2>
+        <p className="text-sm text-muted-foreground">
+          This file would make a Workspace called <strong>{base.workspaceName}</strong>. Everything is ticked to start. A dashboard, deck or Workflow brings the Metrics it shows. Nothing has been written yet.
+        </p>
+        <ItemChooser items={items} sections={SECTIONS} chosen={ticked} onChange={setTicked} bringers={BRINGERS} searchHint="Find a Metric or dashboard" />
+        {SECTIONS.some((s) => !base.contents.listed[s.plural]) && <p className="text-sm text-muted-foreground">Some parts of the file are too long to list; they come in whole.</p>}
+        <div className="sticky bottom-0 z-20 -mx-6 flex items-center gap-3 border-t border-border bg-card px-6 py-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]">
+          <div className="min-w-0 flex-1 text-sm"><b className="tabular-nums">{(items.length - left.length).toLocaleString("en")}</b> of {items.length.toLocaleString("en")} chosen<div className="truncate text-muted-foreground">{left.length ? `${left.length.toLocaleString("en")} left out by you` : "Everything is in"}</div></div>
+          <Button type="button" className="min-h-11" disabled={busy || ticked.size === 0} onClick={checkChoice}>{busy ? "Checking" : "Check your choice"}</Button>
+        </div>
+        <Button variant="outline" className="w-full" disabled={busy} onClick={startOver}>Choose another file</Button>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
+    );
+  }
 
   if (report) {
     const rows = KINDS.filter(([k]) => report.counts[k]);
@@ -62,6 +130,17 @@ export function ImportForm() {
         <p className="text-sm">
           A new Workspace called <strong>{report.workspaceName}</strong>, with you as its Owner. Nothing has been written yet.
         </p>
+        {report.selected && (
+          <div className="text-sm">
+            <p className="font-medium">Left out ({report.selected.leftOut.length.toLocaleString("en")})</p>
+            <ul className="max-h-64 space-y-1 overflow-auto">
+              {report.selected.leftOut.map((l, i) => (
+                <li key={i} className="[overflow-wrap:anywhere]"><span className="font-medium">{l.kind}: {l.name}.</span> <span className="text-muted-foreground">{l.byYou ? "You unticked it." : l.why}</span></li>
+              ))}
+              {report.selected.leftOut.length === 0 && <li className="text-muted-foreground">Nothing.</li>}
+            </ul>
+          </div>
+        )}
         <ul className="space-y-1 text-sm">
           {rows.map(([k, label]) => (
             <li key={k} className="flex justify-between">
@@ -107,10 +186,13 @@ export function ImportForm() {
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <Checkbox checked={sure} onCheckedChange={(v) => setSure(v === true)} /> I have read this and want to import it.
         </label>
-        <Button className="w-full" disabled={busy || !sure} onClick={() => void post({ "x-ziffr-import-confirm": report.confirmation })}>
+        <Button className="w-full" disabled={busy || !sure} onClick={() => void post({ "x-ziffr-import-confirm": report.confirmation, ...(selection ? { "x-ziffr-import-selection": selection } : {}) })}>
           {busy ? "Sending the file" : "Import this file"}
         </Button>
-        <Button variant="outline" className="w-full" disabled={busy} onClick={() => { setReport(null); setSure(false); setChosen(null); }}>
+        <Button variant="outline" className="w-full" disabled={busy} onClick={() => { setSure(false); setStep("choose"); }}>
+          Back to the choice
+        </Button>
+        <Button variant="outline" className="w-full" disabled={busy} onClick={startOver}>
           Choose another file
         </Button>
         {error && (
