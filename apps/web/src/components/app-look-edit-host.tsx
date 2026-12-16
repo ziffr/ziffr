@@ -15,7 +15,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { readWorkspaceAppLook, saveWorkspaceAppLook } from "@/app/settings-actions";
 import { DEFAULT_APP_LOOK, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import { FONTS } from "@ziffr/core/themes";
-import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, fixLook, groupCauses, groupOf, keepInStep, notesFor, variableForElement, type LookVariable } from "@/lib/app-look-draft";
+import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, fixLook, groupCauses, groupOf, keepInStep, variableForElement, type LookVariable } from "@/lib/app-look-draft";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";

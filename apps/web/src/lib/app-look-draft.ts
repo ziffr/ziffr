@@ -105,7 +105,6 @@ export type LookFields = { light: Record<string, string>; dark: Record<string, s
 export type ContrastCause = { name: string; mode: "light" | "dark"; sentence: string; details: string[] };
 
 const HEX6 = /^#[0-9A-F]{6}$/i;
-const MODES = ["light", "dark"] as const;
 /** The colour moved toward white or black by `step` (0 to 1): plain hex. */
 const shade = (hex: string, dir: "light" | "dark", step: number) => mixHex(dir === "light" ? "#FFFFFF" : "#000000", hex, step * 100);
 
