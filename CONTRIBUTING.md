@@ -29,6 +29,7 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 - **ESLint is the rule.** `pnpm lint` must pass; it holds the doc comments, the complexity ceilings and the import guards.
 - **There is no formatter.** Match the code around your change: its quotes, its line length, its way of naming and splitting things.
+- **Colours, fonts, corners and shadows come from the variables.** A new component takes them from the App Look or the Theme (`bg-card`, `text-foreground`, `bg-primary`, `border-border`, `chart-1` to `chart-5`, `good`, `bad`, `target-band`), never a hex value, `rgb()`, `oklch()`, `bg-white` or a palette class. `pnpm precheck` fails on one. A colour that must stay fixed goes on `scripts/fixed-colours-allow.mjs` with its reason. A new variable is added to the token file and the allowed list together, not invented in a component.
 - **Do not reformat lines you did not change.** It hides the real change in review.
 
 ## Naming

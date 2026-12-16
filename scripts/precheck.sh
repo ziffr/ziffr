@@ -23,6 +23,7 @@ step "Migration versions are unique" .github/scripts/migrations-unique-version.s
 step "New names in the UI are in the glossary" node scripts/glossary-names.mjs
 step "New text avoids the glossary Avoid words (warns only)" node scripts/glossary-avoid.mjs
 step "No new \"Pack\" in text people read (Starter Kit)" node scripts/pack-word.mjs
+step "No fixed colours in the app's code (the allow-list says why)" node scripts/fixed-colours.mjs
 step "Bookkeeping tests (api coverage, lists, generated files, demo table)" bash scripts/bookkeeping-tests.sh
 step "Pages and overlays use the shared layouts (ratchet)" node scripts/layout-scan.mjs
 step "Docs audit" node scripts/docs-audit.mjs
