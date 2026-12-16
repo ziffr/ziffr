@@ -125,7 +125,8 @@ test("everything the database tests import is on the list that runs them", async
   const { metafile } = await build({
     absWorkingDir: root,
     entryPoints,
-    bundle: true, write: false, metafile: true, platform: "node", format: "esm", outdir: "unused", logLevel: "silent", jsx: "automatic",
+    // Splitting shares the code between the 650 entries, so one copy of each file is held in memory, not one per test.
+    bundle: true, splitting: true, write: false, metafile: true, platform: "node", format: "esm", outdir: "unused", logLevel: "silent", jsx: "automatic",
     tsconfig: "apps/web/tsconfig.json",
     external: ["vitest", "vitest/*", "@playwright/test", "playwright", "playwright-core", "esbuild", "fsevents"],
     loader: { ".css": "empty", ".node": "empty" },
