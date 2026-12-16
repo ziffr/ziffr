@@ -4,11 +4,13 @@
 // what the file holds (a ticked dashboard brings its Metrics there too). Only names the Owner may see are given to this component.
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { ChevronRight, Lock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { signInAgainForExport } from "@/app/auth-actions";
 import { checkExportSelection } from "@/app/settings/export/actions";
+import { agoText, periodText } from "@/lib/export-list";
 import { isActionError } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import type { ExportItem, ExportPreview } from "@ziffr/core/workspace-export";
@@ -23,6 +25,11 @@ const KINDS: { kind: Kind; title: string; one: string }[] = [
 const key = (i: { kind: Kind; id: number }) => `${i.kind}:${i.id}`;
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 const STORE = "ziffr-export-selection";
+// A Tag's list with more rows than this starts folded; a long list shows this many rows at a time.
+const FOLD_OVER = 8;
+const PAGE = 50;
+type Filter = "all" | "data" | "none";
+const hasData = (i: ExportItem) => (i.values ?? 0) > 0;
 
 /** The three steps. `signedInRecently` decides whether the last button downloads or first asks for a new sign-in (a rule of the core, unchanged). */
 export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: ExportPreview; signedInRecently: boolean }) {
@@ -32,6 +39,12 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(items.map(key)));
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Record<Kind, boolean>>({ dashboard: true, deck: true, workflow: true, metric: false });
+  const [filter, setFilter] = useState<Filter>("all");
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  const [limit, setLimit] = useState(PAGE);
+  // The time is read in the browser, after the page is shown, so the server's clock never decides what "3 days ago" says.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
   const [checked, setChecked] = useState<ExportPreview | null>(null);
   const [problem, setProblem] = useState("");
   const [pending, start] = useTransition();
@@ -122,12 +135,13 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" className="min-h-11" onClick={() => setMany(items, true)}>Select all</Button>
               <Button type="button" variant="outline" className="min-h-11" onClick={() => setMany(items, false)}>Select none</Button>
-              <Input type="search" aria-label="Find by name" placeholder="Find a Metric or dashboard" value={query} onChange={(e) => setQuery(e.target.value)} className="min-h-11 min-w-48 flex-1 text-base" />
+              <Input type="search" aria-label="Find by name" placeholder="Find a Metric or dashboard" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} className="min-h-11 min-w-48 flex-1 text-base" />
             </div>
             <div className="divide-y divide-border rounded-[var(--radius-card)] border border-border bg-card">
               {KINDS.map(({ kind, title }) => {
                 const list = items.filter((i) => i.kind === kind);
-                const shown = list.filter((i) => !text || i.name.toLowerCase().includes(text));
+                // The chips only narrow what is listed; what is ticked never changes with them.
+                const shown = list.filter((i) => (!text || i.name.toLowerCase().includes(text)) && (kind !== "metric" || filter === "all" || (filter === "data") === hasData(i)));
                 if (!list.length || (text && !shown.length)) return null;
                 const n = list.filter((i) => chosen.has(key(i))).length;
                 const groups = kind === "metric" ? [...new Set(shown.map((i) => i.group ?? ""))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b))) : [""];
@@ -142,24 +156,67 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
                       <Button type="button" variant="ghost" className="min-h-11" onClick={() => setMany(shown, true)}>All {title.toLowerCase()}</Button>
                       <Button type="button" variant="ghost" className="min-h-11" onClick={() => setMany(shown, false)}>None</Button>
                     </div>
-                    {groups.map((g) => (
-                      <div key={g}>
-                        {kind === "metric" && <div className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g || "Without a Tag"}</div>}
-                        {shown.filter((i) => kind !== "metric" || (i.group ?? "") === g).map((i) => {
-                          const by = i.kind === "metric" ? neededBy.get(i.id) : undefined;
-                          return (
-                            <label key={key(i)} className="flex min-h-11 cursor-pointer items-start gap-3 px-4 py-2.5 hover:bg-muted/50">
-                              <NativeCheckbox checked={chosen.has(key(i))} disabled={Boolean(by)} onChange={(e) => tick(i, e.target.checked)} className="mt-0.5 size-5" />
-                              <span className="min-w-0">
-                                <span className="[overflow-wrap:anywhere] font-medium">{i.name}</span>
-                                {by && <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">needed by {by.slice(0, 2).join(", ")}{by.length > 2 ? ` and ${by.length - 2} more` : ""}</span>}
-                                {(i.kind === "dashboard" || i.kind === "deck") && <span className="block text-sm text-muted-foreground">{(i.uses?.length ?? 0) === 1 ? "1 Metric comes" : `${i.uses?.length ?? 0} Metrics come`} with it</span>}
-                              </span>
-                            </label>
-                          );
-                        })}
+                    {kind === "metric" && (
+                      <div role="group" aria-label="Show Metrics" className="flex flex-wrap gap-2 px-4 pb-2">
+                        {([["all", "All", list.length], ["data", "With data", list.filter(hasData).length], ["none", "No data yet", list.filter((i) => !hasData(i)).length]] as const).map(([f, label, count]) => (
+                          <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setFilter(f); setLimit(PAGE); }} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm", filter === f ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted")}>{label}<span className="tabular-nums opacity-70">{count.toLocaleString("en")}</span></button>
+                        ))}
                       </div>
-                    ))}
+                    )}
+                    {kind === "metric" && !shown.length && <p className="px-4 pb-4 text-muted-foreground">No Metric matches.</p>}
+                    {kind === "metric" && shown.length > 0 && <div aria-hidden className="hidden grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_6rem_9rem] gap-3 border-y border-border bg-muted/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid"><span /><span>Name</span><span className="text-right">Values</span><span>Newest</span><span>Loaded</span></div>}
+                    {groups.map((g) => {
+                      const inGroup = kind === "metric" ? shown.filter((i) => (i.group ?? "") === g) : shown;
+                      const ofGroup = kind === "metric" ? list.filter((i) => (i.group ?? "") === g) : list;
+                      // Rows already used by the groups before this one, so a long list shows PAGE rows in all, not PAGE of each Tag.
+                      const before = kind === "metric" ? groups.slice(0, groups.indexOf(g)).reduce((sum, h) => sum + shown.filter((i) => (i.group ?? "") === h).length, 0) : 0;
+                      const rows = kind === "metric" ? inGroup.slice(0, Math.max(0, limit - before)) : inGroup;
+                      const ticked = ofGroup.filter((i) => chosen.has(key(i))).length;
+                      const row = (i: ExportItem) => {
+                        const by = i.kind === "metric" ? neededBy.get(i.id) : undefined;
+                        const loaded = now === null ? null : agoText(i.lastLoadedAt, now);
+                        const newest = periodText(i.lastPeriod);
+                        return (
+                          <label key={key(i)} className="grid min-h-11 cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 px-4 py-2 hover:bg-muted/50 md:min-h-10 md:items-center md:py-1.5 md:data-[metric=true]:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_6rem_9rem]" data-metric={i.kind === "metric"}>
+                            <NativeCheckbox checked={chosen.has(key(i))} disabled={Boolean(by)} onChange={(e) => tick(i, e.target.checked)} className="mt-0.5 size-5 md:mt-0" />
+                            <span className="min-w-0">
+                              <span className="[overflow-wrap:anywhere] font-medium">{i.name}</span>
+                              {by && <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">needed by {by.slice(0, 2).join(", ")}{by.length > 2 ? ` and ${by.length - 2} more` : ""}</span>}
+                              {(i.kind === "dashboard" || i.kind === "deck") && <span className="block text-sm text-muted-foreground">{(i.uses?.length ?? 0) === 1 ? "1 Metric comes" : `${i.uses?.length ?? 0} Metrics come`} with it</span>}
+                              {i.kind === "metric" && (hasData(i)
+                                ? <span className="block text-sm text-muted-foreground md:hidden">{plural(i.values ?? 0, "value", "values")}{newest ? ` · last ${newest}` : ""}{loaded ? ` · loaded ${loaded}` : ""}</span>
+                                : <span className="block md:hidden"><Badge variant="secondary">No data yet</Badge></span>)}
+                            </span>
+                            {i.kind === "metric" && (hasData(i)
+                              ? <>
+                                <span className="hidden text-right tabular-nums md:block">{(i.values ?? 0).toLocaleString("en")}</span>
+                                <span className="hidden tabular-nums text-muted-foreground md:block">{newest ?? ""}</span>
+                                <span className="hidden truncate text-muted-foreground md:block" title={i.lastLoadedAt ?? undefined}>{loaded ?? ""}</span>
+                              </>
+                              : <span className="hidden md:col-span-3 md:block"><Badge variant="secondary">No data yet</Badge></span>)}
+                          </label>
+                        );
+                      };
+                      if (kind !== "metric") return <div key={g}>{rows.map(row)}</div>;
+                      if (!rows.length) return null;
+                      const isOpen = groupOpen[g] ?? ofGroup.length <= FOLD_OVER;
+                      return (
+                        <details key={g} open={isOpen || Boolean(text)} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (!text) setGroupOpen((p) => (p[g] ?? ofGroup.length <= FOLD_OVER) === o ? p : { ...p, [g]: o }); }} className="group/tag border-t border-border first:border-t-0">
+                          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-1 [&::-webkit-details-marker]:hidden">
+                            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open/tag:rotate-90" />
+                            <h3 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g || "Without a Tag"}</h3>
+                            <span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">{ticked.toLocaleString("en")} of {ofGroup.length.toLocaleString("en")} chosen</span>
+                          </summary>
+                          {rows.map(row)}
+                        </details>
+                      );
+                    })}
+                    {kind === "metric" && shown.length > limit && (
+                      <div className="flex items-center gap-3 border-t border-border px-4 py-2">
+                        <Button type="button" variant="outline" className="min-h-11" onClick={() => setLimit((l) => l + PAGE)}>Show {Math.min(PAGE, shown.length - limit)} more</Button>
+                        <span className="text-sm text-muted-foreground tabular-nums">{limit.toLocaleString("en")} of {shown.length.toLocaleString("en")} shown</span>
+                      </div>
+                    )}
                   </details>
                 );
               })}

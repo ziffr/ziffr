@@ -17,7 +17,8 @@ import { assertNotMadeUp } from "./made-up-person";
 import { audit, auditOrRefuse } from "./audit-log";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { ZIFFR_VERSION } from "./ziffr-version";
-import { allRows, getMetrics } from "./workspace-data";
+import { valueFacts } from "./workspace-export-facts";
+import { allRows, getLatestObservations, getMetrics } from "./workspace-data";
 import { getGroups, getRawShares, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { openNames, openRows } from "./sealed-columns";
 import { tagSight } from "./tag-sight";
@@ -76,8 +77,10 @@ export class WorkspaceExportLimit extends Error {
 export type LeftOut = { what: string; name: string; why: string };
 
 /** One item the Owner may tick for the file, by name. Only what the Owner sees is listed. `group` is a Metric's first Tag; `uses` the ids of the
- * Metrics (that the Owner sees) a dashboard or deck draws, which come along when it is ticked. */
-export type ExportItem = { kind: "metric" | "dashboard" | "deck" | "workflow"; id: number; name: string; group?: string | null; uses?: number[] };
+ * Metrics (that the Owner sees) a dashboard or deck draws, which come along when it is ticked. For a Metric, `values` is how many periods have a
+ * value, `lastPeriod` the period start of the newest and `lastLoadedAt` the ISO time that value was recorded, so a long list can tell Metrics
+ * with data from empty ones. */
+export type ExportItem = { kind: "metric" | "dashboard" | "deck" | "workflow"; id: number; name: string; group?: string | null; uses?: number[]; values?: number; lastPeriod?: string | null; lastLoadedAt?: string | null };
 
 /** What the Owner is shown before the download: what the file will hold and what stays out of it. `items` is every item the Owner may tick, whatever
  * the selection; `inFile` the ids that are in the file for this selection (a ticked dashboard's Metrics included); `always` the Themes and people,
@@ -669,7 +672,12 @@ async function usesAndItems(c: Ctx): Promise<void> {
   }
   if (c.wantItems) {
     const group = (await tagSight(actor)).namesByMetric;
-    for (const m of allMetrics.filter((x) => seen.has(x.id)).sort((a, b) => a.id - b.id)) c.items.push({ kind: "metric", id: m.id, name: m.name, group: (group.get(m.id) ?? [])[0] ?? null });
+    const mine = allMetrics.filter((x) => seen.has(x.id)).sort((a, b) => a.id - b.id);
+    // One read for the whole Workspace, asked for the Metrics the actor sees only: the facts of any other Metric are never read.
+    const latest = mine.length ? await getLatestObservations(ws, { metricIds: mine.map((m) => m.id) }) : [];
+    const byMetric = new Map<number, typeof latest>();
+    for (const o of latest) (byMetric.get(o.metric_id) ?? byMetric.set(o.metric_id, []).get(o.metric_id)!).push(o);
+    for (const m of mine) c.items.push({ kind: "metric", id: m.id, name: m.name, group: (group.get(m.id) ?? [])[0] ?? null, ...valueFacts(byMetric.get(m.id) ?? []) });
   }
 }
 

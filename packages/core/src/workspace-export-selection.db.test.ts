@@ -100,4 +100,18 @@ describe("choosing what goes into the file", () => {
     const preview = await previewWorkspaceExport(s.as);
     expect(preview.items.some((i) => i.id === hidden.id && i.kind === "metric")).toBe(false);
   });
+
+  it("lists beside each Metric how many values it has, the newest period and when it was loaded, for Metrics the Owner sees", async () => {
+    const s = await setup();
+    const empty = await createMetric(s.as, { name: "Empty", period: "month", aggregation: "sum", polarity: "higher" }, quiet);
+    const hidden = await createMetric(s.w.actor(s.member, "member"), { name: "Private", period: "month", aggregation: "sum", polarity: "higher" }, quiet);
+    const preview = await previewWorkspaceExport(s.as);
+    const orders = preview.items.find((i) => i.kind === "metric" && i.id === s.made[0].id)!;
+    expect(orders.values).toBe(1);
+    expect(orders.lastPeriod).toBe("2026-01-01");
+    expect(Number.isNaN(Date.parse(orders.lastLoadedAt!))).toBe(false);
+    const none = preview.items.find((i) => i.kind === "metric" && i.id === empty.id)!;
+    expect(none).toMatchObject({ values: 0, lastPeriod: null, lastLoadedAt: null });
+    expect(preview.items.some((i) => i.id === hidden.id && i.kind === "metric")).toBe(false);
+  });
 });
