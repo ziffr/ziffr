@@ -63,11 +63,10 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
       <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric: people, and Feeds (programs such as a CRM or an n8n flow).</p>
       <h3 className="mb-2 text-sm font-medium">People</h3>
       <ul className="space-y-2">
-        {tokens.filter((t) => !t.feed).map((t) => (
+        {tokens.filter((t) => !t.feed && !t.stands_in_for).map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="flex flex-wrap items-center gap-x-2">
               <Person p={people[t.submitter_id]} />
-              {canEdit && t.stands_in_for && <span className="text-xs text-muted-foreground">Stand-in for {people[t.stands_in_for]?.name.split(" ")[0] ?? "someone"}</span>}
             </span>
             <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2">
               {!t.code ? null : webForm ? (
@@ -75,11 +74,21 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
               ) : <code className="fig text-xs text-muted-foreground [overflow-wrap:anywhere]">{t.code}</code>}
               {changes && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
             </span>
+            {canEdit && t.stand_in_id && (() => {
+              // The Stand-in sits with the Submitter they cover; their own form link is theirs, so only who may change the Metric sees it.
+              const sit = tokens.find((x) => x.stands_in_for === t.submitter_id);
+              return (
+                <p className="basis-full pl-8 text-xs text-muted-foreground">
+                  Stand-in: <span className="text-foreground">{people[t.stand_in_id]?.name ?? "someone"}</span>
+                  {sit?.code && webForm && <> · <Link href={`/submit/${sit.code}`} className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center">Open form link</Link></>}
+                </p>
+              );
+            })()}
             {promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
             {!t.stands_in_for && t.submitter_id !== actor.personId && <StoppedRow metricId={metric.id} person={stopped.find((p) => p.id === t.submitter_id)} code={webForm ? t.code : null} />}
           </li>
         ))}
-        {!tokens.some((t) => !t.feed) && <li className="text-muted-foreground">Nobody yet.</li>}
+        {!tokens.some((t) => !t.feed && !t.stands_in_for) && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
       {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
