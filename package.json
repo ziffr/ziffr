@@ -4,8 +4,8 @@
   "private": true,
   "license": "BUSL-1.1",
   "scripts": {
-    "prototype": "bash scripts/stack.sh && pnpm --filter @ziffr/web dev",
-    "prototype:fast": "bash scripts/stack.sh && pnpm --filter @ziffr/web preview",
+    "prototype": "supabase start && pnpm --filter @ziffr/web dev",
+    "prototype:fast": "supabase start && pnpm --filter @ziffr/web preview",
     "stack": "bash scripts/stack.sh",
     "prototype:reset": "supabase db reset",
     "prototype:stop": "supabase stop",
