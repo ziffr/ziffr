@@ -93,7 +93,7 @@ export function AppLookEditor({ saved, may }: { saved: AppLook | null; may: bool
         )}
       </PageCard>
       <PageCard title="Colours" action={<span className="hidden text-xs text-muted-foreground sm:block">Light, then dark (empty: worked out)</span>}>
-        <p className="text-sm text-muted-foreground">Leave a field empty to keep Ziffr&apos;s colour. Write #RRGGBB, rgb(r g b) or oklch(L C H). A pair that is hard to read, such as pale text on a pale ground, is refused with the reason.</p>
+        <p className="text-sm text-muted-foreground">Leave a field empty to keep Ziffr&apos;s colour. Write a hex colour such as #RRGGBB, or an rgb or oklch value. A pair that is hard to read, such as pale text on a pale ground, is refused with the reason.</p>
         {APP_LOOK_COLOURS.map((n) => row(n, n.replace("--color-", "").replace(/-/g, " ")))}
       </PageCard>
       <PageCard title="Fonts, corners and shadow">

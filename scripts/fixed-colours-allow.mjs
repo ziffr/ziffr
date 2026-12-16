@@ -27,4 +27,28 @@ export const ALLOWED = [
 
   // An email preview is drawn in an iframe on white, as a mail client shows it, and the mail draws its own colours.
   { path: "apps/web/src/app/themes/email-preview.tsx", why: "an email is drawn on white in its own colours, as a mail client shows it" },
+
+  // Packages. A package holds the colours as data: the values of a look, a person's own colour, an email's frame. None of them
+  // draws a screen of the app; each is read by the app, the mail or a file, and the reason is beside it.
+  { path: "packages/core/src/app-look.ts", why: "the App Look's own defaults and the notations it reads and refuses: colour values are its data" },
+  { path: "packages/core/src/standard-themes.ts", why: "the standard Themes are lists of colour values, one per Theme and scheme" },
+  { path: "packages/core/src/theme-look.ts", why: "works out a Theme's colours from its inputs, with the fixed greys it falls back on" },
+  { path: "packages/core/src/branded-email.ts", why: "a mail is drawn on white or black as a mail client shows it; these test which the Theme's surface is nearer to" },
+  { path: "packages/core/src/workspace-brand.ts", why: "the white and black grounds a Workspace logo is checked against" },
+  { path: "packages/core/src/deck-drawing/slides/art.ts", why: "slide artwork drawn into a deck file, which has the colours of its own Theme and takes no App Look" },
+  { path: "packages/core/src/profile.ts", why: "the colours a person picks for their own avatar" },
+  { path: "packages/core/src/feeds.ts", why: "the avatar colour of a Feed's person row" },
+  { path: "packages/core/src/practice-copy.ts", why: "the avatar colour kept for a made-up person" },
+  { path: "packages/core/src/showcase-operator.ts", why: "the avatar colour of a new person row" },
+  { path: "packages/core/src/showcase-runner-actor.ts", why: "the avatar colour of the Runner person row" },
+  { path: "packages/core/src/showcase-runner.ts", why: "the avatar colour of a made-up person row" },
+  { path: "packages/core/src/team.ts", why: "the avatar colour of a Contact's person row" },
+  { path: "packages/core/src/teams-connection.ts", why: "the accent colour of a card sent into Teams, drawn by Teams" },
+  { path: "packages/mcp/src/views-app.ts", why: "an MCP app is a page of its own inside the chat client, which has no App Look to read" },
+  { path: "packages/mcp/src/share-proposal-app.ts", why: "an MCP app is a page of its own inside the chat client, which has no App Look to read" },
+  { path: "packages/pack/src/theme-dark.ts", why: "works out the dark values of a Pack's Theme from its light ones" },
+  { path: "packages/pack/src/theme-file.ts", why: "the pattern a Theme file's colour must match, quoted as an example" },
+  { path: "packages/showcase/src/format.ts", why: "the pattern a Showcase colour must match, quoted as an example" },
+  { path: "packages/showcase/src/brief-questions.ts", why: "example colours quoted in the questions of the brief" },
+  { path: "packages/showcase/src/handover-html.ts", why: "the handover page is a document opened on its own, outside the app" },
 ];
