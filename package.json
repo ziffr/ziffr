@@ -6,6 +6,7 @@
   "scripts": {
     "prototype": "supabase start && pnpm --filter @ziffr/web dev",
     "prototype:fast": "supabase start && pnpm --filter @ziffr/web preview",
+    "stack": "bash scripts/stack.sh",
     "prototype:reset": "supabase db reset",
     "prototype:stop": "supabase stop",
     "dev": "pnpm --filter @ziffr/web dev",
