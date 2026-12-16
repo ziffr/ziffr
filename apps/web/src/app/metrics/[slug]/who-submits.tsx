@@ -13,6 +13,7 @@ import { Person } from "@/components/avatar";
 import { FeedControls, RemoveFeed } from "./feed-picker";
 import { NextPrompt } from "./next-prompt";
 import type { StoppedSubmitter } from "@ziffr/core/prompt-preview";
+import { StandInSelect } from "./stand-in-select";
 import { StoppedActions } from "./stopped-actions";
 import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
@@ -45,7 +46,9 @@ function StoppedRow({ metricId, person, code }: { metricId: number; person?: Sto
 }
 
 /** The box. Adding and removing people is not offered in the demo, whose people nobody may change. */
-export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds }: {
+export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn }: {
+  /** Everyone who may be named a Stand-in, and the Guests already chosen as one, by the Submitter they cover. */
+  peopleList: { id: string; name: string }[]; guestStandIn: Record<string, string>;
   actor: Actor; metric: Metric; tokens: Row[]; people: Record<string, Profile>; promptWays: Record<string, RouteView>; canEdit: boolean; demo: boolean;
   /** Submitters who stopped requests, as the core tells this person of them. */
   stopped: StoppedSubmitter[];
@@ -53,6 +56,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   workflow: boolean; feeds: { id: string; name: string }[];
 }) {
   const changes = canEdit && !demo;
+  const isOwner = metric.owner_id === actor.personId;
   // An Editor, not the owner: the core offers and takes only people who see the Metric already.
   const editor = metric.owner_id !== actor.personId;
   const choices = changes ? await submitterChoices(actor, metric.id) : [];
@@ -74,7 +78,8 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
               ) : <code className="fig text-xs text-muted-foreground [overflow-wrap:anywhere]">{t.code}</code>}
               {changes && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
             </span>
-            {canEdit && t.stand_in_id && (() => {
+            {isOwner && !demo && <StandInSelect metricId={metric.id} submitterId={t.submitter_id} value={t.stand_in_id ?? null} people={peopleList.filter((x) => x.id !== t.submitter_id)} guestNote={guestStandIn[t.submitter_id] ? `A Guest cannot fill in for ${people[t.submitter_id]?.name.split(" ")[0] ?? "them"}: choose another Stand-in.` : undefined} />}
+            {canEdit && !isOwner && t.stand_in_id && (() => {
               // The Stand-in sits with the Submitter they cover; their own form link is theirs, so only who may change the Metric sees it.
               const sit = tokens.find((x) => x.stands_in_for === t.submitter_id);
               return (

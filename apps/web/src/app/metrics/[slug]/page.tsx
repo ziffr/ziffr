@@ -42,6 +42,7 @@ import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
 import { MetricSetupCard } from "@/components/metric-setup-card";
 import { WhoSubmits } from "./who-submits";
+import { PeriodLock } from "./period-lock";
 import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
@@ -336,6 +337,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "history" && (
         <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
+          <PeriodLock metric={{ id: metric.id, period: metric.period, computed: Boolean(metric.formula) }} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} yearStart={yearStart} isOwner={isOwner} />
           {/* Reads its own rows, so the rest of the page is already on screen while the table loads. */}
           <HistoryTab once={once} actor={actor} metric={shown} tokens={tokens} people={peopleById} actions={actions} points={all} pending={pending} soFar={soFar} yearStart={yearStart} numberStyle={numberStyle} demo={demo} paste={mayPaste(metric, tokens, actor.personId)} />
         </Suspense>
@@ -370,8 +372,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           </PageCard>
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
-          {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
-          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}
+          {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
+          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
         </div>
