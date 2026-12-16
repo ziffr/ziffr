@@ -5,11 +5,12 @@
 // Security: the upload is untrusted. The size is counted as the bytes arrive and the stream is stopped at the limit,
 // never after; the file is made readable by this process only and is deleted when the job ends or the upload fails.
 // A browser of another site cannot send this request: it carries a header that makes a cross-site request ask first,
-// and the session cookie is SameSite=Lax. With `x-ziffr-import-mode: check` it only reads the file and answers with the dry-run report. Nothing of the file's content is looked at here.
+// and the session cookie is SameSite=Lax. With `x-ziffr-import-mode: check` it only reads the file and answers with the dry-run report. Nothing of the file's content is looked at here. A selection (`x-ziffr-import-selection`, kinds to bit sets) can only narrow what the file holds.
 import { createWriteStream } from "node:fs";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { beginImport, claimUpload, dropUpload, importLimits, importOffered, previewWorkspaceImport, sweepUploads, touchUpload, uploadPathFor } from "@ziffr/core/workspace-import";
+import { ImportSelectionProblem, parseImportSelectionHeader } from "@ziffr/core/workspace-import-selection";
 import { forPeople } from "@/lib/action-result";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 
@@ -29,6 +30,13 @@ export async function POST(req: Request) {
   const user = await sessionUser();
   if (!user || (await isDemo())) return say("Sign in to import a Workspace.", 401);
   const person = await personFor(user);
+  // What the person ticked (untrusted): shape and size are checked here, the core only ever narrows the file by it. Read before the upload starts, so a bad one claims no place.
+  let selection;
+  try {
+    selection = parseImportSelectionHeader(req.headers.get("x-ziffr-import-selection"));
+  } catch (e) {
+    return say(e instanceof ImportSelectionProblem ? e.message : "The selection is not readable.", 400);
+  }
   const { fileBytes } = importLimits();
   const declared = Number(req.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > fileBytes) return say(`The file is larger than ${fileBytes.toLocaleString("en")} bytes, which is the most this Installation reads.`, 413);
@@ -71,7 +79,7 @@ export async function POST(req: Request) {
   // comes back to be shown. The file is deleted; sending it again with the report's confirmation starts the import.
   if (req.headers.get("x-ziffr-import-mode") === "check") {
     try {
-      return Response.json({ report: await previewWorkspaceImport(person, job, path) }, { headers: { "cache-control": "no-store" } });
+      return Response.json({ report: await previewWorkspaceImport(person, job, path, { selection }) }, { headers: { "cache-control": "no-store" } });
     } catch (e) {
       return say(forPeople(e) ?? "The file could not be checked.", 400);
     }
@@ -79,7 +87,7 @@ export async function POST(req: Request) {
   // The confirmation is the digest of the report the person saw; the core compares it with the file's own report, and a file of version 4 without it starts nothing.
   const confirmation = req.headers.get("x-ziffr-import-confirm")?.slice(0, 64) || undefined;
   try {
-    const { id } = await beginImport(person, job, path, { confirmation });
+    const { id } = await beginImport(person, job, path, { confirmation, selection });
     return Response.json({ id }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return say(forPeople(e) ?? "The import could not be started.", 400);
