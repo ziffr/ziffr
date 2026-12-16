@@ -75,6 +75,15 @@ export async function saveWorkspaceAppLook(input: string | { light?: Record<stri
   });
 }
 
+/** The Workspace's saved App Look for the live editor, for Owners and Admins only (null: it has none, or the person may not edit it). Read by the core, already checked. */
+export async function readWorkspaceAppLook() {
+  return attempt(async () => {
+    const actor = await currentActor();
+    if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) return null;
+    return appLook.workspaceAppLook(actor);
+  });
+}
+
 /** Renames the workspace (Owners and Admins). */
 export async function renameWorkspace(name: string) {
   return attempt(async () => {

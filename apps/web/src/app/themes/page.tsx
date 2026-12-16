@@ -4,9 +4,8 @@ import { workspaceName } from "@ziffr/core/workspace-settings";
 import { getCanvasData } from "@/lib/access";
 import { PageHeader } from "@/components/page-header";
 import { standardTheme } from "@ziffr/core/standard-themes";
-import { workspaceAppLook } from "@ziffr/core/app-look-choice";
 import { ThemesScreen } from "./screen";
-import { AppLookEditor } from "./app-look-editor";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 
@@ -20,16 +19,21 @@ export default async function ThemesPage({ searchParams }: { searchParams: Promi
   const tab = (on: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 text-sm font-medium md:min-h-9", on ? "border-foreground bg-card" : "border-border text-muted-foreground");
   const flavours = (
     <nav aria-label="What to edit" className="mb-3 flex flex-wrap gap-2">
-      <Link href="/themes" aria-current={appLookFlavour ? undefined : "page"} className={tab(!appLookFlavour)}>Theme</Link>
+      <Link href="/themes" aria-current={appLookFlavour ? undefined : "page"} className={tab(!appLookFlavour)}>App Content</Link>
       <Link href="/themes?flavour=app-look" aria-current={appLookFlavour ? "page" : undefined} className={tab(appLookFlavour)}>App Look</Link>
     </nav>
   );
   if (appLookFlavour) {
     return (
       <>
-        <PageHeader title="Themes" sub="The App Look dresses Ziffr's own screens for everyone in the Workspace who has not chosen Ziffr's look. A Theme dresses what Ziffr draws for others." />
+        <PageHeader title="Themes" sub="The App Look dresses Ziffr's own screens for everyone in the Workspace who has not chosen Ziffr's look. App Content dresses what Ziffr draws for others." />
         {flavours}
-        <div className="layout-reading"><AppLookEditor saved={await workspaceAppLook(actor)} may={!actor.key && (actor.role === "owner" || actor.role === "admin")} /></div>
+        <div className="layout-reading flex flex-col gap-3">
+          <p className="text-sm">Pick a screen to start from. The look opens in a panel over it, and the whole page wears every change as you make it.</p>
+          {!actor.key && (actor.role === "owner" || actor.role === "admin")
+            ? <div className="flex flex-wrap gap-2">{[["/metrics", "Metrics"], ["/dashboards", "Dashboards"], ["/settings/appearance", "Appearance"]].map(([href, label]) => <Link key={href} href={`${href}?edit-look=1`} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>Start on {label}</Link>)}</div>
+            : <p className="text-sm text-muted-foreground">Only Owners and Admins change the Workspace&apos;s look.</p>}
+        </div>
       </>
     );
   }

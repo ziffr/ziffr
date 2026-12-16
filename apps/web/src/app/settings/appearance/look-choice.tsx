@@ -1,6 +1,6 @@
 "use client";
 // Which App Look your screens wear (GLOSSARY: App Look): Ziffr's own or the Workspace's, apart from Light, Dark and High
-// contrast above it and from the Themes of dashboards and decks. Owners and Admins edit the Workspace's look in the Theme editor.
+// contrast above it and from the Themes of dashboards and decks. Owners and Admins edit the Workspace's look in a panel over the screen, which wears the draft as they edit.
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -34,7 +34,7 @@ export function AppLookChoiceSection({ workspace, choice, mayEdit, demo }: { wor
     <SettingsSection
       title="Ziffr's own screens"
       description={`The colours, fonts and corners of the screens you work in. Light, dark or high contrast above still decide how light it is; high contrast ignores any look. ${demo ? "In the demo this is not saved." : ""}`}
-      footer={mayEdit ? <Link href="/themes?flavour=app-look" className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>Edit the Workspace&apos;s look</Link> : undefined}
+      footer={mayEdit ? <Link href="/settings/appearance?edit-look=1" className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>Edit the Workspace&apos;s look</Link> : undefined}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">App Look</FieldLegend>
