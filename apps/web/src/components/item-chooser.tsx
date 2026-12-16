@@ -71,12 +71,12 @@ export function ItemChooser({ items, sections, chosen, onChange, bringers, searc
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Button type="button" variant="outline" size="sm" className="min-h-11 text-sm md:min-h-8" onClick={() => setMany(items, true)}>Select all</Button>
-        <Button type="button" variant="outline" size="sm" className="min-h-11 text-sm md:min-h-8" onClick={() => setMany(items, false)}>Select none</Button>
-        <Input type="search" aria-label="Find by name" placeholder={searchHint} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} className="min-h-11 min-w-48 flex-1 text-base md:min-h-8 md:text-sm" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" onClick={() => setMany(items, true)}>Select all</Button>
+        <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" onClick={() => setMany(items, false)}>Select none</Button>
+        <Input type="search" aria-label="Find by name" placeholder={searchHint} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} className="min-w-48 flex-1 max-md:min-h-11" />
       </div>
-      <div className="divide-y divide-border rounded text-sm-[var(--radius-card)] border border-border bg-card">
+      <div className="divide-y divide-border rounded-[var(--radius-card)] border border-border bg-card">
               {KINDS.map(({ kind, title }) => {
                 const list = items.filter((i) => i.kind === kind);
                 // The chips only narrow what is listed; what is ticked never changes with them.
@@ -88,17 +88,17 @@ export function ItemChooser({ items, sections, chosen, onChange, bringers, searc
                   <details key={kind} open={open[kind] || Boolean(text)} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (!text) setOpen((p) => (p[kind] === o ? p : { ...p, [kind]: o })); }} className="group/sec">
                     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open/sec:rotate-90" />
-                      <h2 className="text-sm font-semibold">{title}</h2>
+                      <h2 className="text-base font-semibold">{title}</h2>
                       <span className="ml-auto whitespace-nowrap text-muted-foreground tabular-nums">{n.toLocaleString("en")} of {list.length.toLocaleString("en")} chosen</span>
                     </summary>
                     <div className="flex gap-1 px-2 pb-1">
-                      <Button type="button" variant="ghost" size="sm" className="min-h-11 text-sm md:min-h-8" onClick={() => setMany(shown, true)}>All {title.toLowerCase()}</Button>
-                      <Button type="button" variant="ghost" size="sm" className="min-h-11 text-sm md:min-h-8" onClick={() => setMany(shown, false)}>None</Button>
+                      <Button type="button" variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setMany(shown, true)}>All {title.toLowerCase()}</Button>
+                      <Button type="button" variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setMany(shown, false)}>None</Button>
                     </div>
                     {kind === "metric" && (
                       <div role="group" aria-label="Show Metrics" className="flex flex-wrap gap-2 px-4 pb-2">
                         {([["all", "All", list.length], ["data", "With data", list.filter(hasData).length], ["none", "No data yet", list.filter((i) => !hasData(i)).length]] as const).map(([f, label, count]) => (
-                          <Button key={f} type="button" variant={filter === f ? "default" : "outline"} aria-pressed={filter === f} onClick={() => { setFilter(f); setLimit(PAGE); }} size="sm" className="min-h-11 gap-1 rounded-full px-3 text-xs md:min-h-7">{label}<span className="tabular-nums opacity-70">{count.toLocaleString("en")}</span></Button>
+                          <Button key={f} type="button" variant={filter === f ? "default" : "outline"} aria-pressed={filter === f} onClick={() => { setFilter(f); setLimit(PAGE); }} size="sm" className="shrink-0 rounded-full max-md:min-h-11">{label}<span className="tabular-nums opacity-70">{count.toLocaleString("en")}</span></Button>
                         ))}
                       </div>
                     )}
@@ -117,14 +117,14 @@ export function ItemChooser({ items, sections, chosen, onChange, bringers, searc
                         const newest = periodText(i.lastPeriod);
                         return (
                           <label key={key(i)} className="grid min-h-11 cursor-pointer grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-3 px-4 py-2 hover:bg-muted/50 md:min-h-10 md:items-center md:py-1.5 md:data-[metric=true]:grid-cols-[1rem_minmax(0,1fr)_4.5rem_6rem_9rem]" data-metric={i.kind === "metric"}>
-                            <NativeCheckbox checked={chosen.has(key(i))} disabled={Boolean(by)} onChange={(e) => tick(i, e.target.checked)} className="mt-0.5 size-4 md:mt-0" />
+                            <NativeCheckbox checked={chosen.has(key(i))} disabled={Boolean(by)} onChange={(e) => tick(i, e.target.checked)} className="mt-0.5 md:mt-0" />
                             <span className="min-w-0">
                               <span className="[overflow-wrap:anywhere] font-medium">{i.name}</span>
                               {by && <span className="ml-2 text-sm font-medium text-good">needed by {by.slice(0, 2).join(", ")}{by.length > 2 ? ` and ${by.length - 2} more` : ""}</span>}
                               {bringers.includes(i.kind) && <span className="block text-sm text-muted-foreground">{(i.uses?.length ?? 0) === 1 ? "1 Metric comes" : `${i.uses?.length ?? 0} Metrics come`} with it</span>}
                               {i.note && <span className="block text-sm text-muted-foreground">{i.note}</span>}
                               {i.kind === "metric" && (hasData(i)
-                                ? <span className="block text-xs text-muted-foreground md:hidden">{plural(i.values ?? 0, "value", "values")}{newest ? ` · last ${newest}` : ""}{loaded ? ` · loaded ${loaded}` : ""}</span>
+                                ? <span className="block text-sm text-muted-foreground md:hidden">{plural(i.values ?? 0, "value", "values")}{newest ? ` · last ${newest}` : ""}{loaded ? ` · loaded ${loaded}` : ""}</span>
                                 : <span className="block md:hidden"><Badge variant="secondary">No data yet</Badge></span>)}
                             </span>
                             {i.kind === "metric" && (hasData(i)
@@ -153,7 +153,7 @@ export function ItemChooser({ items, sections, chosen, onChange, bringers, searc
                     })}
                     {kind === "metric" && shown.length > limit && (
                       <div className="flex items-center gap-3 border-t border-border px-4 py-2">
-                        <Button type="button" variant="outline" size="sm" className="min-h-11 text-sm md:min-h-8" onClick={() => setLimit((l) => l + PAGE)}>Show {Math.min(PAGE, shown.length - limit)} more</Button>
+                        <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" onClick={() => setLimit((l) => l + PAGE)}>Show {Math.min(PAGE, shown.length - limit)} more</Button>
                         <span className="text-sm text-muted-foreground tabular-nums">{limit.toLocaleString("en")} of {shown.length.toLocaleString("en")} shown</span>
                       </div>
                     )}
