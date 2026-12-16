@@ -17,14 +17,15 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   const [feed, setFeed] = useState(choices[0]?.id ?? "");
   const [pending, start] = useTransition();
   const router = useRouter();
-  if (!choices.length) return <p className="mt-3 text-xs text-muted-foreground">Add as many Feeds as you like. Every Feed of this Workspace sends values here already, or none exists yet: set one up with the buttons below.</p>;
+  const none = !choices.length; // shown disabled, not hidden: a missing picker looks like "only one Feed may send"
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`feed-${metricId}`}>Values from a Feed</label>
-      <NativeSelect size="sm" id={`feed-${metricId}`} value={feed} onChange={(e) => setFeed(e.target.value)}>
+      <NativeSelect size="sm" id={`feed-${metricId}`} disabled={none} value={feed} onChange={(e) => setFeed(e.target.value)}>
+        {none && <option value="">No Feed left to add</option>}
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </NativeSelect>
-      <Button size="sm" variant="outline" disabled={pending || !feed} onClick={() => start(async () => {
+      <Button size="sm" variant="outline" disabled={pending || none || !feed} onClick={() => start(async () => {
         try {
           unwrap(await addFeedToMetric(metricId, feed));
           toast.success("Feed added", { description: "Its values arrive through the API." });

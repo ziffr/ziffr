@@ -28,14 +28,14 @@ export function AddSubmitter({ metric, choices }: { metric: About; choices: Choi
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(false);
   const person = choices.find((c) => c.id === picked);
-  // Said, not hidden: with nobody left to add, a missing picker looks like "only one person may submit".
-  if (!choices.length) return <p className="mt-3 text-xs text-muted-foreground">Add as many people as you like. Everyone in the Workspace who can be added is on this Metric already.</p>;
+  // Shown disabled, not hidden, when nobody is left: a missing picker looks like "only one person may submit".
+  const none = !choices.length;
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <NativeSelect id={`submitter-${metric.id}`} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
-          <option value="">Who?</option>
+        <NativeSelect id={`submitter-${metric.id}`} disabled={none} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
+          <option value="">{none ? "Nobody left to add" : "Who?"}</option>
           {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{KIND[c.kind]}</option>)}
         </NativeSelect>
         <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={!person} onClick={() => setOpen(true)}>Add…</Button>
