@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Send, Sigma, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Send, Trash2 } from "lucide-react";
 import { createDashboardNamed } from "@/app/canvas-actions";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { told } from "@/lib/action-toast";
@@ -73,12 +73,12 @@ export function MetricToolbar(p: MetricToolbarProps) {
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
   const menu: MenuEntry[] = [
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
-    { label: "Analyze", icon: <ChartColumn aria-hidden />, onSelect: () => router.push(ANALYZE_HREF(p.metric.slug)) },
+    // On a computer Analyze is a button of its own; the menu has it for the phone only.
+    ...(phone && !hides("/analyze") ? [{ label: "Analyze", icon: <ChartColumn aria-hidden />, onSelect: () => router.push(ANALYZE_HREF(p.metric.slug)) }] : []),
     ...(p.askable ? [{ label: "Ask me now", icon: <Send aria-hidden />, onSelect: () => { void askNow(p.metric.id); } }] : []),
     ...(p.alert ? [{ label: "Alert me…", icon: <Bell aria-hidden />, onSelect: () => { setTimeout(() => setAlertOpen(true), 0); } }] : []),
     // For someone who submits the Metric: every way to bring its past values in, in one place (paste, template, assistant, system).
     ...(p.record || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
-    ...(hides("/analyze") ? [] : [{ label: "Analyze", icon: <Sigma aria-hidden />, onSelect: () => router.push(`/analyze?add=${p.metric.id}`) }]),
     // Duplicating creates a Metric, which Guests may not; a Derived Metric's formula does not carry over.
     ...(p.canDuplicate ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
     ...(p.dashboards.length || p.canCreateDashboard ? [{ label: "Add to dashboard", icon: <LayoutDashboard aria-hidden />, sub: [
