@@ -2,6 +2,7 @@
   "ZIFFR_BIG_IMPORT_VALUES": "Dev only: how many values the hand-run big Workspace import database test writes; unset, the test is skipped.",
   "ZIFFR_CLOUD": "Not a variable: only named in a test's pattern that checks the self-hosted guide never mentions hosted Ziffr.",
   "ZIFFR_COVERAGE_SHARD": "CI only: set on the core's test shards so the 100 percent coverage thresholds are checked on the merged run.",
+  "ZIFFR_SKIP_HEAVY": "CI only: set on a pull request that changed no calculation path, so the core's unit tests leave out the slow simulations (packages/core/src/test/heavy-tests.ts) and do not check the 100 percent coverage.",
   "ZIFFR_DBTEST": "Dev only: which database test runner script scripts/verify-pr.sh uses (dbtest.sh or dbtest2.sh), so two sessions need not share one queue.",
   "ZIFFR_DECK_DRAWINGS": "Dev only: a folder a core database test writes each Pack deck's drawing to, to look at it.",
   "ZIFFR_E2E_HTTPS_PORT": "only for docker/e2e-test.sh (fresh-install test)",
