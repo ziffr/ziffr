@@ -116,10 +116,10 @@ export function CardMore({ href, children }: { href: string; children: React.Rea
   return <Link href={href} scroll={false} className="mt-1 inline-flex min-h-8 items-center text-sm font-medium max-md:min-h-11 pointer-coarse:min-h-11">{children}</Link>;
 }
 
-/** A page that is one form: the reading column (left-aligned), so lines and fields stay easy to read. */
-export function FormPage({ children, ...head }: PageTemplateProps) {
+/** A page that is one form: the reading column (left-aligned), so lines and fields stay easy to read. `wide` only where the form holds a big table (the Metrics file's preview). */
+export function FormPage({ children, wide = false, ...head }: PageTemplateProps & { wide?: boolean }) {
   return (
-    <div className="layout-reading">
+    <div className={wide ? "layout-wide" : "layout-reading"}>
       <Head {...head} />
       {/* The same larger, stacked fields on a phone as on the Settings pages. */}
       <div className={cn(stack, "phone-fields")}>{children}</div>
