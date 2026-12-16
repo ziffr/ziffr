@@ -5,6 +5,7 @@ Ziffr keeps the record of your numbers: anyone, one person, a team or a business
 ## Commands
 
 - `pnpm dev`: only the app, on a Supabase stack that already runs (this checkout's own, or another one: `ZIFFR_STACK_WORKDIR=<folder with supabase/config.toml> pnpm dev`).
+- `pnpm stack`: brings the one local Supabase stack up and in step with this checkout's migrations (every worktree shares that stack; `--check` only reports, `--reset` rebuilds it from this checkout; it never resets on its own).
 - `pnpm prototype`: local Supabase and the app on http://localhost:3000; `pnpm prototype:reset` re-seeds the demo data. `pnpm prototype:fast` builds and runs the production app instead: slower to start, as fast as production to use (dev mode compiles each page on first visit).
 - `pnpm exec tsc --noEmit` and `pnpm lint`: must pass before you finish.
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`: run across all packages, as CI does.
