@@ -2,7 +2,7 @@
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { tellApart } from "@ziffr/core/metric-names";
 import { useEnsure, useSeriesReady } from "@/canvas/series-store";
-import { inUse } from "@ziffr/core/metric-row";
+import { inUse, pickable } from "@ziffr/core/metric-row";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
@@ -53,7 +53,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
   const people = Object.fromEntries(data.people.map((p) => [p.id, p]));
   const match = (s: string) => s.toLowerCase().includes(q.toLowerCase());
   // Archived Metrics are not offered (GLOSSARY: Archived Metric); widgets that already show one keep it.
-  const metrics = inUse(data.metrics).filter((m) => match(m.name));
+  const metrics = pickable(data.metrics).filter((m) => match(m.name));
   // Metrics with the same name are told apart by owner, then period and unit.
   const notes = tellApart(inUse(data.metrics), (id) => people[id]?.name.split(" ")[0] ?? "someone");
   // A saved free layout is not offered: Ziffr no longer draws one.

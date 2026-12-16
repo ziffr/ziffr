@@ -18,6 +18,7 @@ import { otherNamesOfSeen } from "./submitted-names";
 import { peopleIn } from "./submissions";
 import { answerReadingOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
+import { listable } from "./hidden-filter";
 import { tellApart } from "./metric-names";
 import type { Metric } from "./types";
 import { workspaceToday } from "./workspace-clock";
@@ -74,8 +75,9 @@ export async function search(actor: Actor, query: unknown): Promise<SearchResult
   if (!q.all.length) return [];
   const [visible, dashboards, decks] = await Promise.all([visibleMetricIds(ws, actor.personId, metrics), visibleDashboards(ws, actor.personId), visibleDecks(ws, actor.personId)]);
   const sight = await tagSight(actor);
-  const [workflows, people, groups, records] = await Promise.all([workflowResults(actor, visible, q.all), peopleResults(actor, q.all), groupResults(actor, q.all), recordResults(actor, metrics, visible, q.all)]);
-  const seen = metrics.filter((m) => visible.has(m.id));
+  const [workflows, people, groups, records] = await Promise.all([workflowResults(actor, visible, q.all), peopleResults(actor, q.all), groupResults(actor, q.all), recordResults(actor, listable(metrics), visible, q.all)]);
+  // A Hidden Metric is left out of Search (spec 0119): the shared filter, after the sight rule.
+  const seen = listable(metrics.filter((m) => visible.has(m.id)));
   const otherNames = await otherNamesOfSeen(ws, visible);
   // Same-named Metrics among those the person sees (never one they may not) get a note that tells them apart. A Guest
   // sees no other people, so their notes name the period and unit only.
@@ -220,7 +222,7 @@ export async function findMetrics(actor: Actor | KeyActor, query: unknown): Prom
   // If keys ever get limits narrower than their creator's sight, they must be applied here, where the key becomes a plain Actor.
   const { namesByMetric } = await tagSight({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
   const otherNames = await otherNamesOfSeen(ws, visible);
-  return resultsFor(metrics.filter((m) => visible.has(m.id)), q, yearStart, today, namesByMetric, otherNames).flatMap((r): Found[] =>
+  return resultsFor(listable(metrics.filter((m) => visible.has(m.id))), q, yearStart, today, namesByMetric, otherNames).flatMap((r): Found[] =>
     r.kind === "period" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: r.period, period_label: r.label }]
       : r.kind === "metric" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: null, period_label: null, ...(r.tag ? { matched_by: "tag" as const } : r.otherName ? { matched_by: "other_name" as const } : {}) }] : []);
 }

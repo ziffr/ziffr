@@ -2,6 +2,7 @@
 // Pure, so browser code uses it too.
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { isAttainmentMethod } from "./attainment-method";
+import { listable } from "./hidden-filter";
 import type { Metric } from "./types";
 
 /** A Metric with its target bounds as numbers (or null), and its Attainment method one of the two or null. */
@@ -37,4 +38,10 @@ export const isArchived = (m: { archived_at?: string | null }): boolean => Boole
 /** The Metrics in use, without the archived ones: what the Pool, pickers and lists offer. */
 export function inUse<T extends { archived_at?: string | null }>(metrics: readonly T[]): T[] {
   return metrics.filter((m) => !isArchived(m));
+}
+
+/** The Metrics a person is offered to choose from (the Pool, pickers of widgets, decks and analyses): in use and not hidden from lists
+ * (GLOSSARY: Hidden Metric). A display setting only: it takes nothing from what the person may see. */
+export function pickable<T extends { archived_at?: string | null; hidden_from_lists?: boolean | null }>(metrics: readonly T[]): T[] {
+  return listable(inUse(metrics));
 }

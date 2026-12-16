@@ -3,7 +3,7 @@
 // Gallery and a dashboard's Add widget panel both use it, so the two cannot drift. It draws only Metrics in the page's data;
 // series it lacks come through the core (canvas/series-store), so nothing arrives the person may not see.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import type { CanvasData, Metric, TemplateId, WidgetTemplate } from "@ziffr/core/types";
 import { partnersOf, viewWith, type ViewWith } from "@/app/gallery/widget-with";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ const NOTHING: ViewWith = { widget: null, why: null };
 export function useViewsWith(data: CanvasData, ensure: (ids: number[]) => Promise<void>, metric: Metric | null) {
   // The picked Metric stands for the first Metric of a view. A view that compares gets the other Metrics of the person that
   // share most months with it: their series are asked for here, and the best are chosen once they are in the page's data.
-  const candidates = useMemo(() => (metric ? inUse(data.metrics).sort((a, b) => a.name.localeCompare(b.name)).filter((m) => m.id !== metric.id && !m.formula).slice(0, 8).map((m) => m.id) : []), [metric, data.metrics]);
+  const candidates = useMemo(() => (metric ? pickable(data.metrics).sort((a, b) => a.name.localeCompare(b.name)).filter((m) => m.id !== metric.id && !m.formula).slice(0, 8).map((m) => m.id) : []), [metric, data.metrics]);
   const asked = useMemo(() => (metric ? [metric.id, ...candidates] : []), [metric, candidates]);
   useEffect(() => { if (asked.length) void ensure(asked); }, [asked.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const loaded = (id: number) => { const m = data.metrics.find((x) => x.id === id); return !m || m.slug in data.series; };

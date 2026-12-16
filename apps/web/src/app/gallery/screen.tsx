@@ -8,7 +8,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import type { CanvasData, TemplateId } from "@ziffr/core/types";
 import { useCanvasSeries } from "@/canvas/series-store";
 import { createDashboardNamed, type DropSource } from "@/app/canvas-actions";
@@ -31,7 +31,7 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
   const phone = useMedia("(max-width: 639px)");
   const { data, ensure } = useCanvasSeries(sent);
   const slotFill = useSlotFill(data);
-  const choices = useMemo(() => inUse(data.metrics).sort((a, b) => a.name.localeCompare(b.name)), [data.metrics]);
+  const choices = useMemo(() => pickable(data.metrics).sort((a, b) => a.name.localeCompare(b.name)), [data.metrics]);
   const [picked, setPicked] = useState<number | null>(metricId ?? choices[0]?.id ?? null);
   const metric = choices.find((m) => m.id === picked) ?? null;
   const { ready, viewOf } = useViewsWith(data, ensure, metric);

@@ -37,6 +37,7 @@ import { offersAreOn } from "./accepts-offers";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { openRows } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
+import { isHidden } from "./hidden-filter";
 import { widgetMetricIds } from "./widget-metrics";
 import type { Metric, WidgetSettings } from "./types";
 
@@ -174,6 +175,8 @@ export async function makeOffer(actor: Actor, input: { metricId: unknown; target
   const { metric } = await offerable(actor, input?.metricId);
   const targetId = input?.targetWorkspaceId;
   if (typeof targetId !== "string" || !UUID.test(targetId)) throw new Error(NO_TARGET);
+  // A Hidden Metric is not offered (spec 0119 rule 7): hiding is refused while an Offer stands, and an Offer is refused while hidden.
+  if (isHidden(metric)) throw new Error("This Metric is hidden from lists, so it cannot be offered. Show it in lists again first.");
   if (!carriesInOffer(metric)) throw new Error("This Metric cannot be offered: it adds up other Metrics, is calculated from one that does, or is calculated from numbers offered by another Workspace (an offered number is never offered on).");
   if (metric.archived_at) throw new Error("An archived Metric cannot be offered. Bring it back first.");
   const rows = await workspaceRows([actor.workspaceId, targetId.toLowerCase()]);

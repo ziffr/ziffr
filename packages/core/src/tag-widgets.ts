@@ -3,6 +3,7 @@
 // ROLE, Shares and Groups, never through the dashboard's Share. Nothing here is stored as a list: `metric_ids` of a Tag widget
 // stay empty and a dashboard's Share opens nothing through it (widgetMetricIds finds no Metric in it), so tagging a private
 // Metric publishes it to no one. Two viewers may see different Metrics in one widget and neither is told about the others.
+import { listable } from "./hidden-filter";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { inUse } from "./metric-row";
@@ -23,7 +24,7 @@ export const isTagWidget = (w: Pick<Widget, "settings">): boolean => tagSourceId
 export async function resolveTagWidgets(actor: Actor, widgets: Widget[], canEdit = false): Promise<Widget[]> {
   if (!widgets.some(isTagWidget)) return widgets;
   const [sight, metrics] = await Promise.all([tagSight(actor), getMetrics(actor.workspaceId)]);
-  const live = new Map(inUse(metrics).map((m) => [m.id, m]));
+  const live = new Map(listable(inUse(metrics)).map((m) => [m.id, m]));
   const exists = await existingTagIds(actor.workspaceId);
   return widgets.map((w) => {
     const id = tagSourceId(w.settings);

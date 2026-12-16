@@ -18,6 +18,7 @@
 // counts the scans each person starts, so the list can be opened by a page or a script without scanning again each time (ticket #707).
 // A Metric that is archived or hidden since is gone from the list at once, without a new scan, because the set is part of what a
 // kept result is matched against and the filter is applied at every read.
+import { listable } from "./hidden-filter";
 import { totalParts } from "./total-parts";
 import { createHash } from "node:crypto";
 import type { Actor } from "./actor";
@@ -204,8 +205,8 @@ async function singleLooks(ws: string, day: string, mine: Metric[]): Promise<Sin
   });
 }
 
-/** The Metrics in use: not archived, and showing values (a Derived Metric whose inputs its owner may no longer share shows none). */
-const inUse = (metrics: Metric[]) => metrics.filter((m) => !m.archived_at && !m.inputs_withheld);
+/** The Metrics in use: not archived, not hidden from lists (a Heads-up would name it, spec 0119), and showing values (a Derived Metric whose inputs its owner may no longer share shows none). */
+const inUse = (metrics: Metric[]) => listable(metrics.filter((m) => !m.archived_at && !m.inputs_withheld));
 
 /** Whether two of `chosen` are related: one is worked out from the other (directly or through others of `chosen`), or both from the
  * same Metric of `chosen`. A Metric outside `chosen` is not followed, so a person's pairs never depend on one they may not see. */
