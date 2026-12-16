@@ -82,7 +82,7 @@ describe("the Other names of a Metric", () => {
     const draw = (tab: string) => MetricPage({ params: Promise.resolve({ slug: "result" }), searchParams: Promise.resolve({ tab }) });
     canEditMetric.mockResolvedValue(false);
     otherNamesOfMetrics.mockClear();
-    for (const tab of ["overview", "analysis", "targets", "history"]) await draw(tab);
+    for (const tab of ["overview", "targets", "history"]) await draw(tab);
     expect(otherNamesOfMetrics).not.toHaveBeenCalled();
     expect(given(await draw("settings")).join("\n")).toContain("Ergebnis");
     expect(otherNamesOfMetrics).toHaveBeenCalledTimes(1);
@@ -91,7 +91,7 @@ describe("the Other names of a Metric", () => {
 });
 
 describe("the Metric page of a Derived Metric with an input the viewer does not see", () => {
-  it.each(["overview", "analysis", "targets", "history", "settings"])("hands its parts nothing that names it (%s tab)", async (tab) => {
+  it.each(["overview", "targets", "history", "settings"])("hands its parts nothing that names it (%s tab)", async (tab) => {
     const page: ReactNode = await MetricPage({ params: Promise.resolve({ slug: "result" }), searchParams: Promise.resolve({ tab }) });
     const words = given(page).join("\n");
     // The page was drawn, with the Metric itself in it.

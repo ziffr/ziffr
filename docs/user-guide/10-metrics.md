@@ -294,7 +294,7 @@ On the Metric's Overview, **What you set up** (open right after you made it) sta
 
 The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is defined** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.
 
-Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **Settings**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
+Then come four tabs: **Overview**, **Targets**, **History** and **Settings**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
 A Metric with no values says so where its chart would be. If you submit it on the web form, the page says "The line appears after your first value." and offers **Record today's value** (**Record a value** for a Metric that is not daily).
 
@@ -394,22 +394,11 @@ When the rows add up to the total, each row also shows its share of it. When the
 
 A row can be a **part** of another row of the same Breakdown, such as a city of a country: paste a third column headed **Parent** with the name of the row it belongs to (see **Breakdown (optional)** below), or send `parent` with the row through the API. A Breakdown may go down 4 levels and hold 200 rows, every name is used once, and a row cannot be a part of itself or of its own parts; Ziffr refuses a list that breaks one of these and says which row is the problem. This box shows the rows at the top, which are the ones that add up to the value; a View Design's **tree** mark (see **Dashboards**) draws every level.
 
-## The Analysis tab
+## Analyzing a Metric
 
-The tab is what Ziffr already knows about this one Metric, in three parts from top to bottom.
+**Analyze**, beside **Edit** and **Share** at the top of a Metric's page (on a phone, in the **...** menu), opens the Analysis Canvas with this Metric already on it as the one to explain. There you pick a question (where is it heading, what moves it, what would it take to reach a value, what if it changed) and the answer appears under the canvas with its chart and Takeaway; see [Analyze](13-analyze.md). A Metric you cannot see is ignored.
 
-**Ready for the Metric** has a card for each analysis of the Metric alone that its history allows, worked out when you open the tab, each with its Takeaway. A card appears only when its analysis can answer: with too few values, or nothing to reach, there is no card and nothing is said about it. At most four analyses run for the page.
-
-- **Where is the Metric heading?** comes first and is the largest card: the history with the forecast dashed after it and its likely range as a band, the Takeaway (the sentence, which Method worked it out, how it did on the periods already known, the footer "This carries the past forward; it is not a promise."), and **Save as widget** to keep it in your widgets and place it on a dashboard. It needs at least 4 values, so a yearly Metric has one after four years; until then the Overview chart says so. With two full seasons of values (24 months, 8 quarters) the forecast also follows the yearly pattern when that would have missed less on the last third of the history; the card says which it used. The forecast is also drawn dashed on the Overview chart. Values that need more than 40 decimal places, or spread more than 30 orders of magnitude, cannot be worked out exactly in reasonable time: there is then no forecast and the Overview chart says "No forecast: the values are too fine or too wide to work out exactly."
-- **What is usual for the Metric?**: the range it has usually been in.
-- **Will the Metric reach its Target?**: only when it has a Target Range; how likely it is to end in it, with **Save as widget** (the forecast with its Target).
-- **Did the Metric change, and when?**: only when one day stands out.
-
-**What moves with the Metric** says first that it is a list of places to look, not what made the Metric move. It lists the five other Metrics you can see that move most like it, each with a strength word (strong, moderate, weak, or can't tell from these numbers) and what it was compared on, by change or by the values as they are. The figure at the end of a row is the link number, from −1 to 1: the further from 0, the closer the two moved together. Choose one to see its Takeaway and a chart with one dot per period. If a few points are far from the rest and stretch the chart, a line under it says so ("Two months are far from the rest and stretch this chart."); the points stay on it. The Takeaway has a sentence first, then what it is based on, then a plain line when the data makes the reading rough, and the footer that this shows what has gone together, not what caused what. Metrics counted at another period are compared at the longer of the two where that can be done; a note names the ones that could not be.
-
-**Ask about the Metric** opens Analyze with this Metric on the canvas as the one to explain and the questions of **Pick a question** open, so you can ask for more: what moves it, what it would take to reach a value, what if it changed. A Metric you cannot see is ignored: Analyze then opens as it would without it.
-
-For more, use **Analyze** at the top (see [Analyze](13-analyze.md)).
+To keep an answer that has a widget of its own (the forecast and the link between two Metrics), use **Save as widget** on it: it goes to **My Widgets**, and **Add widget** on any Dashboard puts it there. An old link to the Analysis tab (`?tab=analysis`) opens the canvas in the same way.
 
 ## The Targets tab
 

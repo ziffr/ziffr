@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Bell, Copy, History, LayoutDashboard, PencilLine, Send, Sigma, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Send, Sigma, Trash2 } from "lucide-react";
 import { createDashboardNamed } from "@/app/canvas-actions";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { told } from "@/lib/action-toast";
@@ -50,6 +50,9 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   canDelete: boolean;
 };
 
+/** The Analysis Canvas with this Metric on it as the one to explain (the canvas checks that the person sees it). */
+const ANALYZE_HREF = (slug: string) => `/analyze?metric=${encodeURIComponent(slug)}`;
+
 /** The Metric page's toolbar: Record a value, Share and a ⋯ menu with the rest. */
 export function MetricToolbar(p: MetricToolbarProps) {
   const router = useRouter();
@@ -70,6 +73,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
   const menu: MenuEntry[] = [
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
+    { label: "Analyze", icon: <ChartColumn aria-hidden />, onSelect: () => router.push(ANALYZE_HREF(p.metric.slug)) },
     ...(p.askable ? [{ label: "Ask me now", icon: <Send aria-hidden />, onSelect: () => { void askNow(p.metric.id); } }] : []),
     ...(p.alert ? [{ label: "Alert me…", icon: <Bell aria-hidden />, onSelect: () => { setTimeout(() => setAlertOpen(true), 0); } }] : []),
     // For someone who submits the Metric: every way to bring its past values in, in one place (paste, template, assistant, system).
@@ -103,6 +107,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   return (
     <>
       <ObjectToolbar type="metric" id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
+        <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
       {(p.record || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: Boolean(p.record), system: Boolean(p.record) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}

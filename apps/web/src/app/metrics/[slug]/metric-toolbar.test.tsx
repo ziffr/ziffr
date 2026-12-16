@@ -37,7 +37,7 @@ const toolbar = (canEdit: boolean): MetricToolbarProps => ({
   id: 7, people: [], share: null, metric: { id: 7, name: "Orders", slug: "orders", description: "", unit: "", period: "month" }, mcp: null, record: null, askable: false,
   canEdit, alert: null, canDuplicate: false, canPaste: false, canCreateDashboard: false, dashboards: [], archive: { allowed: false, archived: false }, canDelete: false,
 });
-const link = () => host.querySelector<HTMLAnchorElement>("a");
+const link = () => [...host.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.trim() === "Edit") ?? null;
 const entry = () => (seen.menu as MenuEntry[]).find((m) => m.label === "Edit");
 
 describe("Edit in the header of a Metric's page", () => {
@@ -70,5 +70,13 @@ describe("Edit in the header of a Metric's page", () => {
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Edit Orders");
     expect(dialog?.contains(document.activeElement)).toBe(true);
+  });
+});
+
+describe("Analyze in the header of a Metric's page", () => {
+  it("opens the Analysis Canvas with this Metric on it, for everyone who sees the page", async () => {
+    await mount(<MetricToolbar {...toolbar(false)} />);
+    const a = [...host.querySelectorAll<HTMLAnchorElement>("a")].find((x) => x.textContent?.trim() === "Analyze");
+    expect(a?.getAttribute("href")).toBe(`/analyze?metric=${encodeURIComponent(toolbar(false).metric.slug)}`);
   });
 });

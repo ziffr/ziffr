@@ -4,9 +4,9 @@ import { BackLink } from "@/components/back-link";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Lock, Sigma } from "lucide-react";
-import { getAllSeries, getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
+import { getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
@@ -57,9 +57,6 @@ import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
 import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
 import { SEASON_LENGTH } from "@ziffr/core/suitability";
-import { rankCorrelations } from "@ziffr/core/correlation";
-import { AnalysisTab } from "./analysis-tab";
-import { readyFor } from "@ziffr/core/analysis-picker";
 import { DetailPage, PageCard } from "@/components/page-templates";
 import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
@@ -98,7 +95,6 @@ import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 const DAILY_WINDOW = 90;
 const TABS = [
   { id: "overview", label: "Overview" },
-  { id: "analysis", label: "Analysis" },
   { id: "targets", label: "Targets" },
   { id: "history", label: "History" },
   { id: "settings", label: "Settings" },
@@ -136,12 +132,14 @@ function NotShared({ metric, owner }: { metric: { id: number; name: string }; ow
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
+  // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
+  if (sp.tab === "analysis") redirect(`/analyze?metric=${encodeURIComponent(slug)}`);
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
   // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([tab === "analysis" ? getAllSeries() : getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
@@ -156,9 +154,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const fcBand = fc ? withTakeawayBand(fc.points) : null;
   const last = all[all.length - 1];
 
-  // Show the numbers: `?basis=values` keeps the older comparison on the values as they are (spec 0041).
-  const byValue = sp.basis === "values";
-  const [basisChoice, keepBasis] = basisOf(byValue);
   // What the page works from where words come out of it: a Metric this person does not see has no name there.
   const named = metrics.map((m) => (visible.has(m.id) ? m : { ...m, name: "a Metric not shared with you" }));
   const seenMetrics = metrics.filter((m) => visible.has(m.id));
@@ -167,19 +162,12 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const shown = sent.get(metric.id)!;
   // Metrics of every period, each on its common period with this one (spec 0019); those kept to their own period say why.
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
-  // Only the Analysis tab shows them, so only it pays for them.
-  const { ranked, leftOut } = tab === "analysis" ? rankCorrelations(metric, seenMetrics, resolve, { yearStart, basis: basisChoice }) : ({ ranked: [], leftOut: [] } as unknown as ReturnType<typeof rankCorrelations>);
-  const notCombined = [...new Set(leftOut.filter((l) => l.why === "not-combined" || l.why === "too-much").map((l) => l.reason))];
-  const correlations = ranked.map((c) => ({ ...c, metric: sent.get(c.metric.id)! }));
-  const partner = correlations.find((c) => c.metric.slug === sp.vs) ?? correlations[0];
-  // The analyses ready for this Metric are worked out only for its Analysis tab.
 
   if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
   const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => p.id !== viewer && !p.contact).map((p) => p.id)));
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
   const teams = await teamsOffered(actor.workspaceId);
-  const readyP = tab === "analysis" ? readyFor(actor, metric.id) : Promise.resolve([] as Awaited<ReturnType<typeof readyFor>>);
   const seriesValuesP = getSeriesValues([metric.id]);
   const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
   const createdNoteP = canEditP.then((ok) => createdNoteFor(sp.created, ok, actor, metric.id));
@@ -249,7 +237,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
   // Other Names are shared by everyone who sees the Metric (the core refuses one it hides), read only for the Settings tab: they show there, and fill the Edit details form of someone who may change them. Never on a View Link or in a Snapshot.
-  const [ready, otherNames, createdNote, tagsLeftOff] = await Promise.all([readyP, otherNamesP, createdNoteP, tagsLeftOffP]);
+  const [otherNames, createdNote, tagsLeftOff] = await Promise.all([otherNamesP, createdNoteP, tagsLeftOffP]);
 
   // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
   const notes = tab === "overview" ? await metricNotes(actor, metric, { history: false, rows: obs, points: all }) : null;
@@ -336,10 +324,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         </>
       )}
 
-      {tab === "analysis" && (
-        <AnalysisTab metric={shown} ready={ready} points={points} forecast={fcBand} numberStyle={numberStyle} yearStart={yearStart} correlations={correlations} partner={partner} notCombined={notCombined} byValue={byValue} at={at} keepBasis={keepBasis} />
-      )}
-
       {tab === "targets" && (
         <PageCard title="Targets and projections" className="max-w-2xl">
           <TargetsExplained metric={shown} style={numberStyle} />
@@ -409,11 +393,6 @@ function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { 
       <Row k="How progress to the target is measured">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : " (Workspace default)"}</Row>
     </SettingsGroup>
   );
-}
-
-/** The basis choice of a page's Correlation and the parameter that keeps it in a link. */
-function basisOf(byValue: boolean): ["values" | "auto", Record<string, string>] {
-  return byValue ? ["values", { basis: "values" }] : ["auto", {}];
 }
 
 /** Whether the person may paste or upload values for the Metric: it takes the web form, is not computed, and they submit it. The core checks again when they paste. */
