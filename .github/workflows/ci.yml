@@ -212,6 +212,8 @@ jobs:
         env:
           # A shard sees part of the tests: the coverage thresholds are checked on the merge (packages/core/vitest.config.ts).
           ZIFFR_COVERAGE_SHARD: "1"
+          # A pull request that changed no calculation path skips the core's slow simulations (src/test/heavy-tests.ts).
+          ZIFFR_SKIP_HEAVY: ${{ needs.scope.outputs.heavy == 'false' && '1' || '' }}
         run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --outputFile.blob=unit-blobs/blob-${{ matrix.shard }}.json --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -264,6 +266,9 @@ jobs:
         run: test "$(ls packages/core/unit-blobs/*.json | wc -l)" = 4
       - name: Merge the shards, with the 100 % coverage of the calculation modules
         working-directory: packages/core
+        env:
+          # Without the slow simulations the coverage is not complete, and no calculation code changed: main checks the 100 %.
+          ZIFFR_SKIP_HEAVY: ${{ needs.scope.outputs.heavy == 'false' && '1' || '' }}
         run: pnpm exec vitest run --merge-reports=unit-blobs --coverage
 
   # The one job branch protection asks for. It must fail when a part did not pass: a skipped required job would count as passed.
@@ -302,6 +307,7 @@ jobs:
       database: ${{ steps.scope.outputs.database }}
       numbers: ${{ steps.scope.outputs.numbers }}
       unit: ${{ steps.scope.outputs.unit }}
+      heavy: ${{ steps.scope.outputs.heavy }}
       unlabelled: ${{ steps.scope.outputs.unlabelled }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

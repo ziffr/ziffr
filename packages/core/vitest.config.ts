@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { heavyTests } from "./src/test/heavy-tests";
 import { shardByTime } from "./src/test/shard-by-time";
 
 // Unit tests of the pure rules; tests against the database (*.db.test.ts) run with vitest.db.config.ts.
@@ -13,7 +14,9 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.ts", "../../ee/peer-standing/src/**/*.test.ts", "../../ee/analyses/src/**/*.test.ts"],
     setupFiles: ["src/test/register-paid-analyses.ts"],
-    exclude: ["src/**/*.db.test.ts", "../../ee/**/*.db.test.ts", "node_modules/**"],
+    // A pull request that changed no calculation path sets ZIFFR_SKIP_HEAVY and skips the slow simulations of calculation code
+    // (src/test/heavy-tests.ts); main, the nightly run and a pull request that changed such a path run them all.
+    exclude: ["src/**/*.db.test.ts", "../../ee/**/*.db.test.ts", "node_modules/**", ...(process.env.ZIFFR_SKIP_HEAVY ? heavyTests() : [])],
     // CI's shards are made by time, not by file count, and start their slowest files first (src/test/shard-by-time.ts).
     // The `numbers` job's full size has times of its own: there the simulations dominate.
     sequence: { sequencer: shardByTime(Number(process.env.NUMBERS_RUNS) >= 1000 ? "full" : "unit", { slowFirst: true }) },
@@ -25,7 +28,8 @@ export default defineConfig({
       reporter: ["text-summary", "text"],
       // CI runs the unit tests in shards and merges their coverage; a shard sees only part of the tests, so the thresholds
       // are checked on the merged run only (ZIFFR_COVERAGE_SHARD is set on the shards, never on the merge).
-      thresholds: process.env.ZIFFR_COVERAGE_SHARD ? {} : { perFile: true, lines: 100, branches: 100, functions: 100, statements: 100 },
+      // Without the heavy tests the coverage is not complete, and the calculation code did not change: main checks it.
+      thresholds: process.env.ZIFFR_COVERAGE_SHARD || process.env.ZIFFR_SKIP_HEAVY ? {} : { perFile: true, lines: 100, branches: 100, functions: 100, statements: 100 },
     },
   },
 });
