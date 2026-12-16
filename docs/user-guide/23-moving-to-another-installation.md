@@ -123,7 +123,7 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 - [ ] Check Shares and Groups. In an Organisation, check the Offers and add the other Organisation Admins.
 - [ ] Archive the Metrics that were archived before. Set up Starter Kits again if you need them.
 - [ ] Run both side by side for a short time, then stop collecting on the old one.
-- [ ] Close the old Workspace: **Settings**, **Workspace**, **Delete this Workspace**. It waits seven days, and every Owner is emailed. Take a last Workspace Export first if you want one.
+- [ ] Close the old Workspace: **Settings**, **Workspace**, **Delete this Workspace**, then **Delete on** the day (it waits seven days, and every Owner is emailed). Take a last Workspace Export first if you want one.
 - [ ] Delete the export file, and every copy of it.
 - [ ] Everyone who wants their own settings moves them: **Your profile** has **Download my settings** and **Read a file back here**, signed in within the last 10 minutes. That Person Move holds delivery choices, Alerts, the names of Personal Webhooks and Starter Kit Drafts, and your Roles, and no sign-in method, secret or address. It is not copied by the Workspace Export.
 
