@@ -350,6 +350,10 @@ _Avoid_: Token, variable, merge field
 One metric drawn with a view and its settings, such as time window, target band or visible history. A saved widget can be reused; placing it on a dashboard places an independent copy.
 _Avoid_: Tile, card, panel, chart
 
+**Maximise**:
+The button on every Widget (four arrows) that opens the same Widget over the whole screen, drawn at that size, with the same numbers and nothing more; it is on Widgets seen through a View Link too, and left out of print and Present mode. An Analysis chart has a **Full screen** button that does the same for one answer on Analyze. Not Present mode, which steps through a Dashboard.
+_Avoid_: Expand, zoom, enlarge
+
 **Note Widget**:
 A widget that holds a person's own words instead of drawing a Metric, to explain the numbers beside it: an optional heading and plain text with line breaks and simple lists, plain or highlighted as a callout. A dashboard's owner and Editors write it on the dashboard; whoever sees the dashboard reads it, also in a Snapshot (as it was kept) and through a View Link. It reads no Metric, takes no number by itself, and is never markup or a link. Templates and Starter Kits keep none. It belongs to its place on a canvas; a Value Note belongs to one period's value of a Metric and is another thing, so "note" never stands alone where either could be meant.
 _Avoid_: Text widget, text box (a box of words on a slide), comment, annotation, sticky note, Value Note (for this)
@@ -404,7 +408,11 @@ _Avoid_: Slot, position, rank
 
 **Pinned Analysis**:
 A Widget that keeps only the recipe of an analysis result (the Method, the Metrics it ran over, own or offered, and its settings) and works the answer out again whenever it is shown, drawn like the result on the Analysis Canvas. At most 12 offered Metrics per Widget, 60 per Dashboard and 50 inputs. If an Offer ends, the Metric drops out and the Widget says how many inputs remain; a Guest, a View Link or a key sees "Not available". Not a Finding, which keeps words and cannot hold offered numbers.
-_Avoid_: Saved result, frozen analysis
+_Avoid_: Frozen analysis, snapshot of an analysis (a Snapshot is a dashboard kept by date); not a Kept result
+
+**Kept result**:
+What an Analysis result saved from Analyze keeps beside a Pinned Analysis of a paid question over the person's own Metrics: its Takeaway as it was, with the day it was saved and who saved it (spec 0116, decision 4). While the plan allows, nobody sees it, because the Widget is worked out again for each viewer. After the plan lapses it is shown, dated and not worked out again, only to the person who saved it and only while they still see every Metric in it; a View Link, a Snapshot, a deck and everyone else get the plan sentence. It is the one "saved result" a person has.
+_Avoid_: Cached result, saved answer
 
 **Pinned Dashboard**:
 A Dashboard a person keeps in the sidebar under Dashboards, for the ones they open every day. Pins are the person's own, per Workspace, at most eight, in the order they chose (by drag, or Move up and Move down). A pin never gives sight: a Dashboard that is no longer shared with the person drops out of their sidebar without a word. In the demo nothing can be pinned, except where visitors may change it: there a pin is kept in the visitor's own browser.
@@ -417,6 +425,10 @@ _Avoid_: Workbench, lab
 **Playground**:
 The page under Analyze where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
 _Avoid_: Editor, sandbox, studio
+
+**Analyze layout**:
+Which Analyze screen an Installation shows, chosen by an Installation Admin with the Installation Setting `ZIFFR_ANALYZE_LAYOUT` (**New Analyze layout**; off by default, so the **usual layout** shows). The new layout draws each answer as the widget it can become, takes one sentence at the bottom of the page to ask a question (**Show me** a question **for** a Metric) and collects the answers above it as a timeline, newest first, with **Remove this answer** and **Undo**. What it can do, the plans and what each person may see are the same in both. Not a Period Timeline, which is about a Workflow.
+_Avoid_: Analyze v2, beta layout
 
 **Analysis**:
 A statistical method run on one or more metrics, such as forecast, correlation, drivers or which periods look alike. Its result can be saved as a widget. Ziffr ships its own Analyses; more can be written as Analysis Recipes. Four questions are free in every plan (**Where is it heading?**, **Will we reach the Target?**, **What is usual for it?** and **Does A move with B?**); the other twelve are **Included in Business** (the words on a locked line) and also come with Team and the Trial, and the Plan page says so in a row "Analyses". Takeaways and Heads-ups are always free.
@@ -470,6 +482,10 @@ _Avoid_: Scenario, simulation, forecast (a forecast carries the past forward in 
 A Metric that moved with another in an Analysis (the Metric it is compared with is the target). A fit says what each Driver's share of the movement was and what an effect has been "with the others held the same"; Drivers that move so closely that they cannot be told apart are "treated as one".
 _Avoid_: Cause, factor, predictor, independent variable
 
+**Lag**:
+How many periods one Metric follows another, between 0 and 6, as the question "Does A lead B? By how long?" and a Heads-up that two Metrics have started moving together say it ("when tickets rise, churn follows two months later"). It says what went together and when, never what caused it.
+_Avoid_: Delay, offset, time shift
+
 
 **Heads-up**:
 Something Ziffr noticed in Metrics a person may see and tells that person, once, without being asked about that Metric: two Metrics that have started moving together ("Support tickets and Churn have started moving together: when tickets rise, churn follows two months later (strong, over 18 months)") or have stopped ("Visits and Revenue used to move together. Over the last 6 months, they have not."), or one Metric whose trend turned around ("Signups turned around in October: up 20 € a month before, down 11 € a month since."), whose Target is likely out of reach ("Revenue is unlikely to reach 600 € or more in March 2023 (about 2 in 10).") or whose latest value is unusual for its season ("Visits's 120 € in October 2028 is high for this time of year: it is usually between 78 € and 84 €."). It is worked out from final values only (nothing waiting for Approval), judged against everything that was looked at (every pair, or every Metric and kind) so that Ziffr stays quiet when nothing stands out, and it says what went together or what the Metric did, never what caused it. A person's Heads-ups are made only from Metrics they may see: one about two Metrics exists only for people who may see both, the count of what was looked at is their own, and a Metric hidden, archived or deleted is gone from them at once. The **pair table** that the Heads-up job fills once per Workspace is derived data that nobody but the core reads. A person sees them in the list called Heads-ups, which opens in the side panel from a one-line hint under the title of the Analyze page, can mark one **Not useful** or mute a Metric, and may switch on being told by message (by their Delivery Preference, at most 3 in 7 days, each once). A Heads-up never asks anyone to approve anything and never changes a value. Not an Alert (a person's own standing request on one Metric), nor an Unusual Value (a value that needs Approval).
@@ -503,7 +519,7 @@ The period two Metrics are compared on in an Analysis: the longer of their own p
 _Avoid_: Shared grain, joint period
 
 **Recipe**:
-A ready-made analysis setup that runs with one click, e.g. "What drives Cost?", "What moves Revenue?" or "What does Revenue need?"
+Screens, the user guide and the Library use "Recipe" for an Analysis Recipe: an analysis a person writes or adds to the Workspace and runs, which is a paid feature (Founder, Team, Business and the Trial). The built-in questions of the Method picker, such as "What moves Revenue?", are Analyses, not Recipes; the older sense of a ready-made one-click setup is no longer used.
 _Avoid_: Preset analysis, template
 
 ### Decks
@@ -744,7 +760,7 @@ The most Metrics a Workspace may hold, Archived Metrics not counted, set for it 
 _Avoid_: Quota, cap (for the number of Workspaces or people say Workspace Allowance or People Allowance)
 
 **Plan**:
-What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Plan: what an Organisation without a paid plan may hold is the Installation's own setting, not a Plan. Screens say **Free** for a Workspace on hosted Ziffr that has no Plan, is not a Trial Workspace and is held to the Installation's default Workspace Limit. Every Plan has any number of members and every feature, except those Feature Access names. In Ziffr itself a Plan is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
+What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: such as Team or Business, or larger on request, and the **Founder** Plan, which holds 3 Workspaces and has Analysis Recipes but not the twelve paid questions (spec 0116). There is no Free Plan: what an Organisation without a paid plan may hold is the Installation's own setting, not a Plan. Screens say **Free** for a Workspace on hosted Ziffr that has no Plan, is not a Trial Workspace and is held to the Installation's default Workspace Limit. Every Plan has any number of members and every feature, except those Feature Access names. In Ziffr itself a Plan is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
 _Avoid_: Size (the word screens used before; code, the Cloud API and the database still say `size`), tier, package, edition, subscription
 
 **Billing Owner**:
@@ -1050,6 +1066,18 @@ _Avoid_: Home workspace, main workspace
 **Chat Connection**:
 One person's account in one chat app (a Slack user, a Telegram account, a WhatsApp number) linked to their Ziffr person once, serving the Workspaces where they are a member and that use the app. Membership is read at every message, never remembered, so leaving a Workspace takes it away at once. Planned (spec 0112): until it is built, a chat link is still made per Workspace.
 _Avoid_: Session, integration, account link
+
+**Ask Ziffr** (proposed in spec 0119, not built yet):
+Asking Ziffr a question in a direct message of a chat app: for a Round-up, a Metric's figure, your week or why a Metric changed it answers by itself; for open questions it answers with the Workspace's own Model Key. Read only, only in a direct message and only what the asker may see.
+_Avoid_: Chatbot, AI assistant (the program a person connects over MCP), copilot, bot answers
+
+**Round-up** (proposed in spec 0119, not built yet):
+The one message Ziffr builds for the asker from the Metrics they may see: what moved against the period before with its Attainment, what is missing, what is unusual, Heads-ups and Takeaways, with links. No model, no cost, nothing sent to anyone else.
+_Avoid_: Digest, summary, report, briefing
+
+**Model Key** (proposed in spec 0119, not built yet):
+The key a Workspace's Owner or Admin adds from their own model provider so Ask Ziffr can answer open questions. Kept sealed per Workspace, shown only by its last four characters, never returned. Ziffr adds no price; the provider bills the Workspace.
+_Avoid_: API key (an Access Key is the secret a program uses to reach Ziffr), bring your own key, LLM key
 
 **Current Workspace**:
 The Workspace the next value sent without being asked goes to from a Chat Connection; kept per person and chat app (for Slack also per Slack team) and changed with `/workspace`. A reply in a thread, card or conversation always goes to the Workspace that asked, whatever this is. Not the Default Workspace of an Assistant Connection, which an assistant uses when it names none.
