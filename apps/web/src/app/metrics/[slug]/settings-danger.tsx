@@ -18,8 +18,8 @@ export function SettingsDanger({ metricId, name, archive, canDelete }: { metricI
   const bringBack = useBringBack(metricId, name);
   if (!archive.allowed && !canDelete) return null;
   return (
-    <section className="space-y-4 border-t border-border pt-4">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Archive and delete</h3>
+    <section aria-label="Archive and delete" className="space-y-4">
+      <h2 className="text-base font-semibold text-destructive">Danger zone</h2>
       {archive.allowed && (
         <div className="space-y-1.5">
           <Button variant="outline" className="min-h-11 w-full sm:min-h-9 sm:w-auto" onClick={archive.archived ? bringBack : () => openDialog("archive")}>

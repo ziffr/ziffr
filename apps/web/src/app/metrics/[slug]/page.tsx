@@ -25,6 +25,7 @@ import { calculationStopWords } from "@ziffr/core/calculated-stop";
 import { HideFromListsRow } from "./hide-from-lists-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
+import { ValuesFlow } from "./values-flow";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
 import { NoOwnTargets, NoValues, TargetsExplained, aboutKind } from "./about-total";
 import { periodChoices } from "../period-choices";
@@ -381,13 +382,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 </SettingsGroup>
               )}
               <AllowedRangeGroup facts={range} isOwner={isOwner} />
-              <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
             </div>
           </PageCard>
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
-          {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
+          <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
           {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}
+          {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
+          <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
         </div>
       )}
       </DetailPage>
