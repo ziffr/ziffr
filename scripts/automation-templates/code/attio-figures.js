@@ -67,7 +67,7 @@ const OWNER = /^[A-Za-z0-9-]{1,40}$/;
 const FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest',
   // How many deals, and the sales cycle in days (close day minus the day Attio made the deal) of the closed ones: the average and the median.
   'pipelineDeals', 'commitDeals', 'nextPipelineDeals', 'nextCommitDeals',
-  'closedWonDeals', 'closedLostDeals', 'yearWonDeals', 'yearLostDeals',
+  'closedWonCommit', 'closedWonDeals', 'closedLostDeals', 'yearWonDeals', 'yearLostDeals',
   'closedWonCycleAvg', 'closedWonCycleMedian', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearWonCycleAvg', 'yearWonCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];
 const s = cfg;
 const slugIn = (value, where) => {
@@ -113,12 +113,12 @@ const median = (l) => {
   const m = d.length >> 1;
   return d.length % 2 ? d[m] : (d[m - 1] + d[m]) / 2;
 };
-// What the closed deals of a span add up to: the amount, how many, and their sales cycle (a figure with no deal to tell it from is null and is not sent).
+// What the closed deals of a span add up to: the amount (and the part of the won amount that was committed), how many, and their sales cycle (a figure with no deal to tell it from is null and is not sent).
 const closedSet = (list, keep, prefix) => {
   const won = list.filter((l) => l.kind === 'won' && keep(l));
   const lost = list.filter((l) => l.kind === 'lost' && keep(l));
   return {
-    [prefix + 'Won']: sum(won), [prefix + 'Lost']: sum(lost), [prefix + 'WonDeals']: won.length, [prefix + 'LostDeals']: lost.length,
+    [prefix + 'Won']: sum(won), [prefix + 'Lost']: sum(lost), [prefix + 'WonCommit']: sum(won.filter((l) => l.commit)), [prefix + 'WonDeals']: won.length, [prefix + 'LostDeals']: lost.length,
     [prefix + 'WonCycleAvg']: mean(timed(won)), [prefix + 'WonCycleMedian']: median(timed(won)), [prefix + 'LostCycleAvg']: mean(timed(lost)), [prefix + 'LostCycleMedian']: median(timed(lost)),
   };
 };

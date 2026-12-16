@@ -130,7 +130,7 @@ for (const d of dealsOf('Read won deals')) {
   const w = closedOn(d, 'won');
   const y = upToNow(w, p.yearFirst, p.yearFromMs);
   const q = y && upToNow(w, p.quarterFirst, p.fromMs);
-  if (y) take(d, 'won', { q, y, qi: quarterOf(w), days: cycleDays(d, w) });
+  if (y) take(d, 'won', { q, y, qi: quarterOf(w), days: cycleDays(d, w), commit: isCommit(d) });
 }
 for (const d of dealsOf('Read lost deals')) {
   if (!STAGES.lost.includes(titleOf(d))) continue;
