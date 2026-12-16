@@ -1688,7 +1688,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
     pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "n-pipeline", nextCommitMetric: "n-commit", nextWorstMetric: "n-worst", nextBestMetric: "n-best", closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "y-won", yearLostMetric: "y-lost" };
   // Today 2026-12-15, Fiscal Year from January.
   const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", quarters: attioQuarters(2026, 4), today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
-  const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as { status: { title: string } }).status.title));
+  const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as unknown as { status: { title: string } }).status.title));
   const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
     "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
 
@@ -1706,8 +1706,8 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
     /** A closed deal in EUR (or another currency) with its close day, and optionally another owner. */
     const closedDeal = (n: number, stage: string, v: number, close: string, o: { code?: string; owner?: string } = {}) => {
       const d = real(n, stage, v, null, null, false, close);
-      (d.values.value[0] as { currency_code: string }).currency_code = o.code ?? "EUR";
-      if (o.owner) (d.values.owner[0] as { referenced_actor_id: string }).referenced_actor_id = o.owner;
+      (d.values.value[0] as unknown as { currency_code: string }).currency_code = o.code ?? "EUR";
+      if (o.owner) (d.values.owner[0] as unknown as { referenced_actor_id: string }).referenced_actor_id = o.owner;
       return d;
     };
     const eur = { ...settings, homeCurrency: "EUR" };
@@ -1769,7 +1769,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
 
   it("a plain-number worst case on a deal whose value has no currency stops the run in plain words", async () => {
     const bad = real(7, "Lead", 100, 50, null, false, "2026-12-20");
-    (bad.values.value[0] as { currency_code: string | null }).currency_code = null;
+    (bad.values.value[0] as unknown as { currency_code: string | null }).currency_code = null;
     await expect(run([...deals, bad])).rejects.toThrow(/no currency_code/);
   });
 
