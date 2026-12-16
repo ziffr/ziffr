@@ -87,8 +87,8 @@
 /* A page of settings read as one calm column: its cards lose their frame and sit between hairlines, one under the other
  * (the Metric's Settings tab). The cards keep their own markup; only how they are drawn changes here. */
 .flat-cards { max-width: 48rem; }
-/* The Overview of a Metric uses the full width. */
-.flat-cards.flat-wide { max-width: none; }
+/* The Overview of a Metric: wider than a settings column, still a readable part of the screen. */
+.flat-cards.flat-wide { max-width: 64rem; }
 .flat-cards > section { border-top: 1px solid var(--border); padding-block: 1.5rem; }
 .flat-cards > section:first-child { border-top: 0; padding-top: 0.5rem; }
 .flat-cards [data-slot="card"] { box-shadow: none; background: transparent; border-radius: 0; padding-block: 0; --card-spacing: 0px; }
