@@ -86,7 +86,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const base = `origin/${process.env.GITHUB_BASE_REF || "main"}`;
   const ignoreFile = JSON.parse(readFileSync(new URL("./glossary-avoid-ignore.json", import.meta.url), "utf8"));
   const rows = parseAvoid(readFileSync("GLOSSARY.md", "utf8"), new Set(Object.keys(ignoreFile.ignore).map((w) => w.toLowerCase())));
-  const diff = execFileSync("git", ["diff", "-U0", "--no-color", `${base}...HEAD`, "--", "apps/web/src/**/*.tsx", "docs/user-guide/**/*.md", ":!*.test.tsx"], { encoding: "utf8" });
+  const diff = execFileSync("git", ["diff", "-U0", "--no-color", `${base}...HEAD`, "--", "apps/web/src/*.tsx", "docs/user-guide/*.md", ":!*.test.tsx"], { encoding: "utf8" });
   const hits = findAvoid(addedLines(diff), rows);
   for (const h of hits) console.log(`::warning file=${h.file},line=${h.line},title=Glossary Avoid word::"${h.avoid}" is an Avoid word of the glossary term "${h.term}" (${h.file}:${h.line}: ${h.text.slice(0, 80)}). Use "${h.term}", or add the word to scripts/glossary-avoid-ignore.json with a reason.`);
   if (!hits.length) console.log("No new text uses an Avoid word of the glossary.");
