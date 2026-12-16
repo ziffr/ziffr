@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Taking an answer off the Analyze screen (ticket #3173): it drops only the client-side card, Undo brings the same card back in its
+// Taking a Takeaway off the Analyze screen (ticket #3173): it drops only the client-side card, Undo brings the same card back in its
 // place for a short while, and the focus goes to the next card or to the question button. Nothing saved is touched.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -28,9 +28,9 @@ function Harness() {
 async function show() { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); await act(async () => { root.render(<Harness />); }); }
 // The newest card is open; older ones are folded to a line, so the cards are told apart by their question.
 const titles = () => Array.from(host.querySelectorAll("ol > li")).map((li) => `Result: ${/Question \d/.exec(li.textContent ?? "")?.[0]}`);
-const removers = () => Array.from(host.querySelectorAll<HTMLElement>("[aria-label='Remove this answer']"));
+const removers = () => Array.from(host.querySelectorAll<HTMLElement>("[aria-label='Remove this Takeaway']"));
 
-describe("removing an answer", () => {
+describe("removing a Takeaway", () => {
   it("has a Remove control on each card", async () => {
     await show();
     expect(removers()).toHaveLength(3);
@@ -40,7 +40,7 @@ describe("removing an answer", () => {
     await act(async () => { removers()[1].click(); });
     expect(titles()).toEqual(["Result: Question 3", "Result: Question 1"]);
     const [said, options] = toastMock.mock.calls[0];
-    expect(said).toBe("Answer removed");
+    expect(said).toBe("Takeaway removed");
     expect(options.duration).toBe(UNDO_MS);
     expect(options.action.label).toBe("Undo");
   });
