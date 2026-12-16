@@ -111,6 +111,26 @@ describe("setMetricHidden: what is in the way", () => {
     expect(await setMetricHidden(a, m.id, true)).toEqual({ changed: true });
   });
 
+  it("is refused when a widget names the Metric only in its settings: story panel, pinned analysis, free layout", async () => {
+    const { w, ben, m } = await setup();
+    await db().from("shares").delete().eq("workspace_id", w.id);
+    const a = w.actor(ben, "member");
+    const { data: board } = await db().from("dashboards").insert({ name: "Board", owner_id: ben, workspace_id: w.id }).select("id").single();
+    const shapes: Record<string, unknown> = {
+      "story panel": { panels: [{ metricIds: [m.id] }] },
+      "pinned analysis": { analysis: { entry: "correlation", slots: { first: [m.id], second: [] }, settings: {} } },
+      "free layout": { canvas: { document: { store: { "shape:1": { type: "ziffr-widget", props: { metricIds: [m.id], settings: {} } } } } } },
+    };
+    for (const [kind, settings] of Object.entries(shapes)) {
+      const { data: widget } = await db().from("widgets").insert({ owner_id: ben, workspace_id: w.id, dashboard_id: board!.id, template: "number", metric_ids: [], settings }).select("id").single();
+      const err = await setMetricHidden(a, m.id, true).catch((e) => e);
+      expect(err, kind).toBeInstanceOf(HideRefused);
+      expect(err.message, kind).toMatch(/dashboard/);
+      await db().from("widgets").delete().eq("id", widget!.id);
+    }
+    expect(await setMetricHidden(a, m.id, true)).toEqual({ changed: true });
+  });
+
   it("is refused while offered to another Workspace, and works once the Offer is withdrawn", async () => {
     const cleanups2: (() => Promise<void>)[] = [];
     try {

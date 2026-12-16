@@ -8,8 +8,9 @@ import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
 import { visibleMetricIds } from "./access";
-import { getMetrics } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { allDeckMetricIds } from "./visibility";
+import { widgetMetricIds } from "./widget-metrics";
 import { refuseSeededOne } from "./demo-visitor-metrics";
 
 /** Thrown when the switch cannot be turned on; its message names what is in the way, in words for people. */
@@ -32,17 +33,21 @@ export function listable<T extends { hidden_from_lists?: boolean | null }>(metri
 /** What stands in the way of hiding this Metric, as plain phrases (empty when nothing does). Counts and kinds only: it
  * never names a dashboard, deck or person the actor may not see. */
 async function inTheWay(ws: string, metricId: number): Promise<string[]> {
-  const [shares, widgets, decks, offers] = await Promise.all([
+  // Widgets and decks are read whole (paged, strictly) and tested in code: a Metric can be named only in a widget's settings
+  // (story panel, pinned analysis, free layout) or a deck's document, which a SQL filter on `metric_ids` would miss.
+  const strict = "The Metric could not be checked. Try again in a moment.";
+  const [shares, offers, widgets, decks] = await Promise.all([
     db().from("shares").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", metricId),
-    db().from("widgets").select("id", { count: "exact", head: true }).eq("workspace_id", ws).not("dashboard_id", "is", null).contains("metric_ids", [metricId]),
-    db().from("decks").select("document, made").eq("workspace_id", ws).not("document", "is", null),
     db().from("offers").select("id", { count: "exact", head: true }).eq("source_workspace_id", ws).eq("metric_id", metricId).is("withdrawn_at", null),
+    allRows<{ metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }>((from, to) => mustRead(db().from("widgets").select("metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to), strict)),
+    allRows<{ document: unknown; made: unknown }>((from, to) => mustRead(db().from("decks").select("document, made").eq("workspace_id", ws).order("id").range(from, to), strict)),
   ]);
-  for (const r of [shares, widgets, decks, offers]) if (r.error) throw new Error("The Metric could not be checked. Try again in a moment.");
-  const onDecks = (decks.data ?? []).filter((d) => allDeckMetricIds(d.document, d.made).includes(metricId)).length;
+  for (const r of [shares, offers]) if (r.error) throw new Error(strict);
+  const onBoards = widgets.filter((w) => widgetMetricIds(w.metric_ids, w.settings).includes(metricId)).length;
+  const onDecks = decks.filter((d) => allDeckMetricIds(d.document, d.made).includes(metricId)).length;
   const out: string[] = [];
   if (shares.count) out.push("it is shared with other people or Groups: stop sharing it first");
-  if (widgets.count) out.push("it is drawn on a dashboard: take it off the dashboards first");
+  if (onBoards) out.push("it is drawn on a dashboard: take it off the dashboards first");
   if (onDecks) out.push("it is on a deck: take it off the decks first");
   if (offers.count) out.push("it is offered to another Workspace: withdraw the offer first");
   return out;
