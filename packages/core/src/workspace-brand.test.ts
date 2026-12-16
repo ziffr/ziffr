@@ -78,6 +78,17 @@ describe("the frame's brand", () => {
     expect(contrastRatio(onLight, light)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("writes exactly the properties and font links the brand wrote before App Looks existed", async () => {
+    const { fontOf } = await import("./themes");
+    const b = frameBrandOf({ tokens: { ...STARTER_THEME.tokens, accent: "#0B6E4F", fontBody: "ibm-plex-sans", fontHeading: "playfair" }, slides: STARTER_THEME.slides }, "Fund", null)!;
+    expect(Object.keys(b.vars).sort()).toEqual(["--primary", "--sidebar-primary", "--primary-foreground", "--sidebar-primary-foreground", "--ring", "--sidebar-ring", "--font-sans", "--font-heading"].sort());
+    expect(b.vars["--primary"]).toMatch(/^light-dark\(#0B6E4F, #[0-9A-F]{6}\)$/);
+    expect(b.vars["--primary-foreground"]).toBe("light-dark(#FFFFFF, #000000)");
+    expect(b.vars["--font-sans"]).toBe(fontOf("ibm-plex-sans")!.stack);
+    expect(b.vars["--font-heading"]).toBe(fontOf("playfair")!.stack);
+    expect(b.fonts).toEqual([fontOf("ibm-plex-sans")!.href, fontOf("playfair")!.href]);
+  });
+
   it("sends only the accent pair, the fonts and the logo address: nothing else of the Theme", () => {
     const b = frameBrandOf(theme({}), "Fund", "/api/brand/logo/x/y")!;
     expect(Object.keys(b).sort()).toEqual(["fonts", "logo", "name", "vars"]);
