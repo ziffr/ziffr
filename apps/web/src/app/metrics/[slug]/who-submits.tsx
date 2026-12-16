@@ -60,31 +60,45 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   return (
     <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
       <h2 className="mb-1 flex items-center gap-2 text-base leading-snug font-semibold"><KeyRound aria-hidden className="size-4" /> Who submits</h2>
-      <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric. Ziffr recognises them by their Slack name or mail address, or by their form link.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric: people, and Feeds (programs such as a CRM or an n8n flow).</p>
+      <h3 className="mb-2 text-sm font-medium">People</h3>
       <ul className="space-y-2">
-        {tokens.map((t) => (
+        {tokens.filter((t) => !t.feed).map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="flex flex-wrap items-center gap-x-2">
               <Person p={people[t.submitter_id]} />
               {canEdit && t.stands_in_for && <span className="text-xs text-muted-foreground">Stand-in for {people[t.stands_in_for]?.name.split(" ")[0] ?? "someone"}</span>}
             </span>
             <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2">
-              {t.feed ? (
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">Feed{canEdit && <RemoveFeed metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} />}</span>
-              ) : !t.code ? null : webForm ? (
+              {!t.code ? null : webForm ? (
                 <Link href={`/submit/${t.code}`} className="inline-flex items-center text-xs underline max-md:min-h-11 pointer-coarse:min-h-11">Open form link</Link>
               ) : <code className="fig text-xs text-muted-foreground [overflow-wrap:anywhere]">{t.code}</code>}
-              {changes && !t.feed && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
+              {changes && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
             </span>
-            {!t.feed && promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
+            {promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
             {!t.stands_in_for && t.submitter_id !== actor.personId && <StoppedRow metricId={metric.id} person={stopped.find((p) => p.id === t.submitter_id)} code={webForm ? t.code : null} />}
           </li>
         ))}
-        {!tokens.length && <li className="text-muted-foreground">Nobody yet.</li>}
+        {!tokens.some((t) => !t.feed) && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
       {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
+      {(canEdit || tokens.some((t) => t.feed)) && (
+        <div className="mt-5 border-t border-border pt-4">
+          <h3 className="mb-1 text-sm font-medium">Feeds</h3>
+          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. To have n8n or Zapier send them, set up the flow here: Ziffr makes the Feed and the flow to paste.</p>
+          <ul className="space-y-2">
+            {tokens.filter((t) => t.feed).map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2">
+                <Person p={people[t.submitter_id]} />
+                {canEdit && <RemoveFeed metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} />}
+              </li>
+            ))}
+            {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}
+          </ul>
       {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} role={actor.role} demo={demo} templates={feedTemplates()} />}
+        </div>
+      )}
     </section>
   );
 }
