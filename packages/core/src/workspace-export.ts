@@ -49,6 +49,8 @@ import type { MetricFile } from "@ziffr/pack/metric-file";
 import type { WorkflowTemplateFile } from "@ziffr/pack/workflow-template-file";
 import type { Metric, SlideShape, Slot, WidgetSettings, WorkflowConfig, Widget } from "./types";
 import { otherNamesFrom } from "./other-names";
+import type { ExportSelection } from "./workspace-export-selection";
+export { cleanExportSelection, parseExportSelection, SelectionProblem, type ExportSelection } from "./workspace-export-selection";
 
 /** How recently the Owner must have signed in, in milliseconds: 10 minutes (spec 0040). */
 export const SIGN_IN_WINDOW_MS = 10 * 60_000;
@@ -73,8 +75,21 @@ export class WorkspaceExportLimit extends Error {
 /** One thing the file does not carry, or carries in part, with what it is and why: said to the Owner, never silent. */
 export type LeftOut = { what: string; name: string; why: string };
 
-/** What the Owner is shown before the download: what the file will hold and what stays out of it. */
-export type ExportPreview = { workspaceName: string; counts: Record<"group" | "theme" | "person" | "metric" | "dashboard" | "deck" | "workflow" | "share", number>; leftOut: LeftOut[] };
+/** One item the Owner may tick for the file, by name. Only what the Owner sees is listed. `group` is a Metric's first Tag; `uses` the ids of the
+ * Metrics (that the Owner sees) a dashboard or deck draws, which come along when it is ticked. */
+export type ExportItem = { kind: "metric" | "dashboard" | "deck" | "workflow"; id: number; name: string; group?: string | null; uses?: number[] };
+
+/** What the Owner is shown before the download: what the file will hold and what stays out of it. `items` is every item the Owner may tick, whatever
+ * the selection; `inFile` the ids that are in the file for this selection (a ticked dashboard's Metrics included); `always` the Themes and people,
+ * which always go in, by name. */
+export type ExportPreview = {
+  workspaceName: string;
+  counts: Record<"group" | "theme" | "person" | "metric" | "dashboard" | "deck" | "workflow" | "share", number>;
+  leftOut: LeftOut[];
+  items: ExportItem[];
+  inFile: { metrics: number[]; dashboards: number[]; decks: number[]; workflows: number[] };
+  always: { themes: string[]; people: string[] };
+};
 
 // -----------------------------------------------------------------------------------------------------------------------
 // Text that fits.
@@ -151,6 +166,8 @@ type Plan = {
   metrics: { label: string; id: number; period: Metric["period"]; polarity: Metric["polarity"]; derived: boolean; name: string; noTargets?: boolean }[];
   /** Which row each label stands for; never part of the file. */
   labels: ExportLabels;
+  /** The items the Owner may tick, by name (only when asked for). */
+  items: ExportItem[];
 };
 
 /** The rows of a Workspace and the label each has in its records: for the one copy made inside Ziffr, never in a file. */
@@ -198,6 +215,19 @@ type Ctx = {
   shownDashboards: number;
   /** Whether everything is read, seen by the actor or not: only for the demo, whose people are made up. */
   everything: boolean;
+  /** What the Owner ticked, as sets; a kind that is absent means every one the Owner sees. Never widens what the actor sees: ids are only ever matched against what they see. */
+  chosen?: { metrics?: Set<number>; dashboards?: Set<number>; decks?: Set<number>; workflows?: Set<number> };
+  /** The Metrics the actor sees (read once). */
+  seen: Set<number>;
+  /** The Metrics that a ticked dashboard or deck draws (that the actor sees): they come along, whether the browser ticked them or not. */
+  needed: Set<number>;
+  /** Whether the items are listed by name (for the page; not for the file itself, nor the demo). */
+  wantItems: boolean;
+  items: ExportItem[];
+  /** The ids the Owner left unticked: Shares of them are not "lost", they are simply not wanted. */
+  unticked: { metric: Set<number>; dashboard: Set<number>; deck: Set<number> };
+  /** The widgets of the dashboards the actor sees, read once. */
+  widgetsOf?: Map<number, Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[]>;
 };
 
 /** The dashboards the file is made of: those the actor sees, or every one. */
@@ -271,18 +301,42 @@ function exportedRange(m: Metric): { allowedMin?: number; allowedMax?: number } 
   return { ...(r.allowed_min != null ? { allowedMin: r.allowed_min } : {}), ...(r.allowed_max != null ? { allowedMax: r.allowed_max } : {}) };
 }
 
+/** Of the Metrics the actor sees, those that go in: all, or the ticked ones with what a ticked dashboard or deck draws and what a ticked
+ * Derived Metric or Total is made from, so nothing in the file points at a Metric that is not in it. */
+async function metricsChosen(c: Ctx, visible: Metric[]): Promise<Metric[]> {
+  const ticked = c.chosen?.metrics;
+  if (!ticked) return visible;
+  const keep = new Set<number>([...ticked, ...c.needed]);
+  const bySlug = new Map(visible.map((m) => [m.slug, m] as const));
+  const byId = new Map(visible.map((m) => [m.id, m] as const));
+  const lists = visible.some((m) => m.total && keep.has(m.id)) ? await readParts(c.ws) : {};
+  for (let again = true; again;) {
+    again = false;
+    for (const m of visible) {
+      if (!keep.has(m.id)) continue;
+      const inputs = [
+        ...(m.formula && !m.uses_offered_inputs ? [...m.formula.matchAll(/\{([a-z0-9-]+)\}/g)].flatMap((x) => bySlug.get(x[1])?.id ?? []) : []),
+        ...(m.total ? (lists[m.id] ?? []).map((p) => p.part) : []),
+      ];
+      for (const id of inputs) if (byId.has(id) && !keep.has(id)) { keep.add(id); again = true; }
+    }
+  }
+  for (const m of visible) if (!keep.has(m.id)) c.unticked.metric.add(m.id);
+  return visible.filter((m) => keep.has(m.id));
+}
+
 /** The Metrics the actor sees, with their documents, Tags, owners and Submitters. */
 async function metricRecords(c: Ctx): Promise<void> {
   const { actor, ws, records, skip, fit, over, allMetrics, personLabel, metricLabel, metrics } = c;
   // Metrics: those the Owner sees. Labels follow the order of their ids.
-  const seen = c.everything ? new Set(allMetrics.map((m) => m.id)) : await visibleMetricIds(ws, actor.personId, allMetrics);
+  const seen = c.seen;
   const hidden = allMetrics.filter((m) => !seen.has(m.id)).length;
   if (hidden) skip("Metrics", `${hidden} Metric${hidden === 1 ? "" : "s"}`, `${hidden === 1 ? "It is" : "They are"} not in the file because ${hidden === 1 ? "it is" : "they are"} shared only with others: ask ${hidden === 1 ? "its owner" : "their owners"} to share ${hidden === 1 ? "it" : "them"} with you before you export. A Workspace Export holds what you may see.`);
   const tags = (await tagSight(actor)).namesByMetric;
   const { data: tokenRows } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).is("stands_in_for", null);
   const submittersOf = new Map<number, string[]>();
   for (const t of tokenRows ?? []) (submittersOf.get(t.metric_id as number) ?? submittersOf.set(t.metric_id as number, []).get(t.metric_id as number)!).push(t.submitter_id as string);
-  const candidates = allMetrics.filter((m) => seen.has(m.id)).sort((a, b) => a.id - b.id);
+  const candidates = (await metricsChosen(c, allMetrics.filter((m) => seen.has(m.id)))).sort((a, b) => a.id - b.id);
   // A Metric's key is its slug when that is a key of the file; formulas name Metrics by it.
   const keyOf = new Map<number, string>();
   const keyTaken = new Set<string>();
@@ -421,23 +475,34 @@ async function metricSetField(c: Ctx, dashboardId: number, name: string, ids: nu
   return labels.length ? { metricSet: labels.slice(0, METRIC_SET_MAX) } : {};
 }
 
-/** Dashboards, as templates whose Slots are filled with Metrics of the file. */
-async function dashboardRecords(c: Ctx): Promise<void> {
-  const { ws, records, skip, fit, plainOrSkip, allMetrics, labelOf, filled, slotFiles } = c;
-  // Dashboards, decks and Workflows, as templates whose Slots are filled with the Metrics of the file.
-
-  const dashboards = await dashboardsOf(c);
-  const { data: widgetRows }: { data: Record<string, unknown>[] | null } = dashboards.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title, x, y, w, h").eq("workspace_id", ws).in("dashboard_id", dashboards.map((d) => d.id)) : { data: [] };
-  const { data: kindRows } = dashboards.length ? await db().from("dashboards").select("id, kind, font_set").eq("workspace_id", ws).in("id", dashboards.map((d) => d.id)) : { data: [] };
-  const kindOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.kind as string]));
-  const fontsOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.font_set as string | null]));
-  const widgetsOf = new Map<number, Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[]>();
-  for (const w of await openRows("widgets", ws, widgetRows)) {
+/** The widgets of these dashboards by dashboard, read once and kept in the context. */
+async function dashboardWidgets(c: Ctx, dashboards: { id: number }[]) {
+  if (c.widgetsOf) return c.widgetsOf;
+  const { data: widgetRows }: { data: Record<string, unknown>[] | null } = dashboards.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title, x, y, w, h").eq("workspace_id", c.ws).in("dashboard_id", dashboards.map((d) => d.id)) : { data: [] };
+  const widgetsOf: NonNullable<Ctx["widgetsOf"]> = new Map();
+  for (const w of await openRows("widgets", c.ws, widgetRows)) {
     // A pinned analysis is not carried (not a template view); the saved result of one is cut here as well, as it is its saver's own (spec 0116).
     const rest: Record<string, unknown> = { ...withoutKeptResult(w) };
     delete rest.id;
     (widgetsOf.get(w.dashboard_id as number) ?? widgetsOf.set(w.dashboard_id as number, []).get(w.dashboard_id as number)!).push(rest as unknown as Widget);
   }
+  c.widgetsOf = widgetsOf;
+  return widgetsOf;
+}
+
+/** Dashboards, as templates whose Slots are filled with Metrics of the file. */
+async function dashboardRecords(c: Ctx): Promise<void> {
+  const { ws, records, skip, fit, plainOrSkip, allMetrics, labelOf, filled, slotFiles } = c;
+  // Dashboards, decks and Workflows, as templates whose Slots are filled with the Metrics of the file.
+
+  const everyDashboard = await dashboardsOf(c);
+  c.shownDashboards = everyDashboard.length;
+  // Only the ticked ones, when the Owner chose: an id that is not among those they see matches nothing.
+  const dashboards = c.chosen?.dashboards ? everyDashboard.filter((d) => c.chosen!.dashboards!.has(d.id)) : everyDashboard;
+  const { data: kindRows } = dashboards.length ? await db().from("dashboards").select("id, kind, font_set").eq("workspace_id", ws).in("id", dashboards.map((d) => d.id)) : { data: [] };
+  const kindOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.kind as string]));
+  const fontsOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.font_set as string | null]));
+  const widgetsOf = await dashboardWidgets(c, dashboards);
   const setOf = await metricSets(c, dashboards.map((d) => d.id));
   for (const d of [...dashboards].sort((a, b) => a.id - b.id)) {
     const name = plainOrSkip("Dashboard", d.name, d.name, 80);
@@ -467,14 +532,14 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     records.push({ kind: "dashboard", id: label, dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)), ...(await metricSetField(c, d.id, name, setOf.get(d.id))) });
   }
 
-  c.shownDashboards = dashboards.length;
 }
 
 /** Decks, as templates whose Slots are filled with Metrics of the file. */
 async function deckRecords(c: Ctx): Promise<void> {
   const { ws, records, skip, fit, plainOrSkip, allMetrics, themeLabel, labelOf, filled, slotFiles, shownDashboards } = c;
-  const decks = await decksOf(c);
-  for (const [what, table, shown] of [["Dashboards", "dashboards", shownDashboards], ["Decks", "decks", decks.length]] as const) {
+  const everyDeck = await decksOf(c);
+  const decks = c.chosen?.decks ? everyDeck.filter((d) => c.chosen!.decks!.has(d.id)) : everyDeck;
+  for (const [what, table, shown] of [["Dashboards", "dashboards", shownDashboards], ["Decks", "decks", everyDeck.length]] as const) {
     const { count } = await db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", ws);
     const unseen = (count ?? 0) - shown;
     if (unseen > 0) skip(what, `${unseen} of them`, `Not in the file because ${unseen === 1 ? "it is" : "they are"} shared only with others: ask their owners to share ${unseen === 1 ? "it" : "them"} with you before you export.`);
@@ -521,6 +586,8 @@ async function workflowRecords(c: Ctx): Promise<void> {
   const { data: flowRows } = await db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).order("id");
   const { data: usage } = await db().from("metrics").select("id, workflow_id").eq("workspace_id", ws).not("workflow_id", "is", null);
   for (const w of await openWorkflowRows(ws, flowRows)) {
+    if (c.wantItems) c.items.push({ kind: "workflow", id: w.id as number, name: String(w.name) });
+    if (c.chosen?.workflows && !c.chosen.workflows.has(w.id as number)) continue;
     const name = plainOrSkip("Workflow", String(w.name), w.name, 80);
     if (!name) continue;
     // The file holds only what the Owner who exports may see: items whose words they may not read stay behind, counted and never named.
@@ -552,6 +619,7 @@ async function shareRecords(c: Ctx): Promise<void> {
   for (const s of rawShares) {
     const of = s.object_type === "metric" ? metricLabel.get(s.object_id) : s.object_type === "dashboard" ? labelOf.dashboard.get(s.object_id) : s.object_type === "deck" ? labelOf.deck.get(s.object_id) : undefined;
     const withWho = s.user_id ? personLabel.get(s.user_id) : s.group_id !== null && s.group_id !== undefined ? groupLabel.get(s.group_id) : undefined;
+    if (!of && (s.object_type === "metric" || s.object_type === "dashboard" || s.object_type === "deck") && c.unticked[s.object_type].has(s.object_id)) continue;
     if (!of || !withWho || !(s.object_type === "metric" || s.object_type === "dashboard" || s.object_type === "deck")) { lostShares++; continue; }
     const key = `${s.object_type}:${of}>${s.user_id ? "person" : "group"}:${withWho}`;
     if (seenShare.has(key)) continue;
@@ -570,8 +638,43 @@ async function setUpRecordsStay(c: Ctx) {
   if (count) c.skip("Set ups from Starter Kits", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
 }
 
+/** The Metrics a dashboard or deck draws, of those the actor sees. */
+const drawn = (slots: Slot[], seen: Set<number>) => [...new Set(slots.flatMap((s) => s.exampleIds ?? []).filter((id) => seen.has(id)))];
+
+/** Lists the dashboards and decks the actor sees by name with the Metrics each draws, notes what a ticked one pulls in, and lists the Metrics by name.
+ * Security: only what the actor sees is listed or counted; ids of other Metrics never leave this function. */
+async function usesAndItems(c: Ctx): Promise<void> {
+  const { actor, ws, allMetrics, seen } = c;
+  const dashboards = await dashboardsOf(c);
+  const widgetsOf = await dashboardWidgets(c, dashboards);
+  const take = (kind: "dashboard" | "deck", id: number, name: string, uses: number[]) => {
+    if (c.wantItems) c.items.push({ kind, id, name, uses });
+    if (c.chosen?.[kind === "dashboard" ? "dashboards" : "decks"]?.has(id)) for (const m of uses) c.needed.add(m);
+    else if (c.chosen?.[kind === "dashboard" ? "dashboards" : "decks"]) c.unticked[kind].add(id);
+  };
+  for (const d of [...dashboards].sort((a, b) => a.id - b.id)) take("dashboard", d.id, String(d.name), drawn(toDashboardTemplate(widgetsOf.get(d.id) ?? [], allMetrics).slots, seen));
+  const decks = await decksOf(c);
+  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
+  for (const row of [...(deckRows ?? [])].sort((a, b) => (a.id as number) - (b.id as number))) {
+    // One deck's document at a time: a document may be megabytes. A deck whose slides cannot be read draws nothing here; the file says why it is left out.
+    let uses: number[] = [];
+    if (c.wantItems || c.chosen?.decks?.has(row.id as number)) {
+      try {
+        const document = (await db().from("decks").select("document").eq("id", row.id as number).eq("workspace_id", ws).maybeSingle()).data?.document;
+        const raw = storedSlides(document);
+        uses = drawn(toDeckTemplate(raw.map(cleanSlideShapes).map((s) => s.shapes), allMetrics, {}, [], storedCovers(document), { keep: true }).slots, seen);
+      } catch { /* reported with the deck itself */ }
+    }
+    take("deck", row.id as number, String(row.name), uses);
+  }
+  if (c.wantItems) {
+    const group = (await tagSight(actor)).namesByMetric;
+    for (const m of allMetrics.filter((x) => seen.has(x.id)).sort((a, b) => a.id - b.id)) c.items.push({ kind: "metric", id: m.id, name: m.name, group: (group.get(m.id) ?? [])[0] ?? null });
+  }
+}
+
 /** Reads everything but the numbers into records, as the actor, and says what does not fit. */
-async function plan(actor: Actor, everything = false): Promise<Plan> {
+async function plan(actor: Actor, everything = false, selection?: ExportSelection, wantItems = false): Promise<Plan> {
   const ws = actor.workspaceId;
   const leftOut: LeftOut[] = [];
   const skip = (what: string, name: string, why: string) => void leftOut.push({ what, name, why });
@@ -610,8 +713,12 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
       return { label: label ?? `Metric ${i + 1}`, ...(s.multiple ? { multiple: true as const } : {}) };
     }),
     shownDashboards: 0, everything,
+    seen: new Set(), needed: new Set(), wantItems, items: [], unticked: { metric: new Set(), dashboard: new Set(), deck: new Set() },
+    ...(selection ? { chosen: { ...(selection.metrics ? { metrics: new Set(selection.metrics) } : {}), ...(selection.dashboards ? { dashboards: new Set(selection.dashboards) } : {}), ...(selection.decks ? { decks: new Set(selection.decks) } : {}), ...(selection.workflows ? { workflows: new Set(selection.workflows) } : {}) } } : {}),
   };
+  c.seen = everything ? new Set(allMetrics.map((m) => m.id)) : await visibleMetricIds(ws, actor.personId, allMetrics);
   await groupsThemesPeople(c);
+  if (wantItems || selection) await usesAndItems(c);
   await metricRecords(c);
   await dashboardRecords(c);
   await deckRecords(c);
@@ -636,7 +743,7 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   // One that holds anything of version 4, or a Workflow's asking schedule, is the newest: an older Ziffr refuses it by name.
   if (after.any || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
-  return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels };
+  return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }
 
 /**
@@ -653,12 +760,14 @@ export async function demoAsRecords(owner: Actor): Promise<{ records: AsyncGener
 }
 
 /** What the file will hold, apart from the numbers, and what stays out of it: for the page before the download. Owner only. */
-export async function previewWorkspaceExport(actor: Actor): Promise<ExportPreview> {
+export async function previewWorkspaceExport(actor: Actor, selection?: ExportSelection): Promise<ExportPreview> {
   await assertOwner(actor);
-  const p = await plan(actor);
+  const p = await plan(actor, false, selection, true);
   const counts = { group: 0, theme: 0, person: 0, metric: 0, dashboard: 0, deck: 0, workflow: 0, share: 0 };
   for (const r of p.records) if (r.kind in counts) counts[r.kind as keyof typeof counts]++;
-  return { workspaceName: p.workspaceName, counts, leftOut: p.leftOut };
+  const always = { themes: p.records.flatMap((r) => (r.kind === "theme" ? [r.theme.name] : [])), people: p.records.flatMap((r) => (r.kind === "person" ? [r.name] : [])) };
+  const inFile = { metrics: [...p.labels.metric.keys()], dashboards: [...p.labels.dashboard.keys()], decks: [...p.labels.deck.keys()], workflows: [...p.labels.workflow.keys()] };
+  return { workspaceName: p.workspaceName, counts, leftOut: p.leftOut, items: p.items, inFile, always };
 }
 
 // -----------------------------------------------------------------------------------------------------------------------
@@ -781,7 +890,7 @@ export type WorkspaceExportDownload = { filename: string; stream: AsyncGenerator
  * as it is and, if it throws, ends the response with an error rather than a short file. When the stream ends, or is cut,
  * the Audit Log records how many bytes and values it held and whether it was complete. `now` is for tests.
  */
-export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<WorkspaceExportDownload> {
+export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null; signal?: AbortSignal; selection?: ExportSelection } = {}): Promise<WorkspaceExportDownload> {
   await assertOwner(actor);
   const now = options.now ?? new Date();
   const recent = (at: Date | null | undefined) => Boolean(at) && now.getTime() - at!.getTime() <= SIGN_IN_WINDOW_MS;
@@ -791,7 +900,7 @@ export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?
   // The hour is counted from exports that got a place, so a refusal for being busy does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
   const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("kind", "export.workspace").gte("at", new Date(now.getTime() - 3_600_000).toISOString());
   if ((count ?? 0) >= WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();
-  const p = await plan(actor);
+  const p = await plan(actor, false, options.selection);
   const gzip = options.gzip !== false;
   const tally = { values: 0, leftOut: 0 };
   let bytes = 0;

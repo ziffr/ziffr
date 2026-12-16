@@ -4,7 +4,7 @@
 // response with an error, not a short file, when the core cannot finish it.
 import { currentActor } from "@/lib/viewer";
 import { Forbidden } from "@ziffr/core/actor";
-import { exportWorkspace, SignInTooOld, WorkspaceExportBusy, WorkspaceExportLimit, WorkspaceExportProblem } from "@ziffr/core/workspace-export";
+import { exportWorkspace, parseExportSelection, SelectionProblem, SignInTooOld, WorkspaceExportBusy, WorkspaceExportLimit, WorkspaceExportProblem } from "@ziffr/core/workspace-export";
 import { SITE_URL } from "@/lib/sign-in";
 import { refuseOtherSites } from "@/lib/own-origins";
 import { sessionStartedAt } from "@/lib/session-start";
@@ -16,6 +16,17 @@ export async function POST(req: Request) {
   // Only from this site's own page: a page of another site, or of a sibling subdomain, cannot start a download.
   const refused = refuseOtherSites(req, NO_STORE);
   if (refused) return refused;
+  // What the Owner ticked, as the form field `selection` (JSON) or a JSON body: untrusted, checked for shape and size by the core, and only ever
+  // matched against what the Owner sees. Absent means the whole Workspace, as before.
+  let selection;
+  try {
+    const type = req.headers.get("content-type") ?? "";
+    if (type.includes("application/json")) selection = parseExportSelection(await req.text());
+    else if (type.includes("form")) selection = parseExportSelection((await req.formData()).get("selection") ?? undefined);
+  } catch (e) {
+    if (e instanceof SelectionProblem) return new Response(e.message, { status: 400, headers: { ...NO_STORE, "content-type": "text/plain; charset=utf-8" } });
+    throw e;
+  }
   let file: Awaited<ReturnType<typeof exportWorkspace>>;
   try {
     let actor;
@@ -24,7 +35,7 @@ export async function POST(req: Request) {
     } catch {
       return new Response("Not found", { status: 404, headers: NO_STORE });
     }
-    file = await exportWorkspace(actor, { sessionStartedAt: await sessionStartedAt(), signal: req.signal });
+    file = await exportWorkspace(actor, { sessionStartedAt: await sessionStartedAt(), signal: req.signal, selection });
   } catch (e) {
     if (e instanceof SignInTooOld) return Response.redirect(`${SITE_URL}/settings/export`, 303);
     if (e instanceof Forbidden) return new Response("Not found", { status: 404, headers: NO_STORE });
