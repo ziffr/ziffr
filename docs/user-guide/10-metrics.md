@@ -346,7 +346,7 @@ Three figures, in one box:
 - **Change vs. …**: an arrow and a percentage against the period before, and the difference in the Metric's own unit.
 - **Target**: which way is good, and the target that counts for the latest value's period (without a value, the current period). If that period has its own value in the **Target Series**, the box shows it and says so; other periods use the Target Range. "Set for other periods" means this one has no target but others do. The **Target** line on the **Description** tab says the same. Under it stands the [Attainment](#comparisons) of the latest value.
 
-Under the figures stands the newest [Value Note](#value-notes) of the latest value, if it has one, with a link to the period's page; if it has none and you may write one, the link reads **Add a note on …**.
+Under the figures stands the newest [Value Note](#value-notes) of the latest value, if it has one, with a link to the period's page; if it has none and you may write one, a button reads **Add note on …**.
 
 ### The chart
 
