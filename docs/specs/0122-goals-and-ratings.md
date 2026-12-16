@@ -1,6 +1,6 @@
 # 0122: Goals and Ratings: qualitative goals as a kind of Metric
 
-**Status:** draft, 2026-12-16, owner answers applied the same day. Nothing is built; no tickets yet. One decision is still proposed (the roll-up) and a few questions are open at the end. The number 0122 is the next after the highest on `metric-settings` (0121); two drafts carry 0119, so check for a clash before the tracking issue is opened.
+**Status:** draft, 2026-12-16, owner answers applied the same day. Nothing is built; no tickets yet. The roll-up is decided; a few questions are open at the end. The number 0122 is the next after the highest on `metric-settings` (0121); two drafts carry 0119, so check for a clash before the tracking issue is opened.
 
 ## Why
 
@@ -42,7 +42,7 @@ The domain-modeling check, against the glossary:
 7. **Paid.** Ratings and Goals are a paid-plan feature, not free (see Paid, below).
 8. **A Rating may have a Target Range**, a Step to reach (for example "On track or better"); the Scale itself stays fixed. See Targets for Ratings.
 9. **Reminder cadence:** weekly, preselected; monthly and quarterly can be chosen.
-10. **Roll-up: proposed, owner to confirm** (see Roll-up).
+10. **Roll-up: decided 2026-12-16** (see Roll-up), including the lower-Step tie rule and the thirds split for mixed Scales.
 11. **Later, separate spec:** a Goal object with linked Key Results (Metrics) and Actions, progress rolled up from the Metrics' Attainment, and a Metric linked as a Key Result.
 
 ## The proposal
@@ -63,7 +63,7 @@ A Metric has a **kind**: Number (today, the default for every existing Metric) o
 
 A Rating may have a Target Range (decided). It is a Step to reach, picked from the Scale's Steps in the form ("On track or better"), stored as the Step number and judged green or red like any Target. It is not part of the Scale: the Target can be changed later, the Scale cannot. A Target Series (single periods) is not offered for Ratings in the first slices. Attainment is read on the Step numbers.
 
-## Roll-up (proposed, owner to confirm)
+## Roll-up (decided)
 
 Where Ratings are summarised (a Dashboard summary, slice 4's Key Results), by Scale:
 
@@ -121,7 +121,7 @@ Each slice is one or two pull requests, a user guide chapter update (Metrics, Da
 
 ## Risks
 
-- **Averages over labelled steps are opinions.** The mean of "Off track" and "Done" is not a Step. We show averages as a number with the nearest label, and say so; the roll-up rule above is proposed, not yet confirmed.
+- **Averages over labelled steps are opinions.** The mean of "Off track" and "Done" is not a Step. We show averages as a number with the nearest label, and say so; the roll-up rule above is decided.
 - **The fixed Scale will annoy someone** who picked the wrong labels. That is the price of history that never changes meaning; the "copy with a different scale" button and the plain line on the form are the answer. The owner chose this; we revisit only if support shows a pattern.
 - **Features that assume numbers** (Alerts, forecasts, Analyses, Unusual Value check, Derived Metrics) may produce nonsense on Steps. Slice 1 lists each and either supports it on the Step numbers or switches it off for Ratings with a plain reason; nothing silently treats a Rating as a measured quantity.
 - **Untrusted labels** in a chart, a Deck, a chat message and an email: text only, escaped in every one; one test per place a label is drawn.
@@ -130,8 +130,7 @@ Each slice is one or two pull requests, a user guide chapter update (Metrics, Da
 
 ## Questions left
 
-Answered by the owner on 2026-12-16 and moved into Decisions: the name (Goal), paid, a Target Range for Ratings, the weekly preselected cadence. What is open:
+Answered by the owner on 2026-12-16 and moved into Decisions: the name (Goal), paid, a Target Range for Ratings, the weekly preselected cadence, the roll-up. What is open:
 
-1. **Roll-up** (decision 10): confirm the proposal above, in particular the lower-Step tie rule and the good, middling, bad split for mixed Scales.
-2. **After a lapse, may an existing Rating still collect check-ins?** Proposed no (read-only), which is stricter than spec 0087 D2 and spec 0081 decision 7 as written; if the owner prefers the letter of 0087, existing Ratings keep their Prompts and only new Ratings and new Goal tiles are refused.
-3. **Which plans carry `goals_ratings`?** The Plan values are Ziffr Cloud's data (Founder, Team, Business); this spec does not choose them.
+1. **After a lapse, may an existing Rating still collect check-ins?** Proposed no (read-only), which is stricter than spec 0087 D2 and spec 0081 decision 7 as written; if the owner prefers the letter of 0087, existing Ratings keep their Prompts and only new Ratings and new Goal tiles are refused.
+2. **Which plans carry `goals_ratings`?** The Plan values are Ziffr Cloud's data (Founder, Team, Business); this spec does not choose them.
