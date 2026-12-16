@@ -49,7 +49,8 @@ describe("Home's Worth a look", () => {
     expect(a[0]).toMatchObject({ kind: "alert", title: "Cash", key: `a:${mine}:${Date.parse("2026-02-01T10:00:00Z")}` });
     // Her Alert's threshold must not show. The key holds a timestamp that can contain "500", so look at the words, not the key.
     expect(a[0].words).not.toContain("500");
-    expect(a[0].key).not.toContain(hers);
+    // The key is a:<Alert id>:<timestamp>; the timestamp holds digits, so compare the id part, not a substring.
+    expect(a[0].key.startsWith(`a:${hers}:`)).toBe(false);
     // Armed and paused Alerts are not shown.
     await db().from("alerts").update({ state: "armed" }).eq("id", mine);
     expect(await keysOf(w.actor(ann, "member"))).toEqual([]);
