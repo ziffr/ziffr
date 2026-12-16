@@ -10,6 +10,7 @@ import { demoOperations, demoClassOf } from "@ziffr/core/demo-changes";
 const INPUTS: Record<string, { file: string; checks: string[]; why: string }> = {
   "dashboards/widget-metrics-actions:saveWidgetMetrics": { file: "dashboards/widget-metrics-actions.ts", checks: ["Number(widgetId)", "setWidgetMetrics"], why: "a widget id and Metric ids, each checked in the core against what may be ticked; no text" },
   "series-actions:recordValue": { file: "series-actions.ts", checks: ['demoTextForVisit(visiting, String(input?.value', "demoTextForVisit(visiting, String(input?.breakdown"], why: "value, breakdown text; period is one of the offered periods (core)" },
+  "series-actions:setMetricHidden": { file: "series-actions.ts", checks: ["Number(metricId)", "on === true"], why: "a Metric id and a switch, no text" },
   "series-actions:askMeNow": { file: "series-actions.ts", checks: ["Number(metricId)"], why: "a Metric id only" },
   "actions:submitWebForm": { file: "actions.ts", checks: ["tk-[A-Za-z0-9_-]", 'demoTextForVisit(visiting, String(form.get("value")', 'demoTextForVisit(visiting, String(form.get("breakdown")'], why: "token code shape, value, breakdown" },
   "actions:recordSimulatedMessage": { file: "actions.ts", checks: ['demoTextForVisit(visiting, String(input.text'], why: "text; source is slack or mail and the sender one of the demo's people (core demo-channels.ts)" },

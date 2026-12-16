@@ -66,6 +66,8 @@ export type MetricInput = {
   workflowId?: number | null;
   /** The Metric this one duplicates; the actor must see it. */
   duplicateOf?: number | null;
+  /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
+  hidden?: boolean;
 };
 
 /** What creating a Metric sets off: its first version, and a first Prompt to each submitter. */
@@ -201,6 +203,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     from_catalog_id: fromCatalogId,
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
+    ...(input.hidden === true ? { hidden_from_lists: true } : {}),
   }).select("id, slug, from_catalog_id").single();
   // A Metric that was not made gives back the words a kit claimed for it.
   if (error || !metric) await releaseKitWords(actor, fromEntry.names);

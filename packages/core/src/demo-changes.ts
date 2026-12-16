@@ -608,6 +608,7 @@ const OPEN: readonly string[] = [
   "series-actions:archiveMetric",
   "series-actions:removeSeriesRows",
   "series-actions:restoreMetric",
+  "series-actions:setMetricHidden",
   "series-actions:setMetricSources",
   "series-actions:updateMetricDetails",
   "tag-actions:deleteTag",

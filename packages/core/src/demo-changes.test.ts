@@ -35,7 +35,7 @@ const OPENED_11 = [
   "actions:createAction", "actions:createDerivedMetric", "actions:createMetric", "actions:replyToAction", "actions:setActionStatus",
   "canvas-actions:assignInPlace", "canvas-actions:markTaskDone", "canvas-actions:setGroupShare", "canvas-actions:setShare",
   "connector-actions:setPreference", "home-waiting-actions:answerOnHome",
-  "series-actions:archiveMetric", "series-actions:removeSeriesRows", "series-actions:restoreMetric", "series-actions:saveSeriesRows", "series-actions:setMetricSources", "series-actions:updateMetricDetails",
+  "series-actions:archiveMetric", "series-actions:removeSeriesRows", "series-actions:restoreMetric", "series-actions:saveSeriesRows", "series-actions:setMetricHidden", "series-actions:setMetricSources", "series-actions:updateMetricDetails",
   "tag-actions:addTags", "tag-actions:deleteTag", "tag-actions:mergeTags", "tag-actions:removeTag", "tag-actions:renameTag",
   "team-actions:createGroup", "team-actions:deleteGroup", "team-actions:renameGroup", "team-actions:setMember",
 ];

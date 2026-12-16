@@ -42,6 +42,8 @@ export type DerivedMetricInput = {
   targetMin?: number | null;
   targetMax?: number | null;
   attainmentMethod?: string | null;
+  /** Hide it from lists from the start (GLOSSARY: Hidden Metric), so an input made for calculations never fills a list. */
+  hidden?: boolean;
 };
 
 /** What was made, and what was chosen for the person where they left a field out (in plain words, for the answer). */
@@ -125,7 +127,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   const now = await getMetrics(actor.workspaceId);
   const self = now.find((m) => m.id === made.id);
   const stillWhy = self ? checkFormula(formula, [...now.filter((m) => mayShare.has(m.id)), ...offered.map(asFormulaInput)], self) : "it is gone";
-  const { error } = stillWhy ? { error: null } : await db().from("metrics").update({ formula, sources: [], inputs_checked: true, ...offeredColumns(offered) }).eq("id", made.id).eq("workspace_id", actor.workspaceId);
+  const { error } = stillWhy ? { error: null } : await db().from("metrics").update({ formula, sources: [], inputs_checked: true, ...offeredColumns(offered), ...(input.hidden === true ? { hidden_from_lists: true } : {}) }).eq("id", made.id).eq("workspace_id", actor.workspaceId);
   if (stillWhy || error) {
     if (self) await deleteMetric(actor, made.id, self.name).catch(() => undefined);
     if (stillWhy) throw new Refused(stillWhy);

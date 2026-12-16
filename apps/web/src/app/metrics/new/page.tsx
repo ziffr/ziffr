@@ -1,5 +1,6 @@
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -245,6 +246,15 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <AskNoteField id="new-ask-note" value={d.ask_note} className="sm:col-span-2" />
             </div>
           </MoreOptions>
+
+          {/* The same switch and words as under "Calculated" (spec 0119); a copy starts shown, whatever its original is. */}
+          <Section title="In lists">
+            <label className="flex min-h-11 items-center gap-3 sm:min-h-0">
+              <NativeCheckbox name="hidden" value="1" className="size-5 sm:size-4" aria-describedby="new-hidden-help" />
+              <span>Hide from lists</span>
+            </label>
+            <p id="new-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>
+          </Section>
         </div>
         </UnitProvider>
         <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
