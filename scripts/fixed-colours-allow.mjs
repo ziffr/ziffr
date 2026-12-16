@@ -30,6 +30,7 @@ export const ALLOWED = [
 
   // Packages. A package holds the colours as data: the values of a look, a person's own colour, an email's frame. None of them
   // draws a screen of the app; each is read by the app, the mail or a file, and the reason is beside it.
+  { path: "apps/web/src/lib/app-content-draft.ts", why: "moves a colour toward white or black to make text read: the two ends are pure white and black, not styling" },
   { path: "packages/core/src/app-look.ts", why: "the App Look's own defaults and the notations it reads and refuses: colour values are its data" },
   { path: "packages/core/src/standard-themes.ts", why: "the standard Themes are lists of colour values, one per Theme and scheme" },
   { path: "packages/core/src/theme-look.ts", why: "works out a Theme's colours from its inputs, with the fixed greys it falls back on" },

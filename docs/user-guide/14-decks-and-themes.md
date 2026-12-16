@@ -9,7 +9,7 @@ Ziffr had a slide editor, in which people drew decks themselves, and no longer h
 
 The owner of a deck sees every Metric on its slides. When someone adds a slide with a Metric that the owner or a person the deck is shared with cannot see yet, Ziffr first asks "N people will also see this Metric. Add it?"; **Add** adds the slide, **Cancel** adds nothing.
 
-Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **Themes** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **Themes** page opens from the **Themes** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change themes.
+Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **App Content** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **App Content** page opens from the **App Content** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change App Content.
 
 ## The Decks page
 
@@ -231,17 +231,28 @@ It needs a plan that includes it, or a running trial. Owners, Admins and Members
 
 **New version.** When your presentation changes, open the file and use **Upload a new version**. It replaces the old file. Choices are kept where Ziffr can tell that the place is still the same. It tells you which choices you have to make again and which places are new.
 
-## The Themes page
+## The App Content page
 
-The page shows every Theme of the Workspace on the left. The one marked **team default** is used everywhere a dashboard or deck has not picked another. Choose a theme to see and change it.
+**App Content** is what the screens call a Theme: how Ziffr draws what it shows others (dashboards, decks, Snapshots, emails, View Links). The page opens from **App Content** in **Settings** under **Design and content**, from the **App Content** link on the Decks page, or next to the picker on any deck or dashboard. Ziffr's own screens are dressed by the other tab, [App Look](#the-app-look-tab).
 
-Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained), Print (black on white, for PDF and PowerPoint) and Survey (calm greys with one signal colour, light and dark). Ziffr Light is the look of Ziffr itself, with a blue accent, and the Theme a new Workspace starts with. Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes a Theme of your own, which you can pick for dashboards and decks and change like any other. Every standard Theme keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. A standard Theme you added never changes when Ziffr improves the original.
+The page lists every App Content of the Workspace on the left. The one marked **team default** is used everywhere a dashboard or deck has not picked another. Choose one to see it and change it.
 
-On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see that have values, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
+Below your own, **Standard App Content** lists the seven that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained), Print (black on white, for PDF and PowerPoint) and Survey (calm greys with one signal colour, light and dark). Ziffr Light is the look of Ziffr itself, with a blue accent, and what a new Workspace starts with. Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes yours, which you can pick for dashboards and decks and change like any other. Every standard one keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. One you added never changes when Ziffr improves the original.
 
-At the top, Owners and Admins pick the team default **Fonts**. It saves at once. Any choice but **From the Theme** replaces every Theme's fonts in emails, on the form link and on dashboards and decks with no fonts of their own (their **Fonts** field then says **Team default (…)**). The slide and Widgets of the preview keep the Theme's.
+The page shows a sample slide and real Widgets drawn with the first Metrics you can see that have values, in the same way a dashboard or deck draws them, so you judge it on what it will really show. When it has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
 
-If you are not an Owner or Admin, the page says "Only owners and admins of the workspace change themes. You can pick one for your dashboards and decks." You can still look at every theme and its Versions.
+### Editing in the panel
+
+Owners and Admins edit in a panel at the side of the screen, at the bottom on a phone, that opens over the page without dimming it: the Widgets change as you change a colour, before you save. **Edit** opens the panel again after you closed it. It is the same panel as the App Look editor and works the same way:
+
+- **Groups.** The settings sit in groups that open and close: **Surfaces and text**, **Highlight and status**, **Data colours**, **On slides**, **Fonts**, **Corners and cards**, **In a dark Appearance** and **Slides**. A group with a colour to check says so beside its name.
+- **Calm contrast.** When a colour makes some text hard to read, the panel names the colour once, in plain words, and gives **Undo this change** and **Fix it for me**, which moves colours the least that makes everything read. **Details** lists each pair with its ratio. App Content has always saved as you wrote it, so this only advises: you can save anyway.
+- **Keep matching colours in step.** While it is on, changing the colour of the cards also moves the text and the ground behind them just enough to stay readable. A colour you set by hand is marked as set by you and never moves on its own; **Follow again** hands it back.
+- **Save App Content** saves; **Close** (or Escape) asks first when there are changes. **Undo my changes** returns to what is saved.
+
+At the top, Owners and Admins pick the team default **Fonts**. It saves at once. Any choice but **From the Theme** replaces every look's fonts in emails, on the form link and on dashboards and decks with no fonts of their own (their **Fonts** field then says **Team default (…)**). The slide and Widgets of the preview keep their own.
+
+If you are not an Owner or Admin, the page says "Only owners and admins of the workspace change App Content. You can pick one for your dashboards and decks." You can still look at every one and its Versions. Nothing you do in the panel reaches a dashboard, deck or PowerPoint file until you save.
 
 ### Outside the app
 
@@ -315,26 +326,26 @@ These settings decide what every slide of a deck in this theme shows. A deck can
 
 | Option | What it does |
 |---|---|
-| **Save theme** | Saves your changes. Every dashboard and deck using this theme changes with it. |
-| **Discard** | Throws away the changes you have not saved. |
+| **Save App Content** | In the panel. Saves your changes. Every dashboard and deck using it changes with it. |
+| **Close** | In the panel. Throws away the changes you have not saved, after asking. |
 | **Make team default** | Makes this theme the one used everywhere nothing else was picked. |
 | **Duplicate** | Makes a copy of this theme. This is how you start a new theme. |
 | **Export as file** | Downloads the theme as a `.ziffr-theme.json` file: colours (with a designed dark variant, if there is one), fonts, cards and slide settings, never a logo or an image. Open to everyone, and for standard Themes too. |
-| **Import a Theme file** | Above the list of standard Themes. Paste a file or upload it; problems are shown with their line, and the file is checked again on Ziffr's side. **Add to the Workspace** makes it a new Theme. It is written in the Audit Log. |
+| **Import an App Content file** | Above the list of standard Themes. Paste a file or upload it; problems are shown with their line, and the file is checked again on Ziffr's side. **Add to the Workspace** makes it a new Theme. It is written in the Audit Log. |
 | **Versions** | Shows earlier states of the theme and lets you go back to one. Open to everyone. |
 | **Delete** | Deletes the theme after you confirm. Dashboards and decks that used it switch to the team default. The team default itself cannot be deleted: make another theme the default first. |
 
-Only Owners and Admins see **Save theme**, **Make team default**, **Duplicate**, **Delete**, **Add to this Workspace** and **Import a Theme file**. A Workspace keeps at most 50 Themes. How to write a Theme file by hand, and how to share Themes as a Starter Kit, is in the [Themes guide](../guides/themes.md).
+Only Owners and Admins see the panel, **Make team default**, **Duplicate**, **Delete**, **Add to this Workspace** and **Import an App Content file**. A Workspace keeps at most 50 Themes. How to write a Theme file by hand, and how to share Themes as a Starter Kit, is in the [Themes guide](../guides/themes.md).
 
-Ziffr's own screens, such as menus, settings and this guide, keep their look whatever theme you pick; they follow your Appearance.
+Ziffr's own screens, such as menus, settings and this guide, keep their look whatever App Content you pick; they follow your Appearance.
 
 ## Picking a theme for a dashboard or deck
 
 Every dashboard and deck has a theme picker, shown with a palette icon. The first choice is the team default, shown with its name and "(team default)". A dashboard or deck on that choice follows the team default, even when the default changes later. Any other choice sticks to that one theme.
 
-Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **Themes** link next to the picker opens the Themes page. The **Fonts** field beside the picker changes the fonts alone, for a [dashboard](12-dashboards.md) as for a [deck](#fonts-of-a-deck).
+Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **App Content** link next to the picker opens the App Content page. The **Fonts** field beside the picker changes the fonts alone, for a [dashboard](12-dashboards.md) as for a [deck](#fonts-of-a-deck).
 
-Owners and Admins also see the group **Standard Themes** in the picker, with those the Workspace does not have yet. Choosing one adds it to the Workspace and applies it at once.
+Owners and Admins also see the group **Standard App Content** in the picker, with those the Workspace does not have yet. Choosing one adds it to the Workspace and applies it at once.
 
 In the demo, where visitors may change it, a deck that the demo started fresh without sends you to its new copy.
 
