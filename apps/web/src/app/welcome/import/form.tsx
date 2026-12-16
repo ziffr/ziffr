@@ -5,9 +5,11 @@
 // imported. Then the job is followed on its progress page.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { UNEXPECTED } from "@/lib/action-error";
+import { PHONE_BUTTON } from "@/app/setup/phone";
 
 type Report = {
   version: number; workspaceName: string; counts: Record<string, number>; valuesTotal: { count: number; sum: number };
@@ -25,6 +27,7 @@ export function ImportForm() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [sure, setSure] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
 
   async function post(headers: Record<string, string>) {
     const f = file.current?.files?.[0];
@@ -119,10 +122,14 @@ export function ImportForm() {
   }
   return (
     <form className="space-y-3" onSubmit={check}>
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">Workspace Export file</span>
-        <input ref={file} type="file" required accept=".jsonl,.gz,.jsonl.gz,application/gzip,application/x-ndjson,text/plain" className="block w-full text-sm" />
-      </label>
+      <div className="text-sm">
+        <label htmlFor="workspace-export-file" className="mb-2 block font-medium">Workspace Export file</label>
+        <input ref={file} id="workspace-export-file" type="file" accept=".jsonl,.gz,.jsonl.gz,application/gzip,application/x-ndjson,text/plain" className="sr-only" onChange={(e) => { setPicked(e.target.files?.[0]?.name ?? null); setError(null); }} />
+        <Button type="button" variant="outline" className={`${PHONE_BUTTON} justify-center`} disabled={busy} onClick={() => file.current?.click()}>
+          <Upload aria-hidden /> {picked ? "Choose another file" : "Choose the file"}
+        </Button>
+        <p className="mt-2 break-all text-muted-foreground" aria-live="polite">{picked ?? "No file chosen yet."}</p>
+      </div>
       <Button type="submit" className="w-full" disabled={busy}>
         {busy ? "Checking the file" : "Check the file"}
       </Button>
