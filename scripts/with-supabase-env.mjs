@@ -11,13 +11,17 @@ const env = { ...process.env };
 const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].some((name) => !env[name]);
 if ((!env.SUPABASE_ANON_KEY && !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) || missing) {
   try {
-    const status = JSON.parse(execFileSync("supabase", ["status", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    // Another running stack than this checkout's own: ZIFFR_STACK_WORKDIR is the folder holding its supabase/config.toml.
+    const workdir = env.ZIFFR_STACK_WORKDIR ? ["--workdir", env.ZIFFR_STACK_WORKDIR] : [];
+    const status = JSON.parse(execFileSync("supabase", ["status", "-o", "json", ...workdir], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
     env.NEXT_PUBLIC_SUPABASE_URL ??= status.API_URL;
     env.SUPABASE_URL ??= status.API_URL;
     env.SUPABASE_ANON_KEY ??= status.ANON_KEY;
     env.SUPABASE_SERVICE_ROLE_KEY ??= status.SERVICE_ROLE_KEY;
   } catch {
-    console.warn("Could not read `supabase status`; is local Supabase running? Sign-in will not work.");
+    console.warn(
+      "Could not read `supabase status`; is local Supabase running? Sign-in will not work. To use a stack that runs elsewhere, set ZIFFR_STACK_WORKDIR to its folder.",
+    );
   }
 }
 const [cmd, ...args] = process.argv.slice(2);
