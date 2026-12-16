@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { PencilLine } from "lucide-react";
 import { updateMetricDetails } from "@/app/series-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,12 +53,12 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
   // Written with the style's decimal mark, so the field reads back as the same number.
   const shown = (v: number | null) => (v === null ? "" : String(v).replace(".", NUMBER_STYLE_MARKS[numberStyle].decimal));
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className={buttonVariants({ variant: "outline", size: "sm" })}><PencilLine aria-hidden /> Edit details…</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogTitle>Edit {metric.name}</DialogTitle>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger className={buttonVariants({ variant: "outline", size: "sm" })}><PencilLine aria-hidden /> Edit details…</SheetTrigger>
+      <SheetContent className="max-w-[min(34rem,100vw)] gap-0 p-0">
+        <div className="border-b border-border px-5 py-4 pr-12"><SheetTitle className="leading-snug [overflow-wrap:anywhere]">Edit {metric.name}</SheetTitle></div>
         <form
-          className="mt-2 grid gap-3 sm:grid-cols-2"
+          className="phone-fields flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -85,6 +85,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
             });
           }}
         >
+          <div className="grid flex-1 gap-4 overflow-y-auto overscroll-contain px-5 py-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><Label htmlFor="ed-name">Name</Label><NameField id="ed-name" defaultValue={metric.name} exceptMetricId={metric.id} /></div>
           <div className="sm:col-span-2"><Label htmlFor="ed-desc">Description</Label><Textarea id="ed-desc" name="description" defaultValue={metric.description ?? ""} maxLength={2000} rows={3} placeholder="What is it, and why does it matter?" /></div>
           <CalculationNoteField id="ed-calc" defaultValue={metric.calculation_note} className="sm:col-span-2" />
@@ -128,12 +129,14 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
             </div>
           )}
           {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}
-          <div className="flex justify-end gap-2 sm:col-span-2">
+          </div>
+          {/* Stays in view while the fields scroll; on a phone it clears the sheet's own edge. */}
+          <div className="flex justify-end gap-2 border-t border-border bg-background px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={pending}>Save</Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
