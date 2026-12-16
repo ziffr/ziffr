@@ -11,8 +11,8 @@ import type { FormulaChoice } from "@ziffr/core/derived-metrics";
 import { combineWords, derivedPeriodProblem, splitsInputs } from "@ziffr/pack/derived-period";
 import { formulaKeys } from "@ziffr/pack/formula-check";
 import { POLARITY_LABEL } from "@ziffr/core/format";
-import { PERIOD_LABEL } from "@ziffr/core/periods";
-import type { Period, Polarity } from "@ziffr/core/types";
+import { PeriodOptions } from "@/components/period-options";
+import type { Polarity } from "@ziffr/core/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,7 +82,7 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
               <NativeSelect id="derived-period" name="period" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-full" aria-describedby="derived-period-help">
                 <option value="">Same as its Metrics</option>
                 {/* Only the period of its Metrics or a longer one: a shorter one is refused. */}
-                {(Object.keys(PERIOD_LABEL) as Period[]).filter((p) => !inputsPeriod || !splitsInputs(p, inputsPeriod)).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
+                <PeriodOptions only={(p) => !inputsPeriod || !splitsInputs(p, inputsPeriod)} />
               </NativeSelect>
             </div>
             <div>

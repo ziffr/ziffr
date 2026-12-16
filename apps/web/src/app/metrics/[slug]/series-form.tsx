@@ -1,7 +1,7 @@
 "use client";
-// Target Series and Projections on a metric's page (GLOSSARY: Target Series, Projection): a table its owner edits
-// row by row or fills by pasting two spreadsheet columns, with a preview before anything changes. Others read it.
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+// Target Series and Projections on a metric's page (GLOSSARY: Target Series, Projection), as two separate sections, "Targets for
+// single periods" and "Planned values": each a table its owner edits row by row or fills by pasting two spreadsheet
+// columns, with a preview before anything changes. Others read them.
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -32,19 +32,34 @@ type M = Pick<Metric, "id" | "period" | "format" | "decimals" | "unit" | "unit_p
 const cell = (v: number, style: NumberStyle) => String(v).replace(".", NUMBER_STYLE_MARKS[style].decimal);
 const toRows = (pts: Point[], style: NumberStyle): Row[] => [...pts].sort((a, b) => a.period.localeCompare(b.period)).map((p) => ({ key: p.period, period: p.period, value: cell(p.value, style), saved: p.value }));
 
-/** The targets and projections of one metric as an editable table (owner) or a plain one (everyone else). Typed and
- * pasted numbers are read in the Workspace's Number Style, by the core's one reader. */
-export function TargetsEditor({ metric, targets, projections, canEdit, yearStart, today, numberStyle }: { metric: M; targets: Point[]; projections: Point[]; canEdit: boolean; yearStart: YearStart; today: string; numberStyle: NumberStyle }) {
+/** What each section is called and when to use it, in the words the screen uses. */
+const WORDS: Record<Kind, { title: string; use: string; empty: string; one: string; many: string; column: string; noun: string }> = {
+  target: { title: "Targets for single periods", use: "Use this when a period has a target of its own, such as a monthly budget. It replaces the Metric's Target from and Up to for that period, and decides green and red.", empty: "No targets for single periods yet.", one: "target", many: "targets", column: "Target", noun: "target" },
+  projection: { title: "Planned values", use: "Use this for numbers you expect for future periods, such as a plan or a forecast from elsewhere. They are drawn as a dashed line after the last value, and never judged green or red.", empty: "No planned values yet.", one: "planned value", many: "planned values", column: "Planned value", noun: "planned value" },
+};
+
+/** The two sections of the Targets tab, one under the other, so a plan is never read as a target. Typed and pasted
+ * numbers are read in the Workspace's Number Style, by the core's one reader. */
+export function TargetsEditor(props: { metric: M; targets: Point[]; projections: Point[]; canEdit: boolean; yearStart: YearStart; today: string; numberStyle: NumberStyle }) {
+  const { targets, projections, ...rest } = props;
+  return (
+    <div className="space-y-6">
+      <SeriesSection kind="target" points={targets} {...rest} />
+      <SeriesSection kind="projection" points={projections} {...rest} />
+    </div>
+  );
+}
+
+function SeriesSection({ kind, metric, points, canEdit, yearStart, today, numberStyle }: { kind: Kind; metric: M; points: Point[]; canEdit: boolean; yearStart: YearStart; today: string; numberStyle: NumberStyle }) {
+  const w = WORDS[kind];
   const read = (s: string) => readNumber(s, numberStyle);
-  const [kind, setKind] = useState<Kind>("target");
-  const [rows, setRows] = useState<Record<Kind, Row[]>>({ target: toRows(targets, numberStyle), projection: toRows(projections, numberStyle) });
+  const [list, setRows] = useState<Row[]>(toRows(points, numberStyle));
   const [note, setNote] = useState("");
   const [paste, setPaste] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
-  const list = rows[kind];
-  const setList = (f: (r: Row[]) => Row[]) => setRows((all) => ({ ...all, [kind]: f(all[kind]) }));
+  const setList = (f: (r: Row[]) => Row[]) => setRows(f);
   const month = metric.period === "month";
   // A quarter or year is picked from a list by its name ("Q3 2026", "FY 2026/27"): ten years back, ten ahead.
   const long = metric.period === "quarter" || metric.period === "year";
@@ -53,7 +68,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
   const changed = list.filter((r) => r.period && read(r.value) !== null && read(r.value) !== r.saved);
   const invalid = list.filter((r) => !r.period || read(r.value) === null);
   const preview = useMemo(() => (paste ? parseSeriesText(paste, metric.period, yearStart, numberStyle) : null), [paste, metric.period, yearStart, numberStyle]);
-  const word = kind === "target" ? "target" : "projection";
+  const word = w.noun;
 
   const nextPeriod = () => {
     const last = [...list].map((r) => r.period).filter(Boolean).sort().pop();
@@ -69,7 +84,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
     try {
       const r = await saveSeriesRows(metric.id, kind, changed.map((x) => ({ period: x.period, value: read(x.value)! })), note);
       if (isActionError(r)) { toast.error("Not saved", { description: r.error }); return; }
-      toast.success(`${r.saved} ${r.saved === 1 ? word : `${word}s`} saved`);
+      toast.success(`${r.saved} ${r.saved === 1 ? w.one : w.many} saved`);
       setList((all) => all.map((x) => (read(x.value) !== null && x.period ? { ...x, saved: read(x.value)! } : x)));
       router.refresh();
     } catch {
@@ -94,37 +109,43 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
     });
   };
 
+  const heading = (
+    <div>
+      <h3 className="text-sm font-medium">{w.title}</h3>
+      <p className="text-xs text-muted-foreground">{w.use}</p>
+    </div>
+  );
   if (!canEdit) {
-    const periods = [...new Set([...targets, ...projections].map((p) => p.period))].sort();
-    if (!periods.length) return <p className="text-sm text-muted-foreground">No target series or projections yet.</p>;
     return (
-      <Table className="w-full text-sm">
-        <TableHeader className="text-left text-xs text-muted-foreground"><TableRow><TableHead className="pb-1.5 font-normal">Period</TableHead><TableHead className="pb-1.5 text-right font-normal">Target</TableHead><TableHead className="pb-1.5 text-right font-normal">Projection</TableHead></TableRow></TableHeader>
-        <TableBody>
-          {periods.map((p) => (
-            <TableRow key={p} className="border-t border-border">
-              <TableCell className="py-1.5">{periodLabel(p, metric.period, yearStart)}</TableCell>
-              <TableCell className="fig py-1.5 text-right">{formatValue(metric, targets.find((x) => x.period === p)?.value ?? null, numberStyle)}</TableCell>
-              <TableCell className="fig py-1.5 text-right">{formatValue(metric, projections.find((x) => x.period === p)?.value ?? null, numberStyle)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <section className="space-y-2" aria-label={w.title}>
+        {heading}
+        {points.length === 0 ? <p className="text-sm text-muted-foreground">{w.empty}</p> : (
+          <Table className="w-full text-sm">
+            <TableHeader className="text-left text-xs text-muted-foreground"><TableRow><TableHead className="pb-1.5 font-normal">Period</TableHead><TableHead className="pb-1.5 text-right font-normal">{w.column}</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {[...points].sort((a, b) => a.period.localeCompare(b.period)).map((p) => (
+                <TableRow key={p.period} className="border-t border-border">
+                  <TableCell className="py-1.5">{periodLabel(p.period, metric.period, yearStart)}</TableCell>
+                  <TableCell className="fig py-1.5 text-right">{formatValue(metric, p.value, numberStyle)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <section className="space-y-3" aria-label={w.title}>
       {dialog}
-      <ToggleGroup aria-label="Series" variant="outline" value={[kind]} onValueChange={(v) => { if (v[0]) { setKind(v[0] as "target" | "projection"); setPaste(null); } }}>
-        {(["target", "projection"] as const).map((k) => <ToggleGroupItem key={k} value={k} className="max-md:min-h-11">{k === "target" ? "Targets" : "Projections"}</ToggleGroupItem>)}
-      </ToggleGroup>
+      {heading}
       <Table className="w-full text-sm">
         <TableHeader className="text-left text-xs text-muted-foreground">
-          <TableRow><TableHead className="pb-1.5 font-normal">Period</TableHead><TableHead className="pb-1.5 font-normal">{kind === "target" ? "Target" : "Projection"}</TableHead><TableHead className="w-9"><span className="sr-only">Remove</span></TableHead></TableRow>
+          <TableRow><TableHead className="pb-1.5 font-normal">Period</TableHead><TableHead className="pb-1.5 font-normal">{w.column}</TableHead><TableHead className="w-9"><span className="sr-only">Remove</span></TableHead></TableRow>
         </TableHeader>
         <TableBody>
-          {list.length === 0 && <TableRow><TableCell colSpan={3} className="py-3 text-muted-foreground">No {word}s yet. Add a row, or paste two columns from a spreadsheet.</TableCell></TableRow>}
+          {list.length === 0 && <TableRow><TableCell colSpan={3} className="py-3 text-muted-foreground">{w.empty} Add a row, or paste two columns from a spreadsheet.</TableCell></TableRow>}
           {list.map((r, i) => {
             const bad = !r.period || read(r.value) === null;
             return (
@@ -151,7 +172,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
                 <TableCell className="py-1.5 pr-2">
                   <Input
                     inputMode="decimal"
-                    aria-label={`${kind === "target" ? "Target" : "Projection"} for ${r.period ? periodLabel(r.period, metric.period, yearStart) : `row ${i + 1}`}`}
+                    aria-label={`${w.column} for ${r.period ? periodLabel(r.period, metric.period, yearStart) : `row ${i + 1}`}`}
                     aria-invalid={bad && r.value !== "" ? true : undefined}
                     value={r.value}
                     onChange={(e) => { const v = e.target.value; setList((all) => all.map((x) => (x.key === r.key ? { ...x, value: v } : x))); }}
@@ -172,8 +193,8 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
       </div>
       {paste !== null && (
         <div className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
-          <label className="block text-xs font-medium" htmlFor="series-paste">Copy two columns, period and value, and paste them here</label>
-          <Textarea id="series-paste" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={month ? "2026-12\t140000\n2027-01\t112000" : long ? [current, shiftPeriod(current, metric.period, 1)].map((p, i) => `${p.slice(0, 7)}\t${140000 + 12000 * i}`).join("\n") : "2026-12-07\t140000"} className="fig" />
+          <label className="block text-xs font-medium" htmlFor={`series-paste-${kind}`}>Copy two columns, period and value, and paste them here</label>
+          <Textarea id={`series-paste-${kind}`} rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={month ? "2026-12\t140000\n2027-01\t112000" : long ? [current, shiftPeriod(current, metric.period, 1)].map((p, i) => `${p.slice(0, 7)}\t${140000 + 12000 * i}`).join("\n") : "2026-12-07\t140000"} className="fig" />
           {preview && (preview.rows.length > 0 || preview.skipped.length > 0) && (
             <div className="text-sm">
               <p className="text-xs text-muted-foreground">{preview.rows.length} row{preview.rows.length === 1 ? "" : "s"} read{preview.skipped.length ? `, ${preview.skipped.length} line${preview.skipped.length === 1 ? "" : "s"} skipped` : ""}. Rows for a period already in the table replace it there.</p>
@@ -189,10 +210,10 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
-        <label className="text-xs text-muted-foreground">Note, for everyone who reads it<Input placeholder="e.g. Budget 2027" value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-56" /></label>
+        <label className="text-xs text-muted-foreground">Note, for everyone who reads it<Input placeholder={kind === "target" ? "e.g. Budget 2027" : "e.g. Plan 2027"} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-56" /></label>
         <Button type="button" disabled={pending || changed.length === 0} onClick={save}>{changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Saved"}</Button>
         {invalid.length > 0 && <span className="text-xs text-destructive">{invalid.length} row{invalid.length === 1 ? " needs" : "s need"} a period and a number; {invalid.length === 1 ? "it is" : "they are"} not saved.</span>}
       </div>
-    </div>
+    </section>
   );
 }

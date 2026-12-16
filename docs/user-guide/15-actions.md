@@ -114,7 +114,7 @@ Only the asker, the Assignee and the Metric Owner can reply. Everyone else who m
 
 ### Approving a value
 
-Who is asked: the Metric Owner, or, for the Metric Owner's own values, a Workspace Owner who sees the Metric. The Metric Owner sets the range with **Lowest allowed** and **Highest allowed** under [Edit details](10-metrics.md#description); a person's spreadsheet import is held like any other value, and the demo stays inside its ranges.
+Who is asked: the Metric Owner, or, for the Metric Owner's own values, a Workspace Owner who sees the Metric. The Metric Owner sets the range with **Lowest accepted** and **Highest accepted** under [Edit details](10-metrics.md#description); a person's spreadsheet import is held like any other value, and the demo stays inside its ranges.
 
 When two or more values of one Metric wait because they are outside its [allowed range](10-metrics.md), Home shows them as one row, "Satisfaction: 3 values outside the allowed range", with the range and **Show the values** (period, who sent it, value). **Approve all** asks once more and approves every value listed; **Reject all** asks what they should check and sends them all back with your words. Each value is checked again: one that was changed or already decided since you looked is skipped, and the answer says how many. You cannot approve a value you sent, and people who may not see the Metric see no range and no values.
 

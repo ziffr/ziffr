@@ -22,7 +22,7 @@ import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
 import { calculationStopWords } from "@ziffr/core/calculated-stop";
-import { HideFromListsRow } from "./hide-from-lists-row";
+import { HideFromListsInEdit, HideFromListsRow } from "./hide-from-lists-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { ValuesFlow } from "./values-flow";
@@ -295,7 +295,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
-            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
@@ -312,7 +312,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "targets" && (
-        <PageCard title="Targets and projections" className="max-w-2xl">
+        <PageCard title="Targets and planned values" className="max-w-2xl">
           <TargetsExplained metric={shown} style={numberStyle} />
           {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
             <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />

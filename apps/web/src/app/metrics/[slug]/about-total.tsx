@@ -61,7 +61,7 @@ export function TargetsExplained({ metric, style }: { metric: Metric; style: Num
   if (metric.total?.targets === "parts") return null;
   return (
     <p className="mt-1 mb-4 text-sm text-muted-foreground">
-      {hasRange(metric) ? `The target range (${targetText(metric, style).toLowerCase()}, ${POLARITY_LABEL[metric.polarity].toLowerCase()}) applies to every period.` : `There is no target range (${POLARITY_LABEL[metric.polarity].toLowerCase()}).`} A period with its own target here, such as a monthly budget, uses that one instead. Projections are values expected for future periods; they never count as real values.
+      {hasRange(metric) ? `The target range (${targetText(metric, style).toLowerCase()}, ${POLARITY_LABEL[metric.polarity].toLowerCase()}) applies to every period.` : `There is no target range (${POLARITY_LABEL[metric.polarity].toLowerCase()}).`} A period with its own target here, such as a monthly budget, uses that one instead. Planned values below are what you expect for future periods; they are never judged and never count as real values.
     </p>
   );
 }

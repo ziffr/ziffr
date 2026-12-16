@@ -33,6 +33,9 @@ export function monthName(m: YearStart): string {
 /** How each Period is named. */
 export const PERIOD_LABEL: Record<Period, string> = { day: "Daily", week: "Weekly", month: "Monthly", quarter: "Quarterly", year: "Yearly" };
 
+/** Every Period a Metric can be counted in, shortest first: the one list that any choice of a Period is built from. */
+export const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
+
 /** How the period that is running now is called in a question: "What's the number for Revenue this quarter?" */
 export const CURRENT_PERIOD: Record<Period, string> = { day: "today", week: "this week", month: "this month", quarter: "this quarter", year: "this year" };
 

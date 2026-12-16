@@ -10,3 +10,9 @@ export function HideFromListsRow({ actor, ownerId, metricId, hidden, demo }: { a
   if (!mayHideMetric(actor, ownerId, demo)) return null;
   return <Row k="In lists"><HideFromLists metricId={metricId} hidden={hidden} /></Row>;
 }
+
+/** The same switch inside the Edit details dialog, or nothing for a person who may not set it. */
+export function HideFromListsInEdit({ actor, ownerId, metricId, hidden, demo }: { actor: Actor; ownerId: string; metricId: number; hidden: boolean; demo: boolean }) {
+  if (!mayHideMetric(actor, ownerId, demo)) return null;
+  return <HideFromLists metricId={metricId} hidden={hidden} />;
+}
