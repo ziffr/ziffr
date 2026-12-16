@@ -9,6 +9,7 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 
 /** The kinds of record a person can tick. */
 export const IMPORT_KINDS = ["metrics", "dashboards", "decks", "workflows", "themes", "people"] as const;
+/** One kind of record. */
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 /** The ticked records, by their number among the records of their kind; a kind that is absent means every one of that kind. */
 export type ImportSelection = Partial<Record<ImportKind, number[]>>;
@@ -183,7 +184,7 @@ export function narrowRecord(r: WorkspaceExportRecord, plan: ImportNarrowing): W
     }
     case "total": return d.metric.has(r.metric) ? null : r;
     case "dashboard": return d.dashboard.has(r.id) ? null : r;
-    case "deck": return d.deck.has(r.id) ? null : r.theme !== undefined && d.theme.has(r.theme) ? (({ theme: _gone, ...rest }) => rest)(r) : r;
+    case "deck": return d.deck.has(r.id) ? null : r.theme !== undefined && d.theme.has(r.theme) ? withoutTheme(r) : r;
     case "workflow": return d.workflow.has(r.id) ? null : r;
     case "share": {
       const of = r.of.kind === "metric" ? d.metric : r.of.kind === "dashboard" ? d.dashboard : d.deck;
@@ -206,4 +207,11 @@ export async function* narrowRecords<T extends { record: WorkspaceExportRecord; 
     const record = narrowRecord(item.record, plan);
     if (record) yield { ...item, record };
   }
+}
+
+/** A deck record without its Theme reference, for a Theme that is not imported. */
+function withoutTheme<T extends { theme?: string }>(r: T): Omit<T, "theme"> {
+  const out = { ...r };
+  delete out.theme;
+  return out;
 }
