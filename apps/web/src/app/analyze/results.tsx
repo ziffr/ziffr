@@ -1,6 +1,6 @@
 "use client";
 // The results of the Analysis Canvas (GLOSSARY: Analysis Canvas, Method, Takeaway; spec 0041): what a Method worked out, shown directly
-// under the canvas and not in the side panel, so the Metrics and their answer are read together. The newest comes first; the last three
+// under the canvas and not in the side panel, so the Metrics and their Takeaway are read together. The newest comes first; the last three
 // are kept on the page (older ones are not, and nothing is saved until the person saves it as a widget). A timeline (#3175): the newest
 // is open and older ones fold to a line. Each is the card a
 // saved widget is drawn in (ticket #3161), titled with its question: the chart of the result (ticket #1076), drawn from the very numbers of its
@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 /** A result the core gave. */
 export type Done = Extract<PickerRun, { ok: true }>;
-/** One result on the page: the entry, its question in the Metrics' words, the names of the Metrics it is about, and the answer. */
+/** One result on the page: the entry, its question in the Metrics' words, the names of the Metrics it is about, and the Takeaway. */
 export type ResultItem = { key: number; entry: EntryView; title: string; about: string[]; done: Done; /** The sentence that asked it ("Show me what is usual for Cost"), drawn above the card. */ asked?: string; /** The Metric of the first Slot and the settings as typed, so "Ask next" and "Change the question" can start from them. */ first?: number | null; settings?: Record<string, string> };
 
 /** How many results stay under the canvas. */
@@ -34,7 +34,7 @@ function addResult(list: ResultItem[], next: ResultItem): ResultItem[] {
   return [next, ...list].slice(0, KEPT_RESULTS);
 }
 
-/** How long "Answer removed" offers its Undo. */
+/** How long "Takeaway removed" offers its Undo. */
 export const UNDO_MS = 8000;
 
 /** The list without the result with this key. */
@@ -58,8 +58,8 @@ export function useResults(initial: ResultItem[]) {
   const clear = useCallback(() => setItems([]), []);
   const remove = useCallback((item: ResultItem, at: number) => {
     setItems((l) => removeResult(l, item.key));
-    // The answer itself is held by this closure until the toast ends, so Undo brings back the very same card.
-    toast("Answer removed", { duration: UNDO_MS, action: { label: "Undo", onClick: () => setItems((l) => restoreResult(l, item, at)) } });
+    // The Takeaway itself is held by this closure until the toast ends, so Undo brings back the very same card.
+    toast("Takeaway removed", { duration: UNDO_MS, action: { label: "Undo", onClick: () => setItems((l) => restoreResult(l, item, at)) } });
   }, []);
   return { items, add, remove, clear };
 }
@@ -98,7 +98,7 @@ export type Writing = { style: NumberStyle; yearStart: YearStart };
 function ResultCard({ item, focus, writing, onRemove }: { item: ResultItem; focus: boolean; writing: Writing; onRemove: () => void }) {
   const [pending, start] = useTransition();
   const card = useRef<HTMLElement>(null);
-  // The newest result is scrolled to, so a person who asked from the panel lands on the answer, the whole card and not only its title.
+  // The newest result is scrolled to, so a person who asked from the panel lands on the Takeaway, the whole card and not only its title.
   useEffect(() => {
     if (!focus) return;
     card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
@@ -122,8 +122,8 @@ function ResultCard({ item, focus, writing, onRemove }: { item: ResultItem; focu
         action={
           <>
             {hasChart && <FullScreenButton name={item.title} className="-mr-1.5 max-md:-my-2.5">{draw}</FullScreenButton>}
-            {/* Takes the answer off this page only; nothing saved is touched. */}
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this answer" title="Remove this answer" data-result-remove onClick={onRemove} className={cn("shrink-0 text-muted-foreground max-md:-my-2.5 max-md:size-11 print:hidden", hasChart ? "-ml-1" : "-mr-1.5")}><X aria-hidden className="size-4" /></Button>
+            {/* Takes the Takeaway off this page only; nothing saved is touched. */}
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this Takeaway" title="Remove this Takeaway" data-result-remove onClick={onRemove} className={cn("shrink-0 text-muted-foreground max-md:-my-2.5 max-md:size-11 print:hidden", hasChart ? "-ml-1" : "-mr-1.5")}><X aria-hidden className="size-4" /></Button>
           </>
         }
       >
@@ -147,7 +147,7 @@ function Folded({ item, onOpen, onRemove }: { item: ResultItem; onOpen: () => vo
     <div className="stock flex items-center gap-1 rounded-[var(--radius-card)] pl-1">
       <Button type="button" variant="ghost" aria-expanded="false" aria-controls={`result-${item.key}-open`} onClick={onOpen} dir="auto" className="h-auto min-h-11 min-w-0 flex-1 justify-start px-2 text-left text-sm font-medium break-words whitespace-normal">{item.title}</Button>
       {strengthText && <span className="shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-muted-foreground">{strengthText}</span>}
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this answer" title="Remove this answer" data-result-remove onClick={onRemove} className="size-11 shrink-0 text-muted-foreground"><X aria-hidden className="size-4" /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove this Takeaway" title="Remove this Takeaway" data-result-remove onClick={onRemove} className="size-11 shrink-0 text-muted-foreground"><X aria-hidden className="size-4" /></Button>
     </div>
   );
 }
