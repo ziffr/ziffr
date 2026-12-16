@@ -321,7 +321,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
-            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} />
+            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} />
           )}
           {/* On a phone the card stands under the figures and the line; from 768 px it is in the aside. */}
           <Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="md:hidden" /></Suspense>
@@ -340,7 +340,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "targets" && (
-        <PageCard title="Targets and projections" className="max-w-2xl">
+        <PageCard title="Targets and planned values" className="max-w-2xl">
           <TargetsExplained metric={shown} style={numberStyle} />
           {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
             <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />

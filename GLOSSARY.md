@@ -51,14 +51,14 @@ The period a widget shows a Metric by: its own, or a longer one, with the Metric
 _Avoid_: Granularity, grain, bucket, roll-up
 
 **Target Series**:
-Target values for individual periods, such as a monthly budget, uploaded like observations. Where a period has none, the metric's target range applies.
+Target values for individual periods, such as a monthly budget, uploaded like observations. Where a period has none, the metric's target range applies. On the Targets tab it is the section "Targets for single periods".
 _Avoid_: Budget, plan, goal series
 
 **Running total**:
 A Metric that adds up (its Aggregation is sum) added up from the start of its Fiscal Year, restarting each year, drawn against the running total of its Target Series (or of a one-sided target range, each period) and against last year's.
 
 **Projection**:
-A value for a future period, from an outside forecast or Ziffr's own, uploaded like an observation and always shown as a projection, never as an observation.
+A value for a future period, from an outside forecast or Ziffr's own, uploaded like an observation and always shown as a projection, never as an observation. On screen it is called **Planned values** ("use this for numbers you expect for future periods"), a section of the Targets tab apart from the targets, and drawn on the Metric's Overview chart as a dashed line after the last actual value, with the legend entry "Planned values". It is never judged green or red.
 _Avoid_: Forecast value, estimate, prediction
 
 **Polarity**:
@@ -70,11 +70,11 @@ The View "Against the Target": one row per Metric (at most 12) with its latest v
 _Avoid_: Gauge row, thermometer
 
 **Target Range**:
-The band of values a metric should stay within.
+The band of values a metric should stay within. Equal ends are one exact target, which the app asks for as **Target value** next to From and Up to (shown as "= 100"); the Target Series stays the way to give single periods their own figure. On screen it is "Target": what the owner wants, judged green or red, never to be mixed up with the Allowed range or Planned values.
 _Avoid_: Threshold, goal, limits, expected range
 
 **Allowed range**:
-The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants; a Target Range may not lie outside it. A Derived Metric has none.
+The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants. On screen it is called **Accepted values** ("use this to catch typing mistakes"), with Lowest accepted and Highest accepted; a Target Range may not lie outside it. A Derived Metric has none.
 _Avoid_: Limit, bounds, threshold, valid range
 
 **Metric Owner**:

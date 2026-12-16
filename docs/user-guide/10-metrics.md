@@ -332,7 +332,7 @@ On [Analyze](13-analyze.md), **Add earlier values** under a question with too li
 
 On a phone, **⋯** stays beside the Metric's name when you may neither change nor share the Metric. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.
 
-On the **Settings** tab, an **Allowed range** block shows the range in words to everyone who sees the Metric, how many recorded values are outside it ("3 recorded values are outside the allowed range") and, to the Metric Owner, a note when nobody else could approve a value they send outside it. A Guest does not see the range. Programs read it as `allowed_range` through the API, with the numbers only for a key that may read values.
+On the **Settings** tab, an **Accepted values** block shows the range in words to everyone who sees the Metric, how many recorded values are outside it ("3 recorded values are outside the allowed range") and, to the Metric Owner, a note when nobody else could approve a value they send outside it. A Guest does not see the range. Programs read it as `allowed_range` through the API, with the numbers only for a key that may read values.
 
 ## The Overview tab
 
@@ -351,6 +351,8 @@ Under the figures stands the newest [Value Note](#value-notes) of the latest val
 ### The chart
 
 The chart draws the Metric's values over time. It opens on the **last 12 months** of a monthly or weekly Metric and on the **last 90 days** of a daily one; where there is older history, **All** above the chart shows every value, and **12 months** or **90 days** goes back. A quarterly or yearly Metric shows all its values. The shaded band is the Target Range, a dashed line is Ziffr's forecast, and a ringed point marks a period that has a question or task.
+
+Where the Metric has [Planned values](#the-targets-tab) for periods after its last value, the chart draws them as a dashed line that continues from the last value, with the legend entry "Planned values" (the Forecast, which Ziffr works out itself, is a separate dashed line in grey). They are not judged against the target.
 
 **Click (on a phone, tap) a point to ask someone about it.** On a phone the same words sit under the chart: "Tap a point on the chart to ask someone about it". A small box opens, "New Action about" that period, with the value:
 
@@ -413,13 +415,20 @@ For more, use **Analyze** at the top (see [Analyze](13-analyze.md)).
 
 ## The Targets tab
 
-The Target Range applies to every period. On this tab you give single periods a target of their own, such as a monthly budget: the Metric's **Target Series**. You also enter **Projections**, values expected for future periods. Projections are always shown as projections and never count as real values.
+Three things on a Metric sound alike and are kept apart on the screen:
 
-The Metric Owner and the Metric's **Editors** change this tab. Everyone else sees a plain table of periods, targets and projections. A Derived Metric has no Target Series of its own. A formula can read the targets set here: see [Reading a target](#reading-a-target).
+- **Target** (in **Edit details**): what you want. Give one exact **Target value**, or a lowest (**From**) and a highest (**Up to**). Values inside it show green, outside it red. An exact target is shown as "= 100"; a value of exactly 100 is "On target", anything else is off target and its Attainment is measured against 100.
+- **Accepted values** (in **Edit details**, for the Metric Owner): use this to catch typing mistakes. A value outside **Lowest accepted** and **Highest accepted** waits for an Approval first. It is not a target and judges nothing.
+- **Planned values** (this tab): numbers you expect for future periods. They never count as real values, are never judged green or red, and are drawn on the Overview chart as a dashed line after the last value, with the legend entry "Planned values".
+
+On this tab there are two sections, one under the other. **Targets for single periods** is for a period with a target of its own, such as a monthly budget: the Metric's **Target Series**, which replaces the Target for that period. **Planned values** is for the plan or forecast you expect for the future: the Metric's **Projections**.
+
+The Metric Owner and the Metric's **Editors** change this tab. Everyone else sees a plain table of periods and values in each section. A Derived Metric has no Target Series of its own. A formula can read the targets set here: see [Reading a target](#reading-a-target).
+
+Each section has the same controls:
 
 | Option | What it does |
 | --- | --- |
-| **Targets** / **Projections** | Switches between the two lists. |
 | **Add row** | Adds a row for the next period. Choose the month, the day, or for a quarterly or yearly Metric the quarter or year by its name ("Q3 2026"), then type the value. Numbers are read as everywhere in Ziffr, with your Workspace's Number Style settling `1.500` ([How Ziffr reads a number you send](04-connecting.md#how-ziffr-reads-a-number-you-send)). |
 | **Paste from a spreadsheet** | Opens a box for two columns copied from a spreadsheet: period and value. Ziffr shows how many rows it read and which lines it skipped. **Add … to the table** puts them in the table; a row for a period already there replaces it. |
 | **✕** on a row | Removes the row. A saved one is removed after you confirm. |
@@ -532,8 +541,8 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | **Period** | **Daily**, **Weekly**, **Monthly**, **Quarterly** or **Yearly**, the same list as on the new metric form. Fixed once the Metric has values (the box still shows the one it has): "duplicate the Metric for another period". |
 | **Which way is good** | The Polarity. |
 | **Aggregation** | Sum, Average, Last value or Does not combine. |
-| **Target from**, **Target up to** | The Target Range, for every period without its own target. The lower end may not be above the upper one. A value Ziffr cannot read as a number is not saved, and Ziffr says so. |
-| **Lowest allowed**, **Highest allowed** | The **Allowed range**: the lowest and highest value this Metric can hold. Only the Metric Owner sees these two boxes (not for a calculated Metric or a Total). A value outside the range is not refused and not lost: it waits for an [Approval](15-actions.md#approving-a-value), and nothing on the charts is hidden. Widening the range lets the values that waited in; narrowing it leaves recorded values alone. Leave a box empty for no limit on that side. If nobody else can approve (no other person sees the Metric), the form says so: share the Metric with someone who can. |
+| **Target value**, **From**, **Up to** | The **Target** (the Target Range), for every period without its own target. **Target value** is one exact number (both ends equal); use **From** and **Up to** for a band, or one of them for "at least" or "at most". Fill in either **Target value** or the other two. The lower end may not be above the upper one. A value Ziffr cannot read as a number is not saved, and Ziffr says so. |
+| **Lowest accepted**, **Highest accepted** | The **Accepted values** (the Allowed range), shown under "Use this to catch typing mistakes": the lowest and highest value this Metric can hold. Only the Metric Owner sees these two boxes (not for a calculated Metric or a Total). A value outside the range is not refused and not lost: it waits for an [Approval](15-actions.md#approving-a-value), and nothing on the charts is hidden. Widening the range lets the values that waited in; narrowing it leaves recorded values alone. Leave a box empty for no limit on that side. If nobody else can approve (no other person sees the Metric), the form says so: share the Metric with someone who can. |
 | **Attainment** | **As the workspace**, **By ratio** or **By distance**. Snapshots taken earlier keep the method they were taken with. |
 | **How a period's value is made** | The In-period Aggregation. Not shown for a Derived Metric. |
 | **Ask for a note** | When it [asks for a note](#asking-for-a-note). Changed with **Edit details…** by the owner and Editors. Not shown for a Derived Metric or a Total. |

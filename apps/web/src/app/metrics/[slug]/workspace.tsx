@@ -22,6 +22,7 @@ export function MetricWorkspace({
   points,
   forecast,
   forecastNote,
+  planned,
   markers,
   people,
   viewer,
@@ -43,6 +44,8 @@ export function MetricWorkspace({
   forecast: ForecastPoint[] | null;
   /** Why there is no forecast yet, such as for a yearly Metric with fewer than four years of values. */
   forecastNote?: string | null;
+  /** Planned values (GLOSSARY: Projection) of this Metric, drawn as a dashed line after the last actual value. */
+  planned?: Point[];
   markers: string[];
   people: Profile[];
   viewer: string;
@@ -68,13 +71,14 @@ export function MetricWorkspace({
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5 max-sm:hidden"><MousePointerClick className="size-3.5" /> <span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> a point to ask someone about it</span>
         <span className="flex flex-wrap items-center gap-3">
-          <Legend className="bg-[var(--target-band)]" label="Target range" />
+          <Legend className="bg-[var(--target-band)]" label="Target" />
+          {planned && planned.length > 0 && <Legend className="border-t-2 border-dashed border-[var(--chart-3)]" label="Planned values" />}
           {forecast && <Legend className="border-t-2 border-dashed border-[var(--muted-foreground)]" label="Forecast" />}
           {!forecast && forecastNote && <span>{forecastNote}</span>}
           {markers.length > 0 && <Legend className="rounded-full border border-chart-5 bg-chart-5/25" label="Action" />}
         </span>
       </div>
-      <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
+      <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} planned={planned} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
       {forecast && <JudgementLine className="mt-2" />}
       {/* On a phone only, under the chart, where the thumb is: the wide-screen hint sits above it. Space is kept so nothing moves. */}
       {points.length > 0 && <p className="mt-2 min-h-5 text-sm text-muted-foreground sm:hidden">Tap a point on the chart to ask someone about it</p>}

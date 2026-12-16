@@ -22,8 +22,8 @@ export function AllowedRangeGroup({ facts, isOwner }: { facts: RangeFacts; isOwn
   if (!facts.on) return null;
   const set = hasRange(facts.range);
   return (
-    <SettingsGroup title="Allowed range">
-      <Row k="Allowed range" help="A value outside it waits for someone's approval; nothing is lost or hidden.">
+    <SettingsGroup title="Accepted values">
+      <Row k="Accepted values" help="Use this to catch typing mistakes: a value outside it waits for someone's approval; nothing is lost or hidden. It is not the target.">
         {set ? rangeWords(facts.range) : <span className="text-muted-foreground">None.{isOwner ? " Set it with Edit details." : ""}</span>}
       </Row>
       {set && facts.outside > 0 && <Row k="Outside it">{facts.outside === 1 ? "1 recorded value is" : `${facts.outside} recorded values are`} outside the allowed range.</Row>}
