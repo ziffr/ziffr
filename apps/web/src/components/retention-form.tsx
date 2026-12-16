@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { isActionError, UNEXPECTED, type ActionError } from "@/lib/action-error";
 import { applyRetentionToAll, cancelMetricRetention, previewRetention, previewRetentionForAll, setMetricRetention, setWorkspaceRetention } from "@/app/retention-actions";
+import { History } from "lucide-react";
 import { PageCard, SettingsSection } from "@/components/page-templates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -197,7 +198,7 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
 
   const needsName = setting?.then === "delete";
   return (
-    <PageCard id="retention" title="Retention" className="text-sm">
+    <PageCard id="retention" title={<span className="flex items-center gap-2"><History aria-hidden className="size-4" /> Retention</span>} className="text-sm">
       <p className="mb-3 text-xs text-muted-foreground">How long values are kept, and what then happens to older ones. Nothing is condensed or deleted unless someone turns it on here, after seeing what it would do.</p>
       <p>Now: {retentionWords(retention)}.</p>
       {retention && <p className="text-xs text-muted-foreground">A daily job does it, in small steps, so a first run over many years of values takes several days.{status?.lastRunOn && <> It last looked on {dayWords(status.lastRunOn)}.</>}</p>}

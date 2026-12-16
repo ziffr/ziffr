@@ -1,7 +1,7 @@
 // The route a value takes into a Metric, drawn as three steps on its Settings tab (GLOSSARY: Submitter, Feed, Workflow):
 // who sends it, what checks it, and the Metric it lands in. A summary only; the controls below it change each step.
 // It takes names and counts the page already shows this person, never tokens or form codes.
-import { ArrowRight, ArrowDown } from "lucide-react";
+import { ArrowRight, ArrowDown, Route } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import type { Profile } from "@ziffr/core/types";
 
@@ -33,7 +33,7 @@ export function ValuesFlow({ computed, tokens, people: byId, workflows, workflow
   const workflowName = workflows.find((w) => w.id === workflowId)?.name ?? null;
   return (
     <section aria-label="The route of a value" className="py-1">
-      <h2 className="mb-3 text-base font-semibold">How a value gets in</h2>
+      <h2 className="mb-3 flex items-center gap-2 text-base font-semibold"><Route aria-hidden className="size-4" /> How a value gets in</h2>
       <ol className="flex flex-col gap-1 sm:flex-row sm:items-stretch sm:gap-2">
         <Step title="Sent by">
           {people.map((p) => <span key={p.id} className="inline-flex items-center gap-1.5"><Avatar p={p} size="sm" />{p.name.split(" ")[0]}</span>)}
