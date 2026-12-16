@@ -1,5 +1,5 @@
-// What stands beside a Metric's Overview (GLOSSARY: Action, Breakdown, Observation): what waits on someone, how the
-// latest total splits, and the last values. It shows only what the page passes: Actions this person may read and
+// What stands on a Metric's Overview besides its figures and chart (GLOSSARY: Action, Breakdown): what waits on someone and how the
+// latest total splits. It shows only what the page passes: Actions this person may read and
 // values of a Metric they see.
 import Link from "next/link";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
@@ -10,7 +10,6 @@ import type { Metric, YearStart } from "@ziffr/core/types";
 import { CardMore, PageCard } from "@/components/page-templates";
 import { SegmentLinks } from "@/components/segment-links";
 import { countryCode } from "@/lib/countries";
-import { periodRecordUrl } from "@/lib/period-record-url";
 import type { readableActions } from "@/lib/access";
 
 /** The Breakdown the page shows: the period asked for in `bp` if it has one, else the latest, and whether its rows add up. */
@@ -58,46 +57,7 @@ export function OpenQuestions({ metric, open, people, yearStart, className }: {
   );
 }
 
-/** The cards beside the Overview, each only where it has something to show. */
-export function OverviewAside({ metric, open, people, breakdown, setup, latest, yearStart, numberStyle }: {
-  metric: Metric;
-  /** The open Actions, newest period first. */
-  open: Action[];
-  people: Record<string, { name: string }>;
-  /** The Breakdown card, null for a Metric that has none; it comes as an element so the page can stream it after the headline. */
-  breakdown: React.ReactNode;
-  /** The "How this Metric works" card, last in the aside; it hides itself on a phone, where the page shows it under the figures. */
-  setup?: React.ReactNode;
-  /** The values, oldest first, with the periods not approved yet. Null where there is nothing to list. */
-  latest: { values: { period: string; value: number }[]; pending: string[]; mark: (period: string) => React.ReactNode } | null;
-  yearStart: YearStart;
-  numberStyle: NumberStyle;
-}) {
-  return (
-    <>
-      {/* From 768 px the questions stand here; on a phone the page shows them under the chart instead. */}
-      <OpenQuestions metric={metric} open={open} people={people} yearStart={yearStart} className="max-md:hidden" />
-      {breakdown}
-      {latest && (
-        <PageCard title="Latest values">
-          {/* Reads like the chart: oldest on top, newest at the bottom. */}
-          <ul className="flex flex-col divide-y divide-border text-sm">
-            {latest.values.slice(-5).map((p) => (
-              <li key={p.period} className="flex items-center justify-between gap-3 py-1.5 max-md:py-0">
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2"><Link href={periodRecordUrl(metric.slug, p.period)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(p.period, metric.period, yearStart)}</Link>{latest.pending.includes(p.period) && latest.mark(p.period)}</span>
-                <span className="fig shrink-0 whitespace-nowrap">{formatValue(metric, p.value, numberStyle)}</span>
-              </li>
-            ))}
-          </ul>
-          <CardMore href="?tab=history">All history</CardMore>
-        </PageCard>
-      )}
-      {setup}
-    </>
-  );
-}
-
-/** The Breakdown card beside the Overview: one period's rows, largest first, and the periods to switch to. */
+/** The Breakdown card of the Overview: one period's rows, largest first, and the periods to switch to. */
 export function BreakdownCard({ metric, breakdown, yearStart, numberStyle }: {
   metric: Metric;
   breakdown: ReturnType<typeof breakdownShown> & { href: (period: string) => string };

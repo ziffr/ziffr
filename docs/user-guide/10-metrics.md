@@ -288,7 +288,7 @@ What is replaced, kept and undone is on one page: [How your numbers are kept](08
 
 After **Create metric**, the Metric's page opens with the note "Metric created. It has no values yet." Under it, one sentence says what really happened: who got a form link and a first request and by which way ("Ana got a form link and a first request by email."); that nobody submits it yet, with where to add Submitters; or, when this Ziffr sends no email, that nothing was sent and the request waits in the Outbox. Only the Metric's owner, who made it, sees who was asked. In the demo, where nothing is really sent, the note ends with **Go to Replies**, which opens **Replies from people** under **Connectors**, **Coming in**, so you can answer the request there.
 
-On the Metric's Overview, **What you set up** (open right after you made it) stands in the right-hand column beside the figures, and on a phone under the figures and the line. It says in plain sentences how the Metric works: how often it is counted, what a second value for the same period does (a newer value replaces the older one, the first one stays, every value is kept, or several are added up, and then the total reads **so far** until the period is closed), who may send values and by which way, when it is asked for, who sees it, its unit and decimals, its target, your Alerts and its Workflow, or "No target, Alert or Workflow yet" with **Add a target**. Later the same summary stays on the Overview tab as **How this Metric works**, closed until you open it, for everyone who sees the Metric. It says only what you may see: **who is asked** is told to the Metric's owner alone, and people appear only as in **Who can see this**. An assistant that makes a Metric for you passes on the same sentences.
+The round **i** beside the Metric's name opens a read-only panel at the side, on every tab. Right after you made the Metric it opens by itself as **What you set up**; later it is titled **About this Metric**. It holds **How it is defined** and says in plain sentences how the Metric works: how often it is counted, what a second value for the same period does (a newer value replaces the older one, the first one stays, every value is kept, or several are added up, and then the total reads **so far** until the period is closed), who may send values and by which way, when it is asked for, who sees it, its unit and decimals, its target, your Alerts and its Workflow, or "No target, Alert or Workflow yet" with **Add a target**. The panel is there for everyone who sees the Metric. It says only what you may see: **who is asked** is told to the Metric's owner alone, and people appear only as in **Who can see this**. An assistant that makes a Metric for you passes on the same sentences.
 
 ## A Metric's page
 
@@ -336,7 +336,7 @@ On the **Settings** tab, an **Allowed range** block shows the range in words to 
 
 ## The Overview tab
 
-The tab starts with the numbers that matter, then the chart and the Comparisons. Beside them on a large screen, and below them on a smaller one, stand the open questions and tasks, the Breakdown and the latest values. On a phone, the open questions and tasks come higher: right under the chart, above the Comparisons.
+The tab is one column: the numbers that matter (the latest value, the change against the period before, and the target with how far you are from it, or **Set a target** where there is none), the open questions and tasks when there are any, the chart with its forecast, the Comparisons, and the Breakdown. Before there is anything to compare, a figure says what it waits for, such as "Shows from the second value." The full list of values is on the History tab.
 
 ### The latest numbers
 
@@ -415,11 +415,9 @@ The Metric Owner and the Metric's **Editors** change this tab. Everyone else see
 | **Note, for everyone who reads it** | A short note saved with the changed rows, such as "Budget 2027". |
 | **Save … changes** | Saves the changed rows. Rows without a period or a number are pointed out and not saved. |
 
-### Open questions and tasks, and the latest values
+### Open questions and tasks
 
 **Open questions and tasks** lists up to three Actions that are still open, newest period first, each with who it is assigned to; it is not shown when none is open. **All questions and tasks** opens the History tab.
-
-**Latest values** lists the last five values, oldest on top. Each period opens [its own page](#a-periods-page), and **All history** opens the History tab.
 
 ## The History tab
 

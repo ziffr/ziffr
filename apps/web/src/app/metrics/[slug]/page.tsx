@@ -13,7 +13,7 @@ import { resolverFrom } from "@ziffr/core/compare";
 import { whoCanBeAsked } from "@ziffr/core/questions";
 import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
-import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
+import { CalculationWords } from "@/components/calculation-note";
 import { TargetsEditor } from "./series-form";
 import { MetricTabs } from "./metric-tabs";
 import { LatestNote, metricNotes } from "./metric-notes";
@@ -40,7 +40,7 @@ import { canEditMetric } from "@ziffr/core/metrics";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
-import { MetricSetupCard } from "@/components/metric-setup-card";
+import { MetricInfo } from "@/components/metric-setup-card";
 import { WhoSubmits } from "./who-submits";
 import { PeriodLock } from "./period-lock";
 import { StopNotes } from "./stop-notes";
@@ -63,7 +63,7 @@ import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
-import { OpenQuestions, OverviewAside } from "./overview-aside";
+import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
 import { RecordValue } from "./record-value";
 import { Person } from "@/components/avatar";
@@ -250,25 +250,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
-  const hasAside = tab === "overview";
-  const aside = hasAside ? {
-    asideLabel: "About this metric",
-    aside: (
-      <OverviewAside metric={shown} open={open} people={peopleById} yearStart={yearStart} numberStyle={numberStyle}
-        breakdown={kind.breakdown ? (
-          <Suspense fallback={<div className="stock h-40 rounded-[var(--radius-card)]" aria-hidden />}>
-            <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
-          </Suspense>
-        ) : null}
-        setup={<Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="max-md:hidden" /></Suspense>}
-        latest={!derivedProblem && all.length > 0 ? { values: all, pending, mark: (period) => mark(period, true) } : null} />
-    ),
-  } : {};
-
   const header = {
     title: (
       <span className="flex flex-wrap items-center gap-2">
         {metric.name}
+        <Suspense fallback={null}><MetricInfo actor={actor} metricId={metric.id} slug={metric.slug} name={metric.name} justCreated={Boolean(sp.created && canEdit)} note={metric.calculation_note} derived={derived} formula={formula} /></Suspense>
         {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
       </span>
     ),
@@ -291,8 +277,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
-        {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
-        {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-3" />}
         <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
       </>
     ),
@@ -302,27 +286,29 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     <>
       <BackLink back={sp.back} />
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
-      <DetailPage {...header} {...aside}>
+      <DetailPage {...header}>
 
       {tab === "overview" && (
-        <>
-          <LatestFigures metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
+        <div className="flat-cards flat-wide flex min-w-0 flex-col gap-3">
+          <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
             <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} />
           )}
-          {/* On a phone the card stands under the figures and the line; from 768 px it is in the aside. */}
-          <Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="md:hidden" /></Suspense>
-          {/* On a phone the questions come before the comparisons; from 768 px they are in the aside. */}
-          <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
+          <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
           <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
           {/* Its own component, so the headline and the chart are not held up by working the Comparisons out. */}
           <ComparisonsCard slug={slug} targets={tSeries} full={Boolean(sp.full)} toDateHref={view({ full: null })} fullHref={view({ full: "1" })} />
           </Suspense>
-        </>
+          {kind.breakdown && (
+            <Suspense fallback={<div className="stock h-40 rounded-[var(--radius-card)]" aria-hidden />}>
+              <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
+            </Suspense>
+          )}
+        </div>
       )}
 
       {tab === "targets" && (
