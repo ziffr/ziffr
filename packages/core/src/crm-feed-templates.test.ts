@@ -1,5 +1,5 @@
 // The CRM sales forecast templates (docs/automations, spec 0043; GLOSSARY: Automation Template, Feed, Metric): HubSpot,
-// Salesforce and Pipedrive figures for the week that has just ended. Their Code nodes are run as n8n runs them, against
+// Salesforce, Pipedrive and Zoho CRM figures for the week that has just ended. Their Code nodes are run as n8n runs them, against
 // answers written after each CRM's API description, and the expressions of their requests are worked out the same way.
 // No n8n and no CRM account is used: whether the CRMs answer like this is tried by hand (each guide says if it was).
 import { createHmac } from "node:crypto";
@@ -17,7 +17,7 @@ type Nodes = Record<string, Item[]>;
 const load = (crm: string) => JSON.parse(readFileSync(repoFile(`docs/automations/${crm}-forecast-feed.json`), "utf8")) as Workflow;
 const nodeOf = (wf: Workflow, name: string) => wf.nodes.find((n) => n.name === name)!;
 const one = (json: Param): Item[] => [{ json }];
-const CRMS = ["hubspot", "salesforce", "pipedrive"] as const;
+const CRMS = ["hubspot", "salesforce", "pipedrive", "zoho"] as const;
 /** The requests of a template that go to Ziffr; every other one reads the CRM. */
 const TO_ZIFFR = ["What is filled", "Send to Ziffr", "What Ziffr recorded"];
 const crmReads = (wf: Workflow) => wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && !TO_ZIFFR.includes(n.name));
@@ -103,6 +103,14 @@ const pipedrive = (o: { won?: Item[]; open?: Item[] } = {}): Nodes => ({
 });
 
 const PIPEDRIVE_ONLY = { commitMetric: undefined, bestCaseMetric: undefined };
+
+const zt = (Owner: unknown, sum: number | null, extra: Param = {}) => ({ Owner, "SUM(Amount)": sum, "COUNT(Amount)": 2, "COUNT(Stage)": 2, ...extra });
+/** Zoho: grouped totals; the owner comes as an object with an id, or as the id alone. */
+const zoho = (o: { won?: Param; open?: Param } = {}): Nodes => ({
+  "Read won totals": one(o.won ?? { data: [zt({ id: "11", name: "SECRET Ana" }, 150.25), zt("22", 1000)], info: { count: 2, more_records: false } }),
+  "Read open totals": one(o.open ?? { data: [zt("11", 200), zt({ id: "22" }, 700, { "COUNT(Amount)": 1 })], info: { count: 2, more_records: false } }),
+});
+const ZOHO_ONLY = { ...PIPEDRIVE_ONLY, zohoApiDomain: "https://www.zohoapis.eu", currency: "", wonStages: "", lostStages: "" };
 
 describe("CRM forecast templates: the week and the quarter", () => {
   const week = async (at: string, o: { zone?: string; yearStart?: number; metrics?: Param[]; settings?: Param } = {}, crm = "hubspot") =>
@@ -726,11 +734,66 @@ describe("attio-forecast-feed.json: near-time updates by Attio's webhook", () =>
   });
 });
 
+describe("zoho-forecast-feed.json", () => {
+  const wf = load("zoho");
+  const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string } = {}) => flow("zoho", reads, { ...o, settings: { ...ZOHO_ONLY, ...o.settings } });
+  const questions = async (settings: Param = {}) => {
+    const nodes: Nodes = { Settings: settings_({ ...ZOHO_ONLY, ...settings }), "What is filled": overview(), Owners: one({ owners: [] }) };
+    nodes.Week = await run(wf, "Week", nodes, { at: MID_QUARTER });
+    return (await run(wf, "Questions", nodes, { at: MID_QUARTER }))[0].json as { won: string; open: string };
+  };
+  const settings_ = (o: Param) => settings(o);
+  it("only reads: two COQL POSTs to the data centre of the Settings, side by side into one merge, retried", () => {
+    expect(crmReads(wf).map((n) => n.name)).toEqual(["Read won totals", "Read open totals"]);
+    for (const n of crmReads(wf)) {
+      expect(n.parameters).toMatchObject({ method: "POST", nodeCredentialType: "zohoOAuth2Api" });
+      expect(String(n.parameters.url)).toContain("/crm/v7/coql");
+      expect(worked(n.parameters.url, { Settings: settings({ zohoApiDomain: "https://www.zohoapis.eu/" }) })).toBe("https://www.zohoapis.eu/crm/v7/coql");
+      expect(worked(n.parameters.url, { Settings: settings({ zohoApiDomain: "https://evil.example" }) })).toBe("/crm/v7/coql");
+      expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
+    }
+    expect(wf.connections.Questions.main[0].map((c) => c.node)).toEqual(["Read won totals", "Read open totals"]);
+    expect(wf.connections["Totals read"].main[0][0].node).toBe("Figures");
+  });
+  it("asks the dates of the week and quarter, grouped by owner, with checked stage names", async () => {
+    const q = await questions();
+    expect(q.won).toBe("select Owner, SUM(Amount), COUNT(Amount), COUNT(Stage) from Deals where (Stage in ('Closed Won')) and (Closing_Date >= '2026-10-01') and (Closing_Date <= '2026-10-18') group by Owner");
+    expect(q.open).toContain("(Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')) and (Closing_Date >= '2026-10-01') and (Closing_Date <= '2026-12-31')");
+    expect((await questions({ currency: "usd", wonStages: "Won, Signed" })).won).toContain("select Owner, Currency, SUM(Amount)");
+    await expect(questions({ wonStages: "x') or (1=1" })).rejects.toThrow(/stage names/);
+    await expect(questions({ currency: "EURO" })).rejects.toThrow(/three letters/);
+  });
+  it("adds up the totals, takes the owner as an id or an object, and sends no name", async () => {
+    const r = await run_(zoho());
+    expect(values(r)).toEqual({ closed: 1150.25, pipeline: 900 });
+    expect(r.notes).toMatch(/1 deal\(s\) have no amount/);
+    expect(JSON.stringify(r.sent)).not.toMatch(/SECRET/);
+    expect(values(await run_(zoho(), { owners: [{ owner: "11", closed: "closed-ana", pipeline: "pipeline-ana" }] }))).toMatchObject({ "closed-ana": 150.25, "pipeline-ana": 200 });
+  });
+  it("has no commit or best case", async () => {
+    await expect(run_(zoho(), { owners: [{ owner: "11", commit: "commit-ana" }] })).rejects.toThrow(/“commit” is not known/);
+    expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase/);
+  });
+  it("takes a query that found nothing (no body) as an empty list, and stops on a refused or oversized answer", async () => {
+    await expect(run_(zoho({ won: {}, open: {} }))).rejects.toThrow(/showed no deal at all/);
+    await expect(run_(zoho({ won: {} }))).resolves.toBeTruthy();
+    await expect(run_(zoho({ open: { data: [], info: { more_records: true } } }))).rejects.toThrow(/more groups/);
+    await expect(run_(zoho({ open: { message: "no" } }))).rejects.toThrow(/did not answer/);
+  });
+  it("adds up one currency only when one is named, and takes only a Zoho address", async () => {
+    const eur = (Owner: string, sum: number, Currency: string) => zt(Owner, sum, { Currency });
+    const reads = (c: string) => zoho({ won: { data: [eur("11", 5, "EUR")] }, open: { data: [eur("11", 7, c)] } });
+    await expect(run_(reads("USD"), { settings: { currency: "eur" } })).rejects.toThrow(/not in EUR \(USD\)/);
+    await expect(run_(reads("EUR"), { settings: { currency: "eur" } })).resolves.toBeTruthy();
+    await expect(run_(zoho(), { settings: { zohoApiDomain: "https://www.zohoapis.evil.example" } })).rejects.toThrow(/zohoApiDomain/);
+  });
+});
+
 describe("CRM forecast templates: shape", () => {
-  const logins = { hubspot: ["api.hubapi.com", "HubSpot App Token"], salesforce: ["acme.my.salesforce.com", "Salesforce account"], pipedrive: ["api.pipedrive.com", "Pipedrive API Token"], attio: ["api.attio.com", "Attio API Key"] } as const;
+  const logins = { hubspot: ["api.hubapi.com", "HubSpot App Token"], salesforce: ["acme.my.salesforce.com", "Salesforce account"], pipedrive: ["api.pipedrive.com", "Pipedrive API Token"], zoho: ["www.zohoapis.eu", "Zoho account"], attio: ["api.attio.com", "Attio API Key"] } as const;
   for (const crm of [...CRMS, "attio"] as const) {
     it(`${crm}: the Feed Key goes only to Ziffr, and the CRM login only to the CRM`, () => {
-      const nodes: Nodes = { Settings: settings() };
+      const nodes: Nodes = { Settings: settings({ zohoApiDomain: "https://www.zohoapis.eu" }) };
       const requests = load(crm).nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest") as (N8nNode & { credentials: Record<string, { name: string }> })[];
       const to = (n: N8nNode) => new URL(String(n.parameters.url).startsWith("=") ? worked(String(n.parameters.url).replaceAll("$json.key", "'key'"), nodes) : String(n.parameters.url));
       const [host, login] = logins[crm];
@@ -755,7 +818,7 @@ describe("CRM forecast templates: shape", () => {
       const wf = load(crm);
       const code = String(nodeOf(wf, "Owners").parameters.jsCode).replace("  // { owner", "  { owner");
       const owners = ((await (vm.runInNewContext(`(async function(){${code}})`) as () => Promise<Item[]>)())[0].json.owners) as Param[];
-      expect(Object.keys(owners[0])).toEqual(crm === "pipedrive" ? ["owner", "closed", "pipeline"] : ["owner", "closed", "pipeline", "commit", "bestCase"]);
+      expect(Object.keys(owners[0])).toEqual(crm === "pipedrive" || crm === "zoho" ? ["owner", "closed", "pipeline"] : ["owner", "closed", "pipeline", "commit", "bestCase"]);
     });
   }
 });

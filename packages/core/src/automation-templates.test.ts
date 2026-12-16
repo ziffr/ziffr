@@ -85,8 +85,10 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait", "n8n-nodes-base.merge"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
+/** Reads that run beside another one, so the walk along the first output of each node does not meet them. */
+const SIDE_BY_SIDE: Record<string, string[]> = { "zoho-forecast-feed.json": ["Read open totals"] };
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
 /** The quarters of a Fiscal Year from January, as the Period node of the Attio template lists them, up to and including the Nth. */
 const attioQuarters = (year: number, upTo: number) =>
@@ -756,6 +758,7 @@ describe("every Feed template meets the same contract", () => {
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
     "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
+    "zoho-forecast": crm({ "Read won totals": [{ json: { data: [{ Owner: { id: "5" }, "SUM(Amount)": 7, "COUNT(Amount)": 1, "COUNT(Stage)": 1, Currency: "EUR" }] } }], "Read open totals": [{ json: { data: [{ Owner: "5", "SUM(Amount)": 9, "COUNT(Amount)": 1, "COUNT(Stage)": 1, Currency: "EUR" }] } }] }),
   };
   it("has a fixture for each template listed, and none for one that is not", () => {
     expect(Object.keys(SOURCES).sort()).toEqual(ids.map((t) => t.id).sort());
@@ -823,7 +826,7 @@ describe("every Feed template meets the same contract", () => {
         expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
         expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !PARALLEL_READS.has(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
+        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !PARALLEL_READS.has(n.name) && !(SIDE_BY_SIDE[t.file] ?? []).includes(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
       });
       it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();
