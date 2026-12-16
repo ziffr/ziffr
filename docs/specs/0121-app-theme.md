@@ -59,6 +59,17 @@ An App Look is worth little if some corners ignore it. Three measures, all part 
 
 Rule for the future: a new component takes its colours, fonts, corners and shadows from the variables. A new variable is added to the token file and the allowed list together, not invented in a component. This goes into `CONTRIBUTING.md` with slice 2.
 
+## One look and feel: a conformance scan
+
+Colours are one part. The owner's bar is a calm, professional, consistent app: every page built the same way, controlled by design principles, the App Look and the Theme. Today's shared parts: `page-templates.tsx` (`PageCard`, `DetailPage`), the Route Tiers table (`lib/route-tiers.ts`), the phone viewport check, and the rules in `docs/guides/phone-screens.md` and `components.md`. What is missing is a statement of the few layouts a page may have, and a scan that holds every page to it.
+
+- **The default App Look is today's look.** It is Ziffr Light and Ziffr Dark as generated from `tokens.json`; nothing changes visually until someone picks another look.
+- **Page layouts, a short fixed list:** reading column (one column, width set by one variable, today 48rem), wide (tables, canvases, dashboards), full (presentations), and the phone shell. Each route in the Route Tiers table also names its layout; a test fails until a new page does. Alignment is part of the layout (left-aligned column, not centred, unless the layout says so).
+- **One way to open more:** a side Sheet for editing one thing in context, a dialog only for a short question or a confirmation, a bottom sheet on a phone. One size and one header/footer pattern for each, from shared components; a screen may not build its own.
+- **A static scan** (in `pnpm precheck`): pages use the page templates, overlays use the shared Sheet and Dialog components, no page sets its own max width, padding or alignment outside the layout variables.
+- **A browser scan** (viewport check extended, run in CI as the phone check is): for every route in the table at 390 and 1280 wide, light and dark, it measures the content column width and alignment, the width and edge of Sheets and dialogs, header and button placement, and sideways scroll, and compares them to the layout the route declares. Differences are listed per route.
+- **First run is an audit:** it lists every page that differs today (for example the Metric page's 48rem column against a wide one elsewhere), and the owner decides which layout each belongs to before pages are changed.
+
 ## Not in this spec
 
 Changing layout, adding new components or custom CSS. Per-person looks. Looks per dashboard (that is the Theme). Changing the Ziffr wordmark artwork: whether the Workspace logo may replace it in the side bar is a question below.
