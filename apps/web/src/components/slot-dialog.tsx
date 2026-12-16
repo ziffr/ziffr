@@ -3,7 +3,7 @@
 // slot drawn as small multiples. Team templates and built-in ones ask the same way; once every slot is filled, a
 // Preview shows the widget with the chosen metrics before it is placed (spec 0011). It is drawn in the side panel (spec 0050).
 import { useCallback, useRef, useState } from "react";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import { Button } from "@/components/ui/button";
 import { fillsComplete, fromTemplate } from "@ziffr/core/team-templates";
 import { templateOf } from "@/views/templates";
@@ -113,7 +113,7 @@ function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked;
         if (ready) onDone(fills);
       }}
     >
-      <SlotFills slots={slots} metrics={inUse(data.metrics)} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />
+      <SlotFills slots={slots} metrics={pickable(data.metrics)} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />
       {ready && withOffered && <p className="text-xs text-muted-foreground">The preview is left out while an offered Metric is picked. It is drawn once the widget is added.</p>}
       {preview && (
         <div className="space-y-1">

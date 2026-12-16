@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ListChecks } from "lucide-react";
 import type { MenuEntry } from "@/components/object-toolbar";
 import type { MetricSet } from "@ziffr/core/dashboard-metric-set";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import type { CanvasData } from "@ziffr/core/types";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -102,7 +102,7 @@ function MetricSetForm({ dashboardId, data }: { dashboardId: number; data: Canva
       )}
       <NativeSelect className="w-full max-md:[&_select]:h-11" aria-label="Add a Metric to the set" value="" disabled={busy} onChange={(e) => e.target.value && save([...ids, Number(e.target.value)])}>
         <option value="">Add a Metric…</option>
-        {inUse(data.metrics).filter((m) => free(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        {pickable(data.metrics).filter((m) => free(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
       </NativeSelect>
     </div>
   );

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { setTransform, type Layout } from "react-grid-layout";
 import { Plus } from "lucide-react";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import type { CanvasData, Widget } from "@ziffr/core/types";
 import type { DropSource } from "@/app/canvas-actions";
@@ -36,7 +36,7 @@ type Options = {
 /** The first Metric by name that no widget here draws, for the panel to start with: "Show another number". */
 function notShown(data: CanvasData, widgets: Widget[]): number | null {
   const drawn = new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)));
-  return inUse(data.metrics).sort((a, b) => a.name.localeCompare(b.name)).find((m) => !drawn.has(m.id))?.id ?? null;
+  return pickable(data.metrics).sort((a, b) => a.name.localeCompare(b.name)).find((m) => !drawn.has(m.id))?.id ?? null;
 }
 
 /** The widget just added is scrolled into view once the page has it, as it may land below the fold. Call what is returned before adding. */

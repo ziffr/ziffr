@@ -2,7 +2,7 @@
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -263,7 +263,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       {slotFill.dialog}
       {metricSet.window}
       {snapshotEntry.dialogs}
-      {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={inUse(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
+      {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={pickable(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
       {makingDeck && current && <MakeDeckDialog key={current.id} source={{ dashboardId: current.id, snapshots: snapshots.filter((s) => s.shownAt) }} onClose={() => setMakingDeck(false)} />}
       {del.dialog}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}

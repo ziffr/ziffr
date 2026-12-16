@@ -21,14 +21,7 @@ export class HideRefused extends Error {
   }
 }
 
-/** Whether a Metric is hidden from lists: pure, so browser code may use it too. */
-export const isHidden = (m: { hidden_from_lists?: boolean | null }): boolean => Boolean(m.hidden_from_lists);
-
-/** The ONE filter every list of Metrics calls (main list, Search, `find`, pickers, API and MCP lists, Heads-ups, Offer
- * picker), so no surface forgets the switch. Lists that show hidden Metrics to the people who set it separate them first. */
-export function listable<T extends { hidden_from_lists?: boolean | null }>(metrics: readonly T[]): T[] {
-  return metrics.filter((m) => !isHidden(m));
-}
+export { isHidden, listable } from "./hidden-filter";
 
 /** What stands in the way of hiding this Metric, as plain phrases (empty when nothing does). Counts and kinds only: it
  * never names a dashboard, deck or person the actor may not see. */

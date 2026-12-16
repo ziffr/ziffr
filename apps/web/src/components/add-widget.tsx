@@ -9,7 +9,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { ChevronRight, GripVertical, Info, Plus, Search, Sigma, StickyNote, Trash2 } from "lucide-react";
 import { tellApart } from "@ziffr/core/metric-names";
-import { inUse } from "@ziffr/core/metric-row";
+import { pickable } from "@ziffr/core/metric-row";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { sampleDesignWidget } from "@ziffr/core/design-files";
@@ -80,7 +80,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   const people = Object.fromEntries(data.people.map((p) => [p.id, p]));
   const firstName = (id: string) => people[id]?.name.split(" ")[0] ?? "someone";
   // Archived Metrics are not offered (GLOSSARY: Archived Metric).
-  const choices = useMemo(() => inUse(data.metrics).sort((a, b) => a.name.localeCompare(b.name)), [data.metrics]);
+  const choices = useMemo(() => pickable(data.metrics).sort((a, b) => a.name.localeCompare(b.name)), [data.metrics]);
   // Metrics with the same name are told apart by owner, then period and unit.
   const notes = tellApart(choices, firstName);
   const [picked, setPicked] = useState(metricId);
