@@ -67,8 +67,10 @@ export const needsSlides = (file) => matches(NEEDS_SLIDES, file);
 export function scope({ event, files, calculates }) {
   const known = Array.isArray(files) && files.length > 0;
   const pictures = !known || files.some((file) => matches(DRAWING, file));
-  if (event !== "pull_request") return { slides: true, pictures, database: true, numbers: true };
-  return { slides: !known || files.some(needsSlides), pictures, database: !known || files.some(needsDatabase), numbers: !known || calculates !== false };
+  if (event !== "pull_request") return { slides: true, pictures, database: true, numbers: true, heavy: true };
+  return { slides: !known || files.some(needsSlides), pictures, database: !known || files.some(needsDatabase), numbers: !known || calculates !== false,
+    // The core's slow simulations (packages/core/src/test/heavy-tests.ts) run for a change to calculation code, never skipped by guess.
+    heavy: !known || calculates !== false };
 }
 
 /**
@@ -83,7 +85,7 @@ export function gate(result, { event, labelled, files }) {
   const run = code && labelled;
   const known = Array.isArray(files) && files.length > 0;
   const unit = !(known && files.every((file) => matches(NO_UNIT, file))) && (labelled || !code);
-  return { slides: result.slides && run, pictures: result.pictures, database: result.database && run, numbers: result.numbers && run, unit, code, unlabelled: code && !labelled };
+  return { ...result, slides: result.slides && run, database: result.database && run, numbers: result.numbers && run, unit, code, unlabelled: code && !labelled };
 }
 
 /**

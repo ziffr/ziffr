@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 import { applyShort, gate, hasFullChecks, needsDatabase, needsSlides, scope } from "./ci-scope.mjs";
 
-const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
+// `heavy` (the core's slow simulations) has its own test at the end; the others compare what the four main parts need.
+const without = ({ heavy, ...rest }) => rest;
+const pull = (files, calculates = false) => without(scope({ event: "pull_request", files, calculates }));
 const all = { slides: true, pictures: true, database: true, numbers: true };
 
 test("a pull request of documents no test reads runs none of the skippable parts", () => {
@@ -54,8 +56,8 @@ test("when what changed is not known, everything runs", () => {
 
 test("anything but a pull request runs everything; pictures only for drawing code", () => {
   for (const event of ["push", "merge_group", undefined]) {
-    assert.deepEqual(scope({ event, files: ["CONTRIBUTING.md"], calculates: false }), { ...all, pictures: false });
-    assert.deepEqual(scope({ event, files: null, calculates: false }), all);
+    assert.deepEqual(without(scope({ event, files: ["CONTRIBUTING.md"], calculates: false })), { ...all, pictures: false });
+    assert.deepEqual(without(scope({ event, files: null, calculates: false })), all);
   }
 });
 
@@ -135,4 +137,14 @@ test("everything the database tests import is on the list that runs them", async
   const files = Object.keys(metafile.inputs).filter((file) => !file.includes("node_modules"));
   assert.ok(files.some((file) => file.startsWith("packages/core/src/")), "the core is among the imports");
   assert.deepEqual(files.filter((file) => !needsDatabase(file)), []);
+});
+
+test("the core's slow simulations: skipped only on a pull request in which no calculation path changed", () => {
+  assert.equal(scope({ event: "pull_request", files: ["packages/core/src/workspace-export.ts"], calculates: false }).heavy, false);
+  assert.equal(scope({ event: "pull_request", files: ["packages/core/src/methods/fit.ts"], calculates: true }).heavy, true);
+  assert.equal(scope({ event: "pull_request", files: ["README.md"], calculates: undefined }).heavy, true, "unknown answers run them");
+  assert.equal(scope({ event: "pull_request", files: null, calculates: false }).heavy, true, "unknown files run them");
+  for (const event of ["push", "merge_group", undefined]) assert.equal(scope({ event, files: ["README.md"], calculates: false }).heavy, true, String(event));
+  const gated = gate(scope({ event: "pull_request", files: ["packages/core/src/workspace-export.ts"], calculates: false }), { event: "pull_request", labelled: true, files: ["packages/core/src/workspace-export.ts"] });
+  assert.equal(gated.heavy, false);
 });
