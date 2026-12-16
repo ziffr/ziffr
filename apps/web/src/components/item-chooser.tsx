@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { agoText, periodText } from "@/lib/export-list";
-import { cn } from "@/lib/utils";
 
 /** One item to tick. A Metric has `group` (its first Tag) and figures; a dashboard, deck or Workflow lists the Metrics it `uses`. */
 export type ChooserItem = { kind: string; id: number; name: string; group?: string | null; uses?: number[]; values?: number; lastPeriod?: string | null; lastLoadedAt?: string | null; note?: string };
@@ -99,7 +98,7 @@ export function ItemChooser({ items, sections, chosen, onChange, bringers, searc
                     {kind === "metric" && (
                       <div role="group" aria-label="Show Metrics" className="flex flex-wrap gap-2 px-4 pb-2">
                         {([["all", "All", list.length], ["data", "With data", list.filter(hasData).length], ["none", "No data yet", list.filter((i) => !hasData(i)).length]] as const).map(([f, label, count]) => (
-                          <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setFilter(f); setLimit(PAGE); }} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm", filter === f ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted")}>{label}<span className="tabular-nums opacity-70">{count.toLocaleString("en")}</span></button>
+                          <Button key={f} type="button" variant={filter === f ? "default" : "outline"} aria-pressed={filter === f} onClick={() => { setFilter(f); setLimit(PAGE); }} className="min-h-11 gap-1.5 rounded-full px-4">{label}<span className="tabular-nums opacity-70">{count.toLocaleString("en")}</span></Button>
                         ))}
                       </div>
                     )}
@@ -121,7 +120,7 @@ export function ItemChooser({ items, sections, chosen, onChange, bringers, searc
                             <NativeCheckbox checked={chosen.has(key(i))} disabled={Boolean(by)} onChange={(e) => tick(i, e.target.checked)} className="mt-0.5 size-5 md:mt-0" />
                             <span className="min-w-0">
                               <span className="[overflow-wrap:anywhere] font-medium">{i.name}</span>
-                              {by && <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">needed by {by.slice(0, 2).join(", ")}{by.length > 2 ? ` and ${by.length - 2} more` : ""}</span>}
+                              {by && <span className="ml-2 text-sm font-medium text-good">needed by {by.slice(0, 2).join(", ")}{by.length > 2 ? ` and ${by.length - 2} more` : ""}</span>}
                               {bringers.includes(i.kind) && <span className="block text-sm text-muted-foreground">{(i.uses?.length ?? 0) === 1 ? "1 Metric comes" : `${i.uses?.length ?? 0} Metrics come`} with it</span>}
                               {i.note && <span className="block text-sm text-muted-foreground">{i.note}</span>}
                               {i.kind === "metric" && (hasData(i)
