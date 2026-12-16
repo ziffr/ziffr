@@ -111,6 +111,8 @@ export const AUDIT_KINDS = {
   "metric.archived": "archived the Metric",
   "metric.readings_consolidated": "consolidated the readings of a period of",
   "metric.restored": "brought back the Metric",
+  "metric.hidden": "hid the Metric from lists",
+  "metric.unhidden": "showed the Metric in lists again",
   "metric.retention_set": "set the Retention of",
   "metric.retention_cancelled": "cancelled the Retention of",
   "retention.run": "ran the Retention of",
