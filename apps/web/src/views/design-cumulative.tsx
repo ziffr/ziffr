@@ -13,6 +13,7 @@ import { formatValue, longUnit, tickUnit } from "@ziffr/core/format";
 import { againstTarget } from "@ziffr/core/running-total";
 import { ApprovalMark } from "./approval-mark";
 import type { DesignValues } from "./design-view";
+import { toneColour } from "./chart-colours";
 import { useBoxSize } from "./use-box-size";
 import { useWidgetScale } from "./widget-scale";
 
@@ -65,7 +66,7 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<type
   const B = fs * 2.4;
   const x = (at: number) => L + (model.slots > 1 ? (at / (model.slots - 1)) * (W - L - R) : 0);
   const y = (n: number) => H - B - ((n - bottom) / (top - bottom)) * (H - B - T);
-  const tone = model.status === "off" ? "var(--bad)" : model.status === "on" ? "var(--good)" : "var(--chart-1)";
+  const tone = toneColour(model.status === "off" ? "bad" : model.status === "on" ? "good" : "neutral");
   // Beside a dashed line of Projections the target is dotted, so the two are not read as each other.
   const targetDash = model.lines.some((l) => l.key === "expected") ? "2 3" : "5 3";
   const stroke: Record<string, { color: string; width: number; dash?: string; opacity?: number }> = {
