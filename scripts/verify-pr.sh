@@ -50,7 +50,7 @@ echo "verify-pr: base $(git rev-parse --short "$base"), $(printf '%s\n' "$change
 # ALWAYS
 if command -v gitleaks >/dev/null; then
   run "gitleaks (commits since base)" gitleaks git --no-banner --log-opts "$base..HEAD" .
-  run "gitleaks (working tree)" gitleaks dir --no-banner .
+  # No scan of the whole folder: `gitleaks dir .` ignores .gitignore, reads node_modules and build output (20+ CPU minutes on a busy machine), and a push sends only commits, which the line above covers. CI scans the whole history too.
   note "fake secrets in tests must contain 'fakekey' or be built from parts"
 else skip gitleaks "not installed (brew install gitleaks)"; fi
 
