@@ -39,7 +39,7 @@ Under a Metric's name, its **Tags** show as small chips, at most three and then 
 
 In the same row, **Origin** (**Made here**, or a Starter Kit) and **Kind** (**Takes values** or **Calculated**) narrow the list further, together with the Tags. Each shows only when there is more than one choice; click a picked one again to drop it. A Guest is shown no Starter Kit and no **Origin**.
 
-A Metric you set to **Hide from lists** (see [Hiding a Metric from lists](#hiding-a-metric-from-lists)) is not in the list. Its Metric Owner and the Workspace Owners see a collapsed block **Hidden (n)** under the list instead; each row there opens the Metric's page. Everyone else sees no sign of it.
+A Metric you set to **Hide from lists** (see [Hiding a Metric from lists](#hiding-a-metric-from-lists)) is not in the list. Its Metric Owner and the Workspace Owners see a collapsed block **Hidden (n)** under the list instead, and a **Hidden** entry with the same number in the **Tag** row above the list; the entry opens the block, and each row there opens the Metric's page. The numbers beside the Tags do not count hidden Metrics. Everyone else sees no sign of it: no block, no **Hidden** entry, and Tag numbers without hidden Metrics.
 
 **Sort** above the list sets the order: **Oldest first** (the order they were made, and what you see until you choose), **Newest created**, **Name**, **Last updated** (the Metric with the latest value first, those without a value last), **Due date** (**Late** first, then the soonest, those with nothing due last) and **Off target first**. On a computer you can also click the column heads **Metric**, **Latest** and **Target** to sort by them; click the same head again to reverse the order, and an arrow marks the current one. The order is in the page address like the filters, so a link keeps it, and it only reorders the Metrics you already see.
 
@@ -544,7 +544,7 @@ A Derived Metric's formula is shown here, but not edited: to change it, make a n
 
 ### Hiding a Metric from lists
 
-A Metric that only feeds a calculation, such as a raw count you never look at yourself, can be hidden. On its page, under **Details**, the **In lists** row has a switch **Hide from lists**: the Metric then stays out of lists and pickers and can still be used in calculated Metrics. Only the Metric Owner and the Workspace Owners see the switch. It hides nothing from anyone's permissions: whoever may see the Metric still opens it by its address and sees it where it is already drawn. The same switch is under the form of a calculated Metric, so a Metric you make only as an intermediate step can be hidden from the start. Metrics of the demo cannot be hidden.
+A Metric that only feeds a calculation, such as a raw count you never look at yourself, can be hidden. On its page, under **Details**, the **In lists** row has a switch **Hide from lists**: the Metric then stays out of lists and pickers and can still be used in calculated Metrics. Only the Metric Owner and the Workspace Owners see the switch. It hides nothing from anyone's permissions: whoever may see the Metric still opens it by its address and sees it where it is already drawn. The same switch, **Hide from lists** under **In lists**, is on the **New metric** form, for a Metric you report and for a calculated one, so a Metric you make only as an intermediate step can be hidden from the start. A duplicate starts shown. Metrics of the demo cannot be hidden.
 
 ### Calculated from other Metrics
 

@@ -75,8 +75,9 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; sort?: string | string[]; order?: string | string[] }> }) {
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
   const sp = await searchParams;
+  const showHidden = sp.hidden === "1";
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
   // Metrics this person may see, so a word never shows what is out of their sight. A word that is none of them matches nothing.
   const picked = tagsFromParam(sp.tag);
@@ -133,7 +134,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   ).map((r) => r.m);
   const pickedKeys = new Set(picked.map((t) => t.toLowerCase()));
   // A Tag's count is what this view lists: Archived Metrics count under Archived only.
-  const offered = sight.tags.map((t) => ({ name: t.name, n: showArchived ? t.archived : t.metrics - t.archived })).filter((t) => t.n > 0 || pickedKeys.has(t.name.toLowerCase()));
+  // Hidden Metrics are not counted, so a Tag's number never says they exist; those who may set the switch get "Hidden (n)" instead.
+  const listedHere = new Set(listable(viewAll).map((m) => m.id));
+  const tagCount = new Map<string, number>();
+  for (const [id, names] of sight.namesByMetric) if (listedHere.has(id)) for (const n of names) tagCount.set(n, (tagCount.get(n) ?? 0) + 1);
+  const offered = sight.tags.map((t) => ({ name: t.name, n: tagCount.get(t.name) ?? 0 })).filter((t) => t.n > 0 || pickedKeys.has(t.name.toLowerCase()));
   const toggled = (name: string) => (pickedKeys.has(name.toLowerCase()) ? picked.filter((p) => p.toLowerCase() !== name.toLowerCase()) : [...picked, name]);
   // The address with one filter changed and the others kept.
   const href = (change: { tags?: string[]; archived?: boolean } & MoreFilters = {}) =>
@@ -181,9 +186,13 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         </nav>
       )}
 
-      {(offered.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || filtered) && (
+      {(offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || filtered) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <FilterRow label="Tag" name="Tags" choices={offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) }))} />
+          <FilterRow label="Tag" name="Tags" choices={[
+            ...offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) })),
+            // Only for who may set the switch (hiddenMetrics is empty for everyone else): it opens the Hidden block below, not a second list.
+            ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
+          ]} />
           <FilterRow label="Origin" choices={originChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === origin, href: href({ origin: c.value === origin ? null : c.value }) }))} />
           <FilterRow label="Kind" choices={kindChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === kind, href: href({ kind: c.value === kind ? null : c.value }) }))} />
           {filtered && <Link href={none} className="inline-flex items-center text-xs text-muted-foreground underline max-md:min-h-11 max-md:min-w-11 max-md:text-sm pointer-coarse:min-h-11">Clear</Link>}
@@ -294,7 +303,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       )}
       {hiddenMetrics.length > 0 && (
         // Closed until opened; each row opens the Metric's page, where the switch is turned off again.
-        <details className="stock rounded-[var(--radius-card)]">
+        <details id="hidden-metrics" open={showHidden} className="stock rounded-[var(--radius-card)] scroll-mt-20">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Hidden ({hiddenMetrics.length})</summary>
           <p className="px-4 pb-2 text-xs text-muted-foreground">Left out of lists and pickers, and still used in calculated Metrics. Only you and the Workspace Owners see this block.</p>
           <ul className="divide-y divide-border border-t border-border">

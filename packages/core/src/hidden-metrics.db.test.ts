@@ -7,6 +7,7 @@ import { describedFrom } from "./deck-edits";
 import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { HideRefused, listable, setMetricHidden } from "./hidden-metrics";
+import { createMetric } from "./metrics";
 import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
 import { offeredSetup } from "./test/offered-fixtures";
@@ -164,6 +165,15 @@ describe("a hidden Metric keeps working", () => {
     const all = await getMetrics(w.id);
     expect(all.find((x) => x.id === m.id)!.hidden_from_lists).toBe(true);
     expect(listable(all).map((x) => x.id).sort()).toEqual([revenue.id, made.id].sort());
+  });
+
+  it("a new Metric is hidden from the start only when asked", async () => {
+    const { w, ben } = await setup();
+    const actor = w.actor(ben, "member");
+    const plain = await createMetric(actor, { name: "Plain" });
+    const falsy = await createMetric(actor, { name: "Not asked", hidden: false });
+    const asked = await createMetric(actor, { name: "Asked", hidden: true });
+    expect([await hiddenOf(plain.id), await hiddenOf(falsy.id), await hiddenOf(asked.id)]).toEqual([false, false, true]);
   });
 
   it("listable is pure: a Metric without the field is listed", () => {

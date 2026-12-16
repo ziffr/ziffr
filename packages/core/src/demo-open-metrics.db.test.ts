@@ -14,6 +14,7 @@ import { visitingDemo } from "./demo-visiting";
 import { resetDemoWorkspace } from "./demo-reset";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { archiveMetric, restoreMetric } from "./archived-metrics";
+import { setMetricHidden } from "./hidden-metrics";
 import { createDerivedMetric } from "./derived-metrics";
 import { createMetric, removeSeriesRows, saveSeriesRows, setMetricSources, updateMetricDetails } from "./metrics";
 import { addMetricTags, removeMetricTags, renameTag } from "./tags";
@@ -128,6 +129,9 @@ describe("a visitor's own Metric", () => {
       await expect(saveSeriesRows(sara, id, "target", [{ period: thisMonth(), value: 1e15 }], "")).rejects.toThrow(DEMO_METRIC_WORDS.number);
       expect((await archiveMetric(sara, id)).archived).toBe(true);
       expect((await restoreMetric(sara, id)).restored).toBe(true);
+      // A visitor hides their own Metric from lists and shows it again (spec 0119); a seeded one is refused in the other test.
+      expect((await setMetricHidden(sara, id, true)).changed).toBe(true);
+      expect((await setMetricHidden(sara, id, false)).changed).toBe(true);
     });
   });
 
