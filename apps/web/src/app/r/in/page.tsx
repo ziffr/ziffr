@@ -8,7 +8,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false }, ref
 /** The page of a sign-in link: the client part reads the fragment and signs in. */
 export default function RecipientLinkPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-4 sm:p-6">
+    <main className="layout-public flex min-h-dvh flex-col justify-center gap-4 p-4 sm:p-6">
       <UseLink />
     </main>
   );

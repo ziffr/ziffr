@@ -86,7 +86,7 @@ export default async function CheckPage({ params, searchParams }: { params: Prom
         <Link href={`/decks/own-powerpoint/${encodeURIComponent(id)}`} className="text-sm underline">Change choices</Link>
       </PageHeader>
       <DesktopOnly path={`/decks/own-powerpoint/${id}/check`} />
-      <div className="max-w-4xl">
+      <div className="layout-reading">
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="grid gap-1 text-sm font-medium">
             Period

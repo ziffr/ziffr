@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const any = Object.values(used).some(Boolean);
   return (
     <PanelShell current="audit" title="Audit" sub="Every action on this Ziffr, by id, kind and time. No names, email addresses or content. Only Installation Admins see this page.">
-      <form action={path} method="get" className="mb-4 grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <form action={path} method="get" className="mb-4 grid layout-reading gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Person (id)"><Input name="person" defaultValue={used.person} maxLength={36} className="font-mono text-base md:text-sm" /></Field>
         <Field label="About (id)"><Input name="target" defaultValue={used.target} maxLength={36} className="font-mono text-base md:text-sm" /></Field>
         <Field label="Action">

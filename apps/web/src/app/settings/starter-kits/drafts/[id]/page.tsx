@@ -18,7 +18,7 @@ export default async function PackDraftPage({ params }: { params: Promise<{ id: 
   return (
     <DraftFrame id={draft.id} name={draft.name} step={1}>
       <div className="space-y-8">
-        <div className="max-w-2xl space-y-3">
+        <div className="layout-reading space-y-3">
           <p className="text-sm">Whoever installs your Starter Kit gets what is listed here. Removing something changes only the draft, never your Workspace.</p>
           <Link href={stepPath(draft.id, 2)} className={cn(buttonVariants(), LONG_BUTTON)}>Go to step 2: Tell people</Link>
         </div>

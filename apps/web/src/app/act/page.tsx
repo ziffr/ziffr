@@ -9,7 +9,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 /** The page of an Action link: the client part reads the fragment and asks for the item. */
 export default function ActionLinkPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-4 sm:p-6">
+    <main className="layout-public flex min-h-dvh flex-col justify-center gap-4 p-4 sm:p-6">
       <ActLink />
     </main>
   );

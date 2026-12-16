@@ -71,7 +71,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title={wide ? "Content" : "My content"} sub={wide ? "Everything people made in this Workspace that you may see" : "Everything you made in this Workspace"} />
-      <div className="max-w-3xl space-y-4">
+      <div className="layout-reading space-y-4">
         <ContentControls
           q={query} kinds={kinds.join(",")} owner={sp.owner ?? ""} shared={sp.shared ?? ""} days={sp.days ?? ""} link={sp.link ?? ""}
           kindOptions={CONTENT_KINDS.map((k) => ({ id: k, label: KIND_LABELS[k] }))}

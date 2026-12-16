@@ -159,6 +159,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
   return (
       <ListPage
+      wide
       title="Metrics"
       actions={creates ? (
         <>

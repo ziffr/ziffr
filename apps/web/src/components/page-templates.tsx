@@ -34,16 +34,16 @@ function Head({ title, sub, keepOnPhone, actions, trail, besideTitle }: Omit<Pag
 // One column of blocks with the same gap between them; `min-w-0` lets a wide table scroll in its own frame.
 const stack = "flex min-w-0 flex-col gap-3";
 
-/** A page that is a list of things: the header, then what narrows the list, then the list or its `Empty` state. */
-export function ListPage({ filters, children, ...head }: PageTemplateProps & { /** Search, filters or tabs that act on the list. */ filters?: React.ReactNode }) {
+/** A page that is a list of things: the header, then what narrows the list, then the list or its `Empty` state. It is a reading column; `wide` only where the list is a big table (the Metrics list). */
+export function ListPage({ filters, children, wide = false, ...head }: PageTemplateProps & { /** Search, filters or tabs that act on the list. */ filters?: React.ReactNode; /** The shell's full width, for a big table or board. */ wide?: boolean }) {
   return (
-    <>
+    <div className={wide ? "layout-wide" : "layout-reading"}>
       <Head {...head} />
       <div className={stack}>
         {filters && <div className="flex flex-wrap items-center gap-2">{filters}</div>}
         {children}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -116,10 +116,10 @@ export function CardMore({ href, children }: { href: string; children: React.Rea
   return <Link href={href} scroll={false} className="mt-1 inline-flex min-h-8 items-center text-sm font-medium max-md:min-h-11 pointer-coarse:min-h-11">{children}</Link>;
 }
 
-/** A page that is one form: a narrow column, so lines and fields stay easy to read. `wide` is the framed plans' own width. */
-export function FormPage({ children, wide = false, ...head }: PageTemplateProps & { wide?: boolean }) {
+/** A page that is one form: the reading column (left-aligned), so lines and fields stay easy to read. */
+export function FormPage({ children, ...head }: PageTemplateProps) {
   return (
-    <div className={wide ? "max-w-[1080px]" : "max-w-2xl"}>
+    <div className="layout-reading">
       <Head {...head} />
       {/* The same larger, stacked fields on a phone as on the Settings pages. */}
       <div className={cn(stack, "phone-fields")}>{children}</div>

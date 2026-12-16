@@ -26,7 +26,7 @@ export default async function HealthPage() {
   const mailbox = view.sections.find((s) => s.id === "mailbox");
   return (
     <PanelShell current="health" title="Health" sub="Whether this Ziffr does its own work: counts and times from what it records, nothing of any Workspace. Only Installation Admins see this page.">
-      <div className="max-w-2xl space-y-10 text-sm">
+      <div className="layout-reading space-y-10 text-sm">
         <section aria-labelledby="release-heading" className="space-y-2">
           <h2 id="release-heading" className="text-lg font-medium">Release</h2>
           <p>{version ? `This is Ziffr ${version}.` : "This build has no release number."}{notes && <> <a href={notes} target="_blank" rel="noopener noreferrer" className={LINK}>Release notes</a></>}</p>
