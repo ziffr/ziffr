@@ -39,7 +39,7 @@ import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { assertCanEditDashboard } from "./dashboards";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -173,7 +173,6 @@ type Plan = {
 /** The rows of a Workspace and the label each has in its records: for the one copy made inside Ziffr, never in a file. */
 export type ExportLabels = { person: Map<string, string>; group: Map<number, string>; metric: Map<number, string>; dashboard: Map<number, string>; deck: Map<number, string>; workflow: Map<number, string> };
 
-const MAX_TAGS = WORKSPACE_EXPORT_LIMITS.tags;
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 const SOURCES = new Set(["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]);
@@ -420,13 +419,14 @@ async function metricRecords(c: Ctx): Promise<void> {
       if (!ok) skip("Tag", t, `Left out of “${file.name}”: a Tag of the file has at most ${WORKSPACE_EXPORT_LIMITS.tag} characters, no control or direction characters, and is listed once.`);
       return ok;
     });
-    if (names.length > MAX_TAGS) skip("Tags", file.name, `Only ${MAX_TAGS} of its ${names.length} Tags are in the file.`);
+    // Only a safety size is left (the file's line); a Metric with more Tags than that is a Workspace this file cannot hold, and says so.
+    if (names.length > WORKSPACE_EXPORT_LIMITS.tags) skip("Tags", file.name, `Only ${WORKSPACE_EXPORT_LIMITS.tags.toLocaleString("en")} of its ${names.length.toLocaleString("en")} Tags are in the file: that is the most a file holds.`);
     const subs = [...new Set(submittersOf.get(m.id) ?? [])];
     const submitters = subs.filter((p) => personLabel.has(p)).map((p) => personLabel.get(p)!).slice(0, WORKSPACE_EXPORT_LIMITS.submitters);
     contactSubmitters += subs.filter((p) => !personLabel.has(p)).length;
     const owner = personLabel.get(m.owner_id);
     const others = otherNames.get(m.id) ?? [];
-    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m), ...(isHidden(m) ? { hidden: true } : {}) };
+    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, WORKSPACE_EXPORT_LIMITS.tags) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m), ...(isHidden(m) ? { hidden: true } : {}) };
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.
@@ -742,6 +742,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => r.kind === "offer")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_OFFERS_FORMAT;
   // One that holds anything of version 4, or a Workflow's asking schedule, is the newest: an older Ziffr refuses it by name.
   if (after.any || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
+  // A file with more Tags, Slots, widgets or Metrics in a Slot, or a longer Total, than version 4 held is the newest: an older Ziffr refuses it by name.
+  if (records.some((r) => exportOverOlderLimits(r) !== null)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_ROOMY_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }

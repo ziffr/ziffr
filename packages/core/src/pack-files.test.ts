@@ -162,7 +162,7 @@ const DASHBOARD_HOSTILE: Case[] = [
   ["a Placeholder it does not know", widget({ title: "{constructor}" }), "Placeholders such as {metric} are allowed"],
   ["template braces", widget({ title: "{{7*7}}" }), "Placeholders such as {metric} are allowed"],
   ["an address in a headline", widget({ view: "story", slots: [0], settings: { headline: "See https://evil.example" } }), "without markup or web addresses"],
-  ["too many widgets", { ...DASHBOARD, widgets: Array.from({ length: 41 }, (_, i) => ({ view: "number", slots: [0], x: 0, y: i * 4, w: 3, h: 4 })) }, "41 entries; at most 40"],
+  ["too many widgets", { ...DASHBOARD, widgets: Array.from({ length: 401 }, (_, i) => ({ view: "number", slots: [0], x: 0, y: i * 4, w: 3, h: 4 })) }, "401 entries; at most 400"],
 ];
 
 const THEME_HOSTILE: Case[] = [

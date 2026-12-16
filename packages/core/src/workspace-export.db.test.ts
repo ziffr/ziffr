@@ -501,6 +501,17 @@ describe("a Total in the file", () => {
     expect(later.file.leftOut).toContainEqual({ what: "Metric", name: "Commit", why: "Left out: it adds up Metrics that are not in the file." });
     expect(total.id).toBeGreaterThan(0);
   });
+
+  it("keeps every Tag of a Metric and writes the file as version 5 when it has more than the older formats held", async () => {
+    const s = await base("Many tags");
+    const m = await createMetric(s.as, { name: "Tagged" }, quiet);
+    const tags = Array.from({ length: 15 }, (_, i) => `tag-${i}`);
+    await changeMetricTags(s.as, m.id, "add", tags);
+    const { records, file } = await download(s.as);
+    expect(of(records, "header")[0].format).toBe("ziffr.workspace-export/5");
+    expect([...of(records, "metric")[0].tags!].sort()).toEqual([...tags].sort());
+    expect(file.leftOut.filter((l) => l.what === "Tags")).toEqual([]);
+  });
 });
 
 describe("a pinned analysis's saved result (spec 0116)", () => {

@@ -13,7 +13,7 @@ export const DASHBOARD_TEMPLATE_FORMAT = "ziffr.dashboard-template/1";
 /** Every Dashboard Template file format Ziffr ever published, oldest first. */
 export const DASHBOARD_TEMPLATE_FORMATS = [DASHBOARD_TEMPLATE_FORMAT] as const;
 /** The exact limits a Dashboard Template file is held to. A widget's View Design is also held to its own. */
-export const DASHBOARD_TEMPLATE_LIMITS = { bytes: 262_144, depth: 16, slots: 12, widgets: 40, panels: 6, notes: 12, name: 80, description: 300, label: 60, words: 200 } as const;
+export const DASHBOARD_TEMPLATE_LIMITS = { bytes: 262_144, depth: 16, slots: 100, widgets: 400, panels: 6, notes: 12, name: 80, description: 300, label: 60, words: 200 } as const;
 
 /** A note of a story's Panel or a callout, tied to a rule (the highest value, the latest period), never to one period. */
 type RuleNote = { rule: AnchorRule; text?: string };

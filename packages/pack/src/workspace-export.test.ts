@@ -270,7 +270,7 @@ describe("hostile files", () => {
     expect(problems(withRows([...many, { label: "R200", value: 1, parent: "R0" }]))).not.toHaveLength(0);
   });
   it("refuses a newer format by name, an unknown record and a wrong kind", () => {
-    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/5" }))))[0]).toContain("This file is in format ziffr.workspace-export/5; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
+    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/6" }))))[0]).toContain("This file is in format ziffr.workspace-export/6; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
     expect(messages(text(edit(at("group"), (r) => ({ ...r, kind: "gizmo" }))))[0]).toContain("is not a record this Ziffr reads");
     expect(messages(text([RECORDS[0], "[]"]))[0]).toContain("must be an object");
     expect(messages(text([RECORDS[0], '{"id":"x"}']))[0]).toContain("needs the field “kind”");
@@ -473,5 +473,26 @@ describe("a Metric that is hidden from lists (spec 0119)", () => {
   });
   it("refuses anything but a boolean, since the file is untrusted", () => {
     for (const bad of ["true", 1, null, {}]) expect(problems(text(edit(i, (r) => ({ ...r, hidden: bad })))).length).toBeGreaterThan(0);
+    });
+  });
+
+describe("a file with more than versions 1 to 4 held (version 5)", () => {
+  const withFormat = (format: string, rs: Record<string, unknown>[]) => text(rs.map((r) => (r.kind === "header" ? { ...r, format } : r)));
+  const manyTags = RECORDS.map((r) => (r.kind === "metric" && r.id === "m1" ? { ...r, tags: Array.from({ length: 13 }, (_, i) => `tag${i}`) } : r));
+  const slotsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Slot ${i}` }));
+  const bigDash = RECORDS.map((r) => (r.kind === "dashboard" ? { ...r, dashboard: { ...dashDoc, slots: slotsOf(13) }, slots: Array.from({ length: 13 }, () => ["m1"]) } : r));
+  const manyWidgets = RECORDS.map((r) => (r.kind === "dashboard" ? { ...r, dashboard: { ...dashDoc, widgets: Array.from({ length: 41 }, (_, i) => ({ view: "number", slots: [0], x: 0, y: i * 3, w: 4, h: 3 })) } } : r));
+
+  it("reads 13 Tags, 13 Slots and 41 widgets in version 5", () => {
+    for (const rs of [manyTags, bigDash, manyWidgets]) expect(messages(withFormat("ziffr.workspace-export/5", rs))).toEqual([]);
+  });
+  it("refuses them in an older version, naming version 5", () => {
+    expect(messages(withFormat("ziffr.workspace-export/4", manyTags)).join()).toContain("a Metric with more than 12 Tags is ziffr.workspace-export/5");
+    expect(messages(withFormat("ziffr.workspace-export/1", bigDash)).join()).toContain("a dashboard with more than 12 Slots is ziffr.workspace-export/5");
+    expect(messages(withFormat("ziffr.workspace-export/3", manyWidgets)).join()).toContain("a dashboard with more than 40 widgets is ziffr.workspace-export/5");
+  });
+  it("holds the safety size still: more Tags than the file's own limit are refused", () => {
+    const tooMany = RECORDS.map((r) => (r.kind === "metric" && r.id === "m1" ? { ...r, tags: Array.from({ length: WORKSPACE_EXPORT_LIMITS.tags + 1 }, (_, i) => `tag${i}`) } : r));
+    expect(messages(withFormat("ziffr.workspace-export/5", tooMany)).length).toBeGreaterThan(0);
   });
 });

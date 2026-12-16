@@ -35,8 +35,12 @@ export const WORKSPACE_EXPORT_OFFERS_FORMAT = "ziffr.workspace-export/3";
  * decisions, Threads, Snapshots, the exporting Owner's own Alerts, Retentions, Contacts and Stand-ins, and the asking schedule of a Workflow.
  * Written only then, so an older Ziffr reads every other file and refuses this one by its format name, in words. It may hold everything the older formats do. */
 export const WORKSPACE_EXPORT_AFTER_FORMAT = "ziffr.workspace-export/4";
+/** The format of a file whose Metric has more Tags, whose dashboard has more Slots, widgets or Metrics in a Slot, or whose Total adds up more
+ * Metrics than `WORKSPACE_EXPORT_OLDER_LIMITS` (the content limits the earlier formats held; the export no longer judges what is readable).
+ * Written only then, so an older Ziffr reads every other file and refuses this one by its format name, in words. It may hold everything the older formats do. */
+export const WORKSPACE_EXPORT_ROOMY_FORMAT = "ziffr.workspace-export/5";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
@@ -70,14 +74,15 @@ export const WORKSPACE_EXPORT_LIMITS = {
   name: 120,
   id: 64,
   email: 254,
-  tags: 12,
+  /** The content limits are only a safety size now (a line is at most `lineBytes`); versions 1 to 4 held the numbers of `WORKSPACE_EXPORT_OLDER_LIMITS`. */
+  tags: 1_000,
   tag: 30,
   breakdown: 200,
   label: 60,
-  slotMetrics: 50,
+  slotMetrics: 1_000,
   workflowMetrics: 1_000,
   /** The most Metrics one Total adds up. */
-  totalParts: 50,
+  totalParts: 1_000,
   submitters: 100,
   groupsOfPerson: 50,
   magnitude: 1e15,
@@ -92,6 +97,27 @@ export const WORKSPACE_EXPORT_LIMITS = {
   lastYear: 2200,
 } as const;
 const L = WORKSPACE_EXPORT_LIMITS;
+
+/** The content limits files of versions 1 to 4 were held to; a file over one of them is version 5, so an older Ziffr refuses it by name. */
+export const WORKSPACE_EXPORT_OLDER_LIMITS = { tags: 12, slots: 12, widgets: 40, slotMetrics: 50, totalParts: 50 } as const;
+/** What in a record is over the limits of versions 1 to 4 (words for a message), or null: such a record makes the file version 5. */
+export function exportOverOlderLimits(r: WorkspaceExportRecord): string | null {
+  const O = WORKSPACE_EXPORT_OLDER_LIMITS;
+  if (r.kind === "metric" && (r.tags?.length ?? 0) > O.tags) return `a Metric with more than ${O.tags} Tags`;
+  if (r.kind === "total" && r.parts.length > O.totalParts) return `a Total of more than ${O.totalParts} Metrics`;
+  if (r.kind === "dashboard") {
+    if (r.slots.length > O.slots || (r.dashboard?.slots?.length ?? 0) > O.slots) return `a dashboard with more than ${O.slots} Slots`;
+    if ((r.dashboard?.widgets?.length ?? 0) > O.widgets) return `a dashboard with more than ${O.widgets} widgets`;
+    if (r.slots.some((s) => s.length > O.slotMetrics)) return `a dashboard with more than ${O.slotMetrics} Metrics in a Slot`;
+  }
+  // Deck Templates share the Slots of Dashboard Templates, so a deck with more Slots is as new.
+  if (r.kind === "deck" && (r.slots.length > O.slots || (r.deck?.slots?.length ?? 0) > O.slots || r.slots.some((s) => s.length > O.slotMetrics))) return `a deck with more than ${O.slots} Slots`;
+  return null;
+}
+/** Whether a header's format is `min` or a later one: the formats only add, so every later one holds what an earlier one does. */
+function formatFrom(format: string | undefined, min: (typeof WORKSPACE_EXPORT_FORMATS)[number]): boolean {
+  return WORKSPACE_EXPORT_FORMATS.indexOf(format as never) >= WORKSPACE_EXPORT_FORMATS.indexOf(min);
+}
 
 /** The limits the byte-level reader may be given: the two sizes an Installation setting changes. */
 export type WorkspaceExportReaderLimits = { fileBytes: number; textBytes: number };
@@ -247,7 +273,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connector link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
-      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
+      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
@@ -544,6 +570,12 @@ export class WorkspaceExportChecker {
     } else if (k in this.ids) (this.ids[k as keyof typeof this.ids]).add(label);
   }
 
+  /** Content beyond what versions 1 to 4 held makes a file version 5, which an older Ziffr refuses by its format name. */
+  private roomy(r: WorkspaceExportRecord, at: (path: string, message: string) => void) {
+    const over = r.kind === "header" ? null : exportOverOlderLimits(r);
+    if (over && !formatFrom(this.header?.format, WORKSPACE_EXPORT_ROOMY_FORMAT)) at("kind", `A file with ${over} is ${WORKSPACE_EXPORT_ROOMY_FORMAT}, and its header says so.`);
+  }
+
   /** The checks a schema cannot make: counts, labels, references, documents by their own formats, and ranges. */
   private meaning(k: WorkspaceExportKind, r: WorkspaceExportRecord, at: (path: string, message: string) => void) {
     // A label is new, and each reference names a record already read.
@@ -562,6 +594,8 @@ export class WorkspaceExportChecker {
     };
     const merge = (path: string, res: { ok: true } | { ok: false; problems: Problem[] }) => void (!res.ok && res.problems.forEach((p) => at(under(path, p).path, p.message)));
     const distinct = (path: string, list: string[], what: string) => void (new Set(list).size !== list.length && at(path, `names a ${what} twice.`));
+
+    this.roomy(r, at);
 
     switch (r.kind) {
       case "header": {
@@ -607,7 +641,7 @@ export class WorkspaceExportChecker {
         return;
       }
       case "total": {
-        if (this.header?.format !== WORKSPACE_EXPORT_TOTALS_FORMAT && this.header?.format !== WORKSPACE_EXPORT_OFFERS_FORMAT) at("kind", `A file with a “total” record is ${WORKSPACE_EXPORT_TOTALS_FORMAT} or later, and its header says so.`);
+        if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_TOTALS_FORMAT)) at("kind", `A file with a “total” record is ${WORKSPACE_EXPORT_TOTALS_FORMAT} or later, and its header says so.`);
         const total = this.metricOf(r.metric, "metric", at);
         if (this.totals.has(r.metric)) at("metric", "is a Total already: a Metric is made one once.");
         this.totals.add(r.metric);
@@ -662,7 +696,7 @@ export class WorkspaceExportChecker {
         return;
       }
       case "offer": {
-        if (this.header?.format !== WORKSPACE_EXPORT_OFFERS_FORMAT) at("kind", `A file with an “offer” record is ${WORKSPACE_EXPORT_OFFERS_FORMAT}, and its header says so.`);
+        if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_OFFERS_FORMAT)) at("kind", `A file with an “offer” record is ${WORKSPACE_EXPORT_OFFERS_FORMAT}, and its header says so.`);
         if (r.direction === "made") known("metric", r.metric ?? "", "metric");
         else if (r.metric !== undefined) at("metric", "is for an Offer this Workspace made: a received Offer names its Metric by `name` only.");
         if (r.direction === "made" && r.metric === undefined) at("metric", "needs the label of the Metric offered.");
@@ -721,7 +755,7 @@ export class WorkspaceExportChecker {
 
   /** The records of version 4: the file says so in its header, and every name is of a record listed before. */
   private afterRecord(r: Extract<WorkspaceExportRecord, { kind: (typeof WORKSPACE_EXPORT_AFTER_KINDS)[number] }>, at: (path: string, message: string) => void, known: (kind: "person" | "dashboard" | "metric", label: string, path: string) => void) {
-    if (this.header?.format !== WORKSPACE_EXPORT_AFTER_FORMAT) at("kind", `A file with a “${r.kind}” record is ${WORKSPACE_EXPORT_AFTER_FORMAT}, and its header says so.`);
+    if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_AFTER_FORMAT)) at("kind", `A file with a “${r.kind}” record is ${WORKSPACE_EXPORT_AFTER_FORMAT}, and its header says so.`);
     const periodOf = (label: string | undefined, text: string, path: string) => {
       const m = label === undefined ? undefined : this.metrics.get(label);
       if (label !== undefined && !m) at(path === "period" ? "metric" : path, `names “${label}”, which is no metric listed before this record.`);
