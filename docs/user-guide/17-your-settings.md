@@ -254,7 +254,7 @@ At the bottom of your profile, **Delete your account** removes your sign-in and 
 
 ## Appearance
 
-Open **Your settings** and choose **Appearance**. It decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four in the **Look** card, each shown as a small preview; the page changes at once.
+Open **Your settings** and choose **Appearance**. It is the one page for everything about appearance, in three sections: **Look** (yours), **App Look** (Ziffr's own screens for the Workspace) and **App Content** (dashboards, decks, Snapshots, emails and View Links). Guests see only **Look**. The first decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four in the **Look** card, each shown as a small preview; the page changes at once.
 
 | Choice | What it does |
 | --- | --- |
@@ -263,7 +263,9 @@ Open **Your settings** and choose **Appearance**. It decides how Ziffr's own scr
 | **Dark** | Always dark |
 | **High contrast** | Black on white, or white on black when the device is set to dark, with strong outlines and the highest contrast for text |
 
-Below the **Look** card, **Ziffr's own screens** chooses the App Look: **Your Workspace's look** (the colours and fonts your Owner or an Admin set; Ziffr's own where none was set) or **Ziffr's look**. It is yours alone, apart from light, dark and high contrast, and apart from the Themes of dashboards and decks. High contrast ignores any App Look. Owners and Admins also see **Edit the Workspace's look**, which opens a panel over this screen where the page wears the draft as you edit (see [The App Look tab](14-decks-and-themes.md#the-app-look-tab)).
+Below the **Look** card, the **App Look** section chooses the look of Ziffr's own screens: **Your Workspace's look** (the colours and fonts your Owner or an Admin set; Ziffr's own where none was set) or **Ziffr's look**. It is yours alone, apart from light, dark and high contrast, and apart from the App Content of dashboards and decks below it. High contrast ignores any App Look. Owners and Admins also see **Edit the Workspace's look** (**Start the Workspace's look** where none was made), which opens a panel over this screen where the page wears the draft as you edit (see [The App Look section](14-decks-and-themes.md#the-app-look-section)). Everyone else is told that only Owners and Admins change the Workspace's look.
+
+The **App Content** section is the Workspace's list of looks for what Ziffr draws for others, with the team default, **Edit App Content**, import and export, and the standard ones to add; see [The App Content page](14-decks-and-themes.md#the-app-content-page).
 
 The choice is saved to you, so every device and every Workspace you use looks the same. A browser that is not signed in, such as the sign-in page, uses the choice last made in it, and System before any. In the demo nothing is saved, so the choice stays in this browser.
 

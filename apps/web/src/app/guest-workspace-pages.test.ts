@@ -26,7 +26,6 @@ const PAGES: [string, () => Promise<{ default: (props: never) => Promise<unknown
   ["/settings/starter-kits", () => import("./settings/starter-kits/page"), "/metrics"],
   ["/settings/library", () => import("./settings/library/page"), "/metrics"],
   ["/settings/library/playground", () => import("./settings/library/playground/page"), "/metrics"],
-  ["/themes", () => import("./themes/page"), "/metrics"],
 ];
 
 describe("Workspace pages for a Guest", () => {
@@ -67,5 +66,17 @@ describe("the Workspace links of a Guest", () => {
     const hrefs = workspaceLinks("guest").map((l) => l.href);
     expect(hrefs).not.toContain("/settings/workspace");
     expect(hrefs).toContain("/connectors");
+  });
+});
+
+// /themes only moved: everyone, a Guest too, lands on the Appearance page, which shows a Guest no App Content.
+describe("/themes", () => {
+  it("sends everyone to the App Content section of Appearance, keeping a chosen look", async () => {
+    const page = (await import("./themes/page")).default;
+    await expect(page({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT /settings/appearance#app-content");
+    await expect(page({ searchParams: Promise.resolve({ id: "7" }) })).rejects.toThrow("REDIRECT /settings/appearance?id=7#app-content");
+    await expect(page({ searchParams: Promise.resolve({ standard: "oslo" }) })).rejects.toThrow("REDIRECT /settings/appearance?standard=oslo#app-content");
+    await expect(page({ searchParams: Promise.resolve({ id: "x/../" }) })).rejects.toThrow("REDIRECT /settings/appearance#app-content");
+    await expect(page({ searchParams: Promise.resolve({ flavour: "app-look" }) })).rejects.toThrow("REDIRECT /settings/appearance#app-look");
   });
 });

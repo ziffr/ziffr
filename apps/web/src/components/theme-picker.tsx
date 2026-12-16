@@ -58,7 +58,7 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
         </NativeSelect>
       </span>
       {dialog}
-      <Link href="/themes" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">App Content</Link>
+      <Link href="/settings/appearance#app-content" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">App Content</Link>
     </span>
   );
 }

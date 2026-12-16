@@ -1,6 +1,6 @@
 "use client";
 // Which App Look your screens wear (GLOSSARY: App Look): Ziffr's own or the Workspace's, apart from Light, Dark and High
-// contrast above it and from the Themes of dashboards and decks. Owners and Admins edit the Workspace's look in a panel over the screen, which wears the draft as they edit.
+// contrast above it and from App Content (dashboards and decks) below it. Owners and Admins edit the Workspace's look in a panel over the screen, which wears the draft as they edit.
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -32,9 +32,11 @@ export function AppLookChoiceSection({ workspace, choice, mayEdit, demo }: { wor
   ];
   return (
     <SettingsSection
-      title="Ziffr's own screens"
-      description={`The colours, fonts and corners of the screens you work in. Light, dark or high contrast above still decide how light it is; high contrast ignores any look. ${demo ? "In the demo this is not saved." : ""}`}
-      footer={mayEdit ? <Link href="/settings/appearance?edit-look=1" className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>Edit the Workspace&apos;s look</Link> : undefined}
+      id="app-look"
+      className="scroll-mt-4"
+      title="App Look"
+      description={`Ziffr's own screens: the colours, fonts and corners of the screens you work in. Light, dark or high contrast above still decide how light it is; high contrast ignores any look. ${mayEdit ? "" : "Only Owners and Admins change the Workspace's look. "}${demo ? "In the demo this is not saved." : ""}`}
+      footer={mayEdit ? <Link href="/settings/appearance?edit-look=1" className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>{workspace ? "Edit the Workspace's look" : "Start the Workspace's look"}</Link> : undefined}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">App Look</FieldLegend>

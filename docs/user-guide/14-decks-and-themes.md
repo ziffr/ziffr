@@ -9,7 +9,7 @@ Ziffr had a slide editor, in which people drew decks themselves, and no longer h
 
 The owner of a deck sees every Metric on its slides. When someone adds a slide with a Metric that the owner or a person the deck is shared with cannot see yet, Ziffr first asks "N people will also see this Metric. Add it?"; **Add** adds the slide, **Cancel** adds nothing.
 
-Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **App Content** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **App Content** page opens from the **App Content** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change App Content.
+Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **App Content** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." App Content is the third section of the [Appearance page](17-your-settings.md#appearance); it opens from the **App Content** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change App Content.
 
 ## The Decks page
 
@@ -233,7 +233,7 @@ It needs a plan that includes it, or a running trial. Owners, Admins and Members
 
 ## The App Content page
 
-**App Content** is what the screens call a Theme: how Ziffr draws what it shows others (dashboards, decks, Snapshots, emails, View Links). The page opens from **App Content** in **Settings** under **Design and content**, from the **App Content** link on the Decks page, or next to the picker on any deck or dashboard. Ziffr's own screens are dressed by the other tab, [App Look](#the-app-look-tab).
+**App Content** is what the screens call a Theme: how Ziffr draws what it shows others (dashboards, decks, Snapshots, emails, View Links). It is the third section of the **Appearance** page, after **Look** and **App Look**. The page opens from **Appearance** in **Settings** under **Design and content**, from the **App Content** link on the Decks page, or next to the picker on any deck or dashboard; the old address /themes still works and brings you here. Ziffr's own screens are dressed by the section above it, [App Look](#the-app-look-section). Guests have no App Content section.
 
 The page lists every App Content of the Workspace on the left. The one marked **team default** is used everywhere a dashboard or deck has not picked another. Choose one to see it and change it.
 
@@ -343,7 +343,7 @@ Ziffr's own screens, such as menus, settings and this guide, keep their look wha
 
 Every dashboard and deck has a theme picker, shown with a palette icon. The first choice is the team default, shown with its name and "(team default)". A dashboard or deck on that choice follows the team default, even when the default changes later. Any other choice sticks to that one theme.
 
-Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **App Content** link next to the picker opens the App Content page. The **Fonts** field beside the picker changes the fonts alone, for a [dashboard](12-dashboards.md) as for a [deck](#fonts-of-a-deck).
+Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **App Content** link next to the picker opens the App Content section of the Appearance page. The **Fonts** field beside the picker changes the fonts alone, for a [dashboard](12-dashboards.md) as for a [deck](#fonts-of-a-deck).
 
 Owners and Admins also see the group **Standard App Content** in the picker, with those the Workspace does not have yet. Choosing one adds it to the Workspace and applies it at once.
 
@@ -353,9 +353,9 @@ In the demo, where visitors may change it, you may copy a Theme, add a standard 
 
 In the demo, where visitors may change it, you may make decks of your own from a dashboard or a Deck Template and delete them; changing their form and **Make the slides again** are not available there yet. The decks the demo came with are kept as they are. What you make is seen by every visitor who looks as the same made-up person and is gone when the demo starts fresh. Sharing and View Links are not available in the demo. Where the setting is off the demo saves nothing.
 
-## The App Look tab
+## The App Look section
 
-The Themes page has two tabs: **App Content** (what Ziffr draws for others: dashboards, decks, Snapshots, emails and View Links) and **App Look** (Ziffr's own screens). The App Look is not edited on the Themes page but over a real screen: **Start on Metrics**, **Dashboards** or **Appearance** (on the App Look tab) or **Edit the Workspace's look** (on your Appearance page) opens a panel at the side of the screen, or at the bottom on a phone, and the whole page behind it wears your draft as you edit, with nothing to save first. Closing the panel without saving puts the saved look back at once. The panel is for Owners and Admins; add `?edit-look=1` to the address of any screen to open it there, or use **See it on another screen** inside it.
+The Appearance page has three sections, in this order: **Look** (yours), **App Look** (Ziffr's own screens, for the Workspace) and **App Content** (what Ziffr draws for others: dashboards, decks, Snapshots, emails and View Links). The App Look is edited over a real screen: **Start the Workspace's look** or **Edit the Workspace's look** in the App Look section opens a panel at the side of the screen, or at the bottom on a phone, and the whole page behind it wears your draft as you edit, with nothing to save first. Closing the panel without saving puts the saved look back at once. The panel is for Owners and Admins; add `?edit-look=1` to the address of any screen to open it there, or use **See it on another screen** inside it.
 
 The panel groups the colours by what they do: **Brand**, **Backgrounds**, **Text**, **Borders**, **Status** (good and bad), **Sidebar** and **Charts**, then **Fonts**, **Corners** and **Shadow**. Each colour has a colour picker and a field for the hex value, light and dark side by side; a field left empty keeps Ziffr's value, and an empty dark colour is worked out from the light one. You can also write rgb(r g b) or oklch(L C H). **Light** and **Dark** switch how the page behind is shown. **Pick from the page** lets you click anything on the page (nothing you click is opened) and jumps to the colour that element uses; where Ziffr cannot tell, it says so. **Start from Ziffr's look** fills every field with Ziffr's own values, **Undo my changes** goes back to the saved look.
 

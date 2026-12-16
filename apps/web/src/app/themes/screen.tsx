@@ -259,7 +259,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
       )}
       <nav aria-label="App Content" className="space-y-1">
         {data.themes.map((x) => (
-          <ThemeLink key={x.id} href={`/themes?id=${x.id}`} on={x.id === current.id && !standardKey} name={x.name} tokens={x.tokens}>
+          <ThemeLink key={x.id} href={`/settings/appearance?id=${x.id}#app-content`} on={x.id === current.id && !standardKey} name={x.name} tokens={x.tokens}>
             {x.is_default && <span className="text-xs text-muted-foreground">team default</span>}
           </ThemeLink>
         ))}
@@ -267,7 +267,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
         {!manages && <p className="px-2.5 pt-2 text-xs text-muted-foreground">Only owners and admins of the workspace change App Content. You can pick one for your dashboards and decks.</p>}
         <h2 className="px-2.5 pt-4 text-xs font-medium text-muted-foreground">Standard App Content</h2>
         {STANDARD_THEMES.map((x) => (
-          <ThemeLink key={x.key} href={`/themes?standard=${x.key}`} on={x.key === standardKey} name={x.name} tokens={x.tokens} />
+          <ThemeLink key={x.key} href={`/settings/appearance?standard=${x.key}#app-content`} on={x.key === standardKey} name={x.name} tokens={x.tokens} />
         ))}
       </nav>
 
@@ -276,11 +276,11 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
           <div className="space-y-2 rounded-[var(--radius-control)] border border-border p-3 text-xs">
             <p>{STANDARD_THEMES.find((x) => x.key === standardKey)?.about}</p>
             <p className="text-muted-foreground">Standard App Content comes with Ziffr. Add it to this Workspace to pick it for dashboards and decks, and to change it.</p>
-            {manages && <Button type="button" size="sm" disabled={pending} onClick={() => act(async () => { const id = unwrap(await addStandardTheme(standardKey)); router.push(`/themes?id=${id}`); }, `${current.name} added to this Workspace`)}><Plus aria-hidden /> Add to this Workspace</Button>}
+            {manages && <Button type="button" size="sm" disabled={pending} onClick={() => act(async () => { const id = unwrap(await addStandardTheme(standardKey)); router.push(`/settings/appearance?id=${id}#app-content`); }, `${current.name} added to this Workspace`)}><Plus aria-hidden /> Add to this Workspace</Button>}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-1">
-          {can && !panelOpen && <Button type="button" size="sm" className="min-h-11" onClick={() => setPanelOpen(true)}><Pencil aria-hidden /> Edit {current.name}</Button>}
+          {can && !panelOpen && <Button type="button" size="sm" className="min-h-11" onClick={() => setPanelOpen(true)}><Pencil aria-hidden /> Edit App Content<span className="sr-only"> ({current.name})</span></Button>}
           {can && !current.is_default && <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={pending} onClick={() => act(async () => {
             // A look that shows a Pack's logo asks once: the team default dresses what the Workspace sends.
             const from = unwrap(await themeLogoSource(current.id));
@@ -289,10 +289,10 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
             unwrap(await setDefaultTheme(current.id));
             toast.success(`${current.name} is now the team default`);
           })}><Star aria-hidden /> Make team default</Button>}
-          {can && <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={pending} onClick={() => act(async () => { const id = unwrap(await duplicateTheme(current.id)); router.push(`/themes?id=${id}`); })}><Copy aria-hidden /> Duplicate</Button>}
+          {can && <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={pending} onClick={() => act(async () => { const id = unwrap(await duplicateTheme(current.id)); router.push(`/settings/appearance?id=${id}#app-content`); })}><Copy aria-hidden /> Duplicate</Button>}
           <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => downloadTheme(draft.name, draft.tokens, draft.slides)}><FileDown aria-hidden /> Export as file</Button>
           {!standardKey && <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setVersions(true)}><GitBranch aria-hidden /> Versions</Button>}
-          {can && !current.is_default && <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete ${current.name}?`, description: "Dashboards and decks that use it switch to the team default.", confirmLabel: "Delete" })) act(async () => { unwrap(await deleteTheme(current.id)); router.push("/themes"); }); }}><Trash2 aria-hidden /> Delete</Button>}
+          {can && !current.is_default && <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete ${current.name}?`, description: "Dashboards and decks that use it switch to the team default.", confirmLabel: "Delete" })) act(async () => { unwrap(await deleteTheme(current.id)); router.push("/settings/appearance#app-content"); }); }}><Trash2 aria-hidden /> Delete</Button>}
         </div>
         {darkVariant && (
           <div role="group" aria-label="Preview as" className="flex w-fit gap-0.5 rounded-[var(--radius-control)] border border-border p-0.5 text-xs">
@@ -314,7 +314,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
       </div>
       <div className="lg:col-start-2"><EmailPreview theme={draft} teamFontSet={data.teamFontSet} workspaceName={workspaceName} /></div>
 
-      {importing && <ImportDialog onClose={() => setImporting(false)} onImported={(id) => { setImporting(false); toast.success("App Content imported"); router.push(`/themes?id=${id}`); router.refresh(); }} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} onImported={(id) => { setImporting(false); toast.success("App Content imported"); router.push(`/settings/appearance?id=${id}#app-content`); router.refresh(); }} />}
       {versions && (
         <Dialog open onOpenChange={(o) => { if (!o) setVersions(false); }}>
           <DialogContent size="lg">

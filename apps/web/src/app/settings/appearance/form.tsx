@@ -62,7 +62,7 @@ export function AppearanceForm({ current, demo }: { current: Appearance; demo: b
   return (
     <SettingsSection
       title="Look"
-      description={<>{demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep their own look, called <Link href="/themes" className="underline underline-offset-2">App Content</Link>.</>}
+      description={<>{demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep their own look, called <Link href="/settings/appearance#app-content" className="underline underline-offset-2">App Content</Link>.</>}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">Look</FieldLegend>
