@@ -14,6 +14,7 @@ import { darkOf, followsAppearance } from "./theme-dark";
 import { STARTER_THEME } from "./standard-themes";
 import { fontOf } from "./themes";
 import { appLookVars, type AppLook } from "./app-look";
+import { appLookFor, myAppLookChoice } from "./app-look-choice";
 import type { Theme } from "./types";
 
 /** What the frame wears for a Workspace: custom properties to set on the page, the font stylesheets they need, the logo
@@ -25,7 +26,7 @@ const LIGHT_GROUND = "#FFFFFF";
 const DARK_GROUND = "#161618";
 
 /** The brand of a Theme as the frame wears it, for a Workspace name. Pure: `logoAddress` is already the cacheable address. */
-export function frameBrandOf(theme: Pick<Theme, "tokens" | "slides">, name: string, logoAddress: string | null): FrameBrand | null {
+export function frameBrandOf(theme: Pick<Theme, "tokens" | "slides">, name: string, logoAddress: string | null, appLook?: AppLook | null, ziffrLook = false): FrameBrand | null {
   const t = theme.tokens;
   const starter = STARTER_THEME.tokens;
   // The Theme's accent and fonts as a sparse App Look (spec 0121), written out by the one emitter for App Looks, so a
@@ -40,7 +41,9 @@ export function frameBrandOf(theme: Pick<Theme, "tokens" | "slides">, name: stri
   }
   if (t.fontBody !== starter.fontBody && fontOf(t.fontBody)) look.light["--font-sans"] = t.fontBody;
   if (t.fontHeading !== starter.fontHeading && fontOf(t.fontHeading)) look.light["--font-heading"] = t.fontHeading;
-  const { vars, fonts } = appLookVars(look);
+  // A person who chose Ziffr's own look wears no colours or fonts of the Workspace; one whose Workspace has an App Look wears
+  // that instead of what the Theme gave (an App Look passed `validateAppLook`: appLookVars writes out only checked forms).
+  const { vars, fonts } = ziffrLook ? { vars: {}, fonts: [] } : appLookVars(appLook ?? look);
   if (!logoAddress && Object.keys(vars).length === 0) return null;
   return { name, logo: logoAddress, vars, fonts };
 }
@@ -61,7 +64,10 @@ export async function frameBrand(actor: Actor): Promise<FrameBrand | null> {
     const slides = cleanSlides(row.slides);
     const name = String(ws?.name ?? "");
     const look = publicLook(actor.workspaceId, themeLook({ tokens, slides }, name));
-    return frameBrandOf({ tokens: withFontSet(tokens, null, ws?.font_set), slides }, look.name, look.logo);
+    // The person's choice between the Workspace's App Look and Ziffr's own (GLOSSARY: App Look); read validated.
+    const choice = actor.key ? "workspace" : await myAppLookChoice(actor);
+    const appLook = await appLookFor(actor, choice);
+    return frameBrandOf({ tokens: withFontSet(tokens, null, ws?.font_set), slides }, look.name, look.logo, appLook, choice === "ziffr");
   } catch {
     return null;
   }

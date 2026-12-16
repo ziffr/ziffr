@@ -10,6 +10,7 @@ import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { FLASH_COOKIE } from "@/lib/flash";
 import * as profile from "@ziffr/core/profile";
+import * as appLook from "@ziffr/core/app-look-choice";
 import * as businessFunction from "@ziffr/core/business-function";
 import * as optOut from "@ziffr/core/email-opt-out";
 import * as usageDigest from "@ziffr/core/usage-digest";
@@ -51,6 +52,25 @@ export async function setAppearance(choice: string) {
     if (appearance !== choice) throw new Error("Pick one of the choices.");
     if (!(await isDemo())) await profile.setMyAppearance(await currentActor(), choice);
     (await cookies()).set(APPEARANCE_COOKIE, appearance, { path: "/", maxAge: 31536000, sameSite: "lax", httpOnly: false });
+    revalidatePath("/", "layout");
+  });
+}
+
+/** Chooses between the Workspace's App Look and Ziffr's own for your screens (GLOSSARY: App Look). Stored by the core; in the demo nothing is stored. */
+export async function setAppLookChoice(choice: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    if (!(await isDemo())) await appLook.setMyAppLookChoice(actor, choice);
+    revalidatePath("/", "layout");
+  });
+}
+
+/** Sets the Workspace's App Look from a look or the text of a look file, or resets it to Ziffr's own with null (Owners and Admins). The core checks every value and contrast and refuses the whole look with its reasons. */
+export async function saveWorkspaceAppLook(input: string | { light?: Record<string, string>; dark?: Record<string, string> } | null) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:saveWorkspaceAppLook");
+    await appLook.setWorkspaceAppLook(actor, input);
     revalidatePath("/", "layout");
   });
 }

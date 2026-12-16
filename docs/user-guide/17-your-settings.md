@@ -263,6 +263,8 @@ Open **Your settings** and choose **Appearance**. It decides how Ziffr's own scr
 | **Dark** | Always dark |
 | **High contrast** | Black on white, or white on black when the device is set to dark, with strong outlines and the highest contrast for text |
 
+Below the **Look** card, **Ziffr's own screens** chooses the App Look: **Your Workspace's look** (the colours and fonts your Owner or an Admin set; Ziffr's own where none was set) or **Ziffr's look**. It is yours alone, apart from light, dark and high contrast, and apart from the Themes of dashboards and decks. High contrast ignores any App Look. Owners and Admins also see **Edit the Workspace's look**, which opens the **App Look** tab of the [Themes page](14-decks-and-themes.md#the-app-look-tab).
+
 The choice is saved to you, so every device and every Workspace you use looks the same. A browser that is not signed in, such as the sign-in page, uses the choice last made in it, and System before any. In the demo nothing is saved, so the choice stays in this browser.
 
 Dashboards and Decks follow your Appearance too: when it is dark, a [Theme](14-decks-and-themes.md) shows its dark variant, unless the Theme is set to **Always as designed**. Snapshots, View Links and exported files keep the look they were made or shared with, so they can show a light page inside a dark screen.
