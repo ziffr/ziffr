@@ -1,6 +1,6 @@
 // The periods a Snapshot is taken for (spec 0013, ticket #175).
 import { describe, expect, it } from "vitest";
-import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, withoutGoals, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod } from "./snapshot-periods";
+import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, withoutGoals, withoutNoteId, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod } from "./snapshot-periods";
 import { JANUARY } from "./periods";
 
 describe("Snapshot periods", () => {
@@ -248,5 +248,13 @@ describe("which periods a Snapshot would hold values in", () => {
     expect((dataAsOf(data, "2026-03-31") as { goals: unknown }).goals).toEqual({ 1: { note: "Early.", period: "2026-01-01" }, 2: { note: null } });
     expect((dataAsOfEach(data, new Map([[2, "2026-03-31"]])) as { goals: unknown }).goals).toEqual({ 1: { note: "Early.", period: "2026-01-01" }, 2: { note: null } });
     expect((withoutGoals(data) as { goals?: unknown }).goals).toBeUndefined();
+  });
+
+  it("hands data without Goal tiles back as it is, and takes only the note id out of a Goal entry", () => {
+    const plain = { metrics: [], series: {}, breakdowns: {}, pending: {}, locked: {} } as never;
+    expect(withoutGoals(plain)).toBe(plain);
+    const entry = { note: "Words.", period: "2026-01-01", noteId: 7 };
+    expect(withoutNoteId(entry)).toEqual({ note: "Words.", period: "2026-01-01" });
+    expect(entry.noteId).toBe(7);
   });
 });
