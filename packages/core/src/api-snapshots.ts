@@ -47,7 +47,7 @@ export async function listSnapshotsWithKey(actor: KeyActor, dashboardId: number)
 /** One Snapshot the key's creator may open (scope dashboards:read), cut down to what they see now. */
 export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): Promise<ApiSnapshot> {
   assertScope(actor, "dashboards:read");
-  const s = await openSnapshot(creatorOf(actor), Number(snapshotId));
+  const s = await openSnapshot(creatorOf(actor), Number(snapshotId), { liveNotes: false });
   // A program is an outsider (spec 0104 decision 4): a Metric calculated over offered numbers whose Offers lack Beyond members is judged live
   // and left out as if it never existed, and so is every Metric deleted since (people keep a deleted one in a Snapshot; a program never does).
   // The check covers the saved Metrics and every id a widget draws, so a widget with no saved entry is dropped too. A failed check throws, never "open".

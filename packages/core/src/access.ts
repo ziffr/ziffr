@@ -313,28 +313,43 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
   });
 }
 
-/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. At most 50 Ratings (of those with
- * values), one read each. The period is kept beside the extract (a Snapshot keeps the period, never the words). */
+/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. Each entry keeps its period (a
+ * Snapshot keeps the period, never the words). The reading is `liveGoalNotes`'. */
 async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
   const { ratingPointsForDisplay } = await import("./rating-values-for-display");
   const rated = visible
     .filter((m) => m.kind === "rating")
-    .flatMap((m) => { const period = ratingPointsForDisplay(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; })
-    .slice(0, 50);
+    .flatMap((m) => { const period = ratingPointsForDisplay(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; });
   if (!rated.length) return undefined;
   return liveGoalNotes(actor, Object.fromEntries(rated.map((r) => [r.id, { note: null, period: r.period }])));
 }
 
+/** How many Goal entries are looked up for a note at one time; the rest keep their Step and period and show no note. */
+export const GOAL_NOTE_LOOKUPS = 200;
+
 /** The goals with the note extract of each entry's period read now, for this person only: the sight-checked Value Notes (a Guest reads no
- * other person's name in them; a note erased for good or removed is gone). An entry without a period gets none. */
+ * other person's name in them; a note erased for good or removed is gone). One query finds which Ratings have any note in their period; only
+ * those are read (in parallel). An entry without a period gets none and does not use up a place; entries beyond `GOAL_NOTE_LOOKUPS` are kept
+ * without a note, never dropped. */
 export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData["goals"]>): Promise<NonNullable<CanvasData["goals"]>> {
   const { currentValueNotes } = await import("./value-notes");
   const { firstSentence } = await import("./goal-tile");
   const out: NonNullable<CanvasData["goals"]> = {};
-  for (const [id, g] of Object.entries(goals).slice(0, 50)) {
-    const notes = g.period ? (await currentValueNotes(actor, Number(id), [g.period]))[g.period] ?? [] : [];
-    out[Number(id)] = { note: firstSentence(notes[0]?.words), ...(g.period ? { period: g.period } : {}) };
+  const withPeriod: [number, string][] = [];
+  for (const [key, g] of Object.entries(goals)) {
+    const id = Number(key);
+    out[id] = { note: null, ...(g.period ? { period: g.period } : {}) };
+    if (g.period && withPeriod.length < GOAL_NOTE_LOOKUPS) withPeriod.push([id, g.period]);
   }
+  if (!withPeriod.length) return out;
+  const { data, error } = await db().from("value_notes").select("metric_id, period_start").eq("workspace_id", actor.workspaceId)
+    .in("metric_id", withPeriod.map(([id]) => id)).in("period_start", [...new Set(withPeriod.map(([, p]) => p))]).is("note_id", null).is("proposal", null);
+  if (error) throw new Error("The notes could not be read.");
+  const has = new Set((data ?? []).map((r) => `${r.metric_id}:${r.period_start}`));
+  await Promise.all(withPeriod.filter(([id, p]) => has.has(`${id}:${p}`)).map(async ([id, p]) => {
+    const notes = (await currentValueNotes(actor, id, [p]))[p] ?? [];
+    out[id] = { note: firstSentence(notes[0]?.words), period: p };
+  }));
   return out;
 }
 
