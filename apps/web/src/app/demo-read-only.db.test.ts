@@ -68,6 +68,8 @@ const CASES: Record<string, Case> = {
   "access-actions:decideAccess": { nothing: "the demo holds no access request to decide", open: () => [1, true] },
   "actions:setViewer": { outside: "chooses whose view is shown: a cookie, no row" },
   "actions:createMetric": { open: () => [form({ name: "Visitor metric", period: "month", format: "number", submission_rule: "overwrite", polarity: "higher", aggregation: "sum", decimals: "0", sources: "web_form" })] },
+  "metrics/new/rating/actions:createRatingAction": { open: () => [{ name: "Visitor rating", description: "", period: "month", polarity: "higher", scalePreset: "1-5", steps: [] }] },
+  "metrics/new/rating/actions:copyRatingWithScaleAction": { outside: "the demo holds no Rating to copy and its page hides the button, so nothing in the demo changes" },
   "actions:createDerivedMetric": { open: () => [null, form({ name: "Visitor calculation", formula: "{revenue} * 2" })] },
   "actions:simulateMessage": { reads: () => [{ source: "slack", sender: "@sara", text: "closed 2 deals" }] },
   // They record, where visitors may change the demo, what the previews only say would happen (spec 0051, ticket 8): the answer lands in the demo's
