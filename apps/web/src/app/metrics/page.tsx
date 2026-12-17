@@ -35,13 +35,14 @@ import { TagChips } from "@/components/tag-chips";
 import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
 import { MetricSortSelect } from "@/components/metric-sort-select";
 import { reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
-import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
+import { kindFromParam, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
 import type { MetricListMark } from "@ziffr/core/metric-list-marks";
 import { format, parseISO } from "date-fns";
 import { AnonymousStandingCards } from "./anonymous-standing-card";
+import { Input } from "@/components/ui/input";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What the chip says: "Late" for a value past its Due Date, "Due today", else "Due 4 Dec".
@@ -75,7 +76,7 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
   const sp = await searchParams;
   const showHidden = sp.hidden === "1";
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
@@ -111,7 +112,9 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const kind = kindFromParam(sp.kind);
   const originOf = (id: number) => (origins ? (origins.get(id)?.packId ?? MADE_HERE) : null);
   const kindOf = (m: (typeof byView)[number]): MetricKind => (m.formula || m.total ? "calculated" : "values");
-  const passes = (m: (typeof byView)[number]) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind);
+  // The search (`?q=`) narrows what this person already sees: name, description, other names and Tag names; the same list, so nothing more is shown.
+  const q = searchFromParam(sp.q);
+  const passes = (m: (typeof byView)[number]) => metricMatchesSearch(q, m, [...(sight.namesByMetric.get(m.id) ?? [])]) && (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind);
   const filteredMetrics = byView.filter(passes);
   // Only for who may switch it (the Metric Owner, a Workspace Owner), among the Metrics they see, under the same filters; not in the demo.
   const hiddenMetrics = demo ? [] : viewAll.filter((m) => isHidden(m) && mayHideMetric(actor, m.owner_id) && passes(m));
@@ -142,18 +145,19 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const toggled = (name: string) => (pickedKeys.has(name.toLowerCase()) ? picked.filter((p) => p.toLowerCase() !== name.toLowerCase()) : [...picked, name]);
   // The address with one filter changed and the others kept.
   const href = (change: { tags?: string[]; archived?: boolean } & MoreFilters = {}) =>
-    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind, sort, reverse });
+    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind, sort, reverse, q });
   // The address for an order: the same filters, this order; picking the current one again turns it round.
-  const sortHref = (key: SortKey, rev = false) => tagFilterHref(picked, showArchived, { origin, kind, sort: key, reverse: rev });
+  const sortHref = (key: SortKey, rev = false) => tagFilterHref(picked, showArchived, { origin, kind, sort: key, reverse: rev, q });
   const headHref = (key: SortKey) => sortHref(key, sort === key && !reverse);
-  const none = href({ tags: [], origin: null, kind: null });
+  const none = tagFilterHref([], showArchived, { sort, reverse });
+  const noSearch = tagFilterHref(picked, showArchived, { origin, kind, sort, reverse });
   // The Packs named are those of Metrics this person sees; a choice's count, like a Tag's, is what this view lists.
   const packs = [...new Map([...(origins?.values() ?? [])].map((o) => [o.packId, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
   const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin) : [];
   const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind);
   // A person who is not told the owners (a Guest) gets no empty Owner column.
   const showOwner = metrics.some((m) => people[m.owner_id]);
-  const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind);
+  const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind) || Boolean(q);
   // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
   const listed = metrics.map((m) => m.slug).join(" ");
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
@@ -184,6 +188,21 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         </nav>
       )}
 
+      {(byView.length > 0 || q) && (
+        // A plain form that goes to the address with the filters kept, so it works without script and a search can be shared.
+        <form role="search" action="/metrics" method="get" className="flex max-w-xl items-center gap-2">
+          {picked.map((t) => <input key={t} type="hidden" name="tag" value={t} />)}
+          {origin && <input type="hidden" name="origin" value={origin} />}
+          {kind && <input type="hidden" name="kind" value={kind} />}
+          {sort !== "created" && <input type="hidden" name="sort" value={sort} />}
+          {sort !== "created" && reverse && <input type="hidden" name="order" value="reverse" />}
+          {showArchived && <input type="hidden" name="show" value="archived" />}
+          <Input type="search" name="q" defaultValue={q} maxLength={SEARCH_MAX} aria-label="Search Metrics" placeholder="Search Metrics" className="min-w-0 flex-1 max-md:h-11 max-md:text-base" />
+          <button type="submit" className={buttonVariants({ variant: "outline" }) + " max-md:min-h-11"}>Search</button>
+          {q && <Link href={noSearch} className="inline-flex items-center text-sm text-muted-foreground underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11">Clear search</Link>}
+        </form>
+      )}
+
       {(offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || filtered) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <FilterRow label="Tag" name="Tags" choices={[
@@ -198,7 +217,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       )}
 
       {filtered && metrics.length === 0 ? (
-        <Card><Empty><EmptyHeader><EmptyDescription>{origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></EmptyDescription></EmptyHeader></Empty></Card>
+        <Card><Empty><EmptyHeader><EmptyDescription>{q ? <>No Metrics match &ldquo;{q}&rdquo;.</> : origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></EmptyDescription></EmptyHeader></Empty></Card>
       ) : showArchived && metrics.length === 0 ? (
         <Card><Empty><EmptyHeader><EmptyDescription>No Archived Metrics. Archiving a Metric keeps its values and history and stops asking for it.</EmptyDescription></EmptyHeader></Empty></Card>
       ) : metrics.length === 0 ? (
