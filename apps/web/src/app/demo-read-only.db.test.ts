@@ -498,6 +498,7 @@ const CASES: Record<string, Case> = {
   "series-actions:updateMetricDetails": { open: (i) => [i.ownMetric, { description: "Changed by a visitor" }] },
   "series-actions:askMeNow": { open: (i) => [i.ownMetric] },
   "series-actions:recordValue": { open: (i) => [i.ownMetric, { value: "42" }] },
+  "series-actions:recordCheckIn": { nothing: "the demo seeds no Rating, so a check-in on a Metric that is none is refused before any write", open: (i) => [i.ownMetric, { step: 1 }] },
   // The demo keeps no record of what was sent (value_recordings is closed to it), so it offers no Undo and refuses one.
   "series-actions:undoRecordedValue": { blocked: (i) => ["revenue", i.period, 1] },
   "metrics/[slug]/consolidate-actions:consolidateReadings": { blocked: (i) => [1, i.period, "1:1"] },

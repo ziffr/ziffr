@@ -23,8 +23,7 @@ import { AssistantPrompt } from "./assistant-prompt";
 import { ArchiveMetric, useBringBack, type CountingTotal } from "./archive-metric";
 import { OPEN_METRIC_DIALOG } from "./settings-danger";
 import { FillPast } from "./fill-past";
-import { RecordValue } from "./record-value";
-import type { RecordingOffer } from "@ziffr/core/record-own-value";
+import { RecordValue, type RecordOffer } from "./record-value";
 import type { AlertChoices, MyAlert } from "@ziffr/core/alerts";
 import type { Period } from "@ziffr/core/types";
 
@@ -34,7 +33,7 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   /** This Installation's MCP address, or null where it serves none: named in the text for an assistant. */
   mcp: string | null;
   /** Set when they submit the Metric: the form behind Record a value. */
-  record: RecordingOffer | null;
+  record: RecordOffer | null;
   askable: boolean;
   /** Whether they may change its description: its owner and Editors. The core checks again on saving. */
   canEdit: boolean;

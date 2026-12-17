@@ -10,6 +10,7 @@ import { demoOperations, demoClassOf } from "@ziffr/core/demo-changes";
 const INPUTS: Record<string, { file: string; checks: string[]; why: string }> = {
   "dashboards/widget-metrics-actions:saveWidgetMetrics": { file: "dashboards/widget-metrics-actions.ts", checks: ["Number(widgetId)", "setWidgetMetrics"], why: "a widget id and Metric ids, each checked in the core against what may be ticked; no text" },
   "series-actions:recordValue": { file: "series-actions.ts", checks: ['demoTextForVisit(visiting, String(input?.value', "demoTextForVisit(visiting, String(input?.breakdown"], why: "value, breakdown text; period is one of the offered periods (core)" },
+  "series-actions:recordCheckIn": { file: "series-actions.ts", checks: ["inDemoVisit(\"series-actions:recordCheckIn\"", "Number(input?.step)", "!visiting && typeof input?.note"], why: "a Step number, a period that is one of the offered periods and a note, which the demo does not keep; the core reads the Scale and refuses a number that is no Step" },
   "series-actions:setMetricHidden": { file: "series-actions.ts", checks: ["Number(metricId)", "on === true"], why: "a Metric id and a switch, no text" },
   "series-actions:askMeNow": { file: "series-actions.ts", checks: ["Number(metricId)"], why: "a Metric id only" },
   "actions:submitWebForm": { file: "actions.ts", checks: ["tk-[A-Za-z0-9_-]", 'demoTextForVisit(visiting, String(form.get("value")', 'demoTextForVisit(visiting, String(form.get("breakdown")'], why: "token code shape, value, breakdown" },

@@ -11,6 +11,7 @@ import { attemptAsVisitor } from "@/lib/demo-write";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import { askMeNow as coreAskMeNow, type AskNowResult } from "@ziffr/core/ask-now";
 import { recordOwnValue } from "@ziffr/core/record-own-value";
+import { recordCheckIn as coreRecordCheckIn } from "@ziffr/ee-goals";
 import { admitFormSend } from "@ziffr/core/form-pace";
 import { undoOffers, type UndoOffer } from "@ziffr/core/undo-offer";
 import { undoValue } from "@ziffr/core/undo-value";
@@ -118,23 +119,34 @@ export type RecordedValue = { ok: boolean; detail: string; noteKept?: boolean; a
  * Locks, Approvals, Retention); the core checks they submit it and reads the text, so only strings are taken here. */
 export async function recordValue(metricId: number, input: { value: string; breakdown?: string; period?: string; note?: string }): Promise<RecordedValue | { error: string }> {
   // A visitor's texts (the total, the Breakdown's labels) go through the text rules first (spec 0051).
-  return attempt(() => inDemoVisit("series-actions:recordValue", async (visiting) => {
-    const actor = await currentActor();
-    // Each send re-renders the page on the server, the costly part: a person's pace is held before any of it (core/form-pace.ts).
-    const pace = await admitFormSend(actor);
-    if (!pace.ok) return { error: pace.message };
-    try {
-      const r = await recordOwnValue(actor, Number(metricId), {
-        value: demoTextForVisit(visiting, String(input?.value ?? ""), "name"), breakdown: demoTextForVisit(visiting, String(input?.breakdown ?? ""), "message"), period: input?.period ? String(input.period) : undefined,
-        // The demo keeps no notes.
-        note: !visiting && typeof input?.note === "string" ? input.note : undefined,
-      });
-      revalidatePath("/", "layout");
-      // The value is recorded whatever happens here: without an offer the Metric's page still has the button.
-      const [undo] = r.ok && input?.period ? await undoOffers(actor, Number(metricId), String(input.period)).catch((e) => { console.error("What may be undone could not be read:", e); return []; }) : [];
-      return { ok: r.ok, detail: r.detail, ...(r.valueNote?.saved === false ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}), ...(undo ? { undo } : {}) };
-    } finally { pace.done(); }
-  }));
+  return attempt(() => inDemoVisit("series-actions:recordValue", async (visiting) => sendOwn(metricId, input?.period, (actor) => recordOwnValue(actor, Number(metricId), {
+    value: demoTextForVisit(visiting, String(input?.value ?? ""), "name"), breakdown: demoTextForVisit(visiting, String(input?.breakdown ?? ""), "message"), period: input?.period ? String(input.period) : undefined,
+    // The demo keeps no notes.
+    note: !visiting && typeof input?.note === "string" ? input.note : undefined,
+  }))));
+}
+
+/** A Submitter checks in on a Rating from its page: one Step and an optional note, recorded together through the same intake (Goal check-in, spec 0122). The core
+ * checks the plan (`goals_ratings`), that they submit it and that the number is a Step of the Scale, so only a number, a period and a note are taken here. */
+export async function recordCheckIn(metricId: number, input: { step: number; period?: string; note?: string }): Promise<RecordedValue | { error: string }> {
+  return attempt(() => inDemoVisit("series-actions:recordCheckIn", async (visiting) => sendOwn(metricId, input?.period, (actor) => coreRecordCheckIn(actor, Number(metricId), {
+    step: Number(input?.step), period: input?.period ? String(input.period) : undefined,
+    // The demo keeps no notes.
+    note: !visiting && typeof input?.note === "string" ? input.note : undefined,
+  }))));
+}
+
+/** The send both ways of recording share: the person's pace is held first, the page is refreshed after, and what may be undone comes back with the answer. */
+async function sendOwn(metricId: number, period: string | undefined, record: (actor: Awaited<ReturnType<typeof currentActor>>) => Promise<Awaited<ReturnType<typeof recordOwnValue>>>): Promise<RecordedValue | { error: string }> {
+  const actor = await currentActor();
+  const pace = await admitFormSend(actor);
+  if (!pace.ok) return { error: pace.message };
+  try {
+    const r = await record(actor);
+    revalidatePath("/", "layout");
+    const [undo] = r.ok && period ? await undoOffers(actor, Number(metricId), String(period)).catch((e) => { console.error("What may be undone could not be read:", e); return []; }) : [];
+    return { ok: r.ok, detail: r.detail, ...(r.valueNote?.saved === false ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}), ...(undo ? { undo } : {}) };
+  } finally { pace.done(); }
 }
 
 /** A Submitter takes back their own latest value (GLOSSARY: Undo), the one they were shown; the core checks that it is
