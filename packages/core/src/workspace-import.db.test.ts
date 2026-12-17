@@ -396,3 +396,22 @@ describe("labels and sizes", () => {
     expect(importLimits({ ZIFFR_IMPORT_MAX_FILE_MB: "-1", ZIFFR_IMPORT_MAX_TEXT_MB: "1e99" }).fileBytes).toBe(200 * 1024 * 1024);
   });
 });
+
+describe("a file with a Rating", () => {
+  it("keeps only the values that are a Step of its Scale and counts the rest (spec 0122)", async () => {
+    const { w, person, email } = await importer();
+    const scale = [{ label: "Low", value: 1 }, { label: "Middle", value: 2 }, { label: "High", value: 3 }];
+    const status = await run(person, [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Rated", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "mood", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Mood", kind: "rating", scale } as never },
+      { kind: "value", metric: "r1", period: "2026-04-01", value: 2 },
+      { kind: "value", metric: "r1", period: "2026-05-01", value: 2.5 },
+      { kind: "value", metric: "r1", period: "2026-06-01", value: 7 },
+      { kind: "value", metric: "r1", period: "2026-07-01", value: 3, breakdown: [{ label: "A", value: 3 }] },
+    ]);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    expect(status.counts).toMatchObject({ metrics: 1, values: 1, ratingValuesSkipped: 3 });
+    void w;
+  });
+});

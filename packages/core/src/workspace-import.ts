@@ -35,6 +35,7 @@ import { STARTER_THEME } from "./standard-themes";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
 import { cleanAllowedRange, hasRange, judgeAgainstRange, type AllowedRange } from "./allowed-range";
+import { readScale, stepOfNumber, type Scale } from "./rating-scale";
 import { addSubmitters, createMetric, saveSeriesRows, updateMetricDetails, type MetricEffects } from "./metrics";
 import { setMetricTags } from "./tags";
 import { shareWithGroup } from "./sharing";
@@ -133,6 +134,8 @@ export const importOffered = (env: Record<string, string | undefined> = process.
 export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metrics" | "totals" | "dashboards" | "decks" | "workflows" | "shares" | "targets" | "projections" | "values", number>> & {
   /** Values of Derived Metrics, which are computed and take none. */
   derivedValuesSkipped?: number;
+  /** Values of Ratings that are no Step of the Scale or carry a breakdown: a Rating holds Steps only, so they are left out (spec 0122). */
+  ratingValuesSkipped?: number;
   /** Tags a limit kept off their Metric. */
   tagsLeftOut?: number;
   /** Allowed ranges a file carried that were not kept (a range its own targets lie outside of). */
@@ -678,11 +681,11 @@ export async function createPlace(personId: string, header: HeaderRecord, practi
 }
 
 /** What the import knows of a Metric it made. */
-export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string };
+export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string; /** The Scale of a Rating (spec 0122), whose values must be Steps; absent for a Number Metric. */ scale?: Scale };
 /** What the writer knows of what it made, as saved in a checkpoint: every label and the row it became, the figures so far. */
 export type SavedState = {
   groups: [string, number][]; themes: [string, number][]; metrics: [string, MadeMetric][]; dashboards: [string, number][]; decks: [string, number][]; workflows: [string, number][];
-  keys: [string, string][]; figures: [string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number }][]; ranges: [number, { range: AllowedRange; outside: number }][];
+  keys: [string, string][]; figures: [string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number; /** Values of a Rating left out (no Step, or a breakdown): the file still holds them, so the check adds them back. */ left?: { count: number; sum: number; sumAbs: number } }][]; ranges: [number, { range: AllowedRange; outside: number }][];
   counts: ImportCounts; tally: ReturnType<typeof emptyTally>;
 };
 /** A checkpoint (spec 0111 ticket 7): the file's line the writer got to, the highest value row it had written then, and what it knew. */
@@ -718,7 +721,7 @@ export type WriteSource = {
 };
 
 /** What was written: the counts, and the row each label of the records became. */
-export type Written = { figures: Map<string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number }>; counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
+export type Written = { figures: Map<string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number; /** Values of a Rating left out (no Step, or a breakdown): the file still holds them, so the check adds them back. */ left?: { count: number; sum: number; sumAbs: number } }>; counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
 
 /** An imported file's second pass: the Owner themself is who their address says; everyone else is a held invitation. */
 async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; job: string; run: string; resume?: SavedCheckpoint }): Promise<{ counts: ImportCounts; expected: number }> {
@@ -764,7 +767,7 @@ async function verifyImport(workspaceId: string, written: Written, report: Impor
   for (const [label, f] of written.figures) {
     const m = said.get(label);
     // A file larger than the report lists is checked by the writer's own figures only.
-    if (m && !f.derived && (m.values !== f.count || !sumsAgree(m.sum, f.sum, m.sumAbs))) throw new ImportProblem(`The Metric “${m.name}” does not add up after the import: the file holds ${m.values} values, ${f.count} were written. Nothing was kept.`);
+    if (m && !f.derived && (m.values !== f.count + (f.left?.count ?? 0) || !sumsAgree(m.sum, f.sum + (f.left?.sum ?? 0), m.sumAbs))) throw new ImportProblem(`The Metric “${m.name}” does not add up after the import: the file holds ${m.values} values, ${f.count} were written. Nothing was kept.`);
     if (f.derived) continue;
     let count = 0;
     let sum = 0;
@@ -972,6 +975,14 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const m = metrics.need(r.metric);
         // A Derived Metric is computed: a file that carries values for one has them left out, and says so.
         if (m.derived) return bump("derivedValuesSkipped");
+        // A Rating holds only a Step of its Scale and no breakdown (spec 0122): the file is untrusted, so anything else is left out and counted.
+        if (m.scale && (r.breakdown?.length || !stepOfNumber(m.scale, r.value))) {
+          const f = figures.get(r.metric) ?? { id: m.id, derived: false, count: 0, sum: 0, sumAbs: 0 };
+          const left = f.left ?? { count: 0, sum: 0, sumAbs: 0 };
+          f.left = { count: left.count + 1, sum: left.sum + r.value, sumAbs: left.sumAbs + Math.abs(r.value) };
+          figures.set(r.metric, f);
+          return bump("ratingValuesSkipped");
+        }
         // Counted, not checked: a restore holds nothing (spec 0107, decision on a Workspace restore).
         const held = ranges.get(m.id);
         if (held && judgeAgainstRange(held.range, r.value).verdict !== "inside") held.outside += 1;
@@ -1014,7 +1025,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
     figures.set(r.id, { id: made.id, derived: computed, count: 0, sum: 0, sumAbs: 0 });
-    metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite" });
+    metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });
     if (derived) formulas.push({ id: made.id, name: f.name, formula: f.formula! });
     if (r.tags?.length) {
       try {
