@@ -410,6 +410,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     copy.locked = pick(copy.locked ?? {}, keepIds);
     if (copy.condensed) copy.condensed = pick(copy.condensed, keepIds);
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
+    if (copy.goals) copy.goals = pick(copy.goals, keepIds);
     copy.offered = offered;
     if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
