@@ -354,9 +354,10 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
   return out;
 }
 
-/** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
+/** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from.
+ * `keepNoteId` keeps each Goal note's id for the code that makes a stored copy; every other reader leaves it out. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
-export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf } = {}): Promise<CanvasData> {
+export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean } = {}): Promise<CanvasData> {
   const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, { data: look }] = await Promise.all([
     getMetrics(ws), peopleIn(ws),
     // Only the Actions still open, with the columns that decide who may read them: the canvas only counts them.
@@ -436,7 +437,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     attainmentMethod,
     // What the plan includes of the paid Analyses and Recipes: the same for everyone, so a saved paid result can be drawn dated and a Recipe left unrun (spec 0116).
     plan: await (await import("./analyses-plan")).analysesPlanOf(ws),
-    ...(goals ? { goals } : {}), // lazy: Feature Access reaches the Prompt code, and a static import would load that too early
+    ...(goals ? { goals: opts.keepNoteId ? goals : Object.fromEntries(Object.entries(goals).map(([id, g]) => { const rest = { ...g }; delete rest.noteId; return [id, rest]; })) } : {}), // the note id only for what makes a copy (Snapshot, frozen View Link): a page never gets it. lazy: Feature Access reaches the Prompt code, and a static import would load that too early
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
     submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
   };

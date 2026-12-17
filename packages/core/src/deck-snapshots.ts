@@ -69,7 +69,7 @@ export async function readKeptNumbers(actor: Actor, requests: unknown, opts: { a
   // A deck without kept numbers asks nothing and is not counted.
   if (asked.length) takeRead(actor);
   const read = await Promise.all(asked.map(async (q): Promise<KeptSnapshot> => {
-    const s = await shownForReader(actor, q.snapshotId, opts);
+    const s = await shownForReader(actor, q.snapshotId, { ...opts, noGoals: true });
     if (s === null || s === "deleted") return { snapshotId: q.snapshotId, state: s === null ? "unavailable" : "deleted" };
     const parts = q.parts.flatMap((part): KeptPart[] => {
       if (part === OPENING_PART) return [{ part, widget: null }];
