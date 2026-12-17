@@ -1,6 +1,7 @@
 // Dashboard Templates (spec 0014, GLOSSARY: Dashboard Template, Slot): listing them and making a dashboard from one.
 // Every function takes the Actor first. A dashboard made from a template is the actor's own, independent copy, and
 // every Metric that fills a Slot must be one the actor sees. Saving a dashboard as a template is in templates.ts.
+import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { listable } from "./hidden-filter";
 import { inUse } from "./metric-row";
 import { assertSettingsDesigns } from "./widget-designs";
@@ -78,7 +79,7 @@ export async function metricChoices(actor: Pick<Actor, "workspaceId" | "personId
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   // Archived Metrics fill no Slot (GLOSSARY: Archived Metric).
-  return { seen, choices: listable(inUse(metrics)).filter((m) => seen.has(m.id)).map((m) => ({ id: m.id, name: m.name })) };
+  return { seen, choices: listable(inUse(metrics)).filter((m) => seen.has(m.id) && m.kind !== "rating").map((m) => ({ id: m.id, name: m.name })) };
 }
 
 /** Makes a dashboard owned by the actor from a Dashboard Template, with one list of Metrics per Slot. Every Slot must
@@ -102,7 +103,10 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
   const widgets = await visitorTemplateWidgets(actor, fromDashboardTemplate(t.body, fills.slice(0, t.slots.length), tagFills));
   // A template keeps its widgets' View Designs: checked again as they become widgets (spec 0024).
   for (const w of widgets) assertSettingsDesigns(w.settings);
-  await assertSeesMetrics(actor, widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)));
+  const drawn = widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings));
+  await assertSeesMetrics(actor, drawn);
+  // Made from a template, a Pack, an import or the API: a Rating fills no Slot until the Goal tile exists.
+  await assertNoRatingOnWidget(actor.workspaceId, drawn);
   const id = await createDashboard(actor, String(name ?? "").trim() || t.name);
   // The template's Font Set, kept only when it is listed. It goes on before the widgets and the first Version.
   const fonts = fontSet(t.body.fontSet)?.key;

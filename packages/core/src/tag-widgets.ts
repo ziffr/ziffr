@@ -24,7 +24,8 @@ export const isTagWidget = (w: Pick<Widget, "settings">): boolean => tagSourceId
 export async function resolveTagWidgets(actor: Actor, widgets: Widget[], canEdit = false): Promise<Widget[]> {
   if (!widgets.some(isTagWidget)) return widgets;
   const [sight, metrics] = await Promise.all([tagSight(actor), getMetrics(actor.workspaceId)]);
-  const live = new Map(listable(inUse(metrics)).map((m) => [m.id, m]));
+  // A Rating is no part of "all Metrics tagged X" until the Goal tile exists (rating-widget-guard.ts).
+  const live = new Map(listable(inUse(metrics)).filter((m) => m.kind !== "rating").map((m) => [m.id, m]));
   const exists = await existingTagIds(actor.workspaceId);
   return widgets.map((w) => {
     const id = tagSourceId(w.settings);

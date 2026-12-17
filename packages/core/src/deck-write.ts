@@ -2,6 +2,7 @@
 // the design, show or hide slides, write own headlines and answers and clear them; the name, Theme and footer are saved
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
 // Metrics the person adding it sees. Every function takes the Actor first.
+import { assertNoRatingOnWidget, ratingIdsAmong } from "./rating-widget-guard";
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
@@ -79,6 +80,8 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
   const had = new Set(before.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
   await assertRevealConfirmed(actor, { type: "deck", id }, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)).filter((m) => !had.has(m)), confirmReveal, expectedCount);
   await chargeVisitorDeckGrowth(actor, after, before);
+  // A Rating already on a slide stays; none is added (rating-widget-guard.ts).
+  await assertNoRatingOnWidget(actor.workspaceId, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)), [...had]);
   // At most 20 offered Metrics: a Deck saved over it before may still change, but not gain one (spec 0100 decision 6).
   await assertDeckOfferedCap(actor.workspaceId, after, before);
   await ensureBaseline("deck", id, actor.personId);
@@ -123,7 +126,10 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   const { data: rows } = await db().from("widgets").select("*").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId).order("y").order("x").order("id");
   // A Widget of "all Metrics tagged X" gives the Metrics this person sees now.
   const widgets = await recordedWidgets(actor, (rows ?? []) as Widget[]);
-  const ids = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
+  // A Rating placed on the dashboard before the rule has no slide: it shows on its own page (rating-widget-guard.ts).
+  const drawn = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
+  const rated = new Set(await ratingIdsAmong(actor.workspaceId, drawn));
+  const ids = drawn.filter((m) => !rated.has(m));
   try {
     // An Offered Metric counts for a member who reads it now (spec 0088 D5): the deck reads it live, and keeps nothing of it.
     await assertSeesForCopy(actor, ids);
@@ -222,6 +228,7 @@ export async function makeDeckFromWidget(actor: Actor, widgetId: number): Promis
 /** Writes a new made deck, owned by the actor. One insert with its slides: a refused or failed deck leaves no empty one
  * behind. The only place a deck is marked as made by Ziffr. */
 async function insertMadeDeck(actor: Actor, name: string, document: DeckDescription): Promise<number> {
+  await assertNoRatingOnWidget(actor.workspaceId, document.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
   await chargeVisitorDeckGrowth(actor, document, null);
   await assertDeckOfferedCap(actor.workspaceId, document);
   const { data, error } = await db().from("decks").insert({ name, document, made: true, owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
@@ -242,7 +249,8 @@ export async function makeDeckAgain(actor: Actor, deckId: number): Promise<numbe
   const waiting = importSeedOf(data.document);
   const named = waiting ? waiting.fills.flat() : allDeckMetricIds(data.document, false);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
-  const ids = [...new Set(named)].filter((m) => seen.has(m));
+  const rated = new Set(await ratingIdsAmong(actor.workspaceId, named));
+  const ids = [...new Set(named)].filter((m) => seen.has(m) && !rated.has(m));
   if (!ids.length) throw new Refused(NOTHING_TO_MAKE);
   // The old deck's name was checked when it was written.
   const id = await insertMadeDeck(actor, deckName(actor, String(data.name), true), describedFrom(ids.slice(0, MAX_DECK_METRICS)));

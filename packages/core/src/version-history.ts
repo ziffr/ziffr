@@ -1,6 +1,7 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
+import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
@@ -241,6 +242,11 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       assertSettingsDesigns(s.settings);
       // A widget of a shared dashboard comes back showing only Metrics the dashboard's recipients see (spec 0051, ticket 11).
       await visitorSharedStaysSeen(actor, "dashboard", demoData(await db().from("widgets").select("dashboard_id").eq("id", id).eq("workspace_id", ws).maybeSingle())?.dashboard_id as number | null | undefined, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]));
+      // A Rating the widget draws now may stay; a Version never puts one back that is not drawn now (rating-widget-guard.ts).
+      {
+        const { data: now } = await db().from("widgets").select("metric_ids, settings").eq("id", id).eq("workspace_id", ws).maybeSingle();
+        await assertNoRatingOnWidget(ws, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]), widgetMetricIds((now?.metric_ids as number[] | undefined) ?? [], now?.settings as Parameters<typeof widgetMetricIds>[1]));
+      }
       mustRestore(await db().from("widgets").update(await sealedPatch("widgets", ws, id, { template: s.template, metric_ids: s.metric_ids, settings: s.settings, title: s.title })).eq("id", id).eq("workspace_id", ws));
       break;
     case "dashboard": {
@@ -249,6 +255,11 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       const widgets = (s.widgets as Record<string, unknown>[]) ?? [];
       // Everything that can refuse is asked before anything is written.
       for (const w of widgets) assertSettingsDesigns(w.settings);
+      {
+        const { data: now } = await db().from("widgets").select("id, metric_ids, settings").eq("dashboard_id", id).eq("workspace_id", ws);
+        const open = (now ?? []) as { metric_ids: number[] | null; settings: Parameters<typeof widgetMetricIds>[1] }[];
+        await assertNoRatingOnWidget(ws, widgets.flatMap((w) => widgetMetricIds((w.metric_ids as number[] | undefined) ?? [], w.settings as Parameters<typeof widgetMetricIds>[1])), open.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)));
+      }
       // Versions from before introductions were kept have none: the introduction then stays as it is.
       // A Version without a Font Set had none picked, so the pick is cleared; only a key Ziffr knows is written back.
       await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), font_set: fontSet(s.font_set)?.key ?? null, ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({

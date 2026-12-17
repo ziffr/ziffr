@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
@@ -926,6 +927,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         // empty with the template and its fills beside it, and its first opening lays it out.
         const themeId = r.theme === undefined ? null : themes.need(r.theme);
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
+        // As a dashboard's Slots, a deck's take no Rating until the Goal tile exists (rating-widget-guard.ts).
+        await assertNoRatingOnWidget(workspaceId, fills.flat());
         const fonts = fontSet(r.fontSet)?.key;
         const body = { ...deckTemplateFromFile(r.deck, new Map(), themeId), ...(fonts ? { fontSet: fonts } : {}) };
         const { data: tpl, error } = await db().from("team_templates").insert({ name: r.deck.name.slice(0, 80), description: "", kind: "deck", view: "deck", slots: templateSlots(r.deck.slots), body, w: 0, h: 0, owner_id: personId, workspace_id: workspaceId }).select("id").single();
