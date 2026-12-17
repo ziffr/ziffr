@@ -380,8 +380,6 @@ export async function removeValuesAndHistory(ws: string, metricId: number): Prom
   must(await db().from("observation_history").delete().eq("workspace_id", ws).eq("metric_id", metricId));
 }
 
-/** The Metric owner saves Target Series or Projection rows edited in a table, as period start and value. Rows with a
- * period or value that cannot be read are refused as a whole, since the table checked them already. */
 /** The one rule for a series of a Rating (spec 0122), shared by every way to write one: no forecast, and a Target is a Step of its Scale.
  * `values` are the numbers to save (null where a row has none, which a Rating's Target refuses). Refused before anything is written. */
 export function assertSeriesFitsRating(m: { kind?: string | null; scale?: unknown }, kind: "target" | "projection", values: (number | null)[]): void {
@@ -391,6 +389,8 @@ export function assertSeriesFitsRating(m: { kind?: string | null; scale?: unknow
   if (!values.every((v) => v !== null && isTargetStep(scale, v))) throw new Refused("A Rating's target is one of the Steps of its Scale.");
 }
 
+/** The Metric owner saves Target Series or Projection rows edited in a table, as period start and value. Rows with a
+ * period or value that cannot be read are refused as a whole, since the table checked them already. */
 export async function saveSeriesRows(actor: Actor, metricId: number, kind: "target" | "projection", rows: unknown, note: string) {
   const m = await seriesOwnerMetric(actor, metricId, kind);
   assertSeriesFitsRating(m, kind, Array.isArray(rows) ? rows.map((r) => (typeof r?.value === "number" ? r.value : null)) : []);
