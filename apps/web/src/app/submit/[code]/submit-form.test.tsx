@@ -197,3 +197,22 @@ describe("the breakdown", () => {
     expect(host.querySelector("#breakdown-part")!.className).not.toContain("hidden");
   });
 });
+
+describe("a Rating's check-in (spec 0122)", () => {
+  const steps = [{ label: "Off track", value: 1 }, { label: "On track", value: 2 }, { label: "Not applicable", value: -1 }];
+  it("asks the question, offers the Steps in order as choices of 44 px, with Not applicable last, and no number field", async () => {
+    await mount(<SubmitForm code="tk-abc" label="Goal" placeholder="Value" numberStyle="1,234.5" steps={steps} notes />);
+    expect(host.textContent).toContain("How is this going, and what changed?");
+    const choices = [...host.querySelectorAll<HTMLInputElement>("input[type=radio][name=value]")];
+    expect(choices.map((c) => c.value)).toEqual(["1", "2", "-1"]);
+    expect(choices.every((c) => c.closest("label")!.className.includes("min-h-11"))).toBe(true);
+    expect(host.querySelector("input[type=text][name=value], input[inputmode]")).toBeNull();
+    expect(host.querySelector("textarea[name=note]")).not.toBeNull();
+  });
+  it("sends the chosen Step as the value", async () => {
+    await mount(<SubmitForm code="tk-abc" label="Goal" placeholder="Value" numberStyle="1,234.5" steps={steps} />);
+    await act(async () => { host.querySelectorAll<HTMLInputElement>("input[type=radio]")[2].click(); });
+    await send();
+    expect(submitWebForm.mock.calls[0][2].get("value")).toBe("-1");
+  });
+});

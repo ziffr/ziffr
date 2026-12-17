@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { AskedNote } from "@/components/asked-note";
 import { TuckedNote } from "@/components/value-note-tuck";
 import { cn } from "@/lib/utils";
-import { CHECK_IN_QUESTION } from "@ziffr/core/rating-scale";
 import { NoteSaid, savedNote, ThankYou } from "@/app/submit/thank-you";
 import { BreakdownField } from "./breakdown-field";
 import type { PeriodOffer } from "./period-choices";
@@ -45,6 +44,8 @@ type Props = {
   notes?: boolean;
   /** A Rating's Steps (Goal check-in): the form then asks the check-in question and offers them in place of the number field. */
   steps?: { label: string; value: number }[] | null;
+  /** The check-in question, said above the Steps. */
+  question?: string;
 };
 
 /** Sends the form through the operation that fits: the form link's own, or, for a named earlier period, the signed-in
@@ -63,7 +64,7 @@ export function sendForm(code: string, named: Props["named"]) {
 
 /** The period and the form, posting to the server action; unless the address names an earlier period it works without
  * JavaScript too. */
-export function SubmitForm({ code, label, placeholder, numberStyle, named = null, offer, rule, intro, answered, children, next = null, nothingDue = false, notes = false, steps = null }: Props) {
+export function SubmitForm({ code, label, placeholder, numberStyle, named = null, offer, rule, intro, answered, children, next = null, nothingDue = false, notes = false, steps = null, question = "" }: Props) {
   const [result, action, pending] = useActionState<WebFormResult, FormData>(sendForm(code, named), null);
   // Controlled, so a refusal does not empty the field (React resets uncontrolled fields after an action); the
   // value is cleared only when it was recorded.
@@ -131,7 +132,7 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
       <form id={id} action={action} onSubmit={() => setSent({ period: choice.start, note })} className="mt-4">
         {steps ? (
           <fieldset className="mt-1">
-            <legend className="text-base font-medium">{CHECK_IN_QUESTION}</legend>
+            <legend className="text-base font-medium">{question}</legend>
             {/* Buttons of 44 px at least, two to a row on the narrowest phone (docs/guides/phone-screens.md); radios, so it works without JavaScript. */}
             <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {steps.map((st) => (
