@@ -79,6 +79,9 @@ export const WORKSPACE_EXPORT_LIMITS = {
   tag: 30,
   breakdown: 200,
   label: 60,
+  /** The most Slots and widgets of a dashboard or deck of the app; a Dashboard Template of a Pack keeps the smaller `DASHBOARD_TEMPLATE_LIMITS`. */
+  templateSlots: 100,
+  templateWidgets: 400,
   slotMetrics: 1_000,
   workflowMetrics: 1_000,
   /** The most Metrics one Total adds up. */
@@ -216,7 +219,7 @@ const INSTANT = { type: "string", maxLength: 24, pattern: "^[0-9]{4}-[0-9]{2}-[0
 const fontSetKey = (whose: string): Schema => ({ type: "string", maxLength: 40, pattern: "^[a-z][a-z0-9-]{0,39}$", description: `${whose}, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets.` });
 const record = (kind: WorkspaceExportKind, description: string, properties: Record<string, Schema>, required: string[]): Schema =>
   obj({ kind: { const: kind, description: "Which record this line is." }, ...properties }, ["kind", ...required], description);
-const slots: Schema = { type: "array", minItems: 1, maxItems: DASHBOARD_TEMPLATE_LIMITS.slots, items: refs("the Metrics that fill one Slot", L.slotMetrics, 1), description: "The Metrics that fill each Slot of the template, in order." };
+const slots: Schema = { type: "array", minItems: 1, maxItems: L.templateSlots, items: refs("the Metrics that fill one Slot", L.slotMetrics, 1), description: "The Metrics that fill each Slot of the template, in order." };
 
 /** A Pack format's schema with its plain-text rule swapped for the app's (`LOOSE`) wherever it stands, so a title a person
  * typed in the app, with an "@", an emoji or an address, travels; a Pack file keeps the Pack's rule. */
@@ -231,8 +234,26 @@ function loosened(schema: Schema): Schema {
   };
   return walk(schema);
 }
-const EXPORT_DASHBOARD_SCHEMA = loosened(DASHBOARD_TEMPLATE_SCHEMA);
-const EXPORT_DECK_SCHEMA = loosened(DECK_TEMPLATE_SCHEMA);
+/** A template schema with the Slot and widget limits of the app's own dashboards and decks (`templateSlots`, `templateWidgets`),
+ * so the Pack and upload readers keep the smaller `DASHBOARD_TEMPLATE_LIMITS`. Found by what the schema says of them, and
+ * checked by a test that a dashboard of 30 Slots passes here and not there. */
+function widened(schema: Schema): Schema {
+  const old = DASHBOARD_TEMPLATE_LIMITS;
+  const walk = (s: Schema): Schema => {
+    const out: Schema = { ...s };
+    if (s.type === "integer" && s.minimum === 0 && s.maximum === old.slots - 1 && s.description?.startsWith("A Slot of the template")) out.maximum = L.templateSlots - 1;
+    if (s.type === "array" && s.maxItems === old.slots && s.items?.properties?.label) out.maxItems = L.templateSlots;
+    if (s.type === "array" && s.maxItems === old.widgets && s.items?.properties?.view) out.maxItems = L.templateWidgets;
+    if (s.properties) out.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, walk(v)]));
+    if (s.items) out.items = walk(s.items);
+    if (s.oneOf) out.oneOf = s.oneOf.map(walk);
+    if (s.$defs) out.$defs = Object.fromEntries(Object.entries(s.$defs).map(([k, v]) => [k, walk(v)]));
+    return out;
+  };
+  return walk(schema);
+}
+const EXPORT_DASHBOARD_SCHEMA = loosened(widened(DASHBOARD_TEMPLATE_SCHEMA));
+const EXPORT_DECK_SCHEMA = loosened(widened(DECK_TEMPLATE_SCHEMA));
 // A Slide Element's words follow the app's text rules too, as a slide's words do.
 const EXPORT_DECK_SCHEMAS = {
   v1: EXPORT_DECK_SCHEMA,

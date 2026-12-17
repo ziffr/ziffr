@@ -1,6 +1,6 @@
 // The Workspace Export format's checks (GLOSSARY: Workspace Export): a sound file, what it carries, and hostile files.
 import { describe, expect, it } from "vitest";
-import { checkDashboardTemplateFileValue } from "./dashboard-template-file.js";
+import { checkDashboardTemplateFileValue, DASHBOARD_TEMPLATE_LIMITS } from "./dashboard-template-file.js";
 import { checkWorkspaceExport, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_SCHEMA, WorkspaceExportChecker } from "./workspace-export.js";
 
 const metricDoc = { format: "ziffr.metric/1", name: "Orders", period: "month", aggregation: "sum", polarity: "higher" };
@@ -496,3 +496,18 @@ describe("a file with more than versions 1 to 4 held (version 5)", () => {
     expect(messages(withFormat("ziffr.workspace-export/5", tooMany)).length).toBeGreaterThan(0);
   });
 });
+
+describe("a dashboard with 30 Slots (the 'Sales forecast' case)", () => {
+  const slotsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Slot ${i}` }));
+  const forecast = { ...dashDoc, name: "Sales forecast", slots: slotsOf(30), widgets: Array.from({ length: 60 }, (_, i) => ({ view: "number", slots: [29 - (i % 30)], x: 0, y: i * 3, w: 4, h: 3 })) };
+  const rs = RECORDS.map((r) => (r.kind === "dashboard" ? { ...r, dashboard: forecast, slots: Array.from({ length: 30 }, () => ["m1"]) } : r));
+  it("is read by the Workspace Export", () => {
+    expect(messages(text(rs.map((r) => (r.kind === "header" ? { ...r, format: "ziffr.workspace-export/5" } : r))))).toEqual([]);
+  });
+  it("is still refused by the Dashboard Template reader, whose limits stay 12 Slots and 40 widgets", () => {
+    expect(DASHBOARD_TEMPLATE_LIMITS).toMatchObject({ slots: 12, widgets: 40 });
+    expect(checkDashboardTemplateFileValue(forecast).ok).toBe(false);
+    expect(checkDashboardTemplateFileValue({ ...forecast, slots: slotsOf(12), widgets: forecast.widgets.slice(0, 40).map((w) => ({ ...w, slots: [0] })) }).ok).toBe(true);
+  });
+});
+
