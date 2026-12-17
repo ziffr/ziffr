@@ -320,7 +320,7 @@ export async function removeValueNote(actor: Actor, noteId: number): Promise<voi
 /** Deletes a note's words for good, for something that should never have been written: the Metric Owner only, also on
  * an Archived Metric and whatever happened to the note. Every entry of it is emptied; that it was there stays. The
  * intake log never holds a note's words (a reply's note is left out of what is logged), and an open offer made from
- * them takes nothing once they are gone. What later copies words (Snapshots, View Links) must empty them here. */
+ * them takes nothing once they are gone. A Snapshot and a frozen View Link never copy a Goal tile's note words (only its period), so there is nothing of them to empty there. */
 export async function deleteValueNoteForGood(actor: Actor, noteId: number): Promise<void> {
   refuseInDemo(actor);
   const ws = actor.workspaceId;

@@ -29,7 +29,7 @@ import { peopleToHide } from "./submissions";
 import { recordView } from "./usage";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
 import { forReader, snapshotForLink, type SnapshotWords } from "./snapshots";
-import { dataAsOfEach } from "./snapshot-periods";
+import { dataAsOfEach, withoutGoalWords } from "./snapshot-periods";
 import { withoutKeptNumbers } from "./snapshot-parts";
 import { textBoxMetricIds, textList, textMetricIds } from "./slide-text";
 import { yearStartOf } from "./fiscal-year";
@@ -566,7 +566,7 @@ const partsOf = (document: unknown): string[] =>
  * answers (names and typed numbers), so it goes inside the data, which is sealed as one text (spec 0028): none of it is
  * stored readable beside the row, and the re-encryption job moves it with the data. */
 function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
-  const data: LinkData = { ...view.data, rests };
+  const data: LinkData = { ...withoutGoalWords(view.data), rests }; // no Goal note words in a frozen copy (they could not be erased for good)
   if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
   const withDeck: LinkData = { ...data, document: view.document };
   return { ...view, document: undefined, data: withDeck };

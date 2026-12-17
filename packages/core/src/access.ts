@@ -313,18 +313,27 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
   });
 }
 
-/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. At most 50 Ratings, one read each. */
+/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. At most 50 Ratings (of those with
+ * values), one read each. The period is kept beside the extract (a Snapshot keeps the period, never the words). */
 async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
-  const rated = visible.filter((m) => m.kind === "rating").slice(0, 50);
-  if (!rated.length) return undefined;
-  const { currentValueNotes } = await import("./value-notes");
   const { ratingPointsForDisplay } = await import("./rating-values-for-display");
+  const rated = visible
+    .filter((m) => m.kind === "rating")
+    .flatMap((m) => { const period = ratingPointsForDisplay(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; })
+    .slice(0, 50);
+  if (!rated.length) return undefined;
+  return liveGoalNotes(actor, Object.fromEntries(rated.map((r) => [r.id, { note: null, period: r.period }])));
+}
+
+/** The goals with the note extract of each entry's period read now, for this person only: the sight-checked Value Notes (a Guest reads no
+ * other person's name in them; a note erased for good or removed is gone). An entry without a period gets none. */
+export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData["goals"]>): Promise<NonNullable<CanvasData["goals"]>> {
+  const { currentValueNotes } = await import("./value-notes");
   const { firstSentence } = await import("./goal-tile");
   const out: NonNullable<CanvasData["goals"]> = {};
-  for (const m of rated) {
-    const period = ratingPointsForDisplay(series[m.slug] ?? []).at(-1)?.period;
-    const notes = period ? (await currentValueNotes(actor, m.id, [period]))[period] ?? [] : [];
-    out[m.id] = { note: firstSentence(notes[0]?.words) };
+  for (const [id, g] of Object.entries(goals).slice(0, 50)) {
+    const notes = g.period ? (await currentValueNotes(actor, Number(id), [g.period]))[g.period] ?? [] : [];
+    out[Number(id)] = { note: firstSentence(notes[0]?.words), ...(g.period ? { period: g.period } : {}) };
   }
   return out;
 }

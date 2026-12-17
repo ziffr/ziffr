@@ -417,8 +417,10 @@ export type CanvasData = {
   /** What the Workspace's plan includes of the paid Analyses and Recipes (spec 0116). The same for every viewer. A pinned paid question is
    * drawn from what it kept, dated, and a Recipe does not run, where the plan does not include them; absent where nothing is known (sample
    * data): then everything runs. */
-  /** The Goal tiles' note extracts by Rating Metric id: only the first sentence of the latest standing note, no author (spec 0122, rule 3). */
-  goals?: Record<number, { note: string | null }>;
+  /** The Goal tiles' note extracts by Rating Metric id: only the first sentence of the latest standing note, no author (spec 0122, rule 3).
+   * `period` is the period the note is of. A Snapshot or frozen View Link keeps the period and never the words: a note erased for good, or
+   * one a Guest may not read the names in, must not live on in a copy, so people reading a Snapshot are given the live extract by `liveGoalNotes`. */
+  goals?: Record<number, { note: string | null; period?: string }>;
   plan?: { analysesPaid: boolean; recipes: boolean; /** Whether the plan includes Ratings and Goals (the Goal tile; spec 0122). */ goals?: boolean };
 };
 

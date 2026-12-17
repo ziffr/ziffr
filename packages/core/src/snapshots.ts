@@ -16,7 +16,7 @@ import { recordedWidgets } from "./tag-widgets";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { getCanvasData, peopleFor, visibleDashboards } from "./access";
+import { getCanvasData, liveGoalNotes, peopleFor, visibleDashboards } from "./access";
 import { fontSet, inFontSet } from "./font-sets";
 import { assertSeesKeptMetrics, DELETED_MARK, seenInSnapshots } from "./deleted-metrics";
 import { audit } from "./audit-log";
@@ -28,7 +28,7 @@ import { widgetWithoutOutside, withoutKeptResult } from "./deck-content";
 import { analysesPlanOf } from "./analyses-plan";
 import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import type { OfferedTile } from "./offered-dashboards";
-import { dataAsOf, firstValueEnd, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
+import { dataAsOf, firstValueEnd, withoutGoalWords, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
 import { widgetMetricIds } from "./widget-metrics";
@@ -226,7 +226,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
-  const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
+  const cut = withoutGoalWords(dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end));
   const rests = await restsNow(ws, cut);
   const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
   // Each widget keeps what drawing needs, nothing else.
@@ -394,7 +394,14 @@ export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asP
   const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   const ids = seen.data.metrics.map((m) => m.id);
   const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
-  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
+  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: await withLiveGoalNotes(actor, seen.data), hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
+}
+
+/** A Snapshot keeps no Goal note words, only each note's period (`withoutGoalWords`): the person reading it is given the note as it stands
+ * now by what they may read of it (a Guest sees no other person's name; a note removed or erased for good is gone). */
+async function withLiveGoalNotes(actor: Actor, data: CanvasData): Promise<CanvasData> {
+  if (!data.goals) return data;
+  return { ...data, goals: await liveGoalNotes(actor, data.goals) };
 }
 
 /** What of a Snapshot one reader gets (spec 0013, decided on #193): visibility carries all the way through, so only
@@ -467,7 +474,7 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const words = await readWords(actor.workspaceId, row);
   const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
-  const data = { ...seen.data, yearStart: frozen.data.yearStart ?? seen.data.yearStart };
+  const data = { ...(await withLiveGoalNotes(actor, seen.data)), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
   return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };
 }
 
