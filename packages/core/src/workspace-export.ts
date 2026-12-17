@@ -51,7 +51,7 @@ import type { WorkflowTemplateFile } from "@ziffr/pack/workflow-template-file";
 import type { Metric, SlideShape, Slot, WidgetSettings, WorkflowConfig, Widget } from "./types";
 import { otherNamesFrom } from "./other-names";
 import type { ExportSelection } from "./workspace-export-selection";
-export { cleanExportSelection, parseExportSelection, SelectionProblem, type ExportSelection } from "./workspace-export-selection";
+export { cleanExportSelection, parseExportSelection, SELECTION_MAX_TEXT, SelectionProblem, type ExportSelection } from "./workspace-export-selection";
 
 /** How recently the Owner must have signed in, in milliseconds: 10 minutes (spec 0040). */
 export const SIGN_IN_WINDOW_MS = 10 * 60_000;
