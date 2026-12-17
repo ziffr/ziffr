@@ -4,16 +4,16 @@ import { BackLink } from "@/components/back-link";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import { Lock, Sigma } from "lucide-react";
-import { getAllSeries, getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
+import { notFound, redirect } from "next/navigation";
+import { Info, Lock, Sigma } from "lucide-react";
+import { getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
 import { whoCanBeAsked } from "@ziffr/core/questions";
 import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
-import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
+import { CalculationWords } from "@/components/calculation-note";
 import { TargetsEditor } from "./series-form";
 import { MetricTabs } from "./metric-tabs";
 import { LatestNote, metricNotes } from "./metric-notes";
@@ -25,6 +25,7 @@ import { calculationStopWords } from "@ziffr/core/calculated-stop";
 import { HideFromListsInEdit, HideFromListsRow } from "./hide-from-lists-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
+import { ValuesFlow } from "./values-flow";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
 import { NoOwnTargets, NoValues, TargetsExplained, aboutKind } from "./about-total";
 import { periodChoices } from "../period-choices";
@@ -39,8 +40,9 @@ import { canEditMetric } from "@ziffr/core/metrics";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
-import { MetricSetupCard } from "@/components/metric-setup-card";
+import { MetricInfo } from "@/components/metric-setup-card";
 import { WhoSubmits } from "./who-submits";
+import { PeriodLock } from "./period-lock";
 import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
@@ -56,15 +58,12 @@ import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
 import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
 import { SEASON_LENGTH } from "@ziffr/core/suitability";
-import { rankCorrelations } from "@ziffr/core/correlation";
-import { AnalysisTab } from "./analysis-tab";
-import { readyFor } from "@ziffr/core/analysis-picker";
 import { DetailPage, PageCard } from "@/components/page-templates";
 import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
-import { OpenQuestions, OverviewAside } from "./overview-aside";
+import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
 import { RecordValue } from "./record-value";
 import { Person } from "@/components/avatar";
@@ -90,6 +89,7 @@ import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsOffered } from "@ziffr/core/teams-api";
+import { Empty } from "@/components/ui/empty";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 
@@ -97,7 +97,6 @@ import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 const DAILY_WINDOW = 90;
 const TABS = [
   { id: "overview", label: "Overview" },
-  { id: "analysis", label: "Analysis" },
   { id: "targets", label: "Targets" },
   { id: "history", label: "History" },
   { id: "settings", label: "Settings" },
@@ -123,24 +122,26 @@ function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boo
 /** What a person sees for a Metric that is not shared with them: who owns it, and a way to ask for access. */
 function NotShared({ metric, owner }: { metric: { id: number; name: string }; owner?: { name: string } }) {
   return (
-    <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-border p-8 text-center text-sm">
-      <Lock className="mx-auto mb-2 size-6 text-muted-foreground" />
+    <Empty className="layout-reading border p-8 text-sm">
+      <Lock className="mb-2 size-6 text-muted-foreground" />
       <p className="font-medium">{metric.name} isn’t shared with you</p>
       <p className="mt-1 text-muted-foreground">{owner ? `${owner.name} owns it.` : "Its owner can share it with you."}</p>
       <RequestAccess type="metric" id={metric.id} owner={owner?.name.split(" ")[0] ?? "the owner"} />
-    </div>
+    </Empty>
   );
 }
 
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
+  // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
+  if (sp.tab === "analysis") redirect(`/analyze?metric=${encodeURIComponent(slug)}`);
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
   // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([tab === "analysis" ? getAllSeries() : getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
@@ -155,9 +156,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const fcBand = fc ? withTakeawayBand(fc.points) : null;
   const last = all[all.length - 1];
 
-  // Show the numbers: `?basis=values` keeps the older comparison on the values as they are (spec 0041).
-  const byValue = sp.basis === "values";
-  const [basisChoice, keepBasis] = basisOf(byValue);
   // What the page works from where words come out of it: a Metric this person does not see has no name there.
   const named = metrics.map((m) => (visible.has(m.id) ? m : { ...m, name: "a Metric not shared with you" }));
   const seenMetrics = metrics.filter((m) => visible.has(m.id));
@@ -166,19 +164,12 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const shown = sent.get(metric.id)!;
   // Metrics of every period, each on its common period with this one (spec 0019); those kept to their own period say why.
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
-  // Only the Analysis tab shows them, so only it pays for them.
-  const { ranked, leftOut } = tab === "analysis" ? rankCorrelations(metric, seenMetrics, resolve, { yearStart, basis: basisChoice }) : ({ ranked: [], leftOut: [] } as unknown as ReturnType<typeof rankCorrelations>);
-  const notCombined = [...new Set(leftOut.filter((l) => l.why === "not-combined" || l.why === "too-much").map((l) => l.reason))];
-  const correlations = ranked.map((c) => ({ ...c, metric: sent.get(c.metric.id)! }));
-  const partner = correlations.find((c) => c.metric.slug === sp.vs) ?? correlations[0];
-  // The analyses ready for this Metric are worked out only for its Analysis tab.
 
   if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
   const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => p.id !== viewer && !p.contact).map((p) => p.id)));
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
   const teams = await teamsOffered(actor.workspaceId);
-  const readyP = tab === "analysis" ? readyFor(actor, metric.id) : Promise.resolve([] as Awaited<ReturnType<typeof readyFor>>);
   const seriesValuesP = getSeriesValues([metric.id]);
   const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
   const createdNoteP = canEditP.then((ok) => createdNoteFor(sp.created, ok, actor, metric.id));
@@ -248,7 +239,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
   // Other Names are shared by everyone who sees the Metric (the core refuses one it hides), read only for the Settings tab: they show there, and fill the Edit details form of someone who may change them. Never on a View Link or in a Snapshot.
-  const [ready, otherNames, createdNote, tagsLeftOff] = await Promise.all([readyP, otherNamesP, createdNoteP, tagsLeftOffP]);
+  const [otherNames, createdNote, tagsLeftOff] = await Promise.all([otherNamesP, createdNoteP, tagsLeftOffP]);
 
   // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
   const notes = tab === "overview" ? await metricNotes(actor, metric, { history: false, rows: obs, points: all }) : null;
@@ -260,25 +251,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
-  const hasAside = tab === "overview";
-  const aside = hasAside ? {
-    asideLabel: "About this metric",
-    aside: (
-      <OverviewAside metric={shown} open={open} people={peopleById} yearStart={yearStart} numberStyle={numberStyle}
-        breakdown={kind.breakdown ? (
-          <Suspense fallback={<div className="stock h-40 rounded-[var(--radius-card)]" aria-hidden />}>
-            <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
-          </Suspense>
-        ) : null}
-        setup={<Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="max-md:hidden" /></Suspense>}
-        latest={!derivedProblem && all.length > 0 ? { values: all, pending, mark: (period) => mark(period, true) } : null} />
-    ),
-  } : {};
-
   const header = {
     title: (
       <span className="flex flex-wrap items-center gap-2">
         {metric.name}
+        <Suspense fallback={null}><MetricInfo actor={actor} metricId={metric.id} slug={metric.slug} name={metric.name} justCreated={Boolean(sp.created && canEdit)} note={metric.calculation_note} derived={derived} formula={formula} /></Suspense>
         {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
       </span>
     ),
@@ -301,8 +278,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
-        {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
-        {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-3" />}
         <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
       </>
     ),
@@ -312,35 +287,33 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     <>
       <BackLink back={sp.back} />
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
-      <DetailPage {...header} {...aside}>
+      <DetailPage {...header}>
 
       {tab === "overview" && (
-        <>
-          <LatestFigures metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
+        <div className="flat-cards flex min-w-0 flex-col gap-3">
+          <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
-            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} />
+            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
-          {/* On a phone the card stands under the figures and the line; from 768 px it is in the aside. */}
-          <Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="md:hidden" /></Suspense>
-          {/* On a phone the questions come before the comparisons; from 768 px they are in the aside. */}
-          <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
+          <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
           <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
           {/* Its own component, so the headline and the chart are not held up by working the Comparisons out. */}
           <ComparisonsCard slug={slug} targets={tSeries} full={Boolean(sp.full)} toDateHref={view({ full: null })} fullHref={view({ full: "1" })} />
           </Suspense>
-        </>
-      )}
-
-      {tab === "analysis" && (
-        <AnalysisTab metric={shown} ready={ready} points={points} forecast={fcBand} numberStyle={numberStyle} yearStart={yearStart} correlations={correlations} partner={partner} notCombined={notCombined} byValue={byValue} at={at} keepBasis={keepBasis} />
+          {kind.breakdown && (
+            <Suspense fallback={<div className="stock h-40 rounded-[var(--radius-card)]" aria-hidden />}>
+              <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
+            </Suspense>
+          )}
+        </div>
       )}
 
       {tab === "targets" && (
-        <PageCard title="Targets and projections" className="max-w-2xl">
+        <PageCard title="Targets and planned values" className="layout-reading">
           <TargetsExplained metric={shown} style={numberStyle} />
           {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
             <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />
@@ -351,14 +324,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "history" && (
         <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
+          <PeriodLock metric={{ id: metric.id, period: metric.period, computed: Boolean(metric.formula) }} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} yearStart={yearStart} isOwner={isOwner} />
           {/* Reads its own rows, so the rest of the page is already on screen while the table loads. */}
           <HistoryTab once={once} actor={actor} metric={shown} tokens={tokens} people={peopleById} actions={actions} points={all} pending={pending} soFar={soFar} yearStart={yearStart} numberStyle={numberStyle} demo={demo} paste={mayPaste(metric, tokens, actor.personId)} />
         </Suspense>
       )}
 
       {tab === "settings" && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Details" action={canEdit && <EditDetails inLists={<HideFromListsInEdit actor={actor} ownerId={metric.owner_id} metricId={metric.id} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />} metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+        <div className="flat-cards">
+          <PageCard title={<span className="flex items-center gap-2"><Info aria-hidden className="size-4" /> Details</span>} action={canEdit && <EditDetails metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <div className="space-y-5 text-sm">
               <SettingsGroup title="About" first>
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
@@ -381,13 +355,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 </SettingsGroup>
               )}
               <AllowedRangeGroup facts={range} isOwner={isOwner} />
-              <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
             </div>
           </PageCard>
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
+          <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
+          {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
+          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
-          {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
-          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}
+          <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
         </div>
       )}
       </DetailPage>
@@ -407,11 +382,6 @@ function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { 
       <Row k="How progress to the target is measured">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : " (Workspace default)"}</Row>
     </SettingsGroup>
   );
-}
-
-/** The basis choice of a page's Correlation and the parameter that keeps it in a link. */
-function basisOf(byValue: boolean): ["values" | "auto", Record<string, string>] {
-  return byValue ? ["values", { basis: "values" }] : ["auto", {}];
 }
 
 /** Whether the person may paste or upload values for the Metric: it takes the web form, is not computed, and they submit it. The core checks again when they paste. */

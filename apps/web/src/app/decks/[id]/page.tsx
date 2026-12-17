@@ -8,6 +8,7 @@ import { countView } from "@/lib/count-view";
 import { deckMetricsToShare, readOldDeck } from "@ziffr/core/deck-read";
 import { followDemoSuccessor } from "@/lib/demo-follow";
 import { MADE_DECKS_ON } from "@ziffr/core/made-decks-on";
+import { Empty } from "@/components/ui/empty";
 import { OldDeckWords } from "@/decks/old-deck-words";
 import { OldDeckActions } from "./old-deck-actions-bar";
 
@@ -22,10 +23,10 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
   const { role, deck } = view;
   if (!role || !deck) {
     return (
-      <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm">
+      <Empty className="border p-8 text-sm">
         <p className="font-medium">This deck isn&rsquo;t shared with you</p>
         <RequestAccess type="deck" id={id} owner={view.ownerFirstName ?? "the owner"} />
-      </div>
+      </Empty>
     );
   }
   // A deck Ziffr makes has a page of its own, which a phone does well (spec 0069).
@@ -40,7 +41,7 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
     sharing = { ownerId: deck.owner_id, people: data.people, shares, groups, canInvite: can(actor, "manage-members"), reveals: await revealedBy(toShare, deck.owner_id) };
   }
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="layout-reading">
       <OldDeckActions id={id} name={old.name} canMake={can(actor, "create")} sharing={sharing} />
       <OldDeckWords name={old.name} slides={old.slides} left={old.left} />
     </div>

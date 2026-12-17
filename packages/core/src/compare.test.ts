@@ -11,6 +11,25 @@ const series = { revenue: months("2025-01", [100, 110, 120, 130, 140, 150, 160, 
 const resolve = resolverFrom([revenue], series);
 
 describe("compare", () => {
+  it("treats equal ends of a Target Range as one exact target", () => {
+    const exact = { min: 100, max: 100 };
+    const m = metric({ polarity: "target", target_min: 100, target_max: 100 });
+    expect(targetStatus(m, 100)).toBe("on");
+    expect(targetStatus(m, 99)).toBe("below");
+    expect(targetStatus(m, 101)).toBe("above");
+    expect(targetLabel("target", "above")).toBe("Above target");
+    expect(health(m, 100)).toBe("good");
+    expect(health(m, 100.5)).toBe("bad");
+    expect(attainment(m, 100, exact, "ratio")).toBe(100);
+    expect(attainment(m, 80, exact, "ratio")).toBeCloseTo(80);
+    expect(attainment(m, 125, exact, "ratio")).toBeCloseTo(80);
+    expect(attainment(m, 100, exact, "distance")).toBe(100);
+    expect(attainment(m, 80, exact, "distance")).toBeCloseTo(80);
+    expect(attainment(m, 120, exact, "distance")).toBeCloseTo(80);
+    expect(targetGap(m, 100, exact)).toBe(0);
+    expect(targetGap(m, 90, exact)).toBe(-10);
+  });
+
   it("compares the latest period with the one before and the year before", () => {
     const [prev, yoy] = compare(revenue, resolve, { yearStart: JANUARY, keys: ["prev", "yoy"] });
     expect(prev).toMatchObject({ available: true, current: 230, previous: 220, abs: 10, good: true });

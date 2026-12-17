@@ -87,13 +87,13 @@ The **⋯** menu holds, in this order, what you may use:
 | **Save as template** | The owner and Editors, once there are Widgets | Saves the dashboard as a team Dashboard Template (see [Saving as a template](#saving-a-dashboard-as-a-dashboard-template)). |
 | **Who can see this** | Everyone | Lists everyone with access and why (see [Sharing](#sharing)). |
 | **View links…** | The owner | Links for people outside the team (see [View Links](#view-links)). |
-| **Theme…** | The owner and Editors | Picks the dashboard's Theme and **Fonts**. |
+| **App Content…** | The owner and Editors | Picks the dashboard's App Content and **Fonts**. |
 | **Versions** | Everyone | The dashboard's history in a panel beside it (see [Versions](#versions)). |
 | **Delete dashboard…** | The owner only, last in the menu, in red; not in the demo | Deletes the dashboard at once, after you type its name (see [Deleting a dashboard](#deleting-a-dashboard)). |
 
 A deck's **⋯** menu has the same **Who can see this** and **View links…** entries, with the same panels (see [Decks](14-decks-and-themes.md)).
 
-**Theme…** opens a small window. In the Theme list the team's default comes first, marked "(team default)". The **Themes** link leads to the Themes page. A Theme that shows a Starter Kit's logo asks once before it is used, naming whose logo it is. A Theme changes the dashboard's colours and fonts, also when presenting and through View Links. Under **Fonts**, **From the Theme (…)** keeps the Theme's fonts; any other choice is a Font Set. It redraws the dashboard at once, also when presenting and on View Links, and Versions keep it. A frozen View Link keeps the fonts it was made with; a Snapshot keeps the dashboard's own choice. When your Appearance is dark, the dashboard shows the Theme's dark variant, unless the Theme is set to "Always as designed" (see [Decks and Themes](14-decks-and-themes.md#in-a-dark-appearance)); Snapshots and View Links keep the look they were made or shared with. Ziffr's own screens keep their look.
+**App Content…** opens a small window. In the Theme list the team's default comes first, marked "(team default)". The **App Content** link leads to the App Content page. A Theme that shows a Starter Kit's logo asks once before it is used, naming whose logo it is. A Theme changes the dashboard's colours and fonts, also when presenting and through View Links. Under **Fonts**, **From the Theme (…)** keeps the Theme's fonts; any other choice is a Font Set. It redraws the dashboard at once, also when presenting and on View Links, and Versions keep it. A frozen View Link keeps the fonts it was made with; a Snapshot keeps the dashboard's own choice. When your Appearance is dark, the dashboard shows the Theme's dark variant, unless the Theme is set to "Always as designed" (see [Decks and Themes](14-decks-and-themes.md#in-a-dark-appearance)); Snapshots and View Links keep the look they were made or shared with. Ziffr's own screens keep their look.
 
 ## Gallery
 

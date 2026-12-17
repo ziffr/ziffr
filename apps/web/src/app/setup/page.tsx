@@ -67,7 +67,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Set up your account" keepOnPhone sub="Two short steps. Each can be skipped, and you can go to Ziffr at any time.">
         <Link href="/" className={buttonVariants({ variant: "outline", size: "sm" })}>Go to Ziffr</Link>
       </PageHeader>
-      <div className="max-w-3xl">
+      <div className="layout-reading">
         <StepBar steps={guide.steps} current={current} />
         <section aria-labelledby="step-heading">
           <h2 id="step-heading" tabIndex={-1} className="text-lg font-medium">{info.label}</h2>

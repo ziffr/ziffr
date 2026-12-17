@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 export default async function DemoConfirmPage() {
   if (!(await demoEnabled())) redirect("/");
   return (
-    <div className="mx-auto mt-16 max-w-sm">
+    <div className="layout-public mt-16">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">Open the demo?</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         The demo is a made-up online shop that every visitor shares. You can look around as any of its people, but

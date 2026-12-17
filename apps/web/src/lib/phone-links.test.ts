@@ -10,7 +10,6 @@ const SOURCES: [string, string[]][] = [
   ["app/actions/[id]/page.tsx", ["/workflows"]],
   ["app/dashboards/start-screen.tsx", ["/settings/starter-kits"]],
   ["app/first-steps/screens/workspace.tsx", ["/welcome/import"]],
-  ["app/metrics/[slug]/analysis-tab.tsx", ["/analyze"]],
   ["app/metrics/[slug]/fill-past.tsx", ["/paste-values"]],
   ["app/metrics/[slug]/history-tab.tsx", ["/paste-values"]],
   ["app/metrics/[slug]/metric-toolbar.tsx", ["/analyze"]],

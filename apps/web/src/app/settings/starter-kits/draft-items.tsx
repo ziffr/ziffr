@@ -86,7 +86,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
       ))}
       <Dialog open={asked !== null} onOpenChange={(open) => { if (!open) setAsked(null); }}>
         {p && (
-          <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle className="[overflow-wrap:anywhere]">Take {named(asked.key, p.name)} again?</DialogTitle>
               <DialogDescription>{nothing ? "Nothing changed since it was taken." : "This item in the draft is replaced. Everything else in the Starter Kit stays as it is."}</DialogDescription>
@@ -112,7 +112,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
       </Dialog>
       <Dialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
         {removing && ("preview" in removing ? (
-          <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle className="[overflow-wrap:anywhere]">Remove {named(removing.key, removing.preview.name)} from the Starter Kit?</DialogTitle>
               <DialogDescription>Only the draft changes. Everything in your Workspace stays.</DialogDescription>
@@ -124,7 +124,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
             </DialogFooter>
           </DialogContent>
         ) : (
-          <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle className="[overflow-wrap:anywhere]">Not removed: {named(removing.key, items.find((i) => i.key === removing.key)?.name ?? removing.key)}</DialogTitle>
               <DialogDescription role="alert" className="text-destructive [overflow-wrap:anywhere]">{removing.refused}</DialogDescription>

@@ -18,7 +18,7 @@ describe("pageEntries", () => {
     expect(guest).not.toContain("Access Keys");
     expect(guest).not.toContain("Webhooks");
     expect(guest).not.toContain("Audit log");
-    expect(guest).not.toContain("Themes");
+    expect(guest).not.toContain("App Content");
     expect(guest).not.toContain("Starter Kits");
   });
   it("offers everyone their Spreadsheet Links, a Guest too", () => {
@@ -26,10 +26,10 @@ describe("pageEntries", () => {
   });
 
   it("offers Owners and Admins the management pages, a Member not", () => {
-    expect(labels(pageEntries("admin"))).toEqual(expect.arrayContaining(["Webhooks", "Audit log", "Usage", "Themes", "Plan and billing", "Retention"]));
+    expect(labels(pageEntries("admin"))).toEqual(expect.arrayContaining(["Webhooks", "Audit log", "Usage", "App Content", "Plan and billing", "Retention"]));
     expect(labels(pageEntries("member"))).not.toContain("Webhooks");
     expect(labels(pageEntries("member"))).not.toContain("Retention");
-    expect(labels(pageEntries("member"))).toContain("Themes");
+    expect(labels(pageEntries("member"))).toContain("App Content");
   });
 });
 

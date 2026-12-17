@@ -16,7 +16,7 @@ export default async function CombinedSubmitPage({ params }: { params: Promise<{
   const form = await combinedForm(code);
   if (!form) {
     return (
-      <div className="mx-auto max-w-md rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
+      <div className="layout-public rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
         <h1 className="text-xl font-semibold">This link does not work</h1>
         <p className="mt-2 text-sm">{COMBINED_LINK_OVER}</p>
         <p className="mt-2 text-sm text-muted-foreground">To send a number now, use a newer message, or ask whoever asked you for it.</p>
@@ -26,7 +26,7 @@ export default async function CombinedSubmitPage({ params }: { params: Promise<{
   const { look } = form;
   // The page is drawn in the Workspace's Theme: the look is all of it that came here, checked for contrast.
   return (
-    <LookScope look={look} className="mx-auto max-w-md rounded-2xl p-2 sm:p-6">
+    <LookScope look={look} className="layout-public rounded-2xl p-2 sm:p-6">
       <div>
         <div className="rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
           <BrandBar look={look} plain className="mb-4" />

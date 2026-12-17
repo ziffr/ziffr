@@ -30,7 +30,7 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
           : v.object_type === "deck" ? decks?.find((d) => d.id === v.object_id)?.name
           : v.object_type === "widget" ? (() => { const w = widgets?.find((x) => x.id === v.object_id); return w?.title ?? metrics.find((m) => m.id === w?.metric_ids?.[0])?.name; })()
           : undefined;
-        const href = v.object_type === "metric" ? `/metrics/${metrics.find((m) => m.id === v.object_id)?.slug}` : v.object_type === "dashboard" ? `/dashboards/${v.object_id}` : v.object_type === "deck" ? `/decks/${v.object_id}` : v.object_type === "theme" ? `/themes?id=${v.object_id}` : null;
+        const href = v.object_type === "metric" ? `/metrics/${metrics.find((m) => m.id === v.object_id)?.slug}` : v.object_type === "dashboard" ? `/dashboards/${v.object_id}` : v.object_type === "deck" ? `/decks/${v.object_id}` : v.object_type === "theme" ? `/settings/appearance?id=${v.object_id}#app-content` : null;
         return { at: v.updated_at, who: v.author_id, text: `${v.name ? `named “${v.name}” on` : v.message?.startsWith("Restored") ? v.message.toLowerCase() + " of" : v.message === "Before version history" ? "started the history of" : v.version === 1 ? "created" : "edited"} the ${NOUN[v.object_type]}${label ? ` ${label}` : ""}`, version: v.version, href, kind: "version" as const };
       }),
     ...superseded

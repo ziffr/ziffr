@@ -104,7 +104,7 @@ export function SpreadsheetLinkDialog({ ids, onClose }: { ids: number[] | null; 
   return (
     // Once the address is on screen a stray press outside does not take it away: it cannot be shown again.
     <Dialog open={ids !== null} disablePointerDismissal={Boolean(address)} onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent size="lg">
         <DialogTitle>Use in a spreadsheet</DialogTitle>
         <DialogDescription>A private address that gives your spreadsheet the values of {count} {count === 1 ? "Metric" : "Metrics"}, as far as you may see them. It can only read.</DialogDescription>
         {ids && <Form ids={ids} address={address} onMade={(address) => setMade({ ids, address })} onDone={close} />}

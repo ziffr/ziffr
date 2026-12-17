@@ -31,7 +31,7 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
     if (std) toast.success(`${std.name} added to this Workspace`);
     const from = v === null ? null : unwrap(await themeLogoSource(v));
     const kit = from?.pack ?? "";
-    if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? std?.name ?? "this Theme"}?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Starter Kit ${kit}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this Theme", destructive: false }))) return;
+    if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? std?.name ?? "this App Content"}?`, description: `This App Content shows ${from.author || "the author"}\u2019s logo, from the Starter Kit ${kit}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this App Content", destructive: false }))) return;
     unwrap(await onChange(v));
   };
   return (
@@ -39,26 +39,26 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
       <span className="flex min-w-0 items-center gap-1.5">
         <Label htmlFor={id}>
           <Palette aria-hidden className="size-4 text-muted-foreground" />
-          <span className="sr-only">Theme</span>
+          <span className="sr-only">App Content</span>
         </Label>
         <NativeSelect
           id={id}
           value={value ?? ""}
           disabled={disabled || pending}
-          onChange={(e) => { const picked = e.target.value; start(async () => { try { await pick(picked); } catch (err) { toast.error("Theme not changed", { description: shown(err) }); } }); }}
+          onChange={(e) => { const picked = e.target.value; start(async () => { try { await pick(picked); } catch (err) { toast.error("App Content not changed", { description: shown(err) }); } }); }}
           className="min-w-0"
         >
           <NativeSelectOption value="">{def ? `${def.name} (team default)` : "Team default"}</NativeSelectOption>
           {themes.filter((t) => !t.is_default).map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.name}</NativeSelectOption>)}
           {standard.length > 0 && (
-            <NativeSelectOptGroup label="Standard Themes">
+            <NativeSelectOptGroup label="Standard App Content">
               {standard.map((s) => <NativeSelectOption key={s.key} value={`${STANDARD}${s.key}`}>{s.name}</NativeSelectOption>)}
             </NativeSelectOptGroup>
           )}
         </NativeSelect>
       </span>
       {dialog}
-      <Link href="/themes" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">Themes</Link>
+      <Link href="/settings/appearance#app-content" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">App Content</Link>
     </span>
   );
 }

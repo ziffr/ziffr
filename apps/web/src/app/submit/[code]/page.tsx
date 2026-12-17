@@ -66,7 +66,7 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   });
   // The page is drawn in the Workspace's Theme (ticket #542): the look is all of it that came here, checked for contrast.
   return (
-    <LookScope look={look} className="mx-auto max-w-md rounded-2xl p-2 sm:p-6">
+    <LookScope look={look} className="layout-public rounded-2xl p-2 sm:p-6">
     <div>
       {/* Opened from the Schedule: a way back to it, only for an address inside the Schedule. */}
       <BackLink back={(await searchParams)?.back} />

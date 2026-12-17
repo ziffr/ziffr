@@ -26,7 +26,7 @@ export function ArchiveMetric({ metricId, name, totals = [], open, onOpenChange 
   const router = useRouter();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogTitle>Archive {name}?</DialogTitle>
         <p className="text-sm text-muted-foreground">Its values, history and Versions stay, and widgets keep showing them. Nobody is asked for it any more and it takes no values. It no longer counts towards the workspace&rsquo;s Metrics, and you can bring it back at any time.</p>
         {totals.map((t) => (

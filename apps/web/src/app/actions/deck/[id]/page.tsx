@@ -28,7 +28,7 @@ export default async function DeckMailPage({ params, searchParams }: { params: P
   if (!mail) notFound();
   const { back } = await searchParams;
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="layout-reading">
       <Link href={safeBack(back) ?? "/schedule"} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
       <PageHeader title="Send this deck?" keepOnPhone sub="An assistant or program prepared this. Nothing is sent until you press Send." />
       <div className="stock space-y-4 rounded-[var(--radius-card)] p-5">

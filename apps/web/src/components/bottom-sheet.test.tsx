@@ -42,9 +42,9 @@ describe("a short panel in the host", () => {
     await act(async () => api.open({ title: "Share", short: true, content: <button>inside</button> })); await tick();
     expect(sheet()!.dataset.short).toBe("true");
     expect(sheet()!.className).toContain("max-sm:data-open:slide-in-from-bottom");
-    expect(sheet()!.className).toContain("max-sm:max-h-[85dvh]");
+    expect(sheet()!.className).toContain("max-sm:max-h-(--overlay-sheet-height)");
     expect(sheet()!.className).toContain("sm:data-open:slide-in-from-right");
-    expect(sheet()!.className).toContain("sm:w-[26rem]");
+    expect(sheet()!.className).toContain("max-w-[min(var(--overlay-sheet),100vw)]");
     expect(grabBar()!.getAttribute("aria-hidden")).toBe("true");
     expect(grabBar()!.className).toContain("sm:hidden");
     expect([...sheet()!.querySelectorAll("button")].map((b) => b.textContent)).toContain("Close");

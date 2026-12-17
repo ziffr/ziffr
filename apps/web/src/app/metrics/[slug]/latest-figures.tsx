@@ -4,6 +4,7 @@ import { attainmentMethodNote, type AttainmentMethod } from "@ziffr/core/attainm
 import { attainmentShown, attainmentText, gapText, limitText, summary, type resolverFrom } from "@ziffr/core/compare";
 import { formatValue, POLARITY_LABEL, targetStatus } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
+import Link from "next/link";
 import { periodLabel } from "@ziffr/core/periods";
 import type { Metric, YearStart } from "@ziffr/core/types";
 import { Figure, Figures } from "@/components/page-templates";
@@ -12,7 +13,9 @@ import { cn } from "@/lib/utils";
 import { targetNote, type aboutKind } from "./about-total";
 
 /** The latest value, its change against the period before and the target it is judged by, with its Attainment. */
-export function LatestFigures({ metric, shown, values, kind, resolve, mark, yearStart, numberStyle, attainmentMethod }: {
+export function LatestFigures({ canSetTarget, metric, shown, values, kind, resolve, mark, yearStart, numberStyle, attainmentMethod }: {
+  /** Whether this person may set a target: the tile then offers it where there is none. */
+  canSetTarget: boolean;
   metric: Metric;
   /** The Metric as it may go to the browser: a formula names only what this person sees. */
   shown: Metric;
@@ -45,13 +48,13 @@ export function LatestFigures({ metric, shown, values, kind, resolve, mark, year
         {last ? formatValue(metric, last.value, numberStyle) : "–"}
       </Figure>
       <Figure label={prev ? `Change vs. ${periodLabel(prev.period, metric.period, yearStart)}` : "Change vs. previous period"} note={prev && <span className="fig">{last.value > prev.value ? "+" : ""}{formatValue(metric, last.value - prev.value, numberStyle)}</span>}>
-        <Change numberStyle={numberStyle} pct={change} size="size-6" />
+        {prev ? <Change numberStyle={numberStyle} pct={change} size="size-6" /> : <span className="text-sm font-normal text-muted-foreground">Shows from the second value.</span>}
       </Figure>
       <Figure label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={<>
         {attainment && <span title={limit === null ? attainmentMethodNote(judged.method) : undefined} className={cn("fig font-medium", judged.onTarget !== null && (judged.onTarget ? "text-good" : "text-destructive"))}>{attainment}</span>}
         <span>{targetNote(metric, now.fromSeries ? now.period : undefined, targets.length > 0, yearStart, numberStyle)}</span>
       </>}>
-        {noTarget ? "–" : now.words}
+        {noTarget || now.words === "No target" ? (canSetTarget ? <Link href="?tab=targets" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Set a target</Link> : <span className="text-sm font-normal text-muted-foreground">No target</span>) : now.words}
       </Figure>
     </Figures>
   );

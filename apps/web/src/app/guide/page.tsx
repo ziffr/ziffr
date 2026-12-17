@@ -8,7 +8,7 @@ export default async function GuidePage() {
   const [first] = await guideChapters();
   if (first) redirect(chapterHref(first.slug));
   return (
-    <div className="mx-auto max-w-md py-12 text-center text-sm">
+    <div className="layout-public py-12 text-center text-sm">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">User guide</h1>
       <p className="mt-2 text-muted-foreground">This installation has no user guide yet. Its chapters belong in the folder docs/user-guide.</p>
     </div>

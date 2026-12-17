@@ -45,7 +45,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const paid = atOrganisation ? [] : await workspacesPaidBy(actor).catch(() => []);
   if (plans) {
     return (
-      <FormPage title="Plan and billing" sub={sub(paid.length)} wide>
+      <FormPage title="Plan and billing" sub={sub(paid.length)}>
         <div className="flex min-w-0 flex-col gap-4">
           <Link href="/settings/plan" className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium underline-offset-2 hover:underline">
             <ArrowLeft aria-hidden className="size-4" />Back to your plan

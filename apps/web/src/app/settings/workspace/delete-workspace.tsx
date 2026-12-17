@@ -49,7 +49,7 @@ export function DeleteWorkspace({ name, day, isOwner, heldByPlan = false, planPa
   const opener = <Button type="button" variant="destructive" className="max-sm:h-11" disabled={pending} onClick={() => setOpen(true)}>{day ? "Delete now" : "Delete this Workspace"}</Button>;
   const dialog = (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setTyped(""); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent size="md">
         <DialogHeader className="min-w-0 break-words">
           <DialogTitle>Delete this Workspace?</DialogTitle>
           <DialogDescription>

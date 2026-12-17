@@ -21,7 +21,7 @@ const inDays =(n: number) => new Date(Date.now() + n * 86400000).toISOString().s
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto mt-16 max-w-md">
+    <div className="layout-public mt-16">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">{title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{children}</p>
     </div>

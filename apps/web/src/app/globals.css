@@ -78,12 +78,34 @@
   h2 { max-width: none; }
 }
 
+/* Page layouts (spec 0121, docs/guides/phone-screens.md "Page layouts"): the few widths a page may have, each named once.
+ * Reading column: forms, details, actions, settings, text; left-aligned. Wide: the shell's own width, only for a page whose
+ * main content is a big table or board. Public card: a one-task page of the phone shell, centred. Full is edge to edge
+ * (slides, decks, print) and needs no class. A page never sets its own max width: it takes one of these. */
+:root { --layout-reading: 48rem; --layout-wide: 80rem; --layout-public: 28rem; }
+/* Overlays (same spec): a Sheet is 26rem from the right, 48rem when `wide`, and a bottom sheet on a phone with one height cap;
+ * a Dialog is `md` or `lg` with one height cap. Components in components/ui take these; a screen sets none of its own. */
+:root { --overlay-sheet: 26rem; --overlay-sheet-wide: 48rem; --overlay-sheet-height: 85dvh; --overlay-dialog-md: 28rem; --overlay-dialog-lg: 40rem; --overlay-dialog-height: min(85dvh, 52rem); }
+@utility layout-reading { width: 100%; max-width: var(--layout-reading); }
+@utility layout-wide { width: 100%; max-width: var(--layout-wide); }
+@utility layout-public { width: 100%; max-width: var(--layout-public); margin-inline: auto; }
+
 /* A card's edge: a hairline and a soft shadow. A Theme with plain cards, and High contrast, set `--card-edge` instead.
  * The fallback is written here, not on :root, so that it takes the hairline colour of the themed area it is drawn in. */
 @utility card-edge { box-shadow: var(--card-edge, 0 0 0 1px var(--border), var(--shadow-card)); }
 /* The edge of what floats (menus, dialogs, panels): the same hairline and soft shadow. It does not follow
  * `--card-edge`, because a popup needs its edge in a Theme with plain cards too. */
 @utility popup-edge { box-shadow: 0 0 0 1px var(--border), var(--shadow-card); }
+/* A page of settings read as one calm column: its cards lose their frame and sit between hairlines, one under the other
+ * (the Metric's Settings tab). The cards keep their own markup; only how they are drawn changes here. */
+.flat-cards { max-width: var(--layout-reading); }
+/* A card inside a flat page that must stay a framed surface, such as a chart that needs its own ground to be read. */
+.flat-cards .keep-card [data-slot="card"] { box-shadow: var(--card-edge, 0 0 0 1px var(--border), var(--shadow-card)); background: var(--card); border-radius: var(--radius-card); padding-block: calc(var(--spacing) * 4); --card-spacing: calc(var(--spacing) * 4); }
+.flat-cards .keep-card [data-slot="card"] > div:first-child { padding-inline: var(--card-spacing); margin-bottom: 0; }
+.flat-cards > section { border-top: 1px solid var(--border); padding-block: 1.5rem; }
+.flat-cards > section:first-child { border-top: 0; padding-top: 0.5rem; }
+.flat-cards [data-slot="card"] { box-shadow: none; background: transparent; border-radius: 0; padding-block: 0; --card-spacing: 0px; }
+.flat-cards [data-slot="card"] > div:first-child { padding-inline: 0; margin-bottom: 0.25rem; }
 .stock {
   background-color: var(--card);
   color: var(--card-foreground);

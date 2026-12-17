@@ -2,6 +2,8 @@
 // column of the History tab. They are read here; writing and correcting happen on the Period Record these lead to.
 // Server only: the core gives them to this person (@ziffr/core/value-notes), and the page draws what it got.
 import Link from "next/link";
+import { StickyNote } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { ValueNoteText, type NoteNumbers } from "@/components/value-note";
 import { PageCard } from "@/components/page-templates";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
@@ -52,7 +54,7 @@ export function LatestNote({ notes: { latest, last }, yearStart, metric, numberS
   const label = periodLabel(last, metric.period, yearStart);
   const [newest, ...others] = latest.current;
   const href = notesUrl(metric.slug, last);
-  if (!newest) return latest.mayWrite ? <p><Link href={href} className={link}>Add a note on {label}</Link></p> : null;
+  if (!newest) return latest.mayWrite ? <div><Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}><StickyNote aria-hidden /> Add note on {label}</Link></div> : null;
   return (
     <PageCard title={`Note on ${label}`}>
       <ValueNoteText note={newest} metric={metric} numberStyle={numberStyle} />

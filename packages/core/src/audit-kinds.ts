@@ -157,6 +157,7 @@ export const AUDIT_KINDS = {
   "person.business_function_changed": "changed their Business Function",
   "workspace.clock_changed": "changed the workspace's time zone, run hour or first day of the week",
   "workspace.renamed": "renamed the workspace",
+  "workspace.app_look_changed": "changed the Workspace's App Look",
   // The Organisation has no log of its own: the entry is in each of its Workspaces, by "An Organisation Admin" and no person.
   "organisation.renamed": "renamed the Organisation",
   "own_powerpoint.uploaded": "uploaded an Own PowerPoint",

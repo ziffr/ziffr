@@ -50,7 +50,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
             <p className="font-medium">{p.name} <span className="fig text-xs text-muted-foreground">{p.version}</span></p>
             <p className="text-muted-foreground">{p.summary}</p>
             <p className="mt-1 text-xs text-muted-foreground">{p.brings.map((b) => `${b.count} ${KIND[b.kind][b.count === 1 ? 0 : 1]}`).join(", ")}</p>
-            {p.needsOwner && <p className="text-xs text-muted-foreground">Holds a Theme: an Owner installs it.</p>}
+            {p.needsOwner && <p className="text-xs text-muted-foreground">Holds App Content: an Owner installs it.</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {!p.installed && (setsUp(p.brings.map((b) => b.kind))
                 // The guided set-up is loaded as a whole page; its first screen is the preview.

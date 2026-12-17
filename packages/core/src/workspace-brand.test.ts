@@ -78,9 +78,34 @@ describe("the frame's brand", () => {
     expect(contrastRatio(onLight, light)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("writes exactly the properties and font links the brand wrote before App Looks existed", async () => {
+    const { fontOf } = await import("./themes");
+    const b = frameBrandOf({ tokens: { ...STARTER_THEME.tokens, accent: "#0B6E4F", fontBody: "ibm-plex-sans", fontHeading: "playfair" }, slides: STARTER_THEME.slides }, "Fund", null)!;
+    expect(Object.keys(b.vars).sort()).toEqual(["--primary", "--sidebar-primary", "--primary-foreground", "--sidebar-primary-foreground", "--ring", "--sidebar-ring", "--font-sans", "--font-heading"].sort());
+    expect(b.vars["--primary"]).toMatch(/^light-dark\(#0B6E4F, #[0-9A-F]{6}\)$/);
+    expect(b.vars["--primary-foreground"]).toBe("light-dark(#FFFFFF, #000000)");
+    expect(b.vars["--font-sans"]).toBe(fontOf("ibm-plex-sans")!.stack);
+    expect(b.vars["--font-heading"]).toBe(fontOf("playfair")!.stack);
+    expect(b.fonts).toEqual([fontOf("ibm-plex-sans")!.href, fontOf("playfair")!.href]);
+  });
+
   it("sends only the accent pair, the fonts and the logo address: nothing else of the Theme", () => {
     const b = frameBrandOf(theme({}), "Fund", "/api/brand/logo/x/y")!;
     expect(Object.keys(b).sort()).toEqual(["fonts", "logo", "name", "vars"]);
     expect(Object.keys(b.vars).every((k) => /^--(primary|primary-foreground|sidebar-primary|sidebar-primary-foreground|ring|sidebar-ring|font-sans|font-heading)$/.test(k))).toBe(true);
+  });
+
+  it("wears the Workspace's App Look over what the Theme gave, and none of it for a person who chose Ziffr's look", () => {
+    const t = theme({ accent: "#0B6E4F" });
+    const look = { light: { "--color-primary": "#8A1538", "--color-primary-foreground": "#FFFFFF" }, dark: {} };
+    const std = { tokens: t.tokens, slides: t.slides };
+    const worn = frameBrandOf(std, "Fund", null, look);
+    expect(worn!.vars["--primary"]).toMatch(/^light-dark\(#8A1538, #[0-9A-F]{6}\)$/);
+    expect(Object.keys(worn!.vars).sort()).toEqual(["--primary", "--primary-foreground"]);
+    // Ziffr's own look: no colours or fonts, the logo stays.
+    const plain = frameBrandOf(std, "Fund", "/api/brand/logo/x/y", look, true);
+    expect(plain).toEqual({ name: "Fund", logo: "/api/brand/logo/x/y", vars: {}, fonts: [] });
+    // Only a look that passed the validator can be passed: a value that is not a colour writes nothing.
+    expect(frameBrandOf({ tokens: STARTER_THEME.tokens, slides: STARTER_THEME.slides }, "Fund", null, { light: { "--color-primary": "red; background:url(x)" }, dark: {} })).toBeNull();
   });
 });

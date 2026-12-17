@@ -38,7 +38,7 @@ describe("the Theme picker", () => {
     await mount(); await pick("2");
     expect(dialogText()).toContain("Acme’s logo, from the Starter Kit board-deck");
     expect(onChange).not.toHaveBeenCalled();
-    const ok = [...document.querySelectorAll("button")].find((b) => /Use this Theme/.test(b.textContent ?? "")) as HTMLElement;
+    const ok = [...document.querySelectorAll("button")].find((b) => /Use this App Content/.test(b.textContent ?? "")) as HTMLElement;
     await act(async () => { ok.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     expect(onChange).toHaveBeenCalledWith(2);

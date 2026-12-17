@@ -82,7 +82,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
         <>
           <Button variant="outline" size="icon" aria-label={`More for this ${type}`} title={`More for this ${type}`} aria-haspopup="dialog" className="md:hidden" onClick={() => setSheet(true)}><MoreHorizontal aria-hidden /></Button>
           <Sheet open={sheet} onOpenChange={setSheet}>
-            <SheetContent side="bottom" className="overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+4.5rem)] md:hidden">
+            <SheetContent side="bottom" className="pb-[calc(env(safe-area-inset-bottom)+4.5rem)] md:hidden">
               <SheetHeader><SheetTitle>More for this {type}</SheetTitle></SheetHeader>
               {/* The page's own buttons stacked one under the other, then the same entries as the menu on a bigger screen. */}
               <div className="flex flex-col items-stretch gap-2 px-4 pb-2 [&>*]:w-full [&>*]:justify-start">{children}</div>
@@ -90,7 +90,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
                 {([...(menu ?? []).filter((m) => !m.notInSheet).flatMap((m) => m.sub ? m.sub.map((c) => ({ label: `${m.label}: ${c.label}`, icon: m.icon, go: () => { setSheet(false); c.onSelect(); } })) : [{ label: m.label, icon: m.icon, checked: m.checked, go: () => { setSheet(false); m.onSelect?.(); } }]),
                   { label: "Who can see this", icon: <Eye aria-hidden />, go: () => { setSheet(false); setTimeout(() => showWho(type, id), 0); } },
                   ...(viewLinks ? [{ label: "View links…", icon: <Link2 aria-hidden />, go: () => { setSheet(false); setTimeout(() => showLinks("dashboard", id), 0); } }] : []),
-                  ...(theme ? [{ label: "Theme…", icon: <Palette aria-hidden />, go: () => { setSheet(false); setOpen("theme"); } }] : []),
+                  ...(theme ? [{ label: "App Content…", icon: <Palette aria-hidden />, go: () => { setSheet(false); setOpen("theme"); } }] : []),
                   { label: "Versions", icon: <History aria-hidden />, go: () => { setSheet(false); setTimeout(() => openVersions(true), 0); } },
                   ...(after ?? []).map((m) => ({ label: m.label, icon: m.icon, danger: m.danger, go: () => { setSheet(false); setTimeout(() => m.onSelect?.(), 0); } }))] as SheetRow[]).map((r) => (
                   <li key={r.label}><Button type="button" variant="ghost" onClick={r.go} aria-pressed={r.checked} className={cn("h-11 w-full justify-start gap-3 px-2 text-left font-normal whitespace-normal [&_svg]:text-muted-foreground", r.danger && "text-destructive [&_svg]:text-destructive")}>{r.icon}{r.label}{r.checked && <Check aria-hidden className="ml-auto" />}</Button></li>
@@ -110,7 +110,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
           ))}
           <DropdownMenuItem onClick={() => setTimeout(() => showWho(type, id), 0)}><Eye aria-hidden /> Who can see this</DropdownMenuItem>
           {viewLinks && <DropdownMenuItem onClick={() => setTimeout(() => showLinks("dashboard", id), 0)}><Link2 aria-hidden /> View links…</DropdownMenuItem>}
-          {theme && <DropdownMenuItem onClick={show("theme")}><Palette aria-hidden /> Theme…</DropdownMenuItem>}
+          {theme && <DropdownMenuItem onClick={show("theme")}><Palette aria-hidden /> App Content…</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => setTimeout(() => openVersions(true), 0)}><History aria-hidden /> Versions</DropdownMenuItem>
           {after?.map((m, i) => <MenuRow key={m.label} m={i === 0 ? { ...m, separated: true } : m} />)}
         </DropdownMenuContent>
@@ -119,7 +119,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
       {open === "theme" && theme && (
         <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
           <DialogContent>
-            <DialogTitle>Theme</DialogTitle>
+            <DialogTitle>App Content</DialogTitle>
             <DialogDescription>The colours and fonts this {type} is drawn in. Ziffr&rsquo;s own screens keep their look.</DialogDescription>
             <ThemePicker {...theme} />
             {fonts && <FontsPicker {...fonts} />}

@@ -35,7 +35,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
       <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Starter Kits page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
       <div className="flex flex-wrap items-center gap-2">
         {themes.length > 0 && (
-          <NativeSelect aria-label="Take the logo of a Theme" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)}>
+          <NativeSelect aria-label="Take the logo of an App Content" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)}>
             <option value="">{"data" in value ? "Uploaded picture" : "keep" in value && kept ? "The logo it has" : "No logo"}</option>
             {themes.map((t) => <option key={t.id} value={t.id}>Logo of Theme {t.name}</option>)}
           </NativeSelect>

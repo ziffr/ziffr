@@ -66,6 +66,8 @@ import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { demoLineFacts } from "@ziffr/core/demo-line";
 import { LegalFooter } from "@/components/legal-footer";
 import { QuickLookHost } from "@/components/metric-quick-look";
+import { AppLookEditHost } from "@/components/app-look-edit-host";
+import { mayEditLook } from "@/lib/app-look-draft";
 import { MetricActionsHost } from "@/components/metric-actions-panel";
 import { ServiceWorker } from "@/components/service-worker";
 import { ThemeColour } from "@/components/theme-colour";
@@ -279,6 +281,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <FlashMessage />
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
+        {/* The live App Look editor (spec 0121): only for Owners and Admins, never the demo or a key; the core checks again on save. */}
+        <Suspense fallback={null}><AppLookEditHost allowed={mayEditLook(actor, Boolean(demo))} /></Suspense>
         <ServiceWorker />
       </body>
     </html>
@@ -332,7 +336,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {!bare && (
-          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 [body:has([data-auth-split])_&]:hidden">
+          <header className="mx-auto flex max-w-(--layout-wide) flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 [body:has([data-auth-split])_&]:hidden">
             {/* A page in the signed-out frame (AuthShell) shows the wordmark itself, above its card. */}
             <span className="flex [body:has([data-auth-shell])_&]:hidden"><Wordmark className="h-7" /></span>
             <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-3">{actions}</div>
@@ -341,7 +345,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         {lines}
         {/* Pages that open a panel at the side, such as the Installation's Announcements, need its provider here too. */}
         <SlideOverProvider>
-          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 [body:has([data-auth-split])_&]:max-w-none [body:has([data-auth-split])_&]:p-0">{children}</main>}
+          {bare ? children : <main className="mx-auto max-w-(--layout-wide) px-4 py-8 sm:px-6 [body:has([data-auth-split])_&]:max-w-none [body:has([data-auth-split])_&]:p-0">{children}</main>}
         </SlideOverProvider>
         <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />

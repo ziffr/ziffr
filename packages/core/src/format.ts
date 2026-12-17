@@ -220,6 +220,8 @@ export function targetText(m: Pick<Metric, "target_min" | "target_max" | "total"
   if (m.total?.targets === "parts") return "Its Metrics’ targets added up";
   const lo = m.target_min !== null ? formatValue(m, Number(m.target_min), style) : null;
   const hi = m.target_max !== null ? formatValue(m, Number(m.target_max), style) : null;
+  // Equal ends are one exact target (spec: "Target value"), not a band between two numbers.
+  if (lo && hi && m.target_min === m.target_max) return `= ${lo}`;
   if (lo && hi) return `${lo} – ${hi}`;
   if (lo) return `≥ ${lo}`;
   if (hi) return `≤ ${hi}`;

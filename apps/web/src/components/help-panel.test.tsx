@@ -144,17 +144,17 @@ describe("Help panel", () => {
     const toggle = () => [...dialog()!.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")][0];
     expect(toggle().textContent).toContain("Wider");
     expect(toggle().getAttribute("aria-pressed")).toBe("false");
-    expect(dialog()!.className).toContain("sm:w-[26rem]");
+    expect(dialog()!.className).toContain("max-w-[min(var(--overlay-sheet),100vw)]");
     await act(async () => toggle().click());
     expect(toggle().textContent).toContain("Narrower");
     expect(toggle().getAttribute("aria-pressed")).toBe("true");
-    expect(dialog()!.className).toContain("sm:w-[48rem]");
+    expect(dialog()!.className).toContain("max-w-[min(var(--overlay-sheet-wide),100vw)]");
     // Closed and opened again in the same session: still wide.
     await act(async () => { dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }); await tick();
     await act(async () => button().click()); await tick();
-    expect(dialog()!.className).toContain("sm:w-[48rem]");
+    expect(dialog()!.className).toContain("max-w-[min(var(--overlay-sheet-wide),100vw)]");
     await act(async () => toggle().click());
-    expect(dialog()!.className).toContain("sm:w-[26rem]");
+    expect(dialog()!.className).toContain("max-w-[min(var(--overlay-sheet),100vw)]");
   });
 
   it("opens at the list of chapters from the sidebar's Help entry, the chapter for this screen first", async () => {

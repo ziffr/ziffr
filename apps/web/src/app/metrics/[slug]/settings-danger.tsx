@@ -13,13 +13,15 @@ function openDialog(which: "archive" | "delete") {
   window.dispatchEvent(new CustomEvent(OPEN_METRIC_DIALOG, { detail: which }));
 }
 
+import { TriangleAlert } from "lucide-react";
+
 /** The group's buttons: each only for who the menu offers it to; nothing at all when neither is allowed. */
 export function SettingsDanger({ metricId, name, archive, canDelete }: { metricId: number; name: string; archive: { allowed: boolean; archived: boolean }; canDelete: boolean }) {
   const bringBack = useBringBack(metricId, name);
   if (!archive.allowed && !canDelete) return null;
   return (
-    <section className="space-y-4 border-t border-border pt-4">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Archive and delete</h3>
+    <section aria-label="Archive and delete" className="space-y-4">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-destructive"><TriangleAlert aria-hidden className="size-4" /> Danger zone</h2>
       {archive.allowed && (
         <div className="space-y-1.5">
           <Button variant="outline" className="min-h-11 w-full sm:min-h-9 sm:w-auto" onClick={archive.archived ? bringBack : () => openDialog("archive")}>

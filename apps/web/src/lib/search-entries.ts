@@ -19,7 +19,7 @@ const PAGES: Entry[] = [
   page("/decks", "Decks", "Slides", "slides presentation present board report"),
   page("/metrics", "Metrics", "All numbers", "numbers kpi list values"),
   page("/analyze", "Analyze", "Compare and explain", "compare correlation explain chart analysis"),
-  page("/themes", "Themes", "Colors and fonts", "colors colours fonts design slides branding look"),
+  page("/settings/appearance#app-content", "App Content", "Colors and fonts", "colors colours fonts design slides branding look"),
   page("/settings/workspace", "General", "Workspace settings", "settings workspace name currency fiscal year language time zone country domain preferences"),
   page("/team", "Members and Groups", "Workspace settings", "invite people members groups roles guests team join users admin"),
   page("/connectors", "Connectors", "Workspace settings", "email slack telegram whatsapp channels delivery integration"),
@@ -51,7 +51,7 @@ const PAGES: Entry[] = [
 ];
 
 /** Pages that no menu lists under the Workspace: who may open them. */
-const NOT_FOR_GUESTS = new Set(["/themes", "/settings/your-webhooks", "/connectors/coming-in"]);
+const NOT_FOR_GUESTS = new Set(["/settings/appearance#app-content", "/settings/your-webhooks", "/connectors/coming-in"]);
 /** Pages only Owners and Admins have (a section of General, so no menu link lists it). */
 const ADMINS_ONLY = new Set(["/settings/workspace#retention"]);
 /** Pages everyone has. */

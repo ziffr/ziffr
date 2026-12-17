@@ -13,12 +13,12 @@ export default async function FeatureAccessPage() {
   const [rows, status] = await Promise.all([featureAccessOverview(actor), featureAccessStatus(actor)]);
   return (
     <PanelShell current="feature-access" title="Feature access" sub="Which features that are not in every plan this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page.">
-      <p className="mb-4 max-w-2xl text-sm">
+      <p className="mb-4 layout-reading text-sm">
         {status.appliedCatalogueVersion === null
           ? `No Catalogue version has been applied here. The free defaults are version ${status.freeCatalogueVersion}.`
           : `Applied Catalogue version: ${status.appliedCatalogueVersion}. The free defaults are version ${status.freeCatalogueVersion}.`}
       </p>
-      <ul className="max-w-2xl space-y-4 text-sm">
+      <ul className="layout-reading space-y-4 text-sm">
         {rows.map((r) => (
           <li key={r.key} className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
             <p className="break-words font-medium"><code>{r.key}</code></p>

@@ -42,7 +42,7 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
       <Button size="sm" disabled={pending} onClick={read}><RefreshCw aria-hidden /> {button}</Button>
       <Dialog open={!!plan} onOpenChange={(o) => { if (!o) setPlan(null); }}>
         {plan && (
-          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogContent size="lg">
             <DialogTitle>Update {name} from {plan.from} to {plan.to}</DialogTitle>
             <DialogDescription>{from} What you changed stays as you made it; the new version is offered beside it.{plan.major ? " A new major version: it may change how things look or work." : ""}</DialogDescription>
             <LogoChange logo={plan.logo} author={plan.author} />

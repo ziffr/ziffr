@@ -90,7 +90,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
   ) : null;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="layout-reading">
       <BackLink back={back} fallback={{ href: "/", label: "Home" }} />
       <div className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

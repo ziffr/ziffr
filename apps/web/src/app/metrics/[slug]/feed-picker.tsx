@@ -8,8 +8,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { addFeedToMetric, removeFeedFromMetric } from "@/app/feed-actions";
 import { Button } from "@/components/ui/button";
-import { FillFromN8n } from "@/components/fill-from-n8n";
-import { FillFromZapier } from "@/components/fill-from-zapier";
 import { useConfirm } from "@/components/confirm-dialog";
 
 /** A select of the workspace's Feeds not yet submitting to this Metric, with an Add button. */
@@ -17,14 +15,15 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   const [feed, setFeed] = useState(choices[0]?.id ?? "");
   const [pending, start] = useTransition();
   const router = useRouter();
-  if (!choices.length) return null;
+  const none = !choices.length; // shown disabled, not hidden: a missing picker looks like "only one Feed may send"
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`feed-${metricId}`}>Values from a Feed</label>
-      <NativeSelect size="sm" id={`feed-${metricId}`} value={feed} onChange={(e) => setFeed(e.target.value)}>
+      <NativeSelect size="sm" id={`feed-${metricId}`} disabled={none} value={feed} onChange={(e) => setFeed(e.target.value)}>
+        {none && <option value="">No Feed left to add</option>}
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </NativeSelect>
-      <Button size="sm" variant="outline" disabled={pending || !feed} onClick={() => start(async () => {
+      <Button size="sm" variant="outline" disabled={pending || none || !feed} onClick={() => start(async () => {
         try {
           unwrap(await addFeedToMetric(metricId, feed));
           toast.success("Feed added", { description: "Its values arrive through the API." });
@@ -37,20 +36,9 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   );
 }
 
-/** Under Who submits, for the Metric's owner and Editors: the Feed picker, and for Owners and Admins (not in the demo)
- * the n8n template and the Zapier copy blocks for this Metric (spec 0043). */
-export function FeedControls({ metric, choices, taken, role, demo, templates }: { metric: { id: number; name: string }; choices: { id: string; name: string }[]; taken: string[]; role: string; demo: boolean; templates: { id: string; label: string; reads: string; needs: string; rows: boolean }[] }) {
-  return (
-    <>
-      <FeedPicker metricId={metric.id} choices={choices.filter((c) => !taken.includes(c.id))} />
-      {!demo && (role === "owner" || role === "admin") && (
-        <>
-          <FillFromN8n metrics={[metric]} feeds={choices} templates={templates} />
-          <FillFromZapier metrics={[metric]} feeds={choices} />
-        </>
-      )}
-    </>
-  );
+/** Under Who submits, for the Metric's owner and Editors: the Feed picker. The n8n and Zapier set-up is not here: a Feed is made on Connectors or by Set up. */
+export function FeedControls({ metric, choices, taken }: { metric: { id: number; name: string }; choices: { id: string; name: string }[]; taken: string[] }) {
+  return <FeedPicker metricId={metric.id} choices={choices.filter((c) => !taken.includes(c.id))} />;
 }
 
 /** Stops a Feed submitting to the Metric, after asking; its earlier values stay. */

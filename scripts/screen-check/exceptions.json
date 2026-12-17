@@ -88,5 +88,15 @@
     "path": "apps/web/src/app/settings/starter-kits/pack-logo.tsx",
     "allow": ["bg-white"],
     "reason": "The frame of a Pack logo: an author draws a logo for a white ground, and it may be dark or transparent, so it is shown on white in every Appearance and Theme."
+  },
+  {
+    "path": "apps/web/src/lib/app-content-draft.ts",
+    "allow": ["#ffffff", "#000000"],
+    "reason": "Moves a colour toward pure white or black to make text read: the two ends of the scale, not styling."
+  },
+  {
+    "path": "apps/web/src/lib/app-look-draft.ts",
+    "allow": ["#ffffff", "#000000"],
+    "reason": "Snaps a colour toward pure white or black to make text read: the two ends of the scale, not styling."
   }
 ]

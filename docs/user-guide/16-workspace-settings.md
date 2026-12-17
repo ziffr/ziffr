@@ -27,7 +27,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Connectors** | Everyone | Below |
 | **Workflows** | Everyone but Guests | In [Workflows](11-workflows.md) |
 | **Starter Kits** | Members without My Starter Kits, and the demo; for everyone else it is a row of the sidebar | In [Starter Kits](19-starter-kits.md) |
-| **Themes** | Everyone but Guests | In [Decks and Themes](14-decks-and-themes.md#the-themes-page) |
+| **App Content** | Everyone but Guests | In [Decks and Themes](14-decks-and-themes.md#the-app-content-page) |
 | **Library** | Everyone but Guests | Below |
 | **Tags** | Everyone but Guests | In [Metrics](10-metrics.md) |
 | **Changes** | Everyone | [Actions and Changes](15-actions.md#the-changes-page) |
@@ -41,7 +41,7 @@ On a phone these pages are listed under **More** in the bar at the bottom, and t
 
 A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone", **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Version history of a Theme is not open to them. Their **Connectors** page shows only their own linking panels (or "No chat app is set up for you here" when none is set up for them) and only the **Apps** and **Going out** tabs, their **Workflows** are those of the Metrics shared with them (the page still opens from a link), and **Changes** lists changes to what they may see.
 
-The settings area has a side list in three groups, showing only the pages your role can use: **Workspace** (**General** and, for the Owner, **Workspace Export**), **Design and content** (**Themes**, **Library**, **Tags**, and **Starter Kits** for those who have no **Starter Kits** row in the sidebar) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). The default **Retention** is a section of **General**, for Owners and Admins. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr wordmark. Each of these pages is a narrow column of cards (Limits and Announcements too), one for each matter, with its title, a line saying what it changes and, for a matter you can change, its own **Save** at the foot of the card; where you may only look, the card shows the setting as plain text without **Save**. Deleting or revoking something on these pages, such as a Webhook or a Feed, asks once in a small window before it happens. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
+The settings area has a side list in three groups, showing only the pages your role can use: **Workspace** (**General** and, for the Owner, **Workspace Export**), **Design and content** (**App Content**, **Library**, **Tags**, and **Starter Kits** for those who have no **Starter Kits** row in the sidebar) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). The default **Retention** is a section of **General**, for Owners and Admins. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr wordmark. Each of these pages is a narrow column of cards (Limits and Announcements too), one for each matter, with its title, a line saying what it changes and, for a matter you can change, its own **Save** at the foot of the card; where you may only look, the card shows the setting as plain text without **Save**. Deleting or revoking something on these pages, such as a Webhook or a Feed, asks once in a small window before it happens. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
 
 ### In the sidebar
 
@@ -856,7 +856,7 @@ To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty
 
 Only Owners and Admins see Feed Keys and their Access Logs.
 
-To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** under a Metric's **Who submits** (see [The Metrics screens](10-metrics.md#who-submits)) or on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
+To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
 
 ## Webhooks
 

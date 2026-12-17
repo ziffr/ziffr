@@ -9,8 +9,8 @@ import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-/** The comparisons in words, for a phone (half-years are left out there). */
-const WORDS: Record<string, string> = { prev: "vs previous period", dod: "vs yesterday", wow: "vs last week", mom: "vs last month", qoq: "vs last quarter", yoy: "vs last year" };
+/** The comparisons in words, on every screen (a phone leaves the half-year out). */
+const WORDS: Record<string, string> = { prev: "vs previous period", dod: "vs yesterday", wow: "vs last week", mom: "vs last month", qoq: "vs last quarter", hoh: "vs last half-year", yoy: "vs last year" };
 
 /** A metric's latest value, its target and attainment, and every comparison that fits its period. `figures={false}`
  * leaves out the first three where the screen already shows them above (a Metric's page). */
@@ -37,7 +37,7 @@ export function CompareTable({ metric, resolve, targets, full, compact, figures 
         <TableBody>
           {s.comparisons.map((c) => (
             <TableRow key={c.key} className={cn("align-top max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:gap-x-3 max-sm:py-2", c.key === "hoh" && "max-sm:hidden")}>
-              <TableCell className="font-medium max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-words max-sm:p-0"><span className="max-sm:hidden">{c.label}</span><span className="sm:hidden">{WORDS[c.key] ?? c.label}</span></TableCell>
+              <TableCell className="font-medium max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-words max-sm:p-0">{WORDS[c.key] ?? c.label}</TableCell>
               <TableCell className="whitespace-normal text-muted-foreground max-sm:order-last max-sm:col-span-3 max-sm:p-0">
                 {c.available ? <><span className="mr-2 inline-block">{c.currentSpan} <span className="fig whitespace-nowrap text-foreground">{formatValue(metric, c.current, style)}</span></span><span className="inline-block">vs {c.previousSpan} <span className="fig whitespace-nowrap text-foreground">{formatValue(metric, c.previous, style)}</span></span></> : c.reason}
               </TableCell>

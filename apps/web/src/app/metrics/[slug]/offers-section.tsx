@@ -5,6 +5,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Share2 } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { PageCard } from "@/components/page-templates";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -68,7 +69,7 @@ export function OffersSection({ metricId, metricName, offers, targets, canMake, 
     });
   };
   return (
-    <PageCard title="Offers">
+    <PageCard title={<span className="flex items-center gap-2"><Share2 aria-hidden className="size-4" /> Offers</span>}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-muted-foreground">An Offer lets another Workspace of your Organisation that accepts Offers read this Metric. Its people can read the numbers, never change them. Withdrawing ends it for good; to offer again, make a new Offer.</p>
         {offers.length === 0 ? <p>Not offered to any Workspace.</p> : (

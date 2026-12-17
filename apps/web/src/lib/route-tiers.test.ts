@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DESKTOP_SCREENS, desktopScreen } from "@ziffr/core/desktop-screens";
 import { WALK } from "../../phone/walk";
-import { ROUTE_TIERS } from "./route-tiers";
+import { ROUTE_LAYOUTS, ROUTE_TIERS } from "./route-tiers";
 
 const APP = fileURLToPath(new URL("../app", import.meta.url));
 
@@ -46,5 +46,11 @@ describe("route tiers", () => {
   it("has no desktop-only note for an address without a page", () => {
     const all = routes.flatMap(addresses);
     expect(DESKTOP_SCREENS.filter((s) => !all.some((a) => s.path.test(a))).map((s) => s.name)).toEqual([]);
+  });
+
+  it("gives every page one layout: add a new page to ROUTE_LAYOUTS in src/lib/route-tiers.ts", () => {
+    expect(pages.filter((route) => !(route in ROUTE_LAYOUTS))).toEqual([]);
+    expect(Object.keys(ROUTE_LAYOUTS).sort()).toEqual(Object.keys(ROUTE_TIERS).sort());
+    expect(new Set(Object.values(ROUTE_LAYOUTS))).toEqual(new Set(["reading", "wide", "full", "public", "redirect"]));
   });
 });

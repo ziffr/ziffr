@@ -158,6 +158,7 @@ describe("format", () => {
   it("writes a target in the style", () => {
     expect(targetText(metric({ target_min: 1000, target_max: 2000 }), "1.234,5")).toBe("1.000 € – 2.000 €");
     expect(targetText(metric({ target_min: null, target_max: null }), "1,234.5")).toBe("No target");
+    expect(targetText(metric({ target_min: 100, target_max: 100 }), "1,234.5")).toBe("= 100 €");
     expect(targetText(metric({ target_min: 1000, target_max: null }), "1,234.5")).toBe("≥ 1,000 €");
     expect(targetText(metric({ target_min: null, target_max: 5 }), "1,234.5")).toBe("≤ 5 €");
   });

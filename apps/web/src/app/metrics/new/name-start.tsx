@@ -121,7 +121,7 @@ export function NameStart({ defaultValue, items, own, packs, fit, money, numberS
         <span className="text-muted-foreground max-sm:w-full">Start from:</span>
         <Sheet open={panel} onOpenChange={setPanel}>
           <SheetTrigger render={<Button type="button" variant="outline" size="sm" className={quiet} />}><BookOpen aria-hidden /> Examples</SheetTrigger>
-          <SheetContent short className="overflow-y-auto p-4">
+          <SheetContent short className="p-4">
             <SheetHeader className="p-0">
               <SheetTitle>Examples</SheetTitle>
               <SheetDescription>The Metric Catalog. Choosing one fills the form; change anything afterwards.</SheetDescription>

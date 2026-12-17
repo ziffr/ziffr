@@ -31,13 +31,13 @@ export default async function LicensePage({ searchParams }: { searchParams: Prom
   const said = typeof r === "string" ? (has(OUTCOMES, r) ? OUTCOMES[r] : refused ? LICENSE_REFUSALS[r as keyof typeof LICENSE_REFUSALS] : null) : null;
   return (
     <PanelShell current="license" title="License" sub="The License this Ziffr holds, and this Installation's ID. Only Installation Admins see this page.">
-      {said && <p role="status" className={`mb-4 max-w-2xl rounded-[var(--radius-card)] border p-3 text-sm ${refused ? "border-destructive" : "border-border"}`}>{said}</p>}
-      <section className="mb-6 max-w-2xl space-y-2 text-sm">
+      {said && <p role="status" className={`mb-4 layout-reading rounded-[var(--radius-card)] border p-3 text-sm ${refused ? "border-destructive" : "border-border"}`}>{said}</p>}
+      <section className="mb-6 layout-reading space-y-2 text-sm">
         <h2 className="font-medium">Installation ID</h2>
         <p className="break-all"><code>{status.installationId}</code></p>
         <p className="text-muted-foreground">A License names this ID and no person, company or address. A restore of the database keeps it.</p>
       </section>
-      <section className="mb-6 max-w-2xl space-y-2 text-sm">
+      <section className="mb-6 layout-reading space-y-2 text-sm">
         <h2 className="font-medium">{status.hosted ? "Operator License" : "License"}</h2>
         {!status.enforced && <p className="text-muted-foreground">In this version a License changes nothing yet: every feature stays on.</p>}
         <p>{STATE[status.state]}{status.unreadable ? ". A stored License can no longer be read by this version of Ziffr." : ""}</p>
@@ -66,12 +66,12 @@ export default async function LicensePage({ searchParams }: { searchParams: Prom
         )}
       </section>
       {status.lastRefusal && (
-        <section className="mb-6 max-w-2xl space-y-1 text-sm">
+        <section className="mb-6 layout-reading space-y-1 text-sm">
           <h2 className="font-medium">Last file refused</h2>
           <p>{status.lastRefusal.words} <span className="text-muted-foreground">({date(status.lastRefusal.at)})</span></p>
         </section>
       )}
-      <section className="max-w-2xl space-y-3 text-sm">
+      <section className="layout-reading space-y-3 text-sm">
         <h2 className="font-medium">Upload a License</h2>
         <form action={uploadLicense} className="space-y-3">
           <label className="block space-y-1">

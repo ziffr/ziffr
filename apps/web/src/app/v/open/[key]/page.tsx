@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Ziffr", robots: { index: false, foll
 /** What the page says instead of a link's numbers. */
 function Words({ title, text }: { title: string; text: string }) {
   return (
-    <div className="mx-auto mt-24 max-w-md p-6 text-center text-sm">
+    <div className="layout-public mt-24 p-6 text-center text-sm">
       <p className="font-medium">{title}</p>
       <p className="mt-1 text-muted-foreground">{text}</p>
     </div>

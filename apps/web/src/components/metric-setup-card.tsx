@@ -1,32 +1,44 @@
-// What a Metric is set up to do, in plain words (GLOSSARY: Metric, In-period Aggregation, Submitter, Workflow, Alert):
-// "What you set up" right after making it, "How this Metric works" afterwards, closed until opened. The lines come
-// from the core's metricSetupFor, which says only what this person may see (who was asked: the owner alone).
+// What a Metric is and does, in plain words (GLOSSARY: Metric, Calculation Note, In-period Aggregation, Submitter, Workflow,
+// Alert): the content of the info panel in a Metric's title. "What you set up" right after making it, "About this Metric"
+// afterwards. The lines come from the core's metricSetupFor, which says only what this person may see (who was asked: the
+// owner alone); the formula is passed only when the person may read it.
 import { cache } from "react";
 import Link from "next/link";
 import type { Actor } from "@ziffr/core/actor";
+import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
+import { CalculationWords } from "./calculation-note";
+import { MetricInfoSheet } from "./metric-info-sheet";
 import { readSetupOrNull } from "./metric-setup-read";
 
-// Drawn twice (below the figures on a phone, in the aside from 768 px), read once.
+// Read once per request, whatever draws it.
 const setupOnce = cache((actor: Actor, metricId: number) => readSetupOrNull(actor, metricId));
 
-/** The summary of one Metric the person sees; nothing when the core says they may not read it. */
-export async function MetricSetupCard({ actor, metricId, slug, justCreated, className }: { actor: Actor; metricId: number; slug: string; justCreated: boolean; className?: string }) {
+/** The info icon of one Metric the person sees, with its read-only panel; nothing where there is nothing to say. */
+export async function MetricInfo({ actor, metricId, slug, name, justCreated, note, derived, formula }: { actor: Actor; metricId: number; slug: string; name: string; justCreated: boolean; note?: string | null; derived?: boolean; formula?: string | null }) {
   const setup = await setupOnce(actor, metricId);
-  if (!setup) return null;
+  const defined = Boolean(note) || Boolean(derived);
+  if (!setup && !defined) return null;
   return (
-    <details open={justCreated} className={`@container rounded-[var(--radius-card)] border border-border bg-card text-sm ${className ?? ""}`}>
-      <summary className="cursor-pointer rounded-[var(--radius-card)] px-4 py-2 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:content-center">{justCreated ? "What you set up" : "How this Metric works"}</summary>
-      <dl className="grid gap-x-4 gap-y-0.5 @md:gap-y-2 px-4 pb-3 pt-1 [overflow-wrap:anywhere] @md:grid-cols-[9rem_minmax(0,1fr)]">
-        {setup.lines.map((l) => (
-          <div key={l.id} className="contents">
-            <dt className="text-muted-foreground max-@md:text-xs">{l.label}</dt>
-            <dd className="m-0 max-@md:mb-2">{l.text}</dd>
-          </div>
-        ))}
-      </dl>
-      {setup.next_step && (
-        <p className="px-4 pb-3"><Link href={`/metrics/${slug}?tab=${setup.next_step.tab}`} className="inline-flex min-h-11 items-center font-medium underline sm:min-h-0">{setup.next_step.label}</Link></p>
+    <MetricInfoSheet name={name} title={justCreated ? "What you set up" : "About this Metric"} defaultOpen={justCreated}>
+      {defined && (
+        <div className="border-b border-border py-3">
+          <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{CALCULATION_NOTE_LABEL}</h3>
+          <CalculationWords note={note} derived={derived} formula={formula} />
+        </div>
       )}
-    </details>
+      {setup && (
+        <dl className="[overflow-wrap:anywhere]">
+          {setup.lines.map((l) => (
+            <div key={l.id} className="border-b border-border py-3 last:border-0">
+              <dt className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{l.label}</dt>
+              <dd className="m-0">{l.text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {setup?.next_step && (
+        <p className="py-3"><Link href={`/metrics/${slug}?tab=${setup.next_step.tab}`} className="inline-flex min-h-11 items-center font-medium underline sm:min-h-0">{setup.next_step.label}</Link></p>
+      )}
+    </MetricInfoSheet>
   );
 }

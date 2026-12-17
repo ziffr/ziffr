@@ -4,6 +4,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition } from "react";
+import { UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { addSubmitter, removeSubmitter } from "@/app/submitter-actions";
@@ -28,13 +29,14 @@ export function AddSubmitter({ metric, choices }: { metric: About; choices: Choi
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(false);
   const person = choices.find((c) => c.id === picked);
-  if (!choices.length) return null;
+  // Shown disabled, not hidden, when nobody is left: a missing picker looks like "only one person may submit".
+  const none = !choices.length;
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <NativeSelect id={`submitter-${metric.id}`} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
-          <option value="">Who?</option>
+        <NativeSelect id={`submitter-${metric.id}`} disabled={none} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
+          <option value="">{none ? "Nobody left to add" : "Who?"}</option>
           {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{KIND[c.kind]}</option>)}
         </NativeSelect>
         <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={!person} onClick={() => setOpen(true)}>Add…</Button>
@@ -64,7 +66,7 @@ function ConfirmAdd({ metric, person, onClose }: { metric: About; person: Choice
   });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(false); }}>
-      <DialogContent showCloseButton={false} className={`${SCROLLING_DIALOG} sm:max-w-md`}>
+      <DialogContent showCloseButton={false} className={SCROLLING_DIALOG}>
         <DialogTitle className="leading-snug [overflow-wrap:anywhere]">Add {person.name} to Who submits?</DialogTitle>
         <div className={SCROLLING_DIALOG_BODY}>
           {addingWords({ name: person.name, contact, webForm: metric.webForm, ways: metric.ways }).map((line) => <p key={line}>{line}</p>)}
@@ -109,7 +111,7 @@ export function RemoveSubmitter({ metricId, personId, name, says }: { metricId: 
   };
   return (
     <>
-      <Button size="sm" variant="ghost" className="max-md:min-h-11 pointer-coarse:min-h-11" disabled={pending} aria-label={`Remove ${name} from Who submits`} onClick={remove}>Remove</Button>
+      <Button size="sm" variant="outline" className="max-md:min-h-11 pointer-coarse:min-h-11" disabled={pending} aria-label={`Remove ${name} from Who submits`} onClick={remove}><UserMinus aria-hidden /> Remove</Button>
       {dialog}
     </>
   );

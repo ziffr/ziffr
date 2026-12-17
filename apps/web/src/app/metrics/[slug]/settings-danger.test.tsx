@@ -22,7 +22,7 @@ describe("Archive and delete", () => {
   });
   it("offers Archive and Delete to who may, and asks the toolbar to open the dialog", async () => {
     await mount({ allowed: true, archived: false }, true);
-    expect(host.textContent).toContain("Archive and delete");
+    expect(host.textContent).toContain("Danger zone");
     const seen: string[] = [];
     window.addEventListener(OPEN_METRIC_DIALOG, (e) => seen.push((e as CustomEvent<string>).detail));
     const buttons = [...host.querySelectorAll("button")];

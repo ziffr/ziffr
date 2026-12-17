@@ -51,14 +51,14 @@ The period a widget shows a Metric by: its own, or a longer one, with the Metric
 _Avoid_: Granularity, grain, bucket, roll-up
 
 **Target Series**:
-Target values for individual periods, such as a monthly budget, uploaded like observations. Where a period has none, the metric's target range applies.
+Target values for individual periods, such as a monthly budget, uploaded like observations. Where a period has none, the metric's target range applies. On the Targets tab it is the section "Targets for single periods".
 _Avoid_: Budget, plan, goal series
 
 **Running total**:
 A Metric that adds up (its Aggregation is sum) added up from the start of its Fiscal Year, restarting each year, drawn against the running total of its Target Series (or of a one-sided target range, each period) and against last year's.
 
 **Projection**:
-A value for a future period, from an outside forecast or Ziffr's own, uploaded like an observation and always shown as a projection, never as an observation.
+A value for a future period, from an outside forecast or Ziffr's own, uploaded like an observation and always shown as a projection, never as an observation. On screen it is called **Planned values** ("use this for numbers you expect for future periods"), a section of the Targets tab apart from the targets, and drawn on the Metric's Overview chart as a dashed line after the last actual value, with the legend entry "Planned values". It is never judged green or red.
 _Avoid_: Forecast value, estimate, prediction
 
 **Polarity**:
@@ -70,11 +70,11 @@ The View "Against the Target": one row per Metric (at most 12) with its latest v
 _Avoid_: Gauge row, thermometer
 
 **Target Range**:
-The band of values a metric should stay within.
+The band of values a metric should stay within. Equal ends are one exact target, which the app asks for as **Target value** next to From and Up to (shown as "= 100"); the Target Series stays the way to give single periods their own figure. On screen it is "Target": what the owner wants, judged green or red, never to be mixed up with the Allowed range or Planned values.
 _Avoid_: Threshold, goal, limits, expected range
 
 **Allowed range**:
-The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants; a Target Range may not lie outside it. A Derived Metric has none.
+The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants. On screen it is called **Accepted values** ("use this to catch typing mistakes"), with Lowest accepted and Highest accepted; a Target Range may not lie outside it. A Derived Metric has none.
 _Avoid_: Limit, bounds, threshold, valid range
 
 **Metric Owner**:
@@ -126,6 +126,10 @@ _Avoid_: Delta, variance, period over period
 **Appearance**:
 How Ziffr's own screens are drawn for one person: System (light or dark as the device is set), Light, Dark, or High contrast (black on white, or white on black when the device is set to dark, with strong outlines). It is a personal choice, kept with the person so it follows them to every device and Workspace, and chosen in Your settings. It does not change a Theme, but a Theme may follow it: a dashboard or deck in a Theme that follows the viewer's Appearance is drawn in the Theme's dark variant while the viewer's Appearance is dark. Snapshots, View Links, exports and what a Theme says is "always as designed" keep the look of their Theme.
 _Avoid_: Dark mode (as the name of the setting), skin, colour scheme
+
+**App Look**:
+The colours, fonts, corner sizes and shadows of Ziffr's own screens, written as Tailwind's theme variables (such as `--color-primary`, `--font-sans`, `--radius-card`, `--shadow-card`) from a fixed list of allowed names. It is data, never a stylesheet: every value is checked on the server (a colour in a known notation, a font from Ziffr's fixed list, a size in a range) and only the checked variables reach the browser. Colours have a light and a dark value; a missing dark value is worked out from the light one, as a Theme's dark variant is. Text on its surface, text on the accent fill, the focus ring and good and bad on their ground must keep the contrast (4.5 : 1 for text, 3 : 1 for outlines and large text) and a look that fails is refused with the reason, never adjusted. Ziffr's own look is the default; High contrast ignores an App Look. The Workspace brand (its accent, fonts and logo in the side bar and top bar) is part of the App Look. It is not a Theme: a Theme dresses content (dashboards, decks, Snapshots, emails), an App Look dresses the app itself; the two are chosen separately.
+_Avoid_: Skin, app theme, white label, custom CSS
 
 **Attainment**:
 How far a value reaches its target, as a percentage where higher is always better, whichever way the metric's polarity runs. It is computed one of two ways. **By ratio**: value ÷ target, or target ÷ value when lower is better, as Ziffr did up to 0.9.0; it has no percentage for a target at or below zero, or a value at or below zero when lower is better. **By distance**: 100 % plus the distance to the target in steps of the target's size, so 100 % is on target also for targets below zero; a target of 0 has no percentage. Where there is no percentage, or the percentage would be below 0 %, the difference to the target is shown instead. The Workspace sets the default method, a Metric may choose its own in its Metric Description, and Snapshots and frozen View Links keep the method they were made with.
@@ -569,7 +573,7 @@ One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Sn
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
-A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures (its default, in whose place a Font Set may be picked), how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Starter Kit may use the Starter Kit's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
+A named look for everything that shows numbers (on screen it is called **App Content**, next to the App Look of Ziffr's own screens): colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures (its default, in whose place a Font Set may be picked), how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Starter Kit may use the Starter Kit's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both. Owners and Admins edit it in a side panel (at the bottom on a phone) over real Widgets and a sample slide, the same panel as the App Look editor: the preview changes as they edit, a calm line names a colour that makes text hard to read and offers Undo and **Fix it for me**, colours can be kept in step, and a colour set by hand stays put. The contrast help only advises, a Theme still saves as written.
 _Avoid_: Master, skin, style, brand kit, palette
 
 **Design Token**:

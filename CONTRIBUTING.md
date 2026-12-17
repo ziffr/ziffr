@@ -29,6 +29,8 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 - **ESLint is the rule.** `pnpm lint` must pass; it holds the doc comments, the complexity ceilings and the import guards.
 - **There is no formatter.** Match the code around your change: its quotes, its line length, its way of naming and splitting things.
+- **Colours, fonts, corners and shadows come from the variables.** A new component takes them from the App Look or the Theme (`bg-card`, `text-foreground`, `bg-primary`, `border-border`, `chart-1` to `chart-5`, `good`, `bad`, `target-band`), never a hex value, `rgb()`, `oklch()`, `bg-white` or a palette class. `pnpm precheck` fails on one. A colour that must stay fixed goes on `scripts/fixed-colours-allow.mjs` with its reason. A new variable is added to the token file and the allowed list together, not invented in a component.
+- **A chart takes its colours from the surface it is drawn on** (`apps/web/src/views/chart-colours.ts`). On Ziffr's own screens that is the App Look (`--chart-1` to `--chart-5`, `--good`, `--bad`, `--target-band`); inside a dashboard, deck, Snapshot, email or View Link the same variables are the Theme of that context, set by the `ThemeScope` the chart sits in. A chart never writes a colour of its own. The colour guard never applies to decks, slide rendering, the PowerPoint files or canvas layouts (`apps/web/src/decks`, `apps/web/src/canvas`): their colours come from the Theme or the deck design and stay as they are.
 - **Do not reformat lines you did not change.** It hides the real change in review.
 
 ## Naming
@@ -70,7 +72,8 @@ Every calculation on values is listed in the Calculation Catalogue (`docs/refere
 
 A new or changed screen follows [docs/guides/phone-screens.md](docs/guides/phone-screens.md), which holds the Route Tiers, the breakpoints, the shared building blocks and the check. In short:
 
-- A new page gets its Route Tier in `apps/web/src/lib/route-tiers.ts`, or a test fails.
+- A new page gets its Route Tier and its layout (`ROUTE_LAYOUTS`) in `apps/web/src/lib/route-tiers.ts`, or a test fails.
+- A page takes one of the shared layouts (`layout-reading`, `layout-wide`, `layout-public`, or a page template) and an overlay the shared sizes (Dialog `size`, Sheet `size`); it sets no max width or alignment of its own. `scripts/layout-scan.mjs` (in `pnpm precheck`) fails a new deviation; `scripts/layout-scan-baseline.json` lists the old ones, and you only ever delete lines from it.
 - Look at the screen in a real browser at 390 and 320 wide, light and dark.
 - No sideways page scroll, nothing to tap under 44 px, no field with text under 16 px, plain words.
 - A phone shows only what the person may see, as everywhere.

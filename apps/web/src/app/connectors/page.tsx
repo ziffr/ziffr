@@ -21,7 +21,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   // The demo has no Access Keys and a Guest creates nothing, so neither is offered an assistant.
   const assistant = !demo && !guest;
   return (
-    <div className="max-w-3xl space-y-3">
+    <div className="layout-reading space-y-3">
       {toYourself && <PracticePanel ways={toYourself} />}
       {optedOut && <OptedOutNote />}
       {apps.length === 0 && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}

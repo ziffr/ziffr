@@ -99,7 +99,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </>
         )}
       </PageHeader>
-      <div className="max-w-3xl">
+      <div className="layout-reading">
         <ScheduleView
           nowIds={nowIds} groups={groups} past={happened.map(toItem)} today={today}
           mine={mine} mineHref={href(sp, { mine: mine ? "0" : "" })} hidden={{ mine: sp.mine ?? "" }}

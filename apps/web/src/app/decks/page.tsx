@@ -43,7 +43,7 @@ export default async function DecksPage() {
   return (
     <>
       <PageHeader title="Decks" sub="16:9 slides with your numbers: present them, share them and download a PowerPoint.">
-        {can(actor, "create") && <Link href="/themes" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Themes</Link>}
+        {can(actor, "create") && <Link href="/settings/appearance#app-content" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">App Content</Link>}
         {own && <Link href="/decks/own-powerpoint" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Fill your own PowerPoint</Link>}
         {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
         {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
