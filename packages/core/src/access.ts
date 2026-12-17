@@ -316,10 +316,10 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
 /** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. Each entry keeps its period and the
  * note's id (a Snapshot keeps the words with both, so erasing the note for good can find them). The reading is `liveGoalNotes`'. */
 async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
-  const { ratingPointsForDisplay } = await import("./rating-values-for-display");
+  const { ratedValues } = await import("./rating-reader");
   const rated = visible
     .filter((m) => m.kind === "rating")
-    .flatMap((m) => { const period = ratingPointsForDisplay(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; });
+    .flatMap((m) => { const period = ratedValues(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; });
   if (!rated.length) return undefined;
   return liveGoalNotes(actor, Object.fromEntries(rated.map((r) => [r.id, { note: null, period: r.period }])));
 }

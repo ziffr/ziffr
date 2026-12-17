@@ -7,7 +7,7 @@ export const GOAL_TEMPLATE = "goal";
 /** How a Step reads against the goal, as a Design Token colour name the page maps to `var(--good)` and the like; never a fixed colour. */
 export type GoalTone = "good" | "middling" | "bad" | "neutral";
 
-import { ratingPointsForDisplay } from "./rating-values-for-display";
+import { ratedValues } from "./rating-reader";
 
 type Step = { label: string; value: number | null };
 
@@ -48,7 +48,7 @@ export function goalTileFacts(metric: { scale?: unknown; polarity: string }, poi
   label: string | null; tone: GoalTone; trend: { period: string; label: string; tone: GoalTone }[];
 } {
   const steps = numberedOf(metric.scale);
-  const own = ratingPointsForDisplay(points).filter((p) => steps.some((s) => s.value === p.value)); // anything but a numbered Step is Not applicable
+  const own = ratedValues(points).filter((p) => steps.some((s) => s.value === p.value)); // anything but a numbered Step is Not applicable
   const view = (p: { period: string; value: number }) => ({ period: p.period, label: steps.find((s) => s.value === p.value)?.label ?? String(p.value), tone: stepTone(steps, p.value, metric.polarity) });
   const last = own.at(-1);
   return { label: last ? view(last).label : null, tone: last ? view(last).tone : "neutral", trend: own.slice(-periods).map(view) };
