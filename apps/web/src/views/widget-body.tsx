@@ -20,6 +20,7 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
 import { DesignBoundary } from "./design-boundary";
+import { GoalTile } from "./goal-tile";
 import { RatingPlaceholder } from "./rating-placeholder";
 
 
@@ -97,6 +98,11 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
+  // The Goal tile is the one widget that draws a Rating: its Steps with their tone, the note extract and a small trend (goal-tile.tsx).
+  if (widget.template === "goal") {
+    const m = widget.metric_ids.map((id) => data.metrics.find((x) => x.id === id)).find((x) => x?.kind === "rating");
+    return m ? <GoalTile metric={m} data={data} /> : <p className="p-3 text-sm text-muted-foreground">This Rating is not shown to you.</p>;
+  }
   // A Rating's values are Steps, not figures: a widget made before Ratings were kept out of widgets draws no axis for it (rating-placeholder.tsx).
   const rated = widgetMetricIds(widget.metric_ids, widget.settings).map((id) => data.metrics.find((x) => x.id === id)).filter((x): x is Metric => x?.kind === "rating");
   if (rated.length) return <RatingPlaceholder metrics={rated} series={data.series} />;

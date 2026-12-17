@@ -62,17 +62,28 @@ export async function assertNoRatingAdded(workspaceId: string, cur: { metric_ids
 type Shapes = { store?: Record<string, { type?: unknown; props?: { template?: unknown; metricIds?: unknown } }> } | null;
 const goalShapes = (document: unknown) => (typeof (document as Shapes)?.store === "object" ? Object.values((document as Shapes)!.store!) : []).filter((r) => r?.type === "ziffr-widget" && holdsRating(typeof r.props?.template === "string" ? r.props.template : null));
 
-/** Checks the Goal tiles on a free-form deck's slides (widget shapes of the Goal kind): each holds one Rating, and the plan includes Goals
- * for a Rating the deck did not draw on a Goal tile before. Malformed lists give an id no check accepts. */
+/** Checks the Goal tiles on a free-form deck's slides (widget shapes of the Goal kind): each draws one Rating and no other Metric, counting
+ * those its settings name too (the same reader as a dashboard widget), and the plan includes Goals for a Rating the deck did not draw on a
+ * Goal tile before. Malformed lists give an id no check accepts. */
 export async function assertGoalShapes(workspaceId: string, document: unknown, before: unknown): Promise<void> {
-  const had = goalShapes(before).flatMap((r) => (Array.isArray(r.props?.metricIds) ? r.props.metricIds.map(Number) : []));
-  for (const r of goalShapes(document)) await assertNoRatingOnWidget(workspaceId, Array.isArray(r.props?.metricIds) ? r.props.metricIds.map(Number) : [Number.NaN], had, "goal");
+  const had = goalShapes(before).flatMap((r) => shapeIds(r));
+  for (const r of goalShapes(document)) await assertNoRatingOnWidget(workspaceId, shapeIds(r), had, "goal");
 }
 
-/** The document with its Goal tiles taken out, for the checks that treat every other shape as before. Nothing is changed in the original. */
+type Shape = NonNullable<ReturnType<typeof goalShapes>[number]>;
+/** Every Metric a Goal shape draws: its own list and whatever its settings (an object or a JSON string) name. */
+function shapeIds(r: Shape): number[] {
+  const raw = (r.props as { settings?: unknown } | undefined)?.settings;
+  let settings: unknown = raw;
+  if (typeof raw === "string") { try { settings = JSON.parse(raw); } catch { return [Number.NaN]; } }
+  return widgetMetricIds(Array.isArray(r.props?.metricIds) ? r.props.metricIds.map(Number) : r.props?.metricIds === undefined ? [] : [Number.NaN], settings && typeof settings === "object" ? (settings as never) : undefined);
+}
+
+/** The document with each Goal shape's own Metric list emptied, for the checks that treat every other shape as before: its settings stay,
+ * so a Metric nested there still meets the ordinary refusal. Nothing is changed in the original. */
 export function withoutGoalShapes<T>(document: T): T {
-  const doc = document as { store?: Record<string, { type?: unknown; props?: { template?: unknown } }> } | null;
+  const doc = document as { store?: Record<string, { type?: unknown; props?: Record<string, unknown> }> } | null;
   if (!doc?.store || typeof doc.store !== "object") return document;
-  const store = Object.fromEntries(Object.entries(doc.store).filter(([, r]) => !(r?.type === "ziffr-widget" && holdsRating(typeof r.props?.template === "string" ? r.props.template : null))));
+  const store = Object.fromEntries(Object.entries(doc.store).map(([k, r]) => [k, r?.type === "ziffr-widget" && holdsRating(typeof r.props?.template === "string" ? r.props.template : null) ? { ...r, props: { ...r.props, metricIds: [] } } : r]));
   return { ...doc, store } as T;
 }
