@@ -29,9 +29,10 @@ const INCOMPLETE = "The note's words could not be deleted from every copy.";
 /** Empties the note's words in one stored copy, read again and retried (a few times) when the row changed meanwhile or the database refused
  * a seal older than the row's (the cached keys were behind the job that moved it to a newer key version: they are dropped and loaded anew).
  * Throws when it cannot be done: never a silent miss. Returns whether the copy held the words. */
-async function scrubRow(ws: string, held: { cipher: WorkspaceCipher }, kind: Kind, first: Stored, metricId: number, noteId: number): Promise<boolean> {
+async function scrubRow(ws: string, held: { cipher: WorkspaceCipher }, kind: Kind, first: Stored, metricId: number, noteId: number, deadline?: number): Promise<boolean> {
   let row: Stored | null = first;
   for (let attempt = 0; attempt < ATTEMPTS && row; attempt++) {
+    if (deadline !== undefined && Date.now() > deadline) throw new Error(INCOMPLETE);
     let opened = openFrozenData(held.cipher, kind, row.id, row.frozen);
     if (!opened && attempt === 0) {
       // A row sealed under a key version this process has not loaded yet reads as missing: look once with fresh keys before leaving it.
@@ -61,7 +62,7 @@ async function scrubRow(ws: string, held: { cipher: WorkspaceCipher }, kind: Kin
  * draws from its Snapshot and holds none of its own) and frozen View Links (also revoked or expired). Called by erase for good, after the note
  * itself is emptied. Returns how many copies were changed. Only when every copy was reached is the note's pending mark (`scrub_pending_at`)
  * cleared, so a failed run is finished by the next call or the job (`finishPendingGoalScrubs`). */
-export async function scrubGoalWords(workspaceId: string, metricId: number, noteId: number): Promise<number> {
+export async function scrubGoalWords(workspaceId: string, metricId: number, noteId: number, deadline?: number): Promise<number> {
   const held = { cipher: await workspaceCipher(workspaceId) };
   let changed = 0;
   for (const kind of ["dashboard_snapshots", "view_links"] as const) {
@@ -73,7 +74,9 @@ export async function scrubGoalWords(workspaceId: string, metricId: number, note
       const rows = (data ?? []) as unknown as Stored[];
       for (const row of rows) {
         last = row.id;
-        if (await scrubRow(workspaceId, held, kind, row, metricId, noteId)) changed++;
+        // Past the deadline it stops with the mark still set: the next run goes on (a copy already emptied is found clean then).
+        if (deadline !== undefined && Date.now() > deadline) throw new Error(INCOMPLETE);
+        if (await scrubRow(workspaceId, held, kind, row, metricId, noteId, deadline)) changed++;
       }
       if (rows.length < PAGE) break;
     }
@@ -86,13 +89,22 @@ export async function scrubGoalWords(workspaceId: string, metricId: number, note
 }
 
 /** The scrubs an erase for good left unfinished (a failure, a restart), finished: for the key job and any scheduler to call. Returns how many
- * notes were finished and how many failed again (they stay marked and are tried on the next run). */
-export async function finishPendingGoalScrubs(limit = 20): Promise<{ finished: number; failed: number }> {
+ * notes were finished and how many failed again. A failed note is moved to the back of the queue (its mark gets the time of the failure), so notes
+ * that never finish cannot starve newer ones; it stays marked and is tried again later. With `seconds` the run stops cleanly when the time is up,
+ * leaving the marks of what it did not reach. */
+export async function finishPendingGoalScrubs(limit = 20, opts: { seconds?: number } = {}): Promise<{ finished: number; failed: number }> {
+  const deadline = opts.seconds === undefined ? undefined : Date.now() + opts.seconds * 1000;
   const { data, error } = await db().from("value_notes").select("id, workspace_id, metric_id").not("scrub_pending_at", "is", null).is("note_id", null).order("scrub_pending_at").limit(limit);
   if (error) throw new Error(INCOMPLETE);
   let finished = 0, failed = 0;
   for (const n of data ?? []) {
-    try { await scrubGoalWords(n.workspace_id as string, Number(n.metric_id), Number(n.id)); finished++; } catch { failed++; }
+    if (deadline !== undefined && Date.now() > deadline) break;
+    try { await scrubGoalWords(n.workspace_id as string, Number(n.metric_id), Number(n.id), deadline); finished++; } catch {
+      // A note that ran out of time is not a failure and keeps its place; any other failure goes to the back.
+      if (deadline !== undefined && Date.now() > deadline) break;
+      failed++;
+      await db().from("value_notes").update({ scrub_pending_at: new Date().toISOString() }).eq("workspace_id", n.workspace_id as string).eq("id", n.id as number).not("scrub_pending_at", "is", null);
+    }
   }
   return { finished, failed };
 }

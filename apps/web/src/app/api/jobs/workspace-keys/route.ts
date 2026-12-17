@@ -12,8 +12,9 @@ export const maxDuration = 60;
 /** Runs one turn of the re-encryption job. */
 export async function POST(req: Request) {
   if (!jobAuthorized(req)) return jobNotFound();
+  const started = Date.now();
   const keys = await reencryptionJob({ seconds: 45 });
   // Also here, with or without a key: an erase for good of a Value Note whose stored Goal words were not all emptied is finished (counts only).
-  const goalScrubs = await finishPendingGoalScrubs().catch(() => ({ finished: 0, failed: 1 }));
+  const goalScrubs = await finishPendingGoalScrubs(20, { seconds: Math.max(1, 55 - (Date.now() - started) / 1000) }).catch(() => ({ finished: 0, failed: 1 }));
   return Response.json({ ...keys, goalScrubs }, { headers: { "cache-control": "no-store" } });
 }

@@ -6,7 +6,7 @@ import { getCanvasData } from "./access";
 import { createMetric } from "./metrics";
 import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
 import { submitValue } from "./submissions";
-import { workspace } from "./test/db-fixtures";
+import { auditRowsOf, workspace } from "./test/db-fixtures";
 import { deleteValueNoteForGood, periodValueNotes } from "./value-notes";
 import { createViewLink, openViewLink } from "./view-links";
 import { db } from "./db";
@@ -44,7 +44,7 @@ async function setup() {
   const snap = await takeSnapshot(owner, dash, { kind: "month", start: "2026-10-01" }, today);
   await showSnapshot(owner, snap);
   const token = await createViewLink(owner, "dashboard", dash, { label: "Frozen", expires: inDays(10), frozen: true });
-  return { w, sara, owner, rating, dash, note, snap, token };
+  return { w, sara, ann, code, owner, rating, dash, note, snap, token };
 }
 
 const stored = async (ws: string) => JSON.stringify([(await db().from("dashboard_snapshots").select("frozen").eq("workspace_id", ws)).data, (await db().from("view_links").select("frozen").eq("workspace_id", ws)).data]);
@@ -95,6 +95,50 @@ describe.each([["without ZIFFR_SECRETS_KEY", undefined], ["with ZIFFR_SECRETS_KE
     await db().from("value_notes").update({ scrub_pending_at: new Date().toISOString() }).eq("workspace_id", t.w.id).eq("id", t.note.id);
     expect((await finishPendingGoalScrubs(50)).failed).toBe(0);
     expect((await db().from("value_notes").select("scrub_pending_at").eq("workspace_id", t.w.id).eq("id", t.note.id).single()).data?.scrub_pending_at).toBeNull();
+  });
+
+  it("writes the audit line once, as soon as the words are gone: also when the scrub fails, not again on a repeat", async () => {
+    const t = await setup();
+    const real = db().rpc.bind(db());
+    const rpc = vi.spyOn(db(), "rpc").mockImplementation(((fn: string, ...a: unknown[]) => fn === "seal_json" ? { data: null, error: { message: "down", code: "XX000" } } : (real as (...x: unknown[]) => unknown)(fn, ...a)) as never); // only the scrub fails, the audit line goes through
+    await expect(deleteValueNoteForGood(t.owner, t.note.id)).rejects.toThrow();
+    expect(await auditRowsOf(t.w.id, "value_note.deleted")).toHaveLength(1);
+    rpc.mockRestore();
+    await Promise.all([deleteValueNoteForGood(t.owner, t.note.id), deleteValueNoteForGood(t.owner, t.note.id)]);
+    await deleteValueNoteForGood(t.owner, t.note.id);
+    expect(await auditRowsOf(t.w.id, "value_note.deleted")).toHaveLength(1);
+  });
+
+  it("lets notes that never finish move back, so a newer erase is not starved; and stops at a time limit leaving the marks", async () => {
+    const t = await setup();
+    const ann = t.ann;
+    const energy = await createMetric(t.owner, { name: "Energy", kind: "rating", scalePreset: "1-5" } as never, effects);
+    await t.w.share(energy.id, ann);
+    const code = await t.w.token(energy.id, ann);
+    // Three notes of the Mood Metric (whose copies will not open) marked long ago, one of Energy (no copy) marked later.
+    for (const p of ["2026-07-01", "2026-08-01", "2026-09-01"]) {
+      await submitValue({ source: "api", sender: t.code, text: "3", value: { value: 3 }, period: p, valueNote: `Words of ${p}.`, workspaceId: t.w.id });
+    }
+    await submitValue({ source: "api", sender: code, text: "3", value: { value: 3 }, period: "2026-09-01", valueNote: "Energy words.", workspaceId: t.w.id });
+    const rows = (await db().from("value_notes").select("id, metric_id").eq("workspace_id", t.w.id).is("note_id", null).in("period_start", ["2026-07-01", "2026-08-01", "2026-09-01"])).data!;
+    const failing = rows.filter((r) => r.metric_id === t.rating.id).map((r) => r.id as number);
+    const good = rows.find((r) => r.metric_id === energy.id)!.id as number;
+    expect(failing).toHaveLength(3);
+    const mark = async (id: number, at: string) => { await db().from("value_notes").update({ words: null, erased_at: at, scrub_pending_at: at }).eq("workspace_id", t.w.id).eq("id", id); };
+    for (const [i, id] of failing.entries()) await mark(id, `2026-01-0${i + 1}T00:00:00Z`);
+    await mark(good, "2026-02-01T00:00:00Z");
+    vi.mocked(sealedWords.openFrozenData).mockReturnValue(null);
+    const pending = async (id: number) => (await db().from("value_notes").select("scrub_pending_at").eq("workspace_id", t.w.id).eq("id", id).single()).data?.scrub_pending_at as string | null;
+    // A run that is already out of time does nothing and leaves every mark.
+    expect(await finishPendingGoalScrubs(3, { seconds: -1 })).toEqual({ finished: 0, failed: 0 });
+    expect(await pending(failing[0])).toBe("2026-01-01T00:00:00+00:00");
+    // The page takes only the 3 oldest: all fail, and move behind the newer note.
+    expect(await finishPendingGoalScrubs(3)).toEqual({ finished: 0, failed: 3 });
+    expect(await pending(good)).toBe("2026-02-01T00:00:00+00:00");
+    for (const id of failing) expect(new Date((await pending(id))!).getTime()).toBeGreaterThan(Date.parse("2026-03-01"));
+    expect(await finishPendingGoalScrubs(3)).toEqual({ finished: 1, failed: 2 });
+    expect(await pending(good)).toBeNull();
+    for (const id of failing) expect(await pending(id)).not.toBeNull();
   });
 
   it("never takes a copy it cannot open for a clean one: the erase reports incomplete and stays marked", async () => {
