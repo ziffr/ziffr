@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindFromParam, offeredChoices, originFromParam, tagFilterHref, tagsFromParam } from "./tag-filter";
+import { kindFromParam, metricMatchesSearch, searchFromParam, offeredChoices, originFromParam, tagFilterHref, tagsFromParam } from "./tag-filter";
 
 describe("the Tag filter's address", () => {
   it("reads one or several words, normalised and without repeats", () => {
@@ -35,5 +35,29 @@ describe("the Origin and Kind filters in the address", () => {
     expect(offeredChoices(choices(3, 0), "values")).toHaveLength(1);
     expect(offeredChoices(choices(3, 0), "calculated")).toHaveLength(2);
     expect(offeredChoices(choices(3, 0), "unknown")).toEqual([]);
+  });
+});
+
+describe("the Metrics search", () => {
+  it("reads one folded, capped line", () => {
+    expect(searchFromParam(undefined)).toBe("");
+    expect(searchFromParam(["  net   revenue ", "x"])).toBe("net revenue");
+    expect(searchFromParam("a".repeat(500))).toHaveLength(100);
+  });
+  it("finds every word in the name, description, other names or Tags, ignoring case", () => {
+    const m = { name: "Net Revenue", description: "Money in after refunds", other_names: "Umsatz" };
+    expect(metricMatchesSearch("", m)).toBe(true);
+    expect(metricMatchesSearch("revenue", m)).toBe(true);
+    expect(metricMatchesSearch("REFUNDS net", m)).toBe(true);
+    expect(metricMatchesSearch("umsatz", m)).toBe(true);
+    expect(metricMatchesSearch("finance", m, ["Finance"])).toBe(true);
+    expect(metricMatchesSearch("churn", m, ["Finance"])).toBe(false);
+  });
+  it("treats wildcards and quotes as plain text", () => {
+    expect(metricMatchesSearch("%", { name: "Revenue" })).toBe(false);
+    expect(metricMatchesSearch("100%", { name: "Margin 100% ok" })).toBe(true);
+  });
+  it("keeps the search in the address", () => {
+    expect(tagFilterHref(["a"], false, { q: "net rev" })).toBe("/metrics?tag=a&q=net+rev");
   });
 });

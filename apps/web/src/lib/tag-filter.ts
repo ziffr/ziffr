@@ -21,7 +21,7 @@ export const MADE_HERE = "here";
 export type MetricKind = "values" | "calculated";
 
 /** The filters beside the Tag filter, each one choice or none. */
-export type MoreFilters = { origin?: string | null; kind?: MetricKind | null; sort?: string | null; reverse?: boolean };
+export type MoreFilters = { origin?: string | null; kind?: MetricKind | null; sort?: string | null; reverse?: boolean; q?: string };
 
 const first = (param: string | string[] | undefined) => (Array.isArray(param) ? param[0] : param);
 
@@ -57,7 +57,26 @@ export function tagFilterHref(tags: readonly string[], archived = false, more: M
     q.set("sort", more.sort);
     if (more.reverse) q.set("order", "reverse");
   }
+  if (more.q) q.set("q", more.q);
   if (archived) q.set("show", "archived");
   const s = q.toString();
   return s ? `/metrics?${s}` : "/metrics";
+}
+
+/** The longest search the Metrics list takes; a longer one is cut. */
+export const SEARCH_MAX = 100;
+
+/** The `q` parameter of an address: one line of words, spaces folded, cut to SEARCH_MAX. It is only ever compared with text
+ * already in memory for this person, never built into a query. */
+export function searchFromParam(param: string | string[] | undefined): string {
+  return String(first(param) ?? "").replace(/\s+/g, " ").trim().slice(0, SEARCH_MAX);
+}
+
+/** Whether a Metric answers a search: every word of it is found, ignoring case, in its name, description, other names or Tag
+ * names. Only text of a Metric the person already sees is passed in, so a search never shows more than the list does. */
+export function metricMatchesSearch(search: string, m: { name: string; description?: string | null; other_names?: string | null }, tagNames: readonly string[] = []): boolean {
+  const words = search.toLowerCase().split(" ").filter(Boolean);
+  if (!words.length) return true;
+  const hay = [m.name, m.description ?? "", m.other_names ?? "", ...tagNames].join("\n").toLowerCase();
+  return words.every((w) => hay.includes(w));
 }
