@@ -22,7 +22,24 @@ describe("GoalTile", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<b>x");
   });
-  it("says so with no check-in", () => {
-    expect(renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: {} })} />)).toContain("No check-in yet");
+  it("says so with no check-in, and draws the empty bar with its end labels", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: {} })} />);
+    expect(html).toContain("No check-in yet");
+    expect(html).toContain("scale-bar");
+    expect(html).not.toContain('data-current="true"');
+    expect(html).toContain(">Off<");
+    expect(html).toContain(">On<");
+  });
+  it("rings the current Step on the bar and names the Step before", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={metric} data={data()} />);
+    expect(html.match(/data-current="true"/g)).toHaveLength(1);
+    expect(html).toContain("Scale, worst to best: Off, Mid, On. Now: On.");
+    expect(html).toContain("Last 2027-01: Off");
+  });
+  it("says Not applicable for a period answered so, with no ring and no meaning line", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: { mood: [{ period: "2027-01", value: 1 }, { period: "2027-02", value: -1 }] } })} />);
+    expect(html).toContain("Not applicable");
+    expect(html).not.toContain('data-current="true"');
+    expect(html).toContain("Last 2027-01: Off");
   });
 });

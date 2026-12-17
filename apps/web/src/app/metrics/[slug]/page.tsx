@@ -207,7 +207,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   ]));
   // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
   const recordOffer: RecordOffer | null = record && metric.kind === "rating"
-    ? { ...record, checkIn: await ratingCheckIn(actor, metric.id).then((c) => (c ? { question: c.question, steps: c.steps } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) }
+    ? { ...record, checkIn: await ratingCheckIn(actor, metric.id).then((c) => (c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) }
     : record;
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
   const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));

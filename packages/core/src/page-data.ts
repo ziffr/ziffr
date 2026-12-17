@@ -497,6 +497,12 @@ export async function submissionForm(code: string, demoVisit = false) {
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);
+  // A Rating's form shows the Step answered before, to answer relative to it. Only the link holder's own answers count (never another Submitter's), a period whose
+  // value is held back (waiting for Approval, locked) is left out, and a value that cannot be opened is no answer: the link holder never learns more than they sent.
+  const lastRows = metric.kind === "rating" ? (await db().from("observations").select("id, value, value_sealed, period_start").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("submitter_id", token.submitter_id as string).lt("period_start", period).order("period_start", { ascending: false }).order("created_at", { ascending: false }).limit(12)).data : null;
+  const held = lastRows?.length ? await heldPeriods(String(token.workspace_id), metric.id) : new Set<string>();
+  const lastRow = lastRows ? (await openRows("observations", String(token.workspace_id), lastRows as Record<string, unknown>[])).find((r) => !held.has(String(r.period_start)) && typeof r.value === "number") : undefined;
+  const last = lastRow ? { period: String(lastRow.period_start), value: lastRow.value as number } : null;
   const standingInFor = await standingInWords(String(token.workspace_id), token as Token);
   // A request that went by several ways and was answered on one says so on the others' form link (#613): the first answer
   // counted, and a new value follows the Metric's rule. Only the Source, never the value of someone else's answer.
@@ -504,7 +510,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   // The page wears the Workspace's Theme (ticket #542): only its look (name, logo, colours, fonts) goes to the browser.
   const look = publicLook(String(token.workspace_id), await workspaceLook(String(token.workspace_id)));
   const asked = (await askedPeriods(String(token.workspace_id), metric, token as Token, period, yearStart)).map((start) => ({ start, label: periodLabel(start, metric.period, yearStart) }));
-  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)), steps: await checkInStepsOf(metric, String(token.workspace_id)) };
+  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)), steps: await checkInStepsOf(metric, String(token.workspace_id)), last };
 }
 
 /** The Steps a Rating's form link offers (Goal check-in), or null for a Number Metric and for a Rating whose plan has lapsed (it takes no new value then).

@@ -35,7 +35,7 @@ describe("the button on a Metric's page", () => {
     expect(trigger().textContent).toContain("Check in");
     await open();
     const labels = [...document.querySelectorAll("label")].map((l) => l.textContent?.trim());
-    expect(labels).toEqual(expect.arrayContaining(["Off track", "On track", "Not applicable"]));
+    expect(labels).toEqual(expect.arrayContaining(["Off track", "On track", expect.stringMatching(/^Not applicable/)]));
     expect(document.querySelector('input[name="value"]')).toBeNull();
     const submit = [...document.querySelectorAll("button")].find((b) => b.textContent === "Check in" && b.getAttribute("type") === "submit")!;
     expect(submit.hasAttribute("disabled")).toBe(true);
@@ -54,3 +54,41 @@ describe("the button on a Metric's page", () => {
     expect(actions.recordCheckIn).not.toHaveBeenCalled();
   });
 });
+
+describe("the check-in shows the Scale (spec 0122)", () => {
+  const status = [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }];
+  const submit = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Check in" && b.getAttribute("type") === "submit")!;
+  const radio = (text: string) => [...document.querySelectorAll("label")].find((l) => l.textContent?.includes(text))!.querySelector("[role=radio]") as HTMLElement;
+
+  it("gives a card per Step with its meaning, the direction line, the latest check-in, Not applicable apart, and Save off until one is picked", async () => {
+    await mount({ ...base, notes: false, checkIn: { question: "Q?", polarity: "higher", last: { period: "Week 50", value: 2 }, steps: [...status, { label: "Not applicable", value: -1 }] } });
+    await open();
+    const text = document.body.textContent!;
+    expect(text).toContain("← Worse");
+    expect(text).toContain("Better →");
+    expect(text).toContain("Will miss the goal unless something changes");
+    expect(text).toContain("counts as answered, left out of averages");
+    expect(document.querySelector("[data-testid=last-check-in]")!.textContent).toBe("Latest check-in, Week 50: At risk");
+    expect(document.querySelectorAll("[role=radiogroup]")).toHaveLength(1);
+    expect(document.querySelectorAll("[role=radio]")).toHaveLength(5);
+    expect(submit().hasAttribute("disabled")).toBe(true);
+    await act(async () => { radio("Not applicable").click(); });
+    expect(submit().hasAttribute("disabled")).toBe(false);
+    expect(document.body.textContent).toContain("counts as answered and is left out of averages");
+  });
+
+  it("gives a long Scale a numbered row, its two ends and the picked number spelled out", async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
+    await mount({ ...base, notes: false, checkIn: { question: "Q?", polarity: "higher", steps: ten } });
+    await open();
+    expect(document.body.textContent).toContain("Not at all");
+    expect(document.body.textContent).toContain("Completely");
+    expect(document.querySelectorAll("[role=radio]")).toHaveLength(10);
+    expect(document.body.textContent).not.toContain("Latest check-in");
+    expect(document.body.textContent).not.toContain("counts as answered");
+    await act(async () => { radio("7").click(); });
+    expect(document.querySelector("[role=status]")!.textContent).toBe("7 of 10");
+    expect(submit().hasAttribute("disabled")).toBe(false);
+  });
+});
+

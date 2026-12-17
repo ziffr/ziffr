@@ -99,6 +99,8 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
           nothingDue={extras !== null && extras.next === null}
           notes={form.notes}
           steps={form.steps}
+          polarity={m.polarity}
+          last={form.last ? { period: periodLabel(form.last.period, m.period, form.yearStart), value: form.last.value } : null}
           question={CHECK_IN_QUESTION}
         >
           {form.standingInFor && <StandInNote name={form.standingInFor} />}

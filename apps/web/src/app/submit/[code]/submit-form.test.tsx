@@ -205,9 +205,16 @@ describe("a Rating's check-in (spec 0122)", () => {
     expect(host.textContent).toContain("How is this going, and what changed?");
     const choices = [...host.querySelectorAll<HTMLInputElement>("input[type=radio][name=value]")];
     expect(choices.map((c) => c.value)).toEqual(["1", "2", "-1"]);
-    expect(choices.every((c) => c.closest("label")!.className.includes("min-h-11"))).toBe(true);
+    expect(choices.every((c) => /min-h-1[1-4]/.test(c.closest("label")!.className))).toBe(true);
     expect(host.querySelector("input[type=text][name=value], input[inputmode]")).toBeNull();
     expect(host.querySelector("textarea[name=note]")).not.toBeNull();
+  });
+  it("shows the whole Scale with its direction, a meaning per preset Step and what the latest answer was", async () => {
+    const status = [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }];
+    await mount(<SubmitForm code="tk-abc" label="Goal" placeholder="Value" numberStyle="1,234.5" steps={status} question="How?" polarity="higher" last={{ period: "Week 50", value: 2 }} />);
+    expect(host.textContent).toContain("Worse");
+    expect(host.textContent).toContain("Could slip; needs attention soon");
+    expect(host.querySelector("[data-testid=last-check-in]")!.textContent).toBe("Latest check-in, Week 50: At risk");
   });
   it("sends the chosen Step as the value", async () => {
     await mount(<SubmitForm code="tk-abc" label="Goal" placeholder="Value" numberStyle="1,234.5" steps={steps} />);
