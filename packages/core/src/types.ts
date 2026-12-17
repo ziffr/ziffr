@@ -80,6 +80,10 @@ export type Metric = MetricDescription & {
   owner_id: string;
   formula: string | null;
   from_catalog_id: number | null;
+  /** Number (the default, and what a row without the column is) or Rating (spec 0122). Fixed when the Metric is made. */
+  kind?: "number" | "rating";
+  /** A Rating's Scale: its Steps in order, as stored; null for a Number. Fixed when the Metric is made (rating-scale.ts reads it). */
+  scale?: { label: string; value: number | null }[] | null;
   created_at: string;
   /** When it was archived (GLOSSARY: Archived Metric); null or missing while it is in use. */
   archived_at?: string | null;

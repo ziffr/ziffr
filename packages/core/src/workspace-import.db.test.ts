@@ -13,6 +13,8 @@ import type { WorkflowTemplateFile } from "@ziffr/pack/workflow-template-file";
 import type { ThemeFile } from "@ziffr/pack/theme-file";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { db } from "./db";
+import { createMetric } from "./metrics";
+import { writeFormula } from "./pack-setup";
 import { openRows } from "./sealed-columns";
 import { metricHistory } from "./dashboards";
 import { workspaceCipher } from "./workspace-keys";
@@ -394,5 +396,45 @@ describe("labels and sizes", () => {
     expect(importLimits({})).toEqual({ fileBytes: 200 * 1024 * 1024, textBytes: 1024 * 1024 * 1024 });
     expect(importLimits({ ZIFFR_IMPORT_MAX_FILE_MB: "5", ZIFFR_IMPORT_MAX_TEXT_MB: "50" })).toEqual({ fileBytes: 5 * 1024 * 1024, textBytes: 50 * 1024 * 1024 });
     expect(importLimits({ ZIFFR_IMPORT_MAX_FILE_MB: "-1", ZIFFR_IMPORT_MAX_TEXT_MB: "1e99" }).fileBytes).toBe(200 * 1024 * 1024);
+  });
+});
+
+describe("a file with a Rating", () => {
+  it("keeps only the values that are a Step of its Scale and counts the rest (spec 0122)", async () => {
+    const { w, person, email } = await importer();
+    const scale = [{ label: "Low", value: 1 }, { label: "Middle", value: 2 }, { label: "High", value: 3 }];
+    const status = await run(person, [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Rated", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "mood", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Mood", kind: "rating", scale } as never },
+      { kind: "value", metric: "r1", period: "2026-04-01", value: 2 },
+      { kind: "value", metric: "r1", period: "2026-05-01", value: 2.5 },
+      { kind: "value", metric: "r1", period: "2026-06-01", value: 7 },
+      { kind: "value", metric: "r1", period: "2026-07-01", value: 3, breakdown: [{ label: "A", value: 3 }] },
+    ]);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    expect(status.counts).toMatchObject({ metrics: 1, values: 1, ratingValuesSkipped: 3 });
+    void w;
+  });
+});
+
+describe("a formula over a Rating (spec 0122)", () => {
+  it("is refused by the file check, and by the writer every import and Practice copy uses", async () => {
+    const { person, email } = await importer();
+    const scale = [{ label: "Low", value: 1 }, { label: "Middle", value: 2 }, { label: "High", value: 3 }];
+    await expect(run(person, [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Rated", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "mood", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Mood", kind: "rating", scale } as never },
+      { kind: "metric", id: "d1", key: "double", metric: { ...metricDoc, name: "Double mood", formula: "{mood} * 2" } },
+    ])).rejects.toThrow(/Mood is a Rating/);
+    const w = await workspace("Rated formula");
+    made.push(w.id);
+    const owner = await w.person("owner");
+    const actor = w.actor(owner);
+    const rating = await createMetric(actor, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, { recordCreated: async () => undefined, promptSubmitter: async () => false as const });
+    const plain = await w.metric(owner, { name: "Double mood" });
+    await expect(writeFormula(actor, { id: plain.id, name: "Double mood" }, `{${rating.slug}} * 2`)).rejects.toThrow(/Mood is a Rating/);
+    expect((await metricsOf(w.id)).map((m) => m.name)).toEqual(["Mood"]);
   });
 });

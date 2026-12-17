@@ -23,7 +23,7 @@ import { setMetricTags } from "./tags";
 import { checkWorkflowChoice, type WorkflowRef } from "./api-metric-workflow";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
-import { addSubmitters, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
+import { addSubmitters, assertSeriesFitsRating, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
 import { addFeedToMetric, removeFeedFromMetric } from "./feeds";
 import { archiveMetric, restoreMetric } from "./archived-metrics";
 import { yearStartFor } from "./fiscal-year";
@@ -60,6 +60,10 @@ export type ApiMetricInput = {
   format?: string;
   decimals?: number;
   period?: string;
+  /** "rating" makes a Rating (spec 0122, paid): its values are Steps of `scale`. Left out: a Number. */
+  kind?: string;
+  /** For a Rating: the id of a preset Scale ("1-10", "1-5", "1-4", "1-4-status", "yes-maybe-no", "yes-no") or a list of Steps `{ label, value }`; fixed once made. */
+  scale?: string | { label: string; value: number | null }[];
   submission_rule?: string;
   polarity?: string;
   aggregation?: string;
@@ -167,7 +171,15 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   // Tag words are untrusted: checked before anything exists, so a bad one leaves no Metric behind.
   const tags = input.tags === undefined ? [] : tagsChecked(input.tags);
   assertOtherNames(input.other_names, input.name);
-  if (input.formula !== undefined) return createDerivedWithKey(actor, creator, input, effects, tags);
+  if (input.formula !== undefined) {
+    if (input.kind !== undefined && input.kind !== "number") throw new MetricChangeRefused("A Metric with a formula is a Number: a Rating takes values and is not calculated.");
+    return createDerivedWithKey(actor, creator, input, effects, tags);
+  }
+  // The kind and the Scale come from outside: only the words the core knows pass (createMetric reads the Scale in full and holds the plan's feature).
+  if (input.kind !== undefined && input.kind !== "number" && input.kind !== "rating") throw new MetricChangeRefused("A Metric is a Number or a Rating.");
+  if (input.scale !== undefined && input.kind !== "rating") throw new MetricChangeRefused("A Scale belongs to a Rating: set kind to rating.");
+  const rating = input.kind === "rating";
+  if (rating && input.scale === undefined) throw new MetricChangeRefused("A Rating needs a Scale: a preset's id or a list of Steps.");
   const range = rangeAsked(input);
   // The targets are held against the range now, by the rule the update uses, so a refused range creates nothing and prompts nobody.
   if (range) targetsInsideAsked(range, input.target_min, input.target_max);
@@ -181,6 +193,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   const submitters = [...new Set([...(input.submit ? [actor.personId] : []), ...people])];
   const heard = new Map<string, FirstAnswer>();
   const { id } = await createMetric(creator, {
+    ...(rating ? { kind: "rating", ...(typeof input.scale === "string" ? { scalePreset: input.scale } : { scalePreset: "custom", scale: input.scale }) } : {}),
     name: String(input?.name ?? ""),
     description: input.description, calculationNote: input.calculation_note, otherNames: input.other_names, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
     submissionRule: input.submission_rule, polarity: input.polarity, aggregation: input.aggregation,
@@ -192,7 +205,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
     ...effects,
     promptSubmitter: keyPrompts(actor.workspaceId, effects, (who, became) => heard.set(who, became)),
     recordCreated: (metricId, by) => effects.recordCreated(metricId, by, keyName ? `Created through the API (key “${keyName}”)` : "Created through the API"),
-  }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined });
+  }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined }).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   // The creator owns the Metric they just made, so the range is theirs to set; it is checked above, and a Target outside it is refused here.
   if (range) await updateMetricDetails(creator, id, range).catch(refusedWithReason);
   // A Feed is added as on the Metric's page, which turns the API Source on, since a Feed sends nothing else.
@@ -521,6 +534,8 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
     if (kind === "projection" && period < now) throw new MetricChangeRefused(`${period} is over: a Projection is for the current period or a later one.`);
     last.set(period, value);
   }
+  // A Rating takes no Projection and only Steps as Targets (spec 0122): refused before anything is written.
+  try { assertSeriesFitsRating(metric, kind, [...last.values()].filter((v) => v !== null)); } catch (e) { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; }
   const keyName = actor.key ? await nameOf(actor) : null;
   const note = keyName ? `Through the API (key “${keyName}”)` : "Through the API";
   const saves = await sealedSeriesSaves(actor.workspaceId, metric.id as number, kind, [...last].filter(([, v]) => v !== null).map(([period, value]) => ({ period, value: value as number })));

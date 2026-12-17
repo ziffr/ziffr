@@ -17,6 +17,7 @@
 // Only whole periods count (a period still running, or one with a part of its shorter periods missing, has no value), and every
 // reduction to a longer period goes through seriesBy, the one place that combines periods; an Aggregation of none is refused there.
 // What the browser sends (ids, a day) is untrusted: read with limits, refused in words.
+import { RATING_NOT_ANALYSED } from "./rating-scale";
 import type { Actor } from "./actor";
 import { seriesFor, visibleMetricIds } from "./access";
 import { NOT_AVAILABLE } from "./analysis-picker";
@@ -142,6 +143,8 @@ export async function peerValues(actor: Actor, request: PeerRequest): Promise<Pe
   }
   const peers = ids.map((i) => visible.get(i) ?? served.get(i)!);
   const ownPeers = peers.filter((m) => visible.has(m.id));
+  // Only visible own Metrics and offered ones the person may read are in `peers`, so this names nothing hidden. A Rating's values are Steps, which are not ranked (spec 0122).
+  if (peers.some((m) => m.kind === "rating")) return { ok: false, message: RATING_NOT_ANALYSED };
   if (peers.length < DEFAULT_PERIOD_PEERS) return { ok: false, message: "Pick at least 3 Metrics to compare." };
 
   const first = peers[0];

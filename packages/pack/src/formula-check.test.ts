@@ -24,3 +24,10 @@ describe("checkPackFormula over a longer period", () => {
     expect(checkPackFormula("{mood}".padEnd(FORMULA_LIMITS.length + 1, " "), entries, { key: "w", period: "week" })).toContain("longer than");
   });
 });
+
+describe("checkPackFormula over a Rating (spec 0122)", () => {
+  it("refuses a formula that reads a Rating", () => {
+    const mood = { key: "mood", name: "Mood", period: "month", aggregation: "average", derived: false, rating: true };
+    expect(checkPackFormula("{mood} * 2", [mood], { key: "double", period: "month" })).toBe("Mood is a Rating: a Rating is not used in a formula.");
+  });
+});

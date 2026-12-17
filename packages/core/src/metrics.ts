@@ -47,6 +47,8 @@ import { calculationNoteFrom } from "./calculation-note";
 import { cleanOtherNames, otherNameKey, OTHER_NAMES_MAX, otherNamesFrom, storedOtherNames } from "./other-names";
 import { otherNamesFromEntry, releaseKitWords } from "./pack-other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
+import { assertFeature } from "./feature-access";
+import { isTargetStep, ratingChangeRefusal, RATING_SUBMISSION_RULES, readScale, scaleFromChoice, scaleOf, type Scale } from "./rating-scale";
 
 const ALL_SOURCES: string[] = SOURCES;
 
@@ -68,6 +70,12 @@ export type MetricInput = {
   duplicateOf?: number | null;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
   hidden?: boolean;
+  /** "rating" makes a Rating (spec 0122; a paid feature): its values are Steps of `scale`, a list of `{ label, value }`, or of the
+   * preset named by `scalePreset`. Anything else is a Number Metric. The Scale cannot be changed afterwards. A Rating's Target Range
+   * is a Step number (one bound); unit, format, decimals and aggregation are not offered for one. */
+  kind?: string;
+  scale?: unknown;
+  scalePreset?: string;
 };
 
 /** What creating a Metric sets off: its first version, and a first Prompt to each submitter. */
@@ -134,6 +142,19 @@ export class TooManyMetrics extends Error {
 export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
   assertCan(actor, "create");
   const ownerId = await ownerOfNew(actor, origin);
+  // A Rating (spec 0122) is a paid feature: the gate is here, in the open code, so no way in (form, API, MCP, import, Pack) skips it.
+  // The Scale is read in full and the target must be one of its Steps before anything is written.
+  const isRating = input.kind === "rating";
+  let scale: Scale | null = null;
+  if (isRating) {
+    await assertFeature(actor, "goals_ratings");
+    scale = scaleFromChoice(input.scalePreset ?? (input.scale === undefined ? undefined : "custom"), input.scale);
+    for (const t of [numOrNull(input.targetMin), numOrNull(input.targetMax)]) if (!isTargetStep(scale, t)) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+    // A visitor of the demo types Step labels like any other words: they pass the text rules (nothing outside a visit).
+    scale = readScale(scale.map((st) => ({ ...st, label: visitorText(actor, st.label, "name") })));
+    // Steps are never added up or kept as a sum: a Rating replaces the period's Step or refuses a second one.
+    if (input.submissionRule !== undefined && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(input.submissionRule)) throw new Refused("A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.");
+  } else if (input.kind !== undefined && input.kind !== "number") throw new Refused("A Metric is a Number or a Rating.");
   // A visitor of the demo (spec 0051, ticket 11): every text passes the text rules, the people asked are the demo's made-up Members, no
   // Workflow takes the Metric (the showcase Workflow's period stays as it is), and a target is a reasonable number. Nothing outside a visit.
   const name = visitorText(actor, String(input.name ?? ""), "name").trim().slice(0, 120);
@@ -153,8 +174,10 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A duplicate names its original in the first Version, so only someone who sees the original may claim it.
   const duplicateOf = numOrNull(input.duplicateOf);
   const original = duplicateOf === null ? null : await duplicable(actor, duplicateOf);
+  // A copy of a Rating is a Rating with a Scale chosen again (ee/goals); a Number Metric is never made from one, nor the other way round.
+  if (original && (original.kind === "rating") !== isRating) throw new Refused(isRating ? "Only a Rating is copied into a Rating." : "A Rating is copied with a Scale of its own: use Create a copy with a different Scale.");
   // A catalog entry is named only when this Workspace has it: one every Workspace has, or its own from a Pack.
-  const catalogId = original ? null : numOrNull(input.fromCatalogId);
+  const catalogId = original || isRating ? null : numOrNull(input.fromCatalogId);
   const fromCatalog = catalogId === null ? null : (await db().from("catalog_metrics").select("id, workspace_id, tags, other_names").eq("id", catalogId).maybeSingle()).data;
   const fromCatalogId = fromCatalog && (fromCatalog.workspace_id === null || fromCatalog.workspace_id === actor.workspaceId) ? catalogId : null;
   // The words a Pack's author gave the entry (#2507): taken unless another Metric of the Workspace answers to them already.
@@ -166,9 +189,9 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (slug === "offered" || slug === "new") slug = `${slug}-metric`;
   const { data: clash } = await db().from("metrics").select("id").eq("slug", slug).eq("workspace_id", actor.workspaceId);
   if (clash?.length) slug = `${slug}-${Date.now().toString(36)}`;
-  const format = pick(input.format, FORMATS, "number");
+  const format = isRating ? "number" : pick(input.format, FORMATS, "number");
   // A unit left out (a program may) is the one the form proposes: the workspace's currency for money, % for a percent.
-  const unit = unitText !== undefined ? { unit: unitText.slice(0, 20), unit_position: pick(input.unitPosition, UNIT_POSITIONS, "after") }
+  const unit = isRating ? { unit: "", unit_position: "after" } : unitText !== undefined ? { unit: unitText.slice(0, 20), unit_position: pick(input.unitPosition, UNIT_POSITIONS, "after") }
     : format === "currency" ? moneyUnit((await workspaceProfile(actor)).currency)
     : { unit: format === "percent" ? "%" : "", unit_position: pick(input.unitPosition, UNIT_POSITIONS, "after") };
   // The trigger checks the Workspace Limit against the Installation's default in effect.
@@ -176,7 +199,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).
   await refreshMetricLimitsOfWorkspace(actor.workspaceId);
   const period = pick(input.period, PERIODS, "month");
-  const aggregation = pick(input.aggregation, AGGREGATIONS, "sum") as Aggregation;
+  // A Rating shows its latest check-in: Steps are never added up.
+  const aggregation = (isRating ? "last" : pick(input.aggregation, AGGREGATIONS, "sum")) as Aggregation;
   // The Workspace's default Retention is copied in, waiting its 7 days like any confirmed one (spec 0033).
   const retentionPending = await defaultRetentionFor(actor.workspaceId, actor.personId, { period, aggregation });
   // The description is sealed for its row, so the row's id is taken first (spec 0028).
@@ -190,7 +214,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     other_names: words.other_names,
     ...unit,
     format,
-    decimals: Math.min(6, Math.max(0, Math.round(Number(input.decimals) || 0))),
+    decimals: isRating ? 0 : Math.min(6, Math.max(0, Math.round(Number(input.decimals) || 0))),
+    ...(scale ? { kind: "rating", scale } : {}),
     period,
     submission_rule: pick(input.submissionRule, RULES, "overwrite"),
     polarity: pick(input.polarity, POLARITIES, "higher"),
@@ -214,7 +239,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (error || !metric) throw new Error("The Metric could not be created.");
   if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
-  await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
+  await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, ...(isRating ? { kind: "rating" } : {}), from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
   const outcomes: ({ personId: string } & PromptOutcome)[] = [];
   if (submitters.length) {
     // A Token code opens the submission form without signing in: random, never derived from names.
@@ -235,7 +260,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */
-export type MetricDraft = MetricDescription & { original: string; workflow: { id: number; name: string } | null; submitters: string[]; duplicateOf: number };
+export type MetricDraft = MetricDescription & { kind: "number" | "rating"; scale: Scale | null; original: string; workflow: { id: number; name: string } | null; submitters: string[]; duplicateOf: number };
 
 /** The Metric to duplicate, if the actor may: someone who creates (not a Guest) and sees it. A Derived Metric's
  * formula cannot be copied into a plain Metric, so it is refused. */
@@ -260,6 +285,7 @@ export async function metricDraftFrom(actor: Actor, metricId: number): Promise<M
   // A Feed is not copied as a Submitter: it is the workspace's, chosen per Metric by its owner (spec 0012).
   const feeds = await feedIdsAmong((tokens ?? []).map((t) => t.submitter_id as string));
   return {
+    kind: m.kind === "rating" ? "rating" : "number", scale: scaleOf(m.scale),
     original: m.name,
     name: `${m.name} (copy)`.slice(0, 120), description: m.description, calculation_note: m.calculation_note ?? null, unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals, period: m.period,
     submission_rule: m.submission_rule, polarity: m.polarity, aggregation: m.aggregation,
@@ -356,10 +382,20 @@ export async function removeValuesAndHistory(ws: string, metricId: number): Prom
   must(await db().from("observation_history").delete().eq("workspace_id", ws).eq("metric_id", metricId));
 }
 
+/** The one rule for a series of a Rating (spec 0122), shared by every way to write one: no forecast, and a Target is a Step of its Scale.
+ * `values` are the numbers to save (null where a row has none, which a Rating's Target refuses). Refused before anything is written. */
+export function assertSeriesFitsRating(m: { kind?: string | null; scale?: unknown }, kind: "target" | "projection", values: (number | null)[]): void {
+  if (m.kind !== "rating") return;
+  if (kind === "projection") throw new Refused("A Rating has no forecast: its values are Steps.");
+  const scale = scaleOf(m.scale) ?? [];
+  if (!values.every((v) => v !== null && isTargetStep(scale, v))) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+}
+
 /** The Metric owner saves Target Series or Projection rows edited in a table, as period start and value. Rows with a
  * period or value that cannot be read are refused as a whole, since the table checked them already. */
 export async function saveSeriesRows(actor: Actor, metricId: number, kind: "target" | "projection", rows: unknown, note: string) {
   const m = await seriesOwnerMetric(actor, metricId, kind);
+  assertSeriesFitsRating(m, kind, Array.isArray(rows) ? rows.map((r) => (typeof r?.value === "number" ? r.value : null)) : []);
   // A visitor of the demo saves at most 60 rows, within two years of today, of reasonable numbers; the note is words (spec 0051, ticket 11).
   visitorSeries(actor, rows);
   note = String(visitorOptionalText(actor, String(note ?? ""), "name"));
@@ -661,6 +697,8 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
     if (takesNoValues(m)) throw new Refused("Nobody sends this Metric values, so it never asks for a note.");
     update.ask_note = p.askNote;
   }
+  // A Rating's description keeps its Scale's meaning: the final targets are Steps, nothing numeric about it changes, and a second check-in never adds up (spec 0122).
+  if (m.kind === "rating") { const why = ratingChangeRefusal(m as Record<string, unknown>, update); if (why) throw new Refused(why); }
   const lo = (update.target_min ?? m.target_min) as number | null;
   const hi = (update.target_max ?? m.target_max) as number | null;
   if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");

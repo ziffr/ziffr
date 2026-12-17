@@ -39,7 +39,9 @@ const OPENED_11 = [
   "tag-actions:addTags", "tag-actions:deleteTag", "tag-actions:mergeTags", "tag-actions:removeTag", "tag-actions:renameTag",
   "team-actions:createGroup", "team-actions:deleteGroup", "team-actions:renameGroup", "team-actions:setMember",
 ];
-const OPENED = [...OPENED_8, ...OPENED_9, ...OPENED_11].sort();
+/** What Ratings opened (spec 0122): a visitor makes a Rating (limited like any Metric) and copies it with another Scale. */
+const OPENED_RATINGS = ["metrics/new/rating/actions:copyRatingWithScaleAction", "metrics/new/rating/actions:createRatingAction"];
+const OPENED = [...OPENED_8, ...OPENED_9, ...OPENED_11, ...OPENED_RATINGS].sort();
 
 describe("demoAllows", () => {
   it("says no to every operation unless the setting is in effect, whichever operation it is", () => {
@@ -78,6 +80,9 @@ describe("demoAllows", () => {
     expect(demoClassOf("design-actions:addViewDesign")).toEqual({ class: "blocked", reason: "reaches-outside" });
     expect(demoClassOf("pack-actions:installPack")).toEqual({ class: "blocked", reason: "reaches-outside" });
     expect(demoClassOf("canvas-actions:setShare")).toEqual({ class: "limited", limit: "shares" });
+    // A copy of a Rating is a new Metric: it counts toward the same limit as making one.
+    expect(demoClassOf("metrics/new/rating/actions:copyRatingWithScaleAction")).toEqual({ class: "limited", limit: "metrics" });
+    expect(demoClassOf("metrics/new/rating/actions:createRatingAction")).toEqual({ class: "limited", limit: "metrics" });
     // Ticket 11 keeps these blocked: a person outside the demo, a deletion and a hand-over, Workflows, the Setup Guide's way of being asked.
     expect(demoClassOf("team-actions:addContact")).toEqual({ class: "blocked", reason: "reaches-outside" });
     expect(demoClassOf("team-actions:removeContact")).toEqual({ class: "blocked", reason: "reaches-outside" });

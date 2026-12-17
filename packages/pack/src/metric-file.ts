@@ -16,8 +16,12 @@ export const METRIC_FILE_FORMAT = "ziffr.metric/1";
 export const METRIC_FILE_FORMAT_2 = "ziffr.metric/2";
 /** The format with the Allowed range (spec 0107). */
 export const METRIC_FILE_FORMAT_3 = "ziffr.metric/3";
+/** The format with the Rating kind and its Scale (spec 0122): an older Ziffr refuses it with "this Ziffr reads ...". */
+export const METRIC_FILE_FORMAT_4 = "ziffr.metric/4";
 /** Every Metric file format Ziffr ever published, oldest first. */
-export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3] as const;
+export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3, METRIC_FILE_FORMAT_4] as const;
+/** The limits of a Scale, the same as the core's rating-scale.ts (a test there keeps both in step). */
+export const SCALE_LIMITS = { stepsMin: 2, stepsMax: 12, label: 40, value: 1000 } as const;
 /** The exact limits a Metric file is held to; name, unit and decimals as the Metric form keeps them. */
 export const METRIC_FILE_LIMITS = { bytes: 16_384, depth: 4, name: 120, description: 1000, calculationNote: 1000, unit: 20, category: 60, tags: 12, tag: 30, entryTags: TAGS_PER_ENTRY, magnitude: 1e15 } as const;
 
@@ -27,6 +31,10 @@ export type MetricFile = {
   format: (typeof METRIC_FILE_FORMATS)[number];
   name: string;
   description?: string;
+  /** Format /4: "rating" for a Metric whose values are Steps of a Scale; left out, a Number. */
+  kind?: "number" | "rating";
+  /** Format /4: the Steps of a Rating, lowest first; a Step with no value is "Not applicable". */
+  scale?: { label: string; value: number | null }[];
   /** Format /2: how it is calculated (GLOSSARY: Calculation Note). */
   calculationNote?: string;
   /** Format /2: short words the Metric answers to (GLOSSARY: Other Name), written by the Pack's author. */
@@ -144,8 +152,33 @@ export function metricFileSchema3(base: Schema): Schema {
   };
 }
 
+/** The JSON Schema of ziffr.metric/4: as /3, with the Rating kind and its Scale (spec 0122). */
+export const METRIC_FILE_4_SCHEMA: Schema = metricFileSchema4(METRIC_FILE_3_SCHEMA);
+
+/** Schema /4 made from schema /3 (the Workspace Export makes it from its own looser /3): the same file, with the kind and the Scale. */
+export function metricFileSchema4(base: Schema): Schema {
+  const { format, ...rest } = base.properties!;
+  void format;
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.metric-4.json",
+    title: "Ziffr Metric Description (ziffr.metric/4)",
+    description: "A Metric Description written as a file, as ziffr.metric/3, with the Rating kind: a Metric whose values are Steps of a Scale, such as 1 to 5. It holds no code.",
+    properties: {
+      format: { const: METRIC_FILE_FORMAT_4, description: "The format and its version." },
+      kind: { enum: ["number", "rating"], description: "What its values are; left out, number." },
+      scale: {
+        type: "array", minItems: SCALE_LIMITS.stepsMin, maxItems: SCALE_LIMITS.stepsMax,
+        items: { type: "object", properties: { label: { ...plainText(SCALE_LIMITS.label), minLength: 1 }, value: { oneOf: [{ type: "number", minimum: -SCALE_LIMITS.value, maximum: SCALE_LIMITS.value }, { type: "null" }] } }, required: ["label", "value"], additionalProperties: false },
+        description: "The Steps of a Rating, lowest first; a Step with the value null is “Not applicable” and counts in no average.",
+      },
+      ...rest,
+    },
+  };
+}
+
 /** The schemas a Metric file is checked against, by its format; /3 is the newest and left out, it is the Metric file's own. */
-export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema };
+export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema; v4?: Schema };
 
 const FORMAT = {
   family: "ziffr.metric",
@@ -160,6 +193,25 @@ const FORMAT = {
         const v = m[k];
         if (v !== undefined && ((m.allowedMin !== undefined && v < m.allowedMin) || (m.allowedMax !== undefined && v > m.allowedMax))) at(k, "lies outside the allowed range: widen the range or change the Target Range.");
       }
+    }
+    // A Rating (spec 0122, as rating-scale.ts in the core): only /4 has the fields, the schema refuses them elsewhere.
+    if (m.kind === "rating" || m.scale !== undefined) {
+      if (m.kind !== "rating") at("scale", "belongs to a Rating: set kind to \"rating\".");
+      else if (m.scale === undefined) at("scale", "A Rating needs its Scale.");
+      else {
+        const labels = new Set<string>();
+        let nulls = 0, last = -Infinity;
+        m.scale.forEach((st, i) => {
+          if (labels.has(st.label.toLowerCase())) at(`scale[${i}].label`, "repeats another Step's label.");
+          labels.add(st.label.toLowerCase());
+          if (st.value === null) nulls++;
+          else if (st.value <= last) at(`scale[${i}].value`, "must rise from one Step to the next.");
+          else last = st.value;
+        });
+        if (nulls > 1) at("scale", "has more than one Step without a value.");
+      }
+      if (m.formula !== undefined) at("kind", "A Derived Metric is a Number; a Rating takes no formula.");
+      if (m.submissionRule !== undefined && m.submissionRule !== "overwrite" && m.submissionRule !== "reject") at("submissionRule", "A Rating takes only overwrite or reject.");
     }
     if (m.sources && new Set(m.sources).size !== m.sources.length) at("sources", "names a Source twice.");
     if (m.tags) {
@@ -201,7 +253,7 @@ export function checkMetricFile(textIn: string): FormatCheck<MetricFile> {
  * Workspace Export's looser variants; every other check is the same. */
 export function checkMetricFileValue(value: unknown, lines: Map<string, number> = new Map(), schemas: MetricFileSchemas = { v1: METRIC_FILE_SCHEMA, v2: METRIC_FILE_2_SCHEMA }): FormatCheck<MetricFile> {
   const format = (value as { format?: unknown } | null)?.format;
-  const schema = format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
+  const schema = format === METRIC_FILE_FORMAT_4 ? (schemas.v4 ?? METRIC_FILE_4_SCHEMA) : format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
   return checkFormat({ ...FORMAT, reads: METRIC_FILE_FORMATS, schema }, value, lines);
 }
 

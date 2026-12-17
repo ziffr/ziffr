@@ -49,7 +49,7 @@ export function formulaSyntaxProblem(formula: string): string | null {
 }
 
 /** What a formula's check needs to know of each entry it may name. */
-export type FormulaEntry = { key: string; name: string; period: string; aggregation: string; derived: boolean };
+export type FormulaEntry = { key: string; name: string; period: string; aggregation: string; derived: boolean; rating?: boolean };
 
 /** Why a Derived Metric's formula is refused in a Pack, or null: it is read whole, names only other entries of the
  * Pack, none of them derived, all of its own period or a shorter one (spec 0108), and none set to Aggregation none (as Ziffr refuses for Metrics). The period rule is `derivedPeriodProblem`, the one the new-Metric form uses too. */
@@ -64,6 +64,9 @@ export function checkPackFormula(formula: string, entries: FormulaEntry[] | Map<
     if (!byKey.has(k)) return `{${k}} is not a Metric Catalog entry of this Starter Kit.`;
   }
   const used = keys.map((k) => byKey.get(k)!);
+  // A Rating is recorded, never computed with (spec 0122): its Steps are labels, not amounts.
+  const rated = used.filter((e) => e.rating).map((e) => e.name);
+  if (rated.length) return `${rated.join(" and ")} ${rated.length === 1 ? "is a Rating" : "are Ratings"}: a Rating is not used in a formula.`;
   const derived = used.filter((e) => e.derived).map((e) => e.name);
   if (derived.length) return `${derived.join(" and ")} ${derived.length === 1 ? "is a Derived Metric itself" : "are Derived Metrics themselves"}: compute from the entries ${derived.length === 1 ? "it is" : "they are"} made of.`;
   return derivedPeriodProblem(self.period, used, /\b(?:prev|change)\s*\(/.test(formula), "entry");

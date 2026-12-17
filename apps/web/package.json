@@ -41,6 +41,7 @@
     "@ziffr/core": "workspace:*",
     "@ziffr/ee-analyses": "workspace:*",
     "@ziffr/ee-peer-standing": "workspace:*",
+    "@ziffr/ee-goals": "workspace:*",
     "@ziffr/ee-own-powerpoint": "workspace:*",
     "@ziffr/ee-release-lists": "workspace:*",
     "@ziffr/mcp": "workspace:*",

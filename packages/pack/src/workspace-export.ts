@@ -12,7 +12,7 @@
 // are data (ids are held in Maps, keys are refused by pattern). Nothing here runs or queries what it reads.
 import { checkSchema, MAX_PROBLEMS, parseJson, under, type Problem, type Schema } from "./json-check.js";
 import { appText, APP_TEXT, itemKey, PLAIN, SAVED_WORDS, SLIDE_WORDS, WORDS } from "./file-text.js";
-import { checkMetricFileValue, METRIC_FILE_SCHEMA, metricFileSchema2, type MetricFile } from "./metric-file.js";
+import { checkMetricFileValue, METRIC_FILE_SCHEMA, metricFileSchema2, metricFileSchema3, metricFileSchema4, type MetricFile } from "./metric-file.js";
 import { checkDashboardTemplateFileValue, DASHBOARD_TEMPLATE_LIMITS, DASHBOARD_TEMPLATE_SCHEMA, dashboardTemplateReferences, refusedOutsidePack, type DashboardTemplateFile } from "./dashboard-template-file.js";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_LIMITS, DECK_TEMPLATE_SCHEMA, deckTemplateReferences, deckTemplateSchema2, deckTemplateSchema3, type DeckTemplateFile } from "./deck-template-file.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_LIMITS, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file.js";
@@ -236,7 +236,10 @@ const EXPORT_METRIC_SCHEMA_1: Schema = (() => {
     },
   };
 })();
-const EXPORT_METRIC_SCHEMAS = { v1: EXPORT_METRIC_SCHEMA_1, v2: metricFileSchema2(appText(L.metricCalculationNote), EXPORT_METRIC_SCHEMA_1) };
+const EXPORT_METRIC_SCHEMA_2 = metricFileSchema2(appText(L.metricCalculationNote), EXPORT_METRIC_SCHEMA_1);
+const EXPORT_METRIC_SCHEMA_3 = metricFileSchema3(EXPORT_METRIC_SCHEMA_2);
+// /4 carries a Rating (spec 0122); an older Ziffr refuses it by the format with the words "this Ziffr reads ...".
+const EXPORT_METRIC_SCHEMAS = { v1: EXPORT_METRIC_SCHEMA_1, v2: EXPORT_METRIC_SCHEMA_2, v3: EXPORT_METRIC_SCHEMA_3, v4: metricFileSchema4(EXPORT_METRIC_SCHEMA_3) };
 
 /** The JSON Schema of one line of ziffr.workspace-export/1: the one definition the checks run and docs/reference is
  * generated from. The documents inside a record (`metric`, `dashboard`, ...) are held to their own published schemas. */
@@ -273,7 +276,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("metric", "A Metric: its Description, Other Names, Tags, owner and Submitters. Its values are separate records.", {
       id: id("this Metric"),
       key: itemKey("the Metric's key, which a Derived Metric's formula names as {key}: lower-case letters, digits and dashes, unique in the file"),
-      metric: { type: "object", description: "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
+      metric: { type: "object", description: "A ziffr.metric/1, /2, /3 or /4 document (/4 for a Rating), checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
       otherNames: { type: "array", maxItems: L.otherNames, items: { ...appText(L.otherName), minLength: 1 }, description: "The Metric's Other Names, the other words it is known by. A file with such a record is read by a Ziffr that knows Other Names." },
       tags: { type: "array", maxItems: L.tags, items: { ...appText(L.tag), minLength: 1 }, description: "The Tags put on the Metric." },
       owner: ref("the person who owns it"),
@@ -596,7 +599,7 @@ export class WorkspaceExportChecker {
         if (res) merge("metric", res);
         const m = res && res.ok ? res.value : (r.metric as MetricFile);
         this.metrics.set(r.id, { key: r.key, period: m.period, line: this.n, derived: m.formula !== undefined, adds: [m.period, m.aggregation, m.unit ?? "", m.valueFormat ?? "number"].join("\u0000"), aggregation: m.aggregation });
-        this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined }, formula: m.formula, line: this.n });
+        this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined, rating: m.kind === "rating" }, formula: m.formula, line: this.n });
         if (r.owner !== undefined) known("person", r.owner, "owner");
         // The Allowed range (spec 0107): the same finite, bounded numbers as a Target, the lowest not above the highest, none on a Derived Metric.
         if (r.allowedMin !== undefined && r.allowedMax !== undefined && r.allowedMin > r.allowedMax) at("allowedMin", "is above allowedMax: the lowest allowed cannot be above the highest allowed.");

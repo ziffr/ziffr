@@ -40,8 +40,9 @@ export function inUse<T extends { archived_at?: string | null }>(metrics: readon
   return metrics.filter((m) => !isArchived(m));
 }
 
-/** The Metrics a person is offered to choose from (the Pool, pickers of widgets, decks and analyses): in use and not hidden from lists
- * (GLOSSARY: Hidden Metric). A display setting only: it takes nothing from what the person may see. */
-export function pickable<T extends { archived_at?: string | null; hidden_from_lists?: boolean | null }>(metrics: readonly T[]): T[] {
-  return listable(inUse(metrics));
+/** The Metrics a person is offered to choose from (the Pool, pickers of widgets, decks and analyses): in use, not hidden from lists
+ * (GLOSSARY: Hidden Metric) and not a Rating. A display setting only: it takes nothing from what the person may see. */
+export function pickable<T extends { archived_at?: string | null; hidden_from_lists?: boolean | null; kind?: string }>(metrics: readonly T[]): T[] {
+  // A Rating is offered in no widget or deck picker until the Goal tile exists (rating-widget-guard.ts); the core refuses it anyway.
+  return listable(inUse(metrics)).filter((m) => m.kind !== "rating");
 }

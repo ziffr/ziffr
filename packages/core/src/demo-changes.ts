@@ -685,6 +685,10 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   // Ticket 11: `metrics`.
   metrics: [
     "actions:createMetric",
+    // A Rating is a Metric of its own kind (spec 0122): it counts toward the same limit.
+    "metrics/new/rating/actions:createRatingAction",
+    // A copy of a Rating with another Scale is a new Metric too: same limit, so copies cannot be made without end.
+    "metrics/new/rating/actions:copyRatingWithScaleAction",
   ],
   // Ticket 11: `derived_metrics`.
   derived_metrics: [

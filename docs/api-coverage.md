@@ -460,7 +460,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
-- `featureAccess` (feature-access.ts): the gate reads the License, which makes the Installation ID on first read; it changes nothing a person set
 - `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
 - `practiceWorkspaceState` (practice-workspace.ts): what the Installation Settings page shows of an Installation Admin's own Practice Workspace
 - `makePracticeWorkspace` (practice-workspace.ts): Installation administration at the screen; a key never makes a Workspace
@@ -851,3 +850,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused
+- `featureAccess` (feature-access.ts): what a plan includes, asked inside other operations (the Rating check of a value, rating-values.ts, loads it where it is used); it is no operation a key calls on its own

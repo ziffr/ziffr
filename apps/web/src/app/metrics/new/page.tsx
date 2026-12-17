@@ -141,6 +141,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       {!copy && <KindSwitch />}
       {/* A quiet line, not a card: many Metrics at once, for an Owner or Admin only (spec 0115). */}
       {!copy && mayUseMetricFile(actor) && !demo && <p className="mb-4 text-sm text-muted-foreground">Many at once? <Link href="/metrics/new/from-file" className="inline-flex min-h-11 items-center underline sm:min-h-0">Create them from a file</Link></p>}
+      {!copy && !demo && <p className="mb-4 text-sm text-muted-foreground">Steps instead of a number, such as 1 to 5 or On track? <Link href="/metrics/new/rating" className="inline-flex min-h-11 items-center underline sm:min-h-0">Make a rating</Link></p>}
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
       <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">

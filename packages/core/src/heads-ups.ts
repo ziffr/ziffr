@@ -205,8 +205,8 @@ async function singleLooks(ws: string, day: string, mine: Metric[]): Promise<Sin
   });
 }
 
-/** The Metrics in use: not archived, not hidden from lists (a Heads-up would name it, spec 0119), and showing values (a Derived Metric whose inputs its owner may no longer share shows none). */
-const inUse = (metrics: Metric[]) => listable(metrics.filter((m) => !m.archived_at && !m.inputs_withheld));
+/** The Metrics in use: not archived, not hidden from lists (a Heads-up would name it, spec 0119), not a Rating (spec 0122: Heads-ups do not run on Steps), and showing values (a Derived Metric whose inputs its owner may no longer share shows none). */
+const inUse = (metrics: Metric[]) => listable(metrics.filter((m) => !m.archived_at && !m.inputs_withheld && m.kind !== "rating"));
 
 /** Whether two of `chosen` are related: one is worked out from the other (directly or through others of `chosen`), or both from the
  * same Metric of `chosen`. A Metric outside `chosen` is not followed, so a person's pairs never depend on one they may not see. */

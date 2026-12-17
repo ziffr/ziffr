@@ -5,7 +5,7 @@
 // each one before the plan is looked at ("not available" wins over the plan sentence, so the plan message never shows a Metric exists).
 // A result that was saved while the plan allowed it is never re-checked on reading: it is shown dated and not worked out again (see
 // `keptResult` and the pinned analysis's body); it runs again when the plan returns.
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { ANALYSIS_METRIC_NOT_AVAILABLE, assertAnalysisAllowed } from "./analyses-gate";
 import { isPaidAnalysis, RECIPES_NOT_INCLUDED } from "./analyses-list";
 export { RECIPES_NOT_INCLUDED, RECIPES_NOT_RUNNING } from "./analyses-list";
@@ -77,7 +77,7 @@ export async function runAnalysisSteps<T>(actor: Actor, steps: readonly Analysis
       if (step.recipe) await assertRecipesAllowed(actor);
       await assertAnalysisAllowed(actor, step.entry, step.metricIds);
     } catch (e) {
-      if (e instanceof Forbidden) return { results, stopped: { at, question: entryOf(step.entry)?.name ?? "This question", message: e.message } };
+      if (e instanceof Forbidden || e instanceof Refused) return { results, stopped: { at, question: entryOf(step.entry)?.name ?? "This question", message: e.message } };
       throw e;
     }
     results.push(await runStep(step, at));

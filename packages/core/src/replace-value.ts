@@ -10,6 +10,7 @@ import { CONDENSED_CODE, condensedWords } from "./condensed-values";
 import { db } from "./db";
 import { openRows, reserveIds, sealRow } from "./sealed-columns";
 import { written } from "./record-value";
+import { assertStepFor } from "./rating-values";
 import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } from "./raw-allowance";
 import { workspaceCipher } from "./workspace-keys";
 
@@ -103,6 +104,8 @@ async function figureAfter({ workspaceId, metricId, period }: ValuePlace, id: nu
  * are voided and the period's figure after the change (not the corrected number, where a newer value stands) is written as
  * one live Raw Record in the same transaction (spec 0110, ticket 3), so the figure stays what its live Raw Records make. */
 export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: number, bySubmitter: boolean): Promise<void> {
+  // A Rating takes a Step through a Correction as through any way in (spec 0122).
+  await assertStepFor(place.workspaceId, place.metricId, value);
   // The new number and the original are sealed for this value's row (the row keeps its id).
   const patch = await sealRow("observations", place.workspaceId, { id: was.id, value, original_value: was.original });
   const { figure, expect } = await figureAfter(place, was.id, value);
@@ -127,6 +130,7 @@ export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: n
  * hold no value; without it the number is kept beside the others, as a Metric that keeps all values does. Either way the
  * corrected figure is the period's one live Raw Record (the others are voided), in the same transaction. */
 export async function addCorrectedValue(place: ValuePlace, value: number, submitterId: string, onlyIfNone: boolean): Promise<number> {
+  await assertStepFor(place.workspaceId, place.metricId, value);
   // The new value's id is taken first: its number is sealed for that row.
   const [id] = await reserveIds("observations", 1);
   const row = await sealRow("observations", place.workspaceId, { id, value });

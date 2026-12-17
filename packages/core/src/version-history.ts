@@ -1,11 +1,13 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
+import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
 import { db } from "./db";
 import { can, Forbidden, Refused, type Actor } from "./actor";
+import { ratingChangeRefusal } from "./rating-scale";
 import { checkedFormula } from "./derived-metrics";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
@@ -240,6 +242,11 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       assertSettingsDesigns(s.settings);
       // A widget of a shared dashboard comes back showing only Metrics the dashboard's recipients see (spec 0051, ticket 11).
       await visitorSharedStaysSeen(actor, "dashboard", demoData(await db().from("widgets").select("dashboard_id").eq("id", id).eq("workspace_id", ws).maybeSingle())?.dashboard_id as number | null | undefined, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]));
+      // A Rating the widget draws now may stay; a Version never puts one back that is not drawn now (rating-widget-guard.ts).
+      {
+        const { data: now } = await db().from("widgets").select("metric_ids, settings").eq("id", id).eq("workspace_id", ws).maybeSingle();
+        await assertNoRatingOnWidget(ws, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]), widgetMetricIds((now?.metric_ids as number[] | undefined) ?? [], now?.settings as Parameters<typeof widgetMetricIds>[1]));
+      }
       mustRestore(await db().from("widgets").update(await sealedPatch("widgets", ws, id, { template: s.template, metric_ids: s.metric_ids, settings: s.settings, title: s.title })).eq("id", id).eq("workspace_id", ws));
       break;
     case "dashboard": {
@@ -248,6 +255,11 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       const widgets = (s.widgets as Record<string, unknown>[]) ?? [];
       // Everything that can refuse is asked before anything is written.
       for (const w of widgets) assertSettingsDesigns(w.settings);
+      {
+        const { data: now } = await db().from("widgets").select("id, metric_ids, settings").eq("dashboard_id", id).eq("workspace_id", ws);
+        const open = (now ?? []) as { metric_ids: number[] | null; settings: Parameters<typeof widgetMetricIds>[1] }[];
+        await assertNoRatingOnWidget(ws, widgets.flatMap((w) => widgetMetricIds((w.metric_ids as number[] | undefined) ?? [], w.settings as Parameters<typeof widgetMetricIds>[1])), open.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)));
+      }
       // Versions from before introductions were kept have none: the introduction then stays as it is.
       // A Version without a Font Set had none picked, so the pick is cleared; only a key Ziffr knows is written back.
       await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), font_set: fontSet(s.font_set)?.key ?? null, ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({
@@ -279,7 +291,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A restore never turns a Derived Metric into a plain one or back: the kind stays what it is now, with its Sources.
       // A formula it brings back goes through the checks of changing one, so an old formula cannot reach what a change
       // would be refused (an input the Editor or the owner may not share, a Metric that is Derived since, itself).
-      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
+      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, kind, scale, aggregation, unit, unit_position, format, decimals, submission_rule, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
       const patch = Object.fromEntries(fields.filter((f) => f in kept).map((f) => [f, kept[f]]));
       // A Version without a Calculation Note had none, so a restore takes today's away (spec 0060).
       patch.calculation_note = calculationNoteFrom(kept.calculation_note);
@@ -303,6 +315,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // An allowed range (spec 0107) is the Metric Owner's alone, so a restore by anyone else leaves it as it is; a Derived
       // Metric has none; and a Version never brings back a range that today's targets lie outside, nor a target outside today's range.
       await keepAllowedRange(actor, id, now, patch);
+      // A Rating's Scale is fixed and so is what goes with it: a Version brings back only what keeps the Steps' meaning (spec 0122).
+      if (now?.kind === "rating") { const why = ratingChangeRefusal(now, patch); if (why) throw new Refused(`This version cannot be restored: ${why}`); }
       mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.
       if (Array.isArray(s.tags)) await restoreMetricTags(actor, id, s.tags);

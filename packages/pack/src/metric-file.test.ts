@@ -15,7 +15,7 @@ describe("ziffr.metric/1 and /2", () => {
     expect(checkMetricFileValue(two).ok).toBe(true);
     expect(checkMetricFileValue({ ...one, format: "ziffr.metric/2" }).ok).toBe(true);
     expect(problems(checkMetricFileValue({ ...one, calculationNote: "x" }))).toMatch(/calculationNote is not a field here/);
-    expect(problems(checkMetricFileValue({ ...one, format: "ziffr.metric/4" }))).toMatch(/reads ziffr\.metric\/1, ziffr\.metric\/2, ziffr\.metric\/3/);
+    expect(problems(checkMetricFileValue({ ...one, format: "ziffr.metric/5" }))).toMatch(/reads ziffr\.metric\/1, ziffr\.metric\/2, ziffr\.metric\/3, ziffr\.metric\/4/);
   });
 
   it("holds the note to the description's text rules and its own length", () => {

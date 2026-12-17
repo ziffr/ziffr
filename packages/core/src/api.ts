@@ -1,6 +1,7 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { scaleOf } from "./rating-scale";
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
 import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
@@ -48,6 +49,10 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
   derived: boolean; archived: boolean; tags: string[];
   /** Hidden from lists (GLOSSARY: Hidden Metric; spec 0119): a display setting only, read-only for programs. It never changes who may see the Metric. */
   hidden: boolean;
+  /** "number" (every Metric made before) or "rating" (spec 0122): a Rating's values are Steps of its `scale`. */
+  kind: "number" | "rating";
+  /** A Rating's Scale: its Steps in order, each `{ label, value }` (value null: "Not applicable"); null for a Number. */
+  scale: { label: string; value: number | null }[] | null;
   /** Its Allowed range (GLOSSARY: Allowed range): the status always, the numbers only for a key that may read values; left out while the range is off. */
   allowed_range?: ApiAllowedRange;
 } & ApiRetention;
@@ -60,7 +65,7 @@ export const toApi = (m: Metric, stored?: StoredColumns | null, tags: string[] =
   decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
   ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
-  archived: Boolean(m.archived_at), tags, hidden: isHidden(m), ...retentionForApi(stored?.retention, stored?.retention_pending),
+  archived: Boolean(m.archived_at), tags, hidden: isHidden(m), kind: m.kind === "rating" ? "rating" : "number", scale: m.kind === "rating" ? scaleOf(m.scale) : null, ...retentionForApi(stored?.retention, stored?.retention_pending),
 });
 
 /** The columns of a stored Metric row that the loaded Metric does not carry. */

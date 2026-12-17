@@ -68,6 +68,9 @@ const CASES: Record<string, Case> = {
   "access-actions:decideAccess": { nothing: "the demo holds no access request to decide", open: () => [1, true] },
   "actions:setViewer": { outside: "chooses whose view is shown: a cookie, no row" },
   "actions:createMetric": { open: () => [form({ name: "Visitor metric", period: "month", format: "number", submission_rule: "overwrite", polarity: "higher", aggregation: "sum", decimals: "0", sources: "web_form" })] },
+  "metrics/new/rating/actions:createRatingAction": { open: () => [{ name: "Visitor rating", description: "", period: "month", polarity: "higher", scalePreset: "1-5", steps: [] }] },
+  // The demo seeds no Rating, so this pass copies a Metric that is none (refused, not in the demo's words); a visitor's own Rating is made and copied in the ticket 11 walk below.
+  "metrics/new/rating/actions:copyRatingWithScaleAction": { nothing: "the demo seeds no Rating, so the copy of a Metric that is none is refused for that before the demo's sentence; the walk below copies a visitor's own Rating", open: (i) => [i.ownMetric, { name: "Visitor rating copy", scalePreset: "1-5", steps: [] }] },
   "actions:createDerivedMetric": { open: () => [null, form({ name: "Visitor calculation", formula: "{revenue} * 2" })] },
   "actions:simulateMessage": { reads: () => [{ source: "slack", sender: "@sara", text: "closed 2 deals" }] },
   // They record, where visitors may change the demo, what the previews only say would happen (spec 0051, ticket 8): the answer lands in the demo's
@@ -897,6 +900,10 @@ describe("with the setting in effect, a visit", () => {
       const id = mine.id as number;
       await ok("actions:createMetric", form({ ...base, name: "Private metric" }));
       const priv = (await demoLatestRow("metrics", "id")).id as number;
+      // A Rating of the visitor's own, and a copy of it with another Scale: both write the Step labels as the visitor's words (spec 0122).
+      await ok("metrics/new/rating/actions:createRatingAction", { name: "Visitor rating", description: "", period: "month", polarity: "higher", scalePreset: "1-5", steps: [] });
+      const rating = (await demoLatestRow("metrics", "id")).id as number;
+      await ok("metrics/new/rating/actions:copyRatingWithScaleAction", rating, { name: "Visitor rating copy", scalePreset: "1-5", steps: [] });
       await ok("actions:createDerivedMetric", null, form({ name: "Visitor calculation", formula: `{${mine.slug}} * 2` }));
       await ok("series-actions:updateMetricDetails", id, { description: "A plain description.", targetMin: 1, targetMax: 100 });
       await ok("series-actions:setMetricSources", id, ["web_form", "slack"]);

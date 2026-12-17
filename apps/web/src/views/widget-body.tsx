@@ -20,6 +20,7 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
 import { DesignBoundary } from "./design-boundary";
+import { RatingPlaceholder } from "./rating-placeholder";
 
 
 // Observable Plot is only needed by stories: their code loads with the first story shown (still rendered on the server).
@@ -96,6 +97,9 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
+  // A Rating's values are Steps, not figures: a widget made before Ratings were kept out of widgets draws no axis for it (rating-placeholder.tsx).
+  const rated = widgetMetricIds(widget.metric_ids, widget.settings).map((id) => data.metrics.find((x) => x.id === id)).filter((x): x is Metric => x?.kind === "rating");
+  if (rated.length) return <RatingPlaceholder metrics={rated} series={data.series} />;
   if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;

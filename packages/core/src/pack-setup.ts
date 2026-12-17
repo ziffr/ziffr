@@ -401,7 +401,9 @@ export async function setUpFromPack(actor: Actor, installId: number, input: Pack
 export async function writeFormula(actor: Actor, m: { id: number; name: string }, formula: string) {
   const metrics = await getMetrics(actor.workspaceId);
   const self = metrics.find((x) => x.id === m.id);
-  const why = self ? checkFormula(formula, metrics, self) : "it is gone";
+  // A Rating (spec 0122) is recorded, never computed with: checkFormula does not know the kind, so the writer refuses it here.
+  const rated = self ? formulaInputs(formula).flatMap((s) => { const x = metrics.find((y) => y.slug === s); return x?.kind === "rating" ? [x.name] : []; }) : [];
+  const why = !self ? "it is gone" : rated.length ? `${rated.join(" and ")} ${rated.length === 1 ? "is a Rating" : "are Ratings"}: a Rating is not used in a formula.` : checkFormula(formula, metrics, self);
   const { error } = why ? { error: null } : await db().from("metrics").update({ formula, sources: [] }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (why || error) {
     if (self) await deleteMetric(actor, m.id, self.name).catch(() => undefined);

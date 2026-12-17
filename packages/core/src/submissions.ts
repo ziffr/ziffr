@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { assertStepFor, ratingValueRefusal } from "./rating-values";
 import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
@@ -20,7 +21,7 @@ import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { admitSubmitted } from "./value-admission";
-import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
+import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, NOT_A_STEP_CODE, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
@@ -286,7 +287,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     value = answer.value;
     period = answer.period;
   }
-  const may = await periodStage({ byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
+  const may = await periodStage({ value, hasBreakdown: breakdown !== null, byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
   const fv = (v: number) => formatValue(metric, v, style);
@@ -506,7 +507,10 @@ async function admitStage(preview: boolean, i: { ws: string; bulk: unknown[]; se
   return admitted.ok ? null : { outcome: "rejected_rate_limited", detail: admitted.detail, retryAfter: admitted.retryAfter };
 }
 
-async function periodStage(i: { byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
+async function periodStage(i: { value: number; hasBreakdown: boolean; byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
+  // A Rating takes one of its Scale's Steps and nothing else, whichever way the value came (spec 0122).
+  const notAStep = await ratingValueRefusal(i.metric, i.ws, i.value, i.hasBreakdown);
+  if (notAStep) return { refused: notAStep };
   const earlierByLink = i.byLink && i.period !== i.current;
   if (earlierByLink && !(await askedPeriods(i.ws, i.metric, i.token, i.current, i.yearStart)).includes(i.period)) return { refused: LINK_PERIOD_REFUSED };
   const outside = !i.preview && visitHeaders() ? demoValuePeriodRefusal(i.period, i.current, new Date()) : null;
@@ -621,6 +625,8 @@ async function refusedByDatabase(error: { code?: string; message?: string } | nu
   // same generic answer whatever the stored rows are (that a value is refused at all still tells a prober that rows are there; accepted).
   if (error?.code === BREAKDOWN_REFUSED) return { outcome: "rejected_breakdown", detail: error.message ?? GENERIC_BREAKDOWN };
   if (error?.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(error?.code ?? "")) return { outcome: "rejected_breakdown", detail: GENERIC_BREAKDOWN };
+  // A Rating's recording found the figure no Step of its Scale (spec 0122): the words hold no row or figure.
+  if (error?.code === NOT_A_STEP_CODE) return { outcome: "rejected_not_a_step", detail: error.message ?? "This Metric is a Rating: a value is one of the Steps of its Scale." };
   if (error?.code === ARCHIVED_CODE) return { outcome: "rejected_archived", detail: ARCHIVED_REFUSAL };
   if (error?.code === CALCULATED_CODE) return { outcome: "rejected_derived", detail: CALCULATED_REFUSAL };
   if (error?.code === CONDENSED_CODE) return { outcome: "rejected_period_condensed", detail: await condensedWords(ws, metricId, period) };
@@ -839,6 +845,8 @@ async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: 
   const [opened] = await openRows("thread_messages", ws, [msg]);
   const proposed = opened!.correction_value;
   if (typeof proposed !== "number") throw new Error("The Correction could not be read.");
+  // A Rating's Correction is a Step, checked before anything is written (a proposal from before the rule stays proposed, to be declined).
+  await assertStepFor(ws, metricId, proposed);
   if (how.apply) {
     // Added, or kept beside the others, in the one write every value takes (record-value.ts): it works on the value as
     // it is now and under the period's lock, so two accepted at the same moment both count.

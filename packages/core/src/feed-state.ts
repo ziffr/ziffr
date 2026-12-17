@@ -9,7 +9,9 @@ import { deliverNotice } from "./deliveries";
 import { openRow, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { secretsKey } from "./secrets";
-import { aggregationOf, written, type Recording } from "./record-value";
+import { aggregationOf, NOT_A_STEP_CODE, written, type Recording } from "./record-value";
+import { ratingRowOf } from "./rating-values";
+import { scaleOf, stepOfNumber } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { figureOfBlocks, orderBlocks, partsOf, setBlocksOf, summaryOf, type Summary } from "./raw-fold";
 
@@ -110,6 +112,10 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
     const cipher = await workspaceCipher(workspaceId);
     const [[newId], aggregation] = await Promise.all([reserveIds("observations", 1), aggregationOf(metric.id)]);
     if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
+    // A Rating (spec 0122) is read again here by id, as recordObservation does: a Feed's set never adds Steps up, and the figure it makes must be one Step.
+    const rating = await ratingRowOf(workspaceId, metric.id);
+    const scale = rating ? scaleOf(rating.scale) : null;
+    if (rating && (!scale || set !== null)) return { data: null, error: { message: "A Rating takes a Step by itself, not a Feed's set of rows.", code: NOT_A_STEP_CODE } };
     const range = await rangeForWrite(workspaceId, metric.id);
     const started = Date.now();
     for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
@@ -133,6 +139,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const after = figureOfBlocks(aggregation, set ? [...blocks, set.summary] : blocks);
       // Nothing is left in the period without the set: there is no figure to keep, and Undo takes the set back.
       if (after === null) return { data: null, error: { message: "The period would hold no value." } };
+      if (rating && (!scale || !stepOfNumber(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
       const op = latest ? "overwrite" : "insert";
       const ids = await reserveIds("raw_records", 8);
       const parts = set ? partsOf(set.summary).map((p, i) => ({ id: ids[i], part: p.part, ...written(cipher, "raw_records", ids[i], p.value) })) : [];

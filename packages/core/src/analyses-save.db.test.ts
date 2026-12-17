@@ -3,6 +3,8 @@
 // "not available" comes first for a Metric the person may not see, Recipes need `analysis_recipes`, and a saved result stays on a lapse.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ANALYSIS_METRIC_NOT_AVAILABLE, ANALYSIS_NOT_INCLUDED } from "./analyses-gate";
+import { createMetric } from "./metrics";
+import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { RECIPES_NOT_INCLUDED, RecipesNotIncluded, runAnalysisSteps } from "./analyses-save";
 import { analysesPlanOf } from "./analyses-plan";
 import { BUILT_IN_RECIPES } from "./built-in-recipes";
@@ -246,5 +248,17 @@ describe("screens that build their own data carry the plan", () => {
   it("a View Link's data holds the plan, so a paid question or Recipe is not worked out there after a lapse", () => {
     const full = { metrics: [], series: {}, targets: {}, pending: {}, projections: {}, condensed: {}, breakdowns: {}, people: [], themes: [], locked: {}, plan: { analysesPaid: false, recipes: false } } as never;
     expect(shownData(full, new Set(), null, () => true).plan).toEqual({ analysesPaid: false, recipes: false });
+  });
+});
+
+describe("a Rating in the steps of a Workflow or a Recipe (spec 0122)", () => {
+  it("stops the run at the Rating step with its sentence instead of throwing", async () => {
+    const { actor, owner, metric } = await owned();
+    await onPlan(owner, { goals_ratings: true });
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const rating = await createMetric(actor, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+    const run = await runAnalysisSteps(actor, [{ entry: "usual", metricIds: [metric.id] }, { entry: "usual", metricIds: [rating.id] }], async (_s, i) => i);
+    expect(run.results).toEqual([0]);
+    expect(run.stopped).toMatchObject({ at: 1, message: RATING_NOT_ANALYSED });
   });
 });

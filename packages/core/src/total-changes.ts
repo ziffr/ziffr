@@ -215,6 +215,13 @@ export async function setTotalTargets(actor: Actor, totalId: number, targets: st
 export async function restoreTotal(actor: Actor, totalId: number, targets: "own" | "parts", parts: { id: number; first: string; last: string | null }[]): Promise<void> {
   assertCan(actor, "create");
   const m = await editableMetric(actor, totalId, "what it adds up");
+  // A Rating is never a Total or a part of one (spec 0122): the file is untrusted, so the kinds are read here.
+  if (m.kind === "rating") throw new Refused("A Rating cannot be a Total.");
+  if (parts.length) {
+    const { data: kinds, error: kindError } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("kind", "rating").in("id", parts.map((p) => p.id));
+    if (kindError) throw new Error("The Metrics could not be read.");
+    if (kinds?.length) throw new Refused("A Rating cannot be part of a Total.");
+  }
   const patch = await sealedPatch("metrics", actor.workspaceId, m.id as number, { formula: "{-}", sources: [], inputs_checked: true, total_targets: targets, allowed_min: null, allowed_max: null, ...(targets === "parts" ? { target_min: null, target_max: null } : {}) });
   const turned = await db().from("metrics").update(patch).eq("id", totalId).eq("workspace_id", actor.workspaceId);
   const rows = parts.map((p) => ({ total_id: totalId, part_id: p.id, workspace_id: actor.workspaceId, first_period: p.first, last_period: p.last }));

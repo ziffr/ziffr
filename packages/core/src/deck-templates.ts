@@ -1,6 +1,7 @@
 // Deck Templates (spec 0030, GLOSSARY: Deck Template, Slot): listing them and starting a deck from one. Every
 // function takes the Actor first. A deck made from a template is the actor's own, independent copy, and every Metric
 // that fills a Slot must be one the actor sees. Saving a deck as a template is in templates.ts.
+import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { slotsRefusingOffered } from "./offered-deck";
 import { revokeViewLinksOf } from "./view-links";
@@ -85,6 +86,7 @@ async function checkedFills(actor: Actor, t: DeckTemplate, fills: number[][]) {
     return widgetMetricIds((sh.props.metricIds as number[]) ?? [], settings);
   }));
   await assertSeesMetrics(actor, ids);
+  await assertNoRatingOnWidget(actor.workspaceId, ids);
 }
 
 /** Makes an empty deck owned by the actor for a Deck Template, its Slots filled; it starts with the template's Theme

@@ -35,7 +35,7 @@ The domain-modeling check, against the glossary:
 
 1. **Build on Metrics, not a second system.** A qualitative goal is a Metric of a new kind, a Rating, so history, sharing, reminders, Approval, Dashboards and Snapshots all work.
 2. **The Scale is fixed once set.** It is chosen at creation. No adding, relabelling or renumbering of steps, ever. A wrong scale means archive the Metric and "Create a copy with a different scale"; history is not converted. The form says in one plain line: "The scale can't be changed later."
-3. **Preset scales:** 1 to 10, 1 to 5, 1 to 4 (optionally labelled, for example Off track, At risk, On track, Done), Yes / Maybe / No / Not applicable, Yes / No; plus a custom ordered list of labelled steps. A Scale is ordered Steps, each with a label and a number. **Not applicable** has no number: it counts as answered but is left out of averages and trends. Polarity says which end is good and drives colour.
+3. **Preset scales:** 1 to 10, 1 to 5, 1 to 4 (optionally labelled, for example Off track, At risk, On track, Done), Yes / Maybe / No / Not applicable, Yes / No; plus a custom ordered list of labelled steps. A Scale is ordered Steps, each with a label and a number. **Not applicable** is the reserved Step number -1 (see Decision: Not applicable is -1): it counts as answered but is left out of averages and trends. Polarity says which end is good and drives colour.
 4. **The Value Note carries the reason in words.** A check-in question per period asks the owner "How is this going, and what changed?", the rating plus text, reusing the way Ziffr already asks people for values.
 5. **A Goal tile** on Dashboards (title, owner, rating label with a dot, the latest check-in sentence, a small trend), usable in Decks and Snapshots, beside normal Metric tiles.
 6. **Name: Goal** (confirmed, 2026-12-16).
@@ -51,7 +51,7 @@ A Metric has a **kind**: Number (today, the default for every existing Metric) o
 
 **Steps are numbers underneath.** Each Step has a number (1 to n in order, or the number the custom scale gives it) and a label. Everything that assumes a plain number keeps working on the Step's number: charts, trends, averages, Attainment, comparison to a previous period, forecasts. Where a person reads a value, Ziffr shows the label ("On track"), and a chart's value axis shows the labels at the Step positions instead of 0, 1, 2. The label is for reading, the number for working.
 
-**Not applicable** is a Step with no number. It is a recorded answer (the period counts as answered, no reminder follows), but it is left out of averages, trends, forecasts and Heads-ups, and a chart leaves a gap.
+**Not applicable** is a Step with the reserved number -1. It is a recorded answer (the period counts as answered, no reminder follows), but it is left out of averages, trends, forecasts and Heads-ups, and a chart leaves a gap.
 
 **Colour comes from Polarity.** Higher is better means the top Step is good and the bottom is bad, with the steps between graded; lower is better turns it round. For a Yes / No scale the Yes end is good under "higher is better". "Closer to target is better" uses the Rating's Target Range (see Targets for Ratings).
 
@@ -74,9 +74,9 @@ Where Ratings are summarised (a Dashboard summary, slice 4's Key Results), by Sc
 
 ## Data model sketch
 
-- The Metric gets a `kind` (`number` | `rating`, default `number`) and, for a Rating, a `scale`: an ordered list of Steps, each `{label, value}` where `value` is a number or null (null only for Not applicable, at most one such Step). The scale is stored on the Metric row and travels with it.
+- The Metric gets a `kind` (`number` | `rating`, default `number`) and, for a Rating, a `scale`: an ordered list of Steps, each `{label, value}` where `value` is a number (the reserved -1 only for Not applicable, at most one such Step; a Scale's own Steps are never negative). The scale is stored on the Metric row and travels with it.
 - **Immutable.** A database rule (a trigger, as the existing guards) refuses an update of `kind` or `scale` after the Metric has been created, for everyone, including Owners and the API. Not even an empty Rating can be given a different scale; "Create a copy with a different scale" makes a new Metric with the same description and Share settings, and leaves history behind. This is the one new rule that a person might find strict, and the spec accepts it for one reason: no past value ever changes meaning.
-- A value of a Rating is the Step's number, or a marker for Not applicable. It is validated on the server to be one of the Scale's Steps. The label is never stored with the value; it is read from the Scale. (Decision 2 makes that safe.)
+- A value of a Rating is the Step's number, or -1 for Not applicable (decided 2026-12-17: `observations.value` is a non-null number, and a sentinel needs no schema change; -1 rather than 0 because a Scale may one day start at 0, for example 0 to 10). It is validated on the server to be one of the Scale's Steps. The label is never stored with the value; it is read from the Scale. (Decision 2 makes that safe.)
 - **Limits:** at most 12 Steps, each label at most 40 characters, the labels unique within a Scale, numbers distinct and in increasing order, finite, between -1000 and 1000, at most one Step with no number. The scale as a whole at most 1 KB.
 - **Untrusted text.** Labels are typed by people and come in by forms, the API, a Pack or an import. They are validated on the server for shape and size, rendered as text only everywhere (never as HTML, a link, or part of a query filter or a formula), and stripped of control characters. AGENTS.md rules 3 and 4.
 - Allowed range of a Rating is the Scale itself; the field is not offered. A Rating has no formula and cannot be a Derived Metric input in the first slices.
@@ -132,3 +132,6 @@ Each slice is one or two pull requests, a user guide chapter update (Metrics, Da
 
 Answered by the owner on 2026-12-16 and moved into Decisions: the name (Goal), paid, a Target Range for Ratings, the weekly preselected cadence, the roll-up, read-only after a lapse (stricter than specs 0087 D2 and 0081 decision 7 on purpose), and the plans: every paid plan, Founder onward, carries `goals_ratings`. Nothing is open.
 
+## Decision: Not applicable is -1
+
+Decided 2026-12-17 by the owner. Not applicable is stored as the number -1, a reserved Step outside every Scale. Consequences, all part of slice 2 (the check-in): one shared reader is the only way to read a Rating's values for any calculation (averages, trends, roll-ups, charts, Heads-ups, exports to calculations) and it leaves -1 out; a test fails when a reader of Rating values skips that reader; the API docs state that -1 means Not applicable for a Rating; the Step validator accepts -1 only for a Scale that has the Not applicable Step. Slice 1 records no Not applicable value yet. The alternative, a separate marker, would fail visibly in a reader that forgets it but needs a schema change; it stays open if the sentinel proves risky.

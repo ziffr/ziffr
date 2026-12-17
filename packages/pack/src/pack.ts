@@ -59,7 +59,12 @@ export const PACK_LICENSES = ["CC-BY-4.0", "MIT", "Ziffr-Pack-1.0"] as const;
 
 /** The kinds of things a Pack holds, each with the field its document is in and how that document is checked. */
 const KINDS = {
-  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3", bytes: METRIC_FILE_LIMITS.bytes, check: checkMetricFileValue },
+  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3", bytes: METRIC_FILE_LIMITS.bytes,
+    // A Rating (spec 0122) is not part of a Pack: the catalog holds no kind or Scale, so it would arrive as a Number.
+    check: (v: unknown, l: Map<string, number>): FormatCheck<MetricFile> => {
+      const r = checkMetricFileValue(v, l);
+      return r.ok && (r.value.kind === "rating" || r.value.scale !== undefined) ? { ok: false, problems: [{ path: "kind", line: l.get("kind") ?? null, message: "A Rating cannot be part of a Pack yet: leave it out." }] } : r;
+    } },
   dashboards: { field: "template", what: "Dashboard Templates", format: "ziffr.dashboard-template/1", bytes: DASHBOARD_TEMPLATE_LIMITS.bytes, check: checkDashboardTemplateFileValue },
   views: { field: "design", what: "View Designs", format: "ziffr.view/1", bytes: VIEW_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<ViewDesign> => { const r = checkViewDesignValue(v, l); return r.ok ? { ok: true, value: r.design } : r; } },
   analyses: { field: "recipe", what: "Analysis Recipes", format: "ziffr.analysis/1 or ziffr.analysis/2", bytes: RECIPE_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<AnyAnalysisRecipe> => { const r = checkAnalysisRecipeValue(v, l); return r.ok ? { ok: true, value: r.recipe } : r; } },

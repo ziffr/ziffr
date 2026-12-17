@@ -4,6 +4,8 @@
 // shared drops off the list on the next call.
 import { afterEach, describe, expect, it } from "vitest";
 import { listPicker, readyFor, runPicker, NOT_AVAILABLE, MOST_PICKED } from "./analysis-picker";
+import { createMetric } from "./metrics";
+import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -205,5 +207,29 @@ describe("running a picked Method", () => {
     await t.w.share(weekly.id, t.bob);
     const r = await runPicker(t.as, { entry: "after-date", slots: { metric: [t.visits.id], beside: [weekly.id] }, settings: { date: "2025-03-01" } });
     expect(r).toEqual({ ok: false, message: "Weekly is not counted at the same period as Visits, so it cannot be set beside it." });
+  });
+});
+
+describe("a Rating in a question (spec 0122)", () => {
+  it("is refused after the visibility check: a visible one by its rule, a hidden one like any hidden Metric", async () => {
+    const t = await setup();
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const seen = await createMetric(t.owner, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+    const hidden = await createMetric(t.owner, { name: "Secret mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+    await t.w.share(seen.id, t.as.personId);
+    expect(await runPicker(t.as, { entry: "correlation", slots: { first: [t.visits.id], second: [seen.id] } })).toEqual({ ok: false, message: RATING_NOT_ANALYSED });
+    expect(await runPicker(t.as, { entry: "correlation", slots: { first: [t.visits.id], second: [hidden.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
+    // The Heads-up question skips the plan, not this rule.
+    expect(await runPicker(t.as, { entry: "usual", slots: { metric: [seen.id] } }, { headsUp: true })).toEqual({ ok: false, message: RATING_NOT_ANALYSED });
+  });
+});
+
+describe("a Rating on a Metric's page (spec 0122)", () => {
+  it("has no ready takeaways, a visible one included", async () => {
+    const t = await setup();
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const seen = await createMetric(t.owner, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+    await t.w.share(seen.id, t.as.personId);
+    expect(await readyFor(t.as, seen.id)).toEqual([]);
   });
 });

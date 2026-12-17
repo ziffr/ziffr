@@ -183,6 +183,8 @@ export async function createAlert(actor: Actor, input: AlertInput): Promise<numb
   if (typeof input !== "object" || input === null) throw new AlertRefused("That is not an Alert.");
   const metric = await seen(actor, input.metricId);
   if (metric.archived_at) throw new AlertRefused("This Metric is archived. Bring it back to set an Alert on it.");
+  // A Rating's values are Steps, not figures to cross a level (spec 0122): no Alert.
+  if (metric.kind === "rating") throw new AlertRefused("A Rating takes no Alert: its values are Steps, not figures to cross a level.");
   // Version 1 (spec 0104 decision 5): no Alert on a calculation over offered numbers. The words name no Workspace and no Metric.
   if (metric.uses_offered_inputs) throw new AlertRefused("This number is calculated from numbers offered by another Workspace, so it cannot have an Alert yet.");
   const { delivery, include } = checkOptions(input.delivery, input.includeUnapproved);

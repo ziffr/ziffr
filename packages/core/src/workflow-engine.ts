@@ -3,6 +3,7 @@
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
 import { rollUpAtLock } from "./raw-roll-up";
+import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";
 import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
@@ -916,6 +917,8 @@ export async function markLeftOut(metricId: number, period: string, leftOut: boo
 export async function correctSelfCheck(ws: string, actionId: number, by: string, value: number, source: ChangeSource = FROM_APP): Promise<string> {
   if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) >= 1e15) throw new Error("Give the corrected value as a number.");
   const { a } = await openSelfCheck(ws, actionId, by);
+  // A Rating's Self-check is corrected to a Step only (spec 0122): asked after the check is opened for this person (it writes nothing) and before the task is claimed.
+  await assertStepFor(ws, a.metric_id as number, value);
   // Only the value this check is about, of this Metric in this workspace.
   const place = { workspaceId: ws, metricId: a.metric_id as number, period: a.period_start as string };
   const was = a.observation_id ? await readForReplacing(place, a.observation_id) : null;
@@ -1314,6 +1317,8 @@ export async function unusualWarning(metricId: number, period: string, of?: numb
   const { data: sealedRow } = await db().from("metrics").select("*").eq("id", metricId).single();
   const row = await openOne("metrics", String(sealedRow?.workspace_id), sealedRow);
   if (!row) return null;
+  // The Unusual Value check compares figures with their history: a Rating's Steps are never "unusual" (spec 0122).
+  if (row.kind === "rating") return null;
   const ws = String(row.workspace_id);
   const m = normalizeMetric(row) as Metric;
   const wf = row.workflow_id ? await openWorkflowRow(ws, (await db().from("workflows").select("*").eq("id", row.workflow_id).single()).data) : null;
