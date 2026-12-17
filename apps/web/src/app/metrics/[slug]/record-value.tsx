@@ -7,7 +7,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { recordValue, recordCheckIn } from "@/app/series-actions";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { LastCheckIn, StepPicker } from "@/components/step-picker";
+import { scaleView } from "@ziffr/core/scale-view";
 import { AnswerBox, ValueEntry, sendValue, type Answer } from "./value-entry";
 import { UndoValue } from "./undo-value-button";
 import { AskedNote } from "@/components/asked-note";
@@ -18,7 +19,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 
 /** What the page hands the form for a Rating (GLOSSARY: Check-in, Step): the question with the Steps in the Scale's order (Not applicable last), or the words
  * that say why none is asked, where the plan has lapsed (the form says so instead of going missing). Only a person who submits the Metric is given it. */
-export type RecordOffer = RecordingOffer & { checkIn?: { question: string; steps: { label: string; value: number }[] } | { unavailable: string } };
+export type RecordOffer = RecordingOffer & { checkIn?: CheckInOffer | { unavailable: string } };
+
+/** The check-in a Rating asks: the Steps, the Metric's Polarity (which end is better) and the latest Step on record (what the person answers relative to). */
+export type CheckInOffer = { question: string; steps: { label: string; value: number }[]; polarity?: string; last?: { period: string; value: number } | null };
 
 /** The Record a value button with its form; for a Rating the button says Check in. */
 export function RecordValue({ offer, wide, quiet, label, onClose }: { offer: RecordOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
@@ -58,24 +62,18 @@ function PeriodPick({ offer, period, onPick, has }: { offer: RecordingOffer; per
 
 /** A Rating's check-in (spec 0122): the period, one Step of the Scale and the note, sent together as the period's value. The core checks the plan, who submits
  * and that the number is a Step; an answered period shows what it holds and the rule above says what a second answer does, so nothing is replaced unseen. */
-function CheckInForm({ offer, checkIn }: { offer: RecordingOffer; checkIn: { question: string; steps: { label: string; value: number }[] } }) {
+function CheckInForm({ offer, checkIn }: { offer: RecordingOffer; checkIn: CheckInOffer }) {
   const [step, setStep] = useState("");
+  const view = scaleView(checkIn.steps, checkIn.polarity ?? "higher");
   const f = useRecordingForm(offer);
   const has = f.chosen.has === null ? null : (checkIn.steps.find((st) => String(st.value) === f.chosen.has)?.label ?? f.chosen.has);
   return (
     <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordCheckIn(offer.metricId, { step: Number(step), period, ...(note ? { note } : {}) }), () => setStep(""))}>
       <FormHead f={f} offer={offer} has={has} />
+      {checkIn.last && <LastCheckIn view={view} last={checkIn.last} />}
       <fieldset>
-        <legend className="text-sm font-medium">{checkIn.question}</legend>
-        {/* Buttons of 44 px at least, two to a row on the narrowest phone (docs/guides/phone-screens.md). */}
-        <RadioGroup value={step} onValueChange={(v) => setStep(String(v))} className="mt-2 grid-cols-2 sm:flex sm:flex-wrap">
-          {checkIn.steps.map((st) => (
-            <label key={st.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <RadioGroupItem value={String(st.value)} />
-              {st.label}
-            </label>
-          ))}
-        </RadioGroup>
+        <legend id="check-in-question" className="mb-1 text-sm font-medium">{checkIn.question}</legend>
+        <StepPicker view={view} value={step} onValueChange={setStep} labelledBy="check-in-question" />
       </fieldset>
       {offer.notes && <TuckedNote value={f.note} onChange={f.setNote} />}
       <Button type="submit" size="lg" disabled={f.pending || step === ""}>{f.pending ? "Recording…" : "Check in"}</Button>

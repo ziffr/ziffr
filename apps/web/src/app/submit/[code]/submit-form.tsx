@@ -11,7 +11,8 @@ import { recordValue } from "@/app/series-actions";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { LastCheckIn, StepPicker } from "@/components/step-picker";
+import { scaleView } from "@ziffr/core/scale-view";
 import { AskedNote } from "@/components/asked-note";
 import { TuckedNote } from "@/components/value-note-tuck";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,10 @@ type Props = {
   steps?: { label: string; value: number }[] | null;
   /** The check-in question, said above the Steps. */
   question?: string;
+  /** The Metric's Polarity, which end of the Steps is better. */
+  polarity?: string;
+  /** The Step answered before, with its period in words, to answer relative to. */
+  last?: { period: string; value: number } | null;
 };
 
 /** Sends the form through the operation that fits: the form link's own, or, for a named earlier period, the signed-in
@@ -65,7 +70,7 @@ export function sendForm(code: string, named: Props["named"]) {
 
 /** The period and the form, posting to the server action; unless the address names an earlier period it works without
  * JavaScript too. */
-export function SubmitForm({ code, label, placeholder, numberStyle, named = null, offer, rule, intro, answered, children, next = null, nothingDue = false, notes = false, steps = null, question = "" }: Props) {
+export function SubmitForm({ code, label, placeholder, numberStyle, named = null, offer, rule, intro, answered, children, next = null, nothingDue = false, notes = false, steps = null, question = "", polarity = "higher", last = null }: Props) {
   const [result, action, pending] = useActionState<WebFormResult, FormData>(sendForm(code, named), null);
   // Controlled, so a refusal does not empty the field (React resets uncontrolled fields after an action); the
   // value is cleared only when it was recorded.
@@ -78,6 +83,7 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
   const [picked, setPicked] = useState<string | null>(null);
   const choice = offer.choices.find((c) => c.start === picked) ?? offer.choices.find((c) => c.start === offer.preselected) ?? offer.choices[0];
   const id = useId();
+  const view = steps ? scaleView(steps, polarity) : null;
   // What the last try was sent with: the period it was for and the note's words.
   const [sent, setSent] = useState<{ period: string; note: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -133,16 +139,10 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
       <form id={id} action={action} onSubmit={() => setSent({ period: choice.start, note })} className="mt-4">
         {steps ? (
           <fieldset className="mt-1">
-            <legend className="text-base font-medium">{question}</legend>
-            {/* Buttons of 44 px at least, two to a row on the narrowest phone (docs/guides/phone-screens.md); radios, so it works without JavaScript. */}
-            <RadioGroup name="value" value={value} onValueChange={(v) => setValue(String(v))} required className="mt-2 grid-cols-2 sm:flex sm:flex-wrap">
-              {steps.map((st) => (
-                <label key={st.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-                  <RadioGroupItem value={String(st.value)} />
-                  {st.label}
-                </label>
-              ))}
-            </RadioGroup>
+            {view && last && <div className="mb-3"><LastCheckIn view={view} last={last} /></div>}
+            <legend id="check-in-question" className="mb-1 text-base font-medium">{question}</legend>
+            {/* The whole Scale in view, worst to best; radios of one group posting as "value", so it works without JavaScript. */}
+            {view && <StepPicker view={view} value={value} onValueChange={setValue} name="value" required labelledBy="check-in-question" />}
             {refused && <p id="value-error" role="alert" className="mt-1.5 text-sm text-destructive">{refused}</p>}
           </fieldset>
         ) : (
