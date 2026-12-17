@@ -235,7 +235,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis";
+export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -417,7 +417,9 @@ export type CanvasData = {
   /** What the Workspace's plan includes of the paid Analyses and Recipes (spec 0116). The same for every viewer. A pinned paid question is
    * drawn from what it kept, dated, and a Recipe does not run, where the plan does not include them; absent where nothing is known (sample
    * data): then everything runs. */
-  plan?: { analysesPaid: boolean; recipes: boolean };
+  /** The Goal tiles' note extracts by Rating Metric id: only the first sentence of the latest standing note, no author (spec 0122, rule 3). */
+  goals?: Record<number, { note: string | null }>;
+  plan?: { analysesPaid: boolean; recipes: boolean; /** Whether the plan includes Ratings and Goals (the Goal tile; spec 0122). */ goals?: boolean };
 };
 
 /** GLOSSARY: Slot. One metric, or one or more for small multiples. */

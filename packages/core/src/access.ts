@@ -315,6 +315,22 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
 
 /** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
+/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. At most 50 Ratings, one read each. */
+async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
+  const rated = visible.filter((m) => m.kind === "rating").slice(0, 50);
+  if (!rated.length) return undefined;
+  const { currentValueNotes } = await import("./value-notes");
+  const { ratingPointsForDisplay } = await import("./rating-values-for-display");
+  const { firstSentence } = await import("./goal-tile");
+  const out: NonNullable<CanvasData["goals"]> = {};
+  for (const m of rated) {
+    const period = ratingPointsForDisplay(series[m.slug] ?? []).at(-1)?.period;
+    const notes = period ? (await currentValueNotes(actor, m.id, [period]))[period] ?? [] : [];
+    out[m.id] = { note: firstSentence(notes[0]?.words) };
+  }
+  return out;
+}
+
 export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf } = {}): Promise<CanvasData> {
   const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, { data: look }] = await Promise.all([
     getMetrics(ws), peopleIn(ws),
@@ -346,6 +362,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const named = await peopleFor({ workspaceId: ws, personId: viewer, role: guest ? "guest" : "member" }, people);
   const wanted = opts.seriesOf === undefined ? [...ids] : typeof opts.seriesOf === "function" ? opts.seriesOf(visible) : opts.seriesOf;
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
+  // The Goal tiles' note lines: the first sentence of the latest standing note of each Rating the viewer sees (spec 0122), read through the sight-checked Value Notes.
+  const goals = await goalNotes({ workspaceId: ws, personId: viewer, role: guest ? "guest" : ((me?.role as Actor["role"] | undefined) ?? "member") } as Actor, visible, series);
   // A Total's period is not approved yet while one of its parts' is not (spec 0058).
   const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
@@ -392,7 +410,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     numberStyle,
     attainmentMethod,
     // What the plan includes of the paid Analyses and Recipes: the same for everyone, so a saved paid result can be drawn dated and a Recipe left unrun (spec 0116).
-    plan: await (await import("./analyses-plan")).analysesPlanOf(ws), // lazy: Feature Access reaches the Prompt code, and a static import would load that too early
+    plan: await (await import("./analyses-plan")).analysesPlanOf(ws),
+    ...(goals ? { goals } : {}), // lazy: Feature Access reaches the Prompt code, and a static import would load that too early
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
     submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
   };

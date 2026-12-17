@@ -122,6 +122,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     projections: pick(full.projections, ids),
     // Only the shown Metrics' Condensed Values, like their series.
     condensed: pick(full.condensed ?? {}, ids),
+    // Only the shown Goal tiles' note extracts: a first sentence of a note, no author (rule 3).
+    ...(full.goals ? { goals: pick(full.goals, ids) } : {}),
     breakdowns: pick(full.breakdowns, ids),
     templates: [],
     // A Theme goes out as it looks, without the id of the person who made it (rule 3).
