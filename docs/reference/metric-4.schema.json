@@ -34,7 +34,7 @@
             "oneOf": [
               {
                 "type": "number",
-                "minimum": -1000,
+                "minimum": 0,
                 "maximum": 1000
               },
               {

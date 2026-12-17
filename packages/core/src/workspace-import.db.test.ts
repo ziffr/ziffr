@@ -416,6 +416,21 @@ describe("a file with a Rating", () => {
     expect(status.counts).toMatchObject({ metrics: 1, values: 1, ratingValuesSkipped: 3 });
     void w;
   });
+  it("keeps Not applicable (-1) where the Scale has that Step and drops it where it has not", async () => {
+    const { person, email } = await importer();
+    const steps = [{ label: "Low", value: 1 }, { label: "High", value: 2 }];
+    const withNa = [...steps, { label: "Not applicable", value: null }];
+    const status = await run(person, [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Rated NA", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "with", metric: { ...metricDoc, format: "ziffr.metric/4", name: "With NA", kind: "rating", scale: withNa } as never },
+      { kind: "metric", id: "r2", key: "without", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Without NA", kind: "rating", scale: steps } as never },
+      { kind: "value", metric: "r1", period: "2026-04-01", value: -1 },
+      { kind: "value", metric: "r2", period: "2026-04-01", value: -1 },
+    ]);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    expect(status.counts).toMatchObject({ metrics: 2, values: 1, ratingValuesSkipped: 1 });
+  });
 });
 
 describe("a formula over a Rating (spec 0122)", () => {
