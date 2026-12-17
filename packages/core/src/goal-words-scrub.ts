@@ -39,7 +39,9 @@ async function scrubRow(ws: string, held: { cipher: WorkspaceCipher }, kind: Kin
       held.cipher = await workspaceCipher(ws);
       opened = openFrozenData(held.cipher, kind, row.id, row.frozen);
     }
-    const scrubbed = opened && emptied(opened, metricId, noteId);
+    // A copy that cannot be opened (key missing, an old version, changed) is not a clean one: the words may be in it, so the erase stays unfinished.
+    if (!opened) throw new Error(INCOMPLETE);
+    const scrubbed = emptied(opened, metricId, noteId);
     if (!scrubbed) return false;
     // A stored copy never changes except through seal_json, which allows only the data to be sealed anew or, in plain data, a Goal entry's words
     // to go (the frozen-part triggers). It writes only if the row still holds what was read.

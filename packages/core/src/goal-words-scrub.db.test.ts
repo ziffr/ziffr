@@ -10,8 +10,10 @@ import { workspace } from "./test/db-fixtures";
 import { deleteValueNoteForGood, periodValueNotes } from "./value-notes";
 import { createViewLink, openViewLink } from "./view-links";
 import { db } from "./db";
+import * as sealedWords from "./sealed-words";
 import { finishPendingGoalScrubs, scrubErasedGoalWords } from "./goal-words-scrub";
 
+vi.mock("./sealed-words", async (orig) => ({ ...(await orig<typeof import("./sealed-words")>()), openFrozenData: vi.fn((await orig<typeof import("./sealed-words")>()).openFrozenData) }));
 const cleanups: (() => Promise<void>)[] = [];
 const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
 const today = { today: "2026-12-10" };
@@ -21,6 +23,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.mocked(sealedWords.openFrozenData).mockImplementation(((await vi.importActual<typeof import("./sealed-words")>("./sealed-words")).openFrozenData) as never);
   for (const c of cleanups.splice(0)) await c();
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
 });
@@ -92,6 +95,15 @@ describe.each([["without ZIFFR_SECRETS_KEY", undefined], ["with ZIFFR_SECRETS_KE
     await db().from("value_notes").update({ scrub_pending_at: new Date().toISOString() }).eq("workspace_id", t.w.id).eq("id", t.note.id);
     expect((await finishPendingGoalScrubs(50)).failed).toBe(0);
     expect((await db().from("value_notes").select("scrub_pending_at").eq("workspace_id", t.w.id).eq("id", t.note.id).single()).data?.scrub_pending_at).toBeNull();
+  });
+
+  it("never takes a copy it cannot open for a clean one: the erase reports incomplete and stays marked", async () => {
+    const t = await setup();
+    // Every copy reads as unopenable, also after the keys were loaded again (a key version this process lacks).
+    vi.mocked(sealedWords.openFrozenData).mockReturnValue(null);
+    await expect(deleteValueNoteForGood(t.owner, t.note.id)).rejects.toThrow();
+    const left = (await db().from("value_notes").select("scrub_pending_at").eq("workspace_id", t.w.id).eq("id", t.note.id).single()).data;
+    expect(left?.scrub_pending_at).not.toBeNull();
   });
 
   it("takes away a copy it could not check, so asking again makes a clean one", async () => {
