@@ -40,6 +40,7 @@ export const WALK: Record<string, Walk> = {
   "/stories/[id]": { skip: REDIRECT },
   "/metrics": { open: "/metrics", sees: "Metrics" },
   "/metrics/new": { open: "/metrics/new", sees: "New metric" },
+  "/metrics/new/rating": { open: "/metrics/new/rating", sees: "New rating" },
   "/metrics/[slug]": { open: "/metrics/gross-margin", sees: /gross margin/i },
   "/metrics/[slug]/[period]": { open: "/metrics/gross-margin?tab=history", follow: /^\/metrics\/gross-margin\/\d{4}-\d{2}-\d{2}$/, sees: /gross margin/i },
   "/metrics/offered/[id]": { skip: "The demo has no Offer (no second Workspace), and the page is not found there." },
