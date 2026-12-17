@@ -290,6 +290,12 @@ After **Create metric**, the Metric's page opens with the note "Metric created. 
 
 The round **i** beside the Metric's name opens a read-only panel at the side, on every tab. Right after you made the Metric it opens by itself as **What you set up**; later it is titled **About this Metric**. It holds **How it is defined** and says in plain sentences how the Metric works: how often it is counted, what a second value for the same period does (a newer value replaces the older one, the first one stays, every value is kept, or several are added up, and then the total reads **so far** until the period is closed), who may send values and by which way, when it is asked for, who sees it, its unit and decimals, its target, your Alerts and its Workflow, or "No target, Alert or Workflow yet" with **Add a target**. The panel is there for everyone who sees the Metric. It says only what you may see: **who is asked** is told to the Metric's owner alone, and people appear only as in **Who can see this**. An assistant that makes a Metric for you passes on the same sentences.
 
+### A Rating: Steps instead of a number
+
+On **New metric**, **Make a rating** opens **New rating**. A Rating is a Metric whose value is one Step of a Scale, such as 1 to 5, "Off track, At risk, On track, Done" or Yes, Maybe, No, Not applicable. Pick one of the six ready Scales or **Your own list of Steps**: two to twelve Steps, each with a label and a number that rises from one Step to the next. A Step with no number is "Not applicable"; it is left out of averages. A Rating takes one check-in per period (a newer one replaces the older, or a second one is refused), and has no unit, forecast, formula or Alert.
+
+The Scale can't be changed later. On a Rating's page, **Create a copy with a different Scale** makes a new Rating with the same description and no values; the original stays as it is. Ratings are part of paid plans: without one, the page tells you so and **Create rating** is off.
+
 ## A Metric's page
 
 The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is defined** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.

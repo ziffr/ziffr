@@ -63,6 +63,7 @@ import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
+import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
 import { RecordValue } from "./record-value";
@@ -292,6 +293,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
           <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
+          {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
