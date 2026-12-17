@@ -61,7 +61,7 @@ export function UnitProvider({ format: format0, unit: unit0, unitPosition: side0
 }
 
 /** Where "Rating" in the Format list leads: the same page with the Rating fields (spec 0122), carrying the name typed so far. */
-export const RATING_FORMAT = "rating";
+const RATING_FORMAT = "rating";
 
 /** The Format select. `withRating` adds the Rating choice (new Metric only): a Rating has Steps instead of a number, so the page shows its fields. */
 export function UnitFormat({ withRating = false }: { withRating?: boolean }) {
