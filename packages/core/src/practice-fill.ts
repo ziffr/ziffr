@@ -79,6 +79,8 @@ type Family = { pack: string | null; metrics: { metric: Metric; from: Origin }[]
 
 /** The made-up values and targets of one Metric, written. */
 async function fillOne(g: Ground, m: Metric, family: Family = { pack: null, metrics: [] }): Promise<{ values: number; targets: number }> {
+  // A Rating (spec 0122) takes only its own Steps, never a made-up number or a Target Series: nothing is written, by the ValueWriter or by set_series_values.
+  if (m.kind === "rating") return { values: 0, targets: 0 };
   const ws = g.workspaceId;
   const from = family.metrics.find((x) => x.metric.id === m.id)?.from ?? NO_ORIGIN;
   const held = await holdingsOf(ws, m.id);

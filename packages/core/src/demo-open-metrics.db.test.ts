@@ -117,7 +117,7 @@ describe("a visitor's own Metric", () => {
 
   it("a Rating's Step labels are the visitor's words: a link in one is refused before anything is written", async () => {
     const n = await count("metrics");
-    const rating = { ...base, kind: "rating", scalePreset: "1-5" } as never;
+    const rating: Record<string, unknown> = { ...base, kind: "rating", scalePreset: "1-5" };
     await expect(asVisit(() => createMetric(sara, { ...rating, scalePreset: "custom", name: "Mood", scale: [{ label: "See www.example.com", value: 1 }, { label: "Fine", value: 2 }] } as never))).rejects.toBeInstanceOf(DemoTextRefused);
     await expect(asVisit(() => createMetric(sara, { ...rating, scalePreset: "custom", name: "Mood", scale: [{ label: "Bad", value: 1 }, { label: "Mail a@b.example", value: 2 }] } as never))).rejects.toBeInstanceOf(DemoTextRefused);
     expect(await count("metrics")).toBe(n);

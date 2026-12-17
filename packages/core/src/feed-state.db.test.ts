@@ -472,3 +472,14 @@ describe("a Feed's mark follows its rows (spec 0110, the Feed's own undone set a
     expect((await submitFeedObservations(feed, set(m.slug, [3]), quiet()))[0].status).toBe("refused");
   });
 });
+
+describe("a Rating (spec 0122)", () => {
+  it("takes no set from a State Feed: Steps are never taken as rows of a set, and nothing is written", async () => {
+    const steps = [{ label: "Low", value: 1 }, { label: "Mid", value: 2 }, { label: "High", value: 3 }];
+    const { w, m, feed } = await feedOn("state", { kind: "rating", aggregation: "last", scale: steps });
+    const results = await submitFeedObservations(feed, set(m.slug, [1, 2, 3]), quiet());
+    expect(results.some((r) => r.status === "recorded")).toBe(false);
+    expect(await figure(w, m.id)).toBeNull();
+    expect((await raw(m.id)).length).toBe(0);
+  });
+});
