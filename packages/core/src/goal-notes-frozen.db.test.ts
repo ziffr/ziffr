@@ -87,6 +87,31 @@ describe("the Goal tile's note in a Snapshot", () => {
     await deleteSnapshot(t.owner, id);
   });
 
+  it("lets seal_json empty a plain copy's Goal words only for a note of this Workspace that was erased for good", async () => {
+    const saved = process.env.ZIFFR_SECRETS_KEY;
+    delete process.env.ZIFFR_SECRETS_KEY; // plain stored copies: the case this rule is for
+    try {
+      const t = await setup();
+      await t.send(4, "2026-10-01", "Secret words here. More later.");
+      const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
+      const was = (await db().from("dashboard_snapshots").select("frozen").eq("id", id).single()).data!.frozen as { data: { goals: Record<string, { note: string | null; noteId?: number }> } };
+      const key = String(t.rating.id);
+      const entry = was.data.goals[key];
+      expect(typeof entry.noteId).toBe("number");
+      const withEntry = (e: object) => ({ ...was, data: { ...was.data, goals: { ...was.data.goals, [key]: e } } });
+      const rest: Record<string, unknown> = { ...entry }; delete rest.noteId;
+      const call = (frozen: unknown) => db().rpc("seal_json", { p_workspace: t.w.id, p_table: "dashboard_snapshots", p_column: "frozen", p_id: id, p_was: was, p_new: frozen });
+      // The note was not erased: it cannot be emptied through seal_json.
+      expect((await call(withEntry({ ...rest, note: null }))).error).not.toBeNull();
+      // Erased for good: emptying is allowed, but dropping the `note` key instead of setting it null is not.
+      await db().from("value_notes").update({ words: null, erased_at: new Date().toISOString() }).eq("workspace_id", t.w.id).eq("id", entry.noteId!);
+      const noNote = { ...rest }; delete noNote.note;
+      expect((await call(withEntry(noNote))).error).not.toBeNull();
+      expect((await call(withEntry({ ...rest, note: null }))).error).toBeNull();
+      expect(JSON.stringify((await db().from("dashboard_snapshots").select("frozen").eq("id", id).single()).data)).not.toContain("Secret words");
+    } finally { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; }
+  });
+
   it("hides other people's names from a Guest in the stored words, and a frozen link without names", async () => {
     const t = await setup();
     const name = String((await db().from("profiles").select("name").eq("id", t.sara).single()).data?.name);

@@ -3,7 +3,9 @@
 -- seal_json change `frozen.data` only into one sealed text. This adds the one other change it may make to plain data: the words of
 -- a Goal tile entry (`data.goals.<metric>.note` becomes null and its `noteId` goes). Everything else stays as it was; sealed data
 -- is untouched by this rule (frozen_data_resealed still decides there).
-create function frozen_goal_notes_emptied(old jsonb, new jsonb) returns boolean language sql immutable as $$
+-- Exact: each entry that changes must name a note (`noteId`) of this same Workspace that was erased for good, so no call can empty a note that
+-- was not erased.
+create function frozen_goal_notes_emptied(old jsonb, new jsonb, ws uuid) returns boolean language sql stable as $$
   select coalesce(
     (old - 'data') = (new - 'data')
     and jsonb_typeof(old -> 'data') = 'object' and jsonb_typeof(new -> 'data') = 'object'
@@ -17,10 +19,12 @@ create function frozen_goal_notes_emptied(old jsonb, new jsonb) returns boolean 
       where o.value is distinct from n.value
         and not (jsonb_typeof(o.value) = 'object' and jsonb_typeof(n.value) = 'object'
                  and (o.value - 'note' - 'noteId') = (n.value - 'note' - 'noteId')
-                 and n.value -> 'note' = 'null'::jsonb and not n.value ? 'noteId')
+                 and coalesce(n.value -> 'note' = 'null'::jsonb, false) and not n.value ? 'noteId'
+                 and jsonb_typeof(o.value -> 'noteId') = 'number'
+                 and exists (select 1 from value_notes v where v.workspace_id = ws and v.id = (o.value ->> 'noteId')::bigint and v.erased_at is not null))
     ), false)
 $$;
-revoke all on function frozen_goal_notes_emptied(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function frozen_goal_notes_emptied(jsonb, jsonb, uuid) from public, anon, authenticated;
 
 create or replace function dashboard_snapshots_keep_frozen() returns trigger language plpgsql as $$
 begin
@@ -40,7 +44,7 @@ begin
        and old.frozen is not null and new.frozen is not null
        and ((frozen_without_labels(new.frozen) = frozen_without_labels(old.frozen) and frozen_labels_resealed(old.frozen, new.frozen))
             or frozen_data_resealed(old.frozen, new.frozen)
-            or frozen_goal_notes_emptied(old.frozen, new.frozen))
+            or frozen_goal_notes_emptied(old.frozen, new.frozen, new.workspace_id))
      ) then
     raise exception 'A Snapshot''s numbers never change.' using errcode = 'ZF403';
   end if;
