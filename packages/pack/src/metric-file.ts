@@ -153,8 +153,10 @@ export function metricFileSchema3(base: Schema): Schema {
 }
 
 /** The JSON Schema of ziffr.metric/4: as /3, with the Rating kind and its Scale (spec 0122). */
-export const METRIC_FILE_4_SCHEMA: Schema = (() => {
-  const base = METRIC_FILE_3_SCHEMA;
+export const METRIC_FILE_4_SCHEMA: Schema = metricFileSchema4(METRIC_FILE_3_SCHEMA);
+
+/** Schema /4 made from schema /3 (the Workspace Export makes it from its own looser /3): the same file, with the kind and the Scale. */
+export function metricFileSchema4(base: Schema): Schema {
   const { format, ...rest } = base.properties!;
   void format;
   return {
@@ -173,7 +175,7 @@ export const METRIC_FILE_4_SCHEMA: Schema = (() => {
       ...rest,
     },
   };
-})();
+}
 
 /** The schemas a Metric file is checked against, by its format; /3 is the newest and left out, it is the Metric file's own. */
 export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema; v4?: Schema };

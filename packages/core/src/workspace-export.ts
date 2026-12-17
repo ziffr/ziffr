@@ -46,6 +46,7 @@ import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
+import { scaleOf } from "./rating-scale";
 import type { WorkflowTemplateFile } from "@ziffr/pack/workflow-template-file";
 import type { Metric, SlideShape, Slot, WidgetSettings, WorkflowConfig, Widget } from "./types";
 import { otherNamesFrom } from "./other-names";
@@ -317,9 +318,12 @@ async function metricRecords(c: Ctx): Promise<void> {
     let formula: string | undefined;
     // A Total's formula only names its parts for the core's own rules: its list goes in a record of its own.
     if (m.formula && !m.total && !fromOffered) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
+    // A Rating carries its kind and Scale in format /4; an older Ziffr refuses that file with "this Ziffr reads ..." (spec 0122).
+    const scale = m.kind === "rating" ? scaleOf(m.scale) : null;
+    if (m.kind === "rating" && !scale) { skip("Metric", name, "Left out: its Scale cannot be read."); continue; }
     const file: MetricFile = {
       // The newer format only for a Metric that has a Calculation Note, so an older Ziffr reads every other (spec 0060).
-      format: note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
+      format: scale ? "ziffr.metric/4" : note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(scale ? { kind: "rating" as const, scale } : {}), ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
       ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: m.submission_rule,
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}), ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method } : {}),

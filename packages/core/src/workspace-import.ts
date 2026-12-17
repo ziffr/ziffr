@@ -996,6 +996,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, period: f.period,
       submissionRule: f.submissionRule, polarity: f.polarity, aggregation: f.aggregation, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null,
       attainmentMethod: f.attainmentMethod ?? null,
+      // A Rating (spec 0122) goes through createMetric, which holds the plan's gate and reads the Scale in full.
+      ...(f.kind === "rating" ? { kind: "rating" as const, scale: f.scale } : {}),
       // The file is untrusted: only a real `true` hides (the check holds it to a boolean); an older file has none.
       hidden: r.hidden === true,
       // A Derived Metric takes no values, so no Source.

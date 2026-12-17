@@ -27,3 +27,12 @@ describe("a Rating in a Metric file", () => {
     expect(old.ok).toBe(false);
   });
 });
+
+describe("a Rating in a Pack", () => {
+  it("is refused: the catalog holds no kind or Scale, so it would arrive as a Number", async () => {
+    const { checkPackValue } = await import("./pack");
+    const text = JSON.stringify({ format: "ziffr.pack/1", id: "ziffr/r", name: "R", version: "1.0.0", summary: "S", author: { name: "A" }, license: "MIT", contents: { metrics: [{ key: "mood", metric: { ...base, scale: steps } }] } });
+    const r = checkPackValue(JSON.parse(text));
+    expect(r.ok ? "" : JSON.stringify(r.problems)).toMatch(/A Rating cannot be part of a Pack/);
+  });
+});
