@@ -16,7 +16,7 @@ import { foldInto, foldKeepsFigure, orderBlocks, partsOf, planFigureBlocks, setB
 import { rawSettings } from "./raw-settings";
 import type { Metric } from "./types";
 import { ratingRowOf, ratingValueRefusal } from "./rating-values";
-import { scaleOf, stepOfNumber } from "./rating-scale";
+import { scaleOf, takesValue } from "./rating-scale";
 
 /** What recording a value did: the value's id, the outcome, what was there before and what is there now. */
 export type Recorded = { /** The value lies outside the Metric's Allowed range and its period waits for Approval (range-hold.ts). */ heldOutsideRange?: boolean; /** The Metric has a range and the value fits it: a hold of the range on the period ended with the write. */ fitsRange?: boolean; observation_id: number; outcome: string; before: number | string | null; after: number | string; earlier: number; /** Who entered the value this one replaced, when that was a Filled-in Value (spec 0046). */ replacedFilledIn?: string | null };
@@ -125,7 +125,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       : planFigure(aggregation, { stored: before, live: opens ? valueRows.map((r) => r.value as number) : null, summary: opens ? summary : null, value, replacesFilledIn });
     const after = plan.after;
     // The second wall: the figure the period ends up with is a Step too, and a Rating's values are never added to one another.
-    if (rating && (!scale || op === "add" || !stepOfNumber(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
+    if (rating && (!scale || op === "add" || !takesValue(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
     const [baselineId, rawId] = await reserveIds("raw_records", 2);
     const rawNumber = written(cipher, "raw_records", rawId, value);
     const baseNumber = plan.baseline === null ? null : written(cipher, "raw_records", baselineId, plan.baseline);

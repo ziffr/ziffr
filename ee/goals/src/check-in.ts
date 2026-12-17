@@ -27,7 +27,7 @@ export async function ratingCheckIn(actor: Actor, metricId: number): Promise<Che
   const na = notApplicableLabel(scale);
   const steps = numberedSteps(scale).map((s) => ({ label: s.label, value: s.value }));
   if (na !== null) steps.push({ label: na, value: NOT_APPLICABLE_VALUE });
-  return { metricId: offer.metricId, name: offer.name, question: CHECK_IN_QUESTION, steps, askNote: offer.notes !== false };
+  return { metricId: offer.metricId, name: offer.name, question: CHECK_IN_QUESTION, steps, askNote: offer.notes === true };
 }
 
 /** Records a check-in: one Step (a number of the Scale, or -1 for Not applicable where the Scale has it) and an optional Value Note, together, through the same
