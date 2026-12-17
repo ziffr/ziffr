@@ -102,6 +102,19 @@ describe("chargeCreation", () => {
     await expect(visit(() => chargeCreation(demo, who, "convert-actions:makeDeck", SECRET))).rejects.toThrow(DemoSizeRefused);
   });
 
+  it("counts a copy of a Rating like any Metric: under the Metrics key, and refuses the copy past the address's share", async () => {
+    const copy = "metrics/new/rating/actions:copyRatingWithScaleAction";
+    await visit(() => chargeCreation(demo, who, "actions:createMetric", SECRET));
+    await visit(() => chargeCreation(demo, who, copy, SECRET));
+    // One counter for making a Metric, a Rating and a copy: a visitor cannot get more by switching between them.
+    expect(bumps()[2].p_key).toBe(bumps()[0].p_key);
+    const share = demoCreationShare(DEMO_ROW_CAPS.metrics);
+    counts.push(share.address + 1);
+    await expect(visit(() => chargeCreation(demo, who, copy, SECRET))).rejects.toBeInstanceOf(DemoSizeRefused);
+    counts.push(1, share.network + 1);
+    await expect(visit(() => chargeCreation(demo, who, copy, SECRET))).rejects.toThrow(DemoSizeRefused);
+  });
+
   it("costs nothing for an action that makes nothing capped or outside a visit, and refuses closed without an address", async () => {
     await visit(() => chargeCreation(demo, who, "canvas-actions:updateWidget", SECRET));
     await chargeCreation(demo, who, "canvas-actions:createDashboardNamed", SECRET);

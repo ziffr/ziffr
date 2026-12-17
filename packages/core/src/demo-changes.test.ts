@@ -80,6 +80,9 @@ describe("demoAllows", () => {
     expect(demoClassOf("design-actions:addViewDesign")).toEqual({ class: "blocked", reason: "reaches-outside" });
     expect(demoClassOf("pack-actions:installPack")).toEqual({ class: "blocked", reason: "reaches-outside" });
     expect(demoClassOf("canvas-actions:setShare")).toEqual({ class: "limited", limit: "shares" });
+    // A copy of a Rating is a new Metric: it counts toward the same limit as making one.
+    expect(demoClassOf("metrics/new/rating/actions:copyRatingWithScaleAction")).toEqual({ class: "limited", limit: "metrics" });
+    expect(demoClassOf("metrics/new/rating/actions:createRatingAction")).toEqual({ class: "limited", limit: "metrics" });
     // Ticket 11 keeps these blocked: a person outside the demo, a deletion and a hand-over, Workflows, the Setup Guide's way of being asked.
     expect(demoClassOf("team-actions:addContact")).toEqual({ class: "blocked", reason: "reaches-outside" });
     expect(demoClassOf("team-actions:removeContact")).toEqual({ class: "blocked", reason: "reaches-outside" });
