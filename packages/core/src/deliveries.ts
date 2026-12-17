@@ -2,6 +2,9 @@
 // says. Every Delivery belongs to the Workspace of what it is about, and is recorded in the Outbox. Email ones are
 // also sent once mail is set up (spec 0004, mail.ts), Slack ones once the workspace connects Slack (spec 0007,
 // slack-send.ts); WhatsApp ones once it connects its own number (whatsapp-send.ts); tickets are still simulated.
+import { CHECK_IN_QUESTION, scaleOf, stepsInWords } from "./rating-scale";
+import type { Actor } from "./actor";
+import { featureAccess } from "./feature-access";
 import { feedIdsAmong } from "./feed-people";
 import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
@@ -168,7 +171,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens }] = await Promise.all([
-    db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at").eq("id", input.metricId).single(),
+    db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at, kind, scale").eq("id", input.metricId).single(),
     // A Contact is reached by the details this workspace keeps for them; a member by their own.
     db().from("profiles").select("*").eq("id", input.submitterId).single().then(async (r) => {
       if (!r.data) return r;
@@ -215,7 +218,12 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // reminder alike. Only a value counts here: a locked period without one may still be asked for a late value.
   if (await numberIsIn(metric.workspace_id, metric.id, period)) return false;
   const label = period !== current ? `for ${periodLabel(period, metric.period as Period, ys)}` : CURRENT_PERIOD[metric.period as Period];
-  const question = `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;
+  // A Rating (Goal check-in) asks how it is going and offers its Steps in order; after a lapse no Prompt is sent for it (it takes no new value).
+  const ratingScale = metric.kind === "rating" ? scaleOf(metric.scale) : null;
+  if (metric.kind === "rating" && (!ratingScale || (await featureAccess({ workspaceId: metric.workspace_id } as Actor, "goals_ratings")).value === false)) return false;
+  const question = ratingScale
+    ? `${input.note ? `${input.note} ` : ""}${CHECK_IN_QUESTION} ${metric.name} ${label}: reply with one of ${stepsInWords(ratingScale)}.`
+    : `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;
   // The person's chosen ways count only where the Metric accepts answers; else the first way both allow that reaches
   // them (prompt-route.ts). With none, the Prompt waits in the Outbox and the owner is told, never sent elsewhere.
   // An explicit way (ask me now) is one way; the person's list is every way they chose, at once.

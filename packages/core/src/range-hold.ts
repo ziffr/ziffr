@@ -24,8 +24,10 @@ export type RangeCheck = { hold: { approval_for: string | null; note: string } |
 
 /** The range a Metric holds for a write. Fails closed: a range that is stored but cannot be opened refuses the write. */
 export async function rangeForWrite(ws: string, metricId: number): Promise<AllowedRange> {
-  const { data, error } = await db().from("metrics").select("id, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  const { data, error } = await db().from("metrics").select("id, kind, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
   if (error) throw new Error("The value could not be recorded. Try again in a moment.");
+  // A Rating takes Steps and Not applicable (-1), never an amount: no range judges it, whatever a row holds (spec 0122).
+  if (data?.kind === "rating") return { min: null, max: null };
   const range = rangeOf(await openOne("metrics", ws, data));
   const stored = Boolean(data?.allowed_min_sealed || data?.allowed_max_sealed);
   if (stored && !hasRange(range)) throw new Error("The value could not be recorded. Try again in a moment.");

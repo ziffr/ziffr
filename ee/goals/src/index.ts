@@ -29,3 +29,5 @@ export async function copyRatingWithScale(actor: Actor, metricId: number, scale:
     kind: "rating", scalePreset: scale.scalePreset, scale: scale.scale,
   }, effects, origin);
 }
+
+export { CHECK_IN_QUESTION, ratingCheckIn, recordCheckIn, type CheckIn } from "./check-in";

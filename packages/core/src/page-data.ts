@@ -1,5 +1,7 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { checkInSteps, scaleOf } from "./rating-scale";
+import { featureAccess } from "./feature-access";
 import { withoutAllowedRange } from "./outsider-cut";
 import { analysesPlanOf } from "./analyses-plan";
 import { choosable } from "./connectors/index";
@@ -502,7 +504,16 @@ export async function submissionForm(code: string, demoVisit = false) {
   // The page wears the Workspace's Theme (ticket #542): only its look (name, logo, colours, fonts) goes to the browser.
   const look = publicLook(String(token.workspace_id), await workspaceLook(String(token.workspace_id)));
   const asked = (await askedPeriods(String(token.workspace_id), metric, token as Token, period, yearStart)).map((start) => ({ start, label: periodLabel(start, metric.period, yearStart) }));
-  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)) };
+  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)), steps: await checkInStepsOf(metric, String(token.workspace_id)) };
+}
+
+/** The Steps a Rating's form link offers (Goal check-in), or null for a Number Metric and for a Rating whose plan has lapsed (it takes no new value then).
+ * Only the Steps' words and numbers go to the browser of the link's holder, who answers for this Metric; nothing else of the Scale. */
+async function checkInStepsOf(metric: Metric, workspaceId: string): Promise<{ label: string; value: number }[] | null> {
+  if (metric.kind !== "rating") return null;
+  const scale = scaleOf(metric.scale);
+  if (!scale || (await featureAccess({ workspaceId } as Actor, "goals_ratings")).value === false) return null;
+  return checkInSteps(scale);
 }
 
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */

@@ -3,7 +3,7 @@
 // database. After a lapse of the paid plan nothing new is recorded for a Rating, while what exists stays readable (spec 0122, Paid).
 import { Refused, type Actor } from "./actor";
 import { db } from "./db";
-import { scaleOf, stepOfNumber, stepsInWords } from "./rating-scale";
+import { scaleOf, stepsInWords, takesValue } from "./rating-scale";
 import type { Metric } from "./types";
 
 /** The outcome name of a value that is no Step of the Scale (and, for a lapsed plan, of a Rating that takes no new value). */
@@ -20,10 +20,11 @@ export async function ratingValueRefusal(metric: Pick<Metric, "kind" | "scale" |
   const scale = scaleOf(metric.scale);
   if (!scale) return { outcome: NOT_A_STEP, detail: "This Rating's Scale could not be read, so nothing is recorded for it." };
   if (breakdown) return { outcome: NOT_A_STEP, detail: "A Rating takes a Step, with no breakdown." };
-  if (!stepOfNumber(scale, value)) return { outcome: NOT_A_STEP, detail: say ? `${metric.name} is a Rating: a value is one of its Steps: ${stepsInWords(scale)}.` : "This Metric is a Rating: a value is one of the Steps of its Scale." };
+  // The plan comes first: a lapsed Workspace is told nothing of the Scale, not even by a wrong value.
   // Imported where it is used: a static import here ties the submission path to the plan code (and everything it reads), which changes the load order of modules that tests replace.
   const { featureAccess } = await import("./feature-access");
   if ((await featureAccess({ workspaceId } as Actor, "goals_ratings")).value === false) return { outcome: NOT_A_STEP, detail: RATING_LAPSED_WORDS };
+  if (!takesValue(scale, value)) return { outcome: NOT_A_STEP, detail: say ? `${metric.name} is a Rating: a value is one of its Steps: ${stepsInWords(scale)}.` : "This Metric is a Rating: a value is one of the Steps of its Scale." };
   return null;
 }
 

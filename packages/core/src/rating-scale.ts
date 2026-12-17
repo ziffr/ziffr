@@ -17,7 +17,7 @@ export const SCALE_STEPS_MAX = 12;
 export const STEP_LABEL_MAX = 40;
 /** The largest size of a whole Scale as stored (JSON text), in characters. */
 export const SCALE_JSON_MAX = 1024;
-/** The Step numbers lie between minus and plus this. */
+/** The Step numbers lie between 0 and this. */
 export const STEP_VALUE_LIMIT = 1000;
 
 /** The kinds a Metric has: Number is every Metric made before and the default. */
@@ -62,7 +62,7 @@ export function readScale(input: unknown): Scale {
       steps.push({ label, value: null });
       continue;
     }
-    if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > STEP_VALUE_LIMIT) throw new Refused(`A Step number is a number between -${STEP_VALUE_LIMIT} and ${STEP_VALUE_LIMIT}.`);
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > STEP_VALUE_LIMIT) throw new Refused(`A Step number is a number between 0 and ${STEP_VALUE_LIMIT}: a Scale's own Steps are never negative (-1 is Not applicable).`);
     if (v <= last) throw new Refused("The Step numbers rise from the first Step to the last.");
     last = v;
     steps.push({ label, value: v });
@@ -93,15 +93,25 @@ export function stepOfNumber(scale: Scale, value: number): Step | null {
 
 /** The words a person reads for a recorded number: the Step's label, or the number itself when no Step has it. */
 export function stepLabel(scale: Scale, value: number): string {
-  return stepOfNumber(scale, value)?.label ?? String(value);
+  return stepOfNumber(scale, value)?.label ?? (value === NOT_APPLICABLE_VALUE ? notApplicableLabel(scale) : null) ?? String(value);
 }
+
+/** The reserved stored value of "Not applicable" (see rating-reader.ts, which reads it for calculations). */
+export const NOT_APPLICABLE_VALUE = -1;
+
+/** The label of the Scale's Not applicable Step, or null when it has none. */
+export const notApplicableLabel = (scale: Scale): string | null => scale.find((s) => s.value === null)?.label ?? null;
+
+/** Whether a number a person or program sent is a value this Scale takes: one of its numbered Steps, or -1 when the Scale has the Not applicable Step. */
+export const takesValue = (scale: Scale, value: number): boolean => stepOfNumber(scale, value) !== null || (value === NOT_APPLICABLE_VALUE && notApplicableLabel(scale) !== null);
 
 /** The numbered Steps of a Scale: what charts, averages and trends work on. */
 export const numberedSteps = (scale: Scale): (Step & { value: number })[] => scale.filter((s): s is Step & { value: number } => s.value !== null);
 
 /** The numbers a value may be, in words, for the refusal of one that is not a Step. */
 export function stepsInWords(scale: Scale): string {
-  return numberedSteps(scale).map((s) => (String(s.value) === s.label ? s.label : `${s.value} (${s.label})`)).join(", ");
+  const na = notApplicableLabel(scale);
+  return [...numberedSteps(scale).map((s) => (String(s.value) === s.label ? s.label : `${s.value} (${s.label})`)), ...(na ? [`${NOT_APPLICABLE_VALUE} (${na})`] : [])].join(", ");
 }
 
 /** The Step nearest an average of Step numbers; on a tie the lower Step wins, the careful side (spec 0122, Roll-up). */
@@ -127,6 +137,8 @@ export function ratingChangeRefusal(current: Record<string, unknown>, next: Reco
   if (!scale) return "This Rating's Scale could not be read, so it is not changed.";
   for (const [col, words] of Object.entries(RATING_FIXED)) if (col in next && String(next[col] ?? "") !== String(current[col] ?? "")) return `A Rating's ${words} cannot be changed.`;
   if ("submission_rule" in next && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(next.submission_rule)) return "A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.";
+  // A Step is no amount, so no range of amounts applies: -1 (Not applicable) would lie outside it. Clearing one is allowed.
+  for (const col of ["allowed_min", "allowed_max"]) if (col in next && next[col] !== null && next[col] !== undefined) return "A Rating has no allowed range: its values are Steps of its Scale.";
   for (const col of ["target_min", "target_max"]) {
     const v = col in next ? next[col] : current[col];
     const n = v === null || v === undefined ? null : Number(v);
@@ -138,3 +150,13 @@ export function ratingChangeRefusal(current: Record<string, unknown>, next: Reco
 
 /** Why an Analysis refuses a Rating (spec 0122): it works on figures, and a Rating's values are Steps. */
 export const RATING_NOT_ANALYSED = "An Analysis works on figures. A Rating's values are Steps, so it takes none.";
+
+/** The words a Rating's Prompt asks with (GLOSSARY: Check-in); never the Metric's own wording. */
+export const CHECK_IN_QUESTION = "How is this going, and what changed?";
+
+/** The answer choices of a check-in, in the Scale's order, Not applicable last with its reserved number -1 where the Scale has it. */
+export function checkInSteps(scale: Scale): { label: string; value: number }[] {
+  const steps = numberedSteps(scale).map((s) => ({ label: s.label, value: s.value }));
+  const na = notApplicableLabel(scale);
+  return na === null ? steps : [...steps, { label: na, value: NOT_APPLICABLE_VALUE }];
+}

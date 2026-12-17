@@ -36,7 +36,7 @@ import { STARTER_THEME } from "./standard-themes";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
 import { cleanAllowedRange, hasRange, judgeAgainstRange, type AllowedRange } from "./allowed-range";
-import { readScale, stepOfNumber, type Scale } from "./rating-scale";
+import { readScale, takesValue, type Scale } from "./rating-scale";
 import { addSubmitters, createMetric, saveSeriesRows, updateMetricDetails, type MetricEffects } from "./metrics";
 import { setMetricTags } from "./tags";
 import { shareWithGroup } from "./sharing";
@@ -979,7 +979,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         // A Derived Metric is computed: a file that carries values for one has them left out, and says so.
         if (m.derived) return bump("derivedValuesSkipped");
         // A Rating holds only a Step of its Scale and no breakdown (spec 0122): the file is untrusted, so anything else is left out and counted.
-        if (m.scale && (r.breakdown?.length || !stepOfNumber(m.scale, r.value))) {
+        if (m.scale && (r.breakdown?.length || !takesValue(m.scale, r.value))) {
           const f = figures.get(r.metric) ?? { id: m.id, derived: false, count: 0, sum: 0, sumAbs: 0 };
           const left = f.left ?? { count: 0, sum: 0, sumAbs: 0 };
           f.left = { count: left.count + 1, sum: left.sum + r.value, sumAbs: left.sumAbs + Math.abs(r.value) };

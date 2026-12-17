@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Refused } from "./actor";
-import { SCALE_PRESETS, nearestStep, readScale, scaleFromChoice, scaleOf, stepLabel, stepOfNumber, stepsInWords } from "./rating-scale";
+import { SCALE_PRESETS, nearestStep, readScale, scaleFromChoice, scaleOf, stepLabel, stepOfNumber, stepsInWords, takesValue, type Scale } from "./rating-scale";
 
 const steps = (...labels: string[]) => labels.map((label, i) => ({ label, value: i + 1 }));
 
@@ -43,7 +43,12 @@ describe("scaleFromChoice and reading", () => {
     expect(stepOfNumber(s, 3)?.label).toBe("Yes");
     expect(stepOfNumber(s, 2.5)).toBeNull();
     expect(stepLabel(s, 1)).toBe("No");
-    expect(stepsInWords(s)).toBe("1 (No), 2 (Maybe), 3 (Yes)");
+    expect(stepsInWords(s)).toBe("1 (No), 2 (Maybe), 3 (Yes), -1 (Not applicable)");
+    // -1 is the recorded Not applicable, only for a Scale that has the Step, and it reads as that Step's label.
+    expect(takesValue(s, -1)).toBe(true);
+    expect(takesValue(SCALE_PRESETS["yes-no"].steps as unknown as Scale, -1)).toBe(false);
+    expect(stepLabel(s, -1)).toBe("Not applicable");
+    expect(() => readScale([{ label: "Low", value: -1 }, { label: "High", value: 2 }])).toThrow(/never negative/);
   });
   it("takes the lower Step on a tie", () => {
     const s = SCALE_PRESETS["1-4-status"].steps.map((x) => ({ ...x }));

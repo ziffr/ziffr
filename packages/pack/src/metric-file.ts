@@ -169,7 +169,7 @@ export function metricFileSchema4(base: Schema): Schema {
       kind: { enum: ["number", "rating"], description: "What its values are; left out, number." },
       scale: {
         type: "array", minItems: SCALE_LIMITS.stepsMin, maxItems: SCALE_LIMITS.stepsMax,
-        items: { type: "object", properties: { label: { ...plainText(SCALE_LIMITS.label), minLength: 1 }, value: { oneOf: [{ type: "number", minimum: -SCALE_LIMITS.value, maximum: SCALE_LIMITS.value }, { type: "null" }] } }, required: ["label", "value"], additionalProperties: false },
+        items: { type: "object", properties: { label: { ...plainText(SCALE_LIMITS.label), minLength: 1 }, value: { oneOf: [{ type: "number", minimum: 0, maximum: SCALE_LIMITS.value }, { type: "null" }] } }, required: ["label", "value"], additionalProperties: false },
         description: "The Steps of a Rating, lowest first; a Step with the value null is “Not applicable” and counts in no average.",
       },
       ...rest,

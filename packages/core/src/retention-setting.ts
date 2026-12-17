@@ -104,8 +104,8 @@ export type PeriodCount = { period_start: string; values_held: number; breakdown
 /** The states of a period that its Workflow has not finished: such a period is held back. */
 const OPEN_STATES = ["asked", "submitted", "approval"];
 
-type Row = Pick<Metric, "id" | "slug" | "name" | "owner_id" | "period" | "aggregation" | "formula"> & { retention: unknown; retention_pending: unknown; archived_at?: string | null };
-const COLUMNS = "id, slug, name, owner_id, period, aggregation, formula, retention, retention_pending, archived_at";
+type Row = Pick<Metric, "id" | "slug" | "name" | "owner_id" | "period" | "aggregation" | "formula" | "kind"> & { retention: unknown; retention_pending: unknown; archived_at?: string | null };
+const COLUMNS = "id, slug, name, owner_id, period, aggregation, formula, kind, retention, retention_pending, archived_at";
 
 /** The Metric, when the actor sees it and may set its Retention: Owners and Admins, and the Metric's own Metric Owner;
  * never a Guest or a key, never in the demo. A Metric of another Workspace, a hidden one and a missing one are refused
@@ -136,9 +136,9 @@ function parsed(raw: unknown): Retention | null {
  * condensed, Derived Metrics that read it), what the Metric holds older than the keep time, and the plan the rules
  * make of it. The preview and the daily job both ask here, so what a person was shown is what the job works from.
  * Reads only. */
-export async function planRetention(ws: string, m: Pick<Row, "id" | "slug" | "period" | "aggregation" | "formula">, setting: Retention, today: string, ys: YearStart, metrics: Metric[]) {
+export async function planRetention(ws: string, m: Pick<Row, "id" | "slug" | "period" | "aggregation" | "formula" | "kind">, setting: Retention, today: string, ys: YearStart, metrics: Metric[]) {
   const none = { problem: null as string | null, derivedReaders: 0, cutoff: keptFrom(today, setting.keep_months), held: [] as PeriodCount[], plan: null as unknown as RetentionPlan, targetRows: [] as { period_start: string }[], projectionRows: [] as { period_start: string }[] };
-  const metric: RetentionMetric = { period: m.period as Period, aggregation: m.aggregation, formula: m.formula };
+  const metric: RetentionMetric = { period: m.period as Period, aggregation: m.aggregation, formula: m.formula, kind: m.kind };
   const problem = retentionProblem(setting, metric);
   if (problem) return { ...none, problem };
   const readers = metrics.filter((o) => o.formula && formulaInputs(o.formula).includes(m.slug));
@@ -262,7 +262,7 @@ async function previewEverything(actor: Actor, rawSetting: unknown) {
   for (const m of (data ?? []) as Row[]) {
     // Only Metrics the Owner sees, with no Retention in force or waiting.
     if (!ctx.visible.has(m.id) || storedRetention(m.retention) || storedPending(m.retention_pending)) continue;
-    const why = retentionProblem(setting, { period: m.period as Period, aggregation: m.aggregation, formula: m.formula });
+    const why = retentionProblem(setting, { period: m.period as Period, aggregation: m.aggregation, formula: m.formula, kind: m.kind });
     if (why) reasons.set(why, (reasons.get(why) ?? 0) + 1);
     else candidates.push(m);
   }
@@ -347,7 +347,7 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
     await audit(actor, { kind: "metric.retention_set", object: { type: "metric", id: m.id, name: m.name }, details: { from: summary(active), to: "none" } });
     return { pending: null, changed: true };
   }
-  const problem = retentionProblem(setting, { period: m.period as Period, aggregation: m.aggregation, formula: m.formula });
+  const problem = retentionProblem(setting, { period: m.period as Period, aggregation: m.aggregation, formula: m.formula, kind: m.kind });
   if (problem) throw new Error(problem);
   // The same setting again, with the counts shown: how a Retention the job holds back or stopped is confirmed anew.
   const again = Boolean(active) && JSON.stringify(active) === JSON.stringify(setting) && !waiting && confirm.shown !== null;
@@ -471,9 +471,9 @@ export async function announceDefaultRetention(actor: Actor, m: Pick<Row, "id" |
 
 /** Refuses a change to a Metric's period or Aggregation that would leave its Retention, in force or waiting, with
  * something it cannot do (a Metric with Aggregation none cannot be condensed). Words for people. */
-export function assertRetentionFits(m: { retention?: unknown; retention_pending?: unknown; formula?: string | null }, next: { period: Period; aggregation: Metric["aggregation"] }): void {
+export function assertRetentionFits(m: { retention?: unknown; retention_pending?: unknown; formula?: string | null; kind?: string | null }, next: { period: Period; aggregation: Metric["aggregation"] }): void {
   for (const r of [storedRetention(m.retention), storedPending(m.retention_pending)?.retention ?? null]) {
-    const problem = r ? retentionProblem(r, { ...next, formula: m.formula }) : null;
+    const problem = r ? retentionProblem(r, { ...next, formula: m.formula, kind: m.kind }) : null;
     if (problem) throw new Error(`Its Retention would no longer fit: ${problem} Turn the Retention off first.`);
   }
 }

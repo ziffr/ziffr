@@ -179,6 +179,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   if (input.kind !== undefined && input.kind !== "number" && input.kind !== "rating") throw new MetricChangeRefused("A Metric is a Number or a Rating.");
   if (input.scale !== undefined && input.kind !== "rating") throw new MetricChangeRefused("A Scale belongs to a Rating: set kind to rating.");
   const rating = input.kind === "rating";
+  if (rating && (input.allowed_min != null || input.allowed_max != null)) throw new MetricChangeRefused("A Rating has no allowed range: its values are Steps of its Scale.");
   if (rating && input.scale === undefined) throw new MetricChangeRefused("A Rating needs a Scale: a preset's id or a list of Steps.");
   const range = rangeAsked(input);
   // The targets are held against the range now, by the rule the update uses, so a refused range creates nothing and prompts nobody.

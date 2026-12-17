@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { latestOfEach, resolverFrom, seriesBy } from "./display-periods";
 import { periodEnd, type YearStart } from "./periods";
 import {
-  CANNOT_CONDENSE, CANCEL_DAYS, DERIVED_HAS_NONE, MAX_KEEP_MONTHS, MIN_KEEP_MONTHS, canCondense, condense, condensesInto, firstRunDay, keptFrom, parseRetention, reminderDay, retentionPlan, retentionProblem, seriesFromParts,
+  CANNOT_CONDENSE, RATING_NOT_CONDENSED, CANCEL_DAYS, DERIVED_HAS_NONE, MAX_KEEP_MONTHS, MIN_KEEP_MONTHS, canCondense, condense, condensesInto, firstRunDay, keptFrom, parseRetention, reminderDay, retentionPlan, retentionProblem, seriesFromParts,
   type CondenseInto, type Retention, type RetentionMetric,
 } from "./retention-rules";
 import { partOfPoint, valueOfParts, type Part } from "./condensed-parts";
@@ -296,5 +296,15 @@ describe("a series before and after condensing", () => {
         { numRuns: Math.ceil(numRuns / 2), seed },
       );
     }
+  });
+});
+
+describe("a Rating is never condensed (spec 0122)", () => {
+  it("refuses condensing in words, so Not applicable (-1) cannot be carried into a span's last value, and still allows delete", () => {
+    const rating = { period: "week" as const, aggregation: "last" as const, kind: "rating" };
+    expect(canCondense(rating)).toBe(false);
+    expect(retentionProblem({ keep_months: 13, then: "condense", into: "month" }, rating)).toBe(RATING_NOT_CONDENSED);
+    expect(retentionProblem({ keep_months: 13, then: "delete" }, rating)).toBeNull();
+    expect(retentionProblem({ keep_months: 13, then: "condense", into: "month" }, { ...rating, kind: "number" })).toBeNull();
   });
 });

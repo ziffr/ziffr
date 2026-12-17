@@ -202,7 +202,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Rating shows its latest check-in: Steps are never added up.
   const aggregation = (isRating ? "last" : pick(input.aggregation, AGGREGATIONS, "sum")) as Aggregation;
   // The Workspace's default Retention is copied in, waiting its 7 days like any confirmed one (spec 0033).
-  const retentionPending = await defaultRetentionFor(actor.workspaceId, actor.personId, { period, aggregation });
+  const retentionPending = await defaultRetentionFor(actor.workspaceId, actor.personId, { period, aggregation, kind: isRating ? "rating" : "number" });
   // The description is sealed for its row, so the row's id is taken first (spec 0028).
   const [metricId] = await reserveIds("metrics", 1);
   // The name and the Target Range are sealed with it, for the same row (ticket #248).

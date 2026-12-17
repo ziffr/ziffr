@@ -10,8 +10,12 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Check-in**:
+How a Rating is asked for: the Prompt asks "How is this going, and what changed?" and offers the Scale's Steps in order (Not applicable last, where the Scale has it); the person picks one and may add a Value Note, and both are recorded together as one value. Paid with the Rating (`goals_ratings`): after a lapse no Prompt is sent and no new check-in is taken. Weekly is the default How often when making a Rating.
+_Avoid_: Survey, poll, pulse
+
 **Rating**:
-A Metric of the kind "rating" (the other kind is the default, a number): its value is one Step of a fixed Scale, such as 1 to 5 or Yes, Maybe, No, instead of a free number. Paid feature (`goals_ratings`); an existing Rating stays readable, exportable and shown after a lapse, but takes no new value. The Scale and the kind cannot be changed after creation; a wrong Scale means "Create a copy with a different Scale", and history is not converted. A Rating's Target Range is a Step number to reach. Rolled up it is the average, shown as the nearest Step (the lower on a tie).
+A Metric of the kind "rating" (the other kind is the default, a number): its value is one Step of a fixed Scale, such as 1 to 5 or Yes, Maybe, No, instead of a free number. Paid feature (`goals_ratings`); an existing Rating stays readable, exportable and shown after a lapse, but takes no new value. The Scale and the kind cannot be changed after creation; a wrong Scale means "Create a copy with a different Scale", and history is not converted. A Rating's Target Range is a Step number to reach. Rolled up it is the average, shown as the nearest Step (the lower on a tie). A Scale's own Steps are never negative; Not applicable, where the Scale has it, is stored as the reserved number -1: it counts as an answer (no reminder) but is left out of every average, trend, forecast and Heads-up, and a chart leaves a gap. An API reader of a Rating's values sees -1 for it.
 _Avoid_: Score, survey question, poll
 
 **Scale**:

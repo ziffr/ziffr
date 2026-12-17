@@ -24,7 +24,7 @@ export type CondenseInto = Exclude<DisplayPeriod, "half">;
 export type Retention = { keep_months: number; then: "condense"; into: CondenseInto } | { keep_months: number; then: "delete" };
 
 /** What a Retention needs to know about a Metric. */
-export type RetentionMetric = { period: Period; aggregation: Aggregation; formula?: string | null };
+export type RetentionMetric = { period: Period; aggregation: Aggregation; formula?: string | null; kind?: string | null };
 
 /** Why a Retention cannot condense a rate, said where the form offers the choice. */
 export const CANNOT_CONDENSE = "A Metric with Aggregation none cannot be condensed: a made-up average must never replace real values. It can be deleted or kept.";
@@ -36,9 +36,12 @@ export function condensesInto(period: Period): CondenseInto[] {
   return displayPeriodsFor(period).filter((d): d is CondenseInto => d !== "half");
 }
 
-/** Whether a Metric's values can be condensed: stored values, and an Aggregation to combine them by. */
-export function canCondense(metric: Pick<RetentionMetric, "aggregation" | "formula">): boolean {
-  return !metric.formula && metric.aggregation !== "none";
+/** A Rating is never condensed: a span of Steps (and Not applicable, -1) has no honest single number (spec 0122). */
+export const RATING_NOT_CONDENSED = "A Rating cannot be condensed: a span of Steps has no single Step. Its values can be deleted or kept.";
+
+/** Whether a Metric's values can be condensed: stored values, and an Aggregation to combine them by; never a Rating's Steps. */
+export function canCondense(metric: Pick<RetentionMetric, "aggregation" | "formula" | "kind">): boolean {
+  return !metric.formula && metric.kind !== "rating" && metric.aggregation !== "none";
 }
 
 /** Why a Retention does not fit a Metric, or null when it does. */
@@ -47,7 +50,7 @@ export function retentionProblem(retention: Retention, metric: RetentionMetric):
   if (!Number.isInteger(retention.keep_months) || retention.keep_months < MIN_KEEP_MONTHS) return `Keep values for at least ${MIN_KEEP_MONTHS} months, a whole number.`;
   if (retention.keep_months > MAX_KEEP_MONTHS) return `Keep values for at most ${MAX_KEEP_MONTHS} months.`;
   if (retention.then === "delete") return null;
-  if (!canCondense(metric)) return CANNOT_CONDENSE;
+  if (!canCondense(metric)) return metric.kind === "rating" ? RATING_NOT_CONDENSED : CANNOT_CONDENSE;
   return condensesInto(metric.period).includes(retention.into) ? null : `A ${metric.period} Metric cannot be condensed into ${retention.into}s.`;
 }
 

@@ -12,6 +12,7 @@ import { formWhatsAppLink } from "@ziffr/core/whatsapp-people";
 import { formTeamsLink } from "@ziffr/core/teams-people";
 import { formLinkExtras } from "@ziffr/core/form-link-extras";
 import { formatValue, RULE_PLAIN, SOURCE_LABEL } from "@ziffr/core/format";
+import { CHECK_IN_QUESTION } from "@ziffr/core/rating-scale";
 import { SubmitForm } from "./submit-form";
 import { StandInNote } from "@/app/submit/stand-in-note";
 import { TeamsConnect } from "./teams-connect";
@@ -97,6 +98,8 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
           next={extras?.next ? { href: recordValueHref(extras.next.slug, extras.next.period), name: extras.next.name, periodLabel: extras.next.periodLabel } : null}
           nothingDue={extras !== null && extras.next === null}
           notes={form.notes}
+          steps={form.steps}
+          question={CHECK_IN_QUESTION}
         >
           {form.standingInFor && <StandInNote name={form.standingInFor} />}
         </SubmitForm>

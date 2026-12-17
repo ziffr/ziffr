@@ -11,7 +11,7 @@ import { workspaceCipher } from "./workspace-keys";
 import { secretsKey } from "./secrets";
 import { aggregationOf, NOT_A_STEP_CODE, written, type Recording } from "./record-value";
 import { ratingRowOf } from "./rating-values";
-import { scaleOf, stepOfNumber } from "./rating-scale";
+import { scaleOf, takesValue } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { figureOfBlocks, orderBlocks, partsOf, setBlocksOf, summaryOf, type Summary } from "./raw-fold";
 
@@ -139,7 +139,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const after = figureOfBlocks(aggregation, set ? [...blocks, set.summary] : blocks);
       // Nothing is left in the period without the set: there is no figure to keep, and Undo takes the set back.
       if (after === null) return { data: null, error: { message: "The period would hold no value." } };
-      if (rating && (!scale || !stepOfNumber(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
+      if (rating && (!scale || !takesValue(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
       const op = latest ? "overwrite" : "insert";
       const ids = await reserveIds("raw_records", 8);
       const parts = set ? partsOf(set.summary).map((p, i) => ({ id: ids[i], part: p.part, ...written(cipher, "raw_records", ids[i], p.value) })) : [];
