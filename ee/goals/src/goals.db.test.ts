@@ -17,11 +17,11 @@ import { RATING_LAPSED_WORDS } from "@ziffr/core/rating-values";
 import { decideCorrection, submitValue, type SubmissionEffects } from "@ziffr/core/submissions";
 import { saveWorkflow } from "@ziffr/core/workflows";
 import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
-import { createMetricWithKey, MetricChangeRefused } from "@ziffr/core/api-metrics";
+import { createMetricWithKey, MetricChangeRefused, setSeriesWithKey } from "@ziffr/core/api-metrics";
 import { getMetric } from "@ziffr/core/api";
 import type { KeyActor } from "@ziffr/core/actor";
 import { createAlert } from "@ziffr/core/alerts";
-import { createDerivedMetric } from "@ziffr/core/derived-metrics";
+import { createDerivedMetric, setMetricFormula } from "@ziffr/core/derived-metrics";
 import { saveSeriesRows } from "@ziffr/core/metrics";
 import { assertAnalysisAllowed } from "@ziffr/core/analyses-gate";
 import { unusualWarning } from "@ziffr/core/workflow-engine";
@@ -319,5 +319,25 @@ describe("changing a Rating's description", () => {
       await expect(restoreVersion(actor, await add(bad), undefined)).rejects.toBeInstanceOf(Refused);
     }
     expect(await row(r.id)).toMatchObject({ kind: "rating", aggregation: "last", unit: "", format: "number" });
+  });
+});
+
+describe("a Rating's series and formula, whichever way they are written", () => {
+  it("takes no Projection and only Steps as Targets through the API too, writing nothing when refused", async () => {
+    const { actor } = await owned();
+    const expires = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const key = (await actorForKey((await createAccessKey(actor, { name: "S", scopes: ["metrics:write", "metrics:read", "metrics:edit"] as never, expiresOn: expires })).secret)) as KeyActor;
+    const r = await createRating(actor, { name: "Mood", scalePreset: "1-5" }, fx());
+    await expect(setSeriesWithKey(key, r.slug, "projection", [{ period: thisMonth(), value: 3 }])).rejects.toBeInstanceOf(MetricChangeRefused);
+    await expect(setSeriesWithKey(key, r.slug, "target", [{ period: thisMonth(), value: 3.5 }])).rejects.toBeInstanceOf(MetricChangeRefused);
+    expect((await db().from("series_values").select("period_start").eq("metric_id", r.id)).data ?? []).toHaveLength(0);
+    await setSeriesWithKey(key, r.slug, "target", [{ period: thisMonth(), value: 4 }]);
+  });
+  it("is kept out of a formula when a Number's formula is changed", async () => {
+    const { actor } = await owned();
+    const r = await createRating(actor, { name: "Mood", scalePreset: "1-5" }, fx());
+    const n = await createMetric(actor, { name: "Plain" }, fx());
+    const d = await createDerivedMetric(actor, { name: "Calc", formula: `{${n.slug}} * 2` } as never, fx());
+    await expect(setMetricFormula(actor, d.id, `{${r.slug}} * 2`)).rejects.toBeInstanceOf(Refused);
   });
 });
