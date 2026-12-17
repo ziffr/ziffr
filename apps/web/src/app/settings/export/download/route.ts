@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   try {
     const type = req.headers.get("content-type") ?? "";
     if (type.includes("application/json")) selection = parseExportSelection(new TextDecoder().decode(await readCappedBody(req, BODY_MAX)));
-    else if (type.includes("form")) selection = parseExportSelection((await new Response(await readCappedBody(req, BODY_MAX), { headers: { "content-type": type } }).formData()).get("selection") ?? undefined);
+    else if (type.includes("form")) selection = parseExportSelection((await new Response(new Blob([(await readCappedBody(req, BODY_MAX)) as BlobPart]), { headers: { "content-type": type } }).formData()).get("selection") ?? undefined);
   } catch (e) {
     if (e instanceof BodyTooLarge) return new Response(e.message, { status: 413, headers: { ...NO_STORE, "content-type": "text/plain; charset=utf-8" } });
     if (e instanceof SelectionProblem) return new Response(e.message, { status: 400, headers: { ...NO_STORE, "content-type": "text/plain; charset=utf-8" } });

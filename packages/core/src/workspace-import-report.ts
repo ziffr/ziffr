@@ -16,6 +16,7 @@ export const REPORT_LIST_MAX = 10_000;
 /** The most Metrics the report remembers for one dashboard, deck or Workflow, and for all of them together. Past either, the
  * kind comes in whole (no tick for single records), so a file cannot make the report, or its answer, grow without bound. */
 export const REPORT_USES_PER_ITEM_MAX = 1_000;
+/** The most Metric references the report keeps over all dashboards, decks and Workflows together. */
 export const REPORT_USES_TOTAL_MAX = 300_000;
 
 /** Why a kind of record is not brought in, in words for the person. Every kind of version 4 has an answer here or is written. */
