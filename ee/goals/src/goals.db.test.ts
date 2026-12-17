@@ -15,6 +15,11 @@ import type { Metric } from "@ziffr/core/types";
 import { recordVersion } from "@ziffr/core/versions";
 import { RATING_LAPSED_WORDS } from "@ziffr/core/rating-values";
 import { decideCorrection, submitValue, type SubmissionEffects } from "@ziffr/core/submissions";
+import { saveWorkflow } from "@ziffr/core/workflows";
+import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
+import { createMetricWithKey, MetricChangeRefused } from "@ziffr/core/api-metrics";
+import { getMetric } from "@ziffr/core/api";
+import type { KeyActor } from "@ziffr/core/actor";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { copyRatingWithScale, createRating } from "./index";
 
@@ -78,6 +83,25 @@ describe("making a Rating", () => {
     await expect(createMetric(actor, { name: "R", kind: "bogus" }, fx())).rejects.toBeInstanceOf(Refused);
     await onPlan(owner, { goals_ratings: true });
     await expect(createRating(actor, { name: "R", scalePreset: "1-5" }, fx())).resolves.toMatchObject({ id: expect.any(Number) });
+  });
+});
+
+describe("a Rating through the API", () => {
+  it("is made with a preset or Steps, shown with kind and scale, and refused in words when wrong or off the plan", async () => {
+    const { owner, actor } = await owned();
+    const expires = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const key = (await actorForKey((await createAccessKey(actor, { name: "S", scopes: ["metrics:write", "metrics:read"] as never, expiresOn: expires })).secret)) as KeyActor;
+    const made = await createMetricWithKey(key, { name: "Mood", kind: "rating", scale: "1-4-status" }, fx());
+    expect(made).toMatchObject({ kind: "rating", scale: [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }] });
+    expect(await getMetric(key, made.slug)).toMatchObject({ kind: "rating" });
+    const custom = await createMetricWithKey(key, { name: "Own", kind: "rating", scale: [{ label: "Low", value: 1 }, { label: "High", value: 5 }, { label: "n/a", value: null }] }, fx());
+    expect(custom.scale).toHaveLength(3);
+    expect(await createMetricWithKey(key, { name: "Plain" }, fx())).toMatchObject({ kind: "number", scale: null });
+    for (const bad of [{ kind: "rating" }, { scale: "1-5" }, { kind: "rating", scale: "nope" }, { kind: "rating", scale: [{ label: "a", value: 2 }, { label: "b", value: 1 }] }, { kind: "bogus" }, { kind: "rating", scale: "1-5", formula: "1+1" }, { kind: "rating", scale: "1-5", submission_rule: "add" }]) {
+      await expect(createMetricWithKey(key, { name: "Bad", ...bad } as never, fx())).rejects.toBeInstanceOf(MetricChangeRefused);
+    }
+    await onPlan(owner, { goals_ratings: false });
+    await expect(createMetricWithKey(key, { name: "Off", kind: "rating", scale: "1-5" }, fx())).rejects.toBeInstanceOf(Forbidden);
   });
 });
 
@@ -198,10 +222,22 @@ describe("a Rating through Corrections and the recording itself", () => {
     expect(await send(3)).toMatchObject({ ok: true });
     const obs = (await db().from("observations").select("id").eq("metric_id", r.id).single()).data!.id;
     const { data: a } = await db().from("actions").insert({ metric_id: r.id, period_start: thisMonth(), asker_id: owner, assignee_id: owner, kind: "question", purpose: "self_check", question: "Check", observation_id: obs, workspace_id: w.id }).select("id").single();
-    await db().from("period_states").upsert({ workspace_id: w.id, metric_id: r.id, period_start: place.period, state: "approval", approval_action_id: a!.id, approval_for: owner }, { onConflict: "metric_id,period_start" });
+    const wf = await saveWorkflow(w.actor(owner), null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [owner], values: "every" }, { type: "publish", lock: false }] });
+    await db().from("metrics").update({ workflow_id: wf }).eq("id", r.id);
+    const set = await db().from("period_states").upsert({ workspace_id: w.id, metric_id: r.id, period_start: thisMonth(), state: "approval", approval_step: 0, approval_action_id: a!.id, approval_for: owner }, { onConflict: "metric_id,period_start" });
+    expect(set.error).toBeNull();
     await expect(correctSelfCheck(w.id, a!.id, owner, 4.5)).rejects.toBeInstanceOf(Refused);
     await expect(postReply(w.id, a!.id, owner, "Correction: 11", 11)).rejects.toBeInstanceOf(Refused);
     expect((await db().from("actions").select("status").eq("id", a!.id).single()).data?.status).toBe("open");
+  });
+  it("tells a non-participant nothing of the Scale: the same refusal for a Rating and a Number", async () => {
+    const { w, owner, r } = await rated();
+    const stranger = await w.person("member");
+    const number = await w.metric(owner, { name: "Plain" });
+    const ask = async (metricId: number) => (await db().from("actions").insert({ metric_id: metricId, period_start: thisMonth(), asker_id: owner, assignee_id: owner, kind: "question", question: "Q", workspace_id: w.id }).select("id").single()).data!.id as number;
+    const words = async (metricId: number) => postReply(w.id, await ask(metricId), stranger, "Correction", 2.5).then(() => "no refusal", (e: Error) => e.message);
+    expect(await words(r.id)).toBe("Only the people on this thread can reply.");
+    expect(await words(number.id)).toBe("Only the people on this thread can reply.");
   });
   it("records through recordObservation only a Step, never adds, and checks the figure", async () => {
     const { w, r } = await rated();

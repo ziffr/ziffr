@@ -40,11 +40,11 @@ async function insertReplyWithinLimit(ws: string, row: Record<string, unknown>):
  * `opts.keepState` adds the message without moving the Action to answered. */
 export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean } = {}) {
   const a = await participants(ws, actionId);
-  // A Correction proposed for a Rating is a Step of its Scale, or it is not proposed at all (spec 0122).
-  if (correction !== null && a?.metric_id) await assertStepFor(ws, a.metric_id as number, correction);
   // Whom a Checklist Task was handed on from keeps answering it only while they are still in the Workspace.
   const handedFrom = a?.previous_assignee_id === authorId && (await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", authorId).maybeSingle()).data ? authorId : null;
   if (!a || ![a.asker_id, a.assignee_id, a.owner_id, handedFrom].includes(authorId)) throw new Error("Only the people on this thread can reply.");
+  // After the participant check, so an outsider learns nothing of the Scale: a Correction proposed for a Rating is a Step of it, or it is not proposed (spec 0122).
+  if (correction !== null && a.metric_id) await assertStepFor(ws, a.metric_id as number, correction);
   // `commands` is false for a program's reply (API, MCP): its words are only words. "approve", "send back", "confirm" and
   // a Correction decide a value only from the channels a person uses, never through a scope that cannot (ticket #427).
   if (commands && a.purpose === "approval" && a.assignee_id === authorId && a.status === "open" && correction === null) {

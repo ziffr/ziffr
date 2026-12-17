@@ -12,6 +12,10 @@ export type AskForNote = "always" | "off_target_or_unusual" | "never";
 export type Metric = {
   slug: string;
   name: string;
+  /** "number", or "rating" (its values are Steps of `scale`). */
+  kind: "number" | "rating";
+  /** A Rating's Steps in order; null for a number. */
+  scale: { label: string; value: number | null }[] | null;
   description: string;
   /** How it is calculated (a Calculation Note): what counts and what does not, where the figure comes from, adjustments; "" where nothing is written. */
   calculation_note: string;
@@ -159,6 +163,10 @@ export type Page<T> = { items: T[]; next: string | null };
  * `submit` makes the key's creator its Submitter. */
 export type NewMetric = {
   name: string;
+  /** "rating" makes a Rating (a paid feature): its values are Steps of `scale`. Left out: a number. */
+  kind?: "number" | "rating";
+  /** With kind "rating": a preset's id ("1-10", "1-5", "1-4", "1-4-status", "yes-maybe-no", "yes-no") or your own Steps; fixed once made. */
+  scale?: string | { label: string; value: number | null }[];
   description?: string;
   /** How it is calculated (a Calculation Note), at most 2000 characters; "" takes it away. */
   calculation_note?: string;
