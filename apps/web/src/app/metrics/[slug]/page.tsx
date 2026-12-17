@@ -66,12 +66,13 @@ import { LatestFigures } from "./latest-figures";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
-import { RecordValue } from "./record-value";
+import { RecordValue, type RecordOffer } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
 import { MetricToolbar } from "./metric-toolbar";
 import { recordingOffer } from "@ziffr/core/record-own-value";
+import { ratingCheckIn } from "@ziffr/ee-goals";
 import { undoOfferList } from "@ziffr/core/undo-offer";
 import { UndoNotes } from "./undo-value-button";
 import { fillInOffer, guestStandIns } from "@ziffr/core/fill-in-offer";
@@ -204,6 +205,10 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     askingStops(actor, metric.id),
     demoChangesP,
   ]));
+  // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
+  const recordOffer: RecordOffer | null = record && metric.kind === "rating"
+    ? { ...record, checkIn: await ratingCheckIn(actor, metric.id).then((c) => (c ? { question: c.question, steps: c.steps } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) }
+    : record;
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
   const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));
   const markers = [...new Set(actions.map((a) => a.period_start))];
@@ -265,13 +270,13 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     // Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu.
     actions: (
       <MetricToolbar
-        id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={record} askable={askable} canEdit={canEdit}
+        id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={recordOffer} askable={askable} canEdit={canEdit}
         share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
         canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
         archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
       />
     ),
-    phoneAction: record ? <RecordValue offer={record} wide /> : undefined,
+    phoneAction: recordOffer ? <RecordValue offer={recordOffer} wide /> : undefined,
     above: (
       <>
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
@@ -296,7 +301,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
-            <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
+            <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
           ) : (
             <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}

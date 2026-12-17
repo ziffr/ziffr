@@ -6,73 +6,128 @@
 import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { recordValue } from "@/app/series-actions";
+import { recordValue, recordCheckIn } from "@/app/series-actions";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { AnswerBox, ValueEntry, sendValue, type Answer } from "./value-entry";
 import { UndoValue } from "./undo-value-button";
 import { AskedNote } from "@/components/asked-note";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
+import { TuckedNote } from "@/components/value-note-tuck";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-/** The Record a value button with its form. */
-export function RecordValue({ offer, wide, quiet, label = "Record a value", onClose }: { offer: RecordingOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
+/** What the page hands the form for a Rating (GLOSSARY: Check-in, Step): the question with the Steps in the Scale's order (Not applicable last), or the words
+ * that say why none is asked, where the plan has lapsed (the form says so instead of going missing). Only a person who submits the Metric is given it. */
+export type RecordOffer = RecordingOffer & { checkIn?: { question: string; steps: { label: string; value: number }[] } | { unavailable: string } };
+
+/** The Record a value button with its form; for a Rating the button says Check in. */
+export function RecordValue({ offer, wide, quiet, label, onClose }: { offer: RecordOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <RecordSheet offer={offer} open={open} onOpenChange={(next) => { setOpen(next); if (!next) onClose?.(); }}>
-      <SheetTrigger className={buttonVariants({ variant: quiet ? "outline" : "default", className: wide ? "w-full" : "max-md:h-11" })}><Plus aria-hidden /> {label}</SheetTrigger>
+      <SheetTrigger className={buttonVariants({ variant: quiet ? "outline" : "default", className: wide ? "w-full" : "max-md:h-11" })}><Plus aria-hidden /> {label ?? (offer.checkIn ? "Check in" : "Record a value")}</SheetTrigger>
     </RecordSheet>
   );
 }
 
 /** The slide-over with the form, for a button of its own (`children`) or one that lives elsewhere and sets `open`. */
-export function RecordSheet({ offer, open, onOpenChange, children }: { offer: RecordingOffer; open: boolean; onOpenChange: (open: boolean) => void; children?: ReactNode }) {
+export function RecordSheet({ offer, open, onOpenChange, children }: { offer: RecordOffer; open: boolean; onOpenChange: (open: boolean) => void; children?: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {children}
       <SheetContent>
-        <SheetHeader><SheetTitle>Record a value for {offer.name}</SheetTitle><SheetDescription>Goes the way a value sent by your form link does: {offer.rule.toLowerCase()}, and the Metric&apos;s checks and approvals apply.</SheetDescription></SheetHeader>
-        <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-4"><RecordForm offer={offer} /></div>
+        <SheetHeader><SheetTitle>{offer.checkIn ? "Check in on" : "Record a value for"} {offer.name}</SheetTitle><SheetDescription>Goes the way a value sent by your form link does: {offer.rule.toLowerCase()}, and the Metric&apos;s checks and approvals apply.</SheetDescription></SheetHeader>
+        <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-4">{offer.checkIn && "unavailable" in offer.checkIn ? <p role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm">{offer.checkIn.unavailable}</p> : offer.checkIn ? <CheckInForm offer={offer} checkIn={offer.checkIn} /> : <RecordForm offer={offer} />}</div>
       </SheetContent>
     </Sheet>
   );
 }
 
-/** The period, the value, an optional Breakdown and note, and the answer to the last try. */
-function RecordForm({ offer }: { offer: RecordingOffer }) {
-  // The oldest period they were asked for and still owe, else the current one.
+/** The period list of both forms, with what the picked period already holds (`has`, in words): an answered period is shown, never replaced unseen. */
+function PeriodPick({ offer, period, onPick, has }: { offer: RecordingOffer; period: string; onPick: (start: string) => void; has: string | null }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">Period</span>
+      <NativeSelect value={period} onChange={(e) => onPick(e.target.value)} className="w-full">
+        {offer.periods.map((p, i) => <option key={p.start} value={p.start}>{p.label}{i === 0 ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
+      </NativeSelect>
+      {has !== null && <span className="mt-1 block text-xs text-muted-foreground">Already has <span className="fig">{has}</span>.</span>}
+    </label>
+  );
+}
+
+/** A Rating's check-in (spec 0122): the period, one Step of the Scale and the note, sent together as the period's value. The core checks the plan, who submits
+ * and that the number is a Step; an answered period shows what it holds and the rule above says what a second answer does, so nothing is replaced unseen. */
+function CheckInForm({ offer, checkIn }: { offer: RecordingOffer; checkIn: { question: string; steps: { label: string; value: number }[] } }) {
+  const [step, setStep] = useState("");
+  const f = useRecordingForm(offer);
+  const has = f.chosen.has === null ? null : (checkIn.steps.find((st) => String(st.value) === f.chosen.has)?.label ?? f.chosen.has);
+  return (
+    <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordCheckIn(offer.metricId, { step: Number(step), period, ...(note ? { note } : {}) }), () => setStep(""))}>
+      <FormHead f={f} offer={offer} has={has} />
+      <fieldset>
+        <legend className="text-sm font-medium">{checkIn.question}</legend>
+        {/* Buttons of 44 px at least, two to a row on the narrowest phone (docs/guides/phone-screens.md). */}
+        <RadioGroup value={step} onValueChange={(v) => setStep(String(v))} className="mt-2 grid-cols-2 sm:flex sm:flex-wrap">
+          {checkIn.steps.map((st) => (
+            <label key={st.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <RadioGroupItem value={String(st.value)} />
+              {st.label}
+            </label>
+          ))}
+        </RadioGroup>
+      </fieldset>
+      {offer.notes && <TuckedNote value={f.note} onChange={f.setNote} />}
+      <Button type="submit" size="lg" disabled={f.pending || step === ""}>{f.pending ? "Recording…" : "Check in"}</Button>
+    </form>
+  );
+}
+
+/** What both forms share: the period (the oldest they were asked for and still owe, else the current one), the note, the answer to the last try and the send. */
+function useRecordingForm(offer: RecordingOffer) {
   const [period, setPeriod] = useState(offer.asked ?? offer.periods[0].start);
-  const [value, setValue] = useState("");
-  const [breakdown, setBreakdown] = useState(false);
   const [note, setNote] = useState("");
   const [answer, setAnswer] = useState<Answer>(null);
   const [pending, start] = useTransition();
   const chosen = offer.periods.find((p) => p.start === period)!;
+  /** The submit handler: sends, and on success empties what the form holds (the note stays where it was not saved). */
+  const submit = (send: (period: string, note: string) => Promise<NonNullable<Answer> | { error: string }>, cleared: () => void, before?: (form: HTMLFormElement) => void) => (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    before?.(e.currentTarget);
+    start(async () => {
+      const r = await sendValue(() => send(period, note));
+      if (r?.ok) { cleared(); if (!r.noteKept) setNote(""); }
+      setAnswer(r);
+    });
+  };
+  return { period, pick: (p: string) => { setPeriod(p); setAnswer(null); }, note, setNote, answer, setAnswer, pending, chosen, submit };
+}
+
+/** The answer to the last try, the way to take the value back, and the period list. */
+function FormHead({ f, offer, has }: { f: ReturnType<typeof useRecordingForm>; offer: RecordingOffer; has: string | null }) {
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        start(async () => {
-          const r = await sendValue(() => recordValue(offer.metricId, { value, breakdown: String(data.get("breakdown") ?? ""), period, ...(note ? { note } : {}) }));
-          setAnswer(r);
-          if (r?.ok) { setValue(""); setBreakdown(false); if (!r.noteKept) setNote(""); }
-        });
-      }}
-    >
-      <AnswerBox answer={answer} />
-      {answer?.undo && <UndoValue key={answer.undo.recording} offer={answer.undo} onDone={(words) => setAnswer({ ok: true, detail: words })} />}
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">Period</span>
-        <NativeSelect value={period} onChange={(e) => { setPeriod(e.target.value); setAnswer(null); }} className="w-full">
-          {offer.periods.map((p, i) => <option key={p.start} value={p.start}>{p.label}{i === 0 ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
-        </NativeSelect>
-        {chosen.has !== null && <span className="mt-1 block text-xs text-muted-foreground">Already has <span className="fig">{chosen.has}</span>.</span>}
-      </label>
-      {answer?.ask && <AskedNote key={answer.ask} code={answer.ask} redraw />}
+    <>
+      <AnswerBox answer={f.answer} />
+      {f.answer?.undo && <UndoValue key={f.answer.undo.recording} offer={f.answer.undo} onDone={(words) => f.setAnswer({ ok: true, detail: words })} />}
+      <PeriodPick offer={offer} period={f.period} onPick={f.pick} has={has} />
+    </>
+  );
+}
+
+/** The period, the value, an optional Breakdown and note, and the answer to the last try. */
+function RecordForm({ offer }: { offer: RecordingOffer }) {
+  const [value, setValue] = useState("");
+  const [breakdown, setBreakdown] = useState(false);
+  const f = useRecordingForm(offer);
+  // The Breakdown's rows are read from the form when it is sent.
+  let rows = "";
+  return (
+    <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordValue(offer.metricId, { value, breakdown: rows, period, ...(note ? { note } : {}) }), () => { setValue(""); setBreakdown(false); }, (form) => { rows = String(new FormData(form).get("breakdown") ?? ""); })}>
+      <FormHead f={f} offer={offer} has={f.chosen.has} />
+      {f.answer?.ask && <AskedNote key={f.answer.ask} code={f.answer.ask} redraw />}
       {/* While the question stands the form's own note field gives way, until a further number is typed. */}
-      <ValueEntry value={value} setValue={setValue} breakdown={breakdown} setBreakdown={setBreakdown} placeholder={offer.placeholder} numberStyle={offer.numberStyle} note={offer.notes && (!answer?.ask || value) ? { words: note, setWords: setNote } : undefined} />
-      <Button type="submit" size="lg" disabled={pending}>{pending ? "Recording…" : "Record the value"}</Button>
+      <ValueEntry value={value} setValue={setValue} breakdown={breakdown} setBreakdown={setBreakdown} placeholder={offer.placeholder} numberStyle={offer.numberStyle} note={offer.notes && (!f.answer?.ask || value) ? { words: f.note, setWords: f.setNote } : undefined} />
+      <Button type="submit" size="lg" disabled={f.pending}>{f.pending ? "Recording…" : "Record the value"}</Button>
     </form>
   );
 }

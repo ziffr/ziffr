@@ -634,6 +634,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
     "fill-in-actions:fillInForSubmitter",
     "home-waiting-actions:giveAllValues",
     "paste-actions:recordPaste",
+    "series-actions:recordCheckIn",
     "series-actions:recordValue",
   ],
   workflow_run: [

@@ -16,9 +16,8 @@ import { offeredWays } from "@ziffr/core/teams-api";
 import type { Metric, Point } from "@ziffr/core/types";
 import { periodChoices } from "../period-choices";
 import type { CountingTotal } from "./archive-metric";
-import { RecordValue } from "./record-value";
+import { RecordValue, type RecordOffer } from "./record-value";
 import { firstValueWords, recordLabel } from "@/views/no-values-words";
-import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { cn } from "@/lib/utils";
 
 /** What the page needs to know of a Metric's kind: the Total (null for any other Metric) and the Totals archiving it
@@ -82,7 +81,7 @@ export function targetNote(metric: Metric, period: string | undefined, series: b
 
 /** What stands in place of the chart while there is no value to draw. `problem` is why a formula's inputs cannot be
  * combined; `seen` the Metrics this person sees. */
-export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metric: Metric; /** Whether Teams is offered here. */ teams: boolean; problem: string | null; seen: Metric[]; aimed: Record<number, Point[]>; /** Set for someone who submits the Metric. */ offer?: RecordingOffer | null }) {
+export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metric: Metric; /** Whether Teams is offered here. */ teams: boolean; problem: string | null; seen: Metric[]; aimed: Record<number, Point[]>; /** Set for someone who submits the Metric. */ offer?: RecordOffer | null }) {
   const box = "rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground";
   // A Derived Metric whose inputs cannot be combined says why, instead of an empty chart (spec 0022).
   if (problem) return <div role="status" className={box}>{problem}</div>;
@@ -93,7 +92,7 @@ export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metri
   return (
     <div className={cn(box, "flex flex-col items-center gap-3 max-sm:p-5")}>
       <p><span className="block">{firstValueWords("line")}</span>{how}</p>
-      <RecordValue offer={offer} quiet label={recordLabel(metric.period)} />
+      <RecordValue offer={offer} quiet label={offer.checkIn ? undefined : recordLabel(metric.period)} />
     </div>
   );
 }
