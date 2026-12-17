@@ -15,11 +15,11 @@ export type ImportKind = (typeof IMPORT_KINDS)[number];
 export type ImportSelection = Partial<Record<ImportKind, number[]>>;
 
 /** The most records of one kind that can be ticked one by one (the report lists no more; past it the whole kind goes in). */
-export const IMPORT_SELECTION_MAX = 5_000;
+export const IMPORT_SELECTION_MAX = 10_000;
 /** The most characters of the selection as it travels in a request header. */
 export const IMPORT_SELECTION_HEADER_MAX = 8_000;
-/** The most bits one kind's list may carry: 5 000 records, plus room, so its bytes stay small. */
-const MAX_BITS = 8 * 1024;
+/** The most bits one kind's list may carry: 10 000 records, plus room, so its bytes stay small. */
+const MAX_BITS = 10 * 1024;
 
 /** A selection that is not the shape described above. */
 export class ImportSelectionProblem extends Error {
@@ -50,7 +50,7 @@ export function cleanImportSelection(input: unknown): ImportSelection | undefine
   return out;
 }
 
-/** A list of numbers as a base64url bit set (number n is bit n-1), the form a long list travels in a header: 5 000 numbers take under 900 characters. */
+/** A list of numbers as a base64url bit set (number n is bit n-1), the form a long list travels in a header: 10 000 numbers take under 1 400 characters. */
 export function encodeOrdinals(numbers: number[]): string {
   const max = numbers.reduce((m, n) => Math.max(m, n), 0);
   const bytes = new Uint8Array(Math.ceil(max / 8));
@@ -103,6 +103,8 @@ export type ImportIndex = {
   metrics: { n: number; label: string; key: string; name: string; group: string | null; values: number; lastPeriod: string | null; formulaKeys: string[] }[];
   /** Metric labels that are Totals, by the Total's own label, with the labels of the Metrics it adds. */
   totals: Map<string, string[]>;
+  /** Kinds whose records' Metric lists were too long to keep: those kinds, and the Metrics, can only come in whole. */
+  cut: { dashboards: boolean; decks: boolean; workflows: boolean };
   dashboards: { n: number; label: string; name: string; uses: string[] }[];
   decks: { n: number; label: string; name: string; uses: string[]; theme?: string }[];
   workflows: { n: number; label: string; name: string; uses: string[] }[];
@@ -111,7 +113,7 @@ export type ImportIndex = {
 };
 
 /** An empty index. */
-export const emptyIndex = (): ImportIndex => ({ metrics: [], totals: new Map(), dashboards: [], decks: [], workflows: [], themes: [], people: [] });
+export const emptyIndex = (): ImportIndex => ({ metrics: [], totals: new Map(), cut: { dashboards: false, decks: false, workflows: false }, dashboards: [], decks: [], workflows: [], themes: [], people: [] });
 
 /** A record the selection leaves out, by name and why, in words for the person. */
 export type LeftOutRecord = { kind: "Metric" | "dashboard" | "deck" | "Workflow" | "Theme" | "person"; name: string; why: string; /** True when the person unticked it; false when it had to go because of something they unticked. */ byYou: boolean };
@@ -128,7 +130,11 @@ const listOf = (names: string[], max = 3): string => (names.length <= max ? name
 /** Works out what stays out of the import for a selection. Whatever the person unticked stays out, and so does whatever cannot stand without it
  * (a formula, a Total, a dashboard, a deck or a Workflow whose Metric is out), each named with the reason, so the new Workspace is whole. */
 export function planImport(index: ImportIndex, selection: ImportSelection): ImportNarrowing {
-  const takes = (kind: ImportKind, n: number): boolean => selection[kind] === undefined || selection[kind]!.includes(n);
+  // With a Metric list cut short nothing can say which dashboard needs a Metric, so a selection of Metrics (or of a cut kind) is not honoured: that part comes in whole.
+  const whole = (kind: ImportKind): boolean => (kind === "metrics" && (index.cut.dashboards || index.cut.decks || index.cut.workflows)) || (kind === "dashboards" || kind === "decks" || kind === "workflows" ? index.cut[kind] : false);
+  const picked = new Map<ImportKind, Set<number>>();
+  for (const k of IMPORT_KINDS) if (selection[k] !== undefined && !whole(k)) picked.set(k, new Set(selection[k]));
+  const takes = (kind: ImportKind, n: number): boolean => picked.get(kind)?.has(n) ?? true;
   const dropped: ImportNarrowing["dropped"] = { metric: new Set(), dashboard: new Set(), deck: new Set(), workflow: new Set(), theme: new Set(), person: new Set() };
   const leftOut: LeftOutRecord[] = [];
   const byLabel = new Map(index.metrics.map((m) => [m.label, m] as const));

@@ -111,7 +111,7 @@ export function ImportForm() {
           This file would make a Workspace called <strong>{base.workspaceName}</strong>. Everything is ticked to start. A dashboard, deck or Workflow brings the Metrics it shows. Nothing has been written yet.
         </p>
         <ItemChooser items={items} sections={SECTIONS} chosen={ticked} onChange={setTicked} bringers={BRINGERS} searchHint="Find a Metric or dashboard" />
-        {SECTIONS.some((s) => !base.contents.listed[s.plural]) && <p className="text-sm text-muted-foreground">Some parts of the file are too long to list; they come in whole.</p>}
+        {SECTIONS.some((s) => !base.contents.listed[s.plural]) && <p className="text-sm text-muted-foreground">Too long to choose from one by one, so they come in whole: {SECTIONS.filter((s) => !base.contents.listed[s.plural]).map((s) => s.title.split(" (")[0]!.toLowerCase()).join(", ")}.</p>}
         <div className="sticky bottom-0 z-20 -mx-6 flex items-center gap-3 border-t border-border bg-card px-6 py-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]">
           <div className="min-w-0 flex-1 text-sm"><b className="tabular-nums">{(items.length - left.length).toLocaleString("en")}</b> of {items.length.toLocaleString("en")} chosen<div className="truncate text-muted-foreground">{left.length ? `${left.length.toLocaleString("en")} left out by you` : "Everything is in"}</div></div>
           <Button type="button" className="min-h-11" disabled={busy || ticked.size === 0} onClick={checkChoice}>{busy ? "Checking" : "Check your choice"}</Button>

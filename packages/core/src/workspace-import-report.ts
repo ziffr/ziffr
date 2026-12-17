@@ -12,7 +12,11 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { emptyIndex, type ContentItem, type ImportContents, type ImportIndex, type ImportKind, type ImportNarrowing, type LeftOutRecord } from "./workspace-import-selection";
 
 /** The most Metrics and Contacts a report lists one by one; the totals are always complete. */
-export const REPORT_LIST_MAX = 5_000;
+export const REPORT_LIST_MAX = 10_000;
+/** The most Metrics the report remembers for one dashboard, deck or Workflow, and for all of them together. Past either, the
+ * kind comes in whole (no tick for single records), so a file cannot make the report, or its answer, grow without bound. */
+export const REPORT_USES_PER_ITEM_MAX = 1_000;
+export const REPORT_USES_TOTAL_MAX = 300_000;
 
 /** Why a kind of record is not brought in, in words for the person. Every kind of version 4 has an answer here or is written. */
 export const LEFT_OUT: Record<string, string> = {
@@ -72,6 +76,7 @@ export class ReportBuilder {
   private name = "";
   private version = 0;
   private invitations = 0;
+  private usesTotal = 0;
   /** What the chooser and a selection need to know about the file, by label. */
   readonly index: ImportIndex = emptyIndex();
   private readonly byLabel = new Map<string, ImportIndex["metrics"][number]>();
@@ -96,13 +101,13 @@ export class ReportBuilder {
         this.index.themes.push({ n: this.index.themes.length + 1, label: r.id, name: r.theme.name });
         return;
       case "dashboard":
-        this.index.dashboards.push({ n: this.index.dashboards.length + 1, label: r.id, name: r.dashboard.name, uses: [...new Set([...r.slots.flat(), ...(r.metricSet ?? [])])] });
+        this.index.dashboards.push({ n: this.index.dashboards.length + 1, label: r.id, name: r.dashboard.name, uses: this.keepUses("dashboards", [...r.slots.flat(), ...(r.metricSet ?? [])]) });
         return;
       case "deck":
-        this.index.decks.push({ n: this.index.decks.length + 1, label: r.id, name: r.deck.name, uses: [...new Set(r.slots.flat())], ...(r.theme !== undefined ? { theme: r.theme } : {}) });
+        this.index.decks.push({ n: this.index.decks.length + 1, label: r.id, name: r.deck.name, uses: this.keepUses("decks", r.slots.flat()), ...(r.theme !== undefined ? { theme: r.theme } : {}) });
         return;
       case "workflow":
-        this.index.workflows.push({ n: this.index.workflows.length + 1, label: r.id, name: r.workflow.name, uses: [...new Set(r.metrics)] });
+        this.index.workflows.push({ n: this.index.workflows.length + 1, label: r.id, name: r.workflow.name, uses: this.keepUses("workflows", r.metrics) });
         return;
       case "person":
         this.invitations += 1;
@@ -134,6 +139,17 @@ export class ReportBuilder {
     }
   }
 
+  /** The Metrics one record uses, without repeats; when the list is too long (alone or with the others) it is not kept and the kind is marked as cut. */
+  private keepUses(kind: "dashboards" | "decks" | "workflows", labels: string[]): string[] {
+    const set = new Set(labels);
+    if (set.size > REPORT_USES_PER_ITEM_MAX || this.usesTotal + set.size > REPORT_USES_TOTAL_MAX) {
+      this.index.cut[kind] = true;
+      return [];
+    }
+    this.usesTotal += set.size;
+    return [...set];
+  }
+
   /** The chooser's list of the file: every record by name, in the file's order. */
   contents(): ImportContents {
     const ord = new Map(this.index.metrics.map((m) => [m.label, m.n] as const));
@@ -153,6 +169,9 @@ export class ReportBuilder {
       listed[k] = kinds[k].length <= REPORT_LIST_MAX;
       kinds[k] = cap(kinds[k]);
     }
+    // A dashboard, deck or Workflow whose Metrics were not all kept comes in whole, and so do the Metrics: without the full list nothing can say which one needs a Metric that was unticked.
+    if (i.cut.dashboards || i.cut.decks || i.cut.workflows) listed.metrics = false;
+    for (const k of ["dashboards", "decks", "workflows"] as const) if (i.cut[k]) listed[k] = false;
     return { ...kinds, listed };
   }
 
