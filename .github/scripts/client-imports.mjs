@@ -22,6 +22,8 @@ const PURE = new Set([
   "rating-presets",
   // The Goal tile's pure rules and the Rating points a screen draws (spec 0122): no database, no Actor.
   "goal-tile",
+  // How a Rating's Scale is drawn and the reader that leaves Not applicable out (spec 0122): pure, no database.
+  "scale-view", "rating-reader",
 ]);
 
 const files = [];

@@ -22,7 +22,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 export type RecordOffer = RecordingOffer & { checkIn?: CheckInOffer | { unavailable: string } };
 
 /** The check-in a Rating asks: the Steps, the Metric's Polarity (which end is better) and the latest Step on record (what the person answers relative to). */
-export type CheckInOffer = { question: string; steps: { label: string; value: number }[]; polarity?: string; last?: { period: string; value: number } | null };
+type CheckInOffer = { question: string; steps: { label: string; value: number }[]; polarity?: string; last?: { period: string; value: number } | null };
 
 /** The Record a value button with its form; for a Rating the button says Check in. */
 export function RecordValue({ offer, wide, quiet, label, onClose }: { offer: RecordOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {

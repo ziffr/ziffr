@@ -170,6 +170,10 @@ To add something, **drag** its card onto the place on the dashboard where you wa
 
 A widget that shows an **Archived Metric** keeps drawing its history and is marked **Archived** next to its title; the panel, a deck's Pool, a template's Slots and a panel's list of Metrics no longer offer it (a panel keeps one it already shows, so you can take it out).
 
+### A Goal tile
+
+A **Goal tile** shows one Rating: its title, its Owner, the latest Step with a coloured dot and the whole Scale as a bar, worst to best, with the latest Step ringed and the names of both ends beneath. Under it the tile says which Step came before ("Last <period>: <Step>") and the first sentence of the latest note. Before the first check-in the bar is empty and the tile says "No check-in yet". The tile does not spell out what each Step means: open the Rating for that.
+
 ### Filling a Widget Template's Slots
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
