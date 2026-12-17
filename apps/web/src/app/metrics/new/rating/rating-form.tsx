@@ -18,7 +18,7 @@ type StepRow = { label: string; value: string };
 const START: StepRow[] = [{ label: "", value: "1" }, { label: "", value: "2" }];
 
 /** The form: name, description, how often, which way is better, and the Scale. `available` is false on a plan without Ratings. */
-export function RatingForm({ available }: { available: boolean }) {
+export function RatingForm({ available, defaultName = "" }: { available: boolean; defaultName?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +51,16 @@ export function RatingForm({ available }: { available: boolean }) {
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-4 font-medium">What is it?</h2>
           <div className="grid gap-4">
-            <div><Label htmlFor="rating-name" className="mb-1.5 block">Name</Label><Input id="rating-name" name="name" required maxLength={120} placeholder="e.g. Customer mood" className={field} /></div>
+            <div>
+              <Label htmlFor="rating-format" className="mb-1.5 block">Format</Label>
+              <NativeSelect id="rating-format" value="rating" onChange={() => router.push("/metrics/new")} className="w-full">
+                <option value="number">Number</option>
+                <option value="currency">Money</option>
+                <option value="percent">Percent</option>
+                <option value="rating">Rating (Steps on a Scale)</option>
+              </NativeSelect>
+            </div>
+            <div><Label htmlFor="rating-name" className="mb-1.5 block">Name</Label><Input id="rating-name" name="name" required maxLength={120} defaultValue={defaultName} placeholder="e.g. Customer mood" className={field} /></div>
             <div><Label htmlFor="rating-description" className="mb-1.5 block">Description</Label><Textarea id="rating-description" name="description" rows={2} placeholder="What does a Step mean?" className="max-sm:text-base" /></div>
             <div className="grid grid-cols-2 gap-4">
               <div><Label htmlFor="rating-period" className="mb-1.5 block">How often</Label><NativeSelect id="rating-period" name="period" defaultValue="week" className="w-full">{PERIODS.map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</NativeSelect></div>
@@ -84,7 +93,7 @@ export function RatingForm({ available }: { available: boolean }) {
         </section>
       </div>
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        {!available && <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">Ratings are not part of your plan. You can read this page, but making a Rating needs a plan that includes them.</p>}
+        {!available && <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">Ratings are part of a paid plan. You can read this page, but making a Rating needs a plan that includes them. <Link href="/settings/plan" className="inline-flex min-h-11 items-center underline sm:min-h-0">See the plans</Link></p>}
         {error && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
         <Button type="submit" size="lg" className="w-full max-sm:min-h-11" disabled={pending || !available}>Create rating</Button>
         <Link href="/metrics/new" className={buttonVariants({ variant: "ghost", className: "w-full max-sm:min-h-11" })}>Cancel</Link>
