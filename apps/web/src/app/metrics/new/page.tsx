@@ -49,6 +49,8 @@ import { PeriodOptions } from "@/components/period-options";
 import { teamsOffered } from "@ziffr/core/teams-api";
 import { AggregationSelect } from "./aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
+import { featureAccess } from "@ziffr/core/feature-access";
+import { RatingForm } from "./rating/rating-form";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 
 const RULE_HINT: Record<SubmissionRule, string> = {
@@ -79,7 +81,7 @@ const BLANK: MetricDescription = {
 /** Whether a Source has a box here: Teams only where offered (spec 0076), WhatsApp while a preview (spec 0075). */
 const offeredWith = (teams: boolean) => (id: SourceId) => (id !== "teams" || teams) && (id !== "whatsapp" || whatsAppPreviewOn());
 
-export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string }> }) {
+export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string; rating?: string; name?: string }> }) {
   const sp = await searchParams;
   // The Metric Catalog and the form are for people who may create; the core refuses a Guest too.
   if (!can(await currentActor(), "create")) notFound();
@@ -114,6 +116,18 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       </FormPage>
     );
   }
+  // "Rating" in the Format list (spec 0122): the same page with the Rating fields. The plan only decides the message; the core refuses again.
+  if (sp.rating && !picked && !copy) {
+    const [access, refusal] = await Promise.all([featureAccess(await currentActor(), "goals_ratings"), newMetricRefusal(await currentActor())]);
+    return (
+      <>
+        <PageHeader title="New metric" sub="Name it and say how often it is reported. You can change everything afterwards." />
+        <KindSwitch />
+        <LimitNotes refusal={refusal} note={note} />
+        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} />
+      </>
+    );
+  }
   // A new Metric takes values every way Ziffr knows (web form, email, Slack), so each submitter can use what suits
   // them; a duplicate keeps its original's. The owner can narrow it here or later on the Metric's Description tab.
   const actor = await currentActor();
@@ -141,7 +155,6 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       {!copy && <KindSwitch />}
       {/* A quiet line, not a card: many Metrics at once, for an Owner or Admin only (spec 0115). */}
       {!copy && mayUseMetricFile(actor) && !demo && <p className="mb-4 text-sm text-muted-foreground">Many at once? <Link href="/metrics/new/from-file" className="inline-flex min-h-11 items-center underline sm:min-h-0">Create them from a file</Link></p>}
-      {!copy && !demo && <p className="mb-4 text-sm text-muted-foreground">Steps instead of a number, such as 1 to 5 or On track? <Link href="/metrics/new/rating" className="inline-flex min-h-11 items-center underline sm:min-h-0">Make a rating</Link></p>}
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
       <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -156,7 +169,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
                   ? <NameField defaultValue={d.name} placeholder="e.g. Customer satisfaction" />
                   : <NameStart defaultValue={d.name} items={items} own={own} packs={packs} fit={fit} money={money} numberStyle={numberStyle} />}
               </F>
-              <UnitFormat />
+              <UnitFormat withRating={!copy} />
               <UnitInput />
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />
               <F label="How often" hint="One value per period.">
