@@ -404,3 +404,14 @@ describe("Offers that D3 no longer serves", () => {
     expect(subjects.some((t) => /Offer of Member Metric ended/.test(t))).toBe(true);
   });
 });
+
+describe("a Rating (spec 0122)", () => {
+  it("is not offered, and one that has an Offer from some other way is never served", async () => {
+    const s = await setup();
+    const rating = await s.src.metric(s.owner, { name: "Mood", kind: "rating", aggregation: "last", scale: [{ label: "Low", value: 1 }, { label: "High", value: 2 }] });
+    await expect(makeOffer(s.ownerActor, { metricId: rating.id, targetWorkspaceId: s.t1 })).rejects.toThrow(/A Rating cannot be offered/);
+    expect(await s.live()).toHaveLength(0);
+    await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.t1, metric_id: rating.id, created_by: s.owner, beyond_members: false, allow_calculations: false, anonymous_standing: false }));
+    expect(await s.read(rating.id)).toBeNull();
+  });
+});
