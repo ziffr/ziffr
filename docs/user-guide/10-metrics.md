@@ -292,7 +292,7 @@ The round **i** beside the Metric's name opens a read-only panel at the side, on
 
 ### A Rating: Steps instead of a number
 
-On **New metric**, **Make a rating** opens **New rating**. A Rating is a Metric whose value is one Step of a Scale, such as 1 to 5, "Off track, At risk, On track, Done" or Yes, Maybe, No, Not applicable. Pick one of the six ready Scales or **Your own list of Steps**: two to twelve Steps, each with a label and a number that rises from one Step to the next. A Step with no number is "Not applicable"; it is left out of averages. A Rating takes one check-in per period (a newer one replaces the older, or a second one is refused), and has no unit, forecast, formula or Alert.
+On **New metric**, **Make a rating** opens **New rating**. A Rating is a Metric whose value is one Step of a Scale, such as 1 to 5, "Off track, At risk, On track, Done" or Yes, Maybe, No, Not applicable. Pick one of the six ready Scales or **Your own list of Steps**: two to twelve Steps, each with a label and a number that rises from one Step to the next. A Step with no number is "Not applicable"; it never counts in an average. (Recording "Not applicable" as an answer is not possible yet.) A Rating takes one check-in per period (a newer one replaces the older, or a second one is refused), and has no unit, forecast, formula or Alert.
 
 The Scale can't be changed later. On a Rating's page, **Create a copy with a different Scale** makes a new Rating with the same description and no values; the original stays as it is. Ratings are part of paid plans: without one, the page tells you so and **Create rating** is off.
 
