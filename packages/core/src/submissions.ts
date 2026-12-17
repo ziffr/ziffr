@@ -21,7 +21,7 @@ import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { admitSubmitted } from "./value-admission";
-import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
+import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, NOT_A_STEP_CODE, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
@@ -625,6 +625,8 @@ async function refusedByDatabase(error: { code?: string; message?: string } | nu
   // same generic answer whatever the stored rows are (that a value is refused at all still tells a prober that rows are there; accepted).
   if (error?.code === BREAKDOWN_REFUSED) return { outcome: "rejected_breakdown", detail: error.message ?? GENERIC_BREAKDOWN };
   if (error?.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(error?.code ?? "")) return { outcome: "rejected_breakdown", detail: GENERIC_BREAKDOWN };
+  // A Rating's recording found the figure no Step of its Scale (spec 0122): the words hold no row or figure.
+  if (error?.code === NOT_A_STEP_CODE) return { outcome: "rejected_not_a_step", detail: error.message ?? "This Metric is a Rating: a value is one of the Steps of its Scale." };
   if (error?.code === ARCHIVED_CODE) return { outcome: "rejected_archived", detail: ARCHIVED_REFUSAL };
   if (error?.code === CALCULATED_CODE) return { outcome: "rejected_derived", detail: CALCULATED_REFUSAL };
   if (error?.code === CONDENSED_CODE) return { outcome: "rejected_period_condensed", detail: await condensedWords(ws, metricId, period) };
