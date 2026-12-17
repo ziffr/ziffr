@@ -10,16 +10,24 @@ import { widgetSlide } from "./deck-edits";
 import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
 import { shownForReader, type ShownSnapshot } from "./snapshots";
 import type { CanvasData, Widget } from "./types";
+import { holdsRating } from "./rating-widget-guard";
 import { widgetMetricIds } from "./widget-metrics";
 
 /** How a Snapshot Part is drawn: as a chart or a table of the Metrics its Widget keeps. */
 export type KeptForm = { type: "chart" | "table"; metrics: number[]; options: SlideOptions["chart"] | SlideOptions["table"]; title: string | null };
 
+/** Whether a Widget of a Snapshot shows a Rating (a Goal tile, or any Metric of kind rating): a chart or table would draw its Steps as raw numbers. */
+export function showsRating(s: ShownSnapshot, widget: Widget): boolean {
+  const ids = widgetMetricIds(widget.metric_ids ?? [], widget.settings);
+  return holdsRating(widget.template) || ids.some((id) => s.data.metrics.find((m) => m.id === id)?.kind === "rating");
+}
+
 /** The form of one Widget of a Snapshot, or null where it makes no slide for this person: it draws no Metric, more than
- * a slide lists, or one they do not get of the Snapshot. */
+ * a slide lists, one they do not get of the Snapshot, or a Rating (a Goal tile has no slide form: its Steps are no numbers). */
 export function keptForm(s: ShownSnapshot, widget: Widget): KeptForm | null {
   const ids = widgetMetricIds(widget.metric_ids ?? [], widget.settings);
   const held = new Set(s.data.metrics.map((m) => m.id));
+  if (showsRating(s, widget)) return null;
   if (!ids.length || ids.length > DECK_DESCRIPTION_LIMITS.metrics || !ids.every((id) => held.has(id))) return null;
   const title = String(widget.title ?? "").trim();
   const slide = widgetSlide({ template: widget.template, title: "" }, ids, "sl_kept");
@@ -37,7 +45,7 @@ export type KeptSlideRead = { deleted: true } | { deleted: false; form: KeptForm
 export async function readKeptSlides(actor: Actor, slides: readonly SlideDescription[]): Promise<Map<string, KeptSlideRead>> {
   const kept = slides.filter((s): s is SlideDescription<"snapshot"> => s.type === "snapshot");
   const ids = [...new Set(kept.map((s) => s.snapshot.id))].slice(0, SNAPSHOT_PART_LIMITS.snapshots);
-  const opened = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id)] as const)));
+  const opened = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id, { liveNotes: false })] as const)));
   return new Map(kept.flatMap((slide): [string, KeptSlideRead][] => {
     const s = opened.get(slide.snapshot.id);
     if (s === "deleted") return [[slide.id, { deleted: true }]];

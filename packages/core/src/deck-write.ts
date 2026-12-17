@@ -2,7 +2,7 @@
 // the design, show or hide slides, write own headlines and answers and clear them; the name, Theme and footer are saved
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
 // Metrics the person adding it sees. Every function takes the Actor first.
-import { assertNoRatingOnWidget, ratingIdsAmong } from "./rating-widget-guard";
+import { assertNoRatingOnWidget, ratingIdsAmong, RATING_NOT_ON_A_WIDGET } from "./rating-widget-guard";
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
@@ -13,7 +13,7 @@ import { db } from "./db";
 import { specFrom } from "./dashboards";
 import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, MAX_DECK_METRICS, widgetSlide, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
-import { keptForm, readKeptSlides } from "./deck-kept-slides";
+import { keptForm, readKeptSlides, showsRating } from "./deck-kept-slides";
 import { snapshotSlides } from "./deck-snapshots";
 import { importSeedOf } from "./deck-templates";
 import { NOT_A_MADE_DECK } from "./deck-read";
@@ -82,6 +82,14 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
   await chargeVisitorDeckGrowth(actor, after, before);
   // A Rating already on a slide stays; none is added (rating-widget-guard.ts).
   await assertNoRatingOnWidget(actor.workspaceId, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)), [...had]);
+  // A Goal tile of a Snapshot is no slide: its Rating would be drawn as raw numbers. Asked of each Snapshot part newly on the deck.
+  const was = new Set(before.slides.map((x) => x.id));
+  for (const x of after.slides) {
+    if (x.type !== "snapshot" || was.has(x.id)) continue;
+    const s = await shownForReader(actor, x.snapshot.id, { liveNotes: false });
+    const w = s && s !== "deleted" ? s.widgets.find((y) => y.id === x.snapshot.part) : undefined;
+    if (s && s !== "deleted" && w && showsRating(s, w)) throw new Refused(RATING_NOT_ON_A_WIDGET);
+  }
   // At most 20 offered Metrics: a Deck saved over it before may still change, but not gain one (spec 0100 decision 6).
   await assertDeckOfferedCap(actor.workspaceId, after, before);
   await ensureBaseline("deck", id, actor.personId);
@@ -164,7 +172,7 @@ const freshId = () => `sl_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`
  * is `snapshotSlides`' answer. The opening words and the Widgets' own sentences have no Slide Type and stay behind. */
 async function slidesFromSnapshot(actor: Actor, snapshotId: number): Promise<{ name: string; slides: SlideDescription[] }> {
   const { name } = await snapshotSlides(actor, snapshotId);
-  const s = await shownForReader(actor, snapshotId);
+  const s = await shownForReader(actor, snapshotId, { liveNotes: false });
   if (!s || s === "deleted") throw new Forbidden();
   const slides = s.widgets.filter((w) => keptForm(s, w)).map((w): SlideDescription => (
     { id: freshId(), type: "snapshot", metrics: [], options: {}, headline: null, hidden: false, answers: [], snapshot: { id: snapshotId, part: w.id } }
