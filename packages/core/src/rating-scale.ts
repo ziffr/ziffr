@@ -137,6 +137,8 @@ export function ratingChangeRefusal(current: Record<string, unknown>, next: Reco
   if (!scale) return "This Rating's Scale could not be read, so it is not changed.";
   for (const [col, words] of Object.entries(RATING_FIXED)) if (col in next && String(next[col] ?? "") !== String(current[col] ?? "")) return `A Rating's ${words} cannot be changed.`;
   if ("submission_rule" in next && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(next.submission_rule)) return "A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.";
+  // A Step is no amount, so no range of amounts applies: -1 (Not applicable) would lie outside it. Clearing one is allowed.
+  for (const col of ["allowed_min", "allowed_max"]) if (col in next && next[col] !== null && next[col] !== undefined) return "A Rating has no allowed range: its values are Steps of its Scale.";
   for (const col of ["target_min", "target_max"]) {
     const v = col in next ? next[col] : current[col];
     const n = v === null || v === undefined ? null : Number(v);
