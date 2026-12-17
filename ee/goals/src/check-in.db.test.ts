@@ -15,6 +15,7 @@ import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { submissionEffects } from "@ziffr/core/submissions";
 import { getState } from "@ziffr/core/workflow-engine";
 import { JANUARY, periodStart } from "@ziffr/core/periods";
+import { recordingOffer } from "@ziffr/core/record-own-value";
 import { CHECK_IN_QUESTION, createRating, ratingCheckIn, recordCheckIn } from "./index";
 
 const KEY = "k".repeat(40);
@@ -48,6 +49,17 @@ const valuesOf = async (id: number) => {
   const rows = (await db().from("observations").select("*").eq("metric_id", id).order("id")).data ?? [];
   return rows.length ? (await openRows("observations", rows[0].workspace_id as string, rows)).map((o) => o.value) : [];
 };
+
+describe("who may check in on a new Rating", () => {
+  it("a Rating made with its creator as Submitter offers the creator the Check in button; without one, nobody gets it", async () => {
+    const { w, owner, stranger } = await setup();
+    const mine = await createRating(w.actor(owner), { name: "Mine", scalePreset: "1-5", period: "week", submitters: [owner] }, fx());
+    expect(await recordingOffer(w.actor(owner), mine.id)).not.toBeNull();
+    expect(await recordingOffer(w.actor(stranger), mine.id)).toBeNull();
+    const nobody = await createRating(w.actor(owner), { name: "Nobody", scalePreset: "1-5", period: "week" }, fx());
+    expect(await recordingOffer(w.actor(owner), nobody.id)).toBeNull();
+  });
+});
 
 describe("the check-in question", () => {
   it("lists the Steps in order, Not applicable last as -1, for someone who submits the Rating", async () => {

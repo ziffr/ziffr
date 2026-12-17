@@ -8,7 +8,7 @@ import { createRating, copyRatingWithScale } from "@ziffr/ee-goals";
 import { Refused } from "@ziffr/core/actor";
 import { isScalePreset } from "@ziffr/core/rating-scale";
 
-export type RatingFormInput = { name: string; description: string; period: string; polarity: string; scalePreset: string; steps: { label: string; value: number | null }[] };
+export type RatingFormInput = { name: string; description: string; period: string; polarity: string; submitters?: string[]; scalePreset: string; steps: { label: string; value: number | null }[] };
 
 /** One choice of Scale from a browser: a preset id or "custom" with a short list of Steps; the core validates the rest. */
 function scaleChoice(preset: unknown, steps: unknown): { scalePreset?: string; scale?: unknown } {
@@ -23,8 +23,12 @@ function scaleChoice(preset: unknown, steps: unknown): { scalePreset?: string; s
 /** Makes a Rating from the "New rating" form; the Scale cannot be changed afterwards. */
 export async function createRatingAction(input: RatingFormInput) {
   return attemptAsVisitor("metrics/new/rating/actions:createRatingAction", async () => {
-    const made = await createRating(await currentActor(), {
-      name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
+    const actor = await currentActor();
+    // What the browser sends is a list of ids; the core checks they are members or Contacts of this Workspace (assertSubmittersIn). No ticked box
+    // means nobody, as for a Number; the form ticks the creator to start with.
+    const submitters = Array.isArray(input.submitters) ? input.submitters.slice(0, 500).map(String) : [];
+    const made = await createRating(actor, {
+      submitters, name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
       ...scaleChoice(input.scalePreset, input.steps),
     } as never);
     revalidatePath("/", "layout");
