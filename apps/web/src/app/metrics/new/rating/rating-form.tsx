@@ -54,7 +54,7 @@ export function RatingForm({ available }: { available: boolean }) {
             <div><Label htmlFor="rating-name" className="mb-1.5 block">Name</Label><Input id="rating-name" name="name" required maxLength={120} placeholder="e.g. Customer mood" className={field} /></div>
             <div><Label htmlFor="rating-description" className="mb-1.5 block">Description</Label><Textarea id="rating-description" name="description" rows={2} placeholder="What does a Step mean?" className="max-sm:text-base" /></div>
             <div className="grid grid-cols-2 gap-4">
-              <div><Label htmlFor="rating-period" className="mb-1.5 block">How often</Label><NativeSelect id="rating-period" name="period" defaultValue="month" className="w-full">{PERIODS.map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</NativeSelect></div>
+              <div><Label htmlFor="rating-period" className="mb-1.5 block">How often</Label><NativeSelect id="rating-period" name="period" defaultValue="week" className="w-full">{PERIODS.map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</NativeSelect></div>
               <div><Label htmlFor="rating-polarity" className="mb-1.5 block">Which is better</Label><NativeSelect id="rating-polarity" name="polarity" defaultValue="higher" className="w-full"><option value="higher">A higher Step</option><option value="lower">A lower Step</option></NativeSelect></div>
             </div>
           </div>

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { AskedNote } from "@/components/asked-note";
 import { TuckedNote } from "@/components/value-note-tuck";
 import { cn } from "@/lib/utils";
+import { CHECK_IN_QUESTION } from "@ziffr/core/rating-scale";
 import { NoteSaid, savedNote, ThankYou } from "@/app/submit/thank-you";
 import { BreakdownField } from "./breakdown-field";
 import type { PeriodOffer } from "./period-choices";
@@ -42,6 +43,8 @@ type Props = {
   nothingDue?: boolean;
   /** Whether the form offers a note on the value (GLOSSARY: Value Note). */
   notes?: boolean;
+  /** A Rating's Steps (Goal check-in): the form then asks the check-in question and offers them in place of the number field. */
+  steps?: { label: string; value: number }[] | null;
 };
 
 /** Sends the form through the operation that fits: the form link's own, or, for a named earlier period, the signed-in
@@ -60,7 +63,7 @@ export function sendForm(code: string, named: Props["named"]) {
 
 /** The period and the form, posting to the server action; unless the address names an earlier period it works without
  * JavaScript too. */
-export function SubmitForm({ code, label, placeholder, numberStyle, named = null, offer, rule, intro, answered, children, next = null, nothingDue = false, notes = false }: Props) {
+export function SubmitForm({ code, label, placeholder, numberStyle, named = null, offer, rule, intro, answered, children, next = null, nothingDue = false, notes = false, steps = null }: Props) {
   const [result, action, pending] = useActionState<WebFormResult, FormData>(sendForm(code, named), null);
   // Controlled, so a refusal does not empty the field (React resets uncontrolled fields after an action); the
   // value is cleared only when it was recorded.
@@ -126,6 +129,22 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
       {children}
       {choice.running && answered}
       <form id={id} action={action} onSubmit={() => setSent({ period: choice.start, note })} className="mt-4">
+        {steps ? (
+          <fieldset className="mt-1">
+            <legend className="text-base font-medium">{CHECK_IN_QUESTION}</legend>
+            {/* Buttons of 44 px at least, two to a row on the narrowest phone (docs/guides/phone-screens.md); radios, so it works without JavaScript. */}
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              {steps.map((st) => (
+                <label key={st.value} className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-center text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2">
+                  <input type="radio" name="value" value={String(st.value)} checked={value === String(st.value)} onChange={() => setValue(String(st.value))} className="sr-only" required />
+                  {st.label}
+                </label>
+              ))}
+            </div>
+            {refused && <p id="value-error" role="alert" className="mt-1.5 text-sm text-destructive">{refused}</p>}
+          </fieldset>
+        ) : (
+          <>
         {/* The heading above names the Metric already: on a phone the field comes straight after the period. */}
         <label htmlFor="value" className="text-sm font-medium max-sm:sr-only">{label}</label>
         <Input
@@ -152,6 +171,8 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
         <div ref={part} id="breakdown-part" className={breakdown ? undefined : "hidden"}>
           <BreakdownField numberStyle={numberStyle} />
         </div>
+          </>
+        )}
         {notes && <div className="mt-1 sm:mt-4"><TuckedNote value={note} onChange={setNote} /></div>}
         <Button type="submit" size="lg" className="mt-4 w-full max-sm:h-12 max-sm:text-base" disabled={pending}>Submit</Button>
       </form>

@@ -296,6 +296,10 @@ On **New metric**, **Make a rating** opens **New rating**. A Rating is a Metric 
 
 The Scale can't be changed later. On a Rating's page, **Create a copy with a different Scale** makes a new Rating with the same description and no values; the original stays as it is. Ratings are part of paid plans: without one, the page tells you so and **Create rating** is off. A Rating shows on its own page for now; it can't be added to a Dashboard, deck or Snapshot yet (a tile for Ratings is coming), and one already on a Dashboard shows its name and latest Step instead of a chart.
 
+### Checking in on a Rating
+
+A Rating asks "How is this going, and what changed?" once a week unless you chose another time. In the message or on the form you pick one Step and may write a note; both are saved together as that period's value. A Scale with **Not applicable** has it as the last choice: it counts as an answer, so nobody is reminded, but it is left out of averages, trends and charts. If your plan no longer includes Ratings, no new question goes out and no new check-in is taken; what is recorded stays.
+
 ## A Metric's page
 
 The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is defined** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.

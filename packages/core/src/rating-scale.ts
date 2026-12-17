@@ -148,3 +148,13 @@ export function ratingChangeRefusal(current: Record<string, unknown>, next: Reco
 
 /** Why an Analysis refuses a Rating (spec 0122): it works on figures, and a Rating's values are Steps. */
 export const RATING_NOT_ANALYSED = "An Analysis works on figures. A Rating's values are Steps, so it takes none.";
+
+/** The words a Rating's Prompt asks with (GLOSSARY: Check-in); never the Metric's own wording. */
+export const CHECK_IN_QUESTION = "How is this going, and what changed?";
+
+/** The answer choices of a check-in, in the Scale's order, Not applicable last with its reserved number -1 where the Scale has it. */
+export function checkInSteps(scale: Scale): { label: string; value: number }[] {
+  const steps = numberedSteps(scale).map((s) => ({ label: s.label, value: s.value }));
+  const na = notApplicableLabel(scale);
+  return na === null ? steps : [...steps, { label: na, value: NOT_APPLICABLE_VALUE }];
+}

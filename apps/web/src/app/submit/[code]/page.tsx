@@ -97,6 +97,7 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
           next={extras?.next ? { href: recordValueHref(extras.next.slug, extras.next.period), name: extras.next.name, periodLabel: extras.next.periodLabel } : null}
           nothingDue={extras !== null && extras.next === null}
           notes={form.notes}
+          steps={form.steps}
         >
           {form.standingInFor && <StandInNote name={form.standingInFor} />}
         </SubmitForm>

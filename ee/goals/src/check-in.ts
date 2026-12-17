@@ -6,11 +6,10 @@ import { Forbidden, Refused } from "@ziffr/core/actor";
 import { featureAccess, assertFeature } from "@ziffr/core/feature-access";
 import { recordingOffer, recordOwnValue } from "@ziffr/core/record-own-value";
 import { ratingRowOf, ratingValueRefusal } from "@ziffr/core/rating-values";
-import { NOT_APPLICABLE_VALUE, notApplicableLabel, numberedSteps, scaleOf } from "@ziffr/core/rating-scale";
+import { CHECK_IN_QUESTION, checkInSteps, scaleOf } from "@ziffr/core/rating-scale";
 import type { SubmissionEffects } from "@ziffr/core/submissions";
 
-/** The words a Rating's Prompt asks with; a Goal check-in is always this question, never the Metric's own wording. */
-export const CHECK_IN_QUESTION = "How is this going, and what changed?";
+export { CHECK_IN_QUESTION };
 
 /** What the check-in screen needs: the Metric's name, the question, the Steps in the Scale's order (Not applicable, when the Scale has it, last with the reserved number -1) and whether a note is offered. */
 export type CheckIn = { metricId: number; name: string; question: string; steps: { label: string; value: number }[]; askNote: boolean };
@@ -24,10 +23,7 @@ export async function ratingCheckIn(actor: Actor, metricId: number): Promise<Che
   const scale = rating ? scaleOf(rating.scale) : null;
   if (!rating || !scale) return null;
   if ((await featureAccess(actor, "goals_ratings")).value === false) return null;
-  const na = notApplicableLabel(scale);
-  const steps = numberedSteps(scale).map((s) => ({ label: s.label, value: s.value }));
-  if (na !== null) steps.push({ label: na, value: NOT_APPLICABLE_VALUE });
-  return { metricId: offer.metricId, name: offer.name, question: CHECK_IN_QUESTION, steps, askNote: offer.notes === true };
+  return { metricId: offer.metricId, name: offer.name, question: CHECK_IN_QUESTION, steps: checkInSteps(scale), askNote: offer.notes === true };
 }
 
 /** Records a check-in: one Step (a number of the Scale, or -1 for Not applicable where the Scale has it) and an optional Value Note, together, through the same
