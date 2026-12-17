@@ -96,6 +96,8 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   // Offered inputs (spec 0104): only where the Offer allows calculations, one answer for every other id; they count as inputs of their own period.
   const offered = await resolveOfferedInputs(actor, formula, undefined, origin.accessKeyId);
   const named = formulaInputs(formula).map((s) => inputs.find((m) => m.slug === s) ?? offeredAsMetric(offered, s)).filter((m): m is Metric => m !== undefined);
+  // A Rating's values are Steps: no calculation uses them (spec 0122).
+  if (named.some((m) => m.kind === "rating")) throw new Refused("A Rating cannot be part of a formula: its values are Steps, not figures to calculate with.");
   const period = (input.period as Period | undefined) ?? named[0]?.period ?? "month";
   const why = viewOnly(formula, all, seen, mayShare) ?? checkFormula(formula, [...inputs.map((m): FormulaInput => m), ...offered.map(asFormulaInput)], { slug: "-", period });
   if (why) throw new Refused(why);

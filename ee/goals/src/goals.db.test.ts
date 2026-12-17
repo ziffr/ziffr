@@ -20,6 +20,11 @@ import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
 import { createMetricWithKey, MetricChangeRefused } from "@ziffr/core/api-metrics";
 import { getMetric } from "@ziffr/core/api";
 import type { KeyActor } from "@ziffr/core/actor";
+import { createAlert } from "@ziffr/core/alerts";
+import { createDerivedMetric } from "@ziffr/core/derived-metrics";
+import { saveSeriesRows } from "@ziffr/core/metrics";
+import { assertAnalysisAllowed } from "@ziffr/core/analyses-gate";
+import { unusualWarning } from "@ziffr/core/workflow-engine";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { copyRatingWithScale, createRating } from "./index";
 
@@ -102,6 +107,21 @@ describe("a Rating through the API", () => {
     }
     await onPlan(owner, { goals_ratings: false });
     await expect(createMetricWithKey(key, { name: "Off", kind: "rating", scale: "1-5" }, fx())).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("what only a Number has", () => {
+  it("is refused or switched off for a Rating: Alert, forecast, calculation, Analysis, Unusual Value check", async () => {
+    const { actor } = await owned();
+    const r = await createRating(actor, { name: "Mood", scalePreset: "1-5" }, fx());
+    const n = await createMetric(actor, { name: "Plain" }, fx());
+    await expect(createAlert(actor, { metricId: r.id, condition: { kind: "at_or_above", value: "3" } } as never)).rejects.toThrow(/Rating takes no Alert/);
+    await expect(createDerivedMetric(actor, { name: "Calc", formula: `{${r.slug}} * 2` } as never, fx())).rejects.toBeInstanceOf(Refused);
+    await expect(saveSeriesRows(actor, r.id, "projection", [{ period: thisMonth(), value: 3 }], "")).rejects.toBeInstanceOf(Refused);
+    await expect(saveSeriesRows(actor, r.id, "target", [{ period: thisMonth(), value: 3.5 }], "")).rejects.toBeInstanceOf(Refused);
+    await expect(assertAnalysisAllowed(actor, "forecast", [r.id])).rejects.toBeInstanceOf(Refused);
+    await expect(assertAnalysisAllowed(actor, "forecast", [n.id])).resolves.toBeUndefined();
+    expect(await unusualWarning(r.id, thisMonth(), 5)).toBeNull();
   });
 });
 

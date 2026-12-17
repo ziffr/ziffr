@@ -1317,6 +1317,8 @@ export async function unusualWarning(metricId: number, period: string, of?: numb
   const { data: sealedRow } = await db().from("metrics").select("*").eq("id", metricId).single();
   const row = await openOne("metrics", String(sealedRow?.workspace_id), sealedRow);
   if (!row) return null;
+  // The Unusual Value check compares figures with their history: a Rating's Steps are never "unusual" (spec 0122).
+  if (row.kind === "rating") return null;
   const ws = String(row.workspace_id);
   const m = normalizeMetric(row) as Metric;
   const wf = row.workflow_id ? await openWorkflowRow(ws, (await db().from("workflows").select("*").eq("id", row.workflow_id).single()).data) : null;

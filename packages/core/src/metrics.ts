@@ -384,6 +384,9 @@ export async function removeValuesAndHistory(ws: string, metricId: number): Prom
  * period or value that cannot be read are refused as a whole, since the table checked them already. */
 export async function saveSeriesRows(actor: Actor, metricId: number, kind: "target" | "projection", rows: unknown, note: string) {
   const m = await seriesOwnerMetric(actor, metricId, kind);
+  // A Rating has no forecast, and a target of it is a Step of its Scale (spec 0122).
+  if (m.kind === "rating" && kind === "projection") throw new Refused("A Rating has no forecast: its values are Steps.");
+  if (m.kind === "rating" && Array.isArray(rows) && !rows.every((r) => isTargetStep(scaleOf(m.scale) ?? [], typeof r?.value === "number" ? r.value : null) && typeof r?.value === "number")) throw new Refused("A Rating's target is one of the Steps of its Scale.");
   // A visitor of the demo saves at most 60 rows, within two years of today, of reasonable numbers; the note is words (spec 0051, ticket 11).
   visitorSeries(actor, rows);
   note = String(visitorOptionalText(actor, String(note ?? ""), "name"));
