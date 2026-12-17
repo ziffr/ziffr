@@ -110,6 +110,20 @@ describe("page loaders", () => {
     expect(await actionThread(other.actor(zoe), thread)).toBeNull();
     expect(await actionThread(w.actor(ben, "member"), thread)).not.toBeNull();
   });
+  it("show a form-link holder only their own earlier answer, never another Submitter's or a held period's", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const m = await w.metric(sara, { kind: "rating", unit: "", scale: [{ label: "No", value: 1 }, { label: "Yes", value: 2 }] });
+    const code = await w.token(m.id, ben); await w.token(m.id, ann);
+    const back = (n: number) => { const d = new Date(`${month}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); };
+    await w.value(m.id, back(3), 1, ben);
+    await w.value(m.id, back(2), 2, ann);
+    await w.value(m.id, back(1), 2, ben);
+    // Ben's newest answer waits for approval: it must not come back as "last", the one before it does.
+    const held = await db().from("period_states").insert({ metric_id: m.id, period_start: back(1), state: "approval", workspace_id: w.id }); expect(held.error).toBeNull();
+    expect((await submissionForm(code))?.last).toEqual({ period: back(3), value: 1 });
+    // Ann's answer in between is never shown to Ben.
+    expect(JSON.stringify((await submissionForm(code))?.last)).not.toContain(back(2));
+  });
   it("open a form only for a known code", async () => {
     const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara); const code = await w.token(m.id, sara);
     expect((await submissionForm(code))?.metric.id).toBe(m.id);
