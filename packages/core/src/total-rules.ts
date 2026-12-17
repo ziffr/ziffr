@@ -31,12 +31,15 @@ export const OWNER_CANNOT_SHARE = "Its owner can no longer share one of the Metr
 /** What a formula that reads a Total says where it has no value. */
 export const READS_UNSHOWN_TOTAL = "No values to show: it reads a Total that has none for you.";
 
-type Part = Pick<Metric, "name" | "formula" | "period" | "unit" | "format" | "aggregation">;
+type Part = Pick<Metric, "name" | "formula" | "period" | "unit" | "format" | "aggregation"> & { kind?: string | null };
 
 /** Why these Metrics cannot be added up into one Total, in words for people, or null. */
 export function partsProblem(parts: readonly Part[]): string | null {
   if (!parts.length) return "Pick at least one Metric to add up.";
   if (parts.length > TOTAL_MAX_PARTS) return `A Total adds up at most ${TOTAL_MAX_PARTS} Metrics.`;
+  // A Rating's values are Steps of a Scale: never added (spec 0122).
+  const rated = parts.find((p) => p.kind === "rating");
+  if (rated) return `${rated.name} is a Rating: Steps are never added up, so it cannot be part of a Total.`;
   const calculated = parts.find((p) => p.formula);
   if (calculated) return `${calculated.name} is calculated: a Total adds up Metrics that take values.`;
   const never = parts.find((p) => p.aggregation === "none");

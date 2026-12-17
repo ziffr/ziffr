@@ -8,11 +8,11 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { handOverMetric } from "./metric-owner";
-import { addSubmitters, saveSeriesRows, setMetricSources, updateMetricDetails } from "./metrics";
+import { addSubmitters, createMetric, saveSeriesRows, setMetricSources, updateMetricDetails } from "./metrics";
 import { metricQuickLook } from "./quick-look";
 import { share } from "./sharing";
 import { opened, workspace } from "./test/db-fixtures";
-import { addTotalPart, createTotal, OPEN_CONFIRM, OPEN_OWNER_ONLY, removeTotalPart, setTotalPartPeriods, setTotalTargets } from "./total-changes";
+import { addTotalPart, createTotal, restoreTotal, OPEN_CONFIRM, OPEN_OWNER_ONLY, removeTotalPart, setTotalPartPeriods, setTotalTargets } from "./total-changes";
 import { closeTotal, openTotal, totalOpening } from "./total-opening";
 import { totalChoices, totalPage, totalsCounting } from "./total-page";
 import { NOT_SHOWN, OWNER_CANNOT_SHARE } from "./total-rules";
@@ -84,6 +84,20 @@ describe("making a Total", () => {
     expect((await getMetrics(w.id)).filter((m) => m.total)).toEqual([]);
     const key = (await actorForKey((await createAccessKey(w.actor(sara), { name: "Script", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 86400000 * 9).toISOString().slice(0, 10) })).secret))!;
     await expect(createTotal(key as unknown as Actor, { name: "By program", parts: [ana.id] }, noEffects)).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("a Rating (spec 0122)", () => {
+  it("is never a part of a Total, never a Total, and the database refuses a Rating with a formula", async () => {
+    const { w, sara, ana, make } = await setup();
+    const rating = await createMetric(w.actor(sara), { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, noEffects);
+    await expect(make({ parts: [ana.id, rating.id] })).rejects.toThrow(/is a Rating/);
+    const total = await make();
+    await expect(addTotalPart(w.actor(sara), total.id, rating.id, "2026-01-01")).rejects.toThrow(/is a Rating/);
+    // The import's restore: neither the Rating as the Total nor as a part of one.
+    await expect(restoreTotal(w.actor(sara), rating.id, "own", [])).rejects.toThrow(/Rating/);
+    await expect(restoreTotal(w.actor(sara), total.id, "own", [{ id: rating.id, first: "2026-01-01", last: null }])).rejects.toThrow(/Rating/);
+    expect((await db().from("metrics").update({ formula: "{-}" }).eq("id", rating.id)).error?.message).toMatch(/metrics_rating_no_formula/);
   });
 });
 
