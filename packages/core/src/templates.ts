@@ -277,6 +277,7 @@ export async function saveTemplate(actor: Actor, input: { widgetId: number; name
   await mayHoldOffered(actor, widgetMetricIds(w.metric_ids, w.settings));
   if (TEMPLATES[w.template].kind === "layout") throw new Error("Free layouts cannot be saved as templates yet.");
   if (w.template === "note") throw new Refused("A note widget cannot be saved as a template: templates keep no notes.");
+  if (w.template === "goal") throw new Refused("A Goal tile cannot be saved as a template: a template's Slots take no Rating.");
   // A widget of "all Metrics tagged X" becomes a Slot only as part of a dashboard (spec 0038).
   if (isTagWidget(w)) throw new Refused("A widget that shows all Metrics with a Tag is saved as part of its dashboard: save the dashboard as a template.");
   const prep = await offeredPrep(actor, widgetMetricIds(w.metric_ids, w.settings));

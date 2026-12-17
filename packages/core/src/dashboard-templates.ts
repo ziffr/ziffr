@@ -106,7 +106,8 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
   const drawn = widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings));
   await assertSeesMetrics(actor, drawn);
   // Made from a template, a Pack, an import or the API: a Rating fills no Slot until the Goal tile exists.
-  await assertNoRatingOnWidget(actor.workspaceId, drawn);
+  // Each widget by its own kind: a Slot takes no Rating, and a Goal tile (which a template never keeps) takes exactly one.
+  for (const w of widgets) await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(w.metric_ids, w.settings), [], w.template);
   const id = await createDashboard(actor, String(name ?? "").trim() || t.name);
   // The template's Font Set, kept only when it is listed. It goes on before the widgets and the first Version.
   const fonts = fontSet(t.body.fontSet)?.key;

@@ -498,7 +498,7 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Note widgets and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 

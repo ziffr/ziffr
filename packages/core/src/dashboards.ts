@@ -470,7 +470,8 @@ export async function applyTemplate(actor: Actor, id: number, templateId: number
   if (cur.template === "canvas") refuseFreeLayout();
   if (cur.template === "note") throw new Refused("A note widget stays a note widget. Add another widget instead.");
   const w = await fromTeamTemplate(actor, templateId, fills);
-  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(w.metric_ids ?? [], w.settings), widgetMetricIds(cur.metric_ids ?? [], cur.settings));
+  // The new kind counts: a Rating fills no number template, a Goal tile template takes exactly one Rating, and a Goal tile that stops being one keeps none.
+  await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: w.metric_ids ?? [], settings: w.settings, template: w.template });
   await assertVisitorRoom(actor, cur.dashboard_id, w.settings, id);
   await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(w.metric_ids ?? [], w.settings));
   if (cur.dashboard_id !== null) {

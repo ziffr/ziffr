@@ -1,7 +1,7 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
-import { assertNoRatingOnWidget, holdsRating } from "./rating-widget-guard";
+import { assertGoalShapes, assertNoRatingOnWidget, holdsRating, withoutGoalShapes } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
@@ -163,6 +163,12 @@ function mustRestore({ error }: { error: unknown }) {
 
 const HIDDEN = "This version shows metrics that are not shared with you, so it cannot be restored by you. Ask the owner.";
 
+/** A restored deck follows the Rating rules like an edit: no Rating on a number slide, and Goal shapes only as the rules allow. */
+async function assertDeckRestoreRatings(ws: string, now: unknown, back: unknown, made: Parameters<typeof deckMetricIdsAdded>[2]) {
+  await assertNoRatingOnWidget(ws, deckMetricIdsAdded(withoutGoalShapes(now as never), withoutGoalShapes(back as never), made));
+  await assertGoalShapes(ws, back as never, now as never);
+}
+
 /** Writes an old state back and records it as a new version: history only ever grows. A restore places widgets
  * like a drop does (only known templates, only Metrics the restorer sees, including those named in settings), so an
  * old version cannot bring back a Metric that was taken off a shared dashboard. */
@@ -202,6 +208,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     if (problem) throw new Refused(problem);
     const seen = await visible();
     if (deckMetricIdsAdded(cur?.document, s.document, deckMade).some((m) => !seen.has(m))) throw new Error(HIDDEN);
+    // As a save does: Goal tiles hold one Rating each, every other shape none (a restore must not bring back what a save would refuse).
+    await assertDeckRestoreRatings(ws, cur?.document, s.document, deckMade);
     await assertRevealConfirmed(actor, { type: "deck", id }, deckMetricIdsAdded(cur?.document, s.document, deckMade), opts.confirmReveal);
     // A made deck, or a form no reader knows, is held to more (spec 0069).
     // Its Snapshot Parts too: a restore puts their headlines back, so the restorer is one who is sent each of them.
