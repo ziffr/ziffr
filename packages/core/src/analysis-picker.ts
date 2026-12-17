@@ -338,6 +338,8 @@ export async function readyFor(actor: Actor, metricId: unknown): Promise<ReadyCa
   const { world, visible } = await load(actor, ids);
   const m = visible.get(ids[0]);
   if (!m) return [];
+  // A Rating is not analysed (spec 0122): its Steps are labels, not amounts.
+  if (m.kind === "rating") return [];
   const fact = factOf(world, m, [m]);
   const cards: ReadyCard[] = [];
   for (const id of READY) {

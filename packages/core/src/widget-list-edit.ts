@@ -46,7 +46,7 @@ async function candidates(actor: Actor, o: Open): Promise<number[]> {
   const on = o.listed.filter((id) => o.seen.has(id));
   const taken = new Set(o.recipe ? Object.entries(o.recipe.slots).flatMap(([slot, ids]) => (slot === o.list.slot ? [] : ids)) : []);
   const set = (await metricSet(actor, o.widget.dashboard_id!)).metrics.map((m) => m.id);
-  const extra = set.filter((id) => o.seen.has(id) && !on.includes(id) && !taken.has(id)).filter((id) =>
+  const extra = set.filter((id) => o.seen.has(id) && o.seen.get(id)!.kind !== "rating" && !on.includes(id) && !taken.has(id)).filter((id) =>
     o.recipe?.entry !== STANDING_ENTRY || rankable([...on, id].map((i) => o.seen.get(i)!), [id], [...o.seen.values()]));
   return [...on, ...extra];
 }

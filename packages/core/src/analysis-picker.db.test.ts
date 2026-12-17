@@ -223,3 +223,13 @@ describe("a Rating in a question (spec 0122)", () => {
     expect(await runPicker(t.as, { entry: "usual", slots: { metric: [seen.id] } }, { headsUp: true })).toEqual({ ok: false, message: RATING_NOT_ANALYSED });
   });
 });
+
+describe("a Rating on a Metric's page (spec 0122)", () => {
+  it("has no ready takeaways, a visible one included", async () => {
+    const t = await setup();
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const seen = await createMetric(t.owner, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+    await t.w.share(seen.id, t.as.personId);
+    expect(await readyFor(t.as, seen.id)).toEqual([]);
+  });
+});

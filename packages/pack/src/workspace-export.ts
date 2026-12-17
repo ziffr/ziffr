@@ -599,7 +599,7 @@ export class WorkspaceExportChecker {
         if (res) merge("metric", res);
         const m = res && res.ok ? res.value : (r.metric as MetricFile);
         this.metrics.set(r.id, { key: r.key, period: m.period, line: this.n, derived: m.formula !== undefined, adds: [m.period, m.aggregation, m.unit ?? "", m.valueFormat ?? "number"].join("\u0000"), aggregation: m.aggregation });
-        this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined }, formula: m.formula, line: this.n });
+        this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined, rating: m.kind === "rating" }, formula: m.formula, line: this.n });
         if (r.owner !== undefined) known("person", r.owner, "owner");
         // The Allowed range (spec 0107): the same finite, bounded numbers as a Target, the lowest not above the highest, none on a Derived Metric.
         if (r.allowedMin !== undefined && r.allowedMax !== undefined && r.allowedMin > r.allowedMax) at("allowedMin", "is above allowedMax: the lowest allowed cannot be above the highest allowed.");

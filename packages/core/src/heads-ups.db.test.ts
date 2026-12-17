@@ -5,6 +5,7 @@
 // and the sentences are the ones the pure rules write.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { createMetric } from "./metrics";
 import { deliverHeadsUpsTo } from "./heads-up-delivery";
 import { headsUpOnCanvas } from "./heads-up-canvas";
 import { worthALook } from "./home-worth-a-look";
@@ -718,4 +719,18 @@ describe("a Heads-up opened on the Analysis Canvas", () => {
     await markNotUseful(owner, key);
     expect(await headsUpOnCanvas(owner, key)).toBeNull();
   }, 60_000);
+});
+
+describe("a Rating (spec 0122)", () => {
+  it("is in no Heads-up pair: Heads-ups do not run on Steps", async () => {
+    const { w, owner, sara, ids, scan } = await setup();
+    const rating = await createMetric(owner, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, { recordCreated: async () => undefined, promptSubmitter: async () => false as const });
+    const { error } = await db().from("observations").insert(walk(5).map((v, k) => ({ metric_id: rating.id, period_start: month(k), value: Math.min(5, Math.max(1, Math.round(v) % 5 + 1)), source: "api", workspace_id: w.id })));
+    expect(error).toBeNull();
+    const result = await scan();
+    expect(result).toEqual({ metrics: 5, pairs: 10, capped: false });
+    const { data } = await db().from("heads_up_pairs").select("metric_a, metric_b").eq("workspace_id", w.id);
+    expect(data!.some((r) => r.metric_a === rating.id || r.metric_b === rating.id)).toBe(false);
+    void sara; void ids;
+  });
 });

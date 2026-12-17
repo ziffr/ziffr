@@ -232,3 +232,13 @@ describe("what a Total keeps", () => {
     await updateMetricDetails(owner, total.id, { name: "Commit, team", unit: "EUR", targetMin: 20 });
   });
 });
+
+describe("a Rating as a part, written past the core (spec 0122)", () => {
+  it("is refused by the database's own check", async () => {
+    const { w, sara, make } = await setup();
+    const rating = await createMetric(w.actor(sara), { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, noEffects);
+    const total = await make();
+    const { error } = await db().from("total_parts").insert({ total_id: total.id, part_id: rating.id, workspace_id: w.id, first_period: "2026-01-01" });
+    expect(error?.message).toMatch(/takes values/);
+  });
+});
