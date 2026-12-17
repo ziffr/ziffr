@@ -4,6 +4,7 @@ import { db } from "./db";
 import { track } from "./analytics";
 import { insertSealed, reserveIds, sealRow } from "./sealed-columns";
 import { Refused } from "./actor";
+import { assertStepFor } from "./rating-values";
 import { REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { deliver } from "./deliveries";
 import { changeActionState } from "./action-state";
@@ -39,6 +40,8 @@ async function insertReplyWithinLimit(ws: string, row: Record<string, unknown>):
  * `opts.keepState` adds the message without moving the Action to answered. */
 export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean } = {}) {
   const a = await participants(ws, actionId);
+  // A Correction proposed for a Rating is a Step of its Scale, or it is not proposed at all (spec 0122).
+  if (correction !== null && a?.metric_id) await assertStepFor(ws, a.metric_id as number, correction);
   // Whom a Checklist Task was handed on from keeps answering it only while they are still in the Workspace.
   const handedFrom = a?.previous_assignee_id === authorId && (await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", authorId).maybeSingle()).data ? authorId : null;
   if (!a || ![a.asker_id, a.assignee_id, a.owner_id, handedFrom].includes(authorId)) throw new Error("Only the people on this thread can reply.");

@@ -15,6 +15,8 @@ import { isInPeriodAggregation, planFigure } from "./period-aggregation";
 import { foldInto, foldKeepsFigure, orderBlocks, partsOf, planFigureBlocks, setBlocksOf, summaryOf, SUMMARY_PARTS, type Summary } from "./raw-fold";
 import { rawSettings } from "./raw-settings";
 import type { Metric } from "./types";
+import { ratingRowOf, ratingValueRefusal } from "./rating-values";
+import { scaleOf, stepOfNumber } from "./rating-scale";
 
 /** What recording a value did: the value's id, the outcome, what was there before and what is there now. */
 export type Recorded = { /** The value lies outside the Metric's Allowed range and its period waits for Approval (range-hold.ts). */ heldOutsideRange?: boolean; /** The Metric has a range and the value fits it: a hold of the range on the period ended with the write. */ fitsRange?: boolean; observation_id: number; outcome: string; before: number | string | null; after: number | string; earlier: number; /** Who entered the value this one replaced, when that was a Filled-in Value (spec 0046). */ replacedFilledIn?: string | null };
@@ -41,6 +43,8 @@ export type Recording = (workspaceId: string, metric: Metric, period: string, va
 const ATTEMPTS = 12;
 const BUDGET_MS = 5000;
 const CONFLICT = "ZF409";
+/** The code of a refusal because a Rating would hold something that is no Step (no database code: the core refuses before writing). */
+export const NOT_A_STEP_CODE = "rating_not_a_step";
 const PURPOSE = "breakdown_rows.label";
 
 type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null };
@@ -79,6 +83,14 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
   const cipher = await workspaceCipher(workspaceId);
   const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), aggregationOf(metric.id)]);
   if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
+  // A Rating (spec 0122): the Metric is read again here, by id, whatever the caller holds. The number must be a Step and carry no rows; the figure it
+  // makes is checked again below, so no way of adding, averaging or keeping a number that is no Step can reach the period.
+  const rating = await ratingRowOf(workspaceId, metric.id);
+  const scale = rating ? scaleOf(rating.scale) : null;
+  if (rating) {
+    const refusal = await ratingValueRefusal(rating, workspaceId, value, rows.length > 0, false);
+    if (refusal) return { data: null, error: { message: refusal.detail, code: NOT_A_STEP_CODE } };
+  }
   // The Metric's Allowed range, read once (it fails closed: a range that cannot be read refuses the write). Without one nothing changes.
   const range = await rangeForWrite(workspaceId, metric.id);
   const started = Date.now();
@@ -112,6 +124,8 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       ? planFigureBlocks(aggregation, { stored: before, blocks: opens ? orderBlocks(summary ?? null, valueRows.map((r) => ({ id: r.id, value: r.value as number })), sets) : null, value, replacesFilledIn })
       : planFigure(aggregation, { stored: before, live: opens ? valueRows.map((r) => r.value as number) : null, summary: opens ? summary : null, value, replacesFilledIn });
     const after = plan.after;
+    // The second wall: the figure the period ends up with is a Step too, and a Rating's values are never added to one another.
+    if (rating && (!scale || op === "add" || !stepOfNumber(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
     const [baselineId, rawId] = await reserveIds("raw_records", 2);
     const rawNumber = written(cipher, "raw_records", rawId, value);
     const baseNumber = plan.baseline === null ? null : written(cipher, "raw_records", baselineId, plan.baseline);

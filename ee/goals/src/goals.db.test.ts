@@ -5,9 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { FeatureUnavailable, setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature-access";
-import { createMetric, type MetricEffects } from "@ziffr/core/metrics";
+import { createMetric, updateMetricDetails, type MetricEffects } from "@ziffr/core/metrics";
+import { postReply } from "@ziffr/core/threads";
+import { addCorrectedValue, readForReplacing, replaceValue } from "@ziffr/core/replace-value";
+import { recordObservation } from "@ziffr/core/record-value";
+import { correctSelfCheck } from "@ziffr/core/workflow-engine";
+import { restoreVersion } from "@ziffr/core/version-history";
+import type { Metric } from "@ziffr/core/types";
+import { recordVersion } from "@ziffr/core/versions";
 import { RATING_LAPSED_WORDS } from "@ziffr/core/rating-values";
-import { submitValue, type SubmissionEffects } from "@ziffr/core/submissions";
+import { decideCorrection, submitValue, type SubmissionEffects } from "@ziffr/core/submissions";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { copyRatingWithScale, createRating } from "./index";
 
@@ -147,5 +154,114 @@ describe("Create a copy with a different Scale", () => {
     await expect(copyRatingWithScale(actor, o.id, { scalePreset: "nope" }, fx())).rejects.toBeInstanceOf(Refused);
     await expect(copyRatingWithScale(w.actor(stranger), o.id, { scalePreset: "yes-no" }, fx())).rejects.toBeInstanceOf(Forbidden);
     await expect(createMetric(actor, { name: "As number", duplicateOf: o.id }, fx())).rejects.toBeInstanceOf(Refused);
+  });
+});
+
+describe("a Rating through Corrections and the recording itself", () => {
+  async function rated() {
+    const x = await owned();
+    const r = await createRating(x.actor, { name: "Trust", scalePreset: "1-5" }, fx());
+    const code = await x.w.token(r.id, x.owner);
+    const place = { workspaceId: x.w.id, metricId: r.id, period: thisMonth() };
+    const send = (value: number) => submitValue({ source: "api", sender: code, text: String(value), value: { value }, period: thisMonth(), workspaceId: x.w.id }, quiet());
+    return { ...x, r, place, send };
+  }
+  const stored = async (id: number) => ((await db().from("observations").select("value, value_sealed").eq("metric_id", id)).data ?? []).length;
+  it("refuses a number that is no Step when replacing or adding a corrected value", async () => {
+    const { owner, place, send } = await rated();
+    expect(await send(3)).toMatchObject({ ok: true });
+    const was = (await readForReplacing(place, (await db().from("observations").select("id").eq("metric_id", place.metricId).single()).data!.id))!;
+    await expect(replaceValue(place, was, 3.5, false)).rejects.toBeInstanceOf(Refused);
+    await expect(replaceValue(place, was, 99, false)).rejects.toBeInstanceOf(Refused);
+    await expect(addCorrectedValue(place, 7, owner, false)).rejects.toBeInstanceOf(Refused);
+    await expect(addCorrectedValue(place, 0, owner, true)).rejects.toBeInstanceOf(Refused);
+    await replaceValue(place, was, 4, false);
+    expect(await stored(place.metricId)).toBe(1);
+  });
+  it("refuses a Correction that is no Step when it is proposed and when it is decided", async () => {
+    const { w, owner, r } = await rated();
+    const ben = await w.person("member");
+    const { data: a } = await db().from("actions").insert({ metric_id: r.id, period_start: thisMonth(), asker_id: ben, assignee_id: owner, kind: "question", purpose: "approval", question: "Late", workspace_id: w.id }).select("id").single();
+    await expect(postReply(w.id, a!.id, ben, "Correction", 8)).rejects.toBeInstanceOf(Refused);
+    await expect(postReply(w.id, a!.id, ben, "Correction", 2.5)).rejects.toBeInstanceOf(Refused);
+    expect((await db().from("thread_messages").select("id").eq("action_id", a!.id)).data).toHaveLength(0);
+    // One that got in before the rule (stored by hand) is not accepted; it stays proposed.
+    const { data: msg } = await db().from("thread_messages").insert({ action_id: a!.id, author_id: ben, body: "x", correction_value: 8, correction_status: "proposed", workspace_id: w.id }).select("id").single();
+    const effects = { notifyDecision: vi.fn(async () => {}), afterValue: vi.fn(async () => []) };
+    await expect(decideCorrection(w.actor(owner), msg!.id, true, effects)).rejects.toBeInstanceOf(Refused);
+    expect((await db().from("thread_messages").select("correction_status").eq("id", msg!.id).single()).data?.correction_status).toBe("proposed");
+    expect(await stored(r.id)).toBe(0);
+    await postReply(w.id, a!.id, ben, "Correction", 4);
+  });
+  it("refuses a Self-check corrected to a number that is no Step", async () => {
+    const { w, owner, r, send, place } = await rated();
+    expect(await send(3)).toMatchObject({ ok: true });
+    const obs = (await db().from("observations").select("id").eq("metric_id", r.id).single()).data!.id;
+    const { data: a } = await db().from("actions").insert({ metric_id: r.id, period_start: thisMonth(), asker_id: owner, assignee_id: owner, kind: "question", purpose: "self_check", question: "Check", observation_id: obs, workspace_id: w.id }).select("id").single();
+    await db().from("period_states").upsert({ workspace_id: w.id, metric_id: r.id, period_start: place.period, state: "approval", approval_action_id: a!.id, approval_for: owner }, { onConflict: "metric_id,period_start" });
+    await expect(correctSelfCheck(w.id, a!.id, owner, 4.5)).rejects.toBeInstanceOf(Refused);
+    await expect(postReply(w.id, a!.id, owner, "Correction: 11", 11)).rejects.toBeInstanceOf(Refused);
+    expect((await db().from("actions").select("status").eq("id", a!.id).single()).data?.status).toBe("open");
+  });
+  it("records through recordObservation only a Step, never adds, and checks the figure", async () => {
+    const { w, r } = await rated();
+    const metric = { id: r.id, submission_rule: "add" } as Metric;
+    const who = { submitter_id: null, source: "api", access_key_id: null };
+    const bad = await recordObservation(w.id, metric, thisMonth(), 2.5, who, false, []);
+    expect(bad.data).toBeNull();
+    const rows = await recordObservation(w.id, metric, thisMonth(), 2, who, false, [{ label: "a", value: 2 }]);
+    expect(rows.data).toBeNull();
+    expect((await recordObservation(w.id, metric, thisMonth(), 2, who, false, [])).data).not.toBeNull();
+    // A second one under a rule that adds would make 4, a Step by chance: it is refused all the same.
+    expect((await recordObservation(w.id, metric, thisMonth(), 2, who, false, [])).data).toBeNull();
+    expect(await stored(r.id)).toBe(1);
+  });
+});
+
+describe("changing a Rating's description", () => {
+  async function rated() {
+    const x = await owned();
+    const r = await createRating(x.actor, { name: "Trust", scalePreset: "1-5", targetMin: 3 }, fx());
+    return { ...x, r };
+  }
+  it("takes a target that is a Step, and refuses one that is not, in either bound", async () => {
+    const { actor, r } = await rated();
+    await updateMetricDetails(actor, r.id, { targetMin: 4, targetMax: 5 });
+    await expect(updateMetricDetails(actor, r.id, { targetMin: 4.5 })).rejects.toBeInstanceOf(Refused);
+    await expect(updateMetricDetails(actor, r.id, { targetMax: 6 })).rejects.toBeInstanceOf(Refused);
+    await updateMetricDetails(actor, r.id, { targetMin: null, targetMax: null });
+  });
+  it("refuses a change of aggregation, unit, side, format or decimals; the same sent back is no change", async () => {
+    const { actor, r } = await rated();
+    for (const patch of [{ aggregation: "sum" }, { unit: "kg" }, { unitPosition: "before" }, { format: "percent" }, { decimals: 2 }]) await expect(updateMetricDetails(actor, r.id, patch)).rejects.toBeInstanceOf(Refused);
+    await updateMetricDetails(actor, r.id, { aggregation: "last", unit: "", unitPosition: "after", format: "number", decimals: 0, name: "Trust 2" });
+    const m = (await db().from("metrics").select("name, aggregation, unit, format, decimals").eq("id", r.id).single()).data!;
+    expect(m).toMatchObject({ aggregation: "last", unit: "", format: "number", decimals: 0 });
+  });
+  it("allows only overwrite or reject as the rule, at creation and later, and the database holds it too", async () => {
+    const { actor, r } = await rated();
+    await expect(createRating(actor, { name: "R2", scalePreset: "1-5", submissionRule: "add" }, fx())).rejects.toBeInstanceOf(Refused);
+    await expect(createRating(actor, { name: "R3", scalePreset: "1-5", submissionRule: "keep_both" }, fx())).rejects.toBeInstanceOf(Refused);
+    await createRating(actor, { name: "R4", scalePreset: "1-5", submissionRule: "reject" }, fx());
+    await expect(updateMetricDetails(actor, r.id, { submissionRule: "add" })).rejects.toBeInstanceOf(Refused);
+    await updateMetricDetails(actor, r.id, { submissionRule: "reject" });
+    expect((await db().from("metrics").update({ submission_rule: "add" }).eq("id", r.id)).error).not.toBeNull();
+    expect((await db().from("metrics").update({ in_period_aggregation: "sum" }).eq("id", r.id)).error).not.toBeNull();
+  });
+  it("does not restore a Version that would change what goes with the Scale", async () => {
+    const { actor, r } = await rated();
+    await recordVersion("metric", r.id, actor.personId, { message: "first", always: true });
+    const { data: versions } = await db().from("versions").select("id, version, snapshot").eq("object_type", "metric").eq("object_id", r.id).order("version");
+    const first = versions![0]!;
+    const add = async (snapshot: Record<string, unknown>) => {
+      const { data } = await db().from("versions").insert({ workspace_id: actor.workspaceId, object_type: "metric", object_id: r.id, version: first.version + 1 + Math.floor(Math.random() * 1e6), snapshot: { ...(first.snapshot as object), ...snapshot }, author_id: actor.personId, message: "by hand" }).select("id").single();
+      return data!.id as number;
+    };
+    // A Version as it was is restored; one that carries a sum, a unit, a rule that adds or a target that is no Step is refused.
+    await restoreVersion(actor, first.id, undefined);
+    for (const bad of [{ aggregation: "sum" }, { unit: "kg" }, { format: "percent" }, { decimals: 3 }, { submission_rule: "add" }, { target_min: 3.5 }, { target_max: 9 }]) {
+      await expect(restoreVersion(actor, await add(bad), undefined)).rejects.toBeInstanceOf(Refused);
+    }
+    expect(await row(r.id)).toMatchObject({ kind: "rating", aggregation: "last", unit: "", format: "number" });
   });
 });

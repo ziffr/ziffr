@@ -3,6 +3,7 @@
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
 import { rollUpAtLock } from "./raw-roll-up";
+import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";
 import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
@@ -915,6 +916,9 @@ export async function markLeftOut(metricId: number, period: string, leftOut: boo
  * as confirmed by them if still nobody else could approve it; otherwise the Approvers decide as for any value. */
 export async function correctSelfCheck(ws: string, actionId: number, by: string, value: number, source: ChangeSource = FROM_APP): Promise<string> {
   if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) >= 1e15) throw new Error("Give the corrected value as a number.");
+  // A Rating's Self-check is corrected to a Step only (spec 0122): asked first, before the check is looked at or the task claimed.
+  const { data: about } = await db().from("actions").select("metric_id").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
+  if (about?.metric_id) await assertStepFor(ws, about.metric_id as number, value);
   const { a } = await openSelfCheck(ws, actionId, by);
   // Only the value this check is about, of this Metric in this workspace.
   const place = { workspaceId: ws, metricId: a.metric_id as number, period: a.period_start as string };

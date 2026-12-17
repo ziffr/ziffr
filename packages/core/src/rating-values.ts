@@ -1,7 +1,8 @@
 // What a Rating Metric takes as a value (GLOSSARY: Rating, Scale, Step; spec 0122): a number that is one of its Scale's Steps,
 // nothing else, by every way in. Checked on the server on the value as it arrives, because a sealed value cannot be checked by the
 // database. After a lapse of the paid plan nothing new is recorded for a Rating, while what exists stays readable (spec 0122, Paid).
-import type { Actor } from "./actor";
+import { Refused, type Actor } from "./actor";
+import { db } from "./db";
 import { featureAccess } from "./feature-access";
 import { scaleOf, stepOfNumber, stepsInWords } from "./rating-scale";
 import type { Metric } from "./types";
@@ -23,4 +24,21 @@ export async function ratingValueRefusal(metric: Pick<Metric, "kind" | "scale" |
   if (!stepOfNumber(scale, value)) return { outcome: NOT_A_STEP, detail: say ? `${metric.name} is a Rating: a value is one of its Steps: ${stepsInWords(scale)}.` : "This Metric is a Rating: a value is one of the Steps of its Scale." };
   if ((await featureAccess({ workspaceId } as Actor, "goals_ratings")).value === false) return { outcome: NOT_A_STEP, detail: RATING_LAPSED_WORDS };
   return null;
+}
+
+/** A Metric's kind and Scale as stored, read by id inside the Workspace (never from a Metric the caller holds, which may be partial or old): null for a Number Metric. */
+export async function ratingRowOf(workspaceId: string, metricId: number): Promise<Pick<Metric, "kind" | "scale" | "name"> | null> {
+  const { data, error } = await db().from("metrics").select("kind, scale, name").eq("id", metricId).eq("workspace_id", workspaceId).maybeSingle();
+  // Fails closed: a Metric that cannot be read takes no value that might belong to a Rating.
+  if (error) throw new Error("The Metric could not be read.");
+  return data?.kind === "rating" ? (data as Pick<Metric, "kind" | "scale" | "name">) : null;
+}
+
+/** The one guard for a number that reaches a Metric by a Correction (replace, add beside, a proposal, a Self-check, a decision): for a Rating it must be a
+ * Step of the Scale, with the plan in force; for a Number Metric nothing happens. Throws Refused with words, before anything is written. */
+export async function assertStepFor(workspaceId: string, metricId: number, value: number): Promise<void> {
+  const rating = await ratingRowOf(workspaceId, metricId);
+  if (!rating) return;
+  const refusal = await ratingValueRefusal(rating, workspaceId, value, false);
+  if (refusal) throw new Refused(refusal.detail);
 }

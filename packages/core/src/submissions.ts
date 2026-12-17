@@ -2,7 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
-import { ratingValueRefusal } from "./rating-values";
+import { assertStepFor, ratingValueRefusal } from "./rating-values";
 import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
@@ -843,6 +843,8 @@ async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: 
   const [opened] = await openRows("thread_messages", ws, [msg]);
   const proposed = opened!.correction_value;
   if (typeof proposed !== "number") throw new Error("The Correction could not be read.");
+  // A Rating's Correction is a Step, checked before anything is written (a proposal from before the rule stays proposed, to be declined).
+  await assertStepFor(ws, metricId, proposed);
   if (how.apply) {
     // Added, or kept beside the others, in the one write every value takes (record-value.ts): it works on the value as
     // it is now and under the period's lock, so two accepted at the same moment both count.

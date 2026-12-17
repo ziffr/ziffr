@@ -48,7 +48,7 @@ import { cleanOtherNames, otherNameKey, OTHER_NAMES_MAX, otherNamesFrom, storedO
 import { otherNamesFromEntry, releaseKitWords } from "./pack-other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 import { assertFeature } from "./feature-access";
-import { isTargetStep, scaleFromChoice, scaleOf, type Scale } from "./rating-scale";
+import { isTargetStep, ratingChangeRefusal, RATING_SUBMISSION_RULES, scaleFromChoice, scaleOf, type Scale } from "./rating-scale";
 
 const ALL_SOURCES: string[] = SOURCES;
 
@@ -150,6 +150,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     await assertFeature(actor, "goals_ratings");
     scale = scaleFromChoice(input.scalePreset ?? (input.scale === undefined ? undefined : "custom"), input.scale);
     for (const t of [numOrNull(input.targetMin), numOrNull(input.targetMax)]) if (!isTargetStep(scale, t)) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+    // Steps are never added up or kept as a sum: a Rating replaces the period's Step or refuses a second one.
+    if (input.submissionRule !== undefined && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(input.submissionRule)) throw new Refused("A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.");
   } else if (input.kind !== undefined && input.kind !== "number") throw new Refused("A Metric is a Number or a Rating.");
   // A visitor of the demo (spec 0051, ticket 11): every text passes the text rules, the people asked are the demo's made-up Members, no
   // Workflow takes the Metric (the showcase Workflow's period stays as it is), and a target is a reasonable number. Nothing outside a visit.
@@ -683,6 +685,8 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
     if (takesNoValues(m)) throw new Refused("Nobody sends this Metric values, so it never asks for a note.");
     update.ask_note = p.askNote;
   }
+  // A Rating's description keeps its Scale's meaning: the final targets are Steps, nothing numeric about it changes, and a second check-in never adds up (spec 0122).
+  if (m.kind === "rating") { const why = ratingChangeRefusal(m as Record<string, unknown>, update); if (why) throw new Refused(why); }
   const lo = (update.target_min ?? m.target_min) as number | null;
   const hi = (update.target_max ?? m.target_max) as number | null;
   if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");

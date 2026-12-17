@@ -125,3 +125,25 @@ export function nearestStep(scale: Scale, average: number): Step | null {
 
 /** Whether a target given as a Step number is allowed for a Scale: null (no target) or one of its numbered Steps. */
 export const isTargetStep = (scale: Scale, v: number | null): boolean => v === null || stepOfNumber(scale, v) !== null;
+
+/** The In-period Aggregation rules (Submission Rules) a Rating allows: a check-in replaces the period's Step or is refused when there is one. Steps are never added up or kept beside each other as a total. */
+export const RATING_SUBMISSION_RULES = ["overwrite", "reject"] as const;
+
+/** The columns of a Rating that are fixed with its Scale: a Step is no amount, so no unit, format, decimals or way of adding up applies. */
+const RATING_FIXED = { aggregation: "its way of adding up", unit: "its unit", unit_position: "the side of its unit", format: "its format", decimals: "its decimals" } as const;
+
+/** Why a change to a Rating's description is refused, or null: `current` is the Metric's row, `next` only the columns the change writes. A column sent back as it
+ * is changes nothing (the form sends every field). The final targets must be Steps of the Scale and the rule one a Rating allows. */
+export function ratingChangeRefusal(current: Record<string, unknown>, next: Record<string, unknown>): string | null {
+  const scale = scaleOf(current.scale);
+  if (!scale) return "This Rating's Scale could not be read, so it is not changed.";
+  for (const [col, words] of Object.entries(RATING_FIXED)) if (col in next && String(next[col] ?? "") !== String(current[col] ?? "")) return `A Rating's ${words} cannot be changed.`;
+  if ("submission_rule" in next && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(next.submission_rule)) return "A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.";
+  for (const col of ["target_min", "target_max"]) {
+    const v = col in next ? next[col] : current[col];
+    const n = v === null || v === undefined ? null : Number(v);
+    if (n !== null && !Number.isFinite(n)) return "A Rating's target is one of the Steps of its Scale.";
+    if (!isTargetStep(scale, n)) return "A Rating's target is one of the Steps of its Scale.";
+  }
+  return null;
+}
