@@ -23,7 +23,7 @@ import { setMetricTags } from "./tags";
 import { checkWorkflowChoice, type WorkflowRef } from "./api-metric-workflow";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
-import { addSubmitters, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
+import { addSubmitters, assertSeriesFitsRating, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
 import { addFeedToMetric, removeFeedFromMetric } from "./feeds";
 import { archiveMetric, restoreMetric } from "./archived-metrics";
 import { yearStartFor } from "./fiscal-year";
@@ -534,6 +534,8 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
     if (kind === "projection" && period < now) throw new MetricChangeRefused(`${period} is over: a Projection is for the current period or a later one.`);
     last.set(period, value);
   }
+  // A Rating takes no Projection and only Steps as Targets (spec 0122): refused before anything is written.
+  try { assertSeriesFitsRating(metric, kind, [...last.values()].filter((v) => v !== null)); } catch (e) { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; }
   const keyName = actor.key ? await nameOf(actor) : null;
   const note = keyName ? `Through the API (key “${keyName}”)` : "Through the API";
   const saves = await sealedSeriesSaves(actor.workspaceId, metric.id as number, kind, [...last].filter(([, v]) => v !== null).map(([period, value]) => ({ period, value: value as number })));

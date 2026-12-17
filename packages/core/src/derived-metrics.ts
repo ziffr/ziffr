@@ -216,6 +216,8 @@ export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug"
   const ownerMay = m.owner_id === actor.personId ? mayShare : await shareableBy(actor.workspaceId, m.owner_id, all);
   const why = viewOnly(next, all, seen, mayShare) ?? checkFormula(next, all.filter((x) => mayShare.has(x.id) && ownerMay.has(x.id) && x.id !== m.id).map((x): FormulaInput => x).concat(offered.map(asFormulaInput)), { slug: m.slug, period: m.period });
   if (why) throw new Refused(why);
+  // A Rating's values are Steps: no formula reads them, however it is written, changed or restored (spec 0122).
+  if (formulaInputs(next).some((s) => all.find((x) => x.slug === s)?.kind === "rating")) throw new Refused("A Rating cannot be part of a formula: its values are Steps, not figures to calculate with.");
   const inputs = formulaInputs(next).flatMap((s) => all.find((x) => x.slug === s) ?? []).concat(offered.map((o) => ({ period: o.period }) as Metric));
   const offeredWhy = offered.length ? offeredPeriodProblem(m.period, inputs) : null;
   if (offeredWhy) throw new Refused(offeredWhy);

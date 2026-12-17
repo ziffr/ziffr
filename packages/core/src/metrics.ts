@@ -382,11 +382,18 @@ export async function removeValuesAndHistory(ws: string, metricId: number): Prom
 
 /** The Metric owner saves Target Series or Projection rows edited in a table, as period start and value. Rows with a
  * period or value that cannot be read are refused as a whole, since the table checked them already. */
+/** The one rule for a series of a Rating (spec 0122), shared by every way to write one: no forecast, and a Target is a Step of its Scale.
+ * `values` are the numbers to save (null where a row has none, which a Rating's Target refuses). Refused before anything is written. */
+export function assertSeriesFitsRating(m: { kind?: string | null; scale?: unknown }, kind: "target" | "projection", values: (number | null)[]): void {
+  if (m.kind !== "rating") return;
+  if (kind === "projection") throw new Refused("A Rating has no forecast: its values are Steps.");
+  const scale = scaleOf(m.scale) ?? [];
+  if (!values.every((v) => v !== null && isTargetStep(scale, v))) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+}
+
 export async function saveSeriesRows(actor: Actor, metricId: number, kind: "target" | "projection", rows: unknown, note: string) {
   const m = await seriesOwnerMetric(actor, metricId, kind);
-  // A Rating has no forecast, and a target of it is a Step of its Scale (spec 0122).
-  if (m.kind === "rating" && kind === "projection") throw new Refused("A Rating has no forecast: its values are Steps.");
-  if (m.kind === "rating" && Array.isArray(rows) && !rows.every((r) => isTargetStep(scaleOf(m.scale) ?? [], typeof r?.value === "number" ? r.value : null) && typeof r?.value === "number")) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+  assertSeriesFitsRating(m, kind, Array.isArray(rows) ? rows.map((r) => (typeof r?.value === "number" ? r.value : null)) : []);
   // A visitor of the demo saves at most 60 rows, within two years of today, of reasonable numbers; the note is words (spec 0051, ticket 11).
   visitorSeries(actor, rows);
   note = String(visitorOptionalText(actor, String(note ?? ""), "name"));
