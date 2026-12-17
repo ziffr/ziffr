@@ -3,7 +3,7 @@ import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
 import { FileSpreadsheet, Plus, Sigma } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -190,7 +190,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
 
       {(byView.length > 0 || q) && (
         // A plain form that goes to the address with the filters kept, so it works without script and a search can be shared.
-        <form role="search" action="/metrics" method="get" className="flex max-w-xl items-center gap-2">
+        <form role="search" action="/metrics" method="get" className="flex w-full items-center gap-2">
           {picked.map((t) => <input key={t} type="hidden" name="tag" value={t} />)}
           {origin && <input type="hidden" name="origin" value={origin} />}
           {kind && <input type="hidden" name="kind" value={kind} />}
@@ -198,7 +198,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           {sort !== "created" && reverse && <input type="hidden" name="order" value="reverse" />}
           {showArchived && <input type="hidden" name="show" value="archived" />}
           <Input type="search" name="q" defaultValue={q} maxLength={SEARCH_MAX} aria-label="Search Metrics" placeholder="Search Metrics" className="min-w-0 flex-1 max-md:h-11 max-md:text-base" />
-          <button type="submit" className={buttonVariants({ variant: "outline" }) + " max-md:min-h-11"}>Search</button>
+          <Button type="submit" variant="outline" className="max-md:min-h-11">Search</Button>
           {q && <Link href={noSearch} className="inline-flex items-center text-sm text-muted-foreground underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11">Clear search</Link>}
         </form>
       )}
