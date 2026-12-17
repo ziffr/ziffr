@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SCALE_PRESETS } from "@ziffr/core/rating-presets";
 import { PERIOD_LABEL, PERIODS } from "@ziffr/core/periods";
@@ -17,8 +18,10 @@ import { createRatingAction } from "./actions";
 type StepRow = { label: string; value: string };
 const START: StepRow[] = [{ label: "", value: "1" }, { label: "", value: "2" }];
 
-/** The form: name, description, how often, which way is better, and the Scale. `available` is false on a plan without Ratings. */
-export function RatingForm({ available, defaultName = "" }: { available: boolean; defaultName?: string }) {
+export type RatingPerson = { id: string; name: string; role: string; color: string };
+
+/** The form: name, description, how often, which way is better, who gives the values (the creator ticked, as for a Number) and the Scale. `available` is false on a plan without Ratings. */
+export function RatingForm({ available, defaultName = "", people = [], viewer = null }: { available: boolean; defaultName?: string; people?: RatingPerson[]; viewer?: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export function RatingForm({ available, defaultName = "" }: { available: boolean
           setError(null);
           try {
             const steps = rows.map((r) => ({ label: r.label, value: r.value.trim() === "" ? null : Number(r.value) }));
-            const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), scalePreset: preset, steps });
+            const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: preset, steps });
             if (isActionError(made)) { setError(made.error); return; }
             router.push(`/metrics/${made.slug}?created=1`);
           } catch {
@@ -68,6 +71,21 @@ export function RatingForm({ available, defaultName = "" }: { available: boolean
             </div>
           </div>
         </section>
+        {people.length > 0 && (
+          <section className="stock rounded-[var(--radius-card)] p-5">
+            <h2 className="mb-1 font-medium">Who submits</h2>
+            <p className="mb-3 text-xs text-muted-foreground">Each gets a form link for this metric, and a first request for the value by chat or mail. Without anyone here nobody can check in.</p>
+            <div className="flex flex-wrap gap-4">
+              {people.map((p) => (
+                <label key={p.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
+                  <NativeCheckbox name="submitters" value={p.id} defaultChecked={p.id === viewer} />
+                  <span className="size-2.5 rounded-full" style={{ background: p.color }} />
+                  {p.name.split(" ")[0]} <span className="text-xs text-muted-foreground">{p.role}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+        )}
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-1 font-medium">Scale</h2>
           <p className="mb-4 text-xs text-muted-foreground">The Scale can’t be changed later. To use another one, make a copy with a different Scale.</p>

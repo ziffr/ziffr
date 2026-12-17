@@ -22,4 +22,11 @@ describe("RatingForm", () => {
     expect(html).toContain('href="/settings/plan"');
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Create rating/);
   });
+  it("offers Who submits with only the creator ticked", () => {
+    const people = [{ id: "me", name: "Anna Weber", role: "Owner", color: "#111" }, { id: "ben", name: "Ben Roth", role: "Sales", color: "#222" }];
+    const html = renderToStaticMarkup(<RatingForm available people={people} viewer="me" />);
+    expect(html).toContain("Who submits");
+    expect(html).toMatch(/<input[^>]*name="submitters"[^>]*checked=""[^>]*value="me"/);
+    expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="ben"/);
+  });
 });

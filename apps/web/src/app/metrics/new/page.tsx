@@ -118,13 +118,14 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   }
   // "Rating" in the Format list (spec 0122): the same page with the Rating fields. The plan only decides the message; the core refuses again.
   if (sp.rating && !picked && !copy) {
-    const [access, refusal] = await Promise.all([featureAccess(await currentActor(), "goals_ratings"), newMetricRefusal(await currentActor())]);
+    const ratingActor = await currentActor();
+    const [access, refusal, profiles, viewer] = await Promise.all([featureAccess(ratingActor, "goals_ratings"), newMetricRefusal(ratingActor), getProfiles(), viewerId()]);
     return (
       <>
         <PageHeader title="New metric" sub="Name it and say how often it is reported. You can change everything afterwards." />
         <KindSwitch />
         <LimitNotes refusal={refusal} note={note} />
-        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} />
+        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} people={profiles.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color }))} viewer={viewer} />
       </>
     );
   }
