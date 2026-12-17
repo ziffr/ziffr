@@ -103,7 +103,7 @@ export type SnapshotSlides = { snapshotId: number; name: string; parts: number[]
  * Refused when they may see none of its widgets. */
 export async function snapshotSlides(actor: Actor, snapshotId: number): Promise<SnapshotSlides> {
   assertCan(actor, "create");
-  const s = await shownForReader(actor, snapshotId, { liveNotes: false });
+  const s = await shownForReader(actor, snapshotId, { noGoals: true });
   if (s === "deleted") throw new Refused("This Snapshot was deleted.");
   if (!s) {
     // A draft is said to be one only to who may open it; to anyone else it is like any Snapshot that is not theirs.
@@ -151,7 +151,7 @@ export async function deckShareGaps(actor: Actor, deckId: number): Promise<DeckS
   const none: DeckShareGaps = { who: {}, unnamed: 0 };
   if (!shapes.length) return none;
   const ids = [...new Set(shapes.flatMap((s) => (s.snapshotId === null ? [] : [s.snapshotId])))].slice(0, SNAPSHOT_PART_LIMITS.snapshots);
-  const mine = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id, { liveNotes: false })] as const)));
+  const mine = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id, { noGoals: true })] as const)));
   const named = shapes.flatMap((shape) => {
     const s = shape.snapshotId === null ? null : mine.get(shape.snapshotId);
     return (s && s !== "deleted" && namedFor(shape, s)) || [];

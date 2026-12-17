@@ -17,6 +17,7 @@ import { canEditMetric } from "./metrics";
 import { periodStart } from "./periods";
 import { openRows } from "./sealed-columns";
 import { isLocked, peopleToHide } from "./submissions";
+import { scrubGoalWords } from "./goal-words-scrub";
 import { restsOnTotal } from "./totals";
 import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread, saidOfAtWrite } from "./value-note-store";
 import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
@@ -320,7 +321,8 @@ export async function removeValueNote(actor: Actor, noteId: number): Promise<voi
 /** Deletes a note's words for good, for something that should never have been written: the Metric Owner only, also on
  * an Archived Metric and whatever happened to the note. Every entry of it is emptied; that it was there stays. The
  * intake log never holds a note's words (a reply's note is left out of what is logged), and an open offer made from
- * them takes nothing once they are gone. A Snapshot and a frozen View Link never copy a Goal tile's note words (only its period), so there is nothing of them to empty there. */
+ * them takes nothing once they are gone. A Snapshot and a frozen View Link keep a Goal tile's note extract as it was, so the note's words
+ * are emptied there too (`scrubGoalWords`, the one thing that changes a Snapshot afterwards): its Step, label, figures and period stay. */
 export async function deleteValueNoteForGood(actor: Actor, noteId: number): Promise<void> {
   refuseInDemo(actor);
   const ws = actor.workspaceId;
@@ -336,5 +338,6 @@ export async function deleteValueNoteForGood(actor: Actor, noteId: number): Prom
     const { error } = await db().from("value_notes").update(gone).eq("workspace_id", ws).eq(column, noteId);
     if (error) throw new Error("The note's words could not be deleted.");
   }
+  await scrubGoalWords(ws, metricId, noteId);
   await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
 }

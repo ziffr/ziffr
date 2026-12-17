@@ -45,7 +45,7 @@ export type KeptSlideRead = { deleted: true } | { deleted: false; form: KeptForm
 export async function readKeptSlides(actor: Actor, slides: readonly SlideDescription[]): Promise<Map<string, KeptSlideRead>> {
   const kept = slides.filter((s): s is SlideDescription<"snapshot"> => s.type === "snapshot");
   const ids = [...new Set(kept.map((s) => s.snapshot.id))].slice(0, SNAPSHOT_PART_LIMITS.snapshots);
-  const opened = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id, { liveNotes: false })] as const)));
+  const opened = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id, { noGoals: true })] as const)));
   return new Map(kept.flatMap((slide): [string, KeptSlideRead][] => {
     const s = opened.get(slide.snapshot.id);
     if (s === "deleted") return [[slide.id, { deleted: true }]];

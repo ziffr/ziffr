@@ -29,7 +29,7 @@ import { peopleToHide } from "./submissions";
 import { recordView } from "./usage";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
 import { forReader, snapshotForLink, type SnapshotWords } from "./snapshots";
-import { dataAsOfEach, withoutGoalWords } from "./snapshot-periods";
+import { dataAsOfEach } from "./snapshot-periods";
 import { withoutKeptNumbers } from "./snapshot-parts";
 import { textBoxMetricIds, textList, textMetricIds } from "./slide-text";
 import { yearStartOf } from "./fiscal-year";
@@ -326,7 +326,9 @@ const typedWords = (d: DeckDescription, change: (text: string) => string): DeckD
 export async function viewForLink(kept: ViewPayload, workspaceId: string, showNames: boolean): Promise<ViewPayload> {
   // Served through the same cut as made, as for people below: a frozen copy's formulas name only Metrics it shows.
   const metricsShown = withoutUnseenInputs(kept.data.metrics, new Set(kept.data.metrics.map((m) => m.slug)));
-  const view = { ...kept, data: { ...kept.data, metrics: metricsShown } };
+  // The id of the note a Goal tile's words come from is for erasing it for good, never for a reader of a link.
+  const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, { noteId: _noteId, ...g }]) => [id, g])) : undefined;
+  const view = { ...kept, data: { ...kept.data, metrics: metricsShown, ...(goals ? { goals } : {}) } };
   // A Theme is drawn by its looks: never the id of whoever made it, also in a frozen copy made before that was left out.
   const themes = view.data.themes.map((t) => ({ ...t, owner_id: "" }));
   // Served through the same cut as made: frozen copies and Snapshots kept the whole list before (ticket #902).
@@ -567,7 +569,7 @@ const partsOf = (document: unknown): string[] =>
  * answers (names and typed numbers), so it goes inside the data, which is sealed as one text (spec 0028): none of it is
  * stored readable beside the row, and the re-encryption job moves it with the data. */
 function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
-  const data: LinkData = { ...withoutGoalWords(view.data), rests }; // no Goal note words in a frozen copy (they could not be erased for good)
+  const data: LinkData = { ...view.data, rests }; // a Goal tile's note extract is kept as it was, with its note's id; erase for good empties it (`scrubGoalWords`)
   if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
   const withDeck: LinkData = { ...data, document: view.document };
   return { ...view, document: undefined, data: withDeck };

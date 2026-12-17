@@ -83,10 +83,10 @@ describe("the live Goal notes", () => {
     expect(out[1]).toEqual({ note: null });
   });
 
-  it("is skipped by a caller that discards it", async () => {
+  it("is left out for a caller that draws no Goal tile", async () => {
     const t = await setup();
     const snap = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, { today: "2026-12-10" });
-    const s = await openSnapshot(t.owner, snap, { liveNotes: false });
-    expect(Object.values(s.data.goals ?? {}).every((g) => g.note === null)).toBe(true);
+    const s = await openSnapshot(t.owner, snap, { noGoals: true });
+    expect(s.data.goals).toBeUndefined();
   });
 });

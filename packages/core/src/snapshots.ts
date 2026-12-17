@@ -16,7 +16,7 @@ import { recordedWidgets } from "./tag-widgets";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { getCanvasData, liveGoalNotes, peopleFor, visibleDashboards } from "./access";
+import { getCanvasData, peopleFor, visibleDashboards } from "./access";
 import { fontSet, inFontSet } from "./font-sets";
 import { assertSeesKeptMetrics, DELETED_MARK, seenInSnapshots } from "./deleted-metrics";
 import { audit } from "./audit-log";
@@ -24,11 +24,13 @@ import { db } from "./db";
 import { mapBreakdownLabels, openFrozenData, openObject, opening, sealFrozenData, sealing, sealObject, mapSettingsWords, WORD_KEYS } from "./sealed-words";
 import { openRows, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
+import { nameHider } from "./hide-names";
+import { peopleToHide } from "./submissions";
 import { widgetWithoutOutside, withoutKeptResult } from "./deck-content";
 import { analysesPlanOf } from "./analyses-plan";
 import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import type { OfferedTile } from "./offered-dashboards";
-import { dataAsOf, firstValueEnd, withoutGoalWords, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
+import { dataAsOf, firstValueEnd, withoutGoals, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
 import { widgetMetricIds } from "./widget-metrics";
@@ -226,7 +228,8 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
-  const cut = withoutGoalWords(dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end));
+  // A Goal tile's note extract is kept with the Snapshot as it was (and its id, so erasing the note for good can empty it: `scrubGoalWords`).
+  const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
   const rests = await restsNow(ws, cut);
   const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
   // Each widget keeps what drawing needs, nothing else.
@@ -382,12 +385,12 @@ function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
 }
 
 /** Opens a Snapshot to read: its widgets carry the words written about them, drawn from the data it kept. */
-/** `opts.liveNotes: false` skips reading the Goal notes: for a caller that discards them (API, export, a deck, which draws no Goal tile). */
+/** `opts.noGoals` leaves the Goal tiles' note extracts out: for a caller that does not draw them (API, export, a deck). */
 /** `opts.asPerson` is said only by a caller that reads for a signed-in person on their own screen: it alone is given the offered numbers a
  * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. It must only be
  * passed by code serving a signed-in person (web pages), never by key, link, job, email or export code. The Deck PDF/PPTX export is
  * built in the browser from the page data, so a signed-in member's exported file holds the same numbers as their screen (the owner's open question; behaviour unchanged). */
-export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean; liveNotes?: boolean } = {}): Promise<OpenSnapshot> {
+export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean; noGoals?: boolean } = {}): Promise<OpenSnapshot> {
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
@@ -395,14 +398,7 @@ export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asP
   const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   const ids = seen.data.metrics.map((m) => m.id);
   const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
-  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.liveNotes === false ? seen.data : await withLiveGoalNotes(actor, seen.data), hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
-}
-
-/** A Snapshot keeps no Goal note words, only each note's period (`withoutGoalWords`): the person reading it is given the note as it stands
- * now by what they may read of it (a Guest sees no other person's name; a note removed or erased for good is gone). */
-async function withLiveGoalNotes(actor: Actor, data: CanvasData): Promise<CanvasData> {
-  if (!data.goals) return data;
-  return { ...data, goals: await liveGoalNotes(actor, data.goals) };
+  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
 }
 
 /** What of a Snapshot one reader gets (spec 0013, decided on #193): visibility carries all the way through, so only
@@ -429,7 +425,12 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A Total's period the copy kept is given only if it is open now, or the reader sees every Metric counted in it then.
   const totals = await allowedNow(actor.workspaceId, (data as KeptData).rests, (m) => visible.has(m));
   const gone = data.metrics.filter((m) => deleted.has(m.id) && ids.has(m.id)).map((m) => m.name);
-  return { widgets: shown, data: { ...shownData(kept, ids, themeId, totals), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
+  const shownKept = shownData(kept, ids, themeId, totals);
+  // A Goal tile's note extract was kept as it was when the copy was made: a Guest reads no other person's name in it (as in a Value Note
+  // read live), and nobody is sent the id of the note, which only an erase for good needs (`scrubGoalWords`).
+  const hide = actor.role === "guest" && shownKept.goals ? nameHider((await peopleToHide(actor.workspaceId)).filter((p) => p.id !== actor.personId)) : null;
+  const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, { noteId: _noteId, ...g }]) => [id, hide && g.note ? { ...g, note: hide(g.note) } : g])) : undefined;
+  return { widgets: shown, data: { ...shownKept, ...(goals ? { goals } : {}), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
 }
 
 /** What a View Link to a Snapshot shows (#178), read from the Snapshot each time it is opened: what it kept and the
@@ -464,7 +465,7 @@ export type ShownSnapshot = SnapshotSummary & {
  * dashboard, and of it the Metrics they may see now. "deleted" is told only to who may open the dashboard, and only
  * of one that was shown. Null for everything else, so that a draft, a Snapshot of a dashboard that is not shared, one
  * of another Workspace and an id nobody has answer alike. The id may come from a deck's document: untrusted. */
-export async function shownForReader(actor: Actor, snapshotId: number, opts: { asPerson?: boolean; liveNotes?: boolean } = {}): Promise<ShownSnapshot | "deleted" | null> {
+export async function shownForReader(actor: Actor, snapshotId: number, opts: { asPerson?: boolean; noGoals?: boolean } = {}): Promise<ShownSnapshot | "deleted" | null> {
   if (!Number.isSafeInteger(snapshotId) || snapshotId <= 0) return null;
   const { data: found } = await db().from("dashboard_snapshots").select(`${SUMMARY}, frozen, words, deleted_at`).eq("id", snapshotId).eq("workspace_id", actor.workspaceId).maybeSingle();
   const row = found as unknown as (Row & { deleted_at: string | null }) | null;
@@ -475,7 +476,7 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const words = await readWords(actor.workspaceId, row);
   const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
-  const data = { ...(opts.liveNotes === false ? seen.data : await withLiveGoalNotes(actor, seen.data)), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
+  const data = { ...(opts.noGoals ? withoutGoals(seen.data) : seen.data), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
   return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };
 }
 

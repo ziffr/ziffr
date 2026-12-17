@@ -94,10 +94,12 @@ export function dataAsOf(data: CanvasData, end: string): CanvasData {
   };
 }
 
-/** The data with the Goal tiles' note words taken out, the period kept. What a Snapshot or a frozen View Link stores: words copied
- * there could not be erased for good (the sealed copies are not reachable by it) and a Guest would read other people's names in them. */
-export function withoutGoalWords(data: CanvasData): CanvasData {
-  return data.goals ? { ...data, goals: Object.fromEntries(Object.entries(data.goals).map(([id, g]) => [id, { note: null, ...(g.period ? { period: g.period } : {}) }])) } : data;
+/** The data with the Goal tiles' note extracts taken out altogether: for what draws no Goal tile (a Deck slide, the API, a Workspace Export),
+ * where a stored copy of a note's words would be one more place an erase for good could not reach. */
+export function withoutGoals(data: CanvasData): CanvasData {
+  if (!data.goals) return data;
+  const { goals: _goals, ...rest } = data;
+  return rest;
 }
 
 /** The first day by which any value in the data is complete: the earliest last day of a Metric period (or condensed

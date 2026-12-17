@@ -1,14 +1,15 @@
-// The Goal tile's note in Snapshots and frozen View Links (spec 0122, #3238): a copy keeps the note's period and never its words, so a
-// note erased for good is gone from it, a Snapshot never shows a later period's note, and a Guest reads no other person's name in it.
+// The Goal tile's note in Snapshots and frozen View Links (spec 0122, #3238): a copy keeps the note's words as they were; only erase for good
+// empties them there, a Snapshot never shows a later period's note, and a Guest reads no other person's name in it.
 import { afterEach, describe, expect, it } from "vitest";
 import { createDashboard, placeWidget, saveDashboardText } from "./dashboards";
 import { getCanvasData } from "./access";
 import { createMetric } from "./metrics";
 import { share } from "./sharing";
-import { deleteSnapshot, openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
+import { deleteSnapshot, openSnapshot, shownForReader, showSnapshot, takeSnapshot } from "./snapshots";
 import { submitValue } from "./submissions";
 import { workspace } from "./test/db-fixtures";
-import { deleteValueNoteForGood, periodValueNotes } from "./value-notes";
+import { correctValueNote, deleteValueNoteForGood, periodValueNotes, removeValueNote } from "./value-notes";
+import { createViewLink, openViewLink } from "./view-links";
 import { db } from "./db";
 import { dashboardEdition } from "./dashboard-edition";
 
@@ -16,6 +17,7 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
 const today = { today: "2026-12-10" };
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 async function setup() {
   const w = await workspace();
@@ -38,39 +40,88 @@ async function setup() {
 const goalOf = async (actor: Parameters<typeof openSnapshot>[0], id: number, metricId: number) => (await openSnapshot(actor, id)).data.goals?.[metricId];
 
 describe("the Goal tile's note in a Snapshot", () => {
-  it("is never stored with its words, is read live, and is gone once erased for good", async () => {
+  it("is kept as it was: an edit or a replacement of the note afterwards never changes the Snapshot", async () => {
     const t = await setup();
-    await t.send(3, "2026-09-01", "Slow start. Then it picked up.");
-    await t.send(4, "2026-10-01", "Sara said October was fine. More later.");
+    await t.send(4, "2026-10-01", "October was fine. More later.");
     const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
     await showSnapshot(t.owner, id);
-    // Nothing of the words is in the stored copy, only the note's period.
-    const row = (await db().from("dashboard_snapshots").select("frozen").eq("id", id).single()).data as { frozen: unknown };
-    expect(JSON.stringify(row.frozen)).not.toContain("October was fine");
-    expect(await goalOf(t.owner, id, t.rating.id)).toEqual({ note: "Sara said October was fine.", period: "2026-10-01" });
-    // Erased for good by the Metric's owner: the Snapshot shows none.
+    expect(await goalOf(t.owner, id, t.rating.id)).toEqual({ note: "October was fine.", period: "2026-10-01" }); // no note id goes to a reader
     const note = (await periodValueNotes(t.owner, t.rating.id, "2026-10-01"))!.current[0];
-    await deleteValueNoteForGood(t.owner, note.id);
-    expect((await goalOf(t.owner, id, t.rating.id))?.note).toBeNull();
+    await correctValueNote(t.owner, note.id, "Corrected words. Second.");
+    expect((await goalOf(t.owner, id, t.rating.id))?.note).toBe("October was fine.");
+    await removeValueNote(t.owner, note.id);
+    expect((await goalOf(t.owner, id, t.rating.id))?.note).toBe("October was fine.");
+    // The live canvas follows the note; the Snapshot does not.
+    expect((await getCanvasData(t.w.id, t.sara)).goals?.[t.rating.id]?.note).toBeNull();
     await deleteSnapshot(t.owner, id);
   });
 
-  it("shows no note of a later period than the Snapshot's, and a Guest reads no other person's name", async () => {
+  it("is emptied by erase for good in the Snapshot and the frozen View Link, nowhere else changed, and a Snapshot taken after has none", async () => {
+    const t = await setup();
+    await t.send(4, "2026-10-01", "Secret words here. More later.");
+    const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
+    await showSnapshot(t.owner, id);
+    const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "Frozen", expires: inDays(10), frozen: true, showNames: true });
+    const before = await openViewLink(token);
+    expect(before?.data.goals?.[t.rating.id]?.note).toBe("Secret words here.");
+    const pointsBefore = (await openSnapshot(t.owner, id)).data.series;
+    const note = (await periodValueNotes(t.owner, t.rating.id, "2026-10-01"))!.current[0];
+    await deleteValueNoteForGood(t.owner, note.id);
+    const open = await openSnapshot(t.owner, id);
+    expect(open.data.goals?.[t.rating.id]).toEqual({ note: null, period: "2026-10-01" });
+    expect(open.data.series).toEqual(pointsBefore); // figures remain
+    expect(open.label).toBeTruthy();
+    // Deck path: the part draws from its Snapshot and carries no Goal extract at all.
+    expect((await shownForReader(t.owner, id, { noGoals: true }) as { data: { goals?: unknown } }).data.goals).toBeUndefined();
+    const link = await openViewLink(token);
+    expect(link?.data.goals?.[t.rating.id]?.note ?? null).toBeNull();
+    expect(link?.data.series).toEqual(before?.data.series);
+    // Not in any stored copy, sealed or not.
+    const rows = (await db().from("dashboard_snapshots").select("frozen").eq("workspace_id", t.w.id)).data ?? [];
+    const links = (await db().from("view_links").select("frozen").eq("workspace_id", t.w.id)).data ?? [];
+    expect(JSON.stringify([rows, links])).not.toContain("Secret words");
+    // A Snapshot taken after the erase has none.
+    const later = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today).catch(() => null);
+    if (later) expect((await goalOf(t.owner, later, t.rating.id))?.note ?? null).toBeNull();
+    await deleteSnapshot(t.owner, id);
+  });
+
+  it("hides other people's names from a Guest in the stored words, and a frozen link without names", async () => {
     const t = await setup();
     const name = String((await db().from("profiles").select("name").eq("id", t.sara).single()).data?.name);
-    await t.send(3, "2026-09-01", `${name} liked September.`);
     await t.send(4, "2026-10-01", `${name} said October was fine.`);
-    // The live canvas reads the latest period's note and says which period it is.
-    expect((await getCanvasData(t.w.id, t.sara)).goals?.[t.rating.id]).toEqual({ note: `${name} said October was fine.`, period: "2026-10-01" });
+    const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
+    await showSnapshot(t.owner, id);
+    expect((await goalOf(t.gus, id, t.rating.id))?.note ?? "").not.toContain(name);
+    expect((await goalOf(t.owner, id, t.rating.id))?.note).toContain(name);
+    const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "No names", expires: inDays(10), frozen: true });
+    expect((await openViewLink(token))?.data.goals?.[t.rating.id]?.note ?? "").not.toContain(name);
+  });
+
+  it("gives words and presence only to a reader who may see the Metric", async () => {
+    const t = await setup();
+    await t.send(4, "2026-10-01", "Only for the people who see it.");
+    const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
+    await showSnapshot(t.owner, id);
+    // A member who has the dashboard but not the Rating.
+    const ben = await t.w.person("member");
+    await share(t.owner, "dashboard", t.dash, ben, "viewer");
+    const seen = await openSnapshot(t.w.actor(ben, "member"), id).catch(() => null);
+    expect(JSON.stringify(seen?.data.goals ?? {})).not.toContain("Only for the people");
+    expect(seen?.data.goals?.[t.rating.id]).toBeUndefined();
+  });
+
+  it("shows no note of a later period than the Snapshot's", async () => {
+    const t = await setup();
+    await t.send(3, "2026-09-01", "September was slow.");
+    await t.send(4, "2026-10-01", "October was fine.");
+    expect((await getCanvasData(t.w.id, t.sara)).goals?.[t.rating.id]).toEqual({ note: "October was fine.", period: "2026-10-01", noteId: expect.any(Number) });
     const early = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-09-01" }, today);
     await showSnapshot(t.owner, early);
-    expect((await goalOf(t.owner, early, t.rating.id))?.note).toBeNull();
+    expect((await goalOf(t.owner, early, t.rating.id))?.note).toBe("September was slow.");
     const late = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
     await showSnapshot(t.owner, late);
-    const guestSees = (await goalOf(t.gus, late, t.rating.id))?.note ?? "";
-    expect(guestSees).not.toContain(name);
-    // The owner reads the note with the name.
-    expect((await goalOf(t.owner, late, t.rating.id))?.note).toContain(name);
+    expect((await goalOf(t.owner, late, t.rating.id))?.note).toBe("October was fine.");
   });
 
   it("keeps the first 50 Ratings that have values, not the first 50 of all", async () => {

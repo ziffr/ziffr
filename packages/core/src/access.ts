@@ -313,8 +313,8 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
   });
 }
 
-/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. Each entry keeps its period (a
- * Snapshot keeps the period, never the words). The reading is `liveGoalNotes`'. */
+/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. Each entry keeps its period and the
+ * note's id (a Snapshot keeps the words with both, so erasing the note for good can find them). The reading is `liveGoalNotes`'. */
 async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
   const { ratingPointsForDisplay } = await import("./rating-values-for-display");
   const rated = visible
@@ -328,7 +328,7 @@ async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["se
 export const GOAL_NOTE_LOOKUPS = 200;
 
 /** The goals with the note extract of each entry's period read now, for this person only: the sight-checked Value Notes (a Guest reads no
- * other person's name in them; a note erased for good or removed is gone). One query finds which Ratings have any note in their period; only
+ * other person's name in them; a note erased for good or removed is gone). What a live Dashboard or Deck shows, and what a new Snapshot copies. One query finds which Ratings have any note in their period; only
  * those are read (in parallel). An entry without a period gets none and does not use up a place; entries beyond `GOAL_NOTE_LOOKUPS` are kept
  * without a note, never dropped. */
 export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData["goals"]>): Promise<NonNullable<CanvasData["goals"]>> {
@@ -348,7 +348,8 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
   const has = new Set((data ?? []).map((r) => `${r.metric_id}:${r.period_start}`));
   await Promise.all(withPeriod.filter(([id, p]) => has.has(`${id}:${p}`)).map(async ([id, p]) => {
     const notes = (await currentValueNotes(actor, id, [p]))[p] ?? [];
-    out[id] = { note: firstSentence(notes[0]?.words), period: p };
+    const note = firstSentence(notes[0]?.words);
+    out[id] = { note, period: p, ...(note ? { noteId: notes[0].id } : {}) };
   }));
   return out;
 }

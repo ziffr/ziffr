@@ -418,9 +418,9 @@ export type CanvasData = {
    * drawn from what it kept, dated, and a Recipe does not run, where the plan does not include them; absent where nothing is known (sample
    * data): then everything runs. */
   /** The Goal tiles' note extracts by Rating Metric id: only the first sentence of the latest standing note, no author (spec 0122, rule 3).
-   * `period` is the period the note is of. A Snapshot or frozen View Link keeps the period and never the words: a note erased for good, or
-   * one a Guest may not read the names in, must not live on in a copy, so people reading a Snapshot are given the live extract by `liveGoalNotes`. */
-  goals?: Record<number, { note: string | null; period?: string }>;
+   * `period` is the period the note is of. A Snapshot or frozen View Link keeps the words as they were (with the note's id); only erasing the
+   * note for good empties them there (`scrubGoalWords`). A Guest reading a copy gets other people's names in them hidden. */
+  goals?: Record<number, { note: string | null; period?: string; /** The Value Note the words come from, kept beside them so erasing it for good finds every stored copy; never sent to a reader. */ noteId?: number }>;
   plan?: { analysesPaid: boolean; recipes: boolean; /** Whether the plan includes Ratings and Goals (the Goal tile; spec 0122). */ goals?: boolean };
 };
 

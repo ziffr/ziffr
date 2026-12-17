@@ -86,7 +86,7 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
   const was = new Set(before.slides.map((x) => x.id));
   for (const x of after.slides) {
     if (x.type !== "snapshot" || was.has(x.id)) continue;
-    const s = await shownForReader(actor, x.snapshot.id, { liveNotes: false });
+    const s = await shownForReader(actor, x.snapshot.id, { noGoals: true });
     const w = s && s !== "deleted" ? s.widgets.find((y) => y.id === x.snapshot.part) : undefined;
     if (s && s !== "deleted" && w && showsRating(s, w)) throw new Refused(RATING_NOT_ON_A_WIDGET);
   }
@@ -172,7 +172,7 @@ const freshId = () => `sl_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`
  * is `snapshotSlides`' answer. The opening words and the Widgets' own sentences have no Slide Type and stay behind. */
 async function slidesFromSnapshot(actor: Actor, snapshotId: number): Promise<{ name: string; slides: SlideDescription[] }> {
   const { name } = await snapshotSlides(actor, snapshotId);
-  const s = await shownForReader(actor, snapshotId, { liveNotes: false });
+  const s = await shownForReader(actor, snapshotId, { noGoals: true });
   if (!s || s === "deleted") throw new Forbidden();
   const slides = s.widgets.filter((w) => keptForm(s, w)).map((w): SlideDescription => (
     { id: freshId(), type: "snapshot", metrics: [], options: {}, headline: null, hidden: false, answers: [], snapshot: { id: snapshotId, part: w.id } }
