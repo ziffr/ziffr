@@ -339,17 +339,18 @@ export async function deleteValueNoteForGood(actor: Actor, noteId: number): Prom
     throw new Forbidden("Only the Metric's owner deletes a note's words for good.");
   }
   const now = new Date().toISOString();
-  const { data: was } = await db().from("value_notes").select("erased_at, scrub_pending_at").eq("workspace_id", ws).eq("id", noteId).single();
-  const finishedBefore = Boolean(was?.erased_at) && !was?.scrub_pending_at;
   // The first entry and then every further one of the same note. An erase that was already made keeps its time; whatever the earlier one
   // left unscrubbed in a Snapshot or frozen View Link stays marked (`scrub_pending_at`) until every copy is emptied, so asking again, or the job,
   // finishes it (`scrubGoalWords` clears the mark last).
+  let marked = false; // this call is the one that erased the note (not a repeat, not a simultaneous second owner's)
   for (const column of ["id", "note_id"]) {
-    const first = await db().from("value_notes").update({ words: null, erased_at: now, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).is("erased_at", null);
+    const first = await db().from("value_notes").update({ words: null, erased_at: now, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).is("erased_at", null).select("id");
     const rest = await db().from("value_notes").update({ words: null, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).not("erased_at", "is", null).is("scrub_pending_at", null);
     if (first.error || rest.error) throw new Error("The note's words could not be deleted.");
+    if (column === "id" && (first.data?.length ?? 0) > 0) marked = true;
   }
+  // The audit line is written as soon as the words are gone, before the scrub: a failed scrub must not leave words erased without a record
+  // (the job that finishes it writes none). Only the call that set `erased_at` writes it, so a repeat or a second owner at the same time does not.
+  if (marked) await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
   await scrubGoalWords(ws, metricId, noteId);
-  if (finishedBefore) return; // asked again after it was done: re-emptied, said once
-  await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
 }
