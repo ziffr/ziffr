@@ -31,6 +31,8 @@ export function workingPeriod(asOf: string, p: Period, yearStart: YearStart) {
 /** Why a value is unusual, in words; empty when it is not (GLOSSARY: Unusual Value). */
 export function unusualReasons(m: Metric, value: number, previous: number | undefined, previousPeriod: string | undefined, step: Extract<WorkflowStep, { type: "check" }>, yearStart: YearStart, style: NumberStyle, target?: { min: number | null; max: number | null }) {
   const out: string[] = [];
+  // A Rating's Steps are never "unusual", and its Not applicable (-1) is no number to compare: no check on any path (spec 0122).
+  if (m.kind === "rating") return out;
   const before = previousPeriod ? periodLabel(previousPeriod, m.period, yearStart) : "the period before";
   // Stryker disable next-line ConditionalExpression: changeBeyond is false without an earlier value (not a finite number), so this only keeps the types right.
   if (previous !== undefined && previous !== 0) {

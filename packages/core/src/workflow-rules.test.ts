@@ -105,3 +105,12 @@ describe("a Workflow step in words", () => {
     expect(unusualReasons(metric(), 10, 10, "2026-01-01", check, JANUARY, "1,234.5", { min: null, max: 9 })).toEqual(["above target"]);
   });
 });
+
+describe("a Rating and the Unusual Value check (spec 0122)", () => {
+  it("finds nothing unusual in a Rating's Steps or in Not applicable (-1), whatever the check says", () => {
+    const rating = { ...metric({ period: "week" }), kind: "rating" } as never;
+    const check = { type: "check" as const, changePct: 10, outsideTarget: true };
+    expect(unusualReasons(rating, -1, 3, "2027-01-04", check, JANUARY, { decimal: ".", thousands: "," } as never, { min: 2, max: null })).toEqual([]);
+    expect(unusualReasons(metric({ period: "week" }), -1, 3, "2027-01-04", check, JANUARY, { decimal: ".", thousands: "," } as never, { min: 2, max: null })).not.toEqual([]);
+  });
+});
