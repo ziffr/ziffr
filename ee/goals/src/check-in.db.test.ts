@@ -8,6 +8,13 @@ import type { MetricEffects } from "@ziffr/core/metrics";
 import type { SubmissionEffects } from "@ziffr/core/submissions";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { openRows } from "@ziffr/core/sealed-columns";
+import { NOT_A_STEP, RATING_LAPSED_WORDS, ratingValueRefusal } from "@ziffr/core/rating-values";
+import { rangeForWrite } from "@ziffr/core/range-hold";
+import { updateMetricDetails } from "@ziffr/core/metrics";
+import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
+import { submissionEffects } from "@ziffr/core/submissions";
+import { getState } from "@ziffr/core/workflow-engine";
+import { JANUARY, periodStart } from "@ziffr/core/periods";
 import { CHECK_IN_QUESTION, createRating, ratingCheckIn, recordCheckIn } from "./index";
 
 const KEY = "k".repeat(40);
@@ -97,5 +104,44 @@ describe("recording a check-in", () => {
     const m = await w.metric(owner, { name: "Visits" });
     await w.token(m.id, ben);
     await expect(recordCheckIn(asBen, m.id, { step: 1 }, quiet())).rejects.toThrow(Refused);
+  });
+});
+
+describe("a Rating and the checks that compare numbers (security review of #3237)", () => {
+  it("is never held as Unusual: a Step then Not applicable (-1) records without waiting for Approval, even outside the target", async () => {
+    const { w, owner, ben, asBen } = await setup();
+    const na = await createRating(w.actor(owner), { name: "Trust", scalePreset: "yes-maybe-no", period: "week", submitters: [ben], targetMin: 2 } as never, fx());
+    const approver = await w.person("admin");
+    const wf = await saveWorkflow(w.actor(owner), null, "Close", { dueWorkingDays: 2, steps: [{ type: "check", changePct: 10, outsideTarget: true }, { type: "approve", approvers: [approver], values: "unusual" }, { type: "publish", lock: false }] } as never);
+    await setMetricWorkflow(w.actor(owner), na.id, wf);
+    const real = { notifyCorrection: vi.fn(async () => {}), afterValue: submissionEffects.afterValue };
+    const period = periodStart(new Date(Date.now() - 7 * 86400000), "week", JANUARY);
+    expect(await recordCheckIn(asBen, na.id, { step: 3, period }, real)).toMatchObject({ ok: true });
+    expect(await recordCheckIn(asBen, na.id, { step: -1, period }, real)).toMatchObject({ ok: true });
+    expect((await getState(na.id, period))?.state).not.toBe("awaiting_approval");
+    expect((await db().from("actions").select("id").eq("metric_id", na.id).eq("purpose", "approval")).data).toEqual([]);
+  });
+});
+
+describe("a Rating takes no allowed range (security review of #3237)", () => {
+  it("refuses setting one by the editor, and never judges a value against one stored anyway", async () => {
+    const { w, owner, r } = await setup();
+    await expect(updateMetricDetails(w.actor(owner), r.id, { allowedMin: 0, allowedMax: 10 })).rejects.toThrow(/no allowed range/);
+    // A range written into the row by any other way is not used: -1 (Not applicable) is never "outside".
+    await db().from("metrics").update({ allowed_min: 0, allowed_max: 10 }).eq("id", r.id);
+    expect(await rangeForWrite(w.id, r.id)).toEqual({ min: null, max: null });
+    // The range can be cleared.
+    await updateMetricDetails(w.actor(owner), r.id, { allowedMin: null, allowedMax: null });
+  });
+});
+
+describe("after a lapse a wrong value teaches nothing about the Scale (security review of #3237)", () => {
+  it("answers a wrong value with the plan words only, and a right one on a live plan with the Steps", async () => {
+    const { r, owner, w } = await setup();
+    const row = { kind: "rating" as const, scale: (await db().from("metrics").select("scale").eq("id", r.id).single()).data!.scale, name: "Customers trust us" };
+    const live = await ratingValueRefusal(row as never, w.id, 9, false, true);
+    expect(live?.detail).toMatch(/Steps/);
+    await onPlan(owner, { goals_ratings: false });
+    expect(await ratingValueRefusal(row as never, w.id, 9, false, true)).toEqual({ outcome: NOT_A_STEP, detail: RATING_LAPSED_WORDS });
   });
 });
