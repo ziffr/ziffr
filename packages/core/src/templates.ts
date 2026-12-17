@@ -322,7 +322,8 @@ async function templatableDashboard(actor: Actor, dashboardId: number) {
   // A template keeps the words as plain text, as before: it is read opened (they are sealed in the widgets, spec 0028). A pinned
   // analysis is left out of a dashboard template already; the saved result is cut as well, so no later change can carry it (spec 0116).
   const widgets = (await openRows("widgets", actor.workspaceId, data)).map((w) => { const kept: Record<string, unknown> = { ...withoutKeptResult(w) }; delete kept.id; return kept; }) as unknown as Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[];
-  await mayHoldOffered(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
+  // A Goal tile is left out of a template, but its title and the fact it exists are told in `leftOut`: so its Rating must be one the person sees too.
+  await mayHoldOffered(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) && w.template !== "goal" ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
   return { name: String(d.name), widgets, fonts: fontSet(d.font_set)?.key };
 }
 
