@@ -115,6 +115,17 @@ describe("a visitor's own Metric", () => {
     expect(await count("metrics")).toBe(n);
   });
 
+  it("a Rating's Step labels are the visitor's words: a link in one is refused before anything is written", async () => {
+    const n = await count("metrics");
+    const rating = { ...base, kind: "rating", scalePreset: "1-5" } as never;
+    await expect(asVisit(() => createMetric(sara, { ...rating, scalePreset: "custom", name: "Mood", scale: [{ label: "See www.example.com", value: 1 }, { label: "Fine", value: 2 }] } as never))).rejects.toBeInstanceOf(DemoTextRefused);
+    await expect(asVisit(() => createMetric(sara, { ...rating, scalePreset: "custom", name: "Mood", scale: [{ label: "Bad", value: 1 }, { label: "Mail a@b.example", value: 2 }] } as never))).rejects.toBeInstanceOf(DemoTextRefused);
+    expect(await count("metrics")).toBe(n);
+    // The ready-made Scale passes, and a Scale seeded by the migration's words list is classified as words.
+    await asVisit(() => createMetric(sara, { ...rating, name: "Mood" }));
+    expect((await db().from("demo_words_columns").select("kind").eq("table_name", "metrics").eq("column_name", "scale").single()).data?.kind).toBe("words");
+  });
+
   it("is changed, given Sources, Targets and Projections of reasonable size, and archived and brought back", async () => {
     await asVisit(async () => {
       const { id } = await createMetric(sara, { ...base, name: "Visitor metric" });

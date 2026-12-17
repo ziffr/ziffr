@@ -150,6 +150,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     await assertFeature(actor, "goals_ratings");
     scale = scaleFromChoice(input.scalePreset ?? (input.scale === undefined ? undefined : "custom"), input.scale);
     for (const t of [numOrNull(input.targetMin), numOrNull(input.targetMax)]) if (!isTargetStep(scale, t)) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+    // A visitor of the demo types Step labels like any other words: they pass the text rules (nothing outside a visit).
+    scale = scale.map((st) => ({ ...st, label: visitorText(actor, st.label, "name") }));
     // Steps are never added up or kept as a sum: a Rating replaces the period's Step or refuses a second one.
     if (input.submissionRule !== undefined && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(input.submissionRule)) throw new Refused("A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.");
   } else if (input.kind !== undefined && input.kind !== "number") throw new Refused("A Metric is a Number or a Rating.");
