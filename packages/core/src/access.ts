@@ -313,8 +313,6 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
   });
 }
 
-/** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
- * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
 /** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. At most 50 Ratings, one read each. */
 async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
   const rated = visible.filter((m) => m.kind === "rating").slice(0, 50);
@@ -331,6 +329,8 @@ async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["se
   return out;
 }
 
+/** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
+ * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
 export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf } = {}): Promise<CanvasData> {
   const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, { data: look }] = await Promise.all([
     getMetrics(ws), peopleIn(ws),

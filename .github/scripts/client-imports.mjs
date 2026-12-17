@@ -20,6 +20,8 @@ const PURE = new Set([
   "pptx/places",
   // The preset Scales of a Rating (spec 0122): data only, no imports.
   "rating-presets",
+  // The Goal tile's pure rules and the Rating points a screen draws (spec 0122): no database, no Actor.
+  "goal-tile", "rating-values-for-display",
 ]);
 
 const files = [];
