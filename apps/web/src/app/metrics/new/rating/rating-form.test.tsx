@@ -11,7 +11,7 @@ import { RatingForm } from "./rating-form";
 describe("RatingForm", () => {
   it("shows the Format list with Rating chosen, and the name carried over", () => {
     const html = renderToStaticMarkup(<RatingForm available defaultName="Customer mood" />);
-    expect(html).toContain("Rating (Steps on a Scale)");
+    expect(html).toContain("Rating");
     expect(html).toMatch(/<option value="rating" selected/);
     expect(html).toContain('value="Customer mood"');
     expect(html).toContain("The Scale can’t be changed later.");

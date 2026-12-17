@@ -57,7 +57,7 @@ export function RatingForm({ available, defaultName = "" }: { available: boolean
                 <option value="number">Number</option>
                 <option value="currency">Money</option>
                 <option value="percent">Percent</option>
-                <option value="rating">Rating (Steps on a Scale)</option>
+                <option value="rating">Rating</option>
               </NativeSelect>
             </div>
             <div><Label htmlFor="rating-name" className="mb-1.5 block">Name</Label><Input id="rating-name" name="name" required maxLength={120} defaultValue={defaultName} placeholder="e.g. Customer mood" className={field} /></div>
