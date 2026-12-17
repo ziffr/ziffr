@@ -16,7 +16,8 @@ function emptied<T extends Kept>(kept: T, metricId: number, noteId: number): T |
   const data = kept.data as CanvasData | undefined;
   const entry = data?.goals?.[metricId];
   if (!data || !entry || entry.noteId !== noteId) return null;
-  const { noteId: _gone, ...rest } = entry;
+  const rest = { ...entry };
+  delete rest.noteId;
   return { ...kept, data: { ...data, goals: { ...data.goals, [metricId]: { ...rest, note: null } } } };
 }
 

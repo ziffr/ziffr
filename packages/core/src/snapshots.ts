@@ -32,7 +32,7 @@ import { widgetWithoutOutside, withoutKeptResult } from "./deck-content";
 import { analysesPlanOf } from "./analyses-plan";
 import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import type { OfferedTile } from "./offered-dashboards";
-import { dataAsOf, firstValueEnd, withoutGoals, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
+import { dataAsOf, firstValueEnd, withoutGoals, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind, withoutNoteId } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
 import { widgetMetricIds } from "./widget-metrics";
@@ -434,7 +434,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   const hide = actor.role === "guest" && shownKept.goals ? nameHider((await peopleToHide(actor.workspaceId)).filter((p) => p.id !== actor.personId)) : null;
   // The words go only to a reader who may see that period's note now (a Guest not one of a value held for approval, nobody one of a value they may not see).
   const seenPeriods = new Map(await Promise.all(Object.entries(shownKept.goals ?? {}).filter(([, g]) => g.note && g.period).map(async ([id, g]) => [id, await periodsSeenBy(actor, Number(id), [g.period as string])] as const)));
-  const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, { noteId: _noteId, ...g }]) => [id, g.note && !seenPeriods.get(id)?.has(g.period as string) ? { ...g, note: null } : hide && g.note ? { ...g, note: hide(g.note) } : g])) : undefined;
+  const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, e]) => { const g = withoutNoteId(e); return [id, g.note && !seenPeriods.get(id)?.has(g.period as string) ? { ...g, note: null } : hide && g.note ? { ...g, note: hide(g.note) } : g]; })) : undefined;
   return { widgets: shown, data: { ...shownKept, ...(goals ? { goals } : {}), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
 }
 

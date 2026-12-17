@@ -30,7 +30,7 @@ import { peopleToHide } from "./submissions";
 import { recordView } from "./usage";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
 import { forReader, snapshotForLink, type SnapshotWords } from "./snapshots";
-import { dataAsOfEach } from "./snapshot-periods";
+import { dataAsOfEach, withoutNoteId } from "./snapshot-periods";
 import { withoutKeptNumbers } from "./snapshot-parts";
 import { textBoxMetricIds, textList, textMetricIds } from "./slide-text";
 import { yearStartOf } from "./fiscal-year";
@@ -328,7 +328,7 @@ export async function viewForLink(kept: ViewPayload, workspaceId: string, showNa
   // Served through the same cut as made, as for people below: a frozen copy's formulas name only Metrics it shows.
   const metricsShown = withoutUnseenInputs(kept.data.metrics, new Set(kept.data.metrics.map((m) => m.slug)));
   // The id of the note a Goal tile's words come from is for erasing it for good, never for a reader of a link.
-  const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, { noteId: _noteId, ...g }]) => [id, g])) : undefined;
+  const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, g]) => [id, withoutNoteId(g)])) : undefined;
   const view = { ...kept, data: { ...kept.data, metrics: metricsShown, ...(goals ? { goals } : {}) } };
   // A Theme is drawn by its looks: never the id of whoever made it, also in a frozen copy made before that was left out.
   const themes = view.data.themes.map((t) => ({ ...t, owner_id: "" }));

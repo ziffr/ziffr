@@ -98,7 +98,8 @@ export function dataAsOf(data: CanvasData, end: string): CanvasData {
  * where a stored copy of a note's words would be one more place an erase for good could not reach. */
 export function withoutGoals(data: CanvasData): CanvasData {
   if (!data.goals) return data;
-  const { goals: _goals, ...rest } = data;
+  const rest = { ...data };
+  delete rest.goals;
   return rest;
 }
 
@@ -169,4 +170,11 @@ export function noValuesWords(choices: SnapshotChoices, kind: SnapshotPeriodKind
       : "The Metrics on this dashboard have no values yet. Take a Snapshot once a period with values is over.";
   const other = SNAPSHOT_PERIOD_KINDS.find((k) => choices[k].periods.some(isFree));
   return other ? `${first} Or choose ${KIND_WORDS[other].choose} under Period, which has a finished period you can take.` : first;
+}
+
+/** A Goal entry as a reader gets it: the id of the note it was read from only an erase for good needs, never a reader. */
+export function withoutNoteId<T extends { noteId?: number }>(entry: T): Omit<T, "noteId"> {
+  const rest = { ...entry };
+  delete rest.noteId;
+  return rest;
 }
