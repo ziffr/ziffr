@@ -3,13 +3,15 @@
 // and size only. Who may see what is decided by the core against the Workspace, never by this list; a selection can
 // only narrow what the Owner sees, never widen it.
 
+import { WORKSPACE_EXPORT_LIMITS } from "@ziffr/pack/workspace-export";
+
 /** The ticked items; a kind that is absent means every one of that kind the Owner sees. */
 export type ExportSelection = { metrics?: number[]; dashboards?: number[]; decks?: number[]; workflows?: number[] };
 
-/** The most ids of one kind a selection holds (more than a Workspace Export may hold of any kind). */
-export const SELECTION_MAX_IDS = 5000;
+/** The most ids of one kind a selection holds: what a Workspace Export may hold of that kind (the Workspace's own limit), so a Workspace at its limit can untick one. */
+export const SELECTION_MAX_IDS = { metrics: WORKSPACE_EXPORT_LIMITS.perKind.metric, dashboards: WORKSPACE_EXPORT_LIMITS.perKind.dashboard, decks: WORKSPACE_EXPORT_LIMITS.perKind.deck, workflows: WORKSPACE_EXPORT_LIMITS.perKind.workflow } as const;
 /** The most characters of the selection as text that a request may carry. */
-export const SELECTION_MAX_TEXT = 200_000;
+export const SELECTION_MAX_TEXT = 400_000;
 
 const KINDS = ["metrics", "dashboards", "decks", "workflows"] as const;
 
@@ -33,7 +35,7 @@ export function cleanExportSelection(input: unknown): ExportSelection | undefine
     const list = (input as Record<string, unknown>)[kind];
     if (list === undefined) continue;
     if (!Array.isArray(list)) throw new SelectionProblem(`The selection's ${kind} must be a list.`);
-    if (list.length > SELECTION_MAX_IDS) throw new SelectionProblem(`The selection's ${kind} has more than ${SELECTION_MAX_IDS} entries.`);
+    if (list.length > SELECTION_MAX_IDS[kind]) throw new SelectionProblem(`The selection's ${kind} has more than ${SELECTION_MAX_IDS[kind]} entries.`);
     const ids = new Set<number>();
     for (const id of list) {
       if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) throw new SelectionProblem(`The selection's ${kind} may hold only positive whole numbers.`);
