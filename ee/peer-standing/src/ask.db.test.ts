@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@ziffr/core/db";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createDerivedMetric } from "@ziffr/core/derived-metrics";
+import { RATING_NOT_ANALYSED } from "@ziffr/core/rating-scale";
 import { askStanding } from "./ask";
 
 const noEffects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
@@ -131,3 +132,11 @@ async function must<T extends { error: { message: string } | null }>(p: PromiseL
   if (r.error) throw new Error(r.error.message);
   return r;
 }
+
+describe("a Rating as a peer (spec 0122)", () => {
+  it("is not ranked: its values are Steps", async () => {
+    const t = await setup();
+    const rating = await t.w.metric(t.owner, { name: "Mood", kind: "rating", aggregation: "last", scale: [{ label: "Low", value: 1 }, { label: "High", value: 2 }] });
+    expect(await askStanding(t.actors.owner, { peers: [t.a.id, t.b.id, rating.id] })).toEqual({ ok: false, message: RATING_NOT_ANALYSED });
+  });
+});

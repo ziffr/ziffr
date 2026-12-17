@@ -4,6 +4,7 @@
 // and Stand-ins, through visibleMetricIds): a Metric they may not see is not on the list of Slots, not named in a reason, not counted, and
 // an id for one gets the same words as an id that does not exist. What the browser sends (ids, settings) is untrusted: read with limits in
 // method-picker-run.ts and refused in words. The screen only calls these.
+import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { Forbidden, type Actor } from "./actor";
 import { track } from "./analytics";
 import { assertAnalysisAllowed } from "./analyses-gate";
@@ -264,6 +265,8 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
   }
   const slots = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
   const used = Object.values(slots).flat();
+  // Only after the visibility filter, so a Metric the person may not see is never named. runPicker passes no Metric ids to the gate (see above), so the Rating rule is held here (spec 0122); a Heads-up question runs through here too.
+  if (used.some((m) => m.kind === "rating")) return { ok: false, message: RATING_NOT_ANALYSED };
   const refused = offeredRefusal(entry.id, used);
   if (refused) return { ok: false, message: refused };
   const early = beside(entry, slots);

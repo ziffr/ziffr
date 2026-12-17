@@ -135,3 +135,6 @@ export function ratingChangeRefusal(current: Record<string, unknown>, next: Reco
   }
   return null;
 }
+
+/** Why an Analysis refuses a Rating (spec 0122): it works on figures, and a Rating's values are Steps. */
+export const RATING_NOT_ANALYSED = "An Analysis works on figures. A Rating's values are Steps, so it takes none.";

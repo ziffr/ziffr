@@ -2,6 +2,7 @@
 // Method picker's sixteen questions are free and which twelve are included in the Business plan, and the one check a surface makes
 // before it runs, saves, pins, offers or schedules a paid question. The list is data of the open core, so the picker can show a
 // locked line; the run code of the twelve is what a License carries. "Where does each stand?" keeps its own rule (peer standing).
+import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { FeatureUnavailable, assertFeature } from "./feature-access";
@@ -33,7 +34,7 @@ export async function assertAnalysisAllowed(actor: Actor, entryId: string, metri
     const live = new Set(metrics.filter((m) => seen.has(m.id) && !m.archived_at).map((m) => m.id));
     if (!metricIds.every((i) => live.has(i))) throw new Forbidden(ANALYSIS_METRIC_NOT_AVAILABLE);
     // Only after the visibility check, so a Metric one may not see is never named: an Analysis works on figures, a Rating's values are Steps (spec 0122).
-    if (metrics.some((m) => metricIds.includes(m.id) && m.kind === "rating")) throw new Refused("An Analysis works on figures. A Rating's values are Steps, so it takes none.");
+    if (metrics.some((m) => metricIds.includes(m.id) && m.kind === "rating")) throw new Refused(RATING_NOT_ANALYSED);
   }
   if ((FREE_ANALYSES as readonly string[]).includes(entryId)) return;
   if (!isPaidAnalysis(entryId)) throw new AnalysisNotIncluded();
