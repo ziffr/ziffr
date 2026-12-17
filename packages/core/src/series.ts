@@ -2,6 +2,7 @@
 // observations the database holds. Pure, so the series and the Derived Metrics' values are checked against the
 // references (derived.test.ts) without a database. workspace-data.ts loads the observations and calls this.
 import { combined, targetOver } from "./display-periods";
+import { countedValues } from "./rating-reader";
 import { evaluate, formulaInputs, inputsProblem, targetInputs, targetReader, usesPrevious } from "./formula";
 import { isLonger, JANUARY, ownedStarts, owningStart, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { totalSeries, type TotalsRead } from "./totals";
@@ -17,10 +18,13 @@ export function buildSeries(metrics: Metric[], observations: Observation[], targ
   const bySlug: Record<string, Point[]> = {};
   const byId = Object.fromEntries(metrics.map((m) => [m.id, m]));
   const raw: Record<string, Map<string, number>> = {};
-  for (const o of observations) {
-    const m = byId[o.metric_id];
+  // The one reader of a Rating's values (rating-reader.ts): Not applicable is no point on a chart, in a trend or in a roll-up, so the period shows a gap.
+  const byMetric = new Map<number, Observation[]>();
+  for (const o of observations) { const list = byMetric.get(o.metric_id); if (list) list.push(o); else byMetric.set(o.metric_id, [o]); }
+  for (const [id, rows] of byMetric) {
+    const m = byId[id];
     if (!m) continue;
-    (raw[m.slug] ??= new Map()).set(o.period_start, o.value);
+    for (const o of countedValues(m, rows)) (raw[m.slug] ??= new Map()).set(o.period_start, o.value);
   }
   // Totals first, from their parts' values, so a formula that reads one reads what this reader may see of it.
   const goals = targets ? { ...targets } : undefined;
