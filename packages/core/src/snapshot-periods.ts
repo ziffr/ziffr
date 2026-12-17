@@ -57,7 +57,7 @@ export function cutPoints(points: readonly Point[], period: Period, end: string)
  * whose widgets of a Metric all draw it as of a day: only that is sent (spec 0013). */
 export function dataAsOfEach(data: CanvasData, ends: ReadonlyMap<number, string>): CanvasData {
   if (!ends.size) return data;
-  const out = { ...data, series: { ...data.series }, ...(data.condensed ? { condensed: { ...data.condensed } } : {}), breakdowns: { ...data.breakdowns }, pending: { ...data.pending }, ...(data.soFar ? { soFar: { ...data.soFar } } : {}), locked: { ...data.locked } };
+  const out = { ...data, ...(data.goals ? { goals: { ...data.goals } } : {}), series: { ...data.series }, ...(data.condensed ? { condensed: { ...data.condensed } } : {}), breakdowns: { ...data.breakdowns }, pending: { ...data.pending }, ...(data.soFar ? { soFar: { ...data.soFar } } : {}), locked: { ...data.locked } };
   for (const m of data.metrics) {
     const end = ends.get(m.id);
     if (!end) continue;
@@ -69,6 +69,7 @@ export function dataAsOfEach(data: CanvasData, ends: ReadonlyMap<number, string>
     out.pending[m.id] = one.pending[m.id];
     Object.assign(out.soFar ?? {}, one.soFar);
     out.locked[m.id] = one.locked[m.id];
+    if (out.goals && one.goals?.[m.id]) out.goals[m.id] = one.goals[m.id]; // the Goal tile's note of a period after this day is left out
   }
   return out;
 }
@@ -88,7 +89,18 @@ export function dataAsOf(data: CanvasData, end: string): CanvasData {
     pending: keepPeriods(data.pending),
     ...(data.soFar ? { soFar: keepPeriods(data.soFar) } : {}),
     locked: keepPeriods(data.locked),
+    // A Goal tile's note of a period not over by `end` is left out: a Q1 Snapshot never shows a later note.
+    ...(data.goals ? { goals: Object.fromEntries(Object.entries(data.goals).map(([id, g]) => [id, g.period && inSnapshot(periodById.get(Number(id)) ?? "day", g.period, end) ? g : { note: null }])) } : {}),
   };
+}
+
+/** The data with the Goal tiles' note extracts taken out altogether: for what draws no Goal tile (a Deck slide, the API, a Workspace Export),
+ * where a stored copy of a note's words would be one more place an erase for good could not reach. */
+export function withoutGoals(data: CanvasData): CanvasData {
+  if (!data.goals) return data;
+  const rest = { ...data };
+  delete rest.goals;
+  return rest;
 }
 
 /** The first day by which any value in the data is complete: the earliest last day of a Metric period (or condensed
@@ -158,4 +170,11 @@ export function noValuesWords(choices: SnapshotChoices, kind: SnapshotPeriodKind
       : "The Metrics on this dashboard have no values yet. Take a Snapshot once a period with values is over.";
   const other = SNAPSHOT_PERIOD_KINDS.find((k) => choices[k].periods.some(isFree));
   return other ? `${first} Or choose ${KIND_WORDS[other].choose} under Period, which has a finished period you can take.` : first;
+}
+
+/** A Goal entry as a reader gets it: the id of the note it was read from only an erase for good needs, never a reader. */
+export function withoutNoteId<T extends { noteId?: number }>(entry: T): Omit<T, "noteId"> {
+  const rest = { ...entry };
+  delete rest.noteId;
+  return rest;
 }

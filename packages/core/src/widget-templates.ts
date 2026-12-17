@@ -10,7 +10,7 @@ export type TemplateDef = {
   id: TemplateId;
   label: string;
   blurb: string;
-  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide";
+  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal";
   /** Templates that draw a Breakdown (a Finding of one period's, or a View of every period's): offered only for a Metric that has one. */
   needsBreakdown?: boolean;
   /** The metrics it asks for when it is added (GLOSSARY: Slot); none for a free layout or a note, which start empty. */
@@ -63,6 +63,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   canvas: { id: "canvas", label: "Free layout", blurb: "Place widgets, text, arrows and shapes freely, like on a slide.", kind: "layout", slots: [], size: { w: 8, h: 10 }, settings: {} },
   // A Note Widget: the person's own words (note-widget.ts). It reads no Metric, so it has no Slot.
   note: { id: "note", label: "Note widget", blurb: "Your own words, to explain your numbers.", kind: "note", slots: [], size: { w: 4, h: 5 }, settings: {} },
+  // The Goal tile (spec 0122): the one View of a Rating Metric. Offered by its own group in the picker, only for a Rating and only on a paid plan.
+  goal: { id: "goal", label: "Goal tile", blurb: "A Rating with its latest Step, the latest note and a small trend.", kind: "goal", slots: [{ label: "Rating", multiple: false }], size: { w: 4, h: 5 }, settings: {} },
   // A Slide Element (spec 0057): what it draws is in its settings. For slides only, and never offered as a Widget.
   slide: { id: "slide", label: "Slide Element", blurb: "A part of a slide drawn in the deck's Theme.", kind: "slide", slots: [], size: { w: 6, h: 6 }, settings: {} },
   "story-line": { id: "story-line", label: "Finding: annotated line", blurb: "The trend with callouts at moments that matter.", kind: "story", slots: one, size: { w: 8, h: 9 }, settings: { window: 12, callouts: [] } },
@@ -82,7 +84,7 @@ export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...
  * Design, which is offered by its own name (GLOSSARY: View Design), and the Note Widget, which draws none and is
  * offered by itself. */
 // A pinned analysis is not offered here either: it is made from a result ("Save as widget" on the Analysis Canvas), with its recipe filled.
-export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout");
+export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal");
 
 /** Whether a view of this name exists. Only the list's own entries count: the name may come from a browser, and
  * "constructor" is `in` every object. */

@@ -214,8 +214,8 @@ export function tagFillable(slots: Slot[], body: DashboardTemplateBody): boolean
 /** Shapes a layout may hold: text, drawing and widgets. Images point at files the deck owns, so they stay behind. */
 export const SLIDE_SHAPES = ["ziffr-widget", "text", "geo", "arrow", "line", "note", "draw", "highlight"];
 
-/** Whether a slide's shape is a Note Widget, which no template keeps. */
-const isNoteShape = (sh: SlideShape) => sh.type === "ziffr-widget" && sh.props.template === "note";
+/** Whether a slide's shape is a Note Widget or a Goal tile, which no template keeps (a Slot takes no Rating; a Goal tile is not a template kind). */
+const isNoteShape = (sh: SlideShape) => sh.type === "ziffr-widget" && (sh.props.template === "note" || sh.props.template === "goal");
 
 const widgetOf = (sh: SlideShape): W => ({
   template: sh.props.template as TemplateId,
@@ -361,7 +361,7 @@ export function fromDeckTemplate(body: DeckTemplateBody, fills: number[][]): Sli
 
 /** Views a Dashboard Template cannot hold: a Free Layout keeps a drawing whose Metrics cannot be left open yet, a
  * Note Widget's words are about the numbers of one dashboard and may name them, a Slide Element is for slides only, and a pinned analysis names its Metrics in a recipe that cannot be left open. */
-export const NOT_IN_DASHBOARD_TEMPLATES: TemplateId[] = ["canvas", "note", "slide", "analysis"];
+export const NOT_IN_DASHBOARD_TEMPLATES: TemplateId[] = ["canvas", "note", "slide", "analysis", "goal"];
 
 /** The Dashboard Template a dashboard makes: shared slots, each widget with slot numbers instead of Metrics, where
  * it sits, the widgets left out (by title or view) and what changed on the way. Every note tied to one period or row
@@ -373,7 +373,7 @@ export function toDashboardTemplate(widgets: (W & Pick<Widget, "x" | "y" | "w" |
   const out: DashboardTemplateWidget[] = [];
   const ordered = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
   ordered.forEach((w, i) => {
-    if (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template)) { leftOut.push(w.title || (w.template === "note" ? "A note widget" : w.template === "analysis" ? "A pinned analysis" : "A free layout")); return; }
+    if (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template)) { leftOut.push(w.title || (w.template === "note" ? "A note widget" : w.template === "analysis" ? "A pinned analysis" : w.template === "goal" ? "A Goal tile" : "A free layout")); return; }
     // A Tag widget needs its Tag's name for its Slot; one the person cannot see is left out, as nothing of it may be read.
     const tag = tagSourceId(w.settings);
     if (tag && !tagNames.has(tag)) { leftOut.push(w.title || "A widget of a Tag"); return; }

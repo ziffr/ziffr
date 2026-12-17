@@ -106,7 +106,7 @@ describe("Recipes", () => {
     const { owner, actor } = await owned();
     expect((await analysesPlanOf(actor.workspaceId)).recipes).toBe(false);
     await onPlan(owner, { analysis_recipes: true, analyses_paid: true });
-    expect(await analysesPlanOf(actor.workspaceId)).toEqual({ analysesPaid: true, recipes: true });
+    expect(await analysesPlanOf(actor.workspaceId)).toEqual({ analysesPaid: true, recipes: true, goals: false });
     const design = designWithRecipe(BUILT_IN_RECIPES["moving-average"]);
     const out = drawRecipe(design, [], { series: {}, today: "2026-01-01", plan: { analysesPaid: true, recipes: false } } as never, {} as never);
     expect(out.results).toBeNull();

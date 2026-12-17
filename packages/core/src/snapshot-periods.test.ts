@@ -1,6 +1,6 @@
 // The periods a Snapshot is taken for (spec 0013, ticket #175).
 import { describe, expect, it } from "vitest";
-import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod } from "./snapshot-periods";
+import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, withoutGoals, withoutNoteId, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod } from "./snapshot-periods";
 import { JANUARY } from "./periods";
 
 describe("Snapshot periods", () => {
@@ -240,5 +240,21 @@ describe("which periods a Snapshot would hold values in", () => {
     expect(choices.week.periods.every((p) => !p.hasValues)).toBe(true);
     expect(choices.week.firstFrom).toBeNull();
     expect(noValuesWords(choices, "week", "2026-11-27")).toBe("The Metrics on this dashboard have no values yet. Take a Snapshot once a period with values is over.");
+  });
+
+  it("leaves a Goal tile's note of a later period out of a cut, and leaves them all out for what draws none", () => {
+    const base = { metrics: [{ id: 1, slug: "q", period: "quarter" }, { id: 2, slug: "r", period: "quarter" }], series: { q: [], r: [] }, breakdowns: {}, pending: {}, locked: {} };
+    const data = { ...base, goals: { 1: { note: "Early.", period: "2026-01-01" }, 2: { note: "Later one.", period: "2026-10-01" } } } as never;
+    expect((dataAsOf(data, "2026-03-31") as { goals: unknown }).goals).toEqual({ 1: { note: "Early.", period: "2026-01-01" }, 2: { note: null } });
+    expect((dataAsOfEach(data, new Map([[2, "2026-03-31"]])) as { goals: unknown }).goals).toEqual({ 1: { note: "Early.", period: "2026-01-01" }, 2: { note: null } });
+    expect((withoutGoals(data) as { goals?: unknown }).goals).toBeUndefined();
+  });
+
+  it("hands data without Goal tiles back as it is, and takes only the note id out of a Goal entry", () => {
+    const plain = { metrics: [], series: {}, breakdowns: {}, pending: {}, locked: {} } as never;
+    expect(withoutGoals(plain)).toBe(plain);
+    const entry = { note: "Words.", period: "2026-01-01", noteId: 7 };
+    expect(withoutNoteId(entry)).toEqual({ note: "Words.", period: "2026-01-01" });
+    expect(entry.noteId).toBe(7);
   });
 });

@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
 import { isTagWidget } from "./tag-widgets";
@@ -29,7 +30,7 @@ import { peopleToHide } from "./submissions";
 import { recordView } from "./usage";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
 import { forReader, snapshotForLink, type SnapshotWords } from "./snapshots";
-import { dataAsOfEach } from "./snapshot-periods";
+import { dataAsOfEach, withoutNoteId } from "./snapshot-periods";
 import { withoutKeptNumbers } from "./snapshot-parts";
 import { textBoxMetricIds, textList, textMetricIds } from "./slide-text";
 import { yearStartOf } from "./fiscal-year";
@@ -122,6 +123,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     projections: pick(full.projections, ids),
     // Only the shown Metrics' Condensed Values, like their series.
     condensed: pick(full.condensed ?? {}, ids),
+    // Only the shown Goal tiles' note extracts: a first sentence of a note, no author (rule 3).
+    ...(full.goals ? { goals: pick(full.goals, ids) } : {}),
     breakdowns: pick(full.breakdowns, ids),
     templates: [],
     // A Theme goes out as it looks, without the id of the person who made it (rule 3).
@@ -174,7 +177,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
   // Only the series this link can show are read; it filters them further below.
-  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds });
+  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds, keepNoteId: true });
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
   // A calculated Metric over offered numbers that lack Beyond members never goes out through a link (spec 0104 ticket 5).
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
@@ -226,7 +229,7 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // A Snapshot Part never goes out through a link: someone with one sees no Snapshot's numbers (spec 0061). It lists no
   // Metric, so the rule below would let it pass: it is left out by name here.
   const asked = description.slides.filter((s) => s.type !== "snapshot" && !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
-  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))] });
+  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))], keepNoteId: true });
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
   const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
   const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !closed.has(m) && (!allowed || allowed.includes(m))));
@@ -324,7 +327,9 @@ const typedWords = (d: DeckDescription, change: (text: string) => string): DeckD
 export async function viewForLink(kept: ViewPayload, workspaceId: string, showNames: boolean): Promise<ViewPayload> {
   // Served through the same cut as made, as for people below: a frozen copy's formulas name only Metrics it shows.
   const metricsShown = withoutUnseenInputs(kept.data.metrics, new Set(kept.data.metrics.map((m) => m.slug)));
-  const view = { ...kept, data: { ...kept.data, metrics: metricsShown } };
+  // The id of the note a Goal tile's words come from is for erasing it for good, never for a reader of a link.
+  const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, g]) => [id, withoutNoteId(g)])) : undefined;
+  const view = { ...kept, data: { ...kept.data, metrics: metricsShown, ...(goals ? { goals } : {}) } };
   // A Theme is drawn by its looks: never the id of whoever made it, also in a frozen copy made before that was left out.
   const themes = view.data.themes.map((t) => ({ ...t, owner_id: "" }));
   // Served through the same cut as made: frozen copies and Snapshots kept the whole list before (ticket #902).
@@ -408,6 +413,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     copy.locked = pick(copy.locked ?? {}, keepIds);
     if (copy.condensed) copy.condensed = pick(copy.condensed, keepIds);
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
+    if (copy.goals) copy.goals = pick(copy.goals, keepIds);
     copy.offered = offered;
     if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
@@ -564,7 +570,7 @@ const partsOf = (document: unknown): string[] =>
  * answers (names and typed numbers), so it goes inside the data, which is sealed as one text (spec 0028): none of it is
  * stored readable beside the row, and the re-encryption job moves it with the data. */
 function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
-  const data: LinkData = { ...view.data, rests };
+  const data: LinkData = { ...view.data, rests }; // a Goal tile's note extract is kept as it was, with its note's id; erase for good empties it (`scrubGoalWords`)
   if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
   const withDeck: LinkData = { ...data, document: view.document };
   return { ...view, document: undefined, data: withDeck };
@@ -614,6 +620,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
     workspace_id: actor.workspaceId }).select("id").single();
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
+  if (input?.frozen) await scrubErasedGoalWords(actor.workspaceId, kept.data.goals, { table: "view_links", id: linkId }); // a note erased for good while this was being made
   // Never the token: whoever reads the record must not be able to open the link from it.
   await audit(actor, { kind: "view_link.created", object: { type, id, name: view.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: Boolean(input?.frozen), show_names: input?.showNames === true, expires_on: expires, metrics: view.data.metrics.length } });
   track(actor, "share_created", { kind: "view_link", on: type });

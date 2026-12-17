@@ -83,8 +83,8 @@ export async function packDraftOptions(actor: Actor): Promise<PackDraftOptions> 
   const editable = dashboards.filter((d) => (d.role === "owner" || d.role === "editor") && (d as { kind?: string }).kind !== "story");
   const widgets = editable.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title").order("id").eq("workspace_id", ws).in("dashboard_id", editable.map((d) => d.id)) : { data: [], error: null };
   if (widgets.error) throw widgets.error;
-  // A dashboard showing a Metric the person does not see is not offered.
-  const hidden = new Set((widgets.data ?? []).filter((w) => !NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) && widgetMetricIds(w.metric_ids ?? [], w.settings).some((id) => !seen.has(id))).map((w) => Number(w.dashboard_id)));
+  // A dashboard showing a Metric the person does not see is not offered (a Goal tile too: it is told as left out, with its title).
+  const hidden = new Set((widgets.data ?? []).filter((w) => (!NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) || w.template === "goal") && widgetMetricIds(w.metric_ids ?? [], w.settings).some((id) => !seen.has(id))).map((w) => Number(w.dashboard_id)));
   const named = (rows: { id: unknown; name: unknown }[] | null) => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: "" })).sort(byName);
   return {
     dashboards: named(editable.filter((d) => !hidden.has(d.id))),

@@ -313,9 +313,51 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
   });
 }
 
-/** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
+/** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. Each entry keeps its period and the
+ * note's id (a Snapshot keeps the words with both, so erasing the note for good can find them). The reading is `liveGoalNotes`'. */
+async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
+  const { ratedValues } = await import("./rating-reader");
+  const rated = visible
+    .filter((m) => m.kind === "rating")
+    .flatMap((m) => { const period = ratedValues(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; });
+  if (!rated.length) return undefined;
+  return liveGoalNotes(actor, Object.fromEntries(rated.map((r) => [r.id, { note: null, period: r.period }])));
+}
+
+/** How many Goal entries are looked up for a note at one time; the rest keep their Step and period and show no note. */
+export const GOAL_NOTE_LOOKUPS = 200;
+
+/** The goals with the note extract of each entry's period read now, for this person only: the sight-checked Value Notes (a Guest reads no
+ * other person's name in them; a note erased for good or removed is gone). What a live Dashboard or Deck shows, and what a new Snapshot copies. One query finds which Ratings have any note in their period; only
+ * those are read (in parallel). An entry without a period gets none and does not use up a place; entries beyond `GOAL_NOTE_LOOKUPS` are kept
+ * without a note, never dropped. */
+export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData["goals"]>): Promise<NonNullable<CanvasData["goals"]>> {
+  const { currentValueNotes } = await import("./value-notes");
+  const { firstSentence } = await import("./goal-tile");
+  const out: NonNullable<CanvasData["goals"]> = {};
+  const withPeriod: [number, string][] = [];
+  for (const [key, g] of Object.entries(goals)) {
+    const id = Number(key);
+    out[id] = { note: null, ...(g.period ? { period: g.period } : {}) };
+    if (g.period && withPeriod.length < GOAL_NOTE_LOOKUPS) withPeriod.push([id, g.period]);
+  }
+  if (!withPeriod.length) return out;
+  const { data, error } = await db().from("value_notes").select("metric_id, period_start").eq("workspace_id", actor.workspaceId)
+    .in("metric_id", withPeriod.map(([id]) => id)).in("period_start", [...new Set(withPeriod.map(([, p]) => p))]).is("note_id", null).is("proposal", null);
+  if (error) throw new Error("The notes could not be read.");
+  const has = new Set((data ?? []).map((r) => `${r.metric_id}:${r.period_start}`));
+  await Promise.all(withPeriod.filter(([id, p]) => has.has(`${id}:${p}`)).map(async ([id, p]) => {
+    const notes = (await currentValueNotes(actor, id, [p]))[p] ?? [];
+    const note = firstSentence(notes[0]?.words);
+    out[id] = { note, period: p, ...(note ? { noteId: notes[0].id } : {}) };
+  }));
+  return out;
+}
+
+/** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from.
+ * `keepNoteId` keeps each Goal note's id for the code that makes a stored copy; every other reader leaves it out. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
-export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf } = {}): Promise<CanvasData> {
+export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean } = {}): Promise<CanvasData> {
   const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, { data: look }] = await Promise.all([
     getMetrics(ws), peopleIn(ws),
     // Only the Actions still open, with the columns that decide who may read them: the canvas only counts them.
@@ -346,6 +388,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const named = await peopleFor({ workspaceId: ws, personId: viewer, role: guest ? "guest" : "member" }, people);
   const wanted = opts.seriesOf === undefined ? [...ids] : typeof opts.seriesOf === "function" ? opts.seriesOf(visible) : opts.seriesOf;
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
+  // The Goal tiles' note lines: the first sentence of the latest standing note of each Rating the viewer sees (spec 0122), read through the sight-checked Value Notes.
+  const goals = await goalNotes({ workspaceId: ws, personId: viewer, role: guest ? "guest" : ((me?.role as Actor["role"] | undefined) ?? "member") } as Actor, visible, series);
   // A Total's period is not approved yet while one of its parts' is not (spec 0058).
   const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
@@ -392,7 +436,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     numberStyle,
     attainmentMethod,
     // What the plan includes of the paid Analyses and Recipes: the same for everyone, so a saved paid result can be drawn dated and a Recipe left unrun (spec 0116).
-    plan: await (await import("./analyses-plan")).analysesPlanOf(ws), // lazy: Feature Access reaches the Prompt code, and a static import would load that too early
+    plan: await (await import("./analyses-plan")).analysesPlanOf(ws),
+    ...(goals ? { goals: opts.keepNoteId ? goals : Object.fromEntries(Object.entries(goals).map(([id, g]) => { const rest = { ...g }; delete rest.noteId; return [id, rest]; })) } : {}), // the note id only for what makes a copy (Snapshot, frozen View Link): a page never gets it. lazy: Feature Access reaches the Prompt code, and a static import would load that too early
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
     submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
   };

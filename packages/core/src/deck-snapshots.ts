@@ -69,7 +69,7 @@ export async function readKeptNumbers(actor: Actor, requests: unknown, opts: { a
   // A deck without kept numbers asks nothing and is not counted.
   if (asked.length) takeRead(actor);
   const read = await Promise.all(asked.map(async (q): Promise<KeptSnapshot> => {
-    const s = await shownForReader(actor, q.snapshotId, opts);
+    const s = await shownForReader(actor, q.snapshotId, { ...opts, noGoals: true });
     if (s === null || s === "deleted") return { snapshotId: q.snapshotId, state: s === null ? "unavailable" : "deleted" };
     const parts = q.parts.flatMap((part): KeptPart[] => {
       if (part === OPENING_PART) return [{ part, widget: null }];
@@ -103,7 +103,7 @@ export type SnapshotSlides = { snapshotId: number; name: string; parts: number[]
  * Refused when they may see none of its widgets. */
 export async function snapshotSlides(actor: Actor, snapshotId: number): Promise<SnapshotSlides> {
   assertCan(actor, "create");
-  const s = await shownForReader(actor, snapshotId);
+  const s = await shownForReader(actor, snapshotId, { noGoals: true });
   if (s === "deleted") throw new Refused("This Snapshot was deleted.");
   if (!s) {
     // A draft is said to be one only to who may open it; to anyone else it is like any Snapshot that is not theirs.
@@ -151,7 +151,7 @@ export async function deckShareGaps(actor: Actor, deckId: number): Promise<DeckS
   const none: DeckShareGaps = { who: {}, unnamed: 0 };
   if (!shapes.length) return none;
   const ids = [...new Set(shapes.flatMap((s) => (s.snapshotId === null ? [] : [s.snapshotId])))].slice(0, SNAPSHOT_PART_LIMITS.snapshots);
-  const mine = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id)] as const)));
+  const mine = new Map(await Promise.all(ids.map(async (id) => [id, await shownForReader(actor, id, { noGoals: true })] as const)));
   const named = shapes.flatMap((shape) => {
     const s = shape.snapshotId === null ? null : mine.get(shape.snapshotId);
     return (s && s !== "deleted" && namedFor(shape, s)) || [];

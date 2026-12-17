@@ -4,13 +4,13 @@ import type { Actor } from "./actor";
 import { featureAccess } from "./feature-access";
 
 /** What the Workspace's plan includes: the twelve paid questions (`analyses_paid`) and Analysis Recipes (`analysis_recipes`). */
-export type AnalysesPlan = { analysesPaid: boolean; recipes: boolean };
+export type AnalysesPlan = { analysesPaid: boolean; recipes: boolean; goals: boolean };
 
 /** What the plan of this Workspace's account includes now. It answers for the Workspace, so it is the same for every viewer and is safe to
  * send to a browser or a View Link; it is read from the Workspace id only, so a View Link's frozen data can carry it too. */
 export async function analysesPlanOf(workspaceId: string): Promise<AnalysesPlan> {
   const who = { workspaceId } as Actor; // featureAccess reads the Workspace only
-  const [paid, recipes] = await Promise.all([featureAccess(who, "analyses_paid"), featureAccess(who, "analysis_recipes")]);
+  const [paid, recipes, goals] = await Promise.all([featureAccess(who, "analyses_paid"), featureAccess(who, "analysis_recipes"), featureAccess(who, "goals_ratings")]);
   const on = (v: boolean | number | null) => v !== false && v !== 0; // null is "no limit"
-  return { analysesPaid: on(paid.value), recipes: on(recipes.value) };
+  return { analysesPaid: on(paid.value), recipes: on(recipes.value), goals: on(goals.value) };
 }

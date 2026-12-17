@@ -206,7 +206,7 @@ export async function specFrom(actor: Actor, source: DropSource) {
   const spec = await droppedSpec(actor, source);
   if (spec.template === "canvas") refuseFreeLayout();
   // Every way a widget is made or saved to the Pool (a Metric, a copy, a template, a spec, the API, MCP) ends here, after the sight checks.
-  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings));
+  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings), [], spec.template);
   return spec;
 }
 
@@ -416,7 +416,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if ((metricIdsNow || newSettings) && cur.dashboard_id !== null) await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   // A Rating already on the widget stays; none is added (rating-widget-guard.ts).
-  await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: metricIdsNow, settings: newSettings });
+  await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: metricIdsNow, settings: newSettings, template: patch.template });
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));
   // A pinned analysis's title is looked at again whenever its title or its recipe changes (see analysisTitle).
@@ -470,7 +470,8 @@ export async function applyTemplate(actor: Actor, id: number, templateId: number
   if (cur.template === "canvas") refuseFreeLayout();
   if (cur.template === "note") throw new Refused("A note widget stays a note widget. Add another widget instead.");
   const w = await fromTeamTemplate(actor, templateId, fills);
-  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(w.metric_ids ?? [], w.settings), widgetMetricIds(cur.metric_ids ?? [], cur.settings));
+  // The new kind counts: a Rating fills no number template, a Goal tile template takes exactly one Rating, and a Goal tile that stops being one keeps none.
+  await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: w.metric_ids ?? [], settings: w.settings, template: w.template });
   await assertVisitorRoom(actor, cur.dashboard_id, w.settings, id);
   await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(w.metric_ids ?? [], w.settings));
   if (cur.dashboard_id !== null) {

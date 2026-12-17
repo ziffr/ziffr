@@ -17,6 +17,7 @@ import { canEditMetric } from "./metrics";
 import { periodStart } from "./periods";
 import { openRows } from "./sealed-columns";
 import { isLocked, peopleToHide } from "./submissions";
+import { scrubGoalWords } from "./goal-words-scrub";
 import { restsOnTotal } from "./totals";
 import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread, saidOfAtWrite } from "./value-note-store";
 import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
@@ -110,6 +111,12 @@ async function sightsOf(actor: Actor, metricId: unknown, periods: readonly unkno
     seen.set(period, s);
   }
   return seen;
+}
+
+/** The periods (of those asked) of one Metric whose value this person may see: the same rule as for reading a note, so what a copy kept of a
+ * period's note goes only to a reader who would be shown that period's note live (a Guest never one of a value waiting for approval). */
+export async function periodsSeenBy(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, metricId: number, periods: readonly string[]): Promise<Set<string>> {
+  return new Set((await sightsOf({ role: "member", ...actor } as Actor, metricId, periods)).keys());
 }
 
 // What a person may see of one period, or null when they may not see its value.
@@ -320,7 +327,8 @@ export async function removeValueNote(actor: Actor, noteId: number): Promise<voi
 /** Deletes a note's words for good, for something that should never have been written: the Metric Owner only, also on
  * an Archived Metric and whatever happened to the note. Every entry of it is emptied; that it was there stays. The
  * intake log never holds a note's words (a reply's note is left out of what is logged), and an open offer made from
- * them takes nothing once they are gone. What later copies words (Snapshots, View Links) must empty them here. */
+ * them takes nothing once they are gone. A Snapshot and a frozen View Link keep a Goal tile's note extract as it was, so the note's words
+ * are emptied there too (`scrubGoalWords`, the one thing that changes a Snapshot afterwards): its Step, label, figures and period stay. */
 export async function deleteValueNoteForGood(actor: Actor, noteId: number): Promise<void> {
   refuseInDemo(actor);
   const ws = actor.workspaceId;
@@ -330,11 +338,19 @@ export async function deleteValueNoteForGood(actor: Actor, noteId: number): Prom
   if (actor.key || !metric || metric.owner_id !== actor.personId || actor.role === "guest" || !(await visibleMetricIds(ws, actor.personId, metrics)).has(metricId)) {
     throw new Forbidden("Only the Metric's owner deletes a note's words for good.");
   }
-  const gone = { words: null, erased_at: new Date().toISOString() };
-  // The first entry and then every further one of the same note.
+  const now = new Date().toISOString();
+  // The first entry and then every further one of the same note. An erase that was already made keeps its time; whatever the earlier one
+  // left unscrubbed in a Snapshot or frozen View Link stays marked (`scrub_pending_at`) until every copy is emptied, so asking again, or the job,
+  // finishes it (`scrubGoalWords` clears the mark last).
+  let marked = false; // this call is the one that erased the note (not a repeat, not a simultaneous second owner's)
   for (const column of ["id", "note_id"]) {
-    const { error } = await db().from("value_notes").update(gone).eq("workspace_id", ws).eq(column, noteId);
-    if (error) throw new Error("The note's words could not be deleted.");
+    const first = await db().from("value_notes").update({ words: null, erased_at: now, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).is("erased_at", null).select("id");
+    const rest = await db().from("value_notes").update({ words: null, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).not("erased_at", "is", null).is("scrub_pending_at", null);
+    if (first.error || rest.error) throw new Error("The note's words could not be deleted.");
+    if (column === "id" && (first.data?.length ?? 0) > 0) marked = true;
   }
-  await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
+  // The audit line is written as soon as the words are gone, before the scrub: a failed scrub must not leave words erased without a record
+  // (the job that finishes it writes none). Only the call that set `erased_at` writes it, so a repeat or a second owner at the same time does not.
+  if (marked) await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
+  await scrubGoalWords(ws, metricId, noteId);
 }

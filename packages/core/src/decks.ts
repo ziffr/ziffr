@@ -1,7 +1,7 @@
 // Decks (GLOSSARY: Deck, Share, Theme): a deck's owner and its Editors change it, Viewers only present it, only the
 // owner deletes it. Every function takes the Actor first and works only inside the actor's Workspace; a deck shows
 // its Metrics to everyone it is shared with, so only Metrics the saver sees can be added to it.
-import { assertNoRatingOnWidget } from "./rating-widget-guard";
+import { assertGoalShapes, assertNoRatingOnWidget, withoutGoalShapes } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { revokeViewLinksOf } from "./view-links";
 import { withoutNestedTagSources } from "./tag-source";
@@ -101,7 +101,9 @@ export async function saveDeck(actor: Actor, id: number, document: unknown, opts
   if (added.some((m) => !Number.isFinite(m))) throw new Error("A widget or text box on this deck names its metrics in a way Ziffr cannot read. Remove or recreate it, then save.");
   await assertSeesWhatGoesLive(actor, before?.document, document);
   await assertSeesMetrics(actor, added);
-  await assertNoRatingOnWidget(actor.workspaceId, added);
+  // A Goal tile on a slide holds one Rating; every other shape is checked as before, with the Goal tiles taken out of both documents.
+  await assertNoRatingOnWidget(actor.workspaceId, deckMetricIdsAdded(withoutGoalShapes(before?.document), withoutGoalShapes(document), false));
+  await assertGoalShapes(actor.workspaceId, document, before?.document);
   // Whoever sees the deck sees what is added to it: the person who adds says they know (#2949).
   await assertRevealConfirmed(actor, { type: "deck", id }, added, opts.confirmReveal);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).

@@ -62,6 +62,8 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     targets: pick(full.targets, ids),
     projections: pick(full.projections, ids),
     condensed: pick(full.condensed ?? {}, ids),
+    // Only the shown Goal tiles' note extracts: a first sentence of a note, no author (rule 3).
+    ...(full.goals ? { goals: pick(full.goals, ids) } : {}),
     breakdowns: pick(full.breakdowns, ids),
     pending: pick(full.pending, ids),
     ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),

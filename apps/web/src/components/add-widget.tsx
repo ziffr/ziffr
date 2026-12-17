@@ -112,15 +112,17 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
       widgets: saved.filter((w) => !gone.includes(`w${w.id}`) && w.template !== "canvas" && match(w.title ?? "", templateOf(w).label)),
       templates: widgetTemplatesByPack(templates),
       designs: (data.designs ?? []).filter((d) => match(d.name, d.body.description ?? "")),
+      // The Goal tile is the one widget of a Rating; only Ratings are offered for it, and only on a plan that has Ratings and Goals (spec 0122).
+      goals: data.plan?.goals ? data.metrics.filter((m) => m.kind === "rating" && match(m.name)).sort((a, b) => a.name.localeCompare(b.name)) : [],
       offered: (offer?.groups ?? []).map((g) => ({ source: g.source, rows: g.metrics.filter((m) => match(m.name)) })),
     };
   };
   const query = q.trim();
   const found = find(q);
   const all = find("");
-  const { note, styles, metrics, widgets, designs } = found;
+  const { note, styles, metrics, widgets, designs, goals } = found;
   const { own, packs } = found.templates;
-  const nothing = !!query && !note && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !found.offered.some((g) => g.rows.length);
+  const nothing = !!query && !note && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !goals.length && !found.offered.some((g) => g.rows.length);
   // A search opens every section with a match; otherwise the person's own folding rules (kept in this panel only).
   const isOpen = (id: string) => (query ? true : open.has(id));
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
@@ -279,6 +281,22 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
           ))}
         </ul>
       ), "On its own, as Number + sparkline.")}
+      {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (
+        <ul className="space-y-0.5">
+          {goals.map((m) => (
+            <li key={m.id}>
+              {row({
+                name: m.name,
+                source: { type: "spec", template: "goal", metricIds: [m.id] },
+                children: <><span className="break-words">{hl(m.name)}</span><span className="block text-xs text-muted-foreground">Goal tile</span></>,
+              })}
+            </li>
+          ))}
+        </ul>
+      ))}
+      {!data.plan?.goals && !query && (
+        <p className="px-2 text-xs text-muted-foreground" data-testid="goals-plan-note">Ratings and Goals are part of a paid plan. <PhoneAwareLink plain href="/settings/plan" className="underline">See plans</PhoneAwareLink></p>
+      )}
       {offer && found.offered.map((g, i) => {
         if (!g.rows.length) return null;
         const full = offer.used >= offer.limit;

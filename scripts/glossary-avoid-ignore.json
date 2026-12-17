@@ -3,6 +3,7 @@
   "ignore": {
     "account": "Everyday word (Google account, chat account)",
     "admin": "Ordinary word for the role in other products (Teams admin, Slack admin)",
+    "tile": "Part of the spec's own name Goal tile (spec 0122); a Goal tile is a kind of Widget",
     "app": "Ordinary word (chat app, Teams app)",
     "archive": "Ordinary verb and noun (archive a Metric is the action)",
     "average": "Ordinary statistics word for the Average function",

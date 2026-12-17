@@ -63,7 +63,8 @@ export async function dashboardEdition(actor: Actor, dashboardId: number, opts: 
   // Visibility: only the Metrics this viewer sees, in the dashboard's reading order. A hidden one is left out here,
   // before anything is counted, so it moves no placement, rank, count, period or word (spec 0074, Security).
   const seen = new Map(data.metrics.map((m) => [m.id, m]));
-  const shown = drawn.filter((id) => seen.has(id));
+  // A Rating is not a number the Edition's rules rank, count or compare (spec 0122): it is left out here, like a hidden one.
+  const shown = drawn.filter((id) => seen.has(id) && seen.get(id)!.kind !== "rating");
   const unapproved = await unapprovedPeriods(ws, shown, data);
   const metrics: EditionMetric[] = shown.map((id) => {
     const metric = seen.get(id)!;

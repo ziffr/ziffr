@@ -204,7 +204,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
       for (const s of list) {
         let made: After | null = null;
         try {
-          const open = await openSnapshot(actor, s.id);
+          const open = await openSnapshot(actor, s.id, { noGoals: true });
           const figures: { metric: string; period: string; value: number }[] = [];
           for (const [key, points] of Object.entries(open.data.series)) {
             // The series are keyed by the slug of a Metric, never its id: a slug of digits is a slug.

@@ -1,0 +1,28 @@
+// The Goal tile draws a Rating's title, Owner, Step with its tone, the note extract and a trend; labels and notes only as text (spec 0122).
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { GoalTile } from "./goal-tile";
+
+const scale = [{ label: "Off", value: 1 }, { label: "Mid", value: 2 }, { label: "On", value: 3 }, { label: "Not applicable", value: null }];
+const metric = { id: 7, name: "Team mood", slug: "mood", kind: "rating", scale, polarity: "higher", owner_id: "p1" } as never;
+const data = (o: object = {}) => ({ metrics: [metric], series: { mood: [{ period: "2027-01", value: 1 }, { period: "2027-02", value: -1 }, { period: "2027-03", value: 3 }] }, people: [{ id: "p1", name: "Ada" }], goals: { 7: { note: "Going well." } }, ...o }) as never;
+
+describe("GoalTile", () => {
+  it("shows title, owner, Step, tone, note and trend, leaving Not applicable out", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={metric} data={data()} />);
+    expect(html).toContain("Team mood");
+    expect(html).toContain("Ada");
+    expect(html).toContain(">On<");
+    expect(html).toContain('data-tone="good"');
+    expect(html).toContain("Going well.");
+    expect(html).toContain("Last 2 periods: Off, On");
+  });
+  it("draws untrusted words as text, never as markup", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={{ ...(metric as object), name: "<img src=x onerror=1>" } as never} data={data({ goals: { 7: { note: "<b>x</b>" } } })} />);
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<b>x");
+  });
+  it("says so with no check-in", () => {
+    expect(renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: {} })} />)).toContain("No check-in yet");
+  });
+});

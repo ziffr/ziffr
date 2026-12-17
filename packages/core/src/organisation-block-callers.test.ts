@@ -50,6 +50,8 @@ const ACCOUNT_ONLY: Record<string, string> = {
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/actor.ts": "creatorOf turns an Access Key's creator into their Actor; access-keys asks the block when the key is used",
   "packages/core/src/api-actions.ts": "asks and answers as a key's creator (creatorOf plus the key's name for \"(via …)\"); access-keys asks the block each time the key is used, before any of this runs",
+  "packages/core/src/access.ts": "getCanvasData(ws, viewer) is a read for a viewer the page or link has already let in; its Goal note lines (goalNotes) read only the sight-checked Value Notes (currentValueNotes) as that viewer, and every caller asks the block before it loads the canvas",
+  "packages/core/src/value-notes.ts": "periodsSeenBy only wraps the Actor it is given (the caller asked the block) to ask which periods that person may see, a read of what a copy may keep; every writer here takes an Actor from its own caller",
   "packages/core/src/analyses-plan.ts": "nobody is acting: it reads what the Workspace's plan includes (the same for every viewer), from the Workspace id only",
   "packages/core/src/deliveries.ts": "nobody is acting: deliverPrompt sends a Prompt for a Rating and reads only whether the Workspace's plan includes Ratings (the same for every viewer), from the Workspace id only; who may be asked is decided before it runs",
   "packages/core/src/rating-values.ts": "nobody is acting: it reads whether the Workspace's plan includes Ratings (the same for every viewer), from the Workspace id only",
