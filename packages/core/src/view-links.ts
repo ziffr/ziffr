@@ -177,7 +177,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
   // Only the series this link can show are read; it filters them further below.
-  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds });
+  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds, keepNoteId: true });
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
   // A calculated Metric over offered numbers that lack Beyond members never goes out through a link (spec 0104 ticket 5).
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
@@ -229,7 +229,7 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // A Snapshot Part never goes out through a link: someone with one sees no Snapshot's numbers (spec 0061). It lists no
   // Metric, so the rule below would let it pass: it is left out by name here.
   const asked = description.slides.filter((s) => s.type !== "snapshot" && !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
-  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))] });
+  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))], keepNoteId: true });
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
   const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
   const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !closed.has(m) && (!allowed || allowed.includes(m))));
@@ -620,7 +620,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
     workspace_id: actor.workspaceId }).select("id").single();
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
-  if (input?.frozen) await scrubErasedGoalWords(actor.workspaceId, kept.data.goals); // a note erased for good while this was being made
+  if (input?.frozen) await scrubErasedGoalWords(actor.workspaceId, kept.data.goals, { table: "view_links", id: linkId }); // a note erased for good while this was being made
   // Never the token: whoever reads the record must not be able to open the link from it.
   await audit(actor, { kind: "view_link.created", object: { type, id, name: view.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: Boolean(input?.frozen), show_names: input?.showNames === true, expires_on: expires, metrics: view.data.metrics.length } });
   track(actor, "share_created", { kind: "view_link", on: type });

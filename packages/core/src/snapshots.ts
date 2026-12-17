@@ -227,7 +227,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // non-Guest member (spec 0088 D5); never through an Access Key. The offered numbers are kept sealed in the data, marked.
   await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
   const offered = await offeredToKeep(actor, metricIds, p.end);
-  const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
+  const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds, keepNoteId: true });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
   // A Goal tile's note extract is kept with the Snapshot as it was (and its id, so erasing the note for good can empty it: `scrubGoalWords`).
@@ -258,7 +258,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   }).select("id").single();
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
-  await scrubErasedGoalWords(ws, cut.goals); // a note erased for good while this was being taken
+  await scrubErasedGoalWords(ws, cut.goals, { table: "dashboard_snapshots", id: made.id as number }); // a note erased for good while this was being taken
   await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
   return made.id as number;

@@ -4,7 +4,7 @@
 // The data of both kinds of copy is sealed as one text (spec 0028), so each candidate is opened, changed and sealed again for its own row.
 import { db } from "./db";
 import { openFrozenData, sealFrozenData } from "./sealed-words";
-import { workspaceCipher } from "./workspace-keys";
+import { forgetWorkspaceKey, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 import type { CanvasData } from "./types";
 
 const PAGE = 20;
@@ -21,40 +21,96 @@ function emptied<T extends Kept>(kept: T, metricId: number, noteId: number): T |
   return { ...kept, data: { ...data, goals: { ...data.goals, [metricId]: { ...rest, note: null } } } };
 }
 
+type Kind = "dashboard_snapshots" | "view_links";
+type Stored = { id: number; frozen: Kept };
+const ATTEMPTS = 4;
+const INCOMPLETE = "The note's words could not be deleted from every copy.";
+
+/** Empties the note's words in one stored copy, read again and retried (a few times) when the row changed meanwhile or the database refused
+ * a seal older than the row's (the cached keys were behind the job that moved it to a newer key version: they are dropped and loaded anew).
+ * Throws when it cannot be done: never a silent miss. Returns whether the copy held the words. */
+async function scrubRow(ws: string, held: { cipher: WorkspaceCipher }, kind: Kind, first: Stored, metricId: number, noteId: number): Promise<boolean> {
+  let row: Stored | null = first;
+  for (let attempt = 0; attempt < ATTEMPTS && row; attempt++) {
+    let opened = openFrozenData(held.cipher, kind, row.id, row.frozen);
+    if (!opened && attempt === 0) {
+      // A row sealed under a key version this process has not loaded yet reads as missing: look once with fresh keys before leaving it.
+      forgetWorkspaceKey(ws);
+      held.cipher = await workspaceCipher(ws);
+      opened = openFrozenData(held.cipher, kind, row.id, row.frozen);
+    }
+    const scrubbed = opened && emptied(opened, metricId, noteId);
+    if (!scrubbed) return false;
+    // A stored copy never changes except through seal_json, which allows only the data to be sealed anew or, in plain data, a Goal entry's words
+    // to go (the frozen-part triggers). It writes only if the row still holds what was read.
+    const written = await db().rpc("seal_json", { p_workspace: ws, p_table: kind, p_column: "frozen", p_id: row.id, p_was: row.frozen, p_new: sealFrozenData(held.cipher, kind, row.id, scrubbed) });
+    if (!written.error && written.data === true) return true;
+    if (written.error) { forgetWorkspaceKey(ws); held.cipher = await workspaceCipher(ws); }
+    const again = await db().from(kind).select("id, frozen").eq("workspace_id", ws).eq("id", row.id).maybeSingle();
+    if (again.error) throw new Error(INCOMPLETE);
+    const next = again.data as unknown as Stored | null;
+    row = next?.frozen ? next : null; // gone or emptied meanwhile: nothing left to scrub
+    if (!row) return false;
+  }
+  throw new Error(INCOMPLETE);
+}
+
 /** Empties the words of one Value Note from every stored copy of this Workspace: Snapshots (also deleted and draft ones; a deck's Snapshot Part
  * draws from its Snapshot and holds none of its own) and frozen View Links (also revoked or expired). Called by erase for good, after the note
- * itself is emptied. Returns how many copies were changed. */
+ * itself is emptied. Returns how many copies were changed. Only when every copy was reached is the note's pending mark (`scrub_pending_at`)
+ * cleared, so a failed run is finished by the next call or the job (`finishPendingGoalScrubs`). */
 export async function scrubGoalWords(workspaceId: string, metricId: number, noteId: number): Promise<number> {
-  const cipher = await workspaceCipher(workspaceId);
+  const held = { cipher: await workspaceCipher(workspaceId) };
   let changed = 0;
   for (const kind of ["dashboard_snapshots", "view_links"] as const) {
     let last = 0;
     for (;;) {
       const base = db().from(kind).select("id, frozen").eq("workspace_id", workspaceId).not("frozen", "is", null).gt("id", last).order("id").limit(PAGE);
       const { data, error } = await (kind === "view_links" ? base.contains("metric_ids", [metricId]) : base.filter("frozen->metricIds", "cs", JSON.stringify([metricId])));
-      if (error) throw new Error("The note's words could not be deleted from every copy.");
-      const rows = (data ?? []) as unknown as { id: number; frozen: Kept }[];
+      if (error) throw new Error(INCOMPLETE);
+      const rows = (data ?? []) as unknown as Stored[];
       for (const row of rows) {
         last = row.id;
-        const opened = openFrozenData(cipher, kind, row.id, row.frozen);
-        const scrubbed = opened && emptied(opened, metricId, noteId);
-        if (!scrubbed) continue;
-        // A stored copy never changes except through seal_json, which allows only the data to be sealed anew (the frozen-part triggers); the words
-        // are emptied inside that sealed text. It writes only if the row still holds what was read, so a row changed meanwhile is read again.
-        const written = await db().rpc("seal_json", { p_workspace: workspaceId, p_table: kind, p_column: "frozen", p_id: row.id, p_was: row.frozen, p_new: sealFrozenData(cipher, kind, row.id, scrubbed) });
-        if (written.error || written.data !== true) throw new Error("The note's words could not be deleted from every copy.");
-        changed++;
+        if (await scrubRow(workspaceId, held, kind, row, metricId, noteId)) changed++;
       }
       if (rows.length < PAGE) break;
     }
   }
+  for (const column of ["id", "note_id"]) {
+    const { error } = await db().from("value_notes").update({ scrub_pending_at: null }).eq("workspace_id", workspaceId).eq(column, noteId);
+    if (error) throw new Error(INCOMPLETE);
+  }
   return changed;
+}
+
+/** The scrubs an erase for good left unfinished (a failure, a restart), finished: for the key job and any scheduler to call. Returns how many
+ * notes were finished and how many failed again (they stay marked and are tried on the next run). */
+export async function finishPendingGoalScrubs(limit = 20): Promise<{ finished: number; failed: number }> {
+  const { data, error } = await db().from("value_notes").select("id, workspace_id, metric_id").not("scrub_pending_at", "is", null).is("note_id", null).order("scrub_pending_at").limit(limit);
+  if (error) throw new Error(INCOMPLETE);
+  let finished = 0, failed = 0;
+  for (const n of data ?? []) {
+    try { await scrubGoalWords(n.workspace_id as string, Number(n.metric_id), Number(n.id)); finished++; } catch { failed++; }
+  }
+  return { finished, failed };
 }
 
 /** Run after a copy (Snapshot, frozen View Link) is written: a note erased for good between reading its words and writing the copy would
  * otherwise live on in it, because the erase scrubbed before the copy existed. The erase marks the note first and scrubs after, so either this
  * sees the mark and scrubs, or the erase's scrub sees the written copy: no ordering keeps the words. */
-export async function scrubErasedGoalWords(workspaceId: string, goals: CanvasData["goals"] | undefined): Promise<void> {
+export async function scrubErasedGoalWords(workspaceId: string, goals: CanvasData["goals"] | undefined, copy?: { table: Kind; id: number }): Promise<void> {
+  try {
+    await scrubErased(workspaceId, goals);
+  } catch (e) {
+    // The copy just written may hold the words of an erased note, and nothing else knows of it yet (no audit line, no link given out): it is
+    // taken away again, so that asking again makes a clean one. If even that fails the error is the one of the scrub, and the copy is found by the
+    // note's pending mark (its scrub is run again by the job).
+    if (copy) await db().from(copy.table).delete().eq("id", copy.id).eq("workspace_id", workspaceId);
+    throw e;
+  }
+}
+
+async function scrubErased(workspaceId: string, goals: CanvasData["goals"] | undefined): Promise<void> {
   const kept = Object.entries(goals ?? {}).filter(([, g]) => g.note && typeof g.noteId === "number");
   if (!kept.length) return;
   const { data, error } = await db().from("value_notes").select("id, erased_at").eq("workspace_id", workspaceId).in("id", kept.map(([, g]) => g.noteId as number));

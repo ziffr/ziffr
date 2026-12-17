@@ -142,7 +142,7 @@ describe("the Goal tile's note in a Snapshot", () => {
     const t = await setup();
     await t.send(3, "2026-09-01", "September was slow.");
     await t.send(4, "2026-10-01", "October was fine.");
-    expect((await getCanvasData(t.w.id, t.sara)).goals?.[t.rating.id]).toEqual({ note: "October was fine.", period: "2026-10-01", noteId: expect.any(Number) });
+    expect((await getCanvasData(t.w.id, t.sara)).goals?.[t.rating.id]).toEqual({ note: "October was fine.", period: "2026-10-01" }); // no note id to a page
     const early = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-09-01" }, today);
     await showSnapshot(t.owner, early);
     // The note read is the latest period's (October); a Snapshot of September never shows it.

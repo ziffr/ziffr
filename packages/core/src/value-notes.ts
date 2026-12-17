@@ -338,12 +338,18 @@ export async function deleteValueNoteForGood(actor: Actor, noteId: number): Prom
   if (actor.key || !metric || metric.owner_id !== actor.personId || actor.role === "guest" || !(await visibleMetricIds(ws, actor.personId, metrics)).has(metricId)) {
     throw new Forbidden("Only the Metric's owner deletes a note's words for good.");
   }
-  const gone = { words: null, erased_at: new Date().toISOString() };
-  // The first entry and then every further one of the same note.
+  const now = new Date().toISOString();
+  const { data: was } = await db().from("value_notes").select("erased_at, scrub_pending_at").eq("workspace_id", ws).eq("id", noteId).single();
+  const finishedBefore = Boolean(was?.erased_at) && !was?.scrub_pending_at;
+  // The first entry and then every further one of the same note. An erase that was already made keeps its time; whatever the earlier one
+  // left unscrubbed in a Snapshot or frozen View Link stays marked (`scrub_pending_at`) until every copy is emptied, so asking again, or the job,
+  // finishes it (`scrubGoalWords` clears the mark last).
   for (const column of ["id", "note_id"]) {
-    const { error } = await db().from("value_notes").update(gone).eq("workspace_id", ws).eq(column, noteId);
-    if (error) throw new Error("The note's words could not be deleted.");
+    const first = await db().from("value_notes").update({ words: null, erased_at: now, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).is("erased_at", null);
+    const rest = await db().from("value_notes").update({ words: null, scrub_pending_at: now }).eq("workspace_id", ws).eq(column, noteId).not("erased_at", "is", null).is("scrub_pending_at", null);
+    if (first.error || rest.error) throw new Error("The note's words could not be deleted.");
   }
   await scrubGoalWords(ws, metricId, noteId);
+  if (finishedBefore) return; // asked again after it was done: re-emptied, said once
   await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
 }
