@@ -28,6 +28,7 @@ export type DemoClass =
 const READS: readonly string[] = [
   "approval-hand-over-actions:approvalTakers",
   "settings/release-lists/actions:previewAddMetric",
+  "settings/export/actions:checkExportSelection",
   "access-actions:whoCanSee",
   "access-actions:accessWays",
   "access-actions:pendingShares",

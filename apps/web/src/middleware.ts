@@ -197,6 +197,8 @@ async function handle(req: NextRequest) {
   // First Steps (specs 0067 and 0093): the root layout learns from a header only this sets that it is asked for, and
   // whether for one more Workspace, whose frame shows nothing of the current one.
   if (path === "/first-steps") headers.set("x-ziffr-first-steps", req.nextUrl.searchParams.get("another") === "1" ? "another" : "1");
+  // The import of a Workspace Export (spec 0040): in the app's frame, which before a first Workspace shows nothing of one (the layout reads "import" as "only without a Workspace").
+  if (path === "/welcome/import" || path.startsWith("/welcome/import/")) headers.set("x-ziffr-first-steps", "import");
   // And Download my data, which also opens without a Workspace and after an ended trial.
   if (path === "/my-data") headers.set("x-ziffr-my-data", "1");
   // And "Use this pack" (spec 0068), over which the Feedback Prompt is not shown.

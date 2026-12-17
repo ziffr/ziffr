@@ -501,6 +501,24 @@ describe("a Total in the file", () => {
     expect(later.file.leftOut).toContainEqual({ what: "Metric", name: "Commit", why: "Left out: it adds up Metrics that are not in the file." });
     expect(total.id).toBeGreaterThan(0);
   });
+
+  it("keeps every Tag of a Metric and writes the file as version 5 when it has more than the older formats held", async () => {
+    const s = await base("Many tags");
+    const m = await createMetric(s.as, { name: "Tagged" }, quiet);
+    const tags = Array.from({ length: 15 }, (_, i) => `tag-${i}`);
+    // The app caps a Metric at 10 Tags; older data can hold more. So 10 Tags go on the Metric and 5 more on another one, and those 5
+    // are then linked to the first as well, as a database that was filled before the cap would hold them.
+    await changeMetricTags(s.as, m.id, "set", tags.slice(0, 10));
+    const other = await createMetric(s.as, { name: "Other" }, quiet);
+    await changeMetricTags(s.as, other.id, "set", tags.slice(10));
+    const { data: extra } = await db().from("metric_tags").select("tag_id").eq("metric_id", other.id);
+    const { error } = await db().from("metric_tags").insert((extra ?? []).map((r) => ({ metric_id: m.id, tag_id: r.tag_id as string, workspace_id: s.id })));
+    expect(error).toBeNull();
+    const { records, file } = await download(s.as);
+    expect(of(records, "header")[0].format).toBe("ziffr.workspace-export/5");
+    expect([...of(records, "metric").find((x) => x.metric.name === "Tagged")!.tags!].sort()).toEqual([...tags].sort());
+    expect(file.leftOut.filter((l) => l.what === "Tags")).toEqual([]);
+  });
 });
 
 describe("a pinned analysis's saved result (spec 0116)", () => {

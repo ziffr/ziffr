@@ -68,12 +68,12 @@ export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { 
 
 /** The one Settings page's grouped list (#529, spec 0095): what the Workspace itself is, in three groups. What connects it to
  * other systems is under Connectors. Rows only for roles that can use them: Usage and the Audit log are for Owners and
- * Admins (specs 0031, 0033); Guests have none of it. Retention is a section of General. Organisation Requests is for Owners and Admins where the Organisation screens are on (`organisationRequests`, spec 0114). Packs is left out for whoever has it in the sidebar. */
-export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, organisationRequests = false): { label: string; links: TreeLink[] }[] {
+ * Admins (specs 0031, 0033); Guests have none of it. Retention is a section of General. Organisation Requests is for Owners and Admins where the Organisation screens are on (`organisationRequests`, spec 0114). Packs is left out for whoever has it in the sidebar. The Import (a Workspace Export becomes a new Workspace) sits beside the Export for Owners where an Installation offers it (`importOffered`; hosted Ziffr does not). */
+export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, organisationRequests = false, importOffered = false): { label: string; links: TreeLink[] }[] {
   if (role === "guest") return [];
   const admin = role === "owner" || role === "admin";
   return [
-    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin && organisationRequests ? [{ href: "/settings/organisation-requests", label: "Organisation Requests" }] : []), ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
+    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin && organisationRequests ? [{ href: "/settings/organisation-requests", label: "Organisation Requests" }] : []), ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : []), ...(role === "owner" && importOffered ? [{ href: "/welcome/import", label: "Import a Workspace" }] : [])] },
     { label: "Design and content", links: [{ href: "/settings/appearance#app-content", label: "Appearance" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/starter-kits", label: "Starter Kits" }])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];

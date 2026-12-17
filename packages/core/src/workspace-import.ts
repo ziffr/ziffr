@@ -65,6 +65,7 @@ import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
 import { openRows } from "./sealed-columns";
 import { ReportBuilder, sumsAgree, type ImportReport } from "./workspace-import-report";
+import { narrowRecords, planImport, type ImportNarrowing, type ImportSelection } from "./workspace-import-selection";
 import { emptyTally, writeAlert, writeContact, writeLock, writeNote } from "./workspace-import-after";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
@@ -237,6 +238,8 @@ export type ImportOptions = {
   organisationId?: string;
   /** For the Organisation import only: leave the Workspace hidden (marked importing) when it is written, so the caller can undo it with its siblings. */
   hold?: boolean;
+  /** What the person ticked (spec: import by name): only these records of the file go in, the rest of the file is read and left out. Checked by the caller (parseImportSelectionHeader); absent means all of it. */
+  selection?: ImportSelection;
   /** Tests only (never from a browser): how often the checkpoint is saved, in milliseconds. */
   checkpointEveryMs?: number;
   /** For the operator import only (never from a browser): the Metrics one Workspace may hold on the customer's paid Plan (null: no limit), in place of the Installation's default Workspace Limit. */
@@ -245,12 +248,12 @@ export type ImportOptions = {
 
 /** The dry run (spec 0111 ticket 4): reads the file at `path` for a claimed place, checks everything the import checks
  * and writes nothing, then answers with the report to show. The job row is removed and the file deleted however it ends. */
-export async function previewWorkspaceImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits; metricLimit?: number | null } = {}): Promise<ImportReport> {
+export async function previewWorkspaceImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits; metricLimit?: number | null; selection?: ImportSelection } = {}): Promise<ImportReport> {
   await assertNotMadeUp({ personId }, "do that in a Showcase");
   const { data: began } = await db().rpc("begin_workspace_import", { p_job: job, p_person: personId, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
   try {
     if (began !== "ok") throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
-    return (await checkPass(path, options.limits ?? importLimits(), progressWriter(job), options.metricLimit)).report;
+    return (await checkPass(path, options.limits ?? importLimits(), progressWriter(job), options.metricLimit, options.selection)).report;
   } catch (e) {
     const words = wordsOf(e);
     if (!words && !(e instanceof Error && e.message)) console.error("A dry run stopped on something unexpected:", (e as Error)?.name);
@@ -272,7 +275,7 @@ export async function beginImport(personId: string, job: string, path: string, o
     await dropUpload(personId, job, path);
     throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
   }
-  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit }) };
+  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit, selection: options.selection }) };
 }
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
@@ -520,7 +523,7 @@ function progressWriter(id: string, run?: string) {
 }
 
 /** The whole job: check, create, write, finish, or undo and say why. Never throws: the job row says how it ended. */
-async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number; metricLimit?: number | null } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
+async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number; metricLimit?: number | null; selection?: ImportSelection } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
   const run = resume?.run ?? randomUUID();
   const job = progressWriter(id, run);
   // A heartbeat, so a long step that writes no record is not taken for a dead job.
@@ -539,7 +542,7 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
     }
     // The whole file's digest, kept so the same file can be recognised when a stopped import is resumed (spec 0111 ticket 7).
     const digest = resume?.digest ?? (await fileDigest(path));
-    const checked = await checkPass(path, limits, job, into.metricLimit);
+    const checked = await checkPass(path, limits, job, into.metricLimit, into.selection);
     // A file of version 4 brings in more than numbers: the person has seen this very report and said yes before anything is written.
     if (checked.report.mustConfirm && confirmation !== checked.report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");
     await job.write({ status: "importing", step: resume ? "Continuing where it stopped" : "Creating the Workspace", records_done: 0, records_total: checked.records, workspace_name: checked.header.workspace.name, file_digest: digest });
@@ -552,7 +555,8 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
       await job.write({ workspace_id: workspaceId });
     }
     // An Organisation import's Workspaces are all or none: no checkpoint, so a stop undoes them with their siblings.
-    const keep = into.hold || into.organisationId ? undefined : { everyMs: into.checkpointEveryMs ?? CHECKPOINT_EVERY_MS, job: id, run, resume: resume?.checkpoint };
+    // A narrowed import keeps no checkpoint: a resume would have to be given the very same selection.
+    const keep = into.hold || into.organisationId || into.selection ? undefined : { everyMs: into.checkpointEveryMs ?? CHECKPOINT_EVERY_MS, job: id, run, resume: resume?.checkpoint };
     const { counts, expected } = await writeImport(path, limits, personId, workspaceId, checked, job, keep);
     // Done: the Workspace stops being marked and appears in the Owner's list, only while the job is still running (a job
     // that was ended as stopped has its Workspace undone, never opened).
@@ -608,7 +612,7 @@ const records = (path: string, limits: WorkspaceExportReaderLimits) => readVerif
 /** The first pass: every line is checked by the reader (stopping at the first problem), then what only this
  * Installation knows: the time zone by its database too, and the counts against its limits. Returns the header, the
  * number of lines and the labels of the Metrics the file makes Totals: their `total` records come after them. */
-async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job: ReturnType<typeof progressWriter>, metricLimit?: number | null): Promise<{ header: HeaderRecord; records: number; totals: Set<string>; report: ImportReport }> {
+async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job: ReturnType<typeof progressWriter>, metricLimit?: number | null, selection?: ImportSelection): Promise<{ header: HeaderRecord; records: number; totals: Set<string>; report: ImportReport; plan?: ImportNarrowing }> {
   let header: HeaderRecord | null = null;
   let lines = 0;
   const counts = { persons: 0, metrics: 0, themes: 0 };
@@ -631,12 +635,20 @@ async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job:
     const { data } = await db().rpc("timezone_known", { p_name: zone });
     if (!knownTimeZone(zone) || data !== true) throw new ImportProblem(`The time zone “${zone}” is not one this Installation knows.`, 1);
   }
+  // What is chosen is what the limits count; a file larger than a limit can still be imported in part.
+  const plan = selection ? planImport(report.index, selection) : undefined;
+  if (plan) {
+    counts.metrics = plan.chosen.metrics;
+    counts.themes = plan.chosen.themes;
+    counts.persons = plan.chosen.people;
+    for (const l of [...totals]) if (plan.dropped.metric.has(l)) totals.delete(l);
+  }
   const limit = metricLimit !== undefined ? metricLimit : defaultLimitFrom(await settingsInEffect()).metrics;
-  if (limit !== null && counts.metrics > limit) throw new ImportProblem(`The file holds ${counts.metrics.toLocaleString("en")} Metrics, and this Installation's Workspace Limit is ${limit.toLocaleString("en")}. Raise the limit or export fewer Metrics.`);
+  if (limit !== null && counts.metrics > limit) throw new ImportProblem(`The file holds ${counts.metrics.toLocaleString("en")} Metrics, and this Installation's Workspace Limit is ${limit.toLocaleString("en")}. Raise the limit or ${plan ? "choose fewer Metrics" : "export fewer Metrics"}.`);
   if (counts.themes > MAX_WORKSPACE_THEMES - 1) throw new ImportProblem(`The file holds ${counts.themes} Themes; a Workspace keeps at most ${MAX_WORKSPACE_THEMES - 1} besides its starting Theme.`);
   const most = await sendingLimit("contactsPerWorkspace");
   if (counts.persons > most) throw new ImportProblem(`The file lists ${counts.persons.toLocaleString("en")} people; this Installation holds at most ${most.toLocaleString("en")} for a Workspace.`);
-  return { header, records: lines, totals, report: report.build() };
+  return { header, records: lines, totals, report: report.build(plan), ...(plan ? { plan } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -725,11 +737,11 @@ export type WriteSource = {
 export type Written = { figures: Map<string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number; /** Values of a Rating left out (no Step, or a breakdown): the file still holds them, so the check adds them back. */ left?: { count: number; sum: number; sumAbs: number } }>; counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
 
 /** An imported file's second pass: the Owner themself is who their address says; everyone else is a held invitation. */
-async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; job: string; run: string; resume?: SavedCheckpoint }): Promise<{ counts: ImportCounts; expected: number }> {
+async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport; plan?: ImportNarrowing }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; job: string; run: string; resume?: SavedCheckpoint }): Promise<{ counts: ImportCounts; expected: number }> {
   const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
   const myEmail = typeof me?.email === "string" ? me.email.trim().toLowerCase() : "";
   const written = await writeInto(personId, workspaceId, checked.header, {
-    records: records(path, limits),
+    records: checked.plan ? narrowRecords(records(path, limits), checked.plan) : records(path, limits),
     totals: checked.totals,
     isSelf: (p) => p.email.trim().toLowerCase() === myEmail && myEmail !== "",
     progress: (step, line, counts) => job.write(line === null ? { step, counts } : { step, records_done: line }, line !== null),

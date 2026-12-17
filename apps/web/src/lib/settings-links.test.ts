@@ -75,6 +75,12 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     for (const role of ["owner", "admin", "member"] as const) expect(hrefs(role)).toContain("/settings/tags");
     expect(workspaceLinks("guest").map((l) => l.href)).not.toContain("/settings/tags");
   });
+  it("offers the Import beside the Export, to the Owner, where it is offered", () => {
+    const h = (r: "owner" | "admin", on?: boolean) => settingsGroups(r, false, false, on).flatMap((g) => g.links).map((l) => l.href);
+    expect(h("owner", true)).toContain("/welcome/import");
+    expect(h("admin", true)).not.toContain("/welcome/import");
+    expect(h("owner")).not.toContain("/welcome/import");
+  });
   it("offers the Workspace Export to the Owner only", () => {
     expect(hrefs("owner")).toContain("/settings/export");
     for (const role of ["admin", "member", "guest"] as const) expect(hrefs(role)).not.toContain("/settings/export");
