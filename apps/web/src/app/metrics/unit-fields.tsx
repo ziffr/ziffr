@@ -82,7 +82,7 @@ export function UnitFormat({ withRating = false }: { withRating?: boolean }) {
         <option value="number">Number</option>
         <option value="currency">Money</option>
         <option value="percent">Percent</option>
-        {withRating && <option value={RATING_FORMAT}>Rating (Steps on a Scale)</option>}
+        {withRating && <option value={RATING_FORMAT}>Rating</option>}
       </NativeSelect>
     </div>
   );

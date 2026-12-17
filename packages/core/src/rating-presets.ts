@@ -8,7 +8,7 @@ export const SCALE_PRESETS = {
   "1-10": { name: "1 to 10", steps: range(10) },
   "1-5": { name: "1 to 5", steps: range(5) },
   "1-4": { name: "1 to 4", steps: range(4) },
-  "1-4-status": { name: "1 to 4: Off track, At risk, On track, Done", steps: [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }] },
+  "1-4-status": { name: "Off track, At risk, On track, Done", steps: [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }] },
   "yes-maybe-no": { name: "Yes, Maybe, No, Not applicable", steps: [{ label: "No", value: 1 }, { label: "Maybe", value: 2 }, { label: "Yes", value: 3 }, { label: "Not applicable", value: null }] },
   "yes-no": { name: "Yes or No", steps: [{ label: "No", value: 1 }, { label: "Yes", value: 2 }] },
 } as const satisfies Record<string, { name: string; steps: Scale }>;
