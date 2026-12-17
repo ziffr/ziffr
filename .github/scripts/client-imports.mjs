@@ -18,6 +18,8 @@ const PURE = new Set([
   "deck-template-from-deck", "takeaways/standing-words", "offered-limits", "offered-overlay", "analyses-list", "pinned-analysis", "offered-saved-analysis", "offered-labels",
   // Writes a number as a slide showed it; imports only @ziffr/figures (spec 0118).
   "pptx/places",
+  // The preset Scales of a Rating (spec 0122): data only, no imports.
+  "rating-presets",
 ]);
 
 const files = [];
