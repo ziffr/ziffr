@@ -3,7 +3,7 @@
 // (`goals_ratings`) and who may create or copy; what a browser sends is only a name, a preset id or a list of labelled Steps.
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
-import { attempt } from "@/lib/action-result";
+import { attemptAsVisitor } from "@/lib/demo-write";
 import { createRating, copyRatingWithScale } from "@ziffr/ee-goals";
 import { Refused } from "@ziffr/core/actor";
 import { isScalePreset } from "@ziffr/core/rating-scale";
@@ -22,7 +22,7 @@ function scaleChoice(preset: unknown, steps: unknown): { scalePreset?: string; s
 
 /** Makes a Rating from the "New rating" form; the Scale cannot be changed afterwards. */
 export async function createRatingAction(input: RatingFormInput) {
-  return attempt(async () => {
+  return attemptAsVisitor("metrics/new/rating/actions:createRatingAction", async () => {
     const made = await createRating(await currentActor(), {
       name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
       ...scaleChoice(input.scalePreset, input.steps),
@@ -34,7 +34,7 @@ export async function createRatingAction(input: RatingFormInput) {
 
 /** "Create a copy with a different Scale": a new Rating with the same description, and a Scale chosen again. */
 export async function copyRatingWithScaleAction(metricId: number, input: { name: string; scalePreset: string; steps: { label: string; value: number | null }[] }) {
-  return attempt(async () => {
+  return attemptAsVisitor("metrics/new/rating/actions:copyRatingWithScaleAction", async () => {
     const made = await copyRatingWithScale(await currentActor(), Number(metricId), { name: String(input.name ?? ""), ...scaleChoice(input.scalePreset, input.steps) });
     revalidatePath("/", "layout");
     return made;

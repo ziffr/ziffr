@@ -51,6 +51,7 @@ const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/actor.ts": "creatorOf turns an Access Key's creator into their Actor; access-keys asks the block when the key is used",
   "packages/core/src/api-actions.ts": "asks and answers as a key's creator (creatorOf plus the key's name for \"(via …)\"); access-keys asks the block each time the key is used, before any of this runs",
   "packages/core/src/analyses-plan.ts": "nobody is acting: it reads what the Workspace's plan includes (the same for every viewer), from the Workspace id only",
+  "packages/core/src/rating-values.ts": "nobody is acting: it reads whether the Workspace's plan includes Ratings (the same for every viewer), from the Workspace id only",
   "packages/core/src/demo-role-packs.ts": "the demo's own people; the demo is never in an Organisation",
   "packages/core/src/offered-beyond.ts": "nobody is acting: it reads an Offer for a View Link, Snapshot link or Deck share as its maker; whether the link lives is decided by the link; kept by spec 0114 line 110 (a blocked maker's View Links stay by design; Owners can revoke)",
   "packages/core/src/organisation-import.ts": "makes Offers between Workspaces the import has just made for the importer",

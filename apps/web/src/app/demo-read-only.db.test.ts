@@ -70,7 +70,7 @@ const CASES: Record<string, Case> = {
   "actions:createMetric": { open: () => [form({ name: "Visitor metric", period: "month", format: "number", submission_rule: "overwrite", polarity: "higher", aggregation: "sum", decimals: "0", sources: "web_form" })] },
   "metrics/new/rating/actions:createRatingAction": { open: () => [{ name: "Visitor rating", description: "", period: "month", polarity: "higher", scalePreset: "1-5", steps: [] }] },
   // The demo seeds no Rating, so this pass copies a Metric that is none (refused, not in the demo's words); a visitor's own Rating is made and copied in the ticket 11 walk below.
-  "metrics/new/rating/actions:copyRatingWithScaleAction": { open: (i) => [i.ownMetric, { name: "Visitor rating copy", scalePreset: "1-5", steps: [] }] },
+  "metrics/new/rating/actions:copyRatingWithScaleAction": { nothing: "the demo seeds no Rating, so the copy of a Metric that is none is refused for that before the demo's sentence; the walk below copies a visitor's own Rating", open: (i) => [i.ownMetric, { name: "Visitor rating copy", scalePreset: "1-5", steps: [] }] },
   "actions:createDerivedMetric": { open: () => [null, form({ name: "Visitor calculation", formula: "{revenue} * 2" })] },
   "actions:simulateMessage": { reads: () => [{ source: "slack", sender: "@sara", text: "closed 2 deals" }] },
   // They record, where visitors may change the demo, what the previews only say would happen (spec 0051, ticket 8): the answer lands in the demo's
