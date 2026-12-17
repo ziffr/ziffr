@@ -113,6 +113,12 @@ async function sightsOf(actor: Actor, metricId: unknown, periods: readonly unkno
   return seen;
 }
 
+/** The periods (of those asked) of one Metric whose value this person may see: the same rule as for reading a note, so what a copy kept of a
+ * period's note goes only to a reader who would be shown that period's note live (a Guest never one of a value waiting for approval). */
+export async function periodsSeenBy(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, metricId: number, periods: readonly string[]): Promise<Set<string>> {
+  return new Set((await sightsOf({ role: "member", ...actor } as Actor, metricId, periods)).keys());
+}
+
 // What a person may see of one period, or null when they may not see its value.
 async function sightOf(actor: Actor, metricId: unknown, period: unknown): Promise<Sight | null> {
   return isDay(period) ? (await sightsOf(actor, metricId, [period])).get(period) ?? null : null;

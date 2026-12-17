@@ -38,12 +38,26 @@ export async function scrubGoalWords(workspaceId: string, metricId: number, note
         const opened = openFrozenData(cipher, kind, row.id, row.frozen);
         const scrubbed = opened && emptied(opened, metricId, noteId);
         if (!scrubbed) continue;
-        const { error: failed } = await db().from(kind).update({ frozen: sealFrozenData(cipher, kind, row.id, scrubbed) }).eq("id", row.id).eq("workspace_id", workspaceId);
-        if (failed) throw new Error("The note's words could not be deleted from every copy.");
+        // A stored copy never changes except through seal_json, which allows only the data to be sealed anew (the frozen-part triggers); the words
+        // are emptied inside that sealed text. It writes only if the row still holds what was read, so a row changed meanwhile is read again.
+        const written = await db().rpc("seal_json", { p_workspace: workspaceId, p_table: kind, p_column: "frozen", p_id: row.id, p_was: row.frozen, p_new: sealFrozenData(cipher, kind, row.id, scrubbed) });
+        if (written.error || written.data !== true) throw new Error("The note's words could not be deleted from every copy.");
         changed++;
       }
       if (rows.length < PAGE) break;
     }
   }
   return changed;
+}
+
+/** Run after a copy (Snapshot, frozen View Link) is written: a note erased for good between reading its words and writing the copy would
+ * otherwise live on in it, because the erase scrubbed before the copy existed. The erase marks the note first and scrubs after, so either this
+ * sees the mark and scrubs, or the erase's scrub sees the written copy: no ordering keeps the words. */
+export async function scrubErasedGoalWords(workspaceId: string, goals: CanvasData["goals"] | undefined): Promise<void> {
+  const kept = Object.entries(goals ?? {}).filter(([, g]) => g.note && typeof g.noteId === "number");
+  if (!kept.length) return;
+  const { data, error } = await db().from("value_notes").select("id, erased_at").eq("workspace_id", workspaceId).in("id", kept.map(([, g]) => g.noteId as number));
+  if (error) throw new Error("The note's words could not be checked.");
+  const erased = new Set((data ?? []).filter((r) => r.erased_at).map((r) => r.id as number));
+  for (const [metricId, g] of kept) if (erased.has(g.noteId as number)) await scrubGoalWords(workspaceId, Number(metricId), g.noteId as number);
 }

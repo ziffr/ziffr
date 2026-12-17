@@ -24,6 +24,8 @@ import { db } from "./db";
 import { mapBreakdownLabels, openFrozenData, openObject, opening, sealFrozenData, sealing, sealObject, mapSettingsWords, WORD_KEYS } from "./sealed-words";
 import { openRows, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
+import { scrubErasedGoalWords } from "./goal-words-scrub";
+import { periodsSeenBy } from "./value-notes";
 import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { widgetWithoutOutside, withoutKeptResult } from "./deck-content";
@@ -256,6 +258,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   }).select("id").single();
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
+  await scrubErasedGoalWords(ws, cut.goals); // a note erased for good while this was being taken
   await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
   return made.id as number;
@@ -429,7 +432,9 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A Goal tile's note extract was kept as it was when the copy was made: a Guest reads no other person's name in it (as in a Value Note
   // read live), and nobody is sent the id of the note, which only an erase for good needs (`scrubGoalWords`).
   const hide = actor.role === "guest" && shownKept.goals ? nameHider((await peopleToHide(actor.workspaceId)).filter((p) => p.id !== actor.personId)) : null;
-  const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, { noteId: _noteId, ...g }]) => [id, hide && g.note ? { ...g, note: hide(g.note) } : g])) : undefined;
+  // The words go only to a reader who may see that period's note now (a Guest not one of a value held for approval, nobody one of a value they may not see).
+  const seenPeriods = new Map(await Promise.all(Object.entries(shownKept.goals ?? {}).filter(([, g]) => g.note && g.period).map(async ([id, g]) => [id, await periodsSeenBy(actor, Number(id), [g.period as string])] as const)));
+  const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, { noteId: _noteId, ...g }]) => [id, g.note && !seenPeriods.get(id)?.has(g.period as string) ? { ...g, note: null } : hide && g.note ? { ...g, note: hide(g.note) } : g])) : undefined;
   return { widgets: shown, data: { ...shownKept, ...(goals ? { goals } : {}), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
 }
 
