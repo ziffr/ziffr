@@ -571,6 +571,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
  * (`checkDemoBudget`) and its words by the text rules (`demo-visitor-words.ts`) in the web app's `attemptAsVisitor`, and
  * the database lets it through only for a demo visit. */
 const OPEN: readonly string[] = [
+  // Ratings (spec 0122): a visitor makes a Rating, then copies it with another Scale; the Step labels are the visitor's own words.
+  "metrics/new/rating/actions:copyRatingWithScaleAction",
   // Ticket 8: the work around a value.
   "actions:decideCorrection",
   "connector-actions:recordSimulatedTicketClose",
@@ -685,6 +687,8 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   // Ticket 11: `metrics`.
   metrics: [
     "actions:createMetric",
+    // A Rating is a Metric of its own kind (spec 0122): it counts toward the same limit.
+    "metrics/new/rating/actions:createRatingAction",
   ],
   // Ticket 11: `derived_metrics`.
   derived_metrics: [

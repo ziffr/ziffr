@@ -39,7 +39,9 @@ const OPENED_11 = [
   "tag-actions:addTags", "tag-actions:deleteTag", "tag-actions:mergeTags", "tag-actions:removeTag", "tag-actions:renameTag",
   "team-actions:createGroup", "team-actions:deleteGroup", "team-actions:renameGroup", "team-actions:setMember",
 ];
-const OPENED = [...OPENED_8, ...OPENED_9, ...OPENED_11].sort();
+/** What Ratings opened (spec 0122): a visitor makes a Rating (limited like any Metric) and copies it with another Scale. */
+const OPENED_RATINGS = ["metrics/new/rating/actions:copyRatingWithScaleAction", "metrics/new/rating/actions:createRatingAction"];
+const OPENED = [...OPENED_8, ...OPENED_9, ...OPENED_11, ...OPENED_RATINGS].sort();
 
 describe("demoAllows", () => {
   it("says no to every operation unless the setting is in effect, whichever operation it is", () => {
