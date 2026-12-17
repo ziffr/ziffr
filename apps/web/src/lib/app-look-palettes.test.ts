@@ -94,7 +94,8 @@ function run(p: Palette): Row {
 describe("App Look colour logic on real-world palettes", () => {
   const rows: Row[] = [];
   for (const p of PALETTES) {
-    it(`${p.name} ends passing, unchanged where pinned, or with a calm refusal`, () => { rows.push(run(p)); });
+    // A palette the search cannot fix tries every step before it refuses: about 2 s here, 30 s on a loaded CI runner, so the default 5 s is too tight.
+    it(`${p.name} ends passing, unchanged where pinned, or with a calm refusal`, () => { rows.push(run(p)); }, 60_000);
   }
   it("moves no colour further than the documented bound, and prints the table", () => {
     const lines = rows.map((r) => `${r.name.padEnd(30)} ${r.style.padEnd(10)} ${r.outcome.padEnd(9)} moved ${String(r.moved).padStart(2)} (typed ${r.typedMoved}) max ${r.maxShift.toFixed(1).padStart(5)} ${r.worst}${r.note ? "  | " + r.note : ""}`);

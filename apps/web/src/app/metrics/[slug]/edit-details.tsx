@@ -6,7 +6,7 @@
 import { AggregationSelect } from "../new/aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { NativeSelect } from "@/components/ui/native-select";
-import { isActionError, UNEXPECTED } from "@/lib/action-error";
+import { isActionError, Refused, shown as shownError, UNEXPECTED } from "@/lib/action-error";
 import { useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { usePanel } from "@/lib/panel-param";
@@ -47,7 +47,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
     const s = String(v ?? "").trim();
     if (!s) return null;
     const n = readNumber(s, numberStyle);
-    if (n === null) throw new Error(`“${s}” is not a number. Write it like ${numberStyle}.`);
+    if (n === null) throw new Refused(`“${s}” is not a number. Write it like ${numberStyle}.`);
     return n;
   };
   // Written with the style's decimal mark, so the field reads back as the same number.
@@ -74,12 +74,12 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
               targetMin = num(f.get("target_min"));
               targetMax = num(f.get("target_max"));
               if (exact !== null) {
-                if ((targetMin !== null && targetMin !== exact) || (targetMax !== null && targetMax !== exact)) throw new Error("Fill in either Target value or From and Up to, not both.");
+                if ((targetMin !== null && targetMin !== exact) || (targetMax !== null && targetMax !== exact)) throw new Refused("Fill in either Target value or From and Up to, not both.");
                 targetMin = exact;
                 targetMax = exact;
               }
             } catch (err) {
-              toast.error("Not saved", { description: err instanceof Error ? err.message : UNEXPECTED });
+              toast.error("Not saved", { description: shownError(err) });
               return;
             }
             start(async () => {
