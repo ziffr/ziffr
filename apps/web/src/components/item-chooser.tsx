@@ -40,7 +40,7 @@ export function tickItem(prev: Set<string>, items: ChooserItem[], bringers: stri
   return next;
 }
 /** Ticks or unticks many at once, with the same rule for the Metrics that are needed. */
-export function tickMany(prev: Set<string>, items: ChooserItem[], bringers: string[], list: ChooserItem[], on: boolean): Set<string> {
+function tickMany(prev: Set<string>, items: ChooserItem[], bringers: string[], list: ChooserItem[], on: boolean): Set<string> {
   const next = new Set(prev);
   if (on) for (const it of list) { next.add(itemKey(it)); for (const id of it.uses ?? []) next.add(`metric:${id}`); }
   else {

@@ -32,7 +32,7 @@ export default async function WorkspaceExportPage() {
       <div className="layout-reading space-y-8 text-sm">
         <WorkspaceExportFlow preview={preview} signedInRecently={state.signedInRecently} />
       </div>
-      <div className="mt-8 max-w-2xl space-y-8 text-sm">
+      <div className="mt-8 layout-reading space-y-8 text-sm">
         {orgState && (
           <section aria-labelledby="org-h" className="space-y-3 border-t border-border pt-6">
             <h2 id="org-h" className="text-base font-semibold">Organisation Export</h2>

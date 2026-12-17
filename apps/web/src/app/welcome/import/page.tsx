@@ -16,7 +16,7 @@ export default async function ImportPage() {
   // One import at a time: one that runs is followed, not started again.
   if (running && (running.status !== "done" && running.status !== "failed" && running.status !== "stopped")) redirect(`/welcome/import/${running.id}`);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl md:py-4">
+    <div className="layout-reading md:py-4">
       <PageHeader title="From a Workspace Export" keepOnPhone sub={<>Choose the file you downloaded from another Ziffr. It becomes a new Workspace, and you are its Owner. The file is as private as the Workspace was: Ziffr reads it once and does not keep it.</>} />
       <DesktopOnly path="/welcome/import" />
       <ImportForm />

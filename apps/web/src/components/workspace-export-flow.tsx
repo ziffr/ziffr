@@ -69,7 +69,7 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Left out by you</h3>
         {left.length ? <ul className="mt-1">{names.map((n, i) => <li key={i} className="truncate">{n}</li>)}{left.length > names.length && <li className="text-muted-foreground">and {left.length - names.length} more</li>}</ul> : <p className="text-muted-foreground">Nothing so far.</p>}
       </div>
-      <p className="text-muted-foreground">Themes and people always go in. What cannot travel is shown in the next step.</p>
+      <p className="text-muted-foreground">Themes and people always go in. What cannot travel is shown when you continue.</p>
     </div>
   );
 
@@ -110,7 +110,7 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
           {checked.leftOut.length > 0 && (
             <section aria-labelledby="cannot-h" className="space-y-2">
               <h3 id="cannot-h" className="text-base font-semibold">What cannot travel, and why</h3>
-              <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-amber-500/40 bg-amber-500/5">
+              <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border bg-muted/40">
                 {checked.leftOut.map((l, i) => <li key={i} className="px-4 py-3"><span className="font-medium">{l.what}: {l.name}.</span> <span className="text-muted-foreground">{l.why}</span></li>)}
               </ul>
             </section>
@@ -135,7 +135,7 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
               </ul>
             )}
           </section>
-          <div className="flex gap-3 rounded-[var(--radius-card)] border border-amber-500/40 bg-amber-500/10 p-4">
+          <div className="flex gap-3 rounded-[var(--radius-card)] border border-border bg-muted/60 p-4">
             <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
             <p><strong className="font-medium">Keep the file private.</strong> It holds every value in the clear, as private as the Workspace is. People are in it as invitations that send nothing until the new Owner chooses to. Delete the file once you have used it.</p>
           </div>

@@ -21,7 +21,7 @@ export default async function ImportProgress({ params }: { params: Promise<{ id:
   const running = job.status !== "done" && job.status !== "failed" && job.status !== "stopped";
   const shown = COUNTS.filter(([k]) => Number((job.counts as Record<string, number>)[k] ?? 0) > 0);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl md:py-4">
+    <div className="layout-reading md:py-4">
       {running && <Refresh />}
       <PageHeader title={job.status === "done" ? "Your Workspace is ready" : job.status === "failed" ? "The import did not work" : job.status === "stopped" ? "The import stopped" : "Importing a Workspace"} keepOnPhone sub={<>
         {job.status === "failed" ? "Nothing was kept: no Workspace and no key were left behind." : job.status === "done" ? "Everything the file holds is in a new Workspace, sealed under its own key." : `${job.status === "uploading" ? "Receiving the file" : job.status === "checking" ? "Checking the whole file first" : "Writing the Workspace"}. You can leave this page open or come back to it.`}
