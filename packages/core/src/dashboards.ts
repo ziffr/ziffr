@@ -3,7 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
-import { assertNoRatingOnWidget } from "./rating-widget-guard";
+import { assertNoRatingAdded, assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { track } from "./analytics";
 import { db } from "./db";
@@ -416,7 +416,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if ((metricIdsNow || newSettings) && cur.dashboard_id !== null) await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   // A Rating already on the widget stays; none is added (rating-widget-guard.ts).
-  if (metricIdsNow || newSettings) await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), widgetMetricIds(cur.metric_ids ?? [], cur.settings));
+  await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: metricIdsNow, settings: newSettings });
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));
   // A pinned analysis's title is looked at again whenever its title or its recipe changes (see analysisTitle).

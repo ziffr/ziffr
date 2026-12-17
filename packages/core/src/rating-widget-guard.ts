@@ -3,6 +3,7 @@
 // slide, a template fill) to a Metric: the Dashboard, the Deck and the template writers, the API and MCP (which reach the same
 // functions), an import and a restore. It looks at the Workspace's own Metrics by id, so an Offered Metric (never a Rating) passes.
 // Only the ids of Metrics in this Workspace are read; nothing of a Metric goes back but the plain words.
+import { widgetMetricIds } from "./widget-metrics";
 import { Refused } from "./actor";
 import { db } from "./db";
 
@@ -24,4 +25,10 @@ export async function assertNoRatingOnWidget(workspaceId: string, ids: readonly 
   const had = new Set(already);
   const fresh = ids.filter((n) => !had.has(n));
   if ((await ratingIdsAmong(workspaceId, fresh)).length) throw new Refused(RATING_NOT_ON_A_WIDGET);
+}
+
+/** Checks a widget being changed: the Metrics and settings it will hold, against those it holds now (a Rating already drawn may stay). Nothing changes when neither is set. */
+export async function assertNoRatingAdded(workspaceId: string, cur: { metric_ids?: number[] | null; settings?: unknown }, next: { metricIds?: number[]; settings?: unknown }): Promise<void> {
+  if (!next.metricIds && !next.settings) return;
+  await assertNoRatingOnWidget(workspaceId, widgetMetricIds(next.metricIds ?? cur.metric_ids ?? [], (next.settings ?? cur.settings) as never), widgetMetricIds(cur.metric_ids ?? [], cur.settings as never));
 }
