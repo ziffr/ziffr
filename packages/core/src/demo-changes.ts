@@ -34,6 +34,7 @@ const READS: readonly string[] = [
   "access-actions:hiddenPlacementCount",
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
+  "settings-actions:readWorkspaceAppLook",
   "canvas-actions:getHistory",
   "canvas-actions:offeredPick",
   "canvas-actions:peopleWhoSee",
@@ -197,6 +198,7 @@ const OUTSIDE: readonly string[] = [
   "oauth/authorize/actions:answerConsent",
   "pack-actions:tryAsPack",
   "settings-actions:setAppearance",
+  "settings-actions:setAppLookChoice",
   "try/n8n/actions:makeN8nKey",
   "workspace-import-actions:openImported",
   // A Person Move file of the signed-in person: the demo has no account of its own, and the action refuses there itself.
@@ -405,6 +407,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "retention-actions:setMetricRetention",
     "retention-actions:setWorkspaceRetention",
     "settings-actions:renameWorkspace",
+    "settings-actions:saveWorkspaceAppLook",
     "settings-actions:setAnswerLanguages",
     "settings-actions:setAttainmentMethod",
     "settings-actions:setQuickAdd",

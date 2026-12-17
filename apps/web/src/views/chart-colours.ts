@@ -15,7 +15,7 @@
 export type Tone = "good" | "bad" | "neutral";
 
 /** The variable that draws a series in its first colour: the colour of a plain line, bar or point. */
-export const SERIES_COLOUR = "var(--chart-1)";
+const SERIES_COLOUR = "var(--chart-1)";
 
 /** The variable for a tone: --bad, --good, or the first series colour when the number has no standing. */
 export function toneColour(tone: Tone): string {

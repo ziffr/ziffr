@@ -10,7 +10,6 @@ import type { ThemeTokens } from "@ziffr/core/types";
 /** A colour of a Theme that can be named: its key (`ink`, `data.0`) and the plain label. */
 const SINGLE = { canvas: "Behind the cards", surface: "Cards and slides", ink: "Text and values", muted: "Labels and axes", rule: "Lines and grid", accent: "Highlight", good: "Good", bad: "Bad", band: "Target band" } as const;
 /** The keys of the single colours. */
-export type ContentColour = keyof typeof SINGLE;
 
 /** The plain label of a colour key ("Text and values", "Data colour 2"). */
 export function contentLabel(key: string): string {
@@ -34,7 +33,7 @@ export function withColour(t: ThemeTokens, key: string, value: string): ThemeTok
 }
 
 /** The pairs that must read: text on cards and behind them 4.5 to 1; coloured values, lines of data and the highlight 3 to 1. */
-export function contentPairs(t: ThemeTokens): [string, string, number][] {
+function contentPairs(t: ThemeTokens): [string, string, number][] {
   return [
     ["ink", "surface", 4.5], ["muted", "surface", 4.5], ["ink", "canvas", 4.5], ["muted", "canvas", 4.5], ["ink", "band", 4.5],
     ["accent", "surface", 3], ["good", "surface", 3], ["bad", "surface", 3],

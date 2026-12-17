@@ -10,7 +10,7 @@ import { fontOf } from "@ziffr/core/themes";
 import type { FontId } from "@ziffr/core/types";
 
 /** What one variable is edited as. */
-export type VariableKind = "colour" | "font" | "radius" | "shadow";
+type VariableKind = "colour" | "font" | "radius" | "shadow";
 /** One variable with the plain words for it. */
 export type LookVariable = { name: string; label: string; kind: VariableKind };
 /** A group of variables that do one kind of job. */
@@ -341,7 +341,7 @@ export function pickVariable(target: [number, number, number, number], role: Pic
 
 /** The resolved colour of every colour variable on a page: the page is asked to draw each as a probe's colour, since a
  * variable's own value is `light-dark(...)` text. The probe is removed again. */
-export function resolvedColours(doc: Document): Record<string, [number, number, number, number] | null> {
+function resolvedColours(doc: Document): Record<string, [number, number, number, number] | null> {
   const win = doc.defaultView;
   const out: Record<string, [number, number, number, number] | null> = {};
   if (!win) return out;

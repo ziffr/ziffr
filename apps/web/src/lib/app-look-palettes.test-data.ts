@@ -17,7 +17,7 @@ export type PaletteColours = {
   sidebar?: string; sidebarText?: string; charts?: string[];
 };
 /** How a palette feels: blunt (loud, saturated), subtle (pale, quiet), warm, cold, dark-first, or deliberately broken. */
-export type PaletteStyle = "blunt" | "subtle" | "warm" | "cold" | "dark-first" | "broken";
+type PaletteStyle = "blunt" | "subtle" | "warm" | "cold" | "dark-first" | "broken";
 /** One palette of the corpus. */
 export type Palette = { name: string; style: PaletteStyle; source: string; light?: PaletteColours; dark?: PaletteColours };
 

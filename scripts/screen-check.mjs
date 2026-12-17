@@ -131,7 +131,7 @@ export function scanSource(path, text) {
 // Tests, their helpers and sample files, and generated files are no screens.
 const SKIPPED_FOLDERS = /(?:^|\/)(?:node_modules|test|__drawings__|decks\/slides\/check)$/;
 /** Whether a file of the app is looked at. */
-export const isChecked = (path) => /\.(?:tsx?|css)$/.test(path) && !/\.(?:test|generated)\.|\.d\.ts$/.test(path);
+export const isChecked = (path) => /\.(?:tsx?|css)$/.test(path) && !/\.(?:test|test-data|generated)\.|\.d\.ts$/.test(path);
 
 /** Everything found in the app: file to what it holds. */
 export function scanApp(root = ROOT) {

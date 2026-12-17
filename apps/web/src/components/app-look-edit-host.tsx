@@ -17,6 +17,7 @@ import { DEFAULT_APP_LOOK, resolveAppLook, validateAppLook, type AppLook } from 
 import { FONTS } from "@ziffr/core/themes";
 import { LOOK_GROUPS, applyToStyle, checkDraft, draftVars, fixLook, groupCauses, groupOf, keepInStep, labelOf, variableForElement, type LookVariable } from "@/lib/app-look-draft";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { LookGroupSection, LookPanel } from "@/components/look-editor-panel";
@@ -275,7 +276,7 @@ function Editor() {
             <Button type="button" variant="outline" onClick={undoFix} className="min-h-11"><Undo2 aria-hidden />Undo this change</Button>
           </div>
         )}
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={sync} onChange={(e) => { setSync(e.target.checked); setMoved([]); }} className="size-5" />Keep matching colours in step</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><Checkbox checked={sync} onCheckedChange={(on) => { setSync(on === true); setMoved([]); }} className="size-5" />Keep matching colours in step</label>
         {sync && moved.length > 0 && <p role="status" className="text-xs text-muted-foreground">Moved with it: {moved.slice(0, 6).join(", ")}{moved.length > 6 ? ` and ${moved.length - 6} more` : ""}.</p>}
         <p className="text-xs text-muted-foreground">Leave a field empty to keep Ziffr&apos;s colour; an empty dark colour is worked out from the light one. Write colours as #RRGGBB, rgb or oklch.</p>
         {LOOK_GROUPS.map((g) => {

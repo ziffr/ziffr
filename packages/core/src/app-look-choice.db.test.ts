@@ -2,7 +2,7 @@
 // #3229): who may set the Workspace's look, that a refused look stores nothing, that people choose for themselves only,
 // and that nobody reads or changes another Workspace's look.
 import { afterEach, describe, expect, it } from "vitest";
-import { Forbidden, type KeyActor } from "./actor";
+import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { AppLookRefused, appLookFor, appLookOffers, myAppLookChoice, setMyAppLookChoice, setWorkspaceAppLook, workspaceAppLook } from "./app-look-choice";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
@@ -24,7 +24,7 @@ describe("App Look", () => {
       await expect(setWorkspaceAppLook(s.actor(await s.person(role), role), GOOD)).rejects.toThrow(Forbidden);
     }
     const key: KeyActor = { ...s.me, key: { id: "00000000-0000-4000-8000-000000000001", scopes: ["read", "write"] } };
-    await expect(setWorkspaceAppLook(key, GOOD)).rejects.toThrow(Forbidden);
+    await expect(setWorkspaceAppLook(key as unknown as Actor, GOOD)).rejects.toThrow(Forbidden);
     expect(await workspaceAppLook(s.me)).toBeNull();
     const admin = s.actor(await s.person("admin"), "admin");
     await setWorkspaceAppLook(admin, GOOD);
