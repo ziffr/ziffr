@@ -9,3 +9,5 @@ Some entries end with "Elsewhere you may see": words other tools use for somethi
 Throughout the guide, a term in bold leads to its entry here. An entry marked retired, such as Submission Rule, only points to the word that replaced it.
 
 <!-- glossary -->
+
+A Rating's Not applicable answer is stored as the number -1 and left out of averages; Check-in is how a Rating is asked for.

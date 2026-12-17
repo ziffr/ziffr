@@ -136,3 +136,5 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 - **A newer file.** A file from a newer Ziffr is refused with the names of what this one cannot read. Update the new Installation.
 - **The Organisation import.** All Workspaces or none: if one fails, every one made is undone.
 - **Asking for help.** Send whoever runs the new Installation the report and the size and checksum of the file, never the file by a way others can read.
+
+A file with a Rating's values may carry -1 for Not applicable, where the Rating's Scale has that Step.

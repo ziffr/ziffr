@@ -53,7 +53,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `items[].kind` | `"number"`, `"rating"` | yes | number: a Metric of figures. rating (a paid feature): its values are Steps of `scale`, such as On track or 7 of 10; it takes no unit, sum, forecast, alert or calculation. |
 | `items[].scale` | array of object or null | yes | A Rating's Scale: its Steps in order, fixed once the Metric is made; null for a number. |
 | `items[].scale[].label` | string | yes |  |
-| `items[].scale[].value` | number or null | yes | The Step's number; null only for Not applicable. |
+| `items[].scale[].value` | number or null | yes | The Step's number, never negative; null only for Not applicable, whose value in a Rating's values is the reserved number -1 (left out of every average, trend and forecast). |
 | `items[].hidden` | boolean | yes | Hidden from lists: it is left out of the list unless you ask with ?include_hidden=true, and still takes values and can be used in calculations. A display setting, not a permission: it never changes who may see the Metric. Read only: it is set in the app. |
 | `items[].tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
 | `items[].retention` | object or null | yes | Keep values for `keep_months` months (at least 13), then condense older ones into one Condensed Value per longer period (`into`) or delete them. The one in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview of what it would do and a confirmation, never through the API. Periods it condensed are listed with `condensed_from` on the Metric's values. |
@@ -101,7 +101,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `kind` | `"number"`, `"rating"` | no | Default number. rating makes a Rating (a paid feature, plan Business): its values are Steps of `scale`, never added up. It takes no unit, format, decimals or aggregation, and only the rule overwrite (default) or reject. |
 | `scale` | `"1-10"`, `"1-5"`, `"1-4"`, `"1-4-status"`, `"yes-maybe-no"`, `"yes-no"` or array of object (at most 12) | no | Only with kind rating, and then required: a preset (1-10, 1-5, 1-4, 1-4-status, yes-maybe-no, yes-no) or your own list of 2 to 12 Steps `{ label, value }` with rising numbers (one Step may have value null: Not applicable). It cannot be changed afterwards. |
 | `scale[].label` | string, at most 40 characters | yes |  |
-| `scale[].value` | number, -1000 to 1000 or null | yes |  |
+| `scale[].value` | number, 0 to 1000 or null | yes |  |
 | `target_min` | number or null | no |  |
 | `target_max` | number or null | no |  |
 | `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold; null for none. A value below it waits for Approval. |
@@ -145,7 +145,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `kind` | `"number"`, `"rating"` | yes | number: a Metric of figures. rating (a paid feature): its values are Steps of `scale`, such as On track or 7 of 10; it takes no unit, sum, forecast, alert or calculation. |
 | `scale` | array of object or null | yes | A Rating's Scale: its Steps in order, fixed once the Metric is made; null for a number. |
 | `scale[].label` | string | yes |  |
-| `scale[].value` | number or null | yes | The Step's number; null only for Not applicable. |
+| `scale[].value` | number or null | yes | The Step's number, never negative; null only for Not applicable, whose value in a Rating's values is the reserved number -1 (left out of every average, trend and forecast). |
 | `hidden` | boolean | yes | Hidden from lists: it is left out of the list unless you ask with ?include_hidden=true, and still takes values and can be used in calculations. A display setting, not a permission: it never changes who may see the Metric. Read only: it is set in the app. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
 | `retention` | object or null | yes | Keep values for `keep_months` months (at least 13), then condense older ones into one Condensed Value per longer period (`into`) or delete them. The one in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview of what it would do and a confirmation, never through the API. Periods it condensed are listed with `condensed_from` on the Metric's values. |
@@ -303,7 +303,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `kind` | `"number"`, `"rating"` | yes | number: a Metric of figures. rating (a paid feature): its values are Steps of `scale`, such as On track or 7 of 10; it takes no unit, sum, forecast, alert or calculation. |
 | `scale` | array of object or null | yes | A Rating's Scale: its Steps in order, fixed once the Metric is made; null for a number. |
 | `scale[].label` | string | yes |  |
-| `scale[].value` | number or null | yes | The Step's number; null only for Not applicable. |
+| `scale[].value` | number or null | yes | The Step's number, never negative; null only for Not applicable, whose value in a Rating's values is the reserved number -1 (left out of every average, trend and forecast). |
 | `hidden` | boolean | yes | Hidden from lists: it is left out of the list unless you ask with ?include_hidden=true, and still takes values and can be used in calculations. A display setting, not a permission: it never changes who may see the Metric. Read only: it is set in the app. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
 | `retention` | object or null | yes | Keep values for `keep_months` months (at least 13), then condense older ones into one Condensed Value per longer period (`into`) or delete them. The one in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview of what it would do and a confirmation, never through the API. Periods it condensed are listed with `condensed_from` on the Metric's values. |
@@ -428,7 +428,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `kind` | `"number"`, `"rating"` | yes | number: a Metric of figures. rating (a paid feature): its values are Steps of `scale`, such as On track or 7 of 10; it takes no unit, sum, forecast, alert or calculation. |
 | `scale` | array of object or null | yes | A Rating's Scale: its Steps in order, fixed once the Metric is made; null for a number. |
 | `scale[].label` | string | yes |  |
-| `scale[].value` | number or null | yes | The Step's number; null only for Not applicable. |
+| `scale[].value` | number or null | yes | The Step's number, never negative; null only for Not applicable, whose value in a Rating's values is the reserved number -1 (left out of every average, trend and forecast). |
 | `hidden` | boolean | yes | Hidden from lists: it is left out of the list unless you ask with ?include_hidden=true, and still takes values and can be used in calculations. A display setting, not a permission: it never changes who may see the Metric. Read only: it is set in the app. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
 | `retention` | object or null | yes | Keep values for `keep_months` months (at least 13), then condense older ones into one Condensed Value per longer period (`into`) or delete them. The one in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview of what it would do and a confirmation, never through the API. Periods it condensed are listed with `condensed_from` on the Metric's values. |
@@ -566,7 +566,7 @@ Archives a Metric as the key's creator, when they are an Owner or Admin of the w
 | `kind` | `"number"`, `"rating"` | yes | number: a Metric of figures. rating (a paid feature): its values are Steps of `scale`, such as On track or 7 of 10; it takes no unit, sum, forecast, alert or calculation. |
 | `scale` | array of object or null | yes | A Rating's Scale: its Steps in order, fixed once the Metric is made; null for a number. |
 | `scale[].label` | string | yes |  |
-| `scale[].value` | number or null | yes | The Step's number; null only for Not applicable. |
+| `scale[].value` | number or null | yes | The Step's number, never negative; null only for Not applicable, whose value in a Rating's values is the reserved number -1 (left out of every average, trend and forecast). |
 | `hidden` | boolean | yes | Hidden from lists: it is left out of the list unless you ask with ?include_hidden=true, and still takes values and can be used in calculations. A display setting, not a permission: it never changes who may see the Metric. Read only: it is set in the app. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
 | `retention` | object or null | yes | Keep values for `keep_months` months (at least 13), then condense older ones into one Condensed Value per longer period (`into`) or delete them. The one in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview of what it would do and a confirmation, never through the API. Periods it condensed are listed with `condensed_from` on the Metric's values. |
@@ -623,7 +623,7 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 | `kind` | `"number"`, `"rating"` | yes | number: a Metric of figures. rating (a paid feature): its values are Steps of `scale`, such as On track or 7 of 10; it takes no unit, sum, forecast, alert or calculation. |
 | `scale` | array of object or null | yes | A Rating's Scale: its Steps in order, fixed once the Metric is made; null for a number. |
 | `scale[].label` | string | yes |  |
-| `scale[].value` | number or null | yes | The Step's number; null only for Not applicable. |
+| `scale[].value` | number or null | yes | The Step's number, never negative; null only for Not applicable, whose value in a Rating's values is the reserved number -1 (left out of every average, trend and forecast). |
 | `hidden` | boolean | yes | Hidden from lists: it is left out of the list unless you ask with ?include_hidden=true, and still takes values and can be used in calculations. A display setting, not a permission: it never changes who may see the Metric. Read only: it is set in the app. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
 | `retention` | object or null | yes | Keep values for `keep_months` months (at least 13), then condense older ones into one Condensed Value per longer period (`into`) or delete them. The one in force, or null: nothing is ever condensed or deleted. Read only: a Retention is set in the app, after a preview of what it would do and a confirmation, never through the API. Periods it condensed are listed with `condensed_from` on the Metric's values. |

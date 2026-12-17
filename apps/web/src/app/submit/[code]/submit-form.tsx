@@ -11,6 +11,7 @@ import { recordValue } from "@/app/series-actions";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { AskedNote } from "@/components/asked-note";
 import { TuckedNote } from "@/components/value-note-tuck";
 import { cn } from "@/lib/utils";
@@ -134,14 +135,14 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
           <fieldset className="mt-1">
             <legend className="text-base font-medium">{question}</legend>
             {/* Buttons of 44 px at least, two to a row on the narrowest phone (docs/guides/phone-screens.md); radios, so it works without JavaScript. */}
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <RadioGroup name="value" value={value} onValueChange={(v) => setValue(String(v))} required className="mt-2 grid-cols-2 sm:flex sm:flex-wrap">
               {steps.map((st) => (
-                <label key={st.value} className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-center text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2">
-                  <input type="radio" name="value" value={String(st.value)} checked={value === String(st.value)} onChange={() => setValue(String(st.value))} className="sr-only" required />
+                <label key={st.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                  <RadioGroupItem value={String(st.value)} />
                   {st.label}
                 </label>
               ))}
-            </div>
+            </RadioGroup>
             {refused && <p id="value-error" role="alert" className="mt-1.5 text-sm text-destructive">{refused}</p>}
           </fieldset>
         ) : (
