@@ -55,7 +55,7 @@ const WORD = /^[a-z_]{3,20}$/;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The fixed question or refusal Ziffr asks the person where the number check says no. Names are never repeated from the model's text. */
-export function refusalWords(r: Exclude<NumberCheckResult, { ok: true }>, l: SummaryLanguage): string {
+function refusalWords(r: Exclude<NumberCheckResult, { ok: true }>, l: SummaryLanguage): string {
   switch (r.reason) {
     case "ambiguous_style": return say(l, `Do you mean ${r.asGroup} or ${r.asDecimal}?`, `Meinst du ${r.asGroup} oder ${r.asDecimal}?`);
     case "metric_not_named": return say(l, "Which Metric?", "Welche Kennzahl?");
