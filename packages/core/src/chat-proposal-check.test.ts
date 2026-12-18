@@ -124,3 +124,32 @@ describe("named target", () => {
     expect(checkNamedTarget("undo orders", targets, "other")).toMatchObject({ ok: false, reason: "unknown_target" });
   });
 });
+
+describe("scale letters and foreign digits", () => {
+  const one = (message: string, value: number, style: "1,234.5" | "1.234,5" = "1,234.5") => checkProposedNumbers(ctx(message, style), [{ metric: "revenue", value }]);
+  it("keeps the case of a scale letter (M is a million, m is refused)", () => {
+    expect(one("Revenue 1.5M", 1_500_000)).toMatchObject({ ok: true, values: [{ token: "1.5M", display: "1,500,000", scaled: true }] });
+    expect(one("Revenue 1.5 M", 1_500_000)).toMatchObject({ ok: true, values: [{ scaled: true }] });
+    expect(one("Revenue 1,5 M", 1_500_000)).toMatchObject({ ok: true });
+    expect(one("Revenue 1.5 M", 1.5).ok).toBe(false);
+    expect(one("Revenue 1.5m", 1.5).ok).toBe(false);
+    expect(one("Revenue 1.5 m", 1.5)).toMatchObject({ ok: false, reason: "scale_unsupported" });
+    for (const w of ["b", "B", "t", "T", "tn"]) expect(one(`Revenue 4 ${w}`, 4)).toMatchObject({ ok: false, reason: "scale_unsupported" });
+  });
+  it("asks about an ambiguous number that carries a scale", () => {
+    expect(one("Revenue 1.234k", 1234)).toMatchObject({ ok: false, reason: "ambiguous_style" });
+  });
+  it("does not read superscripts, fractions or full-width digits as digits", () => {
+    expect(one("Revenue 5\u00b2", 5)).toMatchObject({ ok: false });
+    expect(one("Revenue 5\u00b2", 52).ok).toBe(false);
+    expect(one("Revenue 5 \u00b2", 5).ok).toBe(false);
+    expect(one("Revenue \u00bd", 0.5).ok).toBe(false);
+    expect(one("Revenue 1\u00bd", 1).ok).toBe(false);
+    expect(one("Revenue \uff14\uff12", 42).ok).toBe(false);
+    expect(one("Revenue 4\uff12", 42).ok).toBe(false);
+  });
+  it("shows the token as typed, from the original message", () => {
+    expect(one("REVENUE   42", 42)).toMatchObject({ ok: true, values: [{ token: "42" }] });
+    expect(one("Revenue \u202242", 42)).toMatchObject({ ok: true });
+  });
+});

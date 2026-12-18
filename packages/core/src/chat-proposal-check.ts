@@ -79,28 +79,49 @@ export type NumberCheckResult = { ok: true; values: CheckedValue[] } | ({ ok: fa
 // Zero-width and bidirectional marks join the letters around them ("Rev<ZWSP>enue" is "Revenue"); other control
 // characters and line breaks are spaces.
 const ZERO_WIDTH = new RegExp("[\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]", "gu");
+const ZERO_WIDTH_ONE = new RegExp(ZERO_WIDTH.source, "u");
 const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "gu");
 
-/** Text as the check compares it: compatibility-normalised, invisible and bidirectional marks removed, runs of
- * white space one space, lower case. Both the message and the names go through it, so a name written with a no-break
- * space still matches. */
+/** Text as the check compares names: compatibility-normalised, invisible and bidirectional marks removed, runs of
+ * white space one space, lower case. Only names and the Metric text go through it; numbers never do, because
+ * normalising rewrites digits ("5\u00b2" would become "52", a full-width "42" would become "42"). */
 export function foldText(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(new RegExp("[\\u00a0\\u202f\\u2009]", "gu"), " ")
-    .replace(ZERO_WIDTH, "")
-    .replace(CONTROL, " ")
-    .replace(/\s+/gu, " ")
-    .trim()
-    .toLocaleLowerCase("en");
+  return foldWithMap(text).text;
 }
+
+/** The message folded for name matching, and for each folded character the place of its source in the original. */
+function foldWithMap(original: string): { text: string; map: number[] } {
+  let text = "";
+  const map: number[] = [];
+  let at = 0;
+  for (const ch of original) {
+    const index = at;
+    at += ch.length;
+    if (ZERO_WIDTH_ONE.test(ch)) continue;
+    const norm = ch.normalize("NFKC");
+    const folded = /^[\s\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/u.test(norm) ? " " : norm.toLocaleLowerCase("en");
+    for (const c of folded) {
+      if (c === " " && (text === "" || text.endsWith(" "))) continue;
+      for (let k = 0; k < c.length; k++) map.push(index);
+      text += c;
+    }
+  }
+  if (text.endsWith(" ")) {
+    text = text.slice(0, -1);
+    map.pop();
+  }
+  return { text, map };
+}
+
+/** The message as numbers are read from it: every character at its own place, only hidden marks as spaces. */
+const plainText = (original: string) => original.replace(ZERO_WIDTH, " ").replace(CONTROL, " ");
 
 const blank = (text: string, from: number, to: number) => text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
 
 // A date written with marks: 2026-08-01, 7.12. or 7.12.2026, 11/12 or 11/12/2026. Its digits are never a value.
 const DATES = [/\b\d{4}-\d{1,2}-\d{1,2}\b/gu, /(?<![\d.,])\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?![\d])/gu, /(?<![\d.,/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/gu];
 // A scale in words the reader does not know: refused, never read as the bare number.
-const UNSUPPORTED_SCALE = /^\s?(?:mio|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)\b\.?/iu;
+const UNSUPPORTED_SCALE = /^\s?(?:[kmbt](?![\p{L}\p{N}])|bn|tn|mio|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
 const PERCENT_AFTER = /^\s?(?:%|percent\b|prozent\b)/iu;
 
 type Token = {
@@ -155,9 +176,10 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
       sawYearOrDate ??= n.text;
       tokens.push({ ...base, state: "year" });
     } else if (n.value === null) tokens.push({ ...base, state: "unreadable" });
+    else if (/\p{N}/u.test(work[n.from - 1] ?? "") || /^\s?\p{N}/u.test(after)) tokens.push({ ...base, state: "unreadable" });
     else if (UNSUPPORTED_SCALE.test(after)) tokens.push({ ...base, state: "scale_unsupported" });
     else {
-      const amb = ambiguousReading(n.text);
+      const amb = ambiguousReading(n.text.replace(/\s?(?:[kKM]|bn)$/u, ""));
       tokens.push(amb ? { ...base, state: "ambiguous", asGroup: amb.asGroup, asDecimal: amb.asDecimal } : base);
     }
   }
@@ -168,7 +190,8 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
 
 type Occurrence = { metric: string; from: number; to: number };
 
-function occurrencesOf(text: string, metrics: readonly CheckMetric[]): Occurrence[] {
+function occurrencesOf(folded: { text: string; map: number[] }, metrics: readonly CheckMetric[]): Occurrence[] {
+  const { text, map } = folded;
   const all: Occurrence[] = [];
   for (const m of metrics) {
     for (const raw of m.names) {
@@ -178,7 +201,8 @@ function occurrencesOf(text: string, metrics: readonly CheckMetric[]): Occurrenc
         const before = text[at - 1];
         const after = text[at + name.length];
         if ((before && /[\p{L}\p{N}]/u.test(before)) || (after && /[\p{L}\p{N}]/u.test(after))) continue;
-        all.push({ metric: m.key, from: at, to: at + name.length });
+        // Places in the original message, so they line up with the tokens.
+        all.push({ metric: m.key, from: map[at], to: map[at + name.length - 1] + 1 });
       }
     }
   }
@@ -245,12 +269,14 @@ export function checkProposedNumbers(ctx: NumberCheckContext, proposed: readonly
     if (!byKey.has(p.metric)) return { ok: false, reason: "unknown_metric", metric: p.metric };
     if (typeof p.value !== "number" || !Number.isFinite(p.value)) return { ok: false, reason: "unreadable_number", token: String(p.value) };
   }
-  const text = foldText(ctx.message);
-  const { tokens, sawYearOrDate } = tokensOf(ctx, text);
+  // Numbers are read from the message as typed (digits are never normalised); names from a folded copy whose
+  // places map back to it.
+  const plain = plainText(ctx.message);
+  const { tokens, sawYearOrDate } = tokensOf(ctx, plain);
   // The tokens that can be a value at all; a year is only noted for the message to the person.
   const candidates = tokens.filter((t) => t.state !== "year");
   if (!candidates.length) return sawYearOrDate ? { ok: false, reason: "date_or_year", token: sawYearOrDate } : { ok: false, reason: "no_number" };
-  const names = occurrencesOf(text, ctx.metrics);
+  const names = occurrencesOf(foldWithMap(ctx.message), ctx.metrics);
   const paired = pair(names, candidates);
   const used = new Set<number>();
   const values: CheckedValue[] = [];
@@ -298,7 +324,6 @@ export type TargetCheckResult = { ok: true } | { ok: false; reason: "target_not_
 export function checkNamedTarget(message: string, targets: readonly TargetName[], proposedKey: string): TargetCheckResult {
   if (typeof message !== "string" || message.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: "message_too_long" };
   if (!targets.some((t) => t.key === proposedKey)) return { ok: false, reason: "unknown_target" };
-  const text = foldText(message);
-  const named = occurrencesOf(text, targets.map((t) => ({ key: t.key, names: t.names, percent: false })));
+  const named = occurrencesOf(foldWithMap(message), targets.map((t) => ({ key: t.key, names: t.names, percent: false })));
   return named.some((o) => o.metric === proposedKey) ? { ok: true } : { ok: false, reason: "target_not_named" };
 }

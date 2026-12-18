@@ -93,3 +93,43 @@ describe("names", () => {
     expect(s.text).toContain("Rev &lt;!channel&gt;");
   });
 });
+
+describe("values and lookalikes", () => {
+  const hostile = { decimals: 0, unit: "<!channel> [x](https://evil.example) *b*", unit_position: "after" } as never;
+  it("escapes a hostile unit for every channel, in every place a value is written", () => {
+    for (const channel of ["slack", "telegram", "teams", "whatsapp"] as const) {
+      const ctx = { ...base, channel };
+      const texts = [
+        summariseRecord([item({ unit: hostile })], ctx).text,
+        summariseRecord([item({ unit: hostile }), item({ unit: hostile, metricKey: "o", metricName: "Orders" })], ctx).text,
+        summariseUndo({ metricKey: "o", metricName: "Orders", periodLabel: "P", unit: hostile, current: { kind: "value", value: 1 }, mayReadCurrent: true }, ctx).text,
+      ];
+      for (const t of texts) {
+        if (channel !== "whatsapp") expect(t).not.toContain("<!channel>");
+        expect(t).not.toContain("://");
+        if (channel === "teams") expect(t).toContain("\\[x\\]");
+        if (channel === "slack" || channel === "telegram") expect(t).toContain("&lt;!channel&gt;");
+      }
+    }
+  });
+  it("compares the token with the unescaped value", () => {
+    const unitEur = { decimals: 0, unit: "<", unit_position: "after" } as never;
+    expect(summariseRecord([item({ unit: unitEur, token: "42 <" })], base).text).not.toContain("you wrote");
+  });
+  const distinctLabels = (names: { key: string; name: string }[]) => {
+    const labels = names.map((n) => shownMetricName(n.name, n.key, names));
+    expect(new Set(labels.map((x) => x.toLowerCase())).size).toBe(names.length);
+    for (const x of labels) expect(Array.from(x).length).toBeLessThanOrEqual(60);
+    return labels;
+  };
+  it("keeps clashing labels distinct and within 60 characters", () => {
+    const long = "Revenue from the large enterprise customers in the northern region of the country ";
+    distinctLabels([{ key: "a", name: `${long}one` }, { key: "b", name: `${long}two` }]);
+    // They differ only after the 60th character, only at the very end, only in case, only in spacing.
+    distinctLabels([{ key: "a", name: `${long}x` }, { key: "b", name: `${long}y` }]);
+    distinctLabels([{ key: "rev-1", name: "Revenue" }, { key: "rev-2", name: "REVENUE" }]);
+    distinctLabels([{ key: "rev-1", name: "Revenue north" }, { key: "rev-2", name: "Revenue  north" }]);
+    distinctLabels([{ key: "k".repeat(40) + "a", name: "Same" }, { key: "k".repeat(40) + "b", name: "same" }]);
+    distinctLabels([{ key: "a", name: `${long}ONE` }, { key: "b", name: `${long}one` }]);
+  });
+});

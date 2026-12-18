@@ -44,31 +44,42 @@ export function escapeForChannel(text: string, channel: SummaryChannel, max = SH
   }
 }
 
-/** What the name of a Metric shows. Where another Metric the person may write shares the shown start (the name cut
- * to the same text) the part that differs is shown, and where only spaces or case differ, its key too, so two near
- * identical names cannot be mixed up in one tap. */
+// A short stand-in for a key that is too long to show whole: its start and a checksum of all of it.
+function keyLabel(key: string): string {
+  const k = collapseName(key);
+  if (Array.from(k).length <= 20) return k;
+  let h = 0x811c9dc5;
+  for (const c of k) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193) >>> 0;
+  return `${Array.from(k).slice(0, 6).join("")}…${h.toString(16).padStart(8, "0")}`;
+}
+
+/** What the name of a Metric shows, within 60 characters. Where another Metric the person may write shares the shown
+ * start (the names cut to the same text, compared without regard to case) the part that differs is shown; where only
+ * case or spacing differs, the key is shown as well, so two near identical names cannot be mixed up in one tap. */
 export function shownMetricName(name: string, key: string, writable: readonly { key: string; name: string }[]): string {
   const mine = collapseName(name);
   const shown = cut(mine, SHOWN_NAME_LENGTH);
   const clash = writable.filter((o) => o.key !== key && cut(collapseName(o.name), SHOWN_NAME_LENGTH).toLowerCase() === shown.toLowerCase());
   if (!clash.length) return shown;
   const mineChars = Array.from(mine);
+  const low = Array.from(mine.toLowerCase());
   let diff = 0;
   let same = false;
   for (const o of clash) {
-    const other = Array.from(collapseName(o.name));
+    const other = Array.from(collapseName(o.name).toLowerCase());
     let i = 0;
-    while (i < mineChars.length && i < other.length && mineChars[i] === other[i]) i++;
+    while (i < low.length && i < other.length && low[i] === other[i]) i++;
     // The first place that tells this name from every clashing one is the latest of the first differences.
     diff = Math.max(diff, i);
-    if (collapseName(o.name).toLowerCase() === mine.toLowerCase()) same = true;
+    if (i >= low.length && i >= other.length) same = true;
   }
   // Names that differ only in case or spacing: the key tells them apart.
-  if (same || diff >= mineChars.length) return `${cut(mine, SHOWN_NAME_LENGTH - 12)} (${cut(collapseName(key), 24)})`;
-  // Both names are longer than what is shown, so the difference lies past the start: show start and difference.
+  if (same || diff >= mineChars.length) return `${cut(mine, 36)} (${keyLabel(key)})`;
+  // Both names are longer than what is shown, so the difference lies past the start: show start and difference, and
+  // the key as well, so the label of each is its own whatever the other names are.
   const from = Math.max(20, diff - 8);
-  const more = from + 30 < mineChars.length ? "…" : "";
-  return `${mineChars.slice(0, 20).join("")}… ${mineChars.slice(from, from + 30).join("")}${more}`;
+  const more = from + 20 < mineChars.length ? "…" : "";
+  return `${mineChars.slice(0, 12).join("")}… ${mineChars.slice(from, from + 20).join("")}${more} (${keyLabel(key)})`;
 }
 
 /** What the asker may know of the state before. `value` only when they may read it. */
@@ -112,23 +123,27 @@ export type SummaryWords = { yes: string; no: string };
 /** A summary for the person: text and the words of its buttons. */
 export type ProposalSummary = { text: string } & SummaryWords;
 
-const name = (ctx: SummaryContext, key: string, n: string) => escapeForChannel(shownMetricName(n, key, ctx.writable), ctx.channel);
+/** A value as the Workspace writes it, escaped for the channel: a Metric's unit is text somebody typed. */
+const shownValue = (unit: ValueUnit, v: number, ctx: SummaryContext) => escapeForChannel(formatValue(unit, v, ctx.style), ctx.channel, 60);
+
+const name = (ctx: SummaryContext, key: string, n: string) => escapeForChannel(shownMetricName(n, key, ctx.writable), ctx.channel, 80);
 
 function beforeWords(i: RecordSummaryItem, ctx: SummaryContext): string {
   const l = ctx.language;
   // An add-up Metric never shows its total, whatever was handed in.
   if (i.addsUp) return "";
   if (i.before.kind === "empty") return say(l, "now empty", "bisher leer");
-  if (i.before.kind === "value" && i.mayReadBefore) return say(l, `now ${formatValue(i.unit, i.before.value, ctx.style)}`, `jetzt ${formatValue(i.unit, i.before.value, ctx.style)}`);
+  if (i.before.kind === "value" && i.mayReadBefore) return say(l, `now ${shownValue(i.unit, i.before.value, ctx)}`, `jetzt ${shownValue(i.unit, i.before.value, ctx)}`);
   if (i.before.kind === "value" || i.before.kind === "exists") return say(l, "a value is there", "ein Wert ist schon da");
   return "";
 }
 
 function line(i: RecordSummaryItem, ctx: SummaryContext, several: boolean): string {
   const l = ctx.language;
-  const shown = formatValue(i.unit, i.value, ctx.style);
+  const plainShown = formatValue(i.unit, i.value, ctx.style);
+  const shown = shownValue(i.unit, i.value, ctx);
   const notes: string[] = [];
-  if (i.token !== undefined && i.token !== "" && i.token !== shown) notes.push(say(l, `you wrote "${escapeForChannel(i.token, ctx.channel, 24)}"`, `du hast „${escapeForChannel(i.token, ctx.channel, 24)}“ geschrieben`));
+  if (i.token !== undefined && i.token !== "" && i.token !== plainShown) notes.push(say(l, `you wrote "${escapeForChannel(i.token, ctx.channel, 24)}"`, `du hast „${escapeForChannel(i.token, ctx.channel, 24)}“ geschrieben`));
   const before = beforeWords(i, ctx);
   if (before) notes.push(before);
   const wait = i.outcome === "wait_for_approval" ? (several ? say(l, "waits for approval", "wartet auf Freigabe") : "") : "";
@@ -150,10 +165,11 @@ export function summariseRecord(items: readonly RecordSummaryItem[], ctx: Summar
   const no = say(l, "No", "Nein");
   if (items.length === 1) {
     const i = items[0];
-    const shown = formatValue(i.unit, i.value, ctx.style);
+    const plainShown = formatValue(i.unit, i.value, ctx.style);
+  const shown = shownValue(i.unit, i.value, ctx);
     const adds = i.addsUp || i.outcome === "added_to_existing";
     const where = `${name(ctx, i.metricKey, i.metricName)}, ${escapeForChannel(i.periodLabel, ctx.channel, 40)}`;
-    const token = i.token !== undefined && i.token !== "" && i.token !== shown ? ` ${say(l, `(you wrote "${escapeForChannel(i.token, ctx.channel, 24)}")`, `(du hast „${escapeForChannel(i.token, ctx.channel, 24)}“ geschrieben)`)}` : "";
+    const token = i.token !== undefined && i.token !== "" && i.token !== plainShown ? ` ${say(l, `(you wrote "${escapeForChannel(i.token, ctx.channel, 24)}")`, `(du hast „${escapeForChannel(i.token, ctx.channel, 24)}“ geschrieben)`)}` : "";
     const head = adds ? say(l, `Add ${shown} to ${where}?`, `${shown} zu ${where} hinzufügen?`) : say(l, `Record ${shown} for ${where}?`, `${shown} für ${where} eintragen?`);
     const before = beforeWords(i, ctx);
     const text = [`${head}${token}${before ? ` ${before.charAt(0).toUpperCase()}${before.slice(1)}.` : ""}${waits ? ` ${approvalSentence(l)}` : ""}`, ...workspace].join("\n");
@@ -179,7 +195,7 @@ export type UndoSummaryItem = {
 export function summariseUndo(item: UndoSummaryItem, ctx: SummaryContext): ProposalSummary {
   const l = ctx.language;
   const where = `${name(ctx, item.metricKey, item.metricName)}, ${escapeForChannel(item.periodLabel, ctx.channel, 40)}`;
-  const now = item.current.kind === "value" && item.mayReadCurrent ? ` ${say(l, `Now: ${formatValue(item.unit, item.current.value, ctx.style)}.`, `Jetzt: ${formatValue(item.unit, item.current.value, ctx.style)}.`)}` : "";
+  const now = item.current.kind === "value" && item.mayReadCurrent ? ` ${say(l, `Now: ${shownValue(item.unit, item.current.value, ctx)}.`, `Jetzt: ${shownValue(item.unit, item.current.value, ctx)}.`)}` : "";
   const workspace = ctx.workspaceName ? [`Workspace: ${escapeForChannel(ctx.workspaceName, ctx.channel)}`] : [];
   const text = [say(l, `Take back the last value of ${where}?${now}`, `Den letzten Wert von ${where} zurücknehmen?${now}`), ...workspace].join("\n");
   return { text, yes: say(l, "Yes, take it back", "Ja, zurücknehmen"), no: say(l, "No", "Nein") };
