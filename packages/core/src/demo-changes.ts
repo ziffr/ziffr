@@ -417,6 +417,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "ask-ziffr-actions:replaceAskKey",
     "ask-ziffr-actions:removeAskKey",
     "ask-ziffr-actions:setAskEnabled",
+    "ask-ziffr-actions:setAskChatWrites",
     "ask-ziffr-actions:setAskLimits",
     "settings-actions:renameOrganisation",
     "organisation/people/actions:makeOrganisationAdmin",
