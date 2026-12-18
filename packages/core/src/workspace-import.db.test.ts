@@ -416,6 +416,40 @@ describe("a file with a Rating", () => {
     expect(status.counts).toMatchObject({ metrics: 1, values: 1, ratingValuesSkipped: 3 });
     void w;
   });
+  it("keeps a Rating's target Step that is one of the Scale's Steps (Targets for Ratings; the file check refuses any other, see pack-rating-file.test.ts)", async () => {
+    const { person, email } = await importer();
+    const steps = [{ label: "Low", value: 1 }, { label: "High", value: 2 }];
+    const file = (target: object): never => [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Rated target", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "mood", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Mood", kind: "rating", scale: steps, ...target } as never },
+    ] as never;
+    expect(await run(person, file({ targetMin: 2 }))).toMatchObject({ status: "done", problem: null });
+  });
+  it("does not abort on a Rating's targets of an older file: leaves out the target by period and the end its Polarity does not use, and counts them", async () => {
+    const { person, email } = await importer();
+    const steps = [{ label: "Low", value: 1 }, { label: "Middle", value: 2 }, { label: "High", value: 3 }];
+    const status = await run(person, [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Old ratings", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "mood", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Mood", kind: "rating", scale: steps, targetMin: 2, targetMax: 3 } as never },
+      { kind: "metric", id: "r2", key: "stress", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Stress", kind: "rating", scale: steps, polarity: "lower", targetMin: 1, targetMax: 2 } as never },
+      { kind: "metric", id: "r3", key: "plain", metric: { ...metricDoc, name: "Plain" } },
+      { kind: "target", metric: "r1", period: "2026-04-01", min: 2 },
+      { kind: "target", metric: "r2", period: "2026-04-01", max: 2 },
+      { kind: "target", metric: "r3", period: "2026-04-01", min: 5 },
+      { kind: "value", metric: "r1", period: "2026-04-01", value: 2 },
+    ]);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    // Two ends dropped (one per Rating) and two period targets; the Number Metric keeps its target; every Metric exists.
+    expect(status.counts).toMatchObject({ metrics: 3, targets: 1, values: 1, ratingTargetsLeftOut: 4 });
+    const rows = (await db().from("metrics").select("id, name").eq("workspace_id", status.workspaceId!)).data ?? [];
+    expect(rows).toHaveLength(3);
+    const opened = await openRows("metrics", status.workspaceId!, (await db().from("metrics").select("id, name, target_min, target_max, target_min_sealed, target_max_sealed").eq("workspace_id", status.workspaceId!)).data ?? []);
+    const by = Object.fromEntries(opened.map((m) => [m.name as string, [m.target_min, m.target_max]]));
+    expect(by.Mood).toEqual([2, null]);
+    expect(by.Stress).toEqual([null, 2]);
+  });
   it("keeps Not applicable (-1) where the Scale has that Step and drops it where it has not", async () => {
     const { person, email } = await importer();
     const steps = [{ label: "Low", value: 1 }, { label: "High", value: 2 }];

@@ -20,6 +20,15 @@ describe("a Rating in a Metric file", () => {
     expect(check({ scale: [{ label: "A", value: 5000 }, { label: "B", value: 5001 }] }).ok).toBe(false);
     expect(check({ scale: steps, submissionRule: "add" }).ok).toBe(false);
   });
+  it("keeps a Rating's Target a Step of its Scale, in the bound its Polarity fits (Targets for Ratings)", () => {
+    expect(check({ scale: steps, targetMin: 2 })).toMatchObject({ ok: true });
+    expect(check({ scale: steps, polarity: "lower", targetMax: 1 })).toMatchObject({ ok: true });
+    expect(check({ scale: steps, targetMin: 1.5 }).ok).toBe(false); // not a Step
+    expect(check({ scale: steps, targetMin: -1 }).ok).toBe(false); // Not applicable is never the Target
+    expect(check({ scale: steps, targetMax: 2 }).ok).toBe(false); // higher takes targetMin
+    expect(check({ scale: steps, polarity: "lower", targetMin: 1 }).ok).toBe(false);
+    expect(check({ scale: steps, polarity: "target", targetMin: 1 }).ok).toBe(false);
+  });
   it("is refused by the format before /4 with its own words", () => {
     const r = check({ format: "ziffr.metric/9", scale: steps });
     expect(r.ok).toBe(false);

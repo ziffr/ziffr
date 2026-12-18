@@ -650,7 +650,8 @@ export class WorkspaceExportChecker {
         if (this.metricKeys.has(r.key)) at("key", `“${r.key}” is the key of the Metric on line ${this.metricKeys.get(r.key)} already: every Metric needs a key of its own.`);
         this.metricKeys.set(r.key, this.n);
         const sound = doc("metric", "Metric", L.metricBytes, r.metric);
-        const res = sound ? checkMetricFileValue(r.metric, undefined, EXPORT_METRIC_SCHEMAS) : undefined;
+        // A Rating of a file made before its Target was one end may carry both: the import keeps the end its Polarity fits, so the check looks at that one.
+        const res = sound ? checkMetricFileValue(ratingOneEnd(r.metric), undefined, EXPORT_METRIC_SCHEMAS) : undefined;
         if (res) merge("metric", res);
         const m = res && res.ok ? res.value : (r.metric as MetricFile);
         this.metrics.set(r.id, { key: r.key, period: m.period, line: this.n, derived: m.formula !== undefined, adds: [m.period, m.aggregation, m.unit ?? "", m.valueFormat ?? "number"].join("\u0000"), aggregation: m.aggregation });
@@ -919,6 +920,17 @@ export function exportDocumentProblem(kind: ExportDocumentKind, value: unknown):
       return first(res.ok ? refusedOutsidePack(res, Object.values(deckTemplateReferences(res.value)).flat(), new Map()) : res);
     }
   }
+}
+
+/** A Rating's Metric document with only the Target end its Polarity fits (as the import keeps it); anything else as it is. */
+function ratingOneEnd(doc: unknown): unknown {
+  const d = doc as Record<string, unknown> | null;
+  if (!d || typeof d !== "object" || d.kind !== "rating") return doc;
+  const drop = d.polarity === "lower" ? "targetMin" : d.polarity === "higher" || d.polarity === undefined ? "targetMax" : null;
+  if (!drop || !(drop in d)) return doc;
+  const rest = { ...d };
+  delete rest[drop];
+  return rest;
 }
 
 /** Whether a record of one Metric's numbers (a value, a target or a projection) would pass the file's checks on its own:

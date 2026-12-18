@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { scaleView } from "@ziffr/core/scale-view";
-import { RatingHistory, RatingLatest, noteReadFor, ratingBlocks, tabsFor } from "./rating-overview";
+import { RatingHistory, RatingLatest, noteReadFor, ratingBlocks } from "./rating-overview";
 
 const STATUS = [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }];
 const TEN = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
@@ -55,13 +55,39 @@ describe("RatingHistory", () => {
   });
 });
 
-describe("what a Rating's page leaves out", () => {
-  const TABS = [{ id: "overview" }, { id: "targets" }, { id: "history" }];
-  it("drops the Targets tab for a Rating, and opens the Overview where it was asked", () => {
-    expect(tabsFor({ kind: "rating" }, TABS, "targets")).toEqual({ tabs: [{ id: "overview" }, { id: "history" }], tab: "overview" });
+describe("a Rating's Target (Targets for Ratings)", () => {
+  const words = { period: (p: string) => `W ${p}`, short: (p: string) => p, unapproved: () => undefined };
+  const html = (m: object, values: { period: string; value: number }[]) => {
+    const blocks = ratingBlocks({ scale: STATUS, polarity: "higher", period: "week", ...m }, words, values, {}, undefined);
+    return renderToStaticMarkup(<>{blocks.latest}{blocks.history}</>);
+  };
+  it("marks the target Step on the bar and in the legend, and says Target met in words", () => {
+    const out = html({ target_min: 3 }, [{ period: "a", value: 4 }]);
+    expect(out).toContain('data-testid="scale-target"');
+    expect(text(out)).toContain("Target: On track or better");
+    expect(text(out)).toContain("Target met");
+    expect(text(out)).toContain("· target");
   });
-  it("leaves a Number Metric's tabs and notes read as they were", () => {
-    expect(tabsFor({ kind: "number" }, TABS, "targets")).toEqual({ tabs: TABS, tab: "targets" });
+  it("says Below target when the latest Step is short of it", () => {
+    expect(text(html({ target_min: 3 }, [{ period: "a", value: 2 }]))).toContain("Below target");
+  });
+  it("judges nothing for Not applicable, but still shows the target", () => {
+    const out = text(html({ target_min: 3 }, [{ period: "a", value: -1 }]));
+    expect(out).toContain("Target: On track or better");
+    expect(out).not.toMatch(/Target met|Below target/);
+  });
+  it("shows nothing about a target when there is none", () => {
+    const out = html({}, [{ period: "a", value: 2 }]);
+    expect(out).not.toContain("scale-target");
+    expect(text(out)).not.toContain("Target:");
+  });
+  it("words a lower-is-better target as or lower", () => {
+    expect(text(html({ polarity: "lower", target_max: 2 }, [{ period: "a", value: 1 }]))).toContain("Target: At risk or lower");
+  });
+});
+
+describe("what a Rating's page leaves out", () => {
+  it("leaves a Number Metric's notes read as they were", () => {
     const rows = [{ id: 4, period_start: "2026-01-01" }];
     expect(noteReadFor({ kind: "number" }, [], rows)).toEqual({ history: false, rows, points: [] });
   });

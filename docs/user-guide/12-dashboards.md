@@ -172,7 +172,7 @@ A widget that shows an **Archived Metric** keeps drawing its history and is mark
 
 ### A Goal tile
 
-A **Goal tile** shows one Rating: its title, its Owner, the latest Step with a coloured dot and the whole Scale as a bar, worst to best, with the latest Step ringed and the names of both ends beneath. Under it the tile says which Step came before ("Last <period>: <Step>") and the first sentence of the latest note. Before the first check-in the bar is empty and the tile says "No check-in yet". The tile does not spell out what each Step means: open the Rating for that.
+A **Goal tile** shows one Rating: its title, its Owner, the latest Step with a coloured dot and the whole Scale as a bar, worst to best, with the latest Step ringed and the names of both ends beneath. Under it the tile says which Step came before ("Last <period>: <Step>") and the first sentence of the latest note. Before the first check-in the bar is empty and the tile says "No check-in yet". Where the Rating has a target, a small tick marks that Step on the bar and the tile says "Target: On track or better" with **Target met** or **Below target** for the latest check-in. A Snapshot or frozen View Link keeps the target it was made with. The tile does not spell out what each Step means: open the Rating for that.
 
 ### Filling a Widget Template's Slots
 

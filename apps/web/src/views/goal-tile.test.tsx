@@ -42,4 +42,13 @@ describe("GoalTile", () => {
     expect(html).not.toContain('data-current="true"');
     expect(html).toContain("Last 2027-01: Off");
   });
+  it("marks the Target Step and says Target met or Below target, read from the Metric it is given (so a frozen copy keeps its own)", () => {
+    const met = renderToStaticMarkup(<GoalTile metric={{ ...(metric as object), target_min: 2, target_max: null } as never} data={data()} />);
+    expect(met).toContain('data-testid="scale-target"');
+    expect(met).toContain("Target: Mid or better");
+    expect(met).toContain("Target met");
+    const below = renderToStaticMarkup(<GoalTile metric={{ ...(metric as object), target_min: 2, target_max: null } as never} data={data({ series: { mood: [{ period: "2027-01", value: 1 }] } })} />);
+    expect(below).toContain("Below target");
+    expect(renderToStaticMarkup(<GoalTile metric={metric} data={data()} />)).not.toContain("Target:");
+  });
 });

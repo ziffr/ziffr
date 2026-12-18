@@ -124,6 +124,20 @@ export function nearestStep(scale: Scale, average: number): Step | null {
 /** Whether a target given as a Step number is allowed for a Scale: null (no target) or one of its numbered Steps. */
 export const isTargetStep = (scale: Scale, v: number | null): boolean => v === null || stepOfNumber(scale, v) !== null;
 
+/** Why a Rating's Target is refused, or null (spec 0122, Targets for Ratings): it is one numbered Step of the Scale (never Not applicable, -1, nor a number between Steps), in the
+ * one bound the Polarity fits (at least where higher is better, at most where lower is better); "closer to target" offers none. `min` and `max` are the Target Range's bounds. */
+export function ratingTargetRefusal(scale: Scale, polarity: unknown, min: unknown, max: unknown): string | null {
+  const bound = (v: unknown): number | null | "bad" => (v === null || v === undefined ? null : typeof v === "number" && Number.isFinite(v) ? v : "bad");
+  const lo = bound(min);
+  const hi = bound(max);
+  if (lo === "bad" || hi === "bad") return "A Rating's target is one of the Steps of its Scale.";
+  if (lo === null && hi === null) return null;
+  if (polarity !== "higher" && polarity !== "lower") return "A Rating whose better is \"closer to target\" has no Step to reach. Choose higher or lower is better to set a target.";
+  if (polarity === "higher" && hi !== null) return "A Rating's target is a Step to reach: where higher is better it is the lowest Step that counts, with no upper end.";
+  if (polarity === "lower" && lo !== null) return "A Rating's target is a Step to reach: where lower is better it is the highest Step that counts, with no lower end.";
+  return isTargetStep(scale, polarity === "higher" ? lo : hi) ? null : "A Rating's target is one of the Steps of its Scale.";
+}
+
 /** The In-period Aggregation rules (Submission Rules) a Rating allows: a check-in replaces the period's Step or is refused when there is one. Steps are never added up or kept beside each other as a total. */
 export const RATING_SUBMISSION_RULES = ["overwrite", "reject"] as const;
 
@@ -139,11 +153,11 @@ export function ratingChangeRefusal(current: Record<string, unknown>, next: Reco
   if ("submission_rule" in next && !(RATING_SUBMISSION_RULES as readonly unknown[]).includes(next.submission_rule)) return "A Rating takes one check-in per period: its rule is to replace the value or to refuse a second one.";
   // A Step is no amount, so no range of amounts applies: -1 (Not applicable) would lie outside it. Clearing one is allowed.
   for (const col of ["allowed_min", "allowed_max"]) if (col in next && next[col] !== null && next[col] !== undefined) return "A Rating has no allowed range: its values are Steps of its Scale.";
-  for (const col of ["target_min", "target_max"]) {
-    const v = col in next ? next[col] : current[col];
-    const n = v === null || v === undefined ? null : Number(v);
-    if (n !== null && !Number.isFinite(n)) return "A Rating's target is one of the Steps of its Scale.";
-    if (!isTargetStep(scale, n)) return "A Rating's target is one of the Steps of its Scale.";
+  // The Target: one Step, in the one bound the final Polarity fits. Checked when a target column or the Polarity is written, so a row older than this rule can still be edited otherwise.
+  if ("target_min" in next || "target_max" in next || "polarity" in next) {
+    const at = (col: string) => (col in next ? next[col] : current[col]);
+    const why = ratingTargetRefusal(scale, at("polarity"), at("target_min"), at("target_max"));
+    if (why) return why;
   }
   return null;
 }

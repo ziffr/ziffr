@@ -536,7 +536,7 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
     last.set(period, value);
   }
   // A Rating takes no Projection and only Steps as Targets (spec 0122): refused before anything is written.
-  try { assertSeriesFitsRating(metric, kind, [...last.values()].filter((v) => v !== null)); } catch (e) { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; }
+  try { assertSeriesFitsRating(metric, kind); } catch (e) { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; }
   const keyName = actor.key ? await nameOf(actor) : null;
   const note = keyName ? `Through the API (key “${keyName}”)` : "Through the API";
   const saves = await sealedSeriesSaves(actor.workspaceId, metric.id as number, kind, [...last].filter(([, v]) => v !== null).map(([period, value]) => ({ period, value: value as number })));

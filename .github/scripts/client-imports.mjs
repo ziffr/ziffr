@@ -24,6 +24,8 @@ const PURE = new Set([
   "goal-tile",
   // How a Rating's Scale is drawn and the reader that leaves Not applicable out (spec 0122): pure, no database.
   "scale-view", "rating-reader",
+  // A Rating's Target Step and how it is judged (spec 0122): pure, no database.
+  "rating-target",
 ]);
 
 const files = [];
