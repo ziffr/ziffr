@@ -92,6 +92,8 @@ export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Recor
   const designed = slideTones(t);
   const darkTones = dark ? { ...slideTones({ ...t, ...dark, soft: dark.soft }), cover: dark.cover ?? designed.cover, "cover-text": dark.coverText ?? designed["cover-text"], "cover-accent": dark.coverAccent ?? designed["cover-accent"] } : null;
   const tones = Object.fromEntries((Object.keys(designed) as (keyof typeof designed)[]).map((k) => [`--tone-${k}`, darkTones && darkTones[k] !== designed[k] ? `light-dark(${designed[k]}, ${darkTones[k]})` : designed[k]]));
+  // Warn (the middling tone) is no colour a Theme names: it takes Ziffr's own orange for the Theme's ground (the darker for a pale one, the lighter for a dark one).
+  const warn = dark ? "light-dark(#A35200, #F2A24A)" : isDark(t) ? "#F2A24A" : "#A35200";
   const pick = (k: "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "good" | "bad" | "band", base: string = t[k]) => (dark ? `light-dark(${base}, ${dark[k]})` : base);
   const dataAt = (i: number, fallback: string) => (dark && t.data[i] ? `light-dark(${t.data[i]}, ${dark.data[i] ?? dark.data[dark.data.length - 1]})` : t.data[i] ?? fallback);
   t = { ...t, canvas: pick("canvas"), surface: pick("surface"), ink: pick("ink"), muted: pick("muted"), rule: pick("rule"), accent: pick("accent"), good: pick("good"), bad: pick("bad"), band: pick("band"), data: [0, 1, 2, 3, 4].map((i) => dataAt(i, "")).filter(Boolean) };
@@ -113,6 +115,7 @@ export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Recor
     "--sidebar": t.surface, "--sidebar-foreground": t.ink, "--sidebar-primary": t.ink, "--sidebar-primary-foreground": t.surface,
     "--sidebar-accent": hover, "--sidebar-accent-foreground": t.ink, "--sidebar-border": t.rule, "--sidebar-ring": t.accent,
     "--good": t.good, "--good-ground": mix(t.good, t.surface, 10), "--bad": t.bad, "--bad-ground": mix(t.bad, t.surface, 8),
+    "--warn": warn, "--warn-ground": mix(warn, t.surface, 10),
     "--target-band": t.band, "--slide-soft": tones["--tone-soft"],
     "--font-heading": heading, "--font-sans": body, "--font-mono": figures, "--font-deck": body,
     "--tl-font-sans": body, "--tl-font-serif": heading,

@@ -26,6 +26,8 @@
   --color-good-ground: var(--good-ground);
   --color-bad: var(--bad);
   --color-bad-ground: var(--bad-ground);
+  --color-warn: var(--warn);
+  --color-warn-ground: var(--warn-ground);
   --color-target-band: var(--target-band);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);

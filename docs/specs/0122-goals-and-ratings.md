@@ -70,7 +70,7 @@ Where Ratings are summarised (a Dashboard summary, slice 4's Key Results), by Sc
 - **Numeric scales** (1 to 10, 1 to 5, 1 to 4 and a custom numeric one) roll up as the **average of the Step numbers**, shown with the nearest Step label. Example: five Ratings on 1 to 5 hold 4, 4, 3, 4, 3; the average is 3.6 of 5, and with 3 labelled "On track" and 4 "Ahead", the nearest Step is 4, so it reads "3.6 of 5, nearest Ahead". On a tie, the lower Step wins (the careful side). The average is shown as an average, never as a Step.
 - **Yes / Maybe / No and Yes / No** roll up as **counts per Step and a share**. Example: five Ratings, three Yes, one Maybe, one No, read "3 Yes, 1 Maybe, 1 No (60% Yes)".
 - **Not applicable** is left out of every roll-up, and from the base of the share.
-- **Ratings of different Scales are never averaged together.** A roll-up over mixed Scales counts only per Goal status: each Rating is put in good, middling or bad by its Polarity and Step (the top third of its Scale, the middle, the bottom), and the roll-up reads "4 good, 2 middling, 1 bad". Example: a 1 to 5 Rating at 4, a 1 to 10 Rating at 5 and a Yes at "Yes" read "2 good, 1 middling".
+- **Ratings of different Scales are never averaged together.** A roll-up over mixed Scales counts only per Goal status: each Rating is put in good, middling or bad by its Polarity and Step (by its place on the Scale: the preset Scales name their good, middling and bad Steps, a custom Scale takes the bottom 30%, the middle and the top 30%; see `stepTone`), and the roll-up reads "4 good, 2 middling, 1 bad". Example: a 1 to 5 Rating at 4, a 1 to 10 Rating at 5 and a Yes at "Yes" read "2 good, 1 middling".
 
 ## Data model sketch
 

@@ -40,7 +40,7 @@ The command above copies them from where the repository keeps them ([`scripts/br
 ## Three layers
 
 - **primitive**: the raw colour ramps. Nothing outside `tokens.json` names one.
-- **semantic**: what components use. The colour names are shadcn's (`--background`, `--primary`, `--muted-foreground`, `--chart-1`, `--sidebar` and so on) plus `--good`, `--bad` and their grounds. The scales are `--space-*`, `--text-*`, `--font-*`, `--radius`, `--shadow-card`, `--dur-*` and `--ease-*`.
+- **semantic**: what components use. The colour names are shadcn's (`--background`, `--primary`, `--muted-foreground`, `--chart-1`, `--sidebar` and so on) plus `--good`, `--bad`, `--warn` (the middle between them: orange) and their grounds. The scales are `--space-*`, `--text-*`, `--font-*`, `--radius`, `--shadow-card`, `--dur-*` and `--ease-*`.
 - **component**: only where one part needs its own value: `--radius-card`, `--radius-control`, `--target-band` and `--slide-soft` (the pale accent of a slide).
 
 shadcn's `--accent` is the ground behind a hovered item, not the accent blue. The blue is `--chart-1` and `--ring`, and `--sidebar-primary` on the dark sidebar.

@@ -16,6 +16,8 @@ import { nameHider } from "./hide-names";
 import { canEditMetric } from "./metrics";
 import { periodStart } from "./periods";
 import { openRows } from "./sealed-columns";
+import { firstSentence } from "./goal-tile";
+import { isSealed } from "./workspace-keys";
 import { isLocked, peopleToHide } from "./submissions";
 import { scrubGoalWords } from "./goal-words-scrub";
 import { restsOnTotal } from "./totals";
@@ -353,4 +355,23 @@ export async function deleteValueNoteForGood(actor: Actor, noteId: number): Prom
   // (the job that finishes it writes none). Only the call that set `erased_at` writes it, so a repeat or a second owner at the same time does not.
   if (marked) await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
   await scrubGoalWords(ws, metricId, noteId);
+}
+
+/** The longest note line shown beside "Last <period>: <Step>" (characters). */
+export const LAST_NOTE_MAX = 120;
+
+// One sentence of untrusted words as the line beside the last check-in: plain text, cut short; null for nothing or for words that did not open.
+const lineOf = (words: unknown): string | null => (typeof words === "string" && !isSealed(words) ? firstSentence(words, LAST_NOTE_MAX) : null);
+
+/** The note line of the check-in a signed-in person is about to answer after: the first sentence of the newest note standing on `period` of a Metric,
+ * for the check-in sheet. Security: it is read by `periodValueNotes`, so the rule is the screen's own: null for a period whose value this person may not
+ * see (a Guest never one waiting for approval), nothing removed, replaced or deleted for good, and a Guest's names hidden from the words. Fails closed:
+ * any trouble reading is "no note", never an error on a page that works without it. */
+export async function lastCheckInNote(actor: Actor, metricId: number, period: string): Promise<string | null> {
+  try {
+    const notes = await periodValueNotes(actor, metricId, period, { currentOnly: true });
+    return lineOf(notes?.current[0]?.words);
+  } catch {
+    return null;
+  }
 }

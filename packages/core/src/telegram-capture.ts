@@ -72,6 +72,11 @@ async function answer(actor: Actor, chatId: number, replyTo: number | undefined,
   }
 }
 
+/** Whether any Workspace has this Telegram account linked to a person who is still a member, so a stranger can be told apart. */
+export async function telegramKnows(userId: number, chatId: number): Promise<boolean> {
+  return (await sendersOf(userId, chatId)).length > 0;
+}
+
 /** A person's own message in a private chat that replies to nothing. Null where this account has no Workspace that
  * takes it, so the bot answers as to any other message. */
 export async function takeUnaskedTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured | null> {

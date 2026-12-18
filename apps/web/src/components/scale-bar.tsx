@@ -5,8 +5,8 @@ import type { GoalTone } from "@ziffr/core/goal-tile";
 import type { ScaleView } from "@ziffr/core/scale-view";
 import { cn } from "@/lib/utils";
 
-/** The Design Token fill of a tone; a middling or unknown Step is the muted ink (there is no token for it). */
-export const TONE_FILL: Record<GoalTone, string> = { good: "bg-good", bad: "bg-bad", middling: "bg-muted-foreground/60", neutral: "bg-muted-foreground/40" };
+/** The Design Token fill of a tone; a middling Step is the warning orange (`--warn`), an unknown one the muted ink. */
+export const TONE_FILL: Record<GoalTone, string> = { good: "bg-good", bad: "bg-bad", middling: "bg-warn", neutral: "bg-muted-foreground/40" };
 
 /** The bar for one Scale. `current` is the Step number to ring (none: every segment is faint, "No check-in yet"); `now` names it for a screen reader. */
 export function ScaleBar({ view, current = null, now, ends = true, className }: { view: ScaleView; current?: number | null; /** The words of the current Step for the screen reader's line; defaults to its label. */ now?: string; ends?: boolean; className?: string }) {

@@ -24,7 +24,7 @@ export const LOOK_GROUPS: readonly LookGroup[] = [
   { id: "backgrounds", label: "Backgrounds", hint: "The page and the surfaces on it.", variables: [c("background", "Page"), c("card", "Cards"), c("popover", "Menus and panels"), c("secondary", "Quiet buttons"), c("muted", "Quiet areas"), c("accent", "Hover and selected"), c("target-band", "Target band")] },
   { id: "text", label: "Text", hint: "Writing on those surfaces.", variables: [c("foreground", "Text on the page"), c("card-foreground", "Text on cards"), c("popover-foreground", "Text in menus"), c("secondary-foreground", "Text on quiet buttons"), c("muted-foreground", "Fainter text"), c("accent-foreground", "Text on hover and selected")] },
   { id: "borders", label: "Borders", hint: "Lines and field edges.", variables: [c("border", "Lines"), c("input", "Field edges")] },
-  { id: "status", label: "Status", hint: "Good, bad and warning values.", variables: [c("good", "Good"), c("good-ground", "Good, background"), c("bad", "Bad"), c("bad-ground", "Bad, background")] },
+  { id: "status", label: "Status", hint: "Good, bad and warning values.", variables: [c("good", "Good"), c("good-ground", "Good, background"), c("bad", "Bad"), c("bad-ground", "Bad, background"), c("warn", "Warning"), c("warn-ground", "Warning, background")] },
   { id: "sidebar", label: "Sidebar", hint: "The menu at the side.", variables: [c("sidebar", "Sidebar"), c("sidebar-foreground", "Text in the sidebar"), c("sidebar-primary", "Marked item"), c("sidebar-primary-foreground", "Text on the marked item"), c("sidebar-accent", "Hovered item"), c("sidebar-accent-foreground", "Text on the hovered item"), c("sidebar-border", "Sidebar lines"), c("sidebar-ring", "Sidebar focus outline")] },
   { id: "charts", label: "Charts", hint: "The colours of lines and bars, in order.", variables: [1, 2, 3, 4, 5].map((i) => c(`chart-${i}`, `Chart colour ${i}`)) },
   { id: "fonts", label: "Fonts", hint: "Ziffr's own list of fonts.", variables: [{ name: "--font-sans", label: "Text", kind: "font" }, { name: "--font-heading", label: "Headings", kind: "font" }] },
@@ -321,7 +321,7 @@ export function parseCssColour(s: string): [number, number, number, number] | nu
 /** What a clicked colour is: the text, the background or the border of the element. */
 export type PickRole = "text" | "background" | "border";
 
-const BACKGROUNDS = ["background", "card", "popover", "primary", "secondary", "muted", "accent", "destructive", "sidebar", "sidebar-accent", "sidebar-primary", "good-ground", "bad-ground", "target-band", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
+const BACKGROUNDS = ["background", "card", "popover", "primary", "secondary", "muted", "accent", "destructive", "sidebar", "sidebar-accent", "sidebar-primary", "good-ground", "bad-ground", "warn-ground", "target-band", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
 const TEXTS = ["foreground", "card-foreground", "popover-foreground", "muted-foreground", "primary-foreground", "secondary-foreground", "accent-foreground", "destructive-foreground", "sidebar-foreground", "sidebar-primary-foreground", "sidebar-accent-foreground", "good", "bad", "primary", "destructive", "sidebar-primary", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
 const BORDERS = ["border", "input", "ring", "sidebar-border", "sidebar-ring", "good", "bad", "primary"];
 /** The text colour that belongs on each ground, tried first when the ground is known (several variables share one colour). */

@@ -73,8 +73,17 @@ export function StepPicker({ view, value, onValueChange, name, required, labelle
   );
 }
 
-/** "Latest check-in, <period>: <Step>": the answer to compare with, before choosing. `last.period` is already in words; Not applicable is said as such. */
-export function LastCheckIn({ view, last }: { view: ScaleView; last: { period: string; value: number } }) {
+/** "Latest check-in, <period>: <Step>", and the note of that check-in when there is one: the answer to compare with, before choosing. `last.period` is already in words;
+ * Not applicable is said as such. `last.note` is one untrusted sentence the server already checked may be shown here; it is drawn as text, in quotes. */
+export function LastCheckIn({ view, last }: { view: ScaleView; last: { period: string; value: number; note?: string | null } }) {
   const s = view.steps.find((x) => x.value === last.value);
-  return <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" data-testid="last-check-in">Latest check-in, {last.period}: <b className="font-semibold text-foreground">{s ? stepWords(view, s) : view.notApplicable && last.value === view.notApplicable.value ? view.notApplicable.label : String(last.value)}</b></p>;
+  const tone = s?.tone ?? "neutral";
+  return (
+    <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" data-testid="last-check-in">
+      Latest check-in, {last.period}:{" "}
+      {s && <span aria-hidden="true" className={cn("mr-1 inline-block size-2.5 rounded-full align-baseline", TONE_FILL[tone])} data-tone={tone} />}
+      <b className="font-semibold text-foreground">{s ? stepWords(view, s) : view.notApplicable && last.value === view.notApplicable.value ? view.notApplicable.label : String(last.value)}</b>
+      {last.note ? <span className="ml-1 break-words" data-testid="last-check-in-note">&ldquo;{last.note}&rdquo;</span> : null}
+    </p>
+  );
 }
