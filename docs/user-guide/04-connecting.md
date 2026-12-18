@@ -139,6 +139,8 @@ A question is never recorded as a value. If a message holds one Metric and one n
 
 "I cannot answer that here" means the question is not one of the above. Ziffr says what does work. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
 
+On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see, and in a Slack channel or a group Ziffr still gives the fixed line.
+
 If you have not linked your account yet, Ziffr only asks you to link it. If you are in several Workspaces, the answer names the Workspace it is about; see [Chat apps when you are in several Workspaces](#chat-apps-when-you-are-in-several-workspaces). In Slack, a slash command typed in a channel shows a fixed line pointing to your direct message, with no numbers. WhatsApp stays a preview where it is switched on. It answers these same questions in your direct chat, and only while the 24-hour window is open (you wrote to it within the last 24 hours).
 
 ### Send yourself a test message

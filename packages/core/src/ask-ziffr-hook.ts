@@ -7,6 +7,7 @@ import { featureAccess } from "./feature-access";
 import type { CaptureChat } from "./capture-chat";
 import { CHAT_QUESTION_CHARS } from "./chat-router";
 import { askZiffrInstallationOn } from "./ask-ziffr-switch";
+import { modelKeyStatus } from "./model-key";
 
 /** What the registered code gets: the asker (who decides what may be read), their Workspace, the question and the chat app it came by. */
 export type AskOwnKeyInput = { actor: Actor; workspaceId: string; question: string; app: CaptureChat | "whatsapp" };
@@ -50,5 +51,19 @@ export async function askWithOwnKey(input: AskOwnKeyInput): Promise<AskOwnKeyRes
     return result.kind === "answered" && result.text.trim() ? { kind: "answered", text: result.text } : { kind: "not_available" };
   } catch {
     return { kind: "not_available" };
+  }
+}
+
+/** Whether a question of this person would be taken now: code registered, the Installation's switch on, the plan includes the feature and the
+ * Workspace has a key switched on. Reads no key and counts nothing; false on any failure, so a chat app acknowledges only what can be answered. */
+export async function askAvailableFor(actor: Actor): Promise<boolean> {
+  try {
+    if (!slot().hook) return false;
+    if (!(await askZiffrInstallationOn())) return false;
+    const access = await featureAccess(actor, "ask_with_own_key");
+    if (access.kind !== "flag" || !access.value) return false;
+    return (await modelKeyStatus(actor)).active;
+  } catch {
+    return false;
   }
 }

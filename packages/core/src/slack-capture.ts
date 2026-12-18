@@ -114,7 +114,7 @@ export async function takeUnaskedSlack(
   }
   try {
     // The router decides first (spec 0119): a question is never recorded as a value.
-    const routed = await answerUnasked(actor, "slack", text);
+    const routed = await answerUnasked(actor, "slack", text, async (later) => { for (const reply of later) await say(bot, channel, user, said(reply)); });
     if (routed) {
       for (const reply of routed) await say(bot, channel, user, said(reply));
       return "asked";

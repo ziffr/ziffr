@@ -2,7 +2,7 @@
 // on this machine: who may send one, the answer with Undo and with buttons, that a choice records once, what is never
 // taken, the limit, the open request the value answers, and that a typed number still answers a single request.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CAPTURE_OFF } from "./capture-chat";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
@@ -18,12 +18,22 @@ import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 import { getMetrics } from "./workspace-data";
 import { setQuickAdd } from "./workspace-settings";
 
+
+// Open questions (spec 0119): the plan, the key and the Installation switch are mocked on; the loop is a fake that records its calls.
+vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async (a: unknown, k: string) => k === "ask_with_own_key" ? { key: k, kind: "flag", value: true } : (await original<typeof import("./feature-access")>()).featureAccess(a as never, k as never) }));
+vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: true }) }));
+vi.mock("./ask-ziffr-switch", () => ({ askZiffrInstallationOn: async () => true }));
+import { askAcknowledged } from "./ask-chat";
+import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
+const OPEN_QUESTION = "What should we focus on next quarter given everything that happened lately";
+
 let teams: Awaited<ReturnType<typeof fakeTeams>>;
 beforeAll(async () => { teams = await fakeTeams(); });
 afterAll(async () => { await teams.stop(); });
 const cleanups: (() => Promise<unknown>)[] = [];
 const organisations: string[] = [];
 afterEach(async () => {
+  unregisterAskOwnKey();
   forgetTeamsPeople();
   for (const c of cleanups.splice(0)) await c();
   for (const t of organisations.splice(0)) await db().from("teams_installs").delete().eq("tenant_id", t);
@@ -289,5 +299,18 @@ describe("a value sent to the Teams bot without being asked", () => {
     await send(s.chat, "/workspace Gamma");
     expect(last(s.chat).text).toBe(nine);
     expect(nine).toBe("That is not one of your Workspaces here. Your Workspaces:\n1. Alpha\n2. Beta\nSend /workspace and a number or a name to switch.");
+  });
+});
+
+describe("an open question to the Teams bot", () => {
+  it("is acknowledged and answered in the personal chat, and never runs the model in a channel or group", async () => {
+    const s = await setup();
+    const hook = vi.fn(async (input: unknown) => { void input; return { kind: "answered" as const, text: "Because of the seasons." }; });
+    registerAskOwnKey(hook);
+    expect(await send(s.chat, OPEN_QUESTION)).toBe("handled");
+    expect(said(s.chat).slice(-2).map((m) => m.text)).toEqual([askAcknowledged("en"), "Because of the seasons."]);
+    expect(hook).toHaveBeenCalledTimes(1);
+    await send(s.chat, OPEN_QUESTION, { conversation: { id: s.chat.conversationId, tenantId: s.chat.tenantId, conversationType: "groupChat" } });
+    expect(hook).toHaveBeenCalledTimes(1);
   });
 });

@@ -18,11 +18,21 @@ import { workspaceToday } from "./workspace-clock";
 import { fakeSlack } from "./test/fake-slack";
 import { valuesOf, workspace } from "./test/db-fixtures";
 
+
+// Open questions (spec 0119): the plan, the key and the Installation switch are mocked on; the loop is a fake that records its calls.
+vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async (a: unknown, k: string) => k === "ask_with_own_key" ? { key: k, kind: "flag", value: true } : (await original<typeof import("./feature-access")>()).featureAccess(a as never, k as never) }));
+vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: true }) }));
+vi.mock("./ask-ziffr-switch", () => ({ askZiffrInstallationOn: async () => true }));
+import { askAcknowledged } from "./ask-chat";
+import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
+const OPEN_QUESTION = "What should we focus on next quarter given everything that happened lately";
+
 let slack: Awaited<ReturnType<typeof fakeSlack>>;
 beforeAll(async () => { slack = await fakeSlack(); });
 afterAll(async () => { await slack.stop(); });
 const cleanups: (() => Promise<unknown>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => {
+  unregisterAskOwnKey(); for (const c of cleanups.splice(0)) await c(); });
 
 const effects = { submission: { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) } };
 const mail = (who: string) => `${who}-${randomBytes(5).toString("hex")}@example.test`;
@@ -266,5 +276,19 @@ describe("a question to the Slack app", () => {
     expect(await receiveSlackEvent(event, { ...effects, later })).toEqual({ outcome: "duplicate" });
     expect(said(s.ann.channel)).toHaveLength(1);
     expect(last(s.ann.channel).text).toMatch(/Round-up/);
+  });
+});
+
+describe("an open question to the Slack app", () => {
+  it("is acknowledged and answered in a direct message, and never runs the model for a channel message", async () => {
+    const s = await setup();
+    const hook = vi.fn(async (input: unknown) => { void input; return { kind: "answered" as const, text: "Because of the seasons." }; });
+    registerAskOwnKey(hook);
+    expect(await send(s.bot, s.ann, OPEN_QUESTION)).toBe("asked");
+    expect(said(s.ann.channel).map((m) => m.text)).toEqual([askAcknowledged("en"), "Because of the seasons."]);
+    expect(hook).toHaveBeenCalledTimes(1);
+    await send(s.bot, { user: s.ann.user, channel: "C0123456789" }, OPEN_QUESTION, { channel_type: "channel", channel: "C0123456789" });
+    expect(hook).toHaveBeenCalledTimes(1);
+    expect(said("C0123456789")).toEqual([]);
   });
 });
