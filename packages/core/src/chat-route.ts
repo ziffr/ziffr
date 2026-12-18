@@ -10,6 +10,7 @@
 import type { Actor } from "./actor";
 import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
+import { askWithOwnKey } from "./ask-ziffr-hook";
 import { helpText, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, languageOf, routeMessage, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
@@ -63,5 +64,11 @@ export async function answerUnasked(actor: Actor, app: CaptureChat, text: string
     if (several.length) return severalMetrics(language, several);
     if (await looksLikeLookup(actor, text)) return unknownMetric(language);
   }
+  // Step 5: an open question goes to the paid code, where `ee/ask-ziffr` is part of this Installation and the plan includes it.
+  if (routed.step === 5) {
+    const asked = await askWithOwnKey({ actor, workspaceId: actor.workspaceId, question: text, app });
+    if (asked.kind === "answered") return plain(asked.text);
+  }
+  // Commands that have no code yet, the shapes of step 4 and everything else.
   return plain(cannotAnswerHere(language));
 }

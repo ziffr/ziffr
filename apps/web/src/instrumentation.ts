@@ -3,8 +3,9 @@
 /** Runs once when the server starts. Only in Node: the edge build must not take the core's mail code along. */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { registerPaidAnalysesAtStart, announceSetupCode, refreshTrialLimits, sweepExportLeftovers, warnOfMarketplaceKeys } = await import("./instrumentation-node");
+    const { registerPaidAnalysesAtStart, registerAskZiffrAtStart, announceSetupCode, refreshTrialLimits, sweepExportLeftovers, warnOfMarketplaceKeys } = await import("./instrumentation-node");
     await registerPaidAnalysesAtStart();
+    await registerAskZiffrAtStart();
     warnOfMarketplaceKeys();
     await announceSetupCode();
     await refreshTrialLimits();

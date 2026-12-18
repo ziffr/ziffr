@@ -17,6 +17,7 @@ import { yearStartOf } from "./fiscal-year";
 import { formatChange, formatValue } from "./format";
 import { listable } from "./hidden-filter";
 import { periodLabel, shiftPeriod } from "./periods";
+import { scaleOf, stepLabel } from "./rating-scale";
 import { roundupFor, type Roundup, type RoundupWindow } from "./roundup";
 import { entryTitle, othersOwedOnMyMetrics, schedule, type ScheduleEntry } from "./schedule";
 import { openNames } from "./sealed-columns";
@@ -144,6 +145,12 @@ export async function namedSeveral(actor: Actor, text: string): Promise<string[]
   return found.length >= 2 ? found.slice(0, 5).map((f) => f.name) : [];
 }
 
+/** A figure as the person reads it: a Rating is its Step's label (its Scale), never a raw number (spec 0122). */
+function shownValue(metric: Metric, value: number, style: Parameters<typeof formatValue>[2]): string {
+  const scale = metric.kind === "rating" ? scaleOf(metric.scale) : null;
+  return scale ? stepLabel(scale, value) : formatValue(metric, value, style);
+}
+
 /** The answer for one Metric and a period: its figure, the period before, Target and Attainment, and a link. */
 export async function oneMetricAnswer(actor: Actor, metricId: number | null, periodWords: string, language: Language): Promise<CaptureReply[]> {
   const { metrics } = await visibleFigures(actor);
@@ -165,7 +172,7 @@ export async function oneMetricAnswer(actor: Actor, metricId: number | null, per
     const when = named ? periodLabel(named, metric.period, yearStart) : "";
     return plain(say(language, `${metric.name} has no value yet${when ? ` for ${when}` : ""}.\n${link}`, `${metric.name} hat noch keinen Wert${when ? ` für ${when}` : ""}.\n${link}`));
   }
-  const lines = [`${metric.name}, ${periodLabel(period, metric.period, yearStart)}: ${formatValue(metric, at.value, context.style)}`];
+  const lines = [`${metric.name}, ${periodLabel(period, metric.period, yearStart)}: ${shownValue(metric, at.value, context.style)}`];
   // A Rating's Steps are labels, not amounts: it has no change, Target or Attainment (spec 0122).
   if (metric.kind !== "rating") {
     const before = points.find((p) => p.period === shiftPeriod(period, metric.period, -1));

@@ -21,6 +21,12 @@ const LABEL = "text-sm text-muted-foreground";
  * holds after it on hosted Ziffr (null: nothing to say). */
 export type RunningTrial = { endsAt: string; daysLeft: number; keeps: boolean; metrics: number; afterwards: number | null };
 
+/** Whether the plan includes Ask Ziffr with your own Model Key (GLOSSARY: Ask Ziffr, Model Key; spec 0119): Team, Business and the trial, not Free or Founder. */
+// By plan NAME, like the Analyses line below; the key `ask_with_own_key` is what the server checks.
+function askWords(name: string, inTrial: boolean): string {
+  return inTrial || name === "Team" || name === "Business" ? "Included: open questions in your chat app, answered with your own Model Key" : "Not included: your own assistant over MCP can answer open questions";
+}
+
 /** What the plan includes of Analyses (GLOSSARY: Analysis; spec 0116): the four free questions, or all sixteen on Team, Business and in a trial. */
 // By plan NAME for now; ticket #3124's `analyses_paid` key replaces this once merged.
 function analysesWords(name: string, inTrial: boolean): string {
@@ -108,6 +114,11 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
           <h3 className={LABEL}>Analyses</h3>
           <p className="mt-1 break-words">{analysesWords(name, days !== null)}</p>
           <p className={`mt-1 ${LABEL}`}>Takeaways and Heads-ups are always free.</p>
+        </div>
+        <div className={PART}>
+          <h3 className={LABEL}>Ask Ziffr with your own key</h3>
+          <p className="mt-1 break-words">{askWords(name, days !== null)}</p>
+          <p className={`mt-1 ${LABEL}`}>The Round-up and the other answers in your chat app are always free.</p>
         </div>
         {u && <div className={PART}><MetricUsage usage={u} trial={trial} pool={plan?.pool ?? null} /></div>}
         {paid.length > 0 && (

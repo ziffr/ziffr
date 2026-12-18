@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-ask-ziffr",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ask Ziffr with a Workspace's own Model Key: open questions answered in a chat app (spec 0119, Phase 2). Paid feature: Ziffr Business License, see ../LICENSE.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}
