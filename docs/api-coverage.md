@@ -852,6 +852,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused
 - `featureAccess` (feature-access.ts): what a plan includes, asked inside other operations (the Rating check of a value, rating-values.ts, loads it where it is used); it is no operation a key calls on its own
 - `answerUnasked` (chat-route.ts): what a chat app says to a message of a linked person that Quick add does not take, after the router decided (spec 0119); a Connector proves who wrote, and nothing is recorded without a press of Yes
+- `askOfOffer` (chat-route.ts): rebuilds the words of a follow-up ask that a WhatsApp answer offered (spec 0119), from a structured offer and what the asker sees now; called only by the WhatsApp reply, which is a Connector message
 - `visibleFigures` (chat-answers.ts): a step 4 answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; the answers are chat text, made as the asker from what they may see, and the API has the data behind each
 - `looksLikeLookup` (chat-answers.ts): a step 4 answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; the answers are chat text, made as the asker from what they may see, and the API has the data behind each
 - `roundupAnswer` (chat-answers.ts): a step 4 answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; the answers are chat text, made as the asker from what they may see, and the API has the data behind each
@@ -867,4 +868,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `replaceModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `openModelKeyForLoop` (model-key.ts): opens the sealed Model Key for one question of Ask Ziffr in a chat app (spec 0119, ticket 11); the key is never returned to a person, so no route reaches it
+- `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it
+- `recordAsk` (ask-usage.ts): counts one question of Ask Ziffr and writes its sealed log row (spec 0119, ticket 11); only the model loop calls it, so no route reaches it
 - `setAskCaps` (ask-usage.ts): the daily caps of Ask Ziffr (spec 0119, ticket 10); only an Owner or Admin signed in on the settings screen sets them, an Access Key is refused, so no route reaches it

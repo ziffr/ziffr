@@ -213,3 +213,19 @@ describe("replies by WhatsApp", () => {
     expect(said().slice(before)).toEqual(["I can only read text. Please reply with words or a number."]);
   });
 });
+
+describe("WhatsApp: a held-back person", () => {
+  it("gets no fixed hint at all, for a greeting or a photo", async () => {
+    const x = await setup();
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", x.w.id).single();
+    await db().from("organisation_blocks").insert({ organisation_id: ws!.organisation_id, person_id: x.ann, blocked_by: x.sara });
+    try {
+      const before = meta.sent.length;
+      await inbound(x, x.waId, { type: "text", text: { body: "hi" } });
+      await inbound(x, x.waId, { type: "image", image: { id: "1" } });
+      expect(meta.sent.length).toBe(before);
+    } finally {
+      await db().from("organisation_blocks").delete().eq("person_id", x.ann);
+    }
+  });
+});
