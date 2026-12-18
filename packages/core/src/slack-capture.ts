@@ -44,7 +44,9 @@ const words = (text: string) => ({ type: "section", text: { type: "plain_text", 
 async function say(bot: SlackBot, channel: string, user: string, reply: CaptureReply) {
   try {
     if (!(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${user}`))) return;
-    const elements = reply.buttons.map((b, i) => ({ type: "button", action_id: `${ACTION}${i}`, text: { type: "plain_text", text: b.label.slice(0, 75) }, value: b.data }));
+    const elements: Record<string, unknown>[] = reply.buttons.map((b, i) => ({ type: "button", action_id: `${ACTION}${i}`, text: { type: "plain_text", text: b.label.slice(0, 75) }, value: b.data }));
+    // A link button opens a page in Ziffr; it carries no data and a press of it changes nothing (Slack only opens the address).
+    if (reply.link && /^https:\/\//.test(reply.link.url)) elements.push({ type: "button", action_id: "ziffr_open_link", text: { type: "plain_text", text: reply.link.label.slice(0, 75) }, url: reply.link.url.slice(0, 3000) });
     await callSlack("chat.postMessage", {
       channel, ...(await slackIdentityOf(bot.workspaceId, bot.scopes)),
       text: slackEscape(reply.text).slice(0, 3000),

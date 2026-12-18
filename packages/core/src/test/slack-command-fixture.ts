@@ -2,6 +2,7 @@
 // Workspaces, and a person linked to it who is a member of the chosen ones.
 import { randomUUID } from "node:crypto";
 import { db } from "../db";
+import { sealSecret, slackOrganisationContext } from "../secrets";
 import { linkSlackAccount } from "../slack-organisation";
 import { organisationIdOf, workspace } from "./db-fixtures";
 
@@ -21,7 +22,7 @@ export async function slackCommandFixture(names: string[], of: number[], cleanup
   // Each Workspace of a hosted Organisation switches Slack on for itself (spec 0112): only those are offered by /workspace.
   await db().from("workspaces").update({ slack_used_at: new Date().toISOString() }).in("id", ids).throwOnError();
   const team = id("T");
-  await db().from("slack_installations").insert({ workspace_id: first.id, team_id: team, team_name: "Acme", app_id: "A0TEST1", bot_user_id: "UBOT123", bot_token: "x".repeat(30) }).throwOnError();
+  await db().from("slack_installations").insert({ workspace_id: first.id, team_id: team, team_name: "Acme", app_id: "A0TEST1", bot_user_id: "UBOT123", bot_token: sealSecret(`xoxb-${"x".repeat(30)}`, slackOrganisationContext(org)), token_sealed_by: "organisation" }).throwOnError();
   cleanups.push(async () => { await db().from("slack_installations").delete().eq("workspace_id", first.id); });
   const ann = await first.person("member");
   await db().from("memberships").delete().eq("user_id", ann);
@@ -29,5 +30,5 @@ export async function slackCommandFixture(names: string[], of: number[], cleanup
   const user = id("U");
   await linkSlackAccount({ personId: ann, workspaceId: ids[of[0]], role: "member" }, { organisationId: org, teamId: team, slackUserId: user, matchedBy: "code" });
   const form = (text: string, over: Record<string, string> = {}) => new URLSearchParams({ command: "/workspace", text, team_id: team, user_id: user, channel_id: id("D"), api_app_id: "A0TEST1", ...over });
-  return { ids, team, ann, user, form, newId: id };
+  return { ids, team, ann, user, form, newId: id, first };
 }

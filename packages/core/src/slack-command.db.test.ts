@@ -110,3 +110,45 @@ describe("/workspace", () => {
     expect(r.blocks[0].text.type).toBe("plain_text");
   });
 });
+
+describe("/ziffr", () => {
+  const form = (s: Awaited<ReturnType<typeof setup>>, text: string, over: Record<string, string> = {}) => s.form(text, { command: "/ziffr", ...over });
+  const sentTo = (channel: string) => slack.of("chat.postMessage").filter((c) => c.params.channel === channel);
+
+  it("typed in a channel answers only with the fixed line: no data, no name, no message", async () => {
+    const s = await setup(["Club", "Shop"], [0, 1]);
+    const a = await receiveSlackCommand(form(s, "", { channel_id: "C0123456789" }), { later: () => { throw new Error("must not run"); } });
+    expect(a).toEqual({ outcome: "not_private", text: "Use /ziffr in your direct message with Ziffr." });
+    for (const name of ["Club", "Shop"]) expect(a.text).not.toContain(name);
+    expect(sentTo("C0123456789")).toHaveLength(0);
+  });
+
+  it("answers at once with nothing, then sends the person's own Round-up as a message to their direct message, never naming a Metric they cannot see", async () => {
+    const s = await setup(["Club"], [0]);
+    await db().from("workspaces").update({ quick_add: true }).eq("id", s.ids[0]).throwOnError();
+    // The Workspace's own link, as a person linked by a code has one in each Workspace that uses Slack.
+    await db().from("slack_links").insert({ workspace_id: s.ids[0], person_id: s.ann, team_id: s.team, slack_user_id: s.user, matched_by: "code" }).throwOnError();
+    const owner = await s.first.person("owner");
+    const seen = await s.first.metric(owner, { name: "Visible Orders", period: "day", sources: ["web_form", "slack"], submission_rule: "overwrite" });
+    await s.first.token(seen.id, s.ann);
+    await s.first.metric(owner, { name: "Secret Margin", period: "day", sources: ["web_form"], submission_rule: "overwrite" });
+    const channel = s.newId("D");
+    const work: (() => Promise<void>)[] = [];
+    const ack = await receiveSlackCommand(form(s, "week", { channel_id: channel }), { later: (w) => { work.push(w); } });
+    expect(ack).toEqual({ outcome: "queued", text: "" });
+    expect(sentTo(channel)).toHaveLength(0);
+    for (const w of work) await w();
+    const sent = sentTo(channel);
+    expect(sent).toHaveLength(1);
+    expect(String(sent[0].params.text)).toMatch(/Round-up/);
+    expect(String(sent[0].params.text)).not.toContain("Secret Margin");
+    expect(String(sent[0].params.blocks)).not.toContain("Secret Margin");
+  });
+
+  it("takes only fixed asks and sends nothing for another", async () => {
+    const s = await setup(["Club"], [0]);
+    const a = await receiveSlackCommand(form(s, "tell me a joke"), { later: () => { throw new Error("must not run"); } });
+    expect(a.outcome).toBe("refused");
+    expect(a.text).toContain("/ziffr week");
+  });
+});

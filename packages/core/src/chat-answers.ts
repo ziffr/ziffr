@@ -97,7 +97,9 @@ export function helpText(language: Language): string {
 export async function roundupAnswer(actor: Actor, period: RoundupWindow | null, language: Language): Promise<CaptureReply[]> {
   const { roundupFor } = await import("./roundup"); // dynamic: roundup reaches heads-ups and their delivery, and a static import makes a load cycle through the chat
   const [r, site] = await Promise.all([roundupFor(actor, period ?? undefined), siteOf()]);
-  return plain(roundupText(r, language, site));
+  // An absolute address only: with no site address set the text holds a path and no button is offered.
+  const link = site ? { label: say(language, "Open in Ziffr", "In Ziffr öffnen"), url: `${site}${r.links.front}` } : undefined;
+  return [{ text: roundupText(r, language, site), buttons: [], ...(link ? { link } : {}) }];
 }
 
 /** The answer to "My week": what the person is asked for, late ones first; Metrics hidden from lists are left out. */
