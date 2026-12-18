@@ -851,3 +851,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused
 - `featureAccess` (feature-access.ts): what a plan includes, asked inside other operations (the Rating check of a value, rating-values.ts, loads it where it is used); it is no operation a key calls on its own
+- `roundupFor` (roundup.ts): the data of the Round-up for the asker (spec 0119, ticket 2); only Ask Ziffr in a chat app reads it, so no route reaches it yet, and a key gets the same facts from the lists it already has
