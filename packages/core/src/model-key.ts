@@ -52,7 +52,7 @@ async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fet
   if (input.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then save the key.");
   const key = typeof input.key === "string" ? input.key.trim() : "";
   if (!keyHasShape(input.provider, key)) throw new Error(MODEL_KEY_WORDS.shape);
-  if (!secretsKey(await settingsInEffect())) throw new Error("Ask Ziffr needs the key that seals secrets (ZIFFR_SECRETS_KEY). Whoever runs this Ziffr sets it.");
+  if (!secretsKey(await settingsInEffect())) throw new Error("Ask Ziffr is not set up on this Installation yet. Ask whoever runs it.");
   const { data: before, error: readError } = await db().from("workspace_model_keys").select("workspace_id").eq("workspace_id", actor.workspaceId).maybeSingle();
   if (readError) throw new Error("The key could not be saved. Try again in a moment.");
   if (replacing && !before) throw new Error("There is no key to replace. Add one instead.");
