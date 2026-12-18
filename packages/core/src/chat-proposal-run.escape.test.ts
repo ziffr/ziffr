@@ -14,6 +14,8 @@ vi.mock("./api-submissions", async (original) => {
 });
 vi.mock("./workspace-data", () => ({ getMetrics: async () => [{ id: 1, slug: "m", name: "Visits", period: "month" }] }));
 vi.mock("./access", () => ({ visibleToPrograms: async () => new Set([1]) }));
+// The run keeps its progress in the database: here every call of it succeeds, the test is about the words.
+vi.mock("./db", () => ({ db: () => ({ rpc: async () => ({ data: true, error: null }) }) }));
 
 import { chatProposalExecutor } from "./chat-proposal-run";
 
