@@ -244,4 +244,13 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(rev("Revenue 1,234.50", 1234.5).ok).toBe(true);
     expect(checkProposedNumbers(ctx("Revenue 1.234,50", "1.234,5"), [{ metric: "revenue", value: 1234.5 }]).ok).toBe(true);
   });
+  it("looks past a currency word on both sides for a sign, and refuses negation words", () => {
+    for (const m of ["- eur 5", "- US$ 5", "- A$ 5", "5 EUR -", "5 eur -", "minus 5", "Minus EUR 5", "negativ 5", "negative $ 5"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    for (const m of ["5 mln", "5 mil", "5 mio", "5 mrd", "5 tsd"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    expect(checkProposedNumbers(ctx("Churn 5 pct"), [{ metric: "churn", value: 5 }]).ok).toBe(true);
+    expect(rev("Revenue 5 pct", 5)).toMatchObject({ ok: false, reason: "percent_not_allowed" });
+    expect(rev("Revenue 5 abc", 5).ok).toBe(true);
+    expect(rev("Revenue 5abc", 5).ok).toBe(false);
+    expect(rev("Revenue eur 5", 5).ok).toBe(true);
+  });
 });

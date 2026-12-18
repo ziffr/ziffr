@@ -145,8 +145,8 @@ const blank = (text: string, from: number, to: number) => text.slice(0, from) + 
 // A date written with marks: 2026-08-01, 7.12. or 7.12.2026, 11/12 or 11/12/2026. Its digits are never a value.
 const DATES = [/\b\d{4}-\d{1,2}-\d{1,2}\b/gu, /(?<![\d.,])\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?![\d])/gu, /(?<![\d.,/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/gu];
 // A scale in words the reader does not know: refused, never read as the bare number.
-const UNSUPPORTED_SCALE = /^\s*(?:[kmbt](?![\p{L}\p{N}])|bn|tn|mio|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
-const PERCENT_AFTER = /^\s*(?:%|percent\b|prozent\b)/iu;
+const UNSUPPORTED_SCALE = /^\s*(?:[kmbt](?![\p{L}\p{N}])|bn|tn|mio|mln|mil|bln|mld|md|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
+const PERCENT_AFTER = /^\s*(?:%|percent\b|prozent\b|pct\b)/iu;
 
 type Token = {
   from: number;
@@ -175,12 +175,46 @@ function ambiguousReading(text: string): { asGroup: number; asDecimal: number } 
 const SIGN_CHAR = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\ufe63\\uff0b\\uff0d]$", "u");
 const SKIPPED = new RegExp("^[ \\p{M}\\p{Sc}]$", "u");
 
+// The one definition of a currency, in any case: ISO codes of the currencies people write amounts in.
+const ISO = "AED|ARS|AUD|BGN|BRL|CAD|CHF|CLP|CNY|COP|CZK|DKK|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KRW|MXN|MYR|NOK|NZD|PHP|PLN|RON|RUB|SAR|SEK|SGD|THB|TRY|UAH|USD|ZAR";
+const CURRENCY_BODY = `(?:\\p{Sc}+|\\p{L}{1,2}\\p{Sc}+|(?:${ISO}))`;
+const CURRENCY_WORD = new RegExp(`^${CURRENCY_BODY}[,;.:!?]*$`, "iu");
+const NEGATION_WORD = /^(?:minus|negative|negativ|negatif|n[ée]gatif|n[ée]gative|moins|menos|meno|negatief|neg)$/iu;
+
+/** Steps back over blank-delimited words that are only a currency, and returns the word before them (or null). */
+function wordBeforeCurrency(text: string, end: number): string | null {
+  let e = end;
+  for (;;) {
+    while (e > 0 && /^\s$/u.test(text[e - 1])) e--;
+    let s0 = e;
+    while (s0 > 0 && !/^\s$/u.test(text[s0 - 1])) s0--;
+    if (e === s0) return null;
+    const w = text.slice(s0, e);
+    if (!CURRENCY_WORD.test(w)) return w;
+    e = s0;
+  }
+}
+
+/** The same forward: the first word after the number that is not only a currency (or null). */
+function wordAfterCurrency(text: string, start: number): string | null {
+  let b = start;
+  for (;;) {
+    while (b < text.length && /^\s$/u.test(text[b])) b++;
+    let e = b;
+    while (e < text.length && !/^\s$/u.test(text[e])) e++;
+    if (e === b) return null;
+    const w = text.slice(b, e);
+    if (!CURRENCY_WORD.test(w)) return w;
+    b = e;
+  }
+}
+
 /** The index of the first character before `from` that is not a blank, a mark, a currency symbol or a currency code. */
 function beforeNumber(text: string, from: number): number {
   let i = from - 1;
   for (;;) {
     if (i >= 0 && SKIPPED.test(text[i])) i--;
-    else if (i >= 2 && /^(?<![\p{L}])\p{Lu}{3}$/u.test(text.slice(i - 2, i + 1)) && !/\p{L}/u.test(text[i - 3] ?? "")) i -= 3;
+    else if (i >= 2 && new RegExp(`^(?:${ISO})$`, "iu").test(text.slice(i - 2, i + 1)) && !/\p{L}/u.test(text[i - 3] ?? "")) i -= 3;
     else return i;
   }
 }
@@ -190,7 +224,7 @@ function afterNumber(text: string, to: number): number {
   let i = to;
   for (;;) {
     if (i < text.length && SKIPPED.test(text[i])) i++;
-    else if (i + 3 <= text.length && /^\p{Lu}{3}$/u.test(text.slice(i, i + 3)) && !/\p{L}/u.test(text[i + 3] ?? "")) i += 3;
+    else if (i + 3 <= text.length && new RegExp(`^(?:${ISO})$`, "iu").test(text.slice(i, i + 3)) && !/\p{L}/u.test(text[i + 3] ?? "")) i += 3;
     else return i;
   }
 }
@@ -212,9 +246,8 @@ function bracketed(text: string, from: number, to: number): boolean {
 // ---- The shapes of an amount (an allowlist) ----
 
 // A currency before the digits: a symbol ("$", "€"), a letter and a symbol ("A$", "US$"), or a code ("EUR", "eur").
-const CURRENCY_PREFIX = "(?:\\p{Sc}|\\p{L}{1,2}\\p{Sc}|\\p{L}{3})";
-const PREFIX_OK = new RegExp(`^(?:[\\p{L}\\p{N}\\p{M}_ ]*[:=]|[\\u2022\\u00b7\\u25aa\\u25e6*])?${CURRENCY_PREFIX}?$`, "u");
-const SUFFIX_OK = new RegExp("^(?:\\p{L}{3})?[,;.:!?]*$", "u");
+const PREFIX_OK = new RegExp(`^(?:[\\p{L}\\p{N}\\p{M}_ ]*[:=]|[\\u2022\\u00b7\\u25aa\\u25e6*])?${CURRENCY_BODY}?$`, "iu");
+const SUFFIX_OK = new RegExp(`^(?:${ISO})?[,;.:!?]*$`, "iu");
 const SIGN_OR_OPEN = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\uff0b(\\[{]|[+\\p{Pd}\\u2212\\ufe62\\uff0b(\\[{]$", "u");
 const SIGN_OR_CLOSE = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\uff0b)\\]}]|[+\\p{Pd}\\u2212\\ufe62\\uff0b)\\]}]$", "u");
 
@@ -230,16 +263,10 @@ function wordShapeOk(text: string, from: number, to: number): boolean {
   while (we < text.length && !isBlank(text[we])) we++;
   if (!PREFIX_OK.test(text.slice(ws, from)) || !SUFFIX_OK.test(text.slice(to, we))) return false;
   // The word before and the word after.
-  let pe = ws;
-  while (pe > 0 && isBlank(text[pe - 1])) pe--;
-  let ps = pe;
-  while (ps > 0 && !isBlank(text[ps - 1])) ps--;
-  if (pe > ps && SIGN_OR_OPEN.test(text.slice(ps, pe))) return false;
-  let ns = we;
-  while (ns < text.length && isBlank(text[ns])) ns++;
-  let ne = ns;
-  while (ne < text.length && !isBlank(text[ne])) ne++;
-  if (ne > ns && SIGN_OR_CLOSE.test(text.slice(ns, ne))) return false;
+  const prev = wordBeforeCurrency(text, ws);
+  if (prev !== null && (SIGN_OR_OPEN.test(prev) || NEGATION_WORD.test(prev.replace(/[,;.:!?]+$/u, "")))) return false;
+  const next = wordAfterCurrency(text, we);
+  if (next !== null && SIGN_OR_CLOSE.test(next)) return false;
   return true;
 }
 
