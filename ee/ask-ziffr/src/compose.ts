@@ -53,33 +53,53 @@ async function figureLine(w: Writer, facts: Facts, metric: string, period: strin
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
+/** Writes a text in its plain form first (fullwidth letters and digits become ASCII), so no check is bypassed by look-alike characters. */
+const plain = (s: string): string => s.normalize("NFKC").replace(INVISIBLE, "");
+// A link in any form: a `scheme:` token, or a token with a dot between letters or digits ("evil.example/x", "a.b"). No list of endings: any such token.
+const SCHEME = /\b[a-z][a-z0-9+.-]*:\S+/gi;
+const DOTTED = /\S*[\p{L}\p{N}-]\.\p{L}{2,}\S*/gu;
+/** Whether the text holds anything that could be a link or an address. */
+export const hasLink = (s: string): boolean => new RegExp(SCHEME.source, "i").test(plain(s)) || new RegExp(DOTTED.source, "u").test(plain(s)) || /@\S/.test(plain(s));
+
 /** Removes links, images, markup, @mentions and invisible characters from the model's words. */
-export function stripMarkup(s: string): string {
-  return s
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, "")
+export function stripMarkup(raw: string): string {
+  return plain(raw)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, " ")
-    .replace(/\b(?:https?|ftp|file|data|javascript):[^\s]*/gi, " ")
-    .replace(/\bwww\.[^\s]*/gi, " ")
-    .replace(/\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|ai|co|de|app|dev|xyz|ly|me|info|biz|ru|cn|top|site|online|link|click)\b[^\s]*/gi, " ")
-    .replace(/[@＠][\w.-]*/g, " ")
+    .replace(SCHEME, " ")
+    .replace(DOTTED, " ")
+    .replace(/@\S*/g, " ")
     .replace(/[`*_~#>|\\[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 // A cause is never stated (spec 0119): "this fits" is allowed, "this was caused by" is not.
-const CAUSE = /\b(caus(?:e|es|ed|ing)|because|due to|owing to|as a result|resulted? in|result of|led to|leads? to|responsible for|reason (?:is|was|for)|thanks to|driven by|explains? why|that is why|therefore)\b/i;
+const CAUSE = /\b(caus(?:e|es|ed|ing)|because|due to|owing to|as a result|resulted? in|result of|led to|leads? to|responsible for|reason (?:is|was|for)|thanks to|driven by|explains? why|that is why|therefore|weil|wegen|deshalb|daher|aufgrund)\b/i;
+// Numbers written as words, English and German: they would get past a check on digits.
+const NUMBER_WORDS = /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen|null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|zwanzig|dreißig|vierzig|fünfzig|hundert|tausend)\b/i;
+// Magnitude words and suffixes: allowed only directly after a number that is checked itself.
+const MAGNITUDE = /(?<![\p{L}\p{N}])(thousand|million|billion|trillion|k|m|bn|mn|mio|mrd|tsd|tausend|millionen?|milliarden?)(?![\p{L}\p{N}])/giu;
 
-/** Checks the model's reading against this question's tool results: sentences with a number not found there, or that state a cause, are replaced by one "I could not check part of this". Null where nothing is left. */
+/** Whether a sentence holds a number that the tools did not return. */
+function unchecked(s: string, allowed: Set<string>): boolean {
+  // Digits of other scripts (Arabic-Indic and so on) are not read: they stay after NFKC and fail here.
+  if (/[^\P{N}0-9]/u.test(s)) return true;
+  if (NUMBER_WORDS.test(s)) return true;
+  for (const m of s.matchAll(MAGNITUDE)) if (!/\d\s?$/.test(s.slice(0, m.index))) return true;
+  return [...s.matchAll(NUMBER)].some((m) => !numberForms(m[0]).some((f) => allowed.has(f)));
+}
+
+/** Checks the model's reading against this question's tool results: a sentence with a link, a number the tools did not return, or a cause is replaced by one "I could not check part of this". Null where nothing is left. */
 export function checkReading(raw: string | null, allowed: Set<string>): string | null {
   if (!raw) return null;
-  const sentences = stripMarkup(raw).split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean).slice(0, 4);
+  const sentences = plain(raw).split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean).slice(0, 4);
   const out: string[] = [];
-  for (const s of sentences) {
-    const numbers = [...s.matchAll(NUMBER)].map((m) => m[0]);
-    const bad = CAUSE.test(s) || numbers.some((n) => !numberForms(n).some((f) => allowed.has(f)));
+  for (const sentence of sentences) {
+    const s = stripMarkup(sentence);
+    const bad = !s || hasLink(sentence) || CAUSE.test(s) || unchecked(s, allowed);
     const line = bad ? `${UNCHECKED}.` : s;
     if (!(bad && out[out.length - 1] === `${UNCHECKED}.`)) out.push(line);
   }

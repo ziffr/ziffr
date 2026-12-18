@@ -35,11 +35,12 @@ export async function mayAsk(actor: Actor, caps: { capPerson: number; capWorkspa
 /** What one question leaves behind. `answer` and `question` are sealed in the log; the rest are counts and names. */
 export type AskRecord = { provider: ModelProviderId; app: string; question: string; tools: string[]; answer: string; outcome: AskOutcome; inputTokens: number; outputTokens: number };
 
-/** Adds one question to today's counts (a refused one counts as a refusal, not a question) and writes its sealed log row. Never throws: a failure here must not hide the answer. */
+/** Adds one question to today's counts (a question turned away before the provider counts as a refusal) and writes its sealed log row. Never throws: a failure here must not hide the answer. */
 export async function recordAsk(actor: Actor, r: AskRecord, now = new Date()): Promise<void> {
   try {
     const { day } = await dayOf(actor.workspaceId, now);
-    const refusal = r.outcome === "busy" || r.outcome === "daily_cap" || r.outcome === "refused" || r.outcome === "no_credit" || r.outcome === "unavailable";
+    // Every question that reached the provider counts, whatever its end (a late failure used the question and its tokens); only a question turned away before that is a refusal.
+    const refusal = r.outcome === "busy" || r.outcome === "daily_cap";
     const add = { questions: refusal ? 0 : 1, refusals: refusal ? 1 : 0, input_tokens: r.inputTokens, output_tokens: r.outputTokens };
     for (let attempt = 0; attempt < 2; attempt++) {
       const { data: row } = await db().from("ask_usage_days").select("id, questions, refusals, input_tokens, output_tokens").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("day", day).eq("provider", r.provider).maybeSingle();

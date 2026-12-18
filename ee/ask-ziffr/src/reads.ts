@@ -27,9 +27,9 @@ export function toolsAs(actor: Actor): RunTool {
     if (!READ_TOOLS.has(name)) return giveResult(facts, "unknown", { error: "There is no such tool." });
     try {
       const got = (await run(ka, name, input ?? {}, facts)) as Record<string, unknown>;
-      // `checked` is what the reading's numbers may come from: a Metric's own words are left out of it.
+      // `checked` is what the reading's numbers may come from: only fields a tool names (values, targets, counts); words of people never.
       const { checked, ...shown } = got;
-      return giveResult(facts, name, shown, checked ?? shown);
+      return giveResult(facts, name, shown, checked);
     } catch (e) {
       // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
       if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, NOT_FOUND);
@@ -87,7 +87,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       if (!period) return { error: "This Workflow has no period yet." };
       const t = await periodTimeline(ka, hit[0].id, period);
       // Counts only: the events name people and Threads, so none of them is passed on.
-      return { workflow: text(t.workflow.name, 120), period: t.label, in: t.in, of: t.of, published: t.published, locked: t.locked, finished: t.finished };
+      return { workflow: text(t.workflow.name, 120), period: t.label, in: t.in, of: t.of, published: t.published, locked: t.locked, finished: t.finished, checked: { in: t.in, of: t.of, published: t.published, locked: t.locked } };
     }
     case "my_schedule": {
       const s = await schedule(ka);

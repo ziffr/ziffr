@@ -73,6 +73,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     return [`I stopped because ${cap}.`, ...(found.length ? ["What I found so far:", ...found] : ["I had not found anything yet."])].join("\n");
   };
 
+  try {
   while (text === null) {
     const left = CAPS.wallMs - (deps.now() - started);
     if (left <= 1_000) { text = await stop("it took longer than 30 seconds", "cap_time"); break; }
@@ -108,10 +109,16 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     }
     messages.push({ role: "user", content: results });
   }
-
-  await deps.record(actor, { provider: opened.provider, app, question, tools: facts.tools, answer: text, outcome, inputTokens: inTok, outputTokens: outTok });
+  } catch {
+    // Any failure inside (a read, the writer, a provider that threw) ends the question in our own words, never with the error.
+    outcome = "unavailable";
+    text = "I could not answer that right now; try again in a minute.";
+  } finally {
+    // Counted whatever happened once the provider may have been called: a late failure still used the question and its tokens.
+    await deps.record(actor, { provider: opened.provider, app, question, tools: facts.tools, answer: text ?? "", outcome, inputTokens: inTok, outputTokens: outTok });
+  }
   if (outcome === "answered") await deps.noteKey?.(actor, "ok").catch(() => {});
-  return text;
+  return text ?? "";
 }
 
 /** For tests: forgets the running questions. */

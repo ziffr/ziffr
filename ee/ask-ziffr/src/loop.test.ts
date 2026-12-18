@@ -102,6 +102,34 @@ describe("the reading", () => {
     expect(s).not.toMatch(/http|www|evil|<|\*|@|\]|\(/);
     expect(s).toContain("here");
   });
+  it.each([
+    "Read more at evil.example/x now.",
+    "Open https://a.b/c please.",
+    "Open ｈｔｔｐｓ：／／ａ．ｂ please.",
+    "Mail me at mailto:a@b.c today.",
+    "See www.zzzzqq.com.",
+    "Go to example.zzqq/path.",
+    "Ask @boss about 1,500.",
+  ])("replaces a sentence holding a link or address: %s", (s) => {
+    expect(checkReading(s, results)).toBe(`${UNCHECKED}.`);
+  });
+  it("reads look-alike digits and number words as unchecked", () => {
+    expect(checkReading("It is ９９９９ now.", results)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("It is ١٢٣ now.", results)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("It is ninety now.", results)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("Es sind zwanzig.", results)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("It reached a million.", results)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("It reached 1,500 thousand.", results)).toBe("It reached 1,500 thousand.");
+    expect(checkReading("It reached 1,500k.", results)).toBe("It reached 1,500k.");
+    expect(checkReading("It reached １５００ now.", results)).toBe("It reached 1500 now.");
+  });
+  it("does not let a Metric's name, slug or unit allow a number", () => {
+    const facts = newFacts();
+    giveResult(facts, "list_metrics", { metrics: [{ slug: "revenue-1000000", name: "Revenue 1000000", unit: "EUR 777" }] });
+    giveResult(facts, "get_metric", { name: "Revenue 1000000", values: [{ value: 1500 }] }, { values: [{ value: 1500 }] });
+    expect(checkReading("It is 1000000 or 777.", facts.numbers)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("It is 1500.", facts.numbers)).toBe("It is 1500.");
+  });
   it("parses only a well-formed plan", () => {
     expect(parsePlan({ items: [{ type: "figure", metric: "a" }], reading: "x" })).toEqual({ items: [{ type: "figure", metric: "a", period: null }], reading: "x" });
     expect(parsePlan({ items: [{ type: "send_mail" }] })).toBeNull();
@@ -137,6 +165,16 @@ describe("the caps and refusals, in words", () => {
     const r = (await runAsk(d, actor, "x", "slack")) as { text: string };
     expect(r.text).toContain(words);
     expect(recorded).toHaveLength(1);
+  });
+  it("records a question whose provider call failed late, with its tokens, and one that threw", async () => {
+    const a = deps([turn([use("get_metric", { slug: "revenue" })]), { result: "unavailable" }]);
+    await runAsk(a.d, actor, "x", "slack");
+    expect(a.recorded).toEqual([expect.objectContaining({ outcome: "unavailable", inputTokens: 100, outputTokens: 50 })]);
+    _resetRunning();
+    const b = deps([], { chat: async () => { throw new Error("boom SECRET"); } });
+    const r = (await runAsk(b.d, actor, "x", "slack")) as { text: string };
+    expect(r.text).not.toContain("boom");
+    expect(b.recorded).toHaveLength(1);
   });
   it("gives the daily cap sentence", async () => {
     const { d, seen } = deps([], { mayAsk: async () => ({ ok: false, words: "You have used today's questions (30). They reset at midnight (Europe/Berlin)." }) });

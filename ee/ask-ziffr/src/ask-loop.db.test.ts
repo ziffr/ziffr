@@ -103,6 +103,14 @@ describe("switches and caps", () => {
     expect(r.text).toContain("You have used today's questions (1)");
     expect(s.seen).toHaveLength(1);
   });
+  it("counts a question that failed late against the daily cap", async () => {
+    const s = await setup();
+    s.replies.push(turn([use("list_metrics", {})]), { result: "unavailable" });
+    await runAsk(s.deps, s.member, "x", "slack");
+    const day = (await db().from("ask_usage_days").select("*").eq("workspace_id", s.w.id)).data ?? [];
+    expect(Number(day[0].questions)).toBe(1);
+    expect(Number(day[0].input_tokens)).toBe(200);
+  });
   it("a refused key gives our words, not the provider's", async () => {
     const s = await setup();
     s.replies.push({ result: "refused" });

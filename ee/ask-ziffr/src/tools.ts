@@ -61,11 +61,12 @@ export function collectNumbers(v: unknown, into: Set<string>, depth = 0): void {
   else if (v && typeof v === "object") for (const x of Object.values(v)) collectNumbers(x, into, depth + 1);
 }
 
-/** Writes a result as the text the model gets, and keeps its numbers: the reading's numbers are checked against these and nothing else. `checked` leaves out free words of people (a description may hold any number it likes). */
-export function giveResult(facts: Facts, name: string, value: unknown, checked: unknown = value): string {
+/** Writes a result as the text the model gets, and keeps the numbers of `checked` (nothing by default): the reading's numbers are checked against these and nothing else. */
+export function giveResult(facts: Facts, name: string, value: unknown, checked: unknown = undefined): string {
   let text = JSON.stringify(value);
   if (text.length > TOOL_RESULT_MAX_CHARS) text = `${text.slice(0, TOOL_RESULT_MAX_CHARS)}…(cut)`;
-  collectNumbers(checked, facts.numbers);
+  // Only the fields a tool names as trusted (values, targets, counts) count: names, slugs, units and refusal words are written by people.
+  if (checked !== undefined) collectNumbers(checked, facts.numbers);
   facts.tools.push(name);
   return text;
 }
@@ -74,6 +75,7 @@ export function giveResult(facts: Facts, name: string, value: unknown, checked: 
 export function noteTakeaway(facts: Facts, t: Takeaway): string {
   const ref = `t${facts.takeaways.size + 1}`;
   const text = t.kind === "answer" ? t.sentence : t.refusal;
+  collectNumbers([t.sentence, t.strengthText, t.footer], facts.numbers);
   facts.takeaways.set(ref, { ref, text: (text ?? "").slice(0, 600), strength: t.kind === "answer" ? t.strengthText : null, footer: t.kind === "answer" ? t.footer : null });
   return ref;
 }
