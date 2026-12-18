@@ -58,14 +58,24 @@ async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fet
   const test = await testModelKey(input.provider, key, fetchImpl);
   if (test.result !== "ok") throw new Error(MODEL_KEY_WORDS[test.result]);
   const now = new Date().toISOString();
-  const fields = {
-    workspace_id: actor.workspaceId, provider: input.provider, model_key: key, last_four: key.slice(-4), enabled: true,
-    set_by: actor.personId, set_at: now, last_ok_at: now, last_error: null, privacy_ack_by: actor.personId, privacy_ack_at: now,
-  };
-  // The caps an Owner chose stay on a replacement; a new key takes the defaults.
-  const sealed = await sealRow("workspace_model_keys", actor.workspaceId, replacing ? fields : { ...fields, daily_cap_person: ASK_DEFAULT_CAPS.person, daily_cap_workspace: ASK_DEFAULT_CAPS.workspace });
-  const { error } = await db().from("workspace_model_keys").upsert(sealed, { onConflict: "workspace_id" });
-  if (error) throw new Error("The key could not be saved. Try again in a moment.");
+  const stamp = { set_by: actor.personId, set_at: now, last_ok_at: now, last_error: null, privacy_ack_by: actor.personId, privacy_ack_at: now };
+  if (replacing) {
+    // An update that leaves `enabled` and the caps alone: replacing never switches Ask Ziffr back on, and a key removed meanwhile is not brought back.
+    const sealed = await sealRow("workspace_model_keys", actor.workspaceId, { workspace_id: actor.workspaceId, model_key: key, last_four: key.slice(-4), provider: input.provider, ...stamp });
+    const update = { ...sealed } as Record<string, unknown>;
+    delete update.workspace_id;
+    const { data, error } = await db().from("workspace_model_keys").update(update).eq("workspace_id", actor.workspaceId).select("workspace_id");
+    if (error) throw new Error("The key could not be saved. Try again in a moment.");
+    if (!data?.length) throw new Error("There is no key to replace. Add one instead.");
+  } else {
+    // A plain insert: a key that appeared meanwhile makes it fail instead of being overwritten.
+    const sealed = await sealRow("workspace_model_keys", actor.workspaceId, {
+      workspace_id: actor.workspaceId, provider: input.provider, model_key: key, last_four: key.slice(-4), enabled: true,
+      daily_cap_person: ASK_DEFAULT_CAPS.person, daily_cap_workspace: ASK_DEFAULT_CAPS.workspace, ...stamp,
+    });
+    const { error } = await db().from("workspace_model_keys").insert(sealed);
+    if (error) throw new Error(error.code === "23505" ? "A key is already set. Replace it instead." : "The key could not be saved. Try again in a moment.");
+  }
   // Who accepted the privacy notice, and when, with the provider: never the key.
   await audit(actor, { kind: replacing ? "ask_ziffr.key_replaced" : "ask_ziffr.key_set", object: { type: "workspace", id: actor.workspaceId }, details: { provider: input.provider, privacy_acknowledged: true } });
 }

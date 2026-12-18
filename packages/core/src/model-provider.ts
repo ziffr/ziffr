@@ -3,6 +3,7 @@
 // address, no proxy setting, and a redirect is never followed, so a key cannot be used to make Ziffr call an address a person
 // chose (server-side request forgery). The key's shape is checked against the provider's own format before any call. Nothing
 // from the provider's answer leaves this file except one of four outcomes; its body is never returned, shown or stored.
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** The providers Ziffr knows, fixed in code. Anthropic first; OpenAI is a later ticket. */
 export const MODEL_PROVIDERS = {
@@ -46,6 +47,7 @@ const ADDRESSES: ReadonlySet<string> = new Set(Object.values(MODEL_PROVIDERS).ma
  * gives up after 15 seconds. Everything that talks to a provider goes through here. */
 export async function providerRequest(url: string, init: Omit<Parameters<ModelFetch>[1], "redirect" | "signal" | "method">, fetchImpl: ModelFetch = fetch as unknown as ModelFetch) {
   if (!ADDRESSES.has(url)) throw new Error("That is not an address of a provider Ziffr knows.");
+  refuseWayOutInShowcaseOnly();
   return fetchImpl(url, { ...init, method: "POST", redirect: "manual", signal: AbortSignal.timeout(15_000) });
 }
 

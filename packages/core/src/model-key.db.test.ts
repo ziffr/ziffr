@@ -173,6 +173,17 @@ describe("replacing, switching off and removing", () => {
     expect((await auditRowsOf(w.id, "ask_ziffr.")).map((e) => e.kind)).toEqual(["ask_ziffr.key_set", "ask_ziffr.key_replaced"]);
   });
 
+  it("keeps Ask Ziffr switched off when the key is replaced, and cannot replace a key that was removed", async () => {
+    const { w, owner } = await owned();
+    await saveModelKey(owner, input(), fakeProvider().fetchImpl);
+    await setModelKeyEnabled(owner, false);
+    await replaceModelKey(owner, input(KEY2), fakeProvider().fetchImpl);
+    expect(await row(w.id)).toMatchObject({ enabled: false, last_four: "qrst" });
+    await removeModelKey(owner);
+    await expect(replaceModelKey(owner, input(KEY2), fakeProvider().fetchImpl)).rejects.toThrow(/no key to replace/);
+    expect(await row(w.id)).toBeNull();
+  });
+
   it("switches off with one call and on again, and removes the key for good, also after the plan is gone", async () => {
     const { w, owner } = await owned();
     await saveModelKey(owner, input(), fakeProvider().fetchImpl);
