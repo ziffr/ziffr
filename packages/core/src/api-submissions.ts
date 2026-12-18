@@ -218,7 +218,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
 /** Undoes the latest value of the Metric with this slug for one period, given as its first day or a period word (scope
  * values:submit; GLOSSARY: Undo), for a key only one that key sent itself. The Metric is found as for submitting; what may be undone is `undoValue`'s to say, and
  * it answers a key that may not read values without a word of what others did. */
-export async function undoObservation(actor: Actor | KeyActor, slug: string, input: { period: string }, source: ChangeSource): Promise<Undone> {
+export async function undoObservation(actor: Actor | KeyActor, slug: string, input: { period: string; recording?: number }, source: ChangeSource): Promise<Undone> {
   assertScope(actor, "values:submit");
   const { metric, reads } = await sendingTo(actor, slug);
   let period = input.period;
@@ -227,7 +227,8 @@ export async function undoObservation(actor: Actor | KeyActor, slug: string, inp
     if (!worded.ok) throw new Refused(`Nothing was undone. ${worded.detail}`);
     period = worded.period;
   }
-  return undoValue(actor, { metric: String(slug), period }, source);
+  // `recording`: the value the person was shown (chat), so that a newer value is never undone in its place.
+  return undoValue(actor, { metric: String(slug), period, ...(input.recording !== undefined ? { recording: input.recording } : {}) }, source);
 }
 
 /** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted over
@@ -251,7 +252,7 @@ export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: tru
  * before a call with several takes any, so a call that finds no room is refused whole (ValuesLimited, 429). The room is
  * only checked here: each value is admitted again as it is taken, so a request arriving in between can still refuse later
  * items, and each answer names which. */
-export async function assertRoomForValues(actor: KeyActor, count: number): Promise<void> {
+export async function assertRoomForValues(actor: Actor | KeyActor, count: number): Promise<void> {
   assertScope(actor, "values:submit");
   const room = await admitSubmitted({ workspaceId: actor.workspaceId, personId: actor.personId, link: null }, count, true);
   if (!room.ok) throw new ValuesLimited(room.detail, room.retryAfter);
