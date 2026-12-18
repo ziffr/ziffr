@@ -18,6 +18,12 @@ describe("rollUpGoals", () => {
     expect(facts.rows.map((r) => r.name)).toEqual(["Quality", "Safety", "Morale", "Delivery", "Hiring", "Support"]);
     expect(facts.rows.slice(4).every((r) => !r.counted && r.tone === "neutral")).toBe(true);
   });
+  it("counts a latest Not applicable under notApplicable, never as no check-in, and lists it neutral and uncounted", () => {
+    const facts = rollUpGoals([rating(1, "A"), rating(2, "B")], { r1: [{ period: "2026-11", value: 5 }, { period: "2026-12", value: -1 }], r2: at(5) });
+    expect(facts.left).toEqual({ notApplicable: 1, noCheckIn: 0 });
+    expect(facts.counts).toEqual({ good: 1, middling: 0, bad: 0, neutral: 0 });
+    expect(facts.rows.find((r) => r.name === "A")).toMatchObject({ words: "Not applicable", tone: "neutral", counted: false });
+  });
   it("turns a Rating round where lower is better, and counts different Scales by tone only", () => {
     const yesNo = { id: 9, slug: "r9", name: "Open issues", polarity: "lower" as const, scale: SCALE_PRESETS["yes-no"].steps };
     const facts = rollUpGoals([rating(1, "A", "lower"), yesNo], { r1: at(5), r9: at(1) });

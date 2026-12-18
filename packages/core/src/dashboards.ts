@@ -265,7 +265,9 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
-  return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, title(visitorOptionalText(actor, source.title, "name"))), w: t.size.w, h: t.size.h };
+  // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" ? TEMPLATES["goals-overview"].label : null);
+  return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 
 // The result kept with a pin of a paid question over own Metrics (analyses-save.ts): `{ kept }` or nothing; never over an Offered Metric.

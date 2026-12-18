@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
+import { openOne } from "./sealed-columns";
 import { goalsOverview } from "./goals-overview";
 import { createMetric } from "./metrics";
 import { toDashboardTemplate } from "./team-templates";
@@ -67,6 +68,14 @@ describe("goalsOverview", () => {
     await t.w.unshare(t.secret.id, t.ben.personId);
     expect((await goalsOverview(t.ben, { ratingSource: "all" })).rows).toHaveLength(1);
   });
+  it("counts a Rating whose latest answer is Not applicable as left out, not as no check-in", async () => {
+    const t = await setup();
+    await t.w.value(t.seen.id, "2026-12-01", -1);
+    const facts = await goalsOverview(t.owner, { ratingSource: "all" });
+    expect(facts.left).toEqual({ notApplicable: 1, noCheckIn: 0 });
+    expect(facts.rows.find((r) => r.name === "Delivery")).toMatchObject({ words: "Not applicable", tone: "neutral", counted: false });
+    expect(facts.counts).toEqual({ good: 0, middling: 0, bad: 1, neutral: 0 });
+  });
   it("counts no Rating above the cap that the person cannot see, and refuses ids that are not whole numbers or too many", async () => {
     const t = await setup();
     await expect(goalsOverview(t.ben, { metricIds: ["1 or 1=1"] })).rejects.toEqual(expect.any(Forbidden));
@@ -83,6 +92,11 @@ describe("a Goals overview widget", () => {
     const row = (await db().from("widgets").select("metric_ids, settings").eq("id", id).single()).data!;
     expect(row.metric_ids).toEqual([]);
     expect(row.settings).toMatchObject({ ratingSource: "all" });
+    // A new one is called "Goals overview" unless a person typed a title.
+    const titleOf = async (wid: number) => (await openOne("widgets", t.w.id, (await db().from("widgets").select("id, title").eq("id", wid).single()).data))!.title;
+    expect(await titleOf(id)).toBe("Goals overview");
+    const named = await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [], settings: { ratingSource: "all" }, title: "Team goals" });
+    expect(await titleOf(named)).toBe("Team goals");
     // The setting means nothing on another kind of widget.
     const number = await t.w.metric(t.owner.personId, { name: "Visits" });
     const other = await placeWidget(t.owner, dash, { type: "spec", template: "number" as never, metricIds: [number.id], settings: { ratingSource: "all" } });
@@ -100,10 +114,10 @@ describe("a Goals overview widget", () => {
     const t = await setup();
     const dash = await createDashboard(t.owner, "Goals");
     const id = await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [], settings: { ratingSource: "all" } });
-    const wid = (await db().from("widgets").select("id, template, metric_ids, settings, title, x, y, w, h").eq("id", id).single()).data as never;
+    const wid = (await openOne("widgets", t.w.id, (await db().from("widgets").select("id, template, metric_ids, settings, title, x, y, w, h").eq("id", id).single()).data)) as never;
     const out = toDashboardTemplate([wid], []);
     expect(out.body.widgets).toEqual([]);
-    expect(out.leftOut).toEqual(["A Goals overview"]);
+    expect(out.leftOut).toEqual(["Goals overview"]);
     await expect(saveTemplate(t.owner, { widgetId: id, name: "Goals", description: "", labels: [], choices: {} })).rejects.toBeInstanceOf(Refused);
   });
 });

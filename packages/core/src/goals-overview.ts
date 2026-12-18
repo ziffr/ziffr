@@ -27,7 +27,22 @@ export async function goalsOverview(actor: Actor, pick: { metricIds?: unknown; r
   const seen = seenRatings(metrics, visible, all ? null : new Set<number>(chosen));
   // The counts cover every Rating the viewer sees (the sight filter came first); only the listed rows are capped, and the rest are told as a number.
   const { series } = await seriesFor(ws, metrics, visible, seen.map((m) => m.id));
-  return rollUpGoals(seen, series, 0, MANY_RATINGS_MAX);
+  // The series leave Not applicable out (rating-reader.ts), but the latest answer must still be seen as one: a Rating answered "Not applicable" is answered, not
+  // "no check-in yet". Only Ratings of `seen` (the sight filter came first) are read; a period waiting for approval or rejected has no answer here either.
+  const { getRecentObservations } = await import("./workspace-data");
+  const { isNotApplicable } = await import("./rating-reader");
+  const bySlug = new Map(seen.map((m) => [m.id, m.slug]));
+  const latest = new Map<number, { period: string; value: number }>();
+  for (const o of seen.length ? await getRecentObservations(ws, 1, seen.map((m) => m.id)) : []) {
+    const had = latest.get(o.metric_id);
+    if (!had || o.period_start > had.period) latest.set(o.metric_id, { period: o.period_start, value: o.value });
+  }
+  const withAnswers = { ...series };
+  for (const [id, a] of latest) {
+    const slug = bySlug.get(id);
+    if (slug && isNotApplicable(a.value) && a.period >= (series[slug]?.at(-1)?.period ?? "")) withAnswers[slug] = [...(series[slug] ?? []), { period: a.period, value: a.value }];
+  }
+  return rollUpGoals(seen, withAnswers, 0, MANY_RATINGS_MAX);
 }
 
 /** Cleans, in place, the `ratingSource` of settings a browser sent for a widget of this view: only a Goals overview keeps one, and only "all". Returns
