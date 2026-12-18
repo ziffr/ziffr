@@ -16,6 +16,8 @@ import { nameHider } from "./hide-names";
 import { canEditMetric } from "./metrics";
 import { periodStart } from "./periods";
 import { openRows } from "./sealed-columns";
+import { firstSentence } from "./goal-tile";
+import { isSealed } from "./workspace-keys";
 import { isLocked, peopleToHide } from "./submissions";
 import { scrubGoalWords } from "./goal-words-scrub";
 import { restsOnTotal } from "./totals";
@@ -353,4 +355,43 @@ export async function deleteValueNoteForGood(actor: Actor, noteId: number): Prom
   // (the job that finishes it writes none). Only the call that set `erased_at` writes it, so a repeat or a second owner at the same time does not.
   if (marked) await audit(actor, { kind: "value_note.deleted", object: { type: "metric", id: metricId, name: metric.name }, details: { period } });
   await scrubGoalWords(ws, metricId, noteId);
+}
+
+/** The longest note line shown beside "Last <period>: <Step>" (characters). */
+export const LAST_NOTE_MAX = 120;
+
+// One sentence of untrusted words as the line beside the last check-in: plain text, cut short; null for nothing or for words that did not open.
+const lineOf = (words: unknown): string | null => (typeof words === "string" && !isSealed(words) ? firstSentence(words, LAST_NOTE_MAX) : null);
+
+/** The note line of the check-in a signed-in person is about to answer after: the first sentence of the newest note standing on `period` of a Metric,
+ * for the check-in sheet. Security: it is read by `periodValueNotes`, so the rule is the screen's own: null for a period whose value this person may not
+ * see (a Guest never one waiting for approval), nothing removed, replaced or deleted for good, and a Guest's names hidden from the words. Fails closed:
+ * any trouble reading is "no note", never an error on a page that works without it. */
+export async function lastCheckInNote(actor: Actor, metricId: number, period: string): Promise<string | null> {
+  try {
+    const notes = await periodValueNotes(actor, metricId, period, { currentOnly: true });
+    return lineOf(notes?.current[0]?.words);
+  } catch {
+    return null;
+  }
+}
+
+/** The note line of a form link holder's own last check-in, for the link's page, which has no signed-in person. The holder is told only what they wrote
+ * themselves, about a value they sent themselves. Each check, in order, ends with null (no note):
+ *  1. the value (`observationId`) is the holder's own, of this Metric and period: a row of another Submitter never counts;
+ *  2. the period is not held for Approval (or rejected, or locked): `heldPeriods`, the rule that keeps such a value from the holder's own page, too;
+ *  3. the note stands: not removed, not replaced with its value, not deleted for good (`isPast`);
+ *  4. the note is about that very value and its current words were written by the holder: a note by anyone else, or one the Metric Owner corrected, is not shown;
+ *  5. the words opened (a sealed text that did not open is null, never its ciphertext).
+ * Whatever goes wrong reading is also null. Only one sentence, plain text, cut to LAST_NOTE_MAX. */
+export async function ownLastCheckInNote(ws: string, metricId: number, period: string, observationId: number, submitterId: string): Promise<string | null> {
+  try {
+    const { data: own } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("id", observationId).eq("submitter_id", submitterId).maybeSingle();
+    if (!own) return null; // 1
+    if ((await heldPeriods(ws, metricId)).has(period)) return null; // 2
+    const mine = noteThreads(await noteEntries(ws, metricId, period)).find((t) => !isPast(t) && t.first.observation_id === observationId && t.first.author_id === submitterId && t.latest.author_id === submitterId); // 3, 4
+    return lineOf(mine?.latest.words); // 5
+  } catch {
+    return null;
+  }
 }

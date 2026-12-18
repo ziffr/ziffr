@@ -11,6 +11,7 @@ import { deliverPrompt } from "./deliveries";
 import { workspace } from "./test/db-fixtures";
 import { JANUARY, periodStart } from "./periods";
 import { addFeedToMetric, createFeed } from "./feeds";
+import { deleteValueNoteForGood, lastCheckInNote, writeValueNote } from "./value-notes";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -120,9 +121,39 @@ describe("page loaders", () => {
     await w.value(m.id, back(1), 2, ben);
     // Ben's newest answer waits for approval: it must not come back as "last", the one before it does.
     const held = await db().from("period_states").insert({ metric_id: m.id, period_start: back(1), state: "approval", workspace_id: w.id }); expect(held.error).toBeNull();
-    expect((await submissionForm(code))?.last).toEqual({ period: back(3), value: 1 });
+    expect((await submissionForm(code))?.last).toEqual({ period: back(3), value: 1, note: null });
     // Ann's answer in between is never shown to Ben.
     expect(JSON.stringify((await submissionForm(code))?.last)).not.toContain(back(2));
+  });
+  it("show a form-link holder the note of their own last check-in, and never another's, a held period's or an erased one", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const gus = await w.person("guest");
+    const m = await w.metric(sara, { kind: "rating", unit: "", scale: [{ label: "No", value: 1 }, { label: "Yes", value: 2 }] });
+    const benCode = await w.token(m.id, ben); const annCode = await w.token(m.id, ann);
+    await w.share(m.id, ben); await w.share(m.id, ann); await w.share(m.id, gus);
+    const back = (n: number) => { const d = new Date(`${month}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); };
+    // A check-in with its note, as the person's own form would have left it.
+    const send = async (who: string, value: number, period: string, words?: string) => { await w.value(m.id, period, value, who); if (words) await writeValueNote(w.actor(who, "member"), { metricId: m.id, period, words }); };
+    // Own note: one sentence, plain text, cut short.
+    await send(ben, 1, back(3), "Waiting on legal. More words follow that are not shown.");
+    expect((await submissionForm(benCode))?.last).toEqual({ period: back(3), value: 1, note: "Waiting on legal." });
+    // Another Submitter's note on the same period never reaches Ben's link; his own last value has no note of his own.
+    await send(ben, 2, back(2));
+    await send(ann, 2, back(2), "Ann's private words");
+    expect(JSON.stringify((await submissionForm(benCode))?.last)).not.toContain("Ann's");
+    expect((await submissionForm(benCode))?.last?.note).toBeNull();
+    // Ann sees her own note on her link.
+    expect((await submissionForm(annCode))?.last?.note).toBe("Ann's private words");
+    // A held period: the value and its note are left out; the earlier check-in comes back with its own note.
+    await send(ben, 2, back(1), "Held words");
+    expect((await db().from("period_states").insert({ metric_id: m.id, period_start: back(1), state: "approval", workspace_id: w.id })).error).toBeNull();
+    const held = (await submissionForm(benCode))?.last;
+    expect(JSON.stringify(held)).not.toContain("Held words");
+    // Erased for good by the Metric Owner: no words, no note.
+    const { data: rows } = await db().from("value_notes").select("id").eq("metric_id", m.id).eq("period_start", back(3));
+    await deleteValueNoteForGood(w.actor(sara, "owner"), rows![0]!.id as number);
+    expect((await submissionForm(benCode))?.last?.note ?? null).toBeNull();
+    // A Guest signed in reads no note of a held period either.
+    expect(await lastCheckInNote(w.actor(gus, "guest"), m.id, back(1))).toBeNull();
   });
   it("open a form only for a known code", async () => {
     const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara); const code = await w.token(m.id, sara);

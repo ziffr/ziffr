@@ -862,3 +862,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `whyAnswer` (chat-answers.ts): a step 4 answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; the answers are chat text, made as the asker from what they may see, and the API has the data behind each
 - `undoAnswer` (chat-answers.ts): a step 4 answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; the answers are chat text, made as the asker from what they may see, and the API has the data behind each
 - `roundupFor` (roundup.ts): the data of the Round-up for the asker (spec 0119, ticket 2); only Ask Ziffr in a chat app reads it, so no route reaches it yet, and a key gets the same facts from the lists it already has
+- `lastCheckInNote` (value-notes.ts): the first sentence of the newest note on a Rating's last check-in, for the check-in sheet of a signed-in person only; a key reads Value Notes through `periodValueNotes`

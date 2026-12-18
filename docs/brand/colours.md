@@ -21,7 +21,7 @@ Use the name that says what the colour is for. A Theme may change the value behi
 | Hairlines, field edges, focus | `--border`, `--input`, `--ring` |
 | The sidebar | `--sidebar` and the names that start with it |
 | Deleting and errors | `--destructive`, `--destructive-foreground` |
-| Good and Bad | `--good`, `--bad`, each with its `-ground` |
+| Good, Warn and Bad | `--good`, `--warn`, `--bad`, each with its `-ground` |
 | Charts | `--chart-1` to `--chart-5`, `--target-band`: the [chart palette](charts.md) |
 
 ## The accent
@@ -34,7 +34,7 @@ Use the name that says what the colour is for. A Theme may change the value behi
 
 ## Good and Bad
 
-Green and red say whether a number is good or bad. Which direction is good follows the Metric's **Polarity**. The two differ in lightness as well as hue, and they are chosen to stay apart for someone who cannot tell red from green (the [contrast checks](../../packages/design-tokens/generated/brand/contrast.md) show by how much). Never let colour alone say which is which.
+Green and red say whether a number is good or bad. Which direction is good follows the Metric's **Polarity**. The two differ in lightness as well as hue, and they are chosen to stay apart for someone who cannot tell red from green (the [contrast checks](../../packages/design-tokens/generated/brand/contrast.md) show by how much). Orange (`--warn`) says "in between": the middle Steps of a Rating's Scale, which are neither good nor bad. It reads as text and as a dot on a card in light and dark (the same checks), and it is never the only sign: the Step's name always stands beside it. Never let colour alone say which is which.
 
 ## Light and dark
 

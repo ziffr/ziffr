@@ -15,3 +15,10 @@ export const SCALE_PRESETS = {
 
 /** The id of a preset Scale. */
 export type ScalePresetId = keyof typeof SCALE_PRESETS;
+
+/** The preset a Scale is, found by its numbered Steps (the Metric stores the Steps, not the preset's id; Not applicable does not matter); null for a custom Scale. */
+export function presetOfSteps(steps: readonly Step[]): ScalePresetId | null {
+  const own = (list: readonly Step[]) => list.filter((s) => s.value !== null);
+  const same = (a: Step[], b: Step[]) => a.length === b.length && a.every((s, i) => s.label === b[i].label && s.value === b[i].value);
+  return (Object.keys(SCALE_PRESETS) as ScalePresetId[]).find((id) => same(own(steps), own(SCALE_PRESETS[id].steps))) ?? null;
+}

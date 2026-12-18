@@ -1,6 +1,6 @@
 <!-- Generated from packages/design-tokens/tokens.json by the generate script of @ziffr/design-tokens. Do not edit. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="1272" viewBox="0 0 520 1272" font-family="sans-serif" font-size="13" fill="#1c1b18" role="img" aria-label="Ziffr's colours, light and dark">
-  <rect width="520" height="1272" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="1336" viewBox="0 0 520 1336" font-family="sans-serif" font-size="13" fill="#1c1b18" role="img" aria-label="Ziffr's colours, light and dark">
+  <rect width="520" height="1336" fill="#ffffff"/>
   <text x="16" y="28">Name</text>
   <text x="220" y="28">Light</text>
   <text x="370" y="28">Dark</text>
@@ -184,14 +184,24 @@
   <text x="284" y="1181">#fbe7e4</text>
   <rect x="370" y="1164" width="56" height="24" rx="6" fill="#3a1d1a" stroke="#8a8679" stroke-width="0.5"/>
   <text x="434" y="1181">#3a1d1a</text>
-  <text x="16" y="1213">--target-band</text>
-  <rect x="220" y="1196" width="56" height="24" rx="6" fill="#e9e7e0" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="284" y="1213">#e9e7e0</text>
-  <rect x="370" y="1196" width="56" height="24" rx="6" fill="#2c2a25" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="434" y="1213">#2c2a25</text>
-  <text x="16" y="1245">--slide-soft</text>
-  <rect x="220" y="1228" width="56" height="24" rx="6" fill="#dfe8f8" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="284" y="1245">#dfe8f8</text>
-  <rect x="370" y="1228" width="56" height="24" rx="6" fill="#223354" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="434" y="1245">#223354</text>
+  <text x="16" y="1213">--warn</text>
+  <rect x="220" y="1196" width="56" height="24" rx="6" fill="#a35200" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="1213">#a35200</text>
+  <rect x="370" y="1196" width="56" height="24" rx="6" fill="#f2a24a" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="1213">#f2a24a</text>
+  <text x="16" y="1245">--warn-ground</text>
+  <rect x="220" y="1228" width="56" height="24" rx="6" fill="#fcecd8" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="1245">#fcecd8</text>
+  <rect x="370" y="1228" width="56" height="24" rx="6" fill="#3b2410" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="1245">#3b2410</text>
+  <text x="16" y="1277">--target-band</text>
+  <rect x="220" y="1260" width="56" height="24" rx="6" fill="#e9e7e0" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="1277">#e9e7e0</text>
+  <rect x="370" y="1260" width="56" height="24" rx="6" fill="#2c2a25" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="1277">#2c2a25</text>
+  <text x="16" y="1309">--slide-soft</text>
+  <rect x="220" y="1292" width="56" height="24" rx="6" fill="#dfe8f8" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="1309">#dfe8f8</text>
+  <rect x="370" y="1292" width="56" height="24" rx="6" fill="#223354" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="1309">#223354</text>
 </svg>

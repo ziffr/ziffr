@@ -23,13 +23,13 @@ export type AppLookRefusal = { name: string | null; reason: string };
 /** Every colour variable in full: the default plus the look's own, light and dark. */
 export type ResolvedLook = { light: Record<string, string>; dark: Record<string, string> };
 
-/** The colour variables an App Look may set (Tailwind's `--color-*` names, shadcn/ui's plus Ziffr's good, bad and band). */
+/** The colour variables an App Look may set (Tailwind's `--color-*` names, shadcn/ui's plus Ziffr's good, bad, warn and band). */
 export const APP_LOOK_COLOURS = [
   "background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground",
   "secondary", "secondary-foreground", "muted", "muted-foreground", "accent", "accent-foreground", "destructive",
   "destructive-foreground", "border", "input", "ring", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5",
   "sidebar", "sidebar-foreground", "sidebar-primary", "sidebar-primary-foreground", "sidebar-accent",
-  "sidebar-accent-foreground", "sidebar-border", "sidebar-ring", "good", "good-ground", "bad", "bad-ground", "target-band",
+  "sidebar-accent-foreground", "sidebar-border", "sidebar-ring", "good", "good-ground", "bad", "bad-ground", "warn", "warn-ground", "target-band",
 ].map((n) => `--color-${n}`);
 /** The font variables: each takes the id of a font from Ziffr's fixed list (the Font Sets draw on the same fonts). */
 export const APP_LOOK_FONTS = ["--font-sans", "--font-heading"] as const;
@@ -55,7 +55,7 @@ export const DEFAULT_APP_LOOK: ResolvedLook = {
     "--color-chart-3": "#B06A0A", "--color-chart-4": "#7B52A8", "--color-chart-5": "#0F7391", "--color-sidebar": "#1C1B18",
     "--color-sidebar-foreground": "#F4F3EF", "--color-sidebar-primary": "#7FA6F0", "--color-sidebar-primary-foreground": "#1C1B18",
     "--color-sidebar-accent": "#2C2A25", "--color-sidebar-accent-foreground": "#F4F3EF", "--color-sidebar-border": "#3B3930", "--color-sidebar-ring": "#7FA6F0",
-    "--color-good": "#23704A", "--color-good-ground": "#E3F1E9", "--color-bad": "#B3261E", "--color-bad-ground": "#FBE7E4", "--color-target-band": "#E9E7E0",
+    "--color-good": "#23704A", "--color-good-ground": "#E3F1E9", "--color-bad": "#B3261E", "--color-bad-ground": "#FBE7E4", "--color-warn": "#A35200", "--color-warn-ground": "#FCECD8", "--color-target-band": "#E9E7E0",
     "--radius": "8px", "--radius-card": "12px", "--radius-control": "8px",
     "--shadow-card": "0px 1px 2px 0px #1C1B180D, 0px 4px 12px -4px #1C1B1812",
   },
@@ -68,7 +68,7 @@ export const DEFAULT_APP_LOOK: ResolvedLook = {
     "--color-chart-3": "#E3AB4F", "--color-chart-4": "#B996DD", "--color-chart-5": "#55BCCB", "--color-sidebar": "#0B0B09",
     "--color-sidebar-foreground": "#F0EEE8", "--color-sidebar-primary": "#7FA6F0", "--color-sidebar-primary-foreground": "#1C1B18",
     "--color-sidebar-accent": "#23211D", "--color-sidebar-accent-foreground": "#F0EEE8", "--color-sidebar-border": "#2C2A25", "--color-sidebar-ring": "#7FA6F0",
-    "--color-good": "#9BE5BD", "--color-good-ground": "#15301F", "--color-bad": "#F07A6C", "--color-bad-ground": "#3A1D1A", "--color-target-band": "#2C2A25",
+    "--color-good": "#9BE5BD", "--color-good-ground": "#15301F", "--color-bad": "#F07A6C", "--color-bad-ground": "#3A1D1A", "--color-warn": "#F2A24A", "--color-warn-ground": "#3B2410", "--color-target-band": "#2C2A25",
   },
 };
 
@@ -156,7 +156,7 @@ const TEXT_ON: Record<string, string> = {
   "--color-accent-foreground": "--color-accent", "--color-destructive-foreground": "--color-destructive", "--color-sidebar-foreground": "--color-sidebar",
   "--color-sidebar-primary-foreground": "--color-sidebar-primary", "--color-sidebar-accent-foreground": "--color-sidebar-accent",
 };
-const LIFTED = new Set(["--color-primary", "--color-ring", "--color-destructive", "--color-sidebar-primary", "--color-sidebar-ring", "--color-good", "--color-bad", ...[1, 2, 3, 4, 5].map((i) => `--color-chart-${i}`)]);
+const LIFTED = new Set(["--color-primary", "--color-ring", "--color-destructive", "--color-sidebar-primary", "--color-sidebar-ring", "--color-good", "--color-bad", "--color-warn", ...[1, 2, 3, 4, 5].map((i) => `--color-chart-${i}`)]);
 
 /** The dark value of a light colour variable: surfaces go to a dark ground of their own hue (a dark surface stays),
  * text goes pale (or dark on a pale fill), accents are lifted until they read on the dark card. Not checked here. */
@@ -197,6 +197,7 @@ export const CONTRAST_PAIRS: readonly (readonly [string, string, number])[] = [
   ["--color-primary-foreground", "--color-primary", 4.5], ["--color-destructive-foreground", "--color-destructive", 4.5],
   ["--color-sidebar-foreground", "--color-sidebar", 4.5], ["--color-sidebar-accent-foreground", "--color-sidebar-accent", 4.5], ["--color-sidebar-primary-foreground", "--color-sidebar-primary", 4.5],
   ["--color-good", "--color-good-ground", 4.5], ["--color-bad", "--color-bad-ground", 4.5], ["--color-good", "--color-card", 4.5], ["--color-bad", "--color-card", 4.5],
+  ["--color-warn", "--color-warn-ground", 4.5], ["--color-warn", "--color-card", 4.5],
   ["--color-ring", "--color-background", 3], ["--color-ring", "--color-card", 3], ["--color-sidebar-ring", "--color-sidebar", 3], ["--color-input", "--color-card", 3],
   ["--color-sidebar-primary", "--color-sidebar", 3], ["--color-destructive", "--color-card", 3], ["--color-destructive", "--color-background", 3],
   ["--color-good-ground", "--color-card", 1.05],

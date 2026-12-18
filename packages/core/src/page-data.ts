@@ -21,6 +21,7 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures } from "./access";
 import { readRecipe, recipeMetricIds } from "./pinned-analysis";
+import { ownLastCheckInNote } from "./value-notes";
 import { getMetrics, getObservation, getSeriesOf, heldPeriods } from "./workspace-data";
 import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
@@ -502,7 +503,9 @@ export async function submissionForm(code: string, demoVisit = false) {
   const lastRows = metric.kind === "rating" ? (await db().from("observations").select("id, value, value_sealed, period_start").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("submitter_id", token.submitter_id as string).lt("period_start", period).order("period_start", { ascending: false }).order("created_at", { ascending: false }).limit(12)).data : null;
   const held = lastRows?.length ? await heldPeriods(String(token.workspace_id), metric.id) : new Set<string>();
   const lastRow = lastRows ? (await openRows("observations", String(token.workspace_id), lastRows as Record<string, unknown>[])).find((r) => !held.has(String(r.period_start)) && typeof r.value === "number") : undefined;
-  const last = lastRow ? { period: String(lastRow.period_start), value: lastRow.value as number } : null;
+  // The note of that check-in (ownLastCheckInNote checks, one by one, that it is the holder's own, not held, not erased and opened; null otherwise).
+  const lastNote = lastRow ? await ownLastCheckInNote(String(token.workspace_id), metric.id, String(lastRow.period_start), Number(lastRow.id), token.submitter_id as string) : null;
+  const last = lastRow ? { period: String(lastRow.period_start), value: lastRow.value as number, note: lastNote } : null;
   const standingInFor = await standingInWords(String(token.workspace_id), token as Token);
   // A request that went by several ways and was answered on one says so on the others' form link (#613): the first answer
   // counted, and a new value follows the Metric's rule. Only the Source, never the value of someone else's answer.
