@@ -6,11 +6,12 @@
 // Visibility: the hook gets only the Actor, the Workspace, the question (cut to 300 characters) and the app; nothing of the Model
 // Key or of a provider's error text is logged or sent here: failures are said in our own fixed words.
 import type { Actor } from "./actor";
-import { askAvailableFor, askWithOwnKey } from "./ask-ziffr-hook";
+import { askAvailableFor, askWithOwnKey, type AskOwnKeyResult, type AskSource } from "./ask-ziffr-hook";
 import type { CaptureChat, CaptureReply } from "./capture-chat";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, languageOf } from "./chat-router";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { markChatProposalNotShown } from "./chat-proposals";
 import { sendingHeldBack } from "./user-block";
 
 /** The hard limit of one question, in milliseconds: the loop's own 30 s cap plus a short margin; past it the person gets the plain slow-provider line. */
@@ -56,14 +57,28 @@ async function givePlaceBack(actor: Actor, started: string): Promise<void> {
   }
 }
 
+/** What a chat app gives to let the model prepare a change (spec 0123, ticket 5 wires it): the message of this turn, and how to show a prepared proposal. */
+export type AskProposal = { source: AskSource; show: (prepared: Extract<AskOwnKeyResult, { kind: "proposal" }>) => Promise<void> };
+
 /** Runs the loop once, as the asker, within the hard limit; the text to send, in our own words where it fails. */
-async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: string, language: Lang): Promise<string> {
+async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: string, language: Lang, proposal?: AskProposal): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     // The model call itself is not cancelled from here: the loop's own 30 s cap (CAPS.wallMs) is what ends the run; this limit only frees the person.
     const slow = new Promise<"slow">((resolve) => { timer = setTimeout(() => resolve("slow"), ASK_HARD_LIMIT_MS); });
-    const result = await Promise.race([askWithOwnKey({ actor, workspaceId: actor.workspaceId, question: question.slice(0, CHAT_QUESTION_CHARS), app: chat }), slow]);
+    const result = await Promise.race([askWithOwnKey({ actor, workspaceId: actor.workspaceId, question: question.slice(0, CHAT_QUESTION_CHARS), app: chat, ...(proposal ? { source: proposal.source } : {}) }), slow]);
     if (result === "slow") return askSlow(language);
+    // A prepared Chat Proposal is shown by the chat app's own function (with its Yes and No); nothing else is sent for it.
+    if (result.kind === "proposal") {
+      if (!proposal) return cannotAnswerHere(language);
+      // Asked again BEFORE showing: the person may have been blocked while the model worked. A proposal that is not shown ends as "not shown", so its reservation is given back.
+      if ((await sendingHeldBack(actor.workspaceId, actor.personId)) !== null) {
+        await markChatProposalNotShown(actor, result.proposalId).catch(() => false);
+        return null;
+      }
+      await proposal.show(result);
+      return null;
+    }
     return result.kind === "answered" ? result.text : cannotAnswerHere(language);
   } catch {
     // Nothing of the error is kept: it could repeat a key's start or a request id.
@@ -77,7 +92,7 @@ async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: st
  * fixed "I cannot answer that here" reply (no way to send later, the person is blocked or held back, the add-on, a key or the Installation's
  * switch is missing). With `later` (a way to send a message to this person) it acknowledges, runs the loop in the background and sends the
  * answer through `later`, returning no replies of its own; WhatsApp passes none and gets the answer back to send itself, inside its window. */
-export async function askInChat(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>): Promise<CaptureReply[] | null> {
+export async function askInChat(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
   if (actor.workspaceId === DEMO_WORKSPACE_ID || actor.key || !actor.personId) return null;
   if (!later && chat !== "whatsapp") return null;
   const language = languageOf(text);
@@ -87,18 +102,21 @@ export async function askInChat(actor: Actor, chat: CaptureChat | "whatsapp", te
   const started = await takePlace(actor);
   if (!started) return [{ text: askStillBusy(language), buttons: [] }];
   const question = text.slice(0, CHAT_QUESTION_CHARS);
+  // A message that had to be cut is not read whole: the numbers and the Metric are checked against the cut text, so no change is proposed for it.
+  if (text.length > CHAT_QUESTION_CHARS) proposal = undefined;
   if (!later) {
     try {
-      return [{ text: await answer(actor, chat, question, language), buttons: [] }];
+      const said = await answer(actor, chat, question, language, proposal);
+      return said === null ? [] : [{ text: said, buttons: [] }];
     } finally {
       await givePlaceBack(actor, started);
     }
   }
   const work = async () => {
     try {
-      const said = await answer(actor, chat, question, language);
+      const said = await answer(actor, chat, question, language, proposal);
       // Asked again just before sending: the person may have been blocked while the model worked.
-      if ((await sendingHeldBack(actor.workspaceId, actor.personId)) === null) await later([{ text: said, buttons: [] }]);
+      if (said !== null && (await sendingHeldBack(actor.workspaceId, actor.personId)) === null) await later([{ text: said, buttons: [] }]);
     } catch {
       console.error("Ask Ziffr: the answer could not be sent.");
     } finally {

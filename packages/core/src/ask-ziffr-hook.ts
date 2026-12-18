@@ -10,10 +10,17 @@ import { askZiffrInstallationOn } from "./ask-ziffr-switch";
 import { modelKeyStatus } from "./model-key";
 
 /** What the registered code gets: the asker (who decides what may be read), their Workspace, the question and the chat app it came by. */
-export type AskOwnKeyInput = { actor: Actor; workspaceId: string; question: string; app: CaptureChat | "whatsapp" };
+export type AskOwnKeyInput = { actor: Actor; workspaceId: string; question: string; app: CaptureChat | "whatsapp"; source?: AskSource };
+
+/** The person's own message that started this turn, as the chat app proved it: a Chat Proposal is tied to it (spec 0123). Without it the model gets no `propose_` tool. */
+export type AskSource = { app: "slack" | "telegram" | "teams" | "whatsapp"; conversationId: string; messageId: string };
 
 /** What the registered code returns: the answer in words, or that it cannot answer (no key, a cap, a provider failure; never a reason from the provider). */
-export type AskOwnKeyResult = { kind: "answered"; text: string } | { kind: "not_available" };
+export type AskOwnKeyResult =
+  | { kind: "answered"; text: string }
+  | { kind: "not_available" }
+  /** A Chat Proposal is prepared (spec 0123): the chat app shows `summary` (words composed by Ziffr) with its two buttons; `line` is Ziffr's one fixed line. */
+  | { kind: "proposal"; proposalId: string; summary: { text: string; yes: string; no: string }; line: string };
 
 /** The code `ee/ask-ziffr` registers. */
 export type AskOwnKeyHook = (input: AskOwnKeyInput) => Promise<AskOwnKeyResult>;
@@ -48,6 +55,7 @@ export async function askWithOwnKey(input: AskOwnKeyInput): Promise<AskOwnKeyRes
     const access = await featureAccess(input.actor, "ask_with_own_key");
     if (access.kind !== "flag" || !access.value) return { kind: "not_available" };
     const result = await hook(input);
+    if (result.kind === "proposal") return result.proposalId ? result : { kind: "not_available" };
     return result.kind === "answered" && result.text.trim() ? { kind: "answered", text: result.text } : { kind: "not_available" };
   } catch {
     return { kind: "not_available" };

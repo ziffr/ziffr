@@ -4,7 +4,7 @@
 // does, through core functions as the asker. Not given, on purpose: threads, comments, Notes, anything that changes data, lists
 // of people, Access Keys, View Links, billing, settings and `ask_person`.
 import type { ChatTool } from "@ziffr/core/model-provider";
-import { chatInputSchema, SHARED_READ_TOOLS } from "@ziffr/sdk";
+import { chatInputSchema, proposeTools, SHARED_READ_TOOLS } from "@ziffr/sdk";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 
 /** The most values of one Metric a tool result holds. */
@@ -19,6 +19,11 @@ export const TOOL_DEFS: ChatTool[] = [
   ...SHARED_READ_TOOLS.map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: chatInputSchema(t) })),
   { name: "give_answer", description: "Finish: call this as soon as you have read what you need (you have at most 6 steps). Say which figures and which Takeaways to show, in order; Ziffr writes them itself from what the tools returned. `reading` is optional, 2 sentences at most, with no numbers or figures of any kind (Ziffr writes the figures itself), no links.", input_schema: { type: "object", properties: { items: { type: "array", maxItems: 8, items: { type: "object", properties: { type: { enum: ["figure", "takeaway"] }, metric: { type: "string" }, period: { type: "string" }, ref: { type: "string" } }, required: ["type"], additionalProperties: false } }, reading: { type: "string", maxLength: 800 } }, required: ["items"], additionalProperties: false } },
 ];
+
+/** The `propose_` tools (spec 0123, ticket 7), generated from the SDK's shared write definitions: the first release only (record values, undo a value). The loop adds them to the model's list only for a question that can be proposed from (a chat message to tie it to, and the proposing code); they change nothing themselves. */
+export const PROPOSE_DEFS: ChatTool[] = proposeTools().map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
+/** The names of the `propose_` tools. */
+export const PROPOSE_TOOLS: ReadonlySet<string> = new Set(PROPOSE_DEFS.map((t) => t.name));
 
 /** The names a tool call may have besides `give_answer`. */
 export const READ_TOOLS: ReadonlySet<string> = new Set(TOOL_DEFS.map((t) => t.name).filter((n) => n !== "give_answer"));
