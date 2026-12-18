@@ -14,16 +14,19 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
+import { isProposalPress, pressProposal, proposalButtons, readProposalPress, showChatProposal } from "./chat-proposal-press";
+import { languageOf } from "./chat-router";
 import { mayAnswer } from "./practice";
 import type { SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
-import { TeamsError } from "./teams-api";
-import { teamsCaptureCard } from "./teams-card";
+import { teamsAppNow, TeamsError, updateTeamsActivity } from "./teams-api";
+import { teamsAnsweredCard, teamsCaptureCard } from "./teams-card";
 import { teamsTenantOf } from "./teams-confirm";
 import type { TeamsRequest } from "./teams-inbound";
 import { teamsAccountFor } from "./teams-people";
-import { sendTeams, teamsToldEnough, teamsWords, type TeamsFrom } from "./teams-say";
+import { sendTeams, sendTeamsWithId, teamsToldEnough, teamsWords, type TeamsFrom } from "./teams-say";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { sendingHeldBack } from "./user-block";
 
@@ -72,6 +75,21 @@ async function answer(request: TeamsRequest, actor: Actor, from: TeamsFrom, repl
   }
 }
 
+/** How a Chat Proposal is shown to this person (spec 0123): its summary on a card with Yes and No, in their private chat. The id Teams
+ * gives the card is what the press is later bound to (as its `replyToId`). */
+function proposalOf(request: TeamsRequest, actor: Actor, from: TeamsFrom, sourceActivityId: string, question: string): AskProposal {
+  const language = languageOf(question);
+  return {
+    source: { app: "teams", conversationId: from.conversationId, messageId: sourceActivityId },
+    show: async (prepared) => {
+      await showChatProposal(actor, prepared.proposalId, async () => {
+        if (!(await mayAnswer(actor.workspaceId, "teams", named(from).destination)) || (await sendingHeldBack(actor.workspaceId, actor.personId))) return null;
+        return sendTeamsWithId(request, from.conversationId, teamsCaptureCard(prepared.summary.text, proposalButtons(prepared.proposalId, prepared.summary, language)));
+      });
+    },
+  };
+}
+
 /** A person's own message that answers no request. False where no Workspace takes it from this account in this chat,
  * so the app answers as to any other message. */
 export async function takeUnaskedTeams(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, links: TeamsLink[], activityKey: string, effects: SubmissionEffects): Promise<boolean> {
@@ -85,6 +103,8 @@ export async function takeUnaskedTeams(request: TeamsRequest, event: Extract<Tea
   }
   const taken = await takeAmong(senders, {
     ...named(event), text: event.text, quiet: () => teamsToldEnough(activityKey, event),
+    // Only where the person's own activity has an id: the proposal is tied to it.
+    ...(event.activityId ? { proposal: (actor: Actor) => proposalOf(request, actor, event, event.activityId!, event.text) } : {}),
     several: chooseWorkspaceHint("Send the value in Ziffr, or answer on a request’s card."),
     say: (actor, replies) => answer(request, actor, event, where ? replies.map((r) => ({ ...r, text: inWorkspace(where!, r.text) })) : replies),
   }, effects);
@@ -94,6 +114,7 @@ export async function takeUnaskedTeams(request: TeamsRequest, event: Extract<Tea
 /** A press of a choice, Yes or Undo button, taken only from the account and chat it is proven for, and only for that
  * person's own value or Kept Message. */
 export async function pressedTeamsCapture(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "capture" }>, activityKey: string, effects: SubmissionEffects): Promise<void> {
+  if (isProposalPress(event.data)) return pressedTeamsProposal(request, event, activityKey);
   const press = readCapturePress(event.data);
   if (!press) return;
   const senders = await sendersOf(await teamsLinksOf(event), event);
@@ -113,4 +134,23 @@ export async function takeWorkspaceCommandTeams(request: TeamsRequest, event: Ex
   const answered = await chatWorkspaceAnswer(senders[0], { app: "teams", within: senders.map((a) => a.workspaceId) }, argument);
   await answer(request, senders[0], event, [{ text: answered.text, buttons: [] }]);
   return true;
+}
+
+/** The press of a Chat Proposal's Yes or No. The Actor is the account Teams proved (tenant, user, conversation: sendersOf); the press
+ * must carry the id of the card's activity (`replyToId`), and the claim binds it to the conversation and card the proposal was shown
+ * in. Without that id nothing is confirmed. The card is then replaced by the answer, so its buttons are gone. */
+async function pressedTeamsProposal(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "capture" }>, activityKey: string): Promise<void> {
+  const asked = readProposalPress(event.data);
+  if (!asked || !event.replyToId) return;
+  const senders = await sendersOf(await teamsLinksOf(event), event);
+  if (!senders.length) return;
+  const answered = await pressProposal(senders, asked, { app: "teams", conversationId: event.conversationId, messageId: event.replyToId, eventId: activityKey });
+  if (!answered) return;
+  try {
+    const app = await teamsAppNow();
+    if (app) await updateTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId: event.conversationId, activityId: event.replyToId }, teamsAnsweredCard(answered.sentence));
+  } catch {
+    // The card could not be replaced: the answer is sent as a message instead.
+    await answer(request, answered.actor, event, [{ text: answered.sentence, buttons: [] }]);
+  }
 }

@@ -10,7 +10,7 @@
 import type { Actor } from "./actor";
 import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
-import { askInChat } from "./ask-chat";
+import { askInChat, type AskProposal } from "./ask-chat";
 import { helpText, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, languageOf, routeMessage, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
@@ -20,7 +20,7 @@ const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
 
 /** The answers to a message that Quick add does not take, or null where Quick add takes it (a value nobody asked for,
  * as today). A question is never taken as a value. */
-export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>): Promise<CaptureReply[] | null> {
+export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
   // WhatsApp has no Quick add (spec 0077): its step 3 stays the rule of whatsapp-reply.ts, so it is never answered here, and
   // it has nothing of its own to undo (a value there only answers a Prompt). Its answers carry follow-up asks as `buttons`
   // (label only), which whatsapp-send.ts offers as reply buttons or numbered words.
@@ -85,7 +85,7 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
   // once, answered in the background through `later`), where `ee/ask-ziffr` is part of this Installation, the plan includes it and the
   // Workspace has a key on. `later` is how the caller sends a message to this person afterwards; WhatsApp passes none and answers inline.
   if (routed.step === 5) {
-    const asked = await askInChat(actor, chat, text, later);
+    const asked = await askInChat(actor, chat, text, later, proposal);
     if (asked) return asked;
   }
   // Commands that have no code yet, the shapes of step 4 and everything else.

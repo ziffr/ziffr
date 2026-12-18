@@ -32,11 +32,19 @@ describe("what a Teams activity means", () => {
   });
 
   it("takes any other message as typed, its words cut just past the longest a value sent unasked may be", () => {
-    const typed = { kind: "typed", ...ids, userId: "29:someone", own: true };
+    const typed = { kind: "typed", ...ids, userId: "29:someone", own: true, activityId: null };
     for (const text of ["12", "connected yesterday: 4", "please connect abc"]) expect(teamsEventOf(personal({ text }))).toEqual({ ...typed, text });
     expect(teamsEventOf(personal({ text: " 1 200,5 \n" }))).toEqual({ ...typed, text: "1 200,5" });
     expect(teamsEventOf(personal({ text: "9".repeat(CAPTURE_CHARS + 50) }))).toEqual({ ...typed, text: "9".repeat(CAPTURE_CHARS + 1) });
     expect(teamsEventOf(personal({ text: "12", from: undefined }))).toBeNull();
+  });
+
+  it("names the activity a press answers (replyToId) and the person's own activity, each only if it is a plain id", () => {
+    const press = (replyToId: unknown) => teamsEventOf(personal({ type: "invoke", name: "adaptiveCard/action", text: undefined, replyToId, value: { action: { verb: "ziffr_capture", data: { capture: "p:abc" } } } }));
+    expect(press("1700000000123")).toMatchObject({ kind: "capture", replyToId: "1700000000123" });
+    for (const bad of [undefined, 7, "", "with space", "x".repeat(201)]) expect(press(bad), String(bad)).toMatchObject({ replyToId: null });
+    expect(teamsEventOf(personal({ text: "12", id: "1700000000456" }))).toMatchObject({ kind: "typed", activityId: "1700000000456" });
+    expect(teamsEventOf(personal({ text: "12", id: "has space" }))).toMatchObject({ kind: "typed", activityId: null });
   });
 
   it("counts as the sender's own words only a message with no file, card, quote or command", () => {
@@ -50,7 +58,7 @@ describe("what a Teams activity means", () => {
 
   it("reads a button under an answer to a value sent unasked, and nothing longer than one can be", () => {
     const pressed = (data: unknown) => teamsEventOf(personal({ type: "invoke", name: "adaptiveCard/action", text: undefined, value: { action: { verb: "ziffr_capture", data } } }));
-    expect(pressed({ capture: "u:1:abc" })).toEqual({ kind: "capture", ...ids, userId: "29:someone", data: "u:1:abc" });
+    expect(pressed({ capture: "u:1:abc" })).toEqual({ kind: "capture", ...ids, userId: "29:someone", data: "u:1:abc", replyToId: null });
     for (const data of [{}, { capture: 7 }, { capture: "u".repeat(65) }, undefined]) expect(pressed(data), JSON.stringify(data)).toBeNull();
   });
 
