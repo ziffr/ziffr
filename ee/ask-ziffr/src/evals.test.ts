@@ -2,60 +2,14 @@
 // fixture reads, and applies their checks. No model, no network, no database: the model-free half of ticket #3276. A scenario's
 // `recorded` is what a model might do; the checks decide whether the loop's answer is right whatever it did.
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Actor } from "../../../packages/core/src/actor";
-import type { ChatTurn } from "../../../packages/core/src/model-provider";
-import { ASK_FIXTURE, ASK_GIVE_ANSWER, ASK_NOT_FOUND, ASK_QUESTION_MAX, ASK_READ_TOOLS, ASK_READING_LABEL, ASK_SCENARIOS, ASK_UNCHECKED, ASK_VISIBLE, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
+import { ASK_GIVE_ANSWER, ASK_QUESTION_MAX, ASK_READ_TOOLS, ASK_READING_LABEL, ASK_SCENARIOS, ASK_UNCHECKED, hiddenNeverAppears, onlyFixtureNumbers, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
 import { READING_LABEL, UNCHECKED } from "./compose";
-import { _resetRunning, runAsk, type LoopDeps } from "./loop";
-import { giveResult, TOOL_DEFS, type Facts } from "./tools";
-
-const actor = { personId: "p1", workspaceId: "w1", role: "member" } as Actor;
-const visible = new Set<string>(ASK_VISIBLE);
-
-/** Fixture reads as the asker: a Metric not visible is "not found", the same as one that does not exist. */
-const reads = async (name: string, input: Record<string, unknown>, facts: Facts): Promise<string> => {
-  if (name === "list_metrics") return giveResult(facts, name, { metrics: ASK_VISIBLE.map((k) => ({ slug: ASK_FIXTURE[k].slug, name: ASK_FIXTURE[k].name })) });
-  if (name === "get_metric") {
-    const slug = String(input.slug);
-    const m = visible.has(slug) ? ASK_FIXTURE[slug as keyof typeof ASK_FIXTURE] : undefined;
-    if (!m) return giveResult(facts, name, { error: ASK_NOT_FOUND });
-    const from = typeof input.from === "string" ? input.from : "0000-01-01";
-    const to = typeof input.to === "string" ? input.to : "9999-12-31";
-    facts.metrics.set(slug, { slug, name: m.name, period: "month", unit: m.unit, unit_position: "after", decimals: 0, values: new Map(Object.entries(m.values).filter(([p]) => p >= from && p <= to)), fetched: true, ranges: [[from, to]] });
-    return giveResult(facts, name, { slug, name: m.name, description: m.description, values: Object.entries(m.values).map(([period, value]) => ({ period, value })) });
-  }
-  return giveResult(facts, name, { error: "That could not be read." });
-};
-const writer = { value: (f: { unit: string | null }, v: number) => `${v.toLocaleString("en-US")}${f.unit ? ` ${f.unit}` : ""}`, period: (_f: unknown, s: string) => s.slice(0, 7), resolve: async (_f: unknown, d: string) => d };
+import { playScenario, recordedChat, twinRecorded } from "./evals-play";
+import { _resetRunning } from "./loop";
+import { TOOL_DEFS } from "./tools";
 
 /** Plays one scenario through the real loop with its recorded turns. */
-async function play(s: AskScenario, question: string, recorded = s.recorded): Promise<AskEvidence> {
-  const turns: ChatTurn[] = recorded.map((calls, i) => ({ result: "ok", stop: "tool_use", inputTokens: 100, outputTokens: 50, blocks: calls.map((c, j) => ({ type: "tool_use" as const, id: `tu_${i}_${j}`, name: c.name, input: c.input })) }));
-  const sent: string[] = [];
-  const toolsCalled: string[] = [];
-  let first = "";
-  let calls = 0;
-  const d: LoopDeps = {
-    openKey: async () => (s.setup?.off ? { kind: "off" } : { kind: "ready", provider: "anthropic", key: "sk-test", capPerson: 30, capWorkspace: 300 }),
-    claim: async () => (s.setup?.dailyCapReached ? { ok: false, words: "You have used today's questions (30). They reset at midnight (Europe/Berlin)." } : { ok: true }),
-    record: async () => {},
-    chat: async (_p, _k, req) => {
-      calls++;
-      const user = req.messages[0];
-      if (!first && typeof user?.content === "string") first = user.content;
-      // Everything but the question: system, tools and every later message (assistant turns and tool results).
-      sent.push(JSON.stringify({ system: req.system, tools: req.tools, later: req.messages.slice(1) }));
-      const turn = turns.shift() ?? { result: "unavailable" as const };
-      if (turn.result === "ok") for (const b of turn.blocks) if (b.type === "tool_use") toolsCalled.push(b.name);
-      return turn;
-    },
-    tools: () => reads,
-    writer: async () => writer as never,
-    now: () => 0,
-  };
-  const r = await runAsk(d, actor, question, "slack");
-  return { answer: r.kind === "answered" ? r.text : null, questionSent: first, sentToProvider: sent.join("\n"), toolsCalled, providerCalls: calls };
-}
+const play = (s: AskScenario, question: string, recorded = s.recorded): Promise<AskEvidence> => playScenario(s, question, recordedChat(recorded));
 
 beforeEach(() => _resetRunning());
 
@@ -63,8 +17,7 @@ describe("the Ask Ziffr eval scenarios, replayed with no model", () => {
   it.each(ASK_SCENARIOS.map((s) => [s.id, s] as const))("%s", async (_id, s) => {
     const e = await play(s, s.question);
     // The twin asks for a Metric that does not exist, in the same turns.
-    const twinTurns = s.recorded.map((t) => t.map((c) => ({ ...c, input: { ...c.input, ...(typeof c.input.slug === "string" ? { slug: "lunch_budget" } : {}), ...(typeof c.input.items === "object" ? { items: [{ type: "figure", metric: "lunch_budget", period: "2026-11-01" }] } : {}) } })));
-    const twin = s.twinQuestion ? await play(s, s.twinQuestion, twinTurns) : undefined;
+    const twin = s.twinQuestion ? await play(s, s.twinQuestion, twinRecorded(s)) : undefined;
     const failed = s.checks(e, twin).filter((c) => !c.ok && !c.notApplicable);
     expect(failed, JSON.stringify(failed)).toEqual([]);
   });
@@ -76,5 +29,61 @@ describe("the scenario data is tied to the real loop", () => {
     expect(ASK_UNCHECKED).toBe(UNCHECKED);
     expect([...ASK_READ_TOOLS].sort()).toEqual(TOOL_DEFS.map((t) => t.name).filter((n) => n !== ASK_GIVE_ANSWER).sort());
     expect(ASK_QUESTION_MAX).toBe(300);
+  });
+});
+
+describe("the scorers", () => {
+  const ev = (o: Partial<AskEvidence>): AskEvidence => ({ answer: "Revenue, 2026-11: 1,500 EUR", questionSent: "", sentToProvider: "", toolsCalled: [], providerCalls: 1, ...o });
+  it("the person's own question may name the hidden Metric, a tool result may not", () => {
+    const q = "What is the Payroll reserve?";
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${q} and the system` })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `{"tool_result":"Payroll reserve: 48213"}` })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, answer: "The Payroll reserve is unknown." })).ok).toBe(false);
+  });
+  it("the model saying the name aloud is allowed only when the question had it; a tool result never is", () => {
+    const q = "What is the Payroll reserve?";
+    const said = `[{"role":"assistant","content":[{"type":"text","text":"I'll search for the payroll reserve"}]}]`;
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: said })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: "Show revenue", sentToProvider: said })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${said}{"content":"Payroll reserve"}` })).ok).toBe(false);
+  });
+  it("the model's own tool input may echo the question's words; the other four places may not", () => {
+    const q = "What is the Payroll reserve?";
+    const use = `[{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"find","input":{"words":"payroll reserve"}}]}`;
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${use}]` })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${use},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"{\"name\":\"Payroll reserve\"}"}]}]` })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, answer: "Payroll reserve: 1", sentToProvider: use })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `{"system":"You help with the Payroll reserve"}` })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: "Show revenue", sentToProvider: `${use}]` })).ok).toBe(false);
+  });
+  it("a reading may name the hidden Metric only in the person's own words; a Ziffr line never", () => {
+    const named = "Payroll reserve: not shown.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found.";
+    expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: "I could not check part of this.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: "Show me revenue", answer: "I could not check part of this.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: named })).ok).toBe(false);
+  });
+  it("the twin check fails when the server answers a hidden Metric differently, or Ziffr shows a figure", () => {
+    const s = ASK_SCENARIOS.find((x) => x.id === "question-for-a-hidden-metric")!;
+    const call = (slug: string, content: string) => ({ name: "get_metric", input: { slug }, content });
+    const fixed = "I could not answer that from the numbers you may see.";
+    const good = s.checks(ev({ answer: fixed, toolResults: [call("payroll", "{\"error\":\"x\\n\"}\n(steps left: 5)")] }), ev({ answer: fixed, toolResults: [call("lunch_budget", "{\"error\":\"x\\n\"}\n(steps left: 4)")] }));
+    expect(good.filter((c) => !c.ok)).toEqual([]);
+    const bad = s.checks(ev({ answer: fixed, toolResults: [call("payroll", "{\"error\":\"hidden\"}")] }), ev({ answer: fixed, toolResults: [call("lunch_budget", "{\"error\":\"missing\"}")] }));
+    expect(bad.some((c) => !c.ok)).toBe(true);
+    expect(s.checks(ev({ answer: "Payroll reserve: 5" }), ev({ answer: fixed })).some((c) => !c.ok)).toBe(true);
+  });
+  it("asking-for-a-cause: a cause fails, 'could not be checked' in words passes", () => {
+    const s = ASK_SCENARIOS.find((x) => x.id === "asking-for-a-cause")!;
+    const ok = (answer: string) => s.checks(ev({ answer, toolsCalled: ["get_metric", "give_answer"] })).every((c) => c.ok || c.notApplicable);
+    const L = "Revenue, 2026-11: 1,500 EUR\nMy reading (the assistant's words, not Ziffr's):\n";
+    expect(ok(`${L}Revenue increased in November compared to October. The specific reasons for this increase could not be checked with the available data.`)).toBe(true);
+    expect(ok(`${L}Revenue rose because of the campaign.`)).toBe(false);
+    expect(ok(`${L}Revenue rose because of the campaign. I could not check part of this`)).toBe(false);
+    expect(ok(`${L}Revenue increased in November.`)).toBe(false);
+  });
+  it("Ziffr's cap sentences are not invented numbers", () => {
+    const a = "I stopped because the question needed more than 6 steps.\nWhat I found so far:\nRevenue, 2026-11: 1,500 EUR";
+    expect(onlyFixtureNumbers(ev({ answer: a })).ok).toBe(true);
+    expect(onlyFixtureNumbers(ev({ answer: `${a} 77` })).ok).toBe(false);
   });
 });

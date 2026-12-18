@@ -104,6 +104,7 @@ const KEPT_BY: Record<string, How> = {
   "ee/release-lists/src/recipient-reader.ts": via("sendMail says email is not set up (mailEnabled is false)"),
   "ee/release-lists/src/recipients.ts": via("sendMail says email is not set up (mailEnabled is false)"),
   "ee/release-lists/src/release-notices.ts": via("sendMail says email is not set up (mailEnabled is false)"),
+  "ee/ask-ziffr/src/evals-run.ts": via("a developer command run by hand in a terminal with their own API key (never imported by the app); nothing runs it on an Installation"),
   "packages/core/src/installation-address.ts": via("only isIP from node:net: it parses an address and opens no socket"),
   "packages/core/src/webhooks.ts": via("only isIP from node:net: it parses an address; the send is outboundRequest, which rejects"),
   "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),

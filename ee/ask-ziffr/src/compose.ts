@@ -42,7 +42,8 @@ async function figureLine(w: Writer, facts: Facts, metric: string, period: strin
   const keys = [...f.values.keys()].sort();
   // "No value recorded" is said only for a period inside a range that was actually read (the union of all reads of this Metric).
   const read = (p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
-  if (!keys.length) return f.ranges.length ? `${f.name}: no value recorded.` : null;
+  // With no value read at all and no period named, it is missing; a named period is judged below against the ranges read.
+  if (!keys.length && period === null) return f.ranges.length ? `${f.name}: no value recorded.` : null;
   if (period === null) { const last = keys[keys.length - 1]; return `${f.name}, ${w.period(f, last)}: ${w.value(f, f.values.get(last)!)}`; }
   const p = await w.resolve(f, period);
   if (!p) return null;
