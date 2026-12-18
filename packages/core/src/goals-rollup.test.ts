@@ -23,6 +23,15 @@ describe("rollUpGoals", () => {
     const facts = rollUpGoals([rating(1, "A", "lower"), yesNo], { r1: at(5), r9: at(1) });
     expect(facts.rows.map((r) => [r.name, r.tone])).toEqual([["A", "bad"], ["Open issues", "good"]]);
   });
+  it("counts every Rating but lists only the capped rows, worst first, and tells the rest as a number", () => {
+    const many = Array.from({ length: 30 }, (_, i) => rating(i + 1, `Goal ${String(i + 1).padStart(2, "0")}`));
+    const series = Object.fromEntries(many.map((m) => [m.slug, at(m.id === 30 ? 1 : 5)]));
+    const facts = rollUpGoals(many, series, 0, 24);
+    expect(facts.counts).toEqual({ good: 29, middling: 0, bad: 1, neutral: 0 });
+    expect(facts.rows).toHaveLength(24);
+    expect(facts.rows[0].name).toBe("Goal 30");
+    expect(facts.more).toBe(6);
+  });
   it("reads the latest period and is empty for no Ratings", () => {
     expect(rollUpGoals([rating(1, "A")], { r1: [{ period: "2026-11", value: 1 }, { period: "2026-12", value: 5 }] }).counts.good).toBe(1);
     expect(rollUpGoals([], {})).toEqual({ rows: [], counts: { good: 0, middling: 0, bad: 0, neutral: 0 }, left: { notApplicable: 0, noCheckIn: 0 }, more: 0 });

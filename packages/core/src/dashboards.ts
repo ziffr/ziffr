@@ -3,7 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
-import { assertNoRatingAdded, assertNoRatingOnWidget } from "./rating-widget-guard";
+import { assertNoRatingAdded, assertNoRatingOnWidget, readsAllRatings } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { track } from "./analytics";
 import { db } from "./db";
@@ -207,7 +207,7 @@ export async function specFrom(actor: Actor, source: DropSource) {
   const spec = await droppedSpec(actor, source);
   if (spec.template === "canvas") refuseFreeLayout();
   // Every way a widget is made or saved to the Pool (a Metric, a copy, a template, a spec, the API, MCP) ends here, after the sight checks.
-  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings), [], spec.template);
+  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings), [], spec.template, readsAllRatings(spec.template, spec.settings));
   return spec;
 }
 

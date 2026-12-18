@@ -1,6 +1,6 @@
 // The Goals overview for a person (spec 0124 section 2; GLOSSARY: Goals overview, Rating), against the database: a person who may not see a Rating gets
 // exactly what they would get if it did not exist (no name, tone, count or "and 1 more"), for "all" and for a chosen list; "all" is read when asked.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
@@ -9,11 +9,27 @@ import { createMetric } from "./metrics";
 import { toDashboardTemplate } from "./team-templates";
 import { saveTemplate } from "./templates";
 import { MANY_RATINGS_MAX } from "./rating-widget-kinds";
-import { GOALS_OVERVIEW_NEEDS_RATINGS } from "./rating-widget-guard";
+import { GOALS_OVERVIEW_NEEDS_RATINGS, GOAL_TILE_NEEDS_A_PLAN } from "./rating-widget-guard";
+import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
+import { buildView } from "./view-links";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+const KEY = "k".repeat(40);
+const caller = { cloud: true } as const;
+let size: string;
+beforeEach(() => { size = `goals ${crypto.randomUUID().slice(0, 8)}`; });
+afterEach(async () => {
+  delete process.env.ZIFFR_CLOUD_KEY;
+  await db().from("feature_access_sizes").delete().eq("size", size);
+  for (const c of cleanups.splice(0)) await c();
+});
+/** Puts the Workspace's account on a plan without Ratings and Goals (a lapsed plan). */
+async function lapse(owner: string) {
+  process.env.ZIFFR_CLOUD_KEY = KEY;
+  await setCloudFeatureSize(caller, { size, values: { goals_ratings: false } });
+  await setCloudFeatureAccount(caller, { account: owner, size, overrides: [] });
+}
 const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
 
 async function setup() {
@@ -89,5 +105,46 @@ describe("a Goals overview widget", () => {
     expect(out.body.widgets).toEqual([]);
     expect(out.leftOut).toEqual(["A Goals overview"]);
     await expect(saveTemplate(t.owner, { widgetId: id, name: "Goals", description: "", labels: [], choices: {} })).rejects.toBeInstanceOf(Refused);
+  });
+});
+
+describe("a Goals overview of all Ratings on a plan without Ratings and Goals", () => {
+  it("is refused when newly made or switched to all, but one that was all stays and may be retitled", async () => {
+    const t = await setup();
+    const dash = await createDashboard(t.owner, "Goals");
+    const chosen = await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [t.seen.id] });
+    const all = await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [], settings: { ratingSource: "all" } });
+    await lapse(t.owner.personId);
+    await expect(placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [], settings: { ratingSource: "all" } })).rejects.toEqual(new Refused(GOAL_TILE_NEEDS_A_PLAN));
+    await expect(updateWidget(t.owner, chosen, { settings: { ratingSource: "all" } } as never)).rejects.toEqual(new Refused(GOAL_TILE_NEEDS_A_PLAN));
+    await updateWidget(t.owner, all, { settings: { ratingSource: "all" } } as never);
+    await updateWidget(t.owner, all, { title: "Still here" } as never);
+    expect((await db().from("widgets").select("settings").eq("id", all).single()).data).toMatchObject({ settings: { ratingSource: "all" } });
+  });
+});
+
+describe("a Goals overview of all Ratings in a View Link", () => {
+  it("is left out, while one with chosen Ratings goes out", async () => {
+    const t = await setup();
+    const dash = await createDashboard(t.owner, "Goals");
+    const chosen = await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [t.seen.id] });
+    await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [], settings: { ratingSource: "all" } });
+    const view = await buildView("dashboard", dash);
+    expect(view?.widgets?.map((w) => w.id)).toEqual([chosen]);
+  });
+});
+
+describe("goalsOverview with more Ratings than the cap", () => {
+  it("counts every Rating the person sees and lists only the cap, with the rest as a number", async () => {
+    const t = await setup();
+    for (let i = 0; i < MANY_RATINGS_MAX + 3; i++) {
+      const r = await createMetric(t.owner, { name: `Extra ${String(i).padStart(2, "0")}`, kind: "rating", scalePreset: "1-5" } as never, effects);
+      await t.w.value(r.id, "2026-12-01", 5);
+    }
+    const facts = await goalsOverview(t.owner, { ratingSource: "all" });
+    expect(facts.rows).toHaveLength(MANY_RATINGS_MAX);
+    // Delivery and Secret reorganisation plus 27 more are seen: all 29 are counted, 24 listed.
+    expect(facts.more).toBe(5);
+    expect(facts.counts).toEqual({ good: 28, middling: 0, bad: 1, neutral: 0 });
   });
 });

@@ -25,9 +25,9 @@ export async function goalsOverview(actor: Actor, pick: { metricIds?: unknown; r
   const metrics = await getMetrics(ws);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const seen = seenRatings(metrics, visible, all ? null : new Set<number>(chosen));
-  const drawn = seen.slice(0, MANY_RATINGS_MAX);
-  const { series } = await seriesFor(ws, metrics, visible, drawn.map((m) => m.id));
-  return rollUpGoals(drawn, series, seen.length - drawn.length);
+  // The counts cover every Rating the viewer sees (the sight filter came first); only the listed rows are capped, and the rest are told as a number.
+  const { series } = await seriesFor(ws, metrics, visible, seen.map((m) => m.id));
+  return rollUpGoals(seen, series, 0, MANY_RATINGS_MAX);
 }
 
 /** Cleans, in place, the `ratingSource` of settings a browser sent for a widget of this view: only a Goals overview keeps one, and only "all". Returns

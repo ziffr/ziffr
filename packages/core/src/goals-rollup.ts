@@ -36,8 +36,9 @@ export type RatingLike = Pick<Metric, "id" | "slug" | "name" | "polarity"> & { s
 
 const ORDER: Record<GoalTone, number> = { bad: 0, middling: 1, neutral: 2, good: 3 };
 
-/** The roll-up of these Ratings from their series (oldest first, each point one period). Pure. A Rating whose series is missing counts as "no check-in yet". */
-export function rollUpGoals(ratings: readonly RatingLike[], series: Readonly<Record<string, readonly Pick<Point, "period" | "value">[]>>, more = 0): GoalsOverviewFacts {
+/** The roll-up of these Ratings from their series (oldest first, each point one period). Pure. The counts cover every Rating given; only `cap` rows
+ * (the worst first) are listed, and the rest add to `more`, so a long list never undercounts the bar. A Rating whose series is missing counts as "no check-in yet". */
+export function rollUpGoals(ratings: readonly RatingLike[], series: Readonly<Record<string, readonly Pick<Point, "period" | "value">[]>>, more = 0, cap = Number.POSITIVE_INFINITY): GoalsOverviewFacts {
   const counts = { good: 0, middling: 0, bad: 0, neutral: 0 };
   const left = { notApplicable: 0, noCheckIn: 0 };
   const rows = ratings.map((m): GoalRow & { rank: number } => {
@@ -56,6 +57,7 @@ export function rollUpGoals(ratings: readonly RatingLike[], series: Readonly<Rec
     return { ...base, tone, words: stepWords(view, step), counted: true, rank: view.steps.indexOf(step) / Math.max(1, view.steps.length - 1) };
   });
   rows.sort((a, b) => Number(!a.counted) - Number(!b.counted) || ORDER[a.tone] - ORDER[b.tone] || a.rank - b.rank || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);
-  return { rows: rows.map((r) => ({ id: r.id, slug: r.slug, name: r.name, tone: r.tone, words: r.words, counted: r.counted })), counts, left, more };
+  const listed = rows.slice(0, cap);
+  return { rows: listed.map((r) => ({ id: r.id, slug: r.slug, name: r.name, tone: r.tone, words: r.words, counted: r.counted })), counts, left, more: more + (rows.length - listed.length) };
 }
 
