@@ -9,6 +9,9 @@ import { dayOf } from "./ask-usage";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
 import { confirmChatProposal, createChatProposal, declineChatProposal, markChatProposalNotShown, openChatProposal, type ChatProposalExecutor, type ChatPress } from "./chat-proposals";
 import { expireChatProposals } from "./chat-proposal-expiry";
+import { randomBytes } from "node:crypto";
+import { reencryptionJob } from "./workspace-key-job";
+import { forgetWorkspaceKey, installationKeyWrapper, sealedVersion, workspaceCipher } from "./workspace-keys";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -278,4 +281,46 @@ describe("the expiry job", () => {
     expect(await writes(w.id, me)).toBe(0);
     expect((await auditRowsOf(w.id, "ask_ziffr.proposal_expired")).length).toBe(1);
   });
+});
+
+describe("a Workspace Key change", () => {
+  it("re-seals open and decided proposals, and no other writer may change the sealed columns", async () => {
+    const saved = process.env.ZIFFR_SECRETS_KEY;
+    process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 71).toString("base64");
+    try {
+      const { w, actor } = await setup();
+      cleanups.push(async () => forgetWorkspaceKey(w.id));
+      const openId = await shown(actor, "msg-k1");
+      const doneId = await shown(actor, "msg-k2");
+      await declineChatProposal(actor, doneId, press("msg-k2"));
+      const was = await row(openId);
+      expect(sealedVersion(was.args)).toBe(1);
+      const { wrapped, under } = await installationKeyWrapper().wrap(w.id, 2, randomBytes(32));
+      await db().from("workspace_keys").update({ retired_at: new Date().toISOString() }).eq("workspace_id", w.id).eq("version", 1);
+      await db().from("workspace_keys").insert({ workspace_id: w.id, version: 2, wrapped, wrapper: "installation", wrapped_under: under });
+      forgetWorkspaceKey(w.id);
+      await reencryptionJob({ only: [w.id] });
+      for (const id of [openId, doneId]) {
+        const r = await row(id);
+        expect(sealedVersion(r.args)).toBe(2);
+        expect(sealedVersion(r.before)).toBe(2);
+      }
+      const cipher = await workspaceCipher(w.id);
+      expect(cipher.open({ table: "chat_proposals", column: "args", row: openId }, (await row(openId)).args)).toContain("m1");
+      // Any other writer is refused: a plain value, the same version again, another version-2 value, a direct call of the trigger's way in.
+      const now = await row(doneId);
+      const sealedOther = cipher.seal({ table: "chat_proposals", column: "args", row: doneId }, "{}");
+      for (const change of [{ args: "plain" }, { args: now.args.replace(/^w1\.2\./, "w1.1.") }, { args: sealedOther }, { before: "plain" }]) {
+        const { error } = await db().from("chat_proposals").update(change).eq("id", doneId);
+        expect(error).not.toBeNull();
+      }
+      const bad = await db().rpc("seal_chat_proposal", { p_workspace: w.id, p_id: doneId, p_args_was: now.args, p_args: "plain", p_before_was: now.before, p_before: now.before });
+      expect(bad.error).not.toBeNull();
+      const sameVersion = await db().rpc("seal_chat_proposal", { p_workspace: w.id, p_id: doneId, p_args_was: now.args, p_args: sealedOther, p_before_was: now.before, p_before: now.before });
+      expect(sameVersion.error).not.toBeNull();
+      expect((await row(doneId)).args).toBe(now.args);
+    } finally {
+      if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
+    }
+  }, 120_000);
 });
