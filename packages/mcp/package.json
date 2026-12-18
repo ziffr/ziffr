@@ -38,7 +38,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:app": "vitest run --config vitest.app.config.ts",
-    "eval": "vitest run --config vitest.eval.config.ts"
+    "eval": "vitest run --config vitest.eval.config.ts",
+    "eval:ask-ziffr": "pnpm --filter @ziffr/ee-ask-ziffr eval:ask-ziffr"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
