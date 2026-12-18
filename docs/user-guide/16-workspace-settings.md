@@ -84,7 +84,7 @@ Moving a customer means taking a whole Workspace, or an Organisation of several,
 
 **What you can move.** Everything a [Workspace Export](#workspace-export) holds, as [From a Workspace Export](#from-a-workspace-export) lists it, and with version 4 also notes on a period, Locks, Alerts (paused), Contacts, Stand-ins and the days a Workflow asks. An Organisation Export is one file for each Workspace and a list; its import makes the Organisation, all its Workspaces and the Offers between them, or nothing at all.
 
-**What stays behind.** Sign-ins and passwords, Access Keys, Feed Keys, Webhooks and the connections to Slack, Teams, Telegram or WhatsApp, the Workspace's key, the Outbox and the Audit Log, and the chat links of Contacts. Someone connects those again. What a particular file leaves out, and why, is in the report the page shows before you import.
+**What stays behind.** Sign-ins and passwords, Access Keys, Feed Keys, Webhooks and the connections to Slack, Teams, Telegram or WhatsApp, the Workspace's key, the Model Key of Ask Ziffr, the Outbox and the Audit Log, and the chat links of Contacts. Someone connects those again. What a particular file leaves out, and why, is in the report the page shows before you import.
 
 **The file is not encrypted.** Anyone who holds it can read every value. Keep it as private as the Workspace, send it only to someone who is to have it, and delete it once the import is done. It is not a backup either: Ziffr keeps no copy.
 
