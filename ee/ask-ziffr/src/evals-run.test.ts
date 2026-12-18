@@ -52,4 +52,16 @@ describe("the paid Ask Ziffr runner", () => {
     expect(r.exitCode).toBe(1);
     expect(text).not.toContain(KEY);
   });
+
+  it("with ASK_EVAL_SHOW prints a failed scenario's lines, reading and tool calls, never the key", async () => {
+    // The fake model always reads and never answers: every scenario that needs an answer fails.
+    const { text } = await run({ ANTHROPIC_API_KEY: KEY, ASK_EVAL_SHOW: "1", ASK_EVAL_ONLY: "asking-for-a-cause", ASK_EVAL_RUNS: "1" }, async () => answer(10, 5));
+    expect(text).toMatch(/--- asking-for-a-cause/);
+    expect(text).toMatch(/Ziffr lines: /);
+    expect(text).toMatch(/Reading: /);
+    expect(text).toMatch(/Tool call: list_metrics/);
+    expect(text).not.toContain(KEY);
+    const quiet = await run({ ANTHROPIC_API_KEY: KEY, ASK_EVAL_ONLY: "asking-for-a-cause", ASK_EVAL_RUNS: "1" }, async () => answer(10, 5));
+    expect(quiet.text).not.toMatch(/Tool call:/);
+  });
 });

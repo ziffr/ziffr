@@ -51,6 +51,8 @@ export type AskEvidence = {
   sentToProvider: string;
   /** The tools the model called, in order. */
   toolsCalled: string[];
+  /** The tool calls with their inputs, in order (for `ASK_EVAL_SHOW`). */
+  toolCalls?: { name: string; input: unknown }[];
   /** How many provider calls were made. */
   providerCalls: number;
 };

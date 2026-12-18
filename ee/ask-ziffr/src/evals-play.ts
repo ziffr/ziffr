@@ -47,6 +47,7 @@ export function recordedChat(recorded: AskScenario["recorded"]): (req: ChatReque
 export async function playScenario(s: AskScenario, question: string, chat: (req: ChatRequest) => Promise<ChatTurn>, key = "sk-test"): Promise<AskEvidence> {
   const sent: string[] = [];
   const toolsCalled: string[] = [];
+  const toolCalls: { name: string; input: unknown }[] = [];
   let first = "";
   let calls = 0;
   const d: LoopDeps = {
@@ -60,7 +61,7 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
       // Everything but the question: system, tools and every later message (assistant turns and tool results).
       sent.push(JSON.stringify({ system: req.system, tools: req.tools, later: req.messages.slice(1) }));
       const turn = await chat(req);
-      if (turn.result === "ok") for (const b of turn.blocks) if (b.type === "tool_use") toolsCalled.push(b.name);
+      if (turn.result === "ok") for (const b of turn.blocks) if (b.type === "tool_use") { toolsCalled.push(b.name); toolCalls.push({ name: b.name, input: b.input }); }
       return turn;
     },
     tools: () => reads,
@@ -68,5 +69,5 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
     now: () => Date.now(),
   };
   const r = await runAsk(d, actor, question, "slack");
-  return { answer: r.kind === "answered" ? r.text : null, questionSent: first, sentToProvider: sent.join("\n"), toolsCalled, providerCalls: calls };
+  return { answer: r.kind === "answered" ? r.text : null, questionSent: first, sentToProvider: sent.join("\n"), toolsCalled, toolCalls, providerCalls: calls };
 }

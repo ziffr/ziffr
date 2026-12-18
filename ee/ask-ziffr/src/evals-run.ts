@@ -6,7 +6,7 @@
 // logged or written, and every line of output is scrubbed of it. `ASK_EVAL_DRY=1` replays the recorded turns instead (free).
 import type { ChatRequest, ChatTurn } from "../../../packages/core/src/model-provider";
 import { MODEL_PROVIDERS, parseChatAnswer } from "../../../packages/core/src/model-provider";
-import { ASK_SCENARIOS, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
+import { ASK_SCENARIOS, readingOf, ziffrLines, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
 import { playScenario, recordedChat, twinRecorded } from "./evals-play";
 import { _resetRunning } from "./loop";
 
@@ -94,6 +94,7 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
   };
 
   const rows: string[] = [];
+  const details: string[] = [];
   const failed: string[] = [];
   let aborted: string | null = null;
   out(`Ask Ziffr evals: ${dry ? "DRY (recorded turns, no provider)" : `model ${model}`}, up to ${attempts} run(s) per scenario, budget ${budget} tokens.`);
@@ -106,6 +107,7 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
     const inBefore = inTok;
     const outBefore = outTok;
     let why = "";
+    let shown: AskEvidence[] = [];
     for (let a = 0; a < attempts && !why && !stop; a++) {
       _resetRunning();
       const chatFor = (recorded: AskScenario["recorded"]) => (dry ? recordedChat(recorded) : callProvider);
@@ -113,6 +115,7 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
       const twin = s.twinQuestion && !stop ? await playScenario(s, s.twinQuestion, chatFor(twinRecorded(s)), key || "sk-dry") : undefined;
       if (stop) break;
       const bad = s.checks(e, twin).filter((c) => !c.ok && !c.notApplicable);
+      shown = twin ? [e, twin] : [e];
       if (bad.length) why = bad.map((c) => `${c.name}: "${c.detail.replace(/\s+/g, " ").slice(0, 160)}"`).join("; ");
     }
     if (stop) {
@@ -120,10 +123,18 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
       why = `run stopped: ${stop}`;
     }
     if (why) failed.push(s.id);
+    // ASK_EVAL_SHOW=1: for a failed scenario, the answer split into Ziffr's lines and the reading, and the tool calls (every line is scrubbed of the key by `out`).
+    if (why && !stop && o.env.ASK_EVAL_SHOW === "1") {
+      shown.forEach((ev, i) => {
+        const tag = shown.length > 1 ? (i === 0 ? "question" : "twin") : "answer";
+        details.push(`--- ${s.id} (${tag}) ---`, `Ziffr lines: ${JSON.stringify(ziffrLines(ev.answer ?? ""))}`, `Reading: ${JSON.stringify(readingOf(ev.answer ?? ""))}`, ...(ev.toolCalls ?? []).map((c) => `Tool call: ${c.name} ${JSON.stringify(c.input)}`));
+      });
+    }
     rows.push(`${why ? "FAIL" : "pass"}  ${s.id.padEnd(32)} ${String(tokens - before).padStart(7)} tok (in ${inTok - inBefore}, out ${outTok - outBefore})${why ? `  ${why}` : ""}`);
     if (aborted) break;
   }
   for (const r of rows) out(r);
+  for (const d of details) out(d);
   const cost = (inTok * PRICE.input + outTok * PRICE.output) / 1_000_000;
   out(`Total ${tokens} tokens of ${budget} (in ${inTok}, out ${outTok}), about $${cost.toFixed(2)} at $${PRICE.input}/$${PRICE.output} per million tokens (a rough guess, not the invoice).`);
   if (aborted) out(`STOPPED: ${aborted}. Scenarios after this one were not run.`);
