@@ -209,6 +209,40 @@ function bracketed(text: string, from: number, to: number): boolean {
   return i >= 0 && text[i] === "(" && text[k] === ")";
 }
 
+// ---- The shapes of an amount (an allowlist) ----
+
+// A currency before the digits: a symbol ("$", "€"), a letter and a symbol ("A$", "US$"), or a code ("EUR", "eur").
+const CURRENCY_PREFIX = "(?:\\p{Sc}|\\p{L}{1,2}\\p{Sc}|\\p{L}{3})";
+const PREFIX_OK = new RegExp(`^(?:[\\p{L}\\p{N}\\p{M}_ ]*[:=]|[\\u2022\\u00b7\\u25aa\\u25e6*])?${CURRENCY_PREFIX}?$`, "u");
+const SUFFIX_OK = new RegExp("^(?:\\p{L}{3})?[,;.:!?]*$", "u");
+const SIGN_OR_OPEN = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\uff0b(\\[{]|[+\\p{Pd}\\u2212\\ufe62\\uff0b(\\[{]$", "u");
+const SIGN_OR_CLOSE = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\uff0b)\\]}]|[+\\p{Pd}\\u2212\\ufe62\\uff0b)\\]}]$", "u");
+
+/** Accepts an amount only in a shape on the allowlist. The word the digits stand in (up to the next blank) is
+ * [name and colon] [currency] [digits with an own plain "-" and a scale or percent sign] [unit code] [sentence mark],
+ * and nothing else: no other dash, no bracket, no trailing sign, no stray letters. The words beside it may not begin
+ * or end in a sign or a bracket, so "- 5", "(5)" and "5 -" are not read. Anything else is unreadable: ask again. */
+function wordShapeOk(text: string, from: number, to: number): boolean {
+  const isBlank = (c: string) => /^\s$/u.test(c);
+  let ws = from;
+  while (ws > 0 && !isBlank(text[ws - 1])) ws--;
+  let we = to;
+  while (we < text.length && !isBlank(text[we])) we++;
+  if (!PREFIX_OK.test(text.slice(ws, from)) || !SUFFIX_OK.test(text.slice(to, we))) return false;
+  // The word before and the word after.
+  let pe = ws;
+  while (pe > 0 && isBlank(text[pe - 1])) pe--;
+  let ps = pe;
+  while (ps > 0 && !isBlank(text[ps - 1])) ps--;
+  if (pe > ps && SIGN_OR_OPEN.test(text.slice(ps, pe))) return false;
+  let ns = we;
+  while (ns < text.length && isBlank(text[ns])) ns++;
+  let ne = ns;
+  while (ne < text.length && !isBlank(text[ne])) ne++;
+  if (ne > ns && SIGN_OR_CLOSE.test(text.slice(ns, ne))) return false;
+  return true;
+}
+
 function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; sawYearOrDate: string | null } {
   let work = text;
   let sawYearOrDate: string | null = null;
@@ -246,6 +280,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
+    else if (/^\+/u.test(n.text) || !wordShapeOk(text, n.from, base.to)) tokens.push({ ...base, state: "unreadable" });
     else if ((!/^[+\-\u2212]/u.test(n.text) && signBehind(work, n.from)) || bracketed(work, n.from, n.to)) tokens.push({ ...base, state: "unreadable" });
     else if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
       sawYearOrDate ??= n.text;

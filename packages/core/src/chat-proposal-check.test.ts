@@ -230,4 +230,18 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(rev("Revenue EUR 5", 5).ok).toBe(true);
     expect(rev("Revenue 5", 5).ok).toBe(true);
   });
+  it("accepts an amount only in an allowed shape", () => {
+    for (const m of ["-US$5", "-A$5", "-eur 5", "(US$5)", "5-", "5 EUR-", "+5"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    for (const m of ["-US$5", "-A$5", "-eur 5", "5-", "5 EUR-"]) expect(rev(`Revenue ${m}`, -5).ok).toBe(false);
+    expect(checkProposedNumbers(ctx("Churn (5%)"), [{ metric: "churn", value: 5 }]).ok).toBe(false);
+    expect(checkProposedNumbers(ctx("Churn (5 percent)"), [{ metric: "churn", value: 5 }]).ok).toBe(false);
+    expect(checkProposedNumbers(ctx("Churn 5%"), [{ metric: "churn", value: 5 }]).ok).toBe(true);
+    for (const m of ["5", "\u20ac5", "5 EUR", "US$5", "EUR 5", "$ 5", "5,"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(true);
+    expect(rev("Revenue: 5", 5).ok).toBe(true);
+    expect(rev("Revenue:5", 5).ok).toBe(true);
+    expect(rev("Revenue -5", -5)).toMatchObject({ ok: true, values: [{ value: -5, token: "-5" }] });
+    expect(rev("Revenue \u20ac-5", -5).ok).toBe(true);
+    expect(rev("Revenue 1,234.50", 1234.5).ok).toBe(true);
+    expect(checkProposedNumbers(ctx("Revenue 1.234,50", "1.234,5"), [{ metric: "revenue", value: 1234.5 }]).ok).toBe(true);
+  });
 });
