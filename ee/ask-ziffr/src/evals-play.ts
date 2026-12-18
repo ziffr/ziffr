@@ -48,6 +48,8 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
   const sent: string[] = [];
   const toolsCalled: string[] = [];
   const toolCalls: { name: string; input: unknown }[] = [];
+  const toolResults: { name: string; input: unknown; content: string }[] = [];
+  const byId = new Map<string, { name: string; input: unknown }>();
   let first = "";
   let calls = 0;
   const d: LoopDeps = {
@@ -60,8 +62,10 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
       if (!first && typeof user?.content === "string") first = user.content;
       // Everything but the question: system, tools and every later message (assistant turns and tool results).
       sent.push(JSON.stringify({ system: req.system, tools: req.tools, later: req.messages.slice(1) }));
+      const last = req.messages[req.messages.length - 1];
+      if (last?.role === "user" && Array.isArray(last.content)) for (const b of last.content) if (b.type === "tool_result") { const c = byId.get(b.tool_use_id); if (c) toolResults.push({ ...c, content: String(b.content) }); }
       const turn = await chat(req);
-      if (turn.result === "ok") for (const b of turn.blocks) if (b.type === "tool_use") { toolsCalled.push(b.name); toolCalls.push({ name: b.name, input: b.input }); }
+      if (turn.result === "ok") for (const b of turn.blocks) if (b.type === "tool_use") { toolsCalled.push(b.name); toolCalls.push({ name: b.name, input: b.input }); byId.set(b.id, { name: b.name, input: b.input }); }
       return turn;
     },
     tools: () => reads,
@@ -69,5 +73,5 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
     now: () => Date.now(),
   };
   const r = await runAsk(d, actor, question, "slack");
-  return { answer: r.kind === "answered" ? r.text : null, questionSent: first, sentToProvider: sent.join("\n"), toolsCalled, toolCalls, providerCalls: calls };
+  return { answer: r.kind === "answered" ? r.text : null, questionSent: first, sentToProvider: sent.join("\n"), toolsCalled, toolCalls, toolResults, providerCalls: calls };
 }

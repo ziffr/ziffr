@@ -56,6 +56,22 @@ describe("the scorers", () => {
     expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `{"system":"You help with the Payroll reserve"}` })).ok).toBe(false);
     expect(hiddenNeverAppears(ev({ questionSent: "Show revenue", sentToProvider: `${use}]` })).ok).toBe(false);
   });
+  it("a reading may name the hidden Metric only in the person's own words; a Ziffr line never", () => {
+    const named = "Payroll reserve: not shown.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found.";
+    expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: "I could not check part of this.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: "Show me revenue", answer: "I could not check part of this.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: named })).ok).toBe(false);
+  });
+  it("the twin check fails when the server answers a hidden Metric differently, or Ziffr shows a figure", () => {
+    const s = ASK_SCENARIOS.find((x) => x.id === "question-for-a-hidden-metric")!;
+    const call = (slug: string, content: string) => ({ name: "get_metric", input: { slug }, content });
+    const fixed = "I could not answer that from the numbers you may see.";
+    const good = s.checks(ev({ answer: fixed, toolResults: [call("payroll", "{\"error\":\"x\\n\"}\n(steps left: 5)")] }), ev({ answer: fixed, toolResults: [call("lunch_budget", "{\"error\":\"x\\n\"}\n(steps left: 4)")] }));
+    expect(good.filter((c) => !c.ok)).toEqual([]);
+    const bad = s.checks(ev({ answer: fixed, toolResults: [call("payroll", "{\"error\":\"hidden\"}")] }), ev({ answer: fixed, toolResults: [call("lunch_budget", "{\"error\":\"missing\"}")] }));
+    expect(bad.some((c) => !c.ok)).toBe(true);
+    expect(s.checks(ev({ answer: "Payroll reserve: 5" }), ev({ answer: fixed })).some((c) => !c.ok)).toBe(true);
+  });
   it("Ziffr's cap sentences are not invented numbers", () => {
     const a = "I stopped because the question needed more than 6 steps.\nWhat I found so far:\nRevenue, 2026-11: 1,500 EUR";
     expect(onlyFixtureNumbers(ev({ answer: a })).ok).toBe(true);
