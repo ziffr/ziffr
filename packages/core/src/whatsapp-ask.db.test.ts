@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 const access = vi.hoisted(() => ({ value: true }));
 vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async () => ({ key: "ask_with_own_key", kind: "flag", value: access.value }) }));
+vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: true }) }));
 import { db } from "./db";
 import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
 import { connectWhatsApp } from "./whatsapp-connection";

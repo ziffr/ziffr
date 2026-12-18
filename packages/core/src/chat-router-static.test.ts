@@ -19,8 +19,8 @@ describe("chat adapters leave the order to the router", () => {
   });
   it("the shared unasked path asks the router before capture", () => {
     const text = read("capture-chat.ts");
-    expect(text.indexOf("answerUnasked(actor, chat, text)")).toBeGreaterThan(-1);
-    expect(text.indexOf("answerUnasked(actor, chat, text)")).toBeLessThan(text.indexOf("captureValue(actor, { message: text"));
+    expect(text.indexOf("answerUnasked(actor, chat, text, (later) => say(actor, later))")).toBeGreaterThan(-1);
+    expect(text.indexOf("answerUnasked(actor, chat, text, (later) => say(actor, later))")).toBeLessThan(text.indexOf("captureValue(actor, { message: text"));
   });
   it.each(ADAPTERS)("%s has no word lists or command readers of its own", (file) => {
     const text = read(file);

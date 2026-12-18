@@ -1,5 +1,7 @@
 // The Node half of the start hook (spec 0025, ticket #196; GLOSSARY: Installation Admin): prints the setup code, and
 // says what is wrong with settings only whoever reads the server's log can fix.
+import { after } from "next/server";
+import { registerChatLater } from "@ziffr/core/ask-chat";
 import { prepareSetupCode } from "@ziffr/core/installation-admins";
 import { marketplaceKeyProblem } from "@ziffr/core/marketplace";
 import { sweepSpools } from "@ziffr/core/workspace-export-file";
@@ -15,6 +17,8 @@ export async function registerPaidAnalysesAtStart(): Promise<void> {
 export async function registerAskZiffrAtStart(): Promise<void> {
   const { registerAskZiffr } = await import("@ziffr/ee-ask-ziffr");
   registerAskZiffr();
+  // A question may take half a minute: the chat apps' webhooks are answered first and the model works after (`after()`).
+  registerChatLater((work) => after(work));
 }
 
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */

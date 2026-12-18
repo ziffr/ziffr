@@ -13,11 +13,21 @@ import { workspaceToday } from "./workspace-clock";
 import { fakeTelegram } from "./test/fake-telegram";
 import { valuesOf, workspace } from "./test/db-fixtures";
 
+
+// Open questions (spec 0119): the plan, the key and the Installation switch are mocked on; the loop is a fake that records its calls.
+vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async (a: unknown, k: string) => k === "ask_with_own_key" ? { key: k, kind: "flag", value: true } : (await original<typeof import("./feature-access")>()).featureAccess(a as never, k as never) }));
+vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: true }) }));
+vi.mock("./ask-ziffr-switch", () => ({ askZiffrInstallationOn: async () => true }));
+import { askAcknowledged } from "./ask-chat";
+import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
+const OPEN_QUESTION = "What should we focus on next quarter given everything that happened lately";
+
 let tg: Awaited<ReturnType<typeof fakeTelegram>>;
 beforeAll(async () => { tg = await fakeTelegram(); });
 afterAll(async () => { await tg.stop(); });
 const cleanups: (() => Promise<unknown>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => {
+  unregisterAskOwnKey(); for (const c of cleanups.splice(0)) await c(); });
 
 const effects = { submission: { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) } };
 
@@ -214,5 +224,19 @@ describe("a value sent to the bot without being asked", () => {
     // Each way is counted by itself.
     expect(await takeCaptureTurn(s.actor, "slack")).toBe(true);
     expect(await takeCaptureTurn(s.actor, "telegram")).toBe(false);
+  });
+});
+
+describe("an open question to the Telegram bot", () => {
+  it("is acknowledged and answered in the private chat, and never runs the model in a group", async () => {
+    const s = await setup();
+    const hook = vi.fn(async (input: unknown) => { void input; return { kind: "answered" as const, text: "Because of the seasons." }; });
+    registerAskOwnKey(hook);
+    expect(await send(text(s.user, OPEN_QUESTION))).toBe("asked");
+    expect(said(s.user).map((m) => m.text)).toEqual([askAcknowledged("en"), "Because of the seasons."]);
+    expect(hook).toHaveBeenCalledTimes(1);
+    await send(text(s.user, OPEN_QUESTION, { chat: { id: -1001234567, type: "group" } }));
+    expect(hook).toHaveBeenCalledTimes(1);
+    expect(said(-1001234567)).toEqual([]);
   });
 });

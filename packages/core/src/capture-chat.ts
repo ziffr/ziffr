@@ -256,7 +256,7 @@ export async function takeAmong(
   }
   try {
     // The router decides first (spec 0119): a question is never recorded as a value.
-    const routed = await answerUnasked(actor, chat, text);
+    const routed = await answerUnasked(actor, chat, text, (later) => say(actor, later));
     if (routed) {
       await say(actor, routed);
       return at("asked");
