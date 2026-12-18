@@ -178,7 +178,12 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
     // A run that took over finds the undo it already did: a second Undo would only say "already undone".
     const earlier = started.done[0];
     if (earlier?.status === "undone") return { sentence: said, result: { undone: 1, items: [{ metric: args.metric, status: "undone", period: earlier.period }] }, outcome: "done" };
+    // A run that took over finds an undo whose result is not known: it is never done twice, and the person checks.
+    if (earlier?.status === "unknown") return { sentence: say(l, `I could not confirm whether the last value of ${name} was taken back. Please check in Ziffr.`, `Ich konnte nicht bestätigen, ob der letzte Wert von ${name} zurückgenommen wurde. Bitte sieh in Ziffr nach.`), result: { unsure: 1 }, outcome: "done" };
     try {
+      // The in-flight marker, as for a value: a takeover that finds it marked treats the undo as unknown and does not repeat it.
+      const { data: mine } = await db().rpc("chat_proposal_progress_alive", { p_id: proposalId, p_owner: started.owner, p_index: 0 });
+      if (!mine) throw new LostChatRun();
       const done = await undoObservation(actor, args.metric, { period: args.period, recording: args.recording }, { type: app });
       await recordTaken(proposalId, started.owner, 0, { metric: args.metric, status: "undone", period: done.period });
       return { sentence: said, result: { undone: 1, items: [{ metric: args.metric, status: "undone", period: done.period }] }, outcome: "done" };

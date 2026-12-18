@@ -217,6 +217,14 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
     if (!ended) throw new LostChatRun();
   };
   const refuse = async (reason: string, words: string): Promise<ChatPressAnswer> => {
+    // An earlier run of this proposal may have written: the proposal then ends with what is known, and its reservation stays counted.
+    const wrote = handle.done.filter((t) => t.status === "recorded" || t.status === "awaiting_approval" || t.status === "undone" || t.status === "unknown" || (t.status === "refused" && (t.code === "failed" || t.code === "locked")));
+    if (wrote.length) {
+      const recorded = handle.done.filter((t) => t.status === "recorded" || t.status === "awaiting_approval" || t.status === "undone").length;
+      await finish("failed", { reason, recorded, unsure: wrote.length - recorded });
+      await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "", recorded } });
+      return { sentence: `${words} ${recorded ? `${recorded} of the values were already recorded and stay recorded.` : ""} ${wrote.length > recorded ? "For some I could not confirm what happened." : ""} Please check in Ziffr.`.replace(/\s+/g, " ").trim(), ran: false, ignored: false };
+    }
     await finish("refused", { reason });
     await audit(actor, { kind: "ask_ziffr.proposal_refused", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "", reason } });
     return { sentence: words, ran: false, ignored: false };

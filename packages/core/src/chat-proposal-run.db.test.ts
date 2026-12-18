@@ -210,4 +210,58 @@ describe("the executor of Chat Proposals", () => {
     expect(a.sentence).toContain("could not confirm");
     expect((await valuesOf(m.id)).length).toBe(0);
   });
+
+  const claimed = async (id: string, w: { id: string }, ann: string) => db().rpc("chat_proposal_claim", { p_id: id, p_workspace: w.id, p_person: ann, p_app: "slack", p_conversation: "D1", p_message: "m1", p_event: "ev-1" });
+  const dead = "00000000-0000-4000-8000-000000000005";
+  const writesOf = async (w: { id: string }, ann: string) => ((await db().from("ask_usage_days").select("writes").eq("workspace_id", w.id).eq("person_id", ann)).data ?? []).reduce((n, r) => n + Number(r.writes), 0);
+  const quiet = (id: string) => db().from("chat_proposal_progress").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("proposal_id", id);
+
+  it("a retry that refuses after an earlier run recorded something ends failed and keeps the reservation counted", async () => {
+    const { m, ann, actor, w } = await setup();
+    const id = await shown(actor, "m1", "record_values", rec(m.slug, 5));
+    await claimed(id, w, ann);
+    await db().rpc("chat_proposal_progress_start", { p_id: id, p_workspace: w.id, p_owner: dead, p_stale: 60 });
+    await db().rpc("chat_proposal_progress_alive", { p_id: id, p_owner: dead, p_index: 0 });
+    await db().rpc("chat_proposal_progress_append", { p_id: id, p_owner: dead, p_index: 0, p_item: { metric: m.slug, status: "recorded", period } });
+    await quiet(id);
+    const before = await writesOf(w, ann);
+    const a = await confirmChatProposal(actor, id, press("m1", "ev-1"), { executor: { stale: async () => "That changed.", run: executor.run }, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect(a.sentence).toContain("already recorded");
+    expect((await row(id)).state).toBe("failed");
+    expect(await writesOf(w, ann)).toBe(before);
+  });
+
+  it("the database itself does not give a reservation back when the run may have written", async () => {
+    const { m, ann, actor, w } = await setup();
+    const id = await shown(actor, "m1", "record_values", rec(m.slug, 5));
+    await claimed(id, w, ann);
+    await db().rpc("chat_proposal_progress_start", { p_id: id, p_workspace: w.id, p_owner: dead, p_stale: 60 });
+    // Item 0 marked as being written, no result yet.
+    await db().rpc("chat_proposal_progress_alive", { p_id: id, p_owner: dead, p_index: 0 });
+    const before = await writesOf(w, ann);
+    const end = await db().rpc("chat_proposal_finish", { p_id: id, p_workspace: w.id, p_person: ann, p_to: "refused", p_result: {}, p_owner: dead });
+    expect(end.data).toBe(true);
+    expect(await writesOf(w, ann)).toBe(before);
+    // Once the proposal has ended, the in-flight marker is refused.
+    expect((await db().rpc("chat_proposal_progress_alive", { p_id: id, p_owner: dead, p_index: 0 })).data).toBe(false);
+  });
+
+  it("an undo that was being done when its run went quiet is not done again", async () => {
+    const { m, ann, actor, w } = await setup();
+    const r1 = await shown(actor, "m1", "record_values", rec(m.slug, 11));
+    await confirmChatProposal(actor, r1, press("m1"), { executor, chatWritesOn: allow });
+    const recording = Number((await db().from("value_recordings").select("id").eq("metric_id", m.id).order("id", { ascending: false }).limit(1).single()).data!.id);
+    const uid = await shown(actor, "m2", "undo_value", { metric: m.slug, period, recording });
+    await db().rpc("chat_proposal_claim", { p_id: uid, p_workspace: w.id, p_person: ann, p_app: "slack", p_conversation: "D1", p_message: "m2", p_event: "ev-2" });
+    await db().rpc("chat_proposal_progress_start", { p_id: uid, p_workspace: w.id, p_owner: dead, p_stale: 60 });
+    expect((await db().rpc("chat_proposal_progress_alive", { p_id: uid, p_owner: dead, p_index: 0 })).data).toBe(true);
+    await quiet(uid);
+    const before = await writesOf(w, ann);
+    const a = await confirmChatProposal(actor, uid, press("m2", "ev-2"), { executor, chatWritesOn: allow });
+    expect(a.sentence).toContain("could not confirm");
+    expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([11]);
+    expect((await row(uid)).state).toBe("confirmed");
+    expect(await writesOf(w, ann)).toBe(before);
+  });
 });
