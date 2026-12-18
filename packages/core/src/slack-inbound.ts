@@ -69,7 +69,7 @@ export function slackText(text: string): string {
 /** Takes one request from the Events API, already checked to be signed. Answers url_verification with its
  * challenge, and notes for the Installation Settings page that Slack reached the events address with the signing
  * secret it was checked with (`signedWith`); everything else is claimed by its event_id first, so a retry from Slack changes nothing. */
-export async function receiveSlackEvent(body: unknown, effects: { submission?: SubmissionEffects; signedWith?: string } = {}): Promise<{ challenge?: string; outcome: SlackOutcome }> {
+export async function receiveSlackEvent(body: unknown, effects: { submission?: SubmissionEffects; signedWith?: string; later?: (work: () => Promise<void>) => void } = {}): Promise<{ challenge?: string; outcome: SlackOutcome }> {
   const b = obj(body);
   if (b.type === "url_verification") {
     const challenge = str(b.challenge);
@@ -86,9 +86,19 @@ export async function receiveSlackEvent(body: unknown, effects: { submission?: S
   const { data: claim, error } = await db().from("slack_events").insert({ event_id: eventId, team_id: bot.teamId, workspace_id: bot.workspaceId, outcome: "taken" }).select("id").single();
   if (error?.code === "23505") return { outcome: "duplicate" };
   if (error || !claim) throw new Error("The Slack event could not be recorded.");
-  const { outcome, deliveryId } = await handle(bot, obj(b.event), effects);
-  await db().from("slack_events").update({ outcome, delivery_id: deliveryId }).eq("id", claim.id);
-  return { outcome };
+  const settle = async () => {
+    const { outcome, deliveryId } = await handle(bot, obj(b.event), effects);
+    await db().from("slack_events").update({ outcome, delivery_id: deliveryId }).eq("id", claim.id);
+    return outcome;
+  };
+  // A message of a person may need a Round-up, which reads many Metrics: Slack is answered at once (it wants an answer
+  // within three seconds and retries otherwise) and the work runs after. The claim above is made first, so a retry
+  // finds the event taken and does nothing.
+  if (effects.later && obj(b.event).type === "message") {
+    effects.later(async () => { try { await settle(); } catch (error) { console.error("Slack event:", error); } });
+    return { outcome: "taken" };
+  }
+  return { outcome: await settle() };
 }
 
 async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionEffects }): Promise<{ outcome: SlackOutcome; deliveryId: number | null }> {

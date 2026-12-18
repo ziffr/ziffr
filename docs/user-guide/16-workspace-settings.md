@@ -288,6 +288,14 @@ A word in a language that is not ticked is simply not understood. The rules stil
 
 **Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, by email or on the **Send a value** page; replies to requests and the API work as before. A choice or **Yes, create it** button under an earlier answer in Telegram, Slack or Teams then records and creates nothing; **Undo** still takes a value back.
 
+### Ask Ziffr
+
+Owners and Admins see **Ask Ziffr** on this page. Asking "how are we doing" in your chat app is free and needs no key. For other open questions you can add your own key from your model provider (Anthropic first); your provider bills your account, and Ziffr adds nothing. Answering open questions with the key comes in a later release; you can add the key now. A plan without this shows that it is not included, and no key field.
+
+Paste the key into **Anthropic key**, tick the box that says where your questions go (they are sent to your provider under your own account), and choose **Save key**. **Save key** stays off until the box is ticked. Ziffr tests the key with one small call: a refused key is not saved, and the page says "Your provider refused this key." or "Your provider says this account is out of credit." After saving, the page shows only the last four characters and the day it was set, never the key. **Replace key** takes a new one; **Remove key** (with a confirmation) deletes it.
+
+**Switch off** stops Ask Ziffr for the whole Workspace in one tap; the key stays. Two **Daily limits** cap the questions one person and the Workspace may ask in a day. **Last 30 days** lists questions and tokens by person and day, never the questions themselves; with none, it says "No questions yet."
+
 ### Attainment
 
 **Attainment is computed** sets how the percentage of target is worked out for every Metric that has no method of its own. **By ratio** divides the value by the target, or the target by the value when lower is better. **By distance** counts the distance to the target in steps of the target's size. They agree for "higher is better" with a target above 0, and differ for "lower is better" and around 0: 5 against a target of at most 10 is 200 % by ratio and 150 % by distance. [Metrics](10-metrics.md#comparisons) explains both.

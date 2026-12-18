@@ -251,3 +251,20 @@ describe("a value sent to the Slack app without being asked", () => {
     expect(await takeCaptureTurn(s.actor, "telegram")).toBe(true);
   });
 });
+
+describe("a question to the Slack app", () => {
+  it("is acknowledged at once, answered once as a message, and a Slack retry changes nothing", async () => {
+    const s = await setup();
+    const event = message(s.bot, s.ann, "how are we doing");
+    const work: (() => Promise<void>)[] = [];
+    const later = (w: () => Promise<void>) => { work.push(w); };
+    expect(await receiveSlackEvent(event, { ...effects, later })).toEqual({ outcome: "taken" });
+    expect(said(s.ann.channel)).toHaveLength(0);
+    // Slack retries while the work is still running: the event is already claimed.
+    expect(await receiveSlackEvent(event, { ...effects, later })).toEqual({ outcome: "duplicate" });
+    for (const w of work) await w();
+    expect(await receiveSlackEvent(event, { ...effects, later })).toEqual({ outcome: "duplicate" });
+    expect(said(s.ann.channel)).toHaveLength(1);
+    expect(last(s.ann.channel).text).toMatch(/Round-up/);
+  });
+});
