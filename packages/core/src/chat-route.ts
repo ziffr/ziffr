@@ -20,13 +20,26 @@ const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
 
 /** The answers to a message that Quick add does not take, or null where Quick add takes it (a value nobody asked for,
  * as today). A question is never taken as a value. */
-export async function answerUnasked(actor: Actor, app: CaptureChat, text: string): Promise<CaptureReply[] | null> {
+export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp", text: string): Promise<CaptureReply[] | null> {
+  // WhatsApp has no Quick add (spec 0077): its step 3 stays the rule of whatsapp-reply.ts, so it is never answered here, and
+  // it has nothing of its own to undo (a value there only answers a Prompt). Its answers carry follow-up asks as `buttons`
+  // (label only), which whatsapp-send.ts offers as reply buttons or numbered words.
+  const app = chat as CaptureChat;
+  const whatsapp = chat === "whatsapp";
+  // `data` is the structured offer (ask kind, with the Metric id for a why); only that is kept by WhatsApp, never a name.
+  const de = languageOf(text) === "de" ? ":de" : "";
+  const asks = (...offers: [string, string][]) => (replies: CaptureReply[]): CaptureReply[] => (whatsapp && replies.length ? [...replies.slice(0, -1), { ...replies[replies.length - 1], buttons: offers.map(([label, data]) => ({ label, data: data + de })) }] : replies);
+  const L = (en: string, ger: string): string => (languageOf(text) === "de" ? ger : en);
+  const MY_WEEK: [string, string] = [L("My week", "Meine Woche"), "my_week"];
+  const HOW: [string, string] = [L("How are we doing?", "Wie läuft es?"), "how"];
+  const NOT_ANSWERED: [string, string] = [L("Who has not answered", "Wer hat nicht geantwortet"), "who_not_answered"];
   const [{ mine }, context] = await Promise.all([candidatesOf(actor), contextOf(actor.workspaceId)]);
   const figures = figuresOf(mine);
-  const routed = routeMessage({ app, text, reply: false, figures, context });
+  const routed = routeMessage({ app: chat, text, reply: false, figures, context });
   const language = languageOf(text);
   if (routed.step === 1) return null;
   if (routed.step === 3 && routed.kind === "unasked_value") return null;
+  if (routed.step === 3 && whatsapp) return null;
   if (routed.step === 3) {
     const metric = (await getMetrics(actor.workspaceId)).find((m) => m.id === routed.metricId);
     if (!metric) return plain(cannotAnswerHere(language));
@@ -43,20 +56,24 @@ export async function answerUnasked(actor: Actor, app: CaptureChat, text: string
   if (routed.step === 2 && routed.command === "thanks") return plain(thanksReply(language));
   if (routed.step === 2) {
     if (routed.command === "help") return plain(helpText(language));
-    if (routed.command === "undo") return undoAnswer(actor, app, language);
-    if (routed.command === "round_up") return roundupAnswer(actor, routed.period, language);
-    if (routed.command === "my_week") return weekAnswer(actor, language);
+    if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
+    if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
+    if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     return plain(cannotAnswerHere(language));
   }
   // Step 4 reads the Metrics the person sees, not only those they submit to; only a step-4 result of that is taken.
   const { figures: visible } = await visibleFigures(actor);
-  const wider = routeMessage({ app, text, reply: false, figures: visible, context });
+  const wider = routeMessage({ app: chat, text, reply: false, figures: visible, context });
   if (wider.step === 4) {
-    if (wider.shape === "round_up") return roundupAnswer(actor, null, language);
-    if (wider.shape === "my_week") return weekAnswer(actor, language);
+    if (wider.shape === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, null, language));
+    if (wider.shape === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     if (wider.shape === "who_not_answered") return notAnsweredAnswer(actor, language);
-    if (wider.shape === "one_metric") return oneMetricAnswer(actor, wider.metricId, wider.periodWords, language);
-    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language)) ?? plain(cannotAnswerHere(language));
+    if (wider.shape === "one_metric") {
+      const name = whatsapp ? (await visibleFigures(actor)).metrics.find((m) => m.id === wider.metricId)?.name : undefined;
+      const follow: [string, string][] = name ? [[language === "de" ? `Warum ${name}?` : `Why did ${name} change?`, `why=${wider.metricId}`]] : [];
+      return asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language));
+    }
+    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && asks(HOW, MY_WEEK)(r))) ?? plain(cannotAnswerHere(language));
   }
   // A name that fits several Metrics, or a Metric with a period that is not one the person may see: said, never guessed.
   if (text.length <= CHAT_QUESTION_CHARS && !/\p{Nd}/u.test(text)) {
@@ -66,9 +83,22 @@ export async function answerUnasked(actor: Actor, app: CaptureChat, text: string
   }
   // Step 5: an open question goes to the paid code, where `ee/ask-ziffr` is part of this Installation and the plan includes it.
   if (routed.step === 5) {
-    const asked = await askWithOwnKey({ actor, workspaceId: actor.workspaceId, question: text, app });
+    const asked = await askWithOwnKey({ actor, workspaceId: actor.workspaceId, question: text, app: chat });
     if (asked.kind === "answered") return plain(asked.text);
   }
   // Commands that have no code yet, the shapes of step 4 and everything else.
   return plain(cannotAnswerHere(language));
+}
+
+/** The words of an ask offered by an earlier WhatsApp answer, rebuilt from its structured offer ("my_week", "why=<Metric id>",
+ * with ":de" for German) and from the Metrics the person sees now; null where the Metric is no longer visible to them. */
+export async function askOfOffer(actor: Actor, offer: string): Promise<string | null> {
+  const de = offer.endsWith(":de");
+  const kind = de ? offer.slice(0, -3) : offer;
+  if (kind === "my_week") return de ? "Meine Woche" : "My week";
+  if (kind === "how") return de ? "Wie läuft es?" : "How are we doing?";
+  if (kind === "who_not_answered") return de ? "Wer hat nicht geantwortet" : "Who has not answered";
+  if (!kind.startsWith("why=")) return null;
+  const name = (await visibleFigures(actor)).metrics.find((m) => String(m.id) === kind.slice(4))?.name;
+  return name ? (de ? `Warum ${name}?` : `Why did ${name} change?`) : null;
 }
