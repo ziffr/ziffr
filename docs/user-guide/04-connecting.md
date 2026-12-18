@@ -123,6 +123,24 @@ Each person sets a **Delivery Preference** under **Your channels**: where they w
 
 Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent. Find it under [Connectors → Going out → Messages to people](app:/connectors/going-out/messages). It shows the newest 20 and a **Show older** button for the rest.
 
+### Ask Ziffr in chat
+
+In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **direct message** with it. Ziffr answers from the numbers you may see, worked out by Ziffr itself, with no AI model and no cost. It answers only you, and only in your direct message: a channel, a group or another bot's message is ignored.
+
+| Write | You get |
+| --- | --- |
+| `week`, `month`, "how are we doing?" (in Slack also `/ziffr`, `/ziffr week`) | The Round-up: what moved, what is missing, what is unusual, Heads-ups and Takeaways, with links. |
+| A Metric's name, with a period if you like: "revenue", "revenue august" | Its figure for that period, the period before and its Target, with a link. |
+| `my week`, "who has not answered" | What is due from you, and what is still open. |
+| `help` | A few examples and what Ziffr cannot answer. |
+| `undo` | Takes back the last value you sent from that chat. |
+
+A question is never recorded as a value. If a message holds one Metric and one number, Ziffr asks "Did you mean to record 42 for Revenue?" with **Yes** and **No**, and records nothing until you press Yes. A name Ziffr does not know, or one of a Metric you may not see, gets the same "I do not know a Metric called that"; Ziffr never says that a hidden Metric exists.
+
+"I cannot answer that here" means the question is not one of the above. Ziffr says what does work. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
+
+If you have not linked your account yet, Ziffr only asks you to link it. If you are in several Workspaces, the answer names the Workspace it is about; see [Chat apps when you are in several Workspaces](#chat-apps-when-you-are-in-several-workspaces). In Slack, a slash command typed in a channel shows a fixed line pointing to your direct message, with no numbers. WhatsApp stays a preview and does not answer questions yet.
+
 ### Send yourself a test message
 
 To check how Ziffr reaches you, send yourself a **Test Message** by email, Slack or Telegram. It goes only to you: to the address you signed in with, or to the Slack and Telegram account you linked. The words are always the same (the Workspace's name and the way you tested), nothing in it can be answered, and Quiet Hours do not hold it. It shows in the Outbox marked **Test**.
