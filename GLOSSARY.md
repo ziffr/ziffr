@@ -1098,6 +1098,14 @@ _Avoid_: Session, integration, account link
 Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsApp is a preview, not yet): a Round-up, a Metric's figure for a period, your week, who has not answered, help and undo it answers by itself, free and without a model; a question is never recorded as a value. For open questions it answers with the Workspace's own Model Key, on the plans that include it (Team, Business, Trial). Read only, only in a direct message and only what the asker may see.
 _Avoid_: Chatbot, AI assistant (the program a person connects over MCP), copilot, bot answers
 
+**Chat Proposal** (proposed, spec 0123):
+A change Ask Ziffr has prepared for one person: the exact action, written out in plain words by Ziffr (never by the model), shown in a chat app with Yes and No. It does nothing until that person confirms it in the same conversation, on the same message, within 10 minutes; one is open per person; it is run once, as that person. Its exact arguments are sealed with the Workspace Key and it is kept 30 days at most.
+_Avoid_: Command, pending action, draft (a Share Proposal is a sharing prepared for confirmation in the app, and a Prompt is Ziffr's own question)
+
+**Chat writes** (proposed, spec 0123):
+The Workspace setting, off by default, under which Ask Ziffr may prepare Chat Proposals for the Workspace's people. Set by an Owner or Admin.
+_Avoid_: Write mode, actions
+
 **Round-up**:
 The one message Ziffr builds for the asker from the Metrics they may see (the core's `roundupFor` returns it as data; a chat app only draws it): what moved against the period before with its Attainment, what is missing, what is unusual, Heads-ups and Takeaways, with links. No model, no cost, nothing sent to anyone else.
 _Avoid_: Digest, summary, report, briefing

@@ -175,6 +175,16 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }
+  // A Chat Proposal may change in nothing else, in any state: the database lets this function re-seal args and before to a newer
+  // key version and compares what the job read.
+  if (table === "chat_proposals") {
+    const { data, error } = await db().rpc("seal_chat_proposal", {
+      p_workspace: workspaceId, p_id: key, p_args_was: String(row.args), p_args: set.args ?? String(row.args),
+      p_before_was: String(row.before), p_before: set.before ?? String(row.before),
+    });
+    if (error) return "error";
+    return data === true ? (plainRow ? "sealed" : "moved") : "changed";
+  }
   if (table === "pack_drafts") {
     const document = String(row.document);
     const read = (column: string) => (typeof row[column] === "string" ? (row[column] as string) : null);

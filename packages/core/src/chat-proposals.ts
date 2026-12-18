@@ -1,0 +1,223 @@
+// Chat Proposals (GLOSSARY: Chat Proposal; spec 0123, ticket 2): a change Ask Ziffr has prepared for one person to confirm in a chat app.
+// This is the core of it: the rows, their states and the one rule that matters, that a press of Yes runs a stored proposal at most once, for
+// the person it was made for, in the conversation and on the message it was shown on, within ten minutes. What a proposal DOES when it runs
+// (the executor) and how it is shown (the adapters) are other tickets: the executor arrives here as a dependency.
+// The sealed arguments hold the person's numbers (Workspace Key); the table is reached by these functions only, never by a browser role.
+import { randomUUID } from "node:crypto";
+import type { Actor } from "./actor";
+import { db } from "./db";
+import { audit, recordAudit } from "./audit-log";
+import { dayOf } from "./ask-usage";
+import { openOne, sealRow } from "./sealed-columns";
+import { workspaceCipher } from "./workspace-keys";
+import { isMemberOf } from "./page-data";
+import { personBlockedIn } from "./user-block";
+import { trialEnded } from "./trials";
+import { askZiffrInstallationOn } from "./ask-ziffr-switch";
+import { refuseInDemo } from "./demo";
+import { assertNotMadeUp } from "./made-up-person";
+
+/** The chat apps that can show a Chat Proposal. */
+export const CHAT_PROPOSAL_APPS = ["slack", "telegram", "teams", "whatsapp"] as const;
+/** One of the chat apps. */
+export type ChatProposalApp = (typeof CHAT_PROPOSAL_APPS)[number];
+/** What a Chat Proposal can do (spec 0123: recording values, and undoing one). */
+export const CHAT_PROPOSAL_KINDS = ["record_values", "undo_value"] as const;
+/** One of the kinds of change. */
+export type ChatProposalKind = (typeof CHAT_PROPOSAL_KINDS)[number];
+
+/** How long a shown proposal can be confirmed. The database sets the time; this is for the words. */
+export const CHAT_PROPOSAL_MINUTES = 10;
+/** The daily limits of proposals and of values to be written, per person and per Workspace (spec 0123, Caps). */
+export const CHAT_PROPOSAL_CAPS = { personProposals: 20, workspaceProposals: 200, personWrites: 30, workspaceWrites: 300 } as const;
+/** The most values one proposal may hold. */
+export const CHAT_PROPOSAL_MAX_VALUES = 10;
+
+/** What one press names: the person is the acting one; the rest must be those of the message that carried the button. */
+export type ChatPress = { app: ChatProposalApp; conversationId: string; messageId: string; eventId: string };
+
+/** What the executor does for a proposal that is claimed (ticket 4 writes the real one; the tests use a stub). */
+export type ChatProposalExecutor = {
+  /** Null while what the summary showed is still true, else the plain words for why it is not (the change is not run). */
+  stale(actor: Actor, args: unknown, before: unknown): Promise<string | null>;
+  /** Runs the change as the person; the sentence is what is said back, the result goes on the row (counts and ids, no values). */
+  run(actor: Actor, args: unknown, proposalId: string): Promise<{ sentence: string; result: Record<string, unknown> }>;
+};
+
+/** A check that says no in plain words, or null where it has nothing against it. */
+export type ChatProposalGuards = (actor: Actor) => Promise<string | null>;
+
+/** Whether the Workspace's "chat writes" switch is on, as plain words for "off", else null. It is ticket 6's to implement (the setting does
+ * not exist yet), so by default writes are OFF and nothing runs. Kept apart from the checks below so that replacing it cannot skip them. */
+export const defaultChatWritesOn: ChatProposalGuards = async () => "Recording in chat is switched off for this Workspace.";
+
+/** The checks every press of Yes passes, in this order and always: the person is a member now, is not blocked (account or Organisation Block),
+ * the trial or plan has not ended, Ask Ziffr is on for the installation, then the Workspace's chat writes switch. An extra guard from the caller
+ * runs only after them and can only add a refusal. */
+export async function chatProposalRefusal(actor: Actor, deps: { chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards } = {}): Promise<string | null> {
+  if (!(await isMemberOf(actor.personId, actor.workspaceId))) return "You are not a member of this Workspace.";
+  if (await personBlockedIn(actor.personId, actor.workspaceId)) return "You can't do that in this Workspace right now.";
+  if (await trialEnded(actor.workspaceId)) return "This Workspace's trial has ended, so nothing can be recorded.";
+  if (!(await askZiffrInstallationOn())) return "Ask Ziffr is switched off.";
+  const off = await (deps.chatWritesOn ?? defaultChatWritesOn)(actor);
+  if (off) return off;
+  return (await deps.extraGuard?.(actor)) ?? null;
+}
+
+const SAID = {
+  none: "I can't find that. Ask me again.",
+  expired: "That took too long, so I did not record it. Ask me again.",
+  replaced: "That was replaced by a newer question.",
+  done: "That was already done.",
+  busy: "That is being done right now.",
+  failed: "That did not work. Nothing was recorded twice; check and ask again.",
+  stale: "That changed in the meantime, so I did not record it. Ask me again.",
+} as const;
+
+const isApp = (v: unknown): v is ChatProposalApp => typeof v === "string" && (CHAT_PROPOSAL_APPS as readonly string[]).includes(v);
+const isKind = (v: unknown): v is ChatProposalKind => typeof v === "string" && (CHAT_PROPOSAL_KINDS as readonly string[]).includes(v);
+const shortText = (v: unknown, max = 200): v is string => typeof v === "string" && v.length >= 1 && v.length <= max;
+const uuidLike = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+
+/** The keyed hash of a proposal's kind and arguments: a keyed (HMAC) hash under the Workspace Key, so it says nothing of the numbers. */
+async function argsHash(workspaceId: string, kind: string, args: string): Promise<string> {
+  const hash = (await workspaceCipher(workspaceId)).blindIndex("chat_proposals.args_hash", `${kind}\n${args}`);
+  if (!hash) throw new Error("The change could not be prepared. Try again in a moment.");
+  return hash;
+}
+
+/** Whether the stored hash is the keyed hash of these arguments under ANY valid key version: a Workspace Key change must not make an open
+ * proposal refuse (the hash is taken under the version of the day it was made). */
+async function argsHashMatches(workspaceId: string, kind: string, args: string, stored: string): Promise<boolean> {
+  return (await workspaceCipher(workspaceId)).blindIndexes("chat_proposals.args_hash", `${kind}\n${args}`).includes(stored);
+}
+
+/** What is given to make a proposal: where it is shown, what it does, and what it shows as the state before. */
+export type NewChatProposal = {
+  app: ChatProposalApp;
+  conversationId: string;
+  /** The person's own message (an id, never its words). */
+  sourceMessageId: string;
+  kind: ChatProposalKind;
+  /** The exact typed arguments of the change. */
+  args: unknown;
+  /** The state the summary shows. */
+  before: unknown;
+  /** How many values the change writes (1 to 10), counted against the daily write cap. */
+  values: number;
+};
+
+/** Makes a proposal in state "preparing" and counts it against the daily caps in one step (spec 0123, Caps). It is not yet shown, so it
+ * cannot be confirmed: `openChatProposal` follows the send. Says no in plain words where a cap is reached. */
+export async function createChatProposal(actor: Actor, input: NewChatProposal): Promise<{ ok: true; id: string } | { ok: false; words: string }> {
+  refuseInDemo(actor, "ask Ziffr to prepare a change");
+  await assertNotMadeUp(actor, "prepare a change in chat");
+  if (!isApp(input.app) || !isKind(input.kind) || !shortText(input.conversationId) || !shortText(input.sourceMessageId)
+    || !Number.isInteger(input.values) || input.values < 1 || input.values > CHAT_PROPOSAL_MAX_VALUES) throw new Error("That change cannot be prepared.");
+  const args = JSON.stringify(input.args ?? null);
+  const before = JSON.stringify(input.before ?? null);
+  if (args.length > 30_000 || before.length > 30_000) throw new Error("That change is too big to prepare.");
+  const id = randomUUID();
+  const { day, timeZone } = await dayOf(actor.workspaceId, new Date());
+  const sealed = await sealRow("chat_proposals", actor.workspaceId, { id, args, before });
+  const { data, error } = await db().rpc("chat_proposal_create", {
+    p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: input.app, p_conversation: input.conversationId, p_source: input.sourceMessageId,
+    p_kind: input.kind, p_args: sealed.args, p_before: sealed.before, p_args_hash: await argsHash(actor.workspaceId, input.kind, args), p_values: input.values, p_day: day, p_provider: "anthropic",
+    p_cap_person_proposals: CHAT_PROPOSAL_CAPS.personProposals, p_cap_workspace_proposals: CHAT_PROPOSAL_CAPS.workspaceProposals,
+    p_cap_person_writes: CHAT_PROPOSAL_CAPS.personWrites, p_cap_workspace_writes: CHAT_PROPOSAL_CAPS.workspaceWrites,
+  });
+  if (error) throw new Error("The change could not be prepared. Try again in a moment.");
+  const reset = `They reset at midnight (${timeZone}).`;
+  if (data === "person_proposals") return { ok: false, words: `You have used today's prepared changes (${CHAT_PROPOSAL_CAPS.personProposals}). ${reset}` };
+  if (data === "workspace_proposals") return { ok: false, words: `Your Workspace has used today's prepared changes (${CHAT_PROPOSAL_CAPS.workspaceProposals}). ${reset}` };
+  if (data === "person_writes") return { ok: false, words: `You have reached today's limit of values recorded in chat (${CHAT_PROPOSAL_CAPS.personWrites}). ${reset}` };
+  if (data === "workspace_writes") return { ok: false, words: `Your Workspace has reached today's limit of values recorded in chat (${CHAT_PROPOSAL_CAPS.workspaceWrites}). ${reset}` };
+  if (data !== "ok") throw new Error("The change could not be prepared. Try again in a moment.");
+  await audit(actor, { kind: "ask_ziffr.proposal_made", object: { type: "person", id: actor.personId }, details: { app: input.app, change: input.kind, values: input.values } });
+  return { ok: true, id };
+}
+
+/** The summary was sent: records the message the buttons are on (once) and makes the proposal confirmable for ten minutes. An older open
+ * proposal of the person becomes "replaced" in the same step. False where this one is no longer "preparing". */
+export async function openChatProposal(actor: Actor, id: string, messageId: string): Promise<boolean> {
+  if (!uuidLike(id) || !shortText(messageId)) return false;
+  const { data, error } = await db().rpc("chat_proposal_open", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_message: messageId });
+  if (error) throw new Error("The change could not be shown. Try again in a moment.");
+  if (!data) return false;
+  // One open proposal per person spans Workspaces: the line for a replaced one goes to ITS Workspace's Audit Log, not to this one's.
+  const replaced = ((data as { replaced?: unknown }).replaced as { id: string; workspace_id: string }[] | undefined) ?? [];
+  for (const old of replaced) await recordAudit(old.workspace_id, actor.personId, { kind: "ask_ziffr.proposal_replaced", object: { type: "person", id: actor.personId }, details: { replaced: old.id } });
+  return true;
+}
+
+/** The send failed: the proposal ends as "not shown", what it held against the cap is given back and an older open proposal stays. */
+export async function markChatProposalNotShown(actor: Actor, id: string): Promise<boolean> {
+  if (!uuidLike(id)) return false;
+  const { data, error } = await db().rpc("chat_proposal_not_shown", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId });
+  if (error) throw new Error("That could not be saved. Try again in a moment.");
+  return data === true;
+}
+
+type Claim = { outcome: string; id?: string; kind?: string; args?: string; before?: string; args_hash?: string; ended_now?: boolean };
+
+const sentenceFor = (outcome: string): string => (outcome === "expired" ? SAID.expired : outcome === "replaced" ? SAID.replaced : outcome === "done" ? SAID.done : outcome === "running" ? SAID.busy : SAID.none);
+
+/** What a press of No or Yes comes back with: the words to say, and whether the change was made. */
+export type ChatPressAnswer = { sentence: string; ran: boolean; ignored: boolean };
+
+/** The press of No: ends the proposal if the press is by the person it is for, on its message; gives back what it held against the cap. */
+export async function declineChatProposal(actor: Actor, id: string, press: ChatPress): Promise<ChatPressAnswer> {
+  if (!uuidLike(id) || !isApp(press.app) || !shortText(press.conversationId) || !shortText(press.messageId) || !shortText(press.eventId)) return { sentence: SAID.none, ran: false, ignored: true };
+  const { data, error } = await db().rpc("chat_proposal_decline", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: press.app, p_conversation: press.conversationId, p_message: press.messageId, p_event: press.eventId });
+  if (error) throw new Error("That could not be saved. Try again in a moment.");
+  const r = data as Claim;
+  if (r.outcome === "declined") {
+    await audit(actor, { kind: "ask_ziffr.proposal_declined", object: { type: "person", id: actor.personId }, details: { change: r.kind ?? "" } });
+    return { sentence: "Okay, I did not record it.", ran: false, ignored: false };
+  }
+  if (r.ended_now) await audit(actor, { kind: "ask_ziffr.proposal_expired", object: { type: "person", id: actor.personId }, details: { change: r.kind ?? "" } });
+  return { sentence: sentenceFor(r.outcome), ran: false, ignored: r.outcome === "none" };
+}
+
+/** The press of Yes (spec 0123, "Confirm"): ONE conditional update claims the proposal, only if it is open, not past its time and bound to this
+ * person, Workspace, app, conversation and message; then the switches are checked again, the sealed arguments are opened and their keyed hash is
+ * compared with the stored one, the change is checked for staleness, and only then the executor runs. A press that finds nothing to claim does
+ * nothing and says why in plain words. The executor never runs twice for one proposal. */
+export async function confirmChatProposal(actor: Actor, id: string, press: ChatPress, deps: { executor: ChatProposalExecutor; chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards }): Promise<ChatPressAnswer> {
+  if (!uuidLike(id) || !isApp(press.app) || !shortText(press.conversationId) || !shortText(press.messageId) || !shortText(press.eventId)) return { sentence: SAID.none, ran: false, ignored: true };
+  const { data, error } = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: press.app, p_conversation: press.conversationId, p_message: press.messageId, p_event: press.eventId });
+  if (error) throw new Error("That could not be saved. Try again in a moment.");
+  const claim = data as Claim;
+  if (claim.outcome === "resume") return { sentence: SAID.busy, ran: false, ignored: false };
+  if (claim.outcome !== "claimed" || !claim.id || !claim.args || !claim.before || !claim.args_hash || !isKind(claim.kind)) {
+    if (claim.ended_now) await audit(actor, { kind: "ask_ziffr.proposal_expired", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "" } });
+    return { sentence: sentenceFor(claim.outcome), ran: false, ignored: claim.outcome === "none" };
+  }
+  const finish = async (to: "confirmed" | "refused" | "failed", result: Record<string, unknown>) => {
+    await db().rpc("chat_proposal_finish", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_to: to, p_result: result });
+  };
+  const refuse = async (reason: string, words: string): Promise<ChatPressAnswer> => {
+    await finish("refused", { reason });
+    await audit(actor, { kind: "ask_ziffr.proposal_refused", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "", reason } });
+    return { sentence: words, ran: false, ignored: false };
+  };
+  try {
+    const off = await chatProposalRefusal(actor, deps);
+    if (off) return await refuse("switched_off", off);
+    const row = await openOne("chat_proposals", actor.workspaceId, { id, args: claim.args, before: claim.before });
+    const argsText = typeof row?.args === "string" ? row.args : null;
+    const beforeText = typeof row?.before === "string" ? row.before : null;
+    // What is run must be what was proposed: the keyed hash of the opened arguments must be the stored one.
+    if (argsText === null || beforeText === null || !(await argsHashMatches(actor.workspaceId, claim.kind, argsText, claim.args_hash))) return await refuse("changed", SAID.none);
+    const stale = await deps.executor.stale(actor, JSON.parse(argsText), JSON.parse(beforeText));
+    if (stale) return await refuse("stale", stale);
+    const done = await deps.executor.run(actor, JSON.parse(argsText), id);
+    await finish("confirmed", done.result);
+    await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind } });
+    return { sentence: done.sentence, ran: true, ignored: false };
+  } catch {
+    // The change may or may not have been made: it stays counted, is never run again, and the person is told to check.
+    await finish("failed", { reason: "error" });
+    return { sentence: SAID.failed, ran: false, ignored: false };
+  }
+}

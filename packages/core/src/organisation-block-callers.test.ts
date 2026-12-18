@@ -26,6 +26,8 @@ const IN_WORKSPACE = core([
   "send-snapshot", "lock-summary", "auto-snapshots", "heads-up-delivery", "deck-pdf", "usage-set-up",
   // The Owner who switched on adding without asking: the request waits and the switch reads off when that Owner is blocked or the check errors.
   "organisation-auto-approval",
+  // The press of Yes on a Chat Proposal acts as the person in this Workspace: a person who is blocked there is refused before anything runs.
+  "chat-proposals",
   // A Metric may not be given to a person the Organisation paused, and a Metric File run does not make Metrics for one; both fail closed.
   "metrics", "metrics-from-file-run",
 ]);
