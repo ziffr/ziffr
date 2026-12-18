@@ -22,7 +22,7 @@ import { workspaceToday } from "./workspace-clock";
 import { offeredWays, teamsOffered } from "./teams-api";
 
 /** The Metric fields the panel draws, no more. */
-export type QuickLookMetric = Pick<Metric, "name" | "slug" | "period" | "sources" | "decimals" | "unit" | "unit_position" | "polarity" | "target_min" | "target_max" | "calculation_note" | "total"> & {
+export type QuickLookMetric = Pick<Metric, "name" | "slug" | "period" | "sources" | "decimals" | "unit" | "unit_position" | "polarity" | "target_min" | "target_max" | "calculation_note" | "total" | "kind" | "scale"> & {
   derived: boolean;
   /** A Derived Metric's formula with its inputs' names, null when one of them is not shared with this person. */
   formula: string | null;
@@ -56,5 +56,5 @@ export async function metricQuickLook(actor: Actor, slug: string): Promise<Quick
   // Read only after the visibility check; a Total that takes its Metrics' targets has those, added up for this person.
   const [targets, today] = await Promise.all([metric.total?.targets === "parts" ? aimed : getSeriesValues(ws, [metric.id]).then((v) => v.targets), workspaceToday(ws)]);
   const target = targetInEffect(metric, { latest, today, yearStart }, targets[metric.id], numberStyle);
-  return { record, target, metric: { name, slug: metric.slug, period, sources: offeredWays(sources, await teamsOffered(ws)), decimals, unit, unit_position, polarity, target_min, target_max, calculation_note, derived: Boolean(metric.formula) && !metric.total, formula, total: metric.total, empty: noValuesWords(metric) }, points, notes, ownerName: people.find((p) => p.id === metric.owner_id)?.name ?? null, yearStart, numberStyle };
+  return { record, target, metric: { name, slug: metric.slug, period, sources: offeredWays(sources, await teamsOffered(ws)), decimals, unit, unit_position, polarity, target_min, target_max, calculation_note, kind: metric.kind, scale: metric.kind === "rating" ? metric.scale : undefined, derived: Boolean(metric.formula) && !metric.total, formula, total: metric.total, empty: noValuesWords(metric) }, points, notes, ownerName: people.find((p) => p.id === metric.owner_id)?.name ?? null, yearStart, numberStyle };
 }

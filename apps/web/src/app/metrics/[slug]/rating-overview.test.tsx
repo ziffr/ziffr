@@ -70,7 +70,7 @@ describe("what a Rating's page leaves out", () => {
     expect(noteReadFor({ kind: "rating" }, points, []).rows).toHaveLength(8);
   });
   it("draws the latest Step and the list from the values and the notes it is given", () => {
-    const blocks = ratingBlocks({ scale: STATUS, polarity: "higher" }, { period: (p) => `W ${p}`, unapproved: () => undefined }, [{ period: "a", value: 2 }, { period: "b", value: 4 }], { b: [{ words: "Done at last. Yes." }] }, undefined);
+    const blocks = ratingBlocks({ scale: STATUS, polarity: "higher", period: "week" }, { period: (p) => `W ${p}`, short: (p) => p, unapproved: () => undefined }, [{ period: "a", value: 2 }, { period: "b", value: 4 }], { b: [{ words: "Done at last. Yes." }] }, undefined);
     const html = text(renderToStaticMarkup(<>{blocks.latest}{blocks.history}</>));
     expect(html).toContain("Latest, W b");
     expect(html).toContain("Was At risk in W a");

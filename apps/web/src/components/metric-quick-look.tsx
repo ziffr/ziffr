@@ -2,6 +2,7 @@
 // A Metric's quick look (GLOSSARY: Quick look, Slide-over): wherever a Metric is named in a list or on a widget, its
 // latest value, target, trend and owner open beside the page, with `?panel=metric-<slug>` as the direct URL. The data
 // is read on open by a server action that checks the Metric is visible to this person.
+import { ratingValueWords } from "@/lib/rating-words";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PanelRightOpen } from "lucide-react";
@@ -52,13 +53,13 @@ function Panel({ slug }: { slug: string }) {
   const { metric: m, points: pts, notes, target, ownerName, yearStart, numberStyle } = look.look;
   const last = pts[pts.length - 1];
   const prev = pts[pts.length - 2];
-  const change = last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
+  const change = m.kind !== "rating" && last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
   const against = { ...m, target_min: target.min, target_max: target.max };
   return frame(
     <>
       <p className="text-sm text-muted-foreground">{PERIOD_LABEL[m.period]}, {m.total ? "adds up other metrics" : m.derived ? "derived from other metrics" : `via ${m.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}`}</p>
       <div>
-        <div className="fig text-3xl font-semibold tracking-tight">{last ? formatValue(m, last.value, numberStyle) : "–"}</div>
+        <div className="fig text-3xl font-semibold tracking-tight">{last ? ratingValueWords(m, last.value) ?? formatValue(m, last.value, numberStyle) : "–"}</div>
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
           <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
           {last ? periodLabel(last.period, m.period, yearStart, true) : m.empty}
@@ -72,7 +73,7 @@ function Panel({ slug }: { slug: string }) {
           <Link href={`${periodRecordUrl(m.slug, last.period)}#notes`} onClick={() => writePanel(null)} className="inline-flex min-h-11 items-center pl-3.5 text-sm underline sm:min-h-0">{notes.length > 1 ? `${notes.length - 1} more, and the history` : "Read in full"}</Link>
         </div>
       )}
-      {pts.length > 1 && <Sparkline points={pts} height={64} tone={health(against, last?.value)} />}
+      {m.kind !== "rating" && pts.length > 1 && <Sparkline points={pts} height={64} tone={health(against, last?.value)} />}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Target</dt><dd className="fig min-w-0 text-right">{target.words}</dd>
         <dt className="text-muted-foreground">Owner</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{ownerName ?? "–"}</dd>
@@ -83,7 +84,7 @@ function Panel({ slug }: { slug: string }) {
           <TableCaption className="mt-0 pb-1 text-left text-xs">Latest values</TableCaption>
           <TableBody>
             {pts.slice(-6).reverse().map((p) => (
-              <TableRow key={p.period}><TableHead scope="row" className="h-auto px-0 py-1 font-normal">{periodLabel(p.period, m.period, yearStart, true)}</TableHead><TableCell className="fig px-0 py-1 text-right">{formatValue(m, p.value, numberStyle)}</TableCell></TableRow>
+              <TableRow key={p.period}><TableHead scope="row" className="h-auto px-0 py-1 font-normal">{periodLabel(p.period, m.period, yearStart, true)}</TableHead><TableCell className="fig px-0 py-1 text-right">{(ratingValueWords(m, p.value) ?? formatValue(m, p.value, numberStyle))}</TableCell></TableRow>
             ))}
           </TableBody>
         </Table>
