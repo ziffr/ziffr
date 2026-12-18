@@ -108,6 +108,10 @@ Meta may leave a person's phone number out of what it sends. Ziffr keeps Meta's 
 
 WhatsApp lets a business answer with free text for 24 hours after the person last wrote. Inside the window Ziffr sends the same wording Telegram gets; outside it Ziffr sends a template. People who answer or send `STOP ALL` open the window, so a conversation that goes on costs no template.
 
+### Ask Ziffr in the chat
+
+Once your WhatsApp is linked, you can ask Ziffr in your own chat with the Workspace's number: `how are we doing`, `my week`, `help`, a Metric with a month such as `revenue august`, or `undo`. The answer shows only what you may see in Ziffr and comes as ordinary text, inside the 24 hours after you wrote, so it needs no template. It is part of the preview, like the rest of WhatsApp. Under an answer Ziffr may offer follow-up questions: up to three as reply buttons, or as numbers (`Reply: 1 Why did it change? 2 My week`) that you answer by replying to that message with the number. A bare number still answers your one open request, and WhatsApp does not take a value you send unasked (Quick add is not on WhatsApp). A number that is not linked gets one line asking to link first. Where the Workspace added its own Model Key (paid), other questions are answered too.
+
 ### What an answer does
 
 - A **quoted reply or a button press** names the message it answers. To a Prompt: the number is recorded with the Source `whatsapp` as if typed in the form, with the Metric's In-period Aggregation, Locks and Approvals. To a question or task: the text goes into the Thread; "Correction: 1234" proposes a Correction. Replies count within 30 days, at most 20 per message.

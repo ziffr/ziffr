@@ -58,6 +58,11 @@ async function indexesOf(ws: string, waId: string): Promise<{ current: string; a
   return { current: cipher.blindIndex(PURPOSE, waId) ?? plain, all: [...cipher.blindIndexes(PURPOSE, waId), plain] };
 }
 
+/** The mark an account is counted under when it is sent to, for an account that is not linked (a stranger's one line). */
+export async function whatsAppMarkOf(ws: string, waId: string): Promise<string> {
+  return (await indexesOf(ws, waId)).current;
+}
+
 /** Makes a person's one-time code and the link that opens WhatsApp with it. 32 random bytes in base64url (43
  * characters); only its hash is kept; a new code ends the last. */
 async function codeFor(workspaceId: string, personId: string, kind: "member" | "form"): Promise<{ url: string; minutes: number }> {
