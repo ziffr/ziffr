@@ -189,6 +189,10 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
       return { sentence: said, result: { undone: 1, items: [{ metric: args.metric, status: "undone", period: done.period }] }, outcome: "done" };
     } catch (e) {
       // The core's own words for why an Undo cannot be done (24 hours, another value since, approved, ...): nothing was changed.
+      if (e instanceof Refused || e instanceof Forbidden) {
+        // The core changed nothing: the in-flight marker is cleared by a non-write item (not "failed" or "locked"), so the end may give the reservation back.
+        await recordTaken(proposalId, started.owner, 0, { metric: args.metric, status: "refused", code: e instanceof Refused ? "rule" : "not_found" });
+      }
       if (e instanceof Refused) {
         const words = escapeForChannel(e.message, app, 300);
         // The core's words often begin "Nothing was undone": not said twice.

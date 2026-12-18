@@ -148,7 +148,7 @@ describe("the executor of Chat Proposals", () => {
   });
 
   it("does not undo a newer value that arrived between the summary and the press", async () => {
-    const { m, actor } = await setup();
+    const { w, m, ann, actor } = await setup();
     const r1 = await shown(actor, "m1", "record_values", rec(m.slug, 11));
     await confirmChatProposal(actor, r1, press("m1"), { executor, chatWritesOn: allow });
     const shownRecording = await recordingOf(m.id);
@@ -156,10 +156,14 @@ describe("the executor of Chat Proposals", () => {
     const r2 = await shown(actor, "m2", "record_values", rec(m.slug, 11));
     await confirmChatProposal(actor, r2, press("m2"), { executor, chatWritesOn: allow });
     expect(await recordingOf(m.id)).not.toBe(shownRecording);
+    const writesNow = async () => ((await db().from("ask_usage_days").select("writes").eq("workspace_id", w.id).eq("person_id", ann)).data ?? []).reduce((n, r) => n + Number(r.writes), 0);
+    const held = await writesNow();
     const uid = await shown(actor, "m3", "undo_value", { metric: m.slug, period, recording: shownRecording });
     const a = await confirmChatProposal(actor, uid, press("m3"), { executor, chatWritesOn: allow });
     expect(a.ran).toBe(false);
     expect((await row(uid)).state).toBe("refused");
+    // The core refused and changed nothing: what the proposal held against the cap is given back (the in-flight marker did not block it).
+    expect(await writesNow()).toBe(held);
     expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([11]);
     // A changed value shows in the summary check too, in plain words.
     const r3 = await shown(actor, "m4", "record_values", rec(m.slug, 12));
