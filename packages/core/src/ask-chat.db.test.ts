@@ -7,7 +7,8 @@ const gate = vi.hoisted(() => ({ plan: true, key: true, installation: true }));
 vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async () => ({ key: "ask_with_own_key", kind: "flag", value: gate.plan }) }));
 vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: gate.key }) }));
 vi.mock("./ask-ziffr-switch", () => ({ askZiffrInstallationOn: async () => gate.installation }));
-import { askInChat, askAcknowledged, askStillBusy, registerChatLater } from "./ask-chat";
+import { CAPS } from "../../../ee/ask-ziffr/src/tools";
+import { ASK_HARD_LIMIT_MS, ASK_LEASE_SECONDS, askInChat, askAcknowledged, askStillBusy, registerChatLater } from "./ask-chat";
 import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
 import { cannotAnswerHere } from "./chat-router";
 import { db } from "./db";
@@ -103,7 +104,7 @@ describe("askInChat", () => {
     expect(await askInChat(s.actor, "slack", QUESTION, s.later)).toEqual([]);
     expect(queued.length).toBe(1);
     release = () => {};
-    await db().rpc("ask_release_slot", { p_workspace: s.w.id, p_person: s.ann });
+    await db().from("ask_running").delete().eq("workspace_id", s.w.id);
   });
 
   it("gives the place back after an error and says it plainly, never with the provider's words", async () => {
@@ -142,5 +143,26 @@ describe("askInChat", () => {
     await db().from("ask_running").insert({ workspace_id: s.w.id, person_id: s.ann, started_at: new Date(Date.now() - 120_000).toISOString() });
     expect(await askInChat(s.actor, "slack", QUESTION, s.later)).toEqual([]);
     expect(s.sent.at(-1)).toBe("Because of the seasons.");
+  });
+
+  it("keeps a later run's place when an earlier run, whose lease ran out, gives its own back", async () => {
+    const s = await setup();
+    const take = async () => (await db().rpc("ask_take_slot", { p_workspace: s.w.id, p_person: s.ann, p_lease_seconds: ASK_LEASE_SECONDS })).data as string | null;
+    const a = await take();
+    expect(a).toBeTruthy();
+    await db().from("ask_running").update({ started_at: new Date(Date.now() - 120_000).toISOString() }).eq("workspace_id", s.w.id);
+    const b = await take();
+    expect(b).toBeTruthy();
+    expect(b).not.toBe(a);
+    await db().rpc("ask_release_slot", { p_workspace: s.w.id, p_person: s.ann, p_started: a });
+    const { data } = await db().from("ask_running").select("person_id").eq("workspace_id", s.w.id);
+    expect(data).toHaveLength(1);
+    expect(await take()).toBeNull();
+    await db().rpc("ask_release_slot", { p_workspace: s.w.id, p_person: s.ann, p_started: b });
+  });
+
+  it("limits a chat question past the loop's own cap, which is what ends the run", () => {
+    expect(ASK_HARD_LIMIT_MS).toBeGreaterThan(CAPS.wallMs);
+    expect(ASK_LEASE_SECONDS * 1000).toBeGreaterThan(ASK_HARD_LIMIT_MS);
   });
 });

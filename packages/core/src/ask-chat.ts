@@ -41,16 +41,16 @@ export function registerChatLater(later: Later): void {
   slot().later = later;
 }
 
-/** Takes the person's one place (false: a question of theirs is running, or it cannot be told). */
-async function takePlace(actor: Actor): Promise<boolean> {
+/** Takes the person's one place; the time it was taken (to give back with), or null where a question of theirs is running or it cannot be told. */
+async function takePlace(actor: Actor): Promise<string | null> {
   const { data, error } = await db().rpc("ask_take_slot", { p_workspace: actor.workspaceId, p_person: actor.personId, p_lease_seconds: ASK_LEASE_SECONDS });
-  return !error && data === true;
+  return !error && typeof data === "string" ? data : null;
 }
 
-/** Gives the place back; a failure only means the lease runs out. */
-async function givePlaceBack(actor: Actor): Promise<void> {
+/** Gives back the place taken at `started`; a later run's place (after this one's lease ran out) stays. A failure only means the lease runs out. */
+async function givePlaceBack(actor: Actor, started: string): Promise<void> {
   try {
-    await db().rpc("ask_release_slot", { p_workspace: actor.workspaceId, p_person: actor.personId });
+    await db().rpc("ask_release_slot", { p_workspace: actor.workspaceId, p_person: actor.personId, p_started: started });
   } catch {
     // The lease ends it.
   }
@@ -60,6 +60,7 @@ async function givePlaceBack(actor: Actor): Promise<void> {
 async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: string, language: Lang): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    // The model call itself is not cancelled from here: the loop's own 30 s cap (CAPS.wallMs) is what ends the run; this limit only frees the person.
     const slow = new Promise<"slow">((resolve) => { timer = setTimeout(() => resolve("slow"), ASK_HARD_LIMIT_MS); });
     const result = await Promise.race([askWithOwnKey({ actor, workspaceId: actor.workspaceId, question: question.slice(0, CHAT_QUESTION_CHARS), app: chat }), slow]);
     if (result === "slow") return askSlow(language);
@@ -83,13 +84,14 @@ export async function askInChat(actor: Actor, chat: CaptureChat | "whatsapp", te
   // Fails closed: a person who is blocked, paused by their Organisation or whose state cannot be read gets nothing, as for every Delivery.
   if ((await sendingHeldBack(actor.workspaceId, actor.personId)) !== null) return null;
   if (!(await askAvailableFor(actor))) return null;
-  if (!(await takePlace(actor))) return [{ text: askStillBusy(language), buttons: [] }];
+  const started = await takePlace(actor);
+  if (!started) return [{ text: askStillBusy(language), buttons: [] }];
   const question = text.slice(0, CHAT_QUESTION_CHARS);
   if (!later) {
     try {
       return [{ text: await answer(actor, chat, question, language), buttons: [] }];
     } finally {
-      await givePlaceBack(actor);
+      await givePlaceBack(actor, started);
     }
   }
   const work = async () => {
@@ -100,13 +102,13 @@ export async function askInChat(actor: Actor, chat: CaptureChat | "whatsapp", te
     } catch {
       console.error("Ask Ziffr: the answer could not be sent.");
     } finally {
-      await givePlaceBack(actor);
+      await givePlaceBack(actor, started);
     }
   };
   try {
     await later([{ text: askAcknowledged(language), buttons: [] }]);
   } catch {
-    await givePlaceBack(actor);
+    await givePlaceBack(actor, started);
     throw new Error("The acknowledgement could not be sent.");
   }
   const defer = slot().later;
