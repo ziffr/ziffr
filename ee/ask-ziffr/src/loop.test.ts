@@ -125,13 +125,36 @@ describe("the reading", () => {
     expect(checkReading("Es sind 1,5 Millionen.", results)).toBe(`${UNCHECKED}.`);
     expect(checkReading("It reached １５００ now.", results)).toBe("It reached 1500 now.");
   });
-  it("accepts a magnitude only where the scaled value was returned", () => {
-    const big = new Set(["1500000", "1500"]);
-    expect(checkReading("It reached 1.5 million.", big)).toBe("It reached 1.5 million.");
-    expect(checkReading("It reached 1,5 Mio.", big)).toBe("It reached 1,5 Mio.");
-    expect(checkReading("It reached 1.5 billion.", big)).toBe(`${UNCHECKED}.`);
-    expect(checkReading("It reached 1.5k.", big)).toBe("It reached 1.5k.");
-    expect(checkReading("It reached millions.", big)).toBe(`${UNCHECKED}.`);
+  it("accepts no scale word or suffix on a number, even where the scaled value was returned", () => {
+    const big = new Set(["1500000", "1500", "2000", "2"]);
+    for (const s of ["It reached 1.5 million.", "It reached 1,5 Mio.", "It reached 1.5 billion.", "It reached 1.5k.", "It reached millions.", "It was 2k.", "It was 2M."]) expect(checkReading(s, big)).toBe(`${UNCHECKED}.`);
+  });
+  const read = new Set(["1", "500", "1500", "2", "12", "8", "3"]);
+  it.each([
+    "Revenue reached $2B.", "It was 2 bln.", "It was 2 Bio. Euro.", "It was 2 grand.", "Sales were 2x the target.", "It was 12x.", 
+    "Revenue grew tenfold.", "Sales doubled.", "Sales were twice the target.", "A third of deals closed.", "Fourth quarter was strong.", "Umsatz hat sich verdreifacht.", "Das ist um das Dreifache gestiegen.",
+    "Sales grew XV percent.", "Sales grew \u216B percent.", "Sales halved.", "A dozen deals closed.", "Der Umsatz wurde halbiert.", "Le chiffre a doublé.", "Las ventas se duplicaron: doble.",
+    "Revenue fell, so costs rose.", "Marketing drove the rise.", "The rise was fueled by marketing.", "Churn contributed to the fall.", "The fall is resulting from churn.", "Das wurde durch Werbung verursacht.", "Das ist auf Werbung zurückzuführen.",
+    "It is up 3 percent.".replace("3 percent", "Q3"),
+  ])("drops a sentence that gets past a list of words: %s", (s) => {
+    // "Bio." ends a sentence for the splitter, so a harmless rest ("Euro.") may follow; the figure itself never shows.
+    expect(checkReading(s, read, ["EUR"])).toMatch(/^I could not check part of this\.( Euro\.)?$/);
+  });
+  it("joins digit groups apart by a space and checks them as one number", () => {
+    const parts = new Set(["1", "500", "15", "0", "3"]);
+    for (const s of ["It was 1 500.", "It was 15 00.", "It was 1\u2009500.", "It was 1\u00a0500."]) expect(checkReading(s, parts)).toBe(`${UNCHECKED}.`);
+    expect(checkReading("It was 1 500.", new Set(["1500"]))).toBe("It was 1 500.");
+  });
+  it("lets ordinary sentences pass", () => {
+    expect(checkReading("Revenue was 1,500 EUR in December.", read, ["EUR"])).toBe("Revenue was 1,500 EUR in December.");
+    expect(checkReading("Revenue was \u20ac1,500 in December.", read, ["\u20ac"])).toBe("Revenue was \u20ac1,500 in December.");
+    expect(checkReading("Orders are up 8% on the week before.", read)).toBe("Orders are up 8% on the week before.");
+    expect(checkReading("Orders are up 8 percent.", read)).toBe("Orders are up 8 percent.");
+    expect(checkReading("There is no value recorded for week 3.", read)).toBe("There is no value recorded for week 3.");
+  });
+  it("holds a reading to two sentences and 300 characters", () => {
+    expect(checkReading("Orders are up 8%. Revenue was 1,500 EUR. It is 12%.", read, ["EUR"])).toBe(`Orders are up 8%. Revenue was 1,500 EUR. ${UNCHECKED}.`);
+    expect(checkReading(`${"Revenue was 1,500 EUR ".repeat(20)}.`, read, ["EUR"])).toBe(`${UNCHECKED}.`);
   });
   it("sees through invisible characters inside digits and addresses", () => {
     expect(checkReading("It is 10\u00ad0 now.", results)).toBe(`${UNCHECKED}.`);

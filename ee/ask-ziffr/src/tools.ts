@@ -63,9 +63,9 @@ export function numberForms(token: string): string[] {
   return [...forms];
 }
 
-/** What a tool may let a reading rely on from a Metric: the numeric values, the targets and how many values there are; never a period, name or other text. */
+/** What a tool may let a reading rely on from a Metric: the numeric values and the targets (not how many values were read: the reading may not lean on a count); never a period, name or other text. */
 export function metricChecked(m: { target_min: number | null; target_max: number | null }, values: { value: number }[]): unknown {
-  return { target_min: m.target_min, target_max: m.target_max, count: values.length, values: values.map((v) => v.value) };
+  return { target_min: m.target_min, target_max: m.target_max, values: values.map((v) => v.value) };
 }
 
 /** Raised by a read that finds the wall time of the question used up; the loop answers it with the cap's words. */
