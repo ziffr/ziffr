@@ -309,6 +309,9 @@ importers:
       '@ziffr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ziffr/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
     devDependencies:
       '@types/node':
         specifier: ^20
