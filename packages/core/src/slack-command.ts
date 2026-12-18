@@ -12,13 +12,15 @@ import { slackEscape } from "./connectors/slack";
 import { db } from "./db";
 import { addressIn } from "./mail";
 import { slackOn } from "./slack-api";
+import { takeUnaskedSlack } from "./slack-capture";
+import { slackBotOfTeam } from "./slack-connection";
 import { isSlackId } from "./slack-people";
 
 /** Largest /workspace request taken, in bytes: a form of a dozen short fields. */
 export const MAX_SLACK_COMMAND_BYTES = 8 * 1024;
 
 /** What became of a command, for logs and tests; never more than the name. */
-export type SlackCommandOutcome = "listed" | "switched" | "refused" | "ambiguous" | "not_linked" | "unknown_team" | "not_private" | "ignored";
+export type SlackCommandOutcome = "queued" | "listed" | "switched" | "refused" | "ambiguous" | "not_linked" | "unknown_team" | "not_private" | "ignored";
 
 /** What the person is told, as plain text. */
 export type SlackCommandAnswer = { outcome: SlackCommandOutcome; text: string };
@@ -26,6 +28,10 @@ export type SlackCommandAnswer = { outcome: SlackCommandOutcome; text: string };
 const CONNECT_FIRST = "Ziffr does not know you on Slack yet. Make a code on the Connectors page in Ziffr and send it to me here in a direct message, then try again.";
 const NOT_HERE = "Ziffr is not connected to this Slack here.";
 const PRIVATE_ONLY = "Use /workspace in your direct message with Ziffr.";
+// Fixed, with no figure and no name: all a /ziffr typed in a channel is told (spec 0119).
+const CHANNEL_NO_ZIFFR = "Use /ziffr in your direct message with Ziffr.";
+const COMMAND_HELP = "Send /ziffr for the Round-up, /ziffr week, /ziffr month or /ziffr my week.";
+const ASKS_ALLOWED = new Set(["", "week", "month", "my week"]);
 const NONE = "You are not in a Workspace that uses Slack here. Ask an Owner or Admin of your Workspace to turn on Slack.";
 
 const field = (form: URLSearchParams, name: string, most: number) => (form.get(name) ?? "").slice(0, most);
@@ -43,16 +49,17 @@ const numbered = (list: ChatWorkspace[], skip?: string) => list.flatMap((w, i) =
 
 /** Takes one /workspace request, already checked to be signed by Slack and for this app. Never throws for what a person
  * typed; a Slack team or user that is unknown gets a plain answer that names nothing. */
-export async function receiveSlackCommand(form: URLSearchParams): Promise<SlackCommandAnswer> {
+export async function receiveSlackCommand(form: URLSearchParams, effects: { later?: (work: () => Promise<void>) => void } = {}): Promise<SlackCommandAnswer> {
   const say = (outcome: SlackCommandOutcome, text: string): SlackCommandAnswer => ({ outcome, text });
-  if (!(await slackOn()) || form.get("command") !== "/workspace") return say("ignored", "");
+  const command = form.get("command");
+  if (!(await slackOn()) || (command !== "/workspace" && command !== "/ziffr")) return say("ignored", "");
   const teamId = field(form, "team_id", 30), userId = field(form, "user_id", 30), channelId = field(form, "channel_id", 30);
   if (!isSlackId(teamId) || !isSlackId(userId) || !isSlackId(channelId)) return say("ignored", "");
   // The Slack team must be held by an Organisation, through this installation's own app; nothing else is looked up by it.
   const { data: held } = await db().from("slack_installations").select("organisation_id, app_id").eq("team_id", teamId).is("revoked_at", null).limit(2);
   if (held?.length !== 1 || held[0].app_id !== field(form, "api_app_id", 30)) return say("unknown_team", NOT_HERE);
   // Private chat only: in a channel or group nothing is shown or switched. Direct message ids begin with D.
-  if (!channelId.startsWith("D")) return say("not_private", PRIVATE_ONLY);
+  if (!channelId.startsWith("D")) return say("not_private", command === "/ziffr" ? CHANNEL_NO_ZIFFR : PRIVATE_ONLY);
   const organisationId = held[0].organisation_id as string;
   const { data: link } = await db().from("slack_account_links").select("person_id, matched_by, email").eq("organisation_id", organisationId).eq("team_id", teamId).eq("slack_user_id", userId).maybeSingle();
   if (!link) return say("not_linked", CONNECT_FIRST);
@@ -62,6 +69,7 @@ export async function receiveSlackCommand(form: URLSearchParams): Promise<SlackC
   const list = await chatWorkspacesOf(actor, place);
   if (!(await holds(link, actor.personId, list))) return say("not_linked", CONNECT_FIRST);
   if (!list.length) return say("refused", NONE);
+  if (command === "/ziffr") return askZiffr(form, teamId, userId, channelId, effects, say);
 
   const choice = field(form, "text", 250).trim();
   if (choice) {
@@ -75,6 +83,30 @@ export async function receiveSlackCommand(form: URLSearchParams): Promise<SlackC
   if (!now) return say("refused", NONE);
   if (!now.others.length) return say("listed", `You only have one Workspace, ${now.workspace.name}.`);
   return say("listed", `You are sending to ${now.workspace.name}.\nYour other Workspaces:\n${numbered(list, now.workspace.id)}\nSend /workspace and a number or a name to switch, for example /workspace ${list.findIndex((w) => w.id === now.others[0].id) + 1}.`);
+}
+
+/** /ziffr: the Round-up (or my week) as the person's own, sent as a message in their direct message after Slack is
+ * answered (Slack wants an answer to a command within three seconds). The words after the command only pick one of a few
+ * fixed asks; the order and the answer come from the one router and core text builders (answerUnasked), not from here.
+ * Nothing goes to a channel, and the answer needs no name or figure in the acknowledgement. */
+async function askZiffr(
+  form: URLSearchParams, teamId: string, userId: string, channelId: string,
+  effects: { later?: (work: () => Promise<void>) => void }, say: (outcome: SlackCommandOutcome, text: string) => SlackCommandAnswer,
+): Promise<SlackCommandAnswer> {
+  const arg = field(form, "text", 40).trim().toLowerCase().replace(/\s+/g, " ");
+  if (!ASKS_ALLOWED.has(arg)) return say("refused", COMMAND_HELP);
+  const bot = await slackBotOfTeam(teamId);
+  if (!bot) return say("unknown_team", NOT_HERE);
+  const work = async () => {
+    try {
+      await takeUnaskedSlack(bot, { user: userId, channel: channelId, text: arg ? `/ziffr ${arg}` : "/ziffr", quiet: async () => false });
+    } catch (error) {
+      console.error("Slack /ziffr:", error);
+    }
+  };
+  if (effects.later) effects.later(work);
+  else await work();
+  return say("queued", "");
 }
 
 /** The answer as Slack takes it from a slash command: for the person alone, as plain text that formats nothing, so a
