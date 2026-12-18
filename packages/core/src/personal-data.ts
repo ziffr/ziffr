@@ -54,6 +54,7 @@ type Out = Record<string, unknown>;
 type Query = { order: (column: string) => Query; range: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }> };
 
 const NOT_INCLUDED = [
+  { what: "The answers Ask Ziffr gave you", why: "An answer can hold figures of Metrics you may no longer see. You get the date, the chat app, the outcome, your own question and the names of the tools it used." },
   { what: "Passwords, sign-in codes, second-factor secrets, key secrets and their hashes, form links, one-time links, calendar, spreadsheet and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
   { what: "Names, addresses and messages of other people", why: "They are their personal data, not yours. In messages Ziffr sent you, their names read as [another person]. A request Ziffr sent you may contain a question an Owner wrote; it stays in the text of that request." },
   { what: "Names and numbers of Metrics you cannot see today, and of Workspaces you are no longer in, are closed or have ended", why: "That content belongs to the Workspace. You get the date and what you did." },
@@ -256,12 +257,13 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
 
   // Ask Ziffr (spec 0119, Privacy): the person's own questions still in the log, opened, and the counts of their days. Only their own rows.
   const askRows = await rows(budget, "questions to Ask Ziffr", mine("ask_log"));
-  const openAsk = new Map((sight ? await opened("ask_log", ws, askRows) ?? [] : []).map((r) => [r.id, r]));
+  const openAsk = new Map((sight && names.complete ? await opened("ask_log", ws, askRows) ?? [] : []).map((r) => [r.id, r]));
   const askCounts = await rows(budget, "Ask Ziffr counts", mine("ask_usage_days"), "day");
   const askWords = (id: unknown) => {
     try {
       const w = JSON.parse(String(openAsk.get(id)?.words ?? "")) as Record<string, unknown>;
-      return { app: w.app, question: w.question, toolsUsed: w.tools, answer: w.answer, outcome: w.outcome };
+      // The answer is left out on purpose: it may hold figures of Metrics the person can no longer see.
+      return { app: w.app, question: scrub(w.question), toolsUsed: w.tools, outcome: w.outcome };
     } catch { return {}; }
   };
 

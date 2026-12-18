@@ -25,11 +25,12 @@ describe("purgeAskLog", () => {
     expect((await db().from("ask_usage_days").select("questions").eq("workspace_id", w.id)).data).toEqual([{ questions: 4 }]);
     expect(await purgeAskLog()).toBe(0);
   });
-  it("works through more than one batch", async () => {
+  it("deletes more than a thousand due rows and keeps the future ones", async () => {
     const w = await workspace("Ask log many"); cleanups.push(w.cleanup);
     const me = await w.person("member");
-    await db().from("ask_log").insert(Array.from({ length: 5 }, () => ({ id: randomUUID(), workspace_id: w.id, person_id: me, words: "x", delete_after: days(-2) }))).throwOnError();
-    expect(await purgeAskLog(new Date(), 3)).toBeGreaterThanOrEqual(5);
-    expect((await db().from("ask_log").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    const row = (n: number) => ({ id: randomUUID(), workspace_id: w.id, person_id: me, words: "x", delete_after: days(n) });
+    await db().from("ask_log").insert([...Array.from({ length: 1200 }, () => row(-2)), row(3)]).throwOnError();
+    expect(await purgeAskLog()).toBeGreaterThanOrEqual(1200);
+    expect((await db().from("ask_log").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count).toBe(1);
   });
 });

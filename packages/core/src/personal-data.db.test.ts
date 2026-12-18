@@ -101,7 +101,11 @@ describe("downloadMyData", () => {
     const boss = await w.person("owner");
     const me = await w.person("member");
     await account(me);
-    const words = (question: string) => JSON.stringify({ app: "slack", question, tools: ["list_metrics"], answer: "Fine.", outcome: "answered" });
+    // The Metric was shared when the question was asked; access is gone now, and the answer must not come out with the download.
+    const lost = await w.metric(boss, { name: "Hidden margin" });
+    await w.share(lost.id, me);
+    await w.unshare(lost.id, me);
+    const words = (question: string) => JSON.stringify({ app: "slack", question, tools: ["list_metrics"], answer: "Hidden margin was 987654 last month", outcome: "answered" });
     await db().from("ask_log").insert([
       { id: randomUUID(), workspace_id: w.id, person_id: me, words: words("My own Ask question") },
       { id: randomUUID(), workspace_id: w.id, person_id: boss, words: words("Bosses Ask question") },
@@ -113,7 +117,9 @@ describe("downloadMyData", () => {
     const { json, file } = await get(me);
     const mine = file.workspaces.find((x: { workspace: string }) => x.workspace === "Ask Space");
     expect(mine.questionsToAskZiffr).toHaveLength(1);
-    expect(mine.questionsToAskZiffr[0]).toMatchObject({ app: "slack", question: "My own Ask question", answer: "Fine.", outcome: "answered" });
+    expect(mine.questionsToAskZiffr[0]).toMatchObject({ app: "slack", question: "My own Ask question", outcome: "answered" });
+    expect(mine.questionsToAskZiffr[0]).not.toHaveProperty("answer");
+    expect(json).not.toContain("987654");
     expect(mine.askZiffrCounts).toEqual([{ day: "2027-01-05", questions: 2, inputTokens: 70, outputTokens: 8, refusals: 1 }]);
     expect(json).not.toContain("Bosses Ask question");
   });
