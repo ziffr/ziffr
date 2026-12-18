@@ -5,7 +5,7 @@
 // packages/mcp/test/shared-write-tools.test.ts.
 import { describe, expect, it } from "vitest";
 import { MCP_WRITE_TOOLS_NOT_IN_CHAT, PROPOSE_DESCRIPTION, SHARED_WRITE_TOOLS, proposeInputSchema, proposeTools } from "@ziffr/sdk";
-import { TOOL_DEFS } from "./tools";
+import { PROPOSE_DEFS } from "./tools";
 
 // The first set of `propose_` tools the model may be given. A new name here is a change to the spec's table, by pull request.
 const FIRST_SET = ["propose_record_values", "propose_undo_value"];
@@ -42,8 +42,10 @@ describe("the chat's propose_ tools", () => {
     }
     for (const [name, why] of Object.entries(OWNER_APPROVED_EXCEPTIONS)) expect(why.length, name).toBeGreaterThan(10);
   });
-  it("are not yet given to the model: the chat's tool list has no propose_ tool", () => {
-    // Ticket 7 of spec 0123 wires them in, behind the switch and the plan; until then what the model can call is unchanged.
-    for (const t of TOOL_DEFS) expect(t.name.startsWith("propose_"), `${t.name} is a propose_ tool in the model's list: ticket 7 does that`).toBe(false);
+  it("are in the chat's tool list for the first set only; mark_task_done and reply stay later", () => {
+    const given = PROPOSE_DEFS;
+    expect(given.map((t) => t.name).sort()).toEqual([...FIRST_SET].sort());
+    for (const t of given) expect(t.input_schema, t.name).toEqual(proposeTools().find((p) => p.name === t.name)!.input_schema);
+    for (const name of ["mark_task_done", "reply"]) expect(PROPOSE_DEFS.some((t) => t.name === `propose_${name}`)).toBe(false);
   });
 });

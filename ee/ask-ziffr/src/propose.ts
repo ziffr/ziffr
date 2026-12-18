@@ -1,0 +1,169 @@
+// The `propose_*` tools of Ask Ziffr in chat (GLOSSARY: Chat Proposal, Ask Ziffr; spec 0123, "The design" steps 1 to 3 and ticket 7).
+// A call by the model changes nothing: it makes at most one Chat Proposal for the person to confirm. Everything the model gives is
+// untrusted: shapes and sizes are checked here; the Metric is resolved by Ziffr from the Metrics the ASKER may write; the numbers must
+// come from ONE token of this turn's message of the person (`checkProposedNumbers`), an undo must name its Metric in that message
+// (`checkNamedTarget`); the summary is composed by Ziffr from typed fields (`chat-proposal-summary.ts`), never from model words.
+// What the model gets back is one fixed sentence or a plain failure, never a figure, a summary, an id or the confirm payload.
+// Everything outside (the writable Metrics, the clock, the period code, the switch, the core's create) is a dependency, so this is tested
+// without a database; `propose-real.ts` holds the real one.
+import type { Actor } from "@ziffr/core/actor";
+import { checkNamedTarget, checkProposedNumbers, foldText, MAX_PROPOSAL_VALUES, type NumberCheckResult } from "@ziffr/core/chat-proposal-check";
+import { summariseRecord, summariseUndo, type ProposalSummary, type RecordSummaryItem, type SummaryChannel, type SummaryLanguage } from "@ziffr/core/chat-proposal-summary";
+import type { ChatProposalApp, NewChatProposal } from "@ziffr/core/chat-proposals";
+import type { ValueUnit } from "@ziffr/core/format";
+import type { NumberStyle } from "@ziffr/core/number-style";
+import type { YearStart } from "@ziffr/core/periods";
+
+/** What a chat app tells about the message that started this turn: the proposal is tied to it, and only its text counts for the checks. */
+export type ProposalSource = { app: ChatProposalApp; conversationId: string; messageId: string };
+
+/** A Metric the asker may write, as Ziffr's own record has it (never the model's text). */
+export type WritableMetric = { slug: string; name: string; otherNames: readonly string[]; percent: boolean; unit: ValueUnit };
+
+/** What is needed from outside. */
+export type ProposeEnv = {
+  /** Plain words for "chat writes are not allowed for this person now" (switch, block, trial), else null. Asked before anything is made. */
+  chatWrites(actor: Actor): Promise<string | null>;
+  /** The Metrics the asker may write, with their Other Names. */
+  writable(actor: Actor): Promise<WritableMetric[]>;
+  /** How the Workspace writes numbers and dates today, for the checks and the summary. */
+  context(actor: Actor): Promise<{ style: NumberStyle; today: string; yearStart: YearStart; workspaceName?: string }>;
+  /** A period word or a day of this Metric as its period's first day and label, or the words that refuse it. */
+  period(actor: Actor, metric: WritableMetric, period: string): Promise<{ ok: true; start: string; label: string } | { ok: false; words: string }>;
+  /** The id of the value recording an undo would take back, as the person may see it now, or null. */
+  recordingId(actor: Actor, metric: WritableMetric, start: string): Promise<number | null>;
+  /** Makes the proposal through the core, as the asker (caps count there). */
+  create(actor: Actor, input: NewChatProposal): Promise<{ ok: true; id: string } | { ok: false; words: string }>;
+};
+
+/** What one `propose_` call came to. `result` is what the model is told; `end` is Ziffr's own words that end the turn. */
+export type ProposeOutcome =
+  | { kind: "proposal"; proposalId: string; summary: ProposalSummary; result: string }
+  | { kind: "ask"; words: string }
+  | { kind: "retry"; result: string };
+
+/** The only thing the model is told after a proposal: no figure, no summary, no id. */
+export const PROPOSAL_PREPARED = "Proposal prepared, waiting for the person. Say nothing more.";
+/** Ziffr's one line that ends the turn after a proposal (the summary with its buttons is sent by the chat app). */
+export const proposalLine = (language: SummaryLanguage): string =>
+  language === "de" ? "Ich habe das vorbereitet. Bitte prüfe es und tippe auf Ja oder Nein." : "I have prepared this. Please check it and tap Yes or No.";
+
+const say = (l: SummaryLanguage, en: string, de: string) => (l === "de" ? de : en);
+const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const WORD = /^[a-z_]{3,20}$/;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The fixed question or refusal Ziffr asks the person where the number check says no. Names are never repeated from the model's text. */
+export function refusalWords(r: Exclude<NumberCheckResult, { ok: true }>, l: SummaryLanguage): string {
+  switch (r.reason) {
+    case "ambiguous_style": return say(l, `Do you mean ${r.asGroup} or ${r.asDecimal}?`, `Meinst du ${r.asGroup} oder ${r.asDecimal}?`);
+    case "metric_not_named": return say(l, "Which Metric?", "Welche Kennzahl?");
+    case "no_number": return say(l, "Which number should I record?", "Welche Zahl soll ich eintragen?");
+    case "date_or_year": return say(l, "I read that as a date or a year, not a value. Which number do you mean?", "Das lese ich als Datum oder Jahr, nicht als Wert. Welche Zahl meinst du?");
+    case "too_many": return say(l, `I can prepare at most ${MAX_PROPOSAL_VALUES} values at once.`, `Ich kann höchstens ${MAX_PROPOSAL_VALUES} Werte auf einmal vorbereiten.`);
+    case "message_too_long": return say(l, "That message is too long for me to check. Send fewer values.", "Die Nachricht ist zu lang zum Prüfen. Schicke weniger Werte.");
+    case "scale_unsupported": return say(l, "I can't read that scale. Please write the full number.", "Diese Größenangabe kann ich nicht lesen. Bitte schreibe die ganze Zahl.");
+    case "percent_not_allowed": return say(l, "That Metric is not a percentage. Please write the number without %.", "Diese Kennzahl ist kein Prozentwert. Bitte schreibe die Zahl ohne %.");
+    case "sign_differs": return say(l, "Please write the number again, with its sign.", "Bitte schreibe die Zahl noch einmal, mit Vorzeichen.");
+    default: return say(l, "I could not match the numbers to your Metrics. Please say each one again, like: Revenue 42.", "Ich konnte die Zahlen nicht zuordnen. Bitte nenne jede noch einmal, zum Beispiel: Umsatz 42.");
+  }
+}
+
+const NOT_FOUND = "That Metric was not found.";
+const BAD_INPUT = "That input was not valid.";
+
+type RawItem = { slug: string | null; words: string | null; value: number; period: string | undefined };
+
+/** Reads the model's `propose_record_values` input into typed items, or null where its shape is wrong. Notes, breakdowns and keys are not taken. */
+function readRecordInput(input: unknown): RawItem[] | { tooMany: true } | null {
+  if (!isRecord(input) || !Array.isArray(input.values) || input.values.length < 1) return null;
+  if (input.values.length > MAX_PROPOSAL_VALUES) return { tooMany: true };
+  const out: RawItem[] = [];
+  for (const raw of input.values) {
+    if (!isRecord(raw)) return null;
+    // A breakdown changes what is recorded: not part of the first release in chat.
+    if (raw.breakdown !== undefined) return null;
+    const slug = typeof raw.slug === "string" && SLUG.test(raw.slug) ? raw.slug : null;
+    const words = typeof raw.metric_words === "string" && raw.metric_words.trim().length > 0 && raw.metric_words.length <= 200 ? raw.metric_words.trim() : null;
+    if ((slug === null) === (words === null)) return null;
+    if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) return null;
+    const period = raw.period === undefined ? undefined : typeof raw.period === "string" && (DAY.test(raw.period) || WORD.test(raw.period)) ? raw.period : null;
+    if (period === null) return null;
+    out.push({ slug, words, value: raw.value, period });
+  }
+  return out;
+}
+
+/** The Metric a slug or the person's words stand for among the writable ones: exactly one, else null. */
+function resolve(writable: readonly WritableMetric[], slug: string | null, words: string | null): WritableMetric | null {
+  if (slug !== null) return writable.find((m) => m.slug === slug) ?? null;
+  const want = foldText(words ?? "");
+  const hits = writable.filter((m) => [m.name, ...m.otherNames].some((n) => foldText(n) === want));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** One `propose_record_values` or `propose_undo_value` call. `message` is THIS turn's message of the person and nothing else. */
+export async function propose(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, language: SummaryLanguage, name: string, input: unknown): Promise<ProposeOutcome> {
+  const off = await env.chatWrites(actor);
+  if (off) return { kind: "ask", words: off };
+  const [writable, ctx] = await Promise.all([env.writable(actor), env.context(actor)]);
+  const channel: SummaryChannel = source.app;
+  const summaryCtx = { language, channel, style: ctx.style, writable: writable.map((m) => ({ key: m.slug, name: m.name })), workspaceName: ctx.workspaceName };
+  if (name === "propose_record_values") return proposeRecord(env, actor, source, message, language, input, writable, ctx, summaryCtx);
+  if (name === "propose_undo_value") return proposeUndo(env, actor, source, message, language, input, writable, summaryCtx);
+  return { kind: "retry", result: "There is no such tool." };
+}
+
+type Ctx = Awaited<ReturnType<ProposeEnv["context"]>>;
+type SummaryCtx = Parameters<typeof summariseRecord>[1];
+
+async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, l: SummaryLanguage, input: unknown, writable: WritableMetric[], ctx: Ctx, summaryCtx: SummaryCtx): Promise<ProposeOutcome> {
+  const items = readRecordInput(input);
+  if (items === null) return { kind: "retry", result: BAD_INPUT };
+  if ("tooMany" in items) return { kind: "ask", words: refusalWords({ ok: false, reason: "too_many" }, l) };
+  const metrics: WritableMetric[] = [];
+  for (const i of items) {
+    // A Metric the asker may not write is "not found", the same as one that does not exist (spec 0123, privacy).
+    const m = resolve(writable, i.slug, i.words);
+    if (!m) return { kind: "retry", result: NOT_FOUND };
+    metrics.push(m);
+  }
+  const checked = checkProposedNumbers(
+    { message, style: ctx.style, today: ctx.today, yearStart: ctx.yearStart, metrics: writable.map((m) => ({ key: m.slug, names: [m.name, ...m.otherNames], percent: m.percent })) },
+    items.map((i, at) => ({ metric: metrics[at].slug, value: i.value })),
+  );
+  if (!checked.ok) return { kind: "ask", words: refusalWords(checked, l) };
+  const args: { items: { metric: string; value: number; period: string }[] } = { items: [] };
+  const summaryItems: RecordSummaryItem[] = [];
+  for (let at = 0; at < items.length; at++) {
+    const m = metrics[at];
+    const p = await env.period(actor, m, items[at].period ?? "current");
+    if (!p.ok) return { kind: "ask", words: p.words };
+    args.items.push({ metric: m.slug, value: checked.values[at].value, period: p.start });
+    // What stands there now is not looked up in this ticket: "unknown" says nothing the person may not read (the executor's own stale check skips it).
+    summaryItems.push({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, value: checked.values[at].value, token: checked.values[at].token, unit: m.unit, before: { kind: "unknown" }, mayReadBefore: false, addsUp: false, outcome: "recorded" });
+  }
+  const summary = summariseRecord(summaryItems, summaryCtx);
+  const before = { items: args.items.map((i) => ({ metric: i.metric, period: i.period, seen: "unknown" as const })) };
+  const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "record_values", args, before, values: args.items.length });
+  if (!made.ok) return { kind: "ask", words: made.words };
+  return { kind: "proposal", proposalId: made.id, summary, result: PROPOSAL_PREPARED };
+}
+
+async function proposeUndo(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, l: SummaryLanguage, input: unknown, writable: WritableMetric[], summaryCtx: SummaryCtx): Promise<ProposeOutcome> {
+  if (!isRecord(input) || typeof input.slug !== "string" || !SLUG.test(input.slug) || typeof input.period !== "string" || !(DAY.test(input.period) || WORD.test(input.period))) return { kind: "retry", result: BAD_INPUT };
+  const m = writable.find((w) => w.slug === input.slug);
+  if (!m) return { kind: "retry", result: NOT_FOUND };
+  // The Metric must be named by the person in THIS message: "take it back" alone proposes nothing.
+  const named = checkNamedTarget(message, writable.map((w) => ({ key: w.slug, names: [w.name, ...w.otherNames] })), m.slug);
+  if (!named.ok) return { kind: "ask", words: named.reason === "message_too_long" ? refusalWords({ ok: false, reason: "message_too_long" }, l) : say(l, "Which Metric?", "Welche Kennzahl?") };
+  const p = await env.period(actor, m, input.period);
+  if (!p.ok) return { kind: "ask", words: p.words };
+  const recordingId = await env.recordingId(actor, m, p.start);
+  const args = { metric: m.slug, period: p.start, recordingId };
+  const summary = summariseUndo({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, unit: m.unit, current: { kind: "unknown" }, mayReadCurrent: false }, summaryCtx);
+  const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "undo_value", args, before: { items: [{ metric: m.slug, period: p.start, seen: "unknown" }] }, values: 1 });
+  if (!made.ok) return { kind: "ask", words: made.words };
+  return { kind: "proposal", proposalId: made.id, summary, result: PROPOSAL_PREPARED };
+}

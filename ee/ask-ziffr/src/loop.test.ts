@@ -300,3 +300,52 @@ describe("review fixes: time inside the reads", () => {
     expect(recorded).toEqual([expect.objectContaining({ outcome: "cap_time" })]);
   });
 });
+
+describe("proposals (spec 0123, ticket 7)", () => {
+  const source = { app: "telegram" as const, conversationId: "c1", messageId: "m1" };
+  const proposeEnv = (made: unknown[] = [], over: Partial<NonNullable<LoopDeps["propose"]>> = {}): NonNullable<LoopDeps["propose"]> => ({
+    chatWrites: async () => null,
+    writable: async () => [{ slug: "revenue", name: "Revenue", otherNames: [], percent: false, unit: { unit: "EUR", unit_position: "after", decimals: 0 } }],
+    context: async () => ({ style: "1,234.5", today: "2026-12-18", yearStart: 1 as never }),
+    period: async (_a, _m, p) => ({ ok: true, start: p === "current" ? "2026-12-01" : p, label: "December 2026" }),
+    recordingId: async () => null,
+    create: async (_a, input) => { made.push(input); return { ok: true, id: "prop-1" }; },
+    ...over,
+  });
+  it("gives the model no propose_ tool without a source message or without the proposing code", async () => {
+    const a = deps([turn([use("give_answer", { items: [] })])], { propose: proposeEnv() });
+    await runAsk(a.d, actor, "revenue 42", "telegram");
+    expect(a.seen[0].tools.some((t) => t.name.startsWith("propose_"))).toBe(false);
+    const b = deps([turn([use("give_answer", { items: [] })])]);
+    await runAsk(b.d, actor, "revenue 42", "telegram", source);
+    expect(b.seen[0].tools.some((t) => t.name.startsWith("propose_"))).toBe(false);
+  });
+  it("ends with a Chat Proposal and Ziffr's own line; the model's reading is dropped", async () => {
+    const made: unknown[] = [];
+    const { d, recorded } = deps([turn([use("propose_record_values", { values: [{ slug: "revenue", value: 42 }] }), use("give_answer", { items: [], reading: "Revenue is 1,000,000." }, "tu_2")])], { propose: proposeEnv(made) });
+    const r = await runAsk(d, actor, "revenue 42", "telegram", source);
+    expect(r.kind).toBe("proposal");
+    if (r.kind !== "proposal") return;
+    expect(r.line).not.toContain("1,000,000");
+    expect(made).toHaveLength(1);
+    expect(JSON.stringify(recorded)).not.toContain("1,000,000");
+  });
+  it("makes no proposal for a number the person did not type, and says Ziffr's question instead", async () => {
+    const made: unknown[] = [];
+    const { d } = deps([turn([use("propose_record_values", { values: [{ slug: "revenue", value: 1000000 }] })])], { propose: proposeEnv(made) });
+    const r = await runAsk(d, actor, "how is revenue", "telegram", source);
+    expect(r.kind).toBe("answered");
+    expect(made).toHaveLength(0);
+  });
+  it("lets the model retry after bad input and runs only one proposal per turn", async () => {
+    const made: unknown[] = [];
+    const { d, seen } = deps([
+      turn([use("propose_record_values", { values: "x" })]),
+      turn([use("propose_record_values", { values: [{ slug: "revenue", value: 42 }] }, "tu_2"), use("propose_record_values", { values: [{ slug: "revenue", value: 42 }] }, "tu_3")]),
+    ], { propose: proposeEnv(made) });
+    const r = await runAsk(d, actor, "revenue 42", "telegram", source);
+    expect(r.kind).toBe("proposal");
+    expect(made).toHaveLength(1);
+    expect(JSON.stringify(seen[1].messages)).toContain("That input was not valid.");
+  });
+});
