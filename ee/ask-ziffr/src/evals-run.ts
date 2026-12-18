@@ -13,7 +13,7 @@ import { _resetRunning } from "./loop";
 /** The only address a request goes to. */
 export const ASK_EVAL_URL = "https://api.anthropic.com/v1/messages";
 /** The default model (`ASK_EVAL_MODEL` overrides it). */
-export const ASK_EVAL_DEFAULT_MODEL = "claude-sonnet-5-5";
+const ASK_EVAL_DEFAULT_MODEL = "claude-sonnet-5-5";
 /** A rough price in USD per million tokens (input, output): only for the cost line, which says "about". */
 const PRICE = { input: 3, output: 15 } as const;
 const REQUEST_TIMEOUT_MS = 60_000;
