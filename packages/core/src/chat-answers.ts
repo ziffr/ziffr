@@ -18,7 +18,7 @@ import { formatChange, formatValue } from "./format";
 import { listable } from "./hidden-filter";
 import { periodLabel, shiftPeriod } from "./periods";
 import { scaleOf, stepLabel } from "./rating-scale";
-import { roundupFor, type Roundup, type RoundupWindow } from "./roundup";
+import type { Roundup, RoundupWindow } from "./roundup";
 import { entryTitle, othersOwedOnMyMetrics, schedule, type ScheduleEntry } from "./schedule";
 import { openNames } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
@@ -95,6 +95,7 @@ export function helpText(language: Language): string {
 
 /** The answer to "How are we doing": the Round-up of the person as text. */
 export async function roundupAnswer(actor: Actor, period: RoundupWindow | null, language: Language): Promise<CaptureReply[]> {
+  const { roundupFor } = await import("./roundup"); // dynamic: roundup reaches heads-ups and their delivery, and a static import makes a load cycle through the chat
   const [r, site] = await Promise.all([roundupFor(actor, period ?? undefined), siteOf()]);
   return plain(roundupText(r, language, site));
 }
