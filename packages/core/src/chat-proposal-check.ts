@@ -1,0 +1,304 @@
+// The number and target check of a Chat Proposal (spec 0123, ticket 4; GLOSSARY: Number Style, Metric, Other Name).
+// Pure and database-free on purpose: it gets the person's message of THIS turn and what Ziffr proposes, and says
+// whether every value and every target really comes from what the person typed. A model can propose anything; only
+// what the person wrote can pass. Nothing here reads earlier text of the conversation: the caller hands in the one
+// message that started the turn, so an old "42" cannot be reused (spec 0123, step 2 of the proposal).
+//
+// The rules (spec 0123 section 1, findings 1, 2, 3, 11, 12 folded in):
+//  - every value is read from ONE token of the message by Ziffr's own reader (`readNumber`), with its sign;
+//  - each token is used once and is tied to the Metric name (or Other Name) it stands nearest to, as the best
+//    one-to-one pairing of names and tokens along the text: "Revenue 42, Orders 17" proposed as Revenue 17 and
+//    Orders 42 fails;
+//  - `-5` is not `5`; `12%` is a value only for a percent Metric; `42k` and `1,5M` are scales the reader knows and are
+//    flagged so the summary can show "42k -> 42,000"; any other scale word ("Mio", "tausend") is refused;
+//  - a year, a date or a period word is never a value;
+//  - a token whose Number Style reading is a guess (`1.234`: 1234 or 1.234) is not guessed: the person is asked.
+import { formatNumber } from "./format";
+import type { NumberStyle } from "./number-style";
+import { findPeriodWords, numbersIn, DEFAULT_ANSWER_LANGUAGES, type NumberInText } from "./numbers";
+import type { YearStart } from "./periods";
+
+/** How many values one proposal may hold (spec 0123, safeguards) and how long a message the check reads. */
+export const MAX_PROPOSAL_VALUES = 10;
+const MAX_MESSAGE_LENGTH = 4000;
+
+/** A Metric the asker may write, as the check needs it: Ziffr's own key, its name and Other Names, and whether its
+ * unit is a percent. Names come from Ziffr's record, never from the model. */
+export type CheckMetric = { key: string; names: readonly string[]; percent: boolean };
+
+/** One value the model proposed, by the key of a Metric Ziffr resolved. */
+export type ProposedValue = { metric: string; value: number };
+
+/** What the check needs to know about the person's turn. */
+export type NumberCheckContext = {
+  /** The person's own message of this turn, and nothing else. */
+  message: string;
+  style: NumberStyle;
+  /** Today as yyyy-mm-dd and the Fiscal Year start: period words such as "August" or "KW 46" are not values. */
+  today: string;
+  yearStart: YearStart;
+  metrics: readonly CheckMetric[];
+  languages?: readonly string[];
+  monthFirst?: boolean;
+};
+
+/** A value that passed: the person's own token, the value Ziffr will record, and how to show both. */
+export type CheckedValue = {
+  metric: string;
+  value: number;
+  /** The characters the person wrote ("42k"). */
+  token: string;
+  /** The value as the Workspace writes it ("42,000"). */
+  display: string;
+  /** The token had a scale (k, M, bn): the summary says so. */
+  scaled: boolean;
+};
+
+/** Why a proposal was refused, in a form the caller words for the person. */
+export type NumberCheckRefusal =
+  | { reason: "nothing_proposed" }
+  | { reason: "too_many" }
+  | { reason: "message_too_long" }
+  | { reason: "unknown_metric"; metric: string }
+  | { reason: "no_number" }
+  | { reason: "date_or_year"; token: string }
+  | { reason: "metric_not_named"; metric: string }
+  | { reason: "number_not_in_message"; metric: string }
+  | { reason: "number_belongs_to_other_name"; metric: string }
+  | { reason: "sign_differs"; metric: string; token: string }
+  | { reason: "ambiguous_style"; token: string; asGroup: string; asDecimal: string }
+  | { reason: "unreadable_number"; token: string }
+  | { reason: "scale_unsupported"; token: string }
+  | { reason: "percent_not_allowed"; token: string };
+
+/** The answer of the number check. */
+export type NumberCheckResult = { ok: true; values: CheckedValue[] } | ({ ok: false } & NumberCheckRefusal);
+
+// ---- Reading the message ----
+
+// Zero-width and bidirectional marks join the letters around them ("Rev<ZWSP>enue" is "Revenue"); other control
+// characters and line breaks are spaces.
+const ZERO_WIDTH = new RegExp("[\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]", "gu");
+const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "gu");
+
+/** Text as the check compares it: compatibility-normalised, invisible and bidirectional marks removed, runs of
+ * white space one space, lower case. Both the message and the names go through it, so a name written with a no-break
+ * space still matches. */
+export function foldText(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(new RegExp("[\\u00a0\\u202f\\u2009]", "gu"), " ")
+    .replace(ZERO_WIDTH, "")
+    .replace(CONTROL, " ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .toLocaleLowerCase("en");
+}
+
+const blank = (text: string, from: number, to: number) => text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
+
+// A date written with marks: 2026-08-01, 7.12. or 7.12.2026, 11/12 or 11/12/2026. Its digits are never a value.
+const DATES = [/\b\d{4}-\d{1,2}-\d{1,2}\b/gu, /(?<![\d.,])\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?![\d])/gu, /(?<![\d.,/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/gu];
+// A scale in words the reader does not know: refused, never read as the bare number.
+const UNSUPPORTED_SCALE = /^\s?(?:mio|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)\b\.?/iu;
+const PERCENT_AFTER = /^\s?(?:%|percent\b|prozent\b)/iu;
+
+type Token = {
+  from: number;
+  to: number;
+  /** What the person wrote, with its unit mark when it is a percent. */
+  text: string;
+  state: "ok" | "ambiguous" | "unreadable" | "scale_unsupported" | "year";
+  value: number | null;
+  percent: boolean;
+  scaled: boolean;
+  asGroup?: number;
+  asDecimal?: number;
+};
+
+const writeValue = (v: number, style: NumberStyle) => formatNumber(v, Math.min(6, (String(Math.abs(v)).split(".")[1] ?? "").length), style);
+
+// A single mark followed by exactly three digits after a first group of one to three that does not start with 0
+// ("1.234", "1,234"): the Number Style would settle it, but the person may write another style than their Workspace.
+function ambiguousReading(text: string): { asGroup: number; asDecimal: number } | null {
+  const m = /^[+\-−]?(\d{1,3})([.,])(\d{3})$/u.exec(text.trim());
+  if (!m || m[1].startsWith("0")) return null;
+  const sign = /^[\-−]/u.test(text.trim()) ? -1 : 1;
+  return { asGroup: sign * Number(m[1] + m[3]), asDecimal: sign * Number(`${m[1]}.${m[3]}`) };
+}
+
+function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; sawYearOrDate: string | null } {
+  let work = text;
+  let sawYearOrDate: string | null = null;
+  for (const re of DATES) {
+    re.lastIndex = 0;
+    for (const m of [...work.matchAll(re)]) {
+      sawYearOrDate ??= m[0];
+      work = blank(work, m.index!, m.index! + m[0].length);
+    }
+  }
+  const languages = ctx.languages ?? DEFAULT_ANSWER_LANGUAGES;
+  const found = findPeriodWords(work, ctx.today, ctx.yearStart, languages, ctx.monthFirst ?? false);
+  // As the reader of answers does: a year beside other period words is the value ("KW 46: 2050"), alone it is the year.
+  const lone = (w: { text: string }) => /^\d{4}$/u.test(w.text);
+  const words = found.some((w) => !lone(w)) ? found.filter((w) => !lone(w)) : found;
+  for (const w of words) {
+    if (lone(w)) sawYearOrDate ??= w.text;
+    work = blank(work, w.from, w.to);
+  }
+  const tokens: Token[] = [];
+  for (const n of numbersIn(work, ctx.style) as NumberInText[]) {
+    const after = work.slice(n.to);
+    const percent = PERCENT_AFTER.exec(after);
+    const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
+    if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
+      sawYearOrDate ??= n.text;
+      tokens.push({ ...base, state: "year" });
+    } else if (n.value === null) tokens.push({ ...base, state: "unreadable" });
+    else if (UNSUPPORTED_SCALE.test(after)) tokens.push({ ...base, state: "scale_unsupported" });
+    else {
+      const amb = ambiguousReading(n.text);
+      tokens.push(amb ? { ...base, state: "ambiguous", asGroup: amb.asGroup, asDecimal: amb.asDecimal } : base);
+    }
+  }
+  return { tokens, sawYearOrDate };
+}
+
+// ---- Finding names ----
+
+type Occurrence = { metric: string; from: number; to: number };
+
+function occurrencesOf(text: string, metrics: readonly CheckMetric[]): Occurrence[] {
+  const all: Occurrence[] = [];
+  for (const m of metrics) {
+    for (const raw of m.names) {
+      const name = foldText(raw);
+      if (!name) continue;
+      for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+        const before = text[at - 1];
+        const after = text[at + name.length];
+        if ((before && /[\p{L}\p{N}]/u.test(before)) || (after && /[\p{L}\p{N}]/u.test(after))) continue;
+        all.push({ metric: m.key, from: at, to: at + name.length });
+      }
+    }
+  }
+  // A name inside a longer name of another Metric ("Revenue" in "Revenue EU") is the longer one, not both.
+  const kept = all.filter((a) => !all.some((b) => b !== a && b.metric !== a.metric && b.from <= a.from && b.to >= a.to && b.to - b.from > a.to - a.from));
+  // The same place named twice by one Metric (name and Other Name alike) counts once.
+  const seen = new Set<string>();
+  return kept
+    .filter((o) => {
+      const k = `${o.metric}:${o.from}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+const gap = (o: Occurrence, t: Token) => (t.from >= o.to ? t.from - o.to : o.from >= t.to ? o.from - t.to : 0);
+
+// The best pairing of names and tokens along the text. On a line the cheapest pairing keeps the order (the first name
+// with the first token paired, and so on), so a dynamic program over the two sorted lists finds it. Leaving a token
+// or a name unpaired costs more than any distance, so as many pairs as possible are made, then the shortest total
+// distance wins.
+function pair(names: Occurrence[], tokens: Token[]): Map<number, number> {
+  const SKIP = 1_000_000;
+  const n = names.length;
+  const t = tokens.length;
+  const cost: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(t + 1).fill(0));
+  for (let i = n; i >= 0; i--) {
+    for (let j = t; j >= 0; j--) {
+      if (i === n && j === t) continue;
+      const options: number[] = [];
+      if (i < n) options.push(SKIP + cost[i + 1][j]);
+      if (j < t) options.push(SKIP + cost[i][j + 1]);
+      if (i < n && j < t) options.push(gap(names[i], tokens[j]) + cost[i + 1][j + 1]);
+      cost[i][j] = Math.min(...options);
+    }
+  }
+  const out = new Map<number, number>();
+  let i = 0;
+  let j = 0;
+  while (i < n && j < t) {
+    const here = cost[i][j];
+    if (here === gap(names[i], tokens[j]) + cost[i + 1][j + 1]) {
+      out.set(j, i);
+      i++;
+      j++;
+    } else if (here === SKIP + cost[i + 1][j]) i++;
+    else j++;
+  }
+  return out;
+}
+
+const sameValue = (a: number, b: number) => (a === 0 && b === 0) || a === b;
+
+/** Checks that every proposed value comes from one token of this turn's message, tied to its Metric's name, read by
+ * Ziffr's own reader. Never throws on odd input: the answer is a refusal. */
+export function checkProposedNumbers(ctx: NumberCheckContext, proposed: readonly ProposedValue[]): NumberCheckResult {
+  if (!proposed.length) return { ok: false, reason: "nothing_proposed" };
+  if (proposed.length > MAX_PROPOSAL_VALUES) return { ok: false, reason: "too_many" };
+  if (typeof ctx.message !== "string" || ctx.message.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: "message_too_long" };
+  const byKey = new Map(ctx.metrics.map((m) => [m.key, m]));
+  for (const p of proposed) {
+    if (!byKey.has(p.metric)) return { ok: false, reason: "unknown_metric", metric: p.metric };
+    if (typeof p.value !== "number" || !Number.isFinite(p.value)) return { ok: false, reason: "unreadable_number", token: String(p.value) };
+  }
+  const text = foldText(ctx.message);
+  const { tokens, sawYearOrDate } = tokensOf(ctx, text);
+  // The tokens that can be a value at all; a year is only noted for the message to the person.
+  const candidates = tokens.filter((t) => t.state !== "year");
+  if (!candidates.length) return sawYearOrDate ? { ok: false, reason: "date_or_year", token: sawYearOrDate } : { ok: false, reason: "no_number" };
+  const names = occurrencesOf(text, ctx.metrics);
+  const paired = pair(names, candidates);
+  const used = new Set<number>();
+  const values: CheckedValue[] = [];
+  for (const p of proposed) {
+    const metric = byKey.get(p.metric)!;
+    if (!names.some((o) => o.metric === p.metric)) return { ok: false, reason: "metric_not_named", metric: p.metric };
+    const mine = [...paired.entries()].filter(([, nameIndex]) => names[nameIndex].metric === p.metric).map(([j]) => j);
+    let hit = -1;
+    let problem: NumberCheckRefusal | null = null;
+    for (const j of mine) {
+      if (used.has(j)) continue;
+      const tok = candidates[j];
+      if (tok.state === "ambiguous") problem ??= { reason: "ambiguous_style", token: tok.text, asGroup: writeValue(tok.asGroup!, "1,234.5"), asDecimal: writeValue(tok.asDecimal!, "1,234.5") };
+      else if (tok.state === "unreadable") problem ??= { reason: "unreadable_number", token: tok.text };
+      else if (tok.state === "scale_unsupported") problem ??= { reason: "scale_unsupported", token: tok.text };
+      else if (tok.percent && !metric.percent) problem ??= { reason: "percent_not_allowed", token: tok.text };
+      else if (tok.value !== null && sameValue(tok.value, p.value)) {
+        hit = j;
+        break;
+      } else if (tok.value !== null && sameValue(Math.abs(tok.value), Math.abs(p.value))) problem ??= { reason: "sign_differs", metric: p.metric, token: tok.text };
+    }
+    if (hit === -1) {
+      if (problem) return { ok: false, ...problem };
+      // The value stands in the message, but beside another name, or nowhere.
+      const elsewhere = candidates.some((tok, j) => !used.has(j) && tok.state === "ok" && tok.value !== null && sameValue(tok.value, p.value));
+      return { ok: false, reason: elsewhere ? "number_belongs_to_other_name" : "number_not_in_message", metric: p.metric };
+    }
+    used.add(hit);
+    const tok = candidates[hit];
+    values.push({ metric: p.metric, value: p.value, token: tok.text, display: writeValue(p.value, ctx.style), scaled: tok.scaled });
+  }
+  return { ok: true, values };
+}
+
+// ---- Named target (undo, and the later actions) ----
+
+/** A target the person may name: Ziffr's key and its name and Other Names. */
+export type TargetName = { key: string; names: readonly string[] };
+
+/** The answer of the target check. */
+export type TargetCheckResult = { ok: true } | { ok: false; reason: "target_not_named" | "message_too_long" | "unknown_target" };
+
+/** Whether the person's message of this turn names the target by its name or an Other Name. "Take it back" alone
+ * names nothing, so an instruction hidden in a Metric's description cannot introduce a target. */
+export function checkNamedTarget(message: string, targets: readonly TargetName[], proposedKey: string): TargetCheckResult {
+  if (typeof message !== "string" || message.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: "message_too_long" };
+  if (!targets.some((t) => t.key === proposedKey)) return { ok: false, reason: "unknown_target" };
+  const text = foldText(message);
+  const named = occurrencesOf(text, targets.map((t) => ({ key: t.key, names: t.names, percent: false })));
+  return named.some((o) => o.metric === proposedKey) ? { ok: true } : { ok: false, reason: "target_not_named" };
+}
