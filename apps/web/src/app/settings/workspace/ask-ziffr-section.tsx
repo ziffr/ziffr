@@ -2,6 +2,7 @@
 // acting person first: only an Owner or Admin gets a view at all, so a Member's page carries nothing of it. The key is never read.
 import type { Actor } from "@ziffr/core/actor";
 import { askUsageLast30Days } from "@ziffr/core/ask-usage";
+import { CHAT_PROPOSAL_CAPS } from "@ziffr/core/chat-proposals";
 import { featureAccess } from "@ziffr/core/feature-access";
 import { MODEL_PROVIDERS } from "@ziffr/core/model-provider";
 import { modelKeyStatus } from "@ziffr/core/model-key";
@@ -16,7 +17,7 @@ export async function AskZiffr({ actor }: { actor: Actor }) {
   const plan = (await featureAccess(actor, "ask_with_own_key")).value;
   let view: AskZiffrView;
   if (status.set) {
-    view = { kind: "key", providerName: MODEL_PROVIDERS[status.provider].name, lastFour: status.lastFour, setAt: status.setAt, numberStyle: await getNumberStyle(), enabled: status.enabled, capPerson: status.capPerson, capWorkspace: status.capWorkspace, usage: await askUsageLast30Days(actor) };
+    view = { kind: "key", providerName: MODEL_PROVIDERS[status.provider].name, lastFour: status.lastFour, setAt: status.setAt, numberStyle: await getNumberStyle(), enabled: status.enabled, chatWrites: status.chatWrites, chatCaps: { ...CHAT_PROPOSAL_CAPS }, capPerson: status.capPerson, capWorkspace: status.capWorkspace, usage: await askUsageLast30Days(actor) };
   } else if (plan === false || plan === 0) view = { kind: "no-plan" };
   else view = { kind: "no-key", providerName: MODEL_PROVIDERS.anthropic.name };
   return <AskZiffrSection view={view} />;

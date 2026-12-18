@@ -222,6 +222,8 @@ export const AUDIT_KINDS = {
   "ask_ziffr.key_removed": "removed the Model Key of Ask Ziffr for",
   "ask_ziffr.enabled": "switched Ask Ziffr on for this Workspace",
   "ask_ziffr.disabled": "switched Ask Ziffr off for this Workspace",
+  "ask_ziffr.chat_writes_on": "switched Chat writes on for this Workspace",
+  "ask_ziffr.chat_writes_off": "switched Chat writes off for this Workspace",
   "ask_ziffr.proposal_made": "prepared a change in chat for confirmation, for",
   "ask_ziffr.proposal_confirmed": "confirmed a change prepared in chat, as",
   "ask_ziffr.proposal_declined": "declined a change prepared in chat, as",
