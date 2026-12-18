@@ -9,7 +9,7 @@ import type { ChatBlock, ChatMessage, ChatRequest, ChatTurn } from "@ziffr/core/
 import { MODEL_KEY_WORDS, type ModelProviderId } from "@ziffr/core/model-provider";
 import type { AskOutcome, AskRecord } from "@ziffr/core/ask-usage";
 import { composeAnswer, foundSoFar, parsePlan, UNCHECKED, type Writer } from "./compose";
-import { CAPS, newFacts, TOOL_DEFS, type RunTool } from "./tools";
+import { CAPS, newFacts, OutOfTime, TOOL_DEFS, type RunTool } from "./tools";
 
 /** Said to a second question while the first of the same person is still being answered. */
 export const BUSY_WORDS = "One moment, I am still answering your last question.";
@@ -26,7 +26,8 @@ const SYSTEM = [
 /** What the loop needs from outside. */
 export type LoopDeps = {
   openKey(actor: Actor): Promise<{ kind: "ready"; provider: ModelProviderId; key: string; capPerson: number; capWorkspace: number } | { kind: "off" }>;
-  mayAsk(actor: Actor, caps: { capPerson: number; capWorkspace: number }): Promise<{ ok: true } | { ok: false; words: string }>;
+  /** Counts the question against the daily caps BEFORE the provider is called (one statement, so two questions cannot both take the last place); a count that cannot be written is "not ok". */
+  claim(actor: Actor, opened: { provider: ModelProviderId; capPerson: number; capWorkspace: number }): Promise<{ ok: true } | { ok: false; words: string }>;
   record(actor: Actor, r: AskRecord): Promise<void>;
   chat(provider: ModelProviderId, key: string, request: ChatRequest): Promise<ChatTurn>;
   tools(actor: Actor): RunTool;
@@ -46,7 +47,7 @@ export async function runAsk(deps: LoopDeps, actor: Actor, question: string, app
   if (running.has(lock)) return { kind: "answered", text: BUSY_WORDS };
   running.add(lock);
   try {
-    const may = await deps.mayAsk(actor, opened);
+    const may = await deps.claim(actor, opened);
     if (!may.ok) return { kind: "answered", text: may.words };
     return { kind: "answered", text: await ask(deps, actor, opened, question, app) };
   } finally {
@@ -61,6 +62,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   const writer = await deps.writer(actor);
   const system = SYSTEM.replace("{ROLE}", `role: ${actor.role}`);
   const messages: ChatMessage[] = [{ role: "user", content: question.slice(0, 300) }];
+  const budget = { remainingMs: () => CAPS.wallMs - (deps.now() - started) };
   let inTok = 0;
   let outTok = 0;
   let steps = 0;
@@ -77,7 +79,9 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   while (text === null) {
     const left = CAPS.wallMs - (deps.now() - started);
     if (left <= 1_000) { text = await stop("it took longer than 30 seconds", "cap_time"); break; }
-    if (inTok >= CAPS.inputTokens) { text = await stop("the question needed more reading than I am allowed (20,000 tokens)", "cap_tokens"); break; }
+    // The size of the next call is estimated before it is paid for (about 3 characters a token): a call that would pass the cap is not made.
+    const estimate = Math.ceil(JSON.stringify({ system, messages, tools: TOOL_DEFS }).length / 3);
+    if (inTok + estimate > CAPS.inputTokens) { text = await stop("the question needed more reading than I am allowed (20,000 tokens)", "cap_tokens"); break; }
     if (outTok >= CAPS.outputTokens) { text = await stop("my answer grew longer than I am allowed (1,500 tokens)", "cap_tokens"); break; }
     const turn = await deps.chat(opened.provider, opened.key, { system, messages, tools: TOOL_DEFS, maxTokens: Math.min(CAPS.outputTokens - outTok, 1_500), timeoutMs: left });
     if (turn.result !== "ok") {
@@ -104,15 +108,21 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     messages.push({ role: "assistant", content: turn.blocks });
     const results = [];
     for (const u of uses) {
+      if (budget.remainingMs() <= 1_000) throw new OutOfTime();
       steps++;
-      results.push({ type: "tool_result" as const, tool_use_id: u.id, content: await run(u.name, u.input, facts) });
+      results.push({ type: "tool_result" as const, tool_use_id: u.id, content: await run(u.name, u.input, facts, budget) });
     }
     messages.push({ role: "user", content: results });
   }
-  } catch {
+  } catch (e) {
+    if (e instanceof OutOfTime) {
+      // A read found the wall time used up: said as the cap, with what was found so far.
+      try { text = await stop("it took longer than 30 seconds", "cap_time"); } catch { outcome = "unavailable"; text = "I could not answer that right now; try again in a minute."; }
+    } else {
     // Any failure inside (a read, the writer, a provider that threw) ends the question in our own words, never with the error.
     outcome = "unavailable";
     text = "I could not answer that right now; try again in a minute.";
+    }
   } finally {
     // Counted whatever happened once the provider may have been called: a late failure still used the question and its tokens.
     await deps.record(actor, { provider: opened.provider, app, question, tools: facts.tools, answer: text ?? "", outcome, inputTokens: inTok, outputTokens: outTok });

@@ -11,7 +11,11 @@ import { schedule } from "@ziffr/core/schedule";
 import { findMetrics } from "@ziffr/core/search";
 import { periodStart } from "@ziffr/core/periods";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
-import { giveResult, MAX_VALUES, noteTakeaway, READ_TOOLS, type Facts, type MetricFact, type RunTool } from "./tools";
+import { giveResult, MAX_VALUES, metricChecked, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
+
+/** The most pages of values one get_metric reads, and the time kept free at the end of the question (the cap is checked between pages and between tools). */
+const MAX_PAGES = 20;
+const TIME_KEPT_MS = 1_000;
 
 const NOT_FOUND = { error: "That Metric was not found." };
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
@@ -23,14 +27,15 @@ const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, worksp
 /** The tool runner for one asker. A refusal or a missing Metric becomes words for the model, never an error with detail. */
 export function toolsAs(actor: Actor): RunTool {
   const ka = readerOf(actor);
-  return async (name, input, facts) => {
+  return async (name, input, facts, budget) => {
     if (!READ_TOOLS.has(name)) return giveResult(facts, "unknown", { error: "There is no such tool." });
     try {
-      const got = (await run(ka, name, input ?? {}, facts)) as Record<string, unknown>;
+      const got = (await run(ka, name, input ?? {}, facts, budget)) as Record<string, unknown>;
       // `checked` is what the reading's numbers may come from: only fields a tool names (values, targets, counts); words of people never.
       const { checked, ...shown } = got;
       return giveResult(facts, name, shown, checked);
     } catch (e) {
+      if (e instanceof OutOfTime) throw e;
       // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
       if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, NOT_FOUND);
       if (e instanceof Refused || e instanceof Forbidden) return giveResult(facts, name, { refused: text(e.message, 300) });
@@ -42,12 +47,12 @@ export function toolsAs(actor: Actor): RunTool {
 function fact(facts: Facts, m: { slug: string; name: string; period: string; unit?: string | null; unit_position?: "before" | "after" | null; decimals?: number | null }): MetricFact {
   const known = facts.metrics.get(m.slug);
   if (known) return known;
-  const f: MetricFact = { slug: m.slug, name: m.name, period: m.period, unit: m.unit ?? null, unit_position: m.unit_position ?? null, decimals: m.decimals ?? null, values: new Map(), fetched: false };
+  const f: MetricFact = { slug: m.slug, name: m.name, period: m.period, unit: m.unit ?? null, unit_position: m.unit_position ?? null, decimals: m.decimals ?? null, values: new Map(), fetched: false, ranges: [] };
   facts.metrics.set(m.slug, f);
   return f;
 }
 
-async function run(ka: KeyActor, name: string, input: Record<string, unknown>, facts: Facts): Promise<unknown> {
+async function run(ka: KeyActor, name: string, input: Record<string, unknown>, facts: Facts, budget?: Budget): Promise<unknown> {
   switch (name) {
     case "list_metrics": {
       const { items, next } = await listMetrics(ka, { limit: 50 });
@@ -62,7 +67,9 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       const to = typeof input.to === "string" && DAY.test(input.to) ? input.to : null;
       const all: { period: string; value: number; state: string }[] = [];
       let after: string | null = null;
-      for (let page = 0; page < 20; page++) {
+      for (let page = 0; page < MAX_PAGES; page++) {
+        // The wall time of the question is checked between pages, not only between tools.
+        if (budget && budget.remainingMs() <= TIME_KEPT_MS) throw new OutOfTime();
         const r = await listObservations(ka, slug, { from, to, after, limit: 100 });
         all.push(...r.items.map((o) => ({ period: o.period, value: o.value, state: o.state })));
         if (!r.next) break;
@@ -71,8 +78,11 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       const latest = all.slice(-MAX_VALUES);
       f.fetched = true;
       for (const v of latest) f.values.set(v.period, v.value);
+      // The range actually read: what was asked for, but where only the latest 40 are kept, from the first of those on. Reads of the same Metric add up.
+      const cut = all.length > latest.length;
+      f.ranges.push([cut ? latest[0].period : from ?? "0000-01-01", to ?? "9999-12-31"]);
       const out = { slug: m.slug, name: text(m.name, 120), description: text(m.description, 400), period: m.period, unit: m.unit, polarity: m.polarity, target_min: m.target_min, target_max: m.target_max, values: latest, values_cut: all.length > latest.length };
-      return { ...out, checked: { target_min: m.target_min, target_max: m.target_max, values: latest } };
+      return { ...out, checked: metricChecked(m, latest) };
     }
     case "find": {
       const found = await findMetrics(ka, text(input.query, 100));

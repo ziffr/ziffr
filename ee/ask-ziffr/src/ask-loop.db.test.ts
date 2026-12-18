@@ -2,6 +2,7 @@
 // what the model may see, the key is opened only for the loop, the counts and the sealed log are written, and a cap or a switch ends it.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { countQuestion } from "../../../packages/core/src/ask-usage";
 import { db } from "../../../packages/core/src/db";
 import { setCloudFeatureAccount, setCloudFeatureSize } from "../../../packages/core/src/feature-access";
 import { saveModelKey, setModelKeyEnabled } from "../../../packages/core/src/model-key";
@@ -116,4 +117,25 @@ describe("switches and caps", () => {
     s.replies.push({ result: "refused" });
     expect(((await runAsk(s.deps, s.member, "x", "slack")) as { text: string }).text).toBe("Your provider refused this key.");
   });
+  it("counts the question before the provider, and of two at the same moment at cap-1 only one passes", async () => {
+    const s = await setup();
+    const caps = { capPerson: 1, capWorkspace: 100 };
+    const both = await Promise.all([countQuestion(s.member, caps, "anthropic"), countQuestion(s.member, caps, "anthropic")]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both.find((r) => !r.ok)).toEqual({ ok: false, words: expect.stringContaining("today's questions (1)") });
+    const day = (await db().from("ask_usage_days").select("*").eq("workspace_id", s.w.id)).data ?? [];
+    expect(Number(day[0].questions)).toBe(1);
+    // The Workspace's cap is checked in the same statement, across people.
+    const ws = { capPerson: 5, capWorkspace: 2 };
+    const three = await Promise.all([countQuestion(s.owner, ws, "anthropic"), countQuestion(s.member, ws, "anthropic"), countQuestion(s.owner, ws, "anthropic")]);
+    expect(three.filter((r) => r.ok)).toHaveLength(1);
+  });
+  it("counts before the provider call: the question is counted when the provider is slow to answer", async () => {
+    const s = await setup();
+    let during = -1;
+    const deps = { ...s.deps, chat: async () => { const d = (await db().from("ask_usage_days").select("questions").eq("workspace_id", s.w.id)).data ?? []; during = d.length ? Number(d[0].questions) : 0; return { result: "unavailable" as const }; } };
+    await runAsk(deps, s.member, "x", "slack");
+    expect(during).toBe(1);
+  });
 });
+

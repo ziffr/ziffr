@@ -2,7 +2,7 @@
 // calls for an open question, once the plan includes `ask_with_own_key` (checked by the open core before this runs). It runs the model
 // loop (`loop.ts`) with the real key store, counts, provider and reads. The settings screen and the full usage page are later tickets.
 import { registerAskOwnKey, type AskOwnKeyHook } from "@ziffr/core/ask-ziffr-hook";
-import { mayAsk, recordAsk } from "@ziffr/core/ask-usage";
+import { countQuestion, recordAsk } from "@ziffr/core/ask-usage";
 import { formatValue } from "@ziffr/core/format";
 import { modelChat } from "@ziffr/core/model-provider";
 import { noteModelKeyOutcome, openModelKeyForLoop } from "@ziffr/core/model-key";
@@ -15,7 +15,7 @@ import { periodOf, toolsAs } from "./reads";
 /** The real dependencies of the loop. */
 export const realDeps: LoopDeps = {
   openKey: openModelKeyForLoop,
-  mayAsk: (actor, caps) => mayAsk(actor, caps),
+  claim: (actor, opened) => countQuestion(actor, opened, opened.provider),
   record: (actor, r) => recordAsk(actor, r),
   chat: (provider, key, request) => modelChat(provider, key, request),
   tools: toolsAs,

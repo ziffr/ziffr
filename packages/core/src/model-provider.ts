@@ -41,7 +41,9 @@ export const MODEL_KEY_WORDS = {
 export type ModelKeyTest = { result: "ok" } | { result: "refused" | "no_credit" | "unavailable" };
 
 /** The part of `fetch` the call uses: tests hand in a fake, so no real network call is ever made in a test. */
-export type ModelFetch = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string; redirect: "manual"; signal: AbortSignal }) => Promise<{ status: number; text(): Promise<string> }>;
+export type ModelFetch = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string; redirect: "manual"; signal: AbortSignal }) => Promise<ModelResponse>;
+/** The part of a response the calls read: its status and its body, as a stream where there is one (a real response) or as text (a fake in a test). */
+export type ModelResponse = { status: number; text(): Promise<string>; body?: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> } } | null };
 
 const ADDRESSES: ReadonlySet<string> = new Set(Object.values(MODEL_PROVIDERS).map((p) => p.address));
 
@@ -52,6 +54,28 @@ export async function providerRequest(url: string, init: Omit<Parameters<ModelFe
   refuseWayOutInShowcaseOnly();
   // Never longer than 15 seconds, never shorter than one: the caller may only shorten the wait.
   return fetchImpl(url, { ...init, method: "POST", redirect: "manual", signal: AbortSignal.timeout(Math.min(15_000, Math.max(1_000, Math.floor(timeoutMs)))) });
+}
+
+/** Reads a provider's body without holding more than `max` characters: a stream is read chunk by chunk and cancelled at the cap (`over`), so a body of any size never reaches memory. */
+async function readCapped(res: ModelResponse, max: number): Promise<{ text: string; over: boolean }> {
+  const reader = res.body?.getReader();
+  if (!reader) {
+    const whole = await res.text().catch(() => "");
+    return { text: whole.slice(0, max + 1), over: whole.length > max };
+  }
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.length > max) { await reader.cancel().catch(() => {}); return { text: text.slice(0, max + 1), over: true }; }
+    }
+  } catch {
+    return { text: "", over: false };
+  }
+  return { text: text + decoder.decode(), over: false };
 }
 
 /** Tests a key with ONE minimal call (one token out). The body of the answer is read only to tell "no credit" from "refused", in
@@ -68,7 +92,7 @@ export async function testModelKey(provider: ModelProviderId, key: string, fetch
     if (res.status === 401 || res.status === 403) return { result: "refused" };
     if (res.status === 402) return { result: "no_credit" };
     if (res.status === 400) {
-      const text = (await res.text().catch(() => "")).slice(0, 2000);
+      const text = (await readCapped(res, 2000)).text;
       return /credit balance/i.test(text) ? { result: "no_credit" } : { result: "unavailable" };
     }
     return { result: "unavailable" };
@@ -132,8 +156,9 @@ export async function modelChat(provider: ModelProviderId, key: string, request:
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: p.chatModel, max_tokens: request.maxTokens, system: request.system, messages: request.messages, tools: request.tools }),
     }, fetchImpl, request.timeoutMs);
-    const text = (await res.text().catch(() => "")).slice(0, MODEL_ANSWER_MAX_CHARS + 1);
-    if (res.status >= 200 && res.status < 300) return parseChatAnswer(text);
+    // The body is read with a cap: a longer one is stopped, not held, and is "unavailable".
+    const { text, over } = await readCapped(res, MODEL_ANSWER_MAX_CHARS);
+    if (res.status >= 200 && res.status < 300) return over ? { result: "unavailable" } : parseChatAnswer(text);
     if (res.status === 401 || res.status === 403) return { result: "refused" };
     if (res.status === 402) return { result: "no_credit" };
     if (res.status === 400 && /credit balance/i.test(text.slice(0, 2000))) return { result: "no_credit" };

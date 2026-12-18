@@ -1,7 +1,7 @@
 // The daily caps and the usage of Ask Ziffr (spec 0119, "Caps, kill switch and errors", "Who sees usage"; GLOSSARY: Ask Ziffr, Model Key).
 // An Owner or Admin sets the two daily caps and reads questions and tokens of the last 30 days by person and day: counts only, never a
 // question's text. Security: nothing here reads the key or the log of questions; both functions check the role first.
-// It also holds what a question counts and keeps: the daily counts (`ask_usage_days`), the check before the model is called (`mayAsk`)
+// It also holds what a question counts and keeps: the daily counts (`ask_usage_days`), the count taken before the model is called (`countQuestion`)
 // and one sealed row per question (`ask_log`, deleted after 30 days). The key and any text of the provider are never written.
 import { randomUUID } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
@@ -23,39 +23,27 @@ async function dayOf(workspaceId: string, now: Date): Promise<{ day: string; tim
   return { day: localTime(now, timeZone).day, timeZone };
 }
 
-/** The seam the model loop calls before every question: whether the asker, and the Workspace, may still ask today. Says no in plain words. */
-export async function mayAsk(actor: Actor, caps: { capPerson: number; capWorkspace: number }, now = new Date()): Promise<{ ok: true } | { ok: false; words: string }> {
+/** Counts one question BEFORE the provider is called: one database statement checks the person's and the Workspace's daily caps and adds the question, so two questions at the same moment cannot both take the last place. Says no in plain words; where the count cannot be written the question is not asked. */
+export async function countQuestion(actor: Actor, caps: { capPerson: number; capWorkspace: number }, provider: ModelProviderId, now = new Date()): Promise<{ ok: true } | { ok: false; words: string }> {
   const { day, timeZone } = await dayOf(actor.workspaceId, now);
-  const { data, error } = await db().from("ask_usage_days").select("person_id, questions").eq("workspace_id", actor.workspaceId).eq("day", day);
-  // Counting is a safeguard against cost: where it cannot be read, the question is not asked.
-  if (error) return { ok: false, words: "Ask Ziffr cannot answer right now; try again in a minute." };
-  const mine = (data ?? []).filter((r) => r.person_id === actor.personId).reduce((n, r) => n + Number(r.questions), 0);
-  const all = (data ?? []).reduce((n, r) => n + Number(r.questions), 0);
-  if (mine >= caps.capPerson) return { ok: false, words: `You have used today's questions (${caps.capPerson}). They reset at midnight (${timeZone}).` };
-  if (all >= caps.capWorkspace) return { ok: false, words: `Your Workspace has used today's questions (${caps.capWorkspace}). They reset at midnight (${timeZone}).` };
+  const { data, error } = await db().rpc("ask_count_question", { p_workspace: actor.workspaceId, p_person: actor.personId, p_day: day, p_provider: provider, p_cap_person: caps.capPerson, p_cap_workspace: caps.capWorkspace });
+  // Counting is the safeguard against cost: a count that cannot be written is a question not asked.
+  if (error || (data !== "ok" && data !== "person" && data !== "workspace")) return { ok: false, words: "Ask Ziffr cannot answer right now; try again in a minute." };
+  if (data === "person") return { ok: false, words: `You have used today's questions (${caps.capPerson}). They reset at midnight (${timeZone}).` };
+  if (data === "workspace") return { ok: false, words: `Your Workspace has used today's questions (${caps.capWorkspace}). They reset at midnight (${timeZone}).` };
   return { ok: true };
 }
 
 /** What one question leaves behind. `answer` and `question` are sealed in the log; the rest are counts and names. */
 export type AskRecord = { provider: ModelProviderId; app: string; question: string; tools: string[]; answer: string; outcome: AskOutcome; inputTokens: number; outputTokens: number };
 
-/** Adds one question to today's counts (a question turned away before the provider counts as a refusal) and writes its sealed log row. Never throws: a failure here must not hide the answer. */
+/** Adds the tokens of a question to today's counts (the question itself was counted by `countQuestion` before the provider) and writes its sealed log row. Never throws: a failure here must not hide the answer. */
 export async function recordAsk(actor: Actor, r: AskRecord, now = new Date()): Promise<void> {
   try {
     const { day } = await dayOf(actor.workspaceId, now);
-    // Every question that reached the provider counts, whatever its end (a late failure used the question and its tokens); only a question turned away before that is a refusal.
     const refusal = r.outcome === "busy" || r.outcome === "daily_cap";
-    const add = { questions: refusal ? 0 : 1, refusals: refusal ? 1 : 0, input_tokens: r.inputTokens, output_tokens: r.outputTokens };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const { data: row } = await db().from("ask_usage_days").select("id, questions, refusals, input_tokens, output_tokens").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("day", day).eq("provider", r.provider).maybeSingle();
-      if (row) {
-        const { error } = await db().from("ask_usage_days").update({ questions: Number(row.questions) + add.questions, refusals: Number(row.refusals) + add.refusals, input_tokens: Number(row.input_tokens) + add.input_tokens, output_tokens: Number(row.output_tokens) + add.output_tokens }).eq("id", row.id);
-        if (!error) break;
-      } else {
-        const { error } = await db().from("ask_usage_days").insert({ workspace_id: actor.workspaceId, person_id: actor.personId, day, provider: r.provider, ...add });
-        if (!error) break; // a concurrent insert fails on the unique index: the second round updates it
-      }
-    }
+    const { error } = await db().rpc("ask_add_tokens", { p_workspace: actor.workspaceId, p_person: actor.personId, p_day: day, p_provider: r.provider, p_input: Math.max(0, Math.trunc(r.inputTokens)), p_output: Math.max(0, Math.trunc(r.outputTokens)), p_refusals: refusal ? 1 : 0 });
+    if (error) console.error("recordAsk tokens failed");
     const id = randomUUID();
     const words = JSON.stringify({ app: r.app, question: r.question.slice(0, 300), tools: r.tools.slice(0, 20), answer: r.answer.slice(0, 20_000), outcome: r.outcome });
     await db().from("ask_log").insert(await sealRow("ask_log", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, words }));
@@ -63,7 +51,6 @@ export async function recordAsk(actor: Actor, r: AskRecord, now = new Date()): P
     console.error("recordAsk failed", e instanceof Error ? e.message : "unknown");
   }
 }
-
 
 /** The bounds an Owner or Admin may set: a cap of 0 would be the kill switch under another name, so it starts at 1. */
 export const ASK_CAP_BOUNDS = { person: { min: 1, max: 1000 }, workspace: { min: 1, max: 10000 } } as const;

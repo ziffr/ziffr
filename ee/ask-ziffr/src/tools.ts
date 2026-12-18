@@ -33,7 +33,7 @@ export const TOOL_DEFS: ChatTool[] = [
 export const READ_TOOLS: ReadonlySet<string> = new Set(TOOL_DEFS.map((t) => t.name).filter((n) => n !== "give_answer"));
 
 /** A Metric as this question saw it: how to write its values, and the values a tool returned. */
-export type MetricFact = { slug: string; name: string; period: string; unit: string | null; unit_position: "before" | "after" | null; decimals: number | null; values: Map<string, number>; fetched: boolean };
+export type MetricFact = { slug: string; name: string; period: string; unit: string | null; unit_position: "before" | "after" | null; decimals: number | null; values: Map<string, number>; fetched: boolean; ranges: [string, string][] };
 /** A Takeaway as this question saw it, to be inserted by Ziffr with its strength and footer. */
 type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null };
 
@@ -43,20 +43,40 @@ export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, T
 /** An empty set of facts for a new question. */
 export const newFacts = (): Facts => ({ metrics: new Map(), takeaways: new Map(), numbers: new Set(), tools: [] });
 
-const NUMBER_IN_TEXT = /\d+(?:[.,]\d+)*/g;
+/** Whether a whole part is written with the grouping mark `sep`: every group after the first has exactly three digits ("1,500", not "15,00"). */
+function groupedWith(whole: string, sep: string): boolean {
+  const g = whole.split(sep);
+  return g.length === 1 || (g[0].length >= 1 && g[0].length <= 3 && g.slice(1).every((x) => x.length === 3));
+}
 
-/** The forms a number may be written in: "1,200" and "1.200" are both 1200 in one of the two styles, so both readings are kept. */
+/** The values a written number may mean: in the style "1,500.5" (comma groups, point decimal) and in the style "1.500,5" (point groups, comma decimal). A style counts only where its grouping is regular, so "15.00" is not 1500 and "0.1500" is not 1500. */
 export function numberForms(token: string): string[] {
   const forms = new Set<string>();
-  for (const s of [token.replace(/,/g, ""), token.replace(/\./g, "").replace(",", ".")]) { const n = Number(s); if (Number.isFinite(n)) forms.add(String(n)); }
+  const add = (s: string) => { const n = Number(s); if (Number.isFinite(n)) forms.add(String(n)); };
+  if (/^\d+$/.test(token)) add(token);
+  else {
+    const pt = token.split(".");
+    if (pt.length <= 2 && groupedWith(pt[0], ",")) add(`${pt[0].replace(/,/g, "")}${pt[1] !== undefined ? `.${pt[1]}` : ""}`);
+    const cm = token.split(",");
+    if (cm.length <= 2 && groupedWith(cm[0], ".") && !cm[0].includes(",")) add(`${cm[0].replace(/\./g, "")}${cm[1] !== undefined ? `.${cm[1]}` : ""}`);
+  }
   return [...forms];
 }
 
-/** Collects the numbers of a result: its number fields as they are, and the numbers written inside its sentences. */
+/** What a tool may let a reading rely on from a Metric: the numeric values, the targets and how many values there are; never a period, name or other text. */
+export function metricChecked(m: { target_min: number | null; target_max: number | null }, values: { value: number }[]): unknown {
+  return { target_min: m.target_min, target_max: m.target_max, count: values.length, values: values.map((v) => v.value) };
+}
+
+/** Raised by a read that finds the wall time of the question used up; the loop answers it with the cap's words. */
+export class OutOfTime extends Error {}
+/** What a read may ask about the time left of the question. */
+export type Budget = { remainingMs(): number };
+
+/** Collects the numbers of a result: its number fields only, never digits found in a text (a period such as 2026-12-01 or a name is not a figure). */
 function collectNumbers(v: unknown, into: Set<string>, depth = 0): void {
   if (depth > 6) return;
   if (typeof v === "number" && Number.isFinite(v)) into.add(String(v));
-  else if (typeof v === "string") for (const m of v.matchAll(NUMBER_IN_TEXT)) for (const f of numberForms(m[0])) into.add(f);
   else if (Array.isArray(v)) for (const x of v) collectNumbers(x, into, depth + 1);
   else if (v && typeof v === "object") for (const x of Object.values(v)) collectNumbers(x, into, depth + 1);
 }
@@ -82,4 +102,4 @@ export function noteTakeaway(facts: Facts, t: Takeaway): string {
 }
 
 /** Runs one read tool: its name, the model's input (untrusted), the facts of the question. Returns the text the model gets. */
-export type RunTool = (name: string, input: Record<string, unknown>, facts: Facts) => Promise<string>;
+export type RunTool = (name: string, input: Record<string, unknown>, facts: Facts, budget?: Budget) => Promise<string>;

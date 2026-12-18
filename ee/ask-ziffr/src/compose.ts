@@ -41,14 +41,16 @@ async function figureLine(w: Writer, facts: Facts, metric: string, period: strin
   const f = facts.metrics.get(metric);
   if (!f?.fetched) return null;
   const keys = [...f.values.keys()].sort();
-  if (!keys.length) return `${f.name}: no value recorded.`;
+  // "No value recorded" is said only for a period inside a range that was actually read (the union of all reads of this Metric).
+  const read = (p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
+  if (!keys.length) return f.ranges.length ? `${f.name}: no value recorded.` : null;
   if (period === null) { const last = keys[keys.length - 1]; return `${f.name}, ${w.period(f, last)}: ${w.value(f, f.values.get(last)!)}`; }
   const p = await w.resolve(f, period);
   if (!p) return null;
   const v = f.values.get(p);
   if (v !== undefined) return `${f.name}, ${w.period(f, p)}: ${w.value(f, v)}`;
-  // A period inside what was read and without a value is missing; one outside it was not read, so nothing is said of it.
-  return p >= keys[0] && p <= keys[keys.length - 1] ? `${f.name}, ${w.period(f, p)}: no value recorded.` : null;
+  // A period inside a range that was read and without a value is missing; one never read, so nothing is said of it.
+  return read(p) ? `${f.name}, ${w.period(f, p)}: no value recorded.` : null;
 }
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
@@ -76,10 +78,27 @@ export function stripMarkup(raw: string): string {
     .trim();
 }
 
-// A cause is never stated (spec 0119): "this fits" is allowed, "this was caused by" is not.
-const CAUSE = /\b(caus(?:e|es|ed|ing)|because|due to|owing to|as a result|resulted? in|result of|led to|leads? to|responsible for|reason (?:is|was|for)|thanks to|driven by|explains? why|that is why|therefore|weil|wegen|deshalb|daher|aufgrund)\b/i;
-// Numbers written as words, English and German: they would get past a check on digits.
-const NUMBER_WORDS = /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen|null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|zwanzig|dreißig|vierzig|fünfzig|hundert|tausend)\b/i;
+// A cause is never stated (spec 0119): "this fits" is allowed, "this was caused by" is not. Any sentence with a word of cause, in English,
+// German, French or Spanish, is dropped; a few harmless sentences (a "since" of time) go with it, which is the safe side.
+const CAUSE_WORDS = [
+  "caus(?:e|es|ed|ing|al)", "because", "since", "hence", "thus", "consequently", "therefore", "due to", "owing to", "as a result", "resulted? in", "result of",
+  "led to", "leads? to", "stems? from", "stemm(?:ed|ing) from", "attributable to", "attributed to", "responsible for", "reason (?:is|was|for)", "thanks to",
+  "driven by", "explains? why", "that is why", "on account of", "accounts? for", "behind this",
+  "weil", "denn", "daher", "deshalb", "deswegen", "darum", "somit", "folglich", "aufgrund", "wegen", "dank", "infolge", "grund", "ursache", "liegt an", "führt zu", "führte zu",
+  "parce que", "puisque", "car", "donc", "à cause", "grâce à", "par conséquent", "en raison de", "dû à",
+  "porque", "pues", "por eso", "ya que", "debido a", "gracias a", "a causa de", "por lo tanto", "causa",
+];
+const CAUSE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${CAUSE_WORDS.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+// Numbers written as words (English, German, French, Spanish) would get past a check on digits. Any word that is, or in German is built from,
+// a number word; a sentence with one is dropped, with no attempt to check what it says.
+const NUMBER_WORD_LIST = [
+  "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|dozens?|half|double|triple",
+  "null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|hunderte?|tausende?",
+  "zéro|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cents?|milles?|milliards?",
+  "cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|trece|catorce|quince|veinte|veinti\\p{L}*|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|cientos|mil|millón|millones",
+  "\\p{L}*(?:hundert|tausend|zig|ßig|zehn|zwölf)\\p{L}*",
+].join("|");
+const NUMBER_WORDS = new RegExp(`(?<![\\p{L}\\p{N}])(?:${NUMBER_WORD_LIST})(?![\\p{L}\\p{N}])`, "iu");
 // Magnitude words and suffixes (English and German, plural and compound forms): a number with one is checked by its scaled value.
 const MAG_WORDS = "thousands?|millions?|billions?|trillions?|k|m|bn|mn|mio|mrd|tsd|tausend|tausende|millionen|milliarden?|billionen";
 const MAGNITUDE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${MAG_WORDS})(?![\\p{L}\\p{N}])`, "giu");
