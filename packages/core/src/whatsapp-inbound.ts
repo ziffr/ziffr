@@ -7,9 +7,11 @@
 // Nothing is sent back in this step: the answers (the confirmation of a link, the digits of a Contact) are owed to ticket 5.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor, whatsAppLinkOf } from "./whatsapp-people";
+import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor, whatsAppLinkOf, whatsAppMarkOf } from "./whatsapp-people";
 import { handleWhatsAppMessage, quotedDelivery } from "./whatsapp-reply";
-import { sendWhatsAppText } from "./whatsapp-send";
+import { sendWhatsAppAnswer, sendWhatsAppText, whatsAppSends } from "./whatsapp-send";
+import { routeWords } from "./chat-router";
+import { settingsInEffect } from "./settings-in-effect";
 import { trialEnded } from "./trials";
 import { openCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./whatsapp-connection";
 import { organisationOfWorkspace, workspacesUsingWhatsApp } from "./whatsapp-organisation";
@@ -134,9 +136,20 @@ async function handle(workspaceId: string, m: Msg, claimedIn = workspaceId): Pro
     return;
   }
   // Only a linked account is answered, and what it says is read as a reply (whatsapp-reply.ts); strangers are ignored.
-  if (!linked) return;
+  if (!linked) return stranger(workspaceId, m, text);
   const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
   await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", claimedIn).eq("message_id", m.id);
+}
+
+/** An account that is not linked asks Ziffr something (spec 0119): the one plain line, no name of a Workspace, Metric or
+ * company, and at most once an hour to one number. Only a question a linked person could ask is answered, never a value or
+ * a code; and only inside the 24 hours the account just opened (sendWhatsAppAnswer refuses outside them). */
+async function stranger(workspaceId: string, m: Msg, text: string): Promise<void> {
+  if (m.type !== "text" || !text || !(await whatsAppSends(workspaceId))) return;
+  const routed = routeWords("whatsapp", text, false);
+  if (!(routed.step === 4 || (routed.step === 2 && ["help", "greeting", "round_up", "my_week", "undo"].includes(routed.command)))) return;
+  const mark = await whatsAppMarkOf(workspaceId, m.waId);
+  await sendWhatsAppAnswer(workspaceId, { waId: m.waId, mark, lastInboundAt: m.at }, `I do not know you yet. Link your account first: ${String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "")}/connectors`, [], 1, true);
 }
 
 /** The keyword that shows or changes the Current Workspace: `workspace` lists, `switch 2` or `switch Name` chooses. */
