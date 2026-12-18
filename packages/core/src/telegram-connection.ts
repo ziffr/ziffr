@@ -100,10 +100,16 @@ export async function registerTelegramWebhook(given?: Settings): Promise<"regist
     allowed_updates: TELEGRAM_UPDATES,
     max_connections: 10,
   }, 0, token);
-  // The command menu shows /workspace (spec 0112). A menu that could not be set changes nothing else.
-  await callTelegram("setMyCommands", { commands: [{ command: "workspace", description: "Which Workspace gets your numbers" }], scope: { type: "all_private_chats" } }, 0, token).catch(() => {});
+  // The command menu shows /ziffr (spec 0119) and /workspace (spec 0112). A menu that could not be set changes nothing else.
+  await callTelegram("setMyCommands", { commands: TELEGRAM_COMMANDS, scope: { type: "all_private_chats" } }, 0, token).catch(() => {});
   return "registered";
 }
+
+/** The bot command menu of a private chat: how are we doing, and which Workspace gets the numbers. */
+export const TELEGRAM_COMMANDS = [
+  { command: "ziffr", description: "How are we doing? Also: week, month, my week" },
+  { command: "workspace", description: "Which Workspace gets your numbers" },
+];
 
 /** Turns Telegram on or off in the actor's workspace (Owners and Admins). Turning it on first makes sure Telegram
  * can reach this Ziffr; if that fails, it stays off. Turning it off keeps who linked themselves. */

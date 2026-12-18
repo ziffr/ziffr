@@ -185,6 +185,23 @@ describe("a value sent to the Teams bot without being asked", () => {
     expect(await count(s.m.id)).toBe(1);
   });
 
+  it("answers week, month and my week through the router in the personal chat only, never with a Metric not shared", async () => {
+    const s = await setup();
+    const secret = await s.w.metric(s.sara, { name: "Secret margin" });
+    await s.w.value(secret.id, "2020-01-01", 4321, s.sara);
+    for (const ask of ["week", "month", "my week", "help"]) {
+      const before = said(s.chat).length;
+      await send(s.chat, ask);
+      const sent = said(s.chat).slice(before);
+      expect(sent.length).toBeGreaterThan(0);
+      for (const r of sent) expect(r.text).not.toMatch(/Secret margin|4321|find no number/);
+    }
+    expect(await count(s.m.id)).toBe(0);
+    const before = said(s.chat).length;
+    for (const conversationType of ["channel", "groupChat"]) await send(s.chat, "week", { conversation: { id: s.chat.conversationId, tenantId: s.tenantId, conversationType } });
+    expect(said(s.chat)).toHaveLength(before);
+  });
+
   it("is taken only from the account that is the person's now, and from nobody who is blocked", async () => {
     const s = await setup();
     const stranger = teams.member({ tenantId: s.tenantId });
