@@ -217,6 +217,11 @@ export const AUDIT_KINDS = {
   "whatsapp.cap_changed": "changed the monthly cap of WhatsApp messages",
   "whatsapp.templates_submitted": "submitted the WhatsApp message templates again",
   "whatsapp.marketing_templates_changed": "changed whether WhatsApp templates Meta classes as marketing may be used",
+  "ask_ziffr.key_set": "added the Model Key of Ask Ziffr, after accepting that questions and the numbers needed to answer them go to the provider, for",
+  "ask_ziffr.key_replaced": "replaced the Model Key of Ask Ziffr, after accepting that questions and the numbers needed to answer them go to the provider, for",
+  "ask_ziffr.key_removed": "removed the Model Key of Ask Ziffr for",
+  "ask_ziffr.enabled": "switched Ask Ziffr on for this Workspace",
+  "ask_ziffr.disabled": "switched Ask Ziffr off for this Workspace",
   "slack.connected": "connected a Slack workspace",
   "slack.disconnected": "disconnected Slack",
   "slack.enabled": "switched on Slack for this Workspace",
@@ -274,7 +279,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", org_add: "Organisation adding", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", own_powerpoint: "Own PowerPoints", dashboard: "Dashboards", content: "Content", metric: "Metrics", metrics: "Metrics from a file", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
-  peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
+  ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 
 /** What an Audit Log event can be about. */
