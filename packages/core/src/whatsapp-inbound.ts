@@ -149,7 +149,7 @@ async function stranger(workspaceId: string, m: Msg, text: string): Promise<void
   const routed = routeWords("whatsapp", text, false);
   if (!(routed.step === 4 || (routed.step === 2 && ["help", "greeting", "round_up", "my_week", "undo"].includes(routed.command)))) return;
   const mark = await whatsAppMarkOf(workspaceId, m.waId);
-  await sendWhatsAppAnswer(workspaceId, { waId: m.waId, mark, lastInboundAt: m.at }, `I do not know you yet. Link your account first: ${String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "")}/connectors`, [], 1);
+  await sendWhatsAppAnswer(workspaceId, { waId: m.waId, mark, lastInboundAt: m.at }, `I do not know you yet. Link your account first: ${String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "")}/connectors`, [], 1, true);
 }
 
 /** The keyword that shows or changes the Current Workspace: `workspace` lists, `switch 2` or `switch Name` chooses. */

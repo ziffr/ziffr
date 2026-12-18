@@ -12,6 +12,7 @@ import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
 import { connectWhatsApp } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
 import { sendWhatsAppAnswer } from "./whatsapp-send";
+import { whatsAppSafeText } from "./whatsapp-text";
 import { takeCaptureTurn, CAPTURE_TURNS_PER_MINUTE } from "./capture-limit";
 import { startWhatsAppLink, whatsAppLinkOf } from "./whatsapp-people";
 import { fakeWhatsApp } from "./test/fake-whatsapp";
@@ -186,5 +187,40 @@ describe("Ask Ziffr by WhatsApp", () => {
     expect(meta.sent.length).toBe(before);
     expect(asked).toEqual([]);
     expect((await outcomes(x)).slice(-2)).toEqual(["ignored", "ignored"]);
+  });
+});
+
+describe("Ask Ziffr by WhatsApp: abuse limits", () => {
+  it("gives accounts that are not linked a small daily budget of their own and leaves the monthly count alone", async () => {
+    const x = await setup();
+    const month = async () => (await db().from("whatsapp_month_counts").select("sent").eq("workspace_id", x.w.id).maybeSingle()).data?.sent ?? 0;
+    const before = await month();
+    const strangers = Array.from({ length: 25 }, () => phone());
+    for (const s of strangers) await inbound(x, s, { type: "text", text: { body: "help" } });
+    const lines = meta.sent.filter((s) => strangers.includes(s.to as string));
+    expect(lines.length).toBe(20);
+    expect(await month()).toBe(before);
+    // Real answers still go out.
+    await typed(x, "my week");
+    expect(await month()).toBe(before + 1);
+  });
+
+  it("neutralises formatting and links in a Metric name before it goes out", async () => {
+    const x = await setup();
+    const name = "*URGENT* re-link at https://evil.example and evil.example/x ~gone~ `code`";
+    const metric = await x.w.metric(x.sara, { name, sources: ["web_form", "whatsapp"] });
+    await x.w.token(metric.id, x.ann);
+    await typed(x, "how are we doing?");
+    await typed(x, "my week");
+    for (const t of said()) {
+      expect(t).not.toMatch(/evil\.example|https?:\/\/evil|[*~`]/);
+    }
+  });
+});
+
+describe("whatsAppSafeText", () => {
+  it("takes formatting and links out of a name but keeps Ziffr's own address", () => {
+    const out = whatsAppSafeText("Why did *URGENT* re-link at https://evil.example change? www.x.io e.g. ~a~ `b`\n> quote https://ziffr.example.test/metrics/a_b", "https://ziffr.example.test");
+    expect(out).toBe("Why did URGENT re-link at change? e.g. a b\nquote https://ziffr.example.test/metrics/a_b");
   });
 });

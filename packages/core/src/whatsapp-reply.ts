@@ -48,12 +48,14 @@ type Row = RepliedDelivery & { created_at: string; status: string };
 
 /** Says something to the person in the open chat; never throws. */
 async function say(ws: string, personId: string, text: string): Promise<void> {
+  if (await heldBack(ws, personId)) return; // a blocked person gets nothing at all, not even a fixed hint
   const link = await whatsAppLinkOf(ws, personId);
   if (link) await sendWhatsAppText(ws, link, text.slice(0, 1500));
 }
 
 /** A hint to the person, at most once in ten minutes: claimed in one write, so messages at once get one. */
 async function hint(ws: string, personId: string, text: string): Promise<void> {
+  if (await heldBack(ws, personId)) return;
   const since = new Date(Date.now() - HINT_MINUTES * 60_000).toISOString();
   const { data } = await db().from("whatsapp_links").update({ last_hint_at: new Date().toISOString() }).eq("workspace_id", ws).eq("person_id", personId).or(`last_hint_at.is.null,last_hint_at.lt.${since}`).select("person_id");
   if (data?.length) await say(ws, personId, text);

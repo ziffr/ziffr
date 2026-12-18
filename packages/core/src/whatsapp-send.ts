@@ -22,11 +22,14 @@ import { sendingHeldBack } from "./user-block";
 import { callGraph, plainGraphError, WhatsAppError } from "./whatsapp-api";
 import { settingsInEffect } from "./settings-in-effect";
 import { siteOf, whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
+import { whatsAppSafeText } from "./whatsapp-text";
 import { markOwedWhatsAppSent, owedWhatsAppMessages, whatsAppLinkOf, whatsAppWorkspaceName, type OwedWhatsApp } from "./whatsapp-people";
 import { NAMED_OF, refreshWhatsAppTemplates, sanitiseTemplateValue, templateFor, templateValues, workspaceNameForTemplate, type TemplateKind } from "./whatsapp-templates";
 
 /** WhatsApp messages one account may get in an hour; the rest wait. */
 export const WHATSAPP_PER_RECIPIENT_PER_HOUR = 20;
+/** The lines a Workspace may send in 24 hours to accounts that are not linked ("I do not know you yet"); counted apart from the month. */
+export const WHATSAPP_STRANGER_LINES_PER_DAY = 20;
 /** WhatsApp messages one person may cause in 24 hours (as the sender of Prompts, questions, notices). */
 export const WHATSAPP_PER_SENDER_PER_DAY = 300;
 /** How long after a person's last message free text may be sent: Meta's customer-service window, less a minute. */
@@ -130,6 +133,14 @@ async function claim(workspaceId: string, deliveryId: number | null, mark: strin
   return { r: "gone" };
 }
 
+/** Claims one line for an account that is not linked: its own small daily budget per Workspace, never the monthly cap. */
+async function claimStranger(workspaceId: string, mark: string, perRecipient: number): Promise<{ r: "ok"; id: number } | { r: "wait" | "cap" | "gone" }> {
+  const { data, error } = await db().rpc("claim_whatsapp_stranger_send", { p_workspace: workspaceId, p_recipient: mark, p_per_recipient: perRecipient, p_per_day: WHATSAPP_STRANGER_LINES_PER_DAY });
+  if (error) throw new Error("The WhatsApp message could not be claimed for sending.");
+  const out = data as { r?: string; id?: number } | null;
+  return out?.r === "ok" && typeof out.id === "number" ? { r: "ok", id: out.id } : { r: "wait" };
+}
+
 /** Takes back a claim Meta did not take: the send row goes and the month's count drops. */
 async function giveBack(sendId: number): Promise<void> {
   await db().rpc("give_back_whatsapp_send", { p_send: sendId });
@@ -147,11 +158,11 @@ async function post(c: Connection, body: Record<string, unknown>): Promise<strin
 const freeText = (to: string, text: string) => ({ to, type: "text", text: { body: text.slice(0, MAX_TEXT), preview_url: false } });
 
 /** Claims and posts one free message body; the id Meta gave it when sent. The shared part of every free message. */
-async function sendFree(workspaceId: string, to: { waId: string; mark: string }, body: Record<string, unknown>, perRecipient = WHATSAPP_PER_RECIPIENT_PER_HOUR): Promise<{ status: "sent"; id: string } | { status: "waiting" | "failed" }> {
+async function sendFree(workspaceId: string, to: { waId: string; mark: string }, body: Record<string, unknown>, perRecipient = WHATSAPP_PER_RECIPIENT_PER_HOUR, stranger = false): Promise<{ status: "sent"; id: string } | { status: "waiting" | "failed" }> {
   if (!(await whatsAppSends(workspaceId))) return { status: "failed" };
   const c = await connectionOf(workspaceId);
   if (!c || leftAlone(c)) return { status: "failed" };
-  const got = await claim(workspaceId, null, to.mark, c.cap, await sendingLimit("sendAttempts"), perRecipient);
+  const got = stranger ? await claimStranger(workspaceId, to.mark, perRecipient) : await claim(workspaceId, null, to.mark, c.cap, await sendingLimit("sendAttempts"), perRecipient);
   if (got.r === "cap") { await tellCapReached(workspaceId, c.cap); return { status: "waiting" }; }
   if (got.r !== "ok") return { status: got.r === "wait" ? "waiting" : "failed" };
   try {
@@ -180,14 +191,19 @@ const BUTTON_BODY = 1024;
  * each title fits, else as numbered words under the text. Free text is sent only inside the 24 hours after the person last
  * wrote (`lastInboundAt`); outside it nothing is sent, and no template is used. `perRecipient` lowers the hourly limit for
  * one number. The id of the message Meta made, so a quoted "1" can be matched to it. */
-export async function sendWhatsAppAnswer(workspaceId: string, to: { waId: string; mark: string; lastInboundAt: Date }, text: string, asks: string[], perRecipient?: number): Promise<{ status: "sent"; id: string } | { status: "waiting" | "failed" | "closed" }> {
+export async function sendWhatsAppAnswer(workspaceId: string, to: { waId: string; mark: string; lastInboundAt: Date }, text: string, asks: string[], perRecipient?: number, stranger = false): Promise<{ status: "sent"; id: string } | { status: "waiting" | "failed" | "closed" }> {
   if (Date.now() - to.lastInboundAt.getTime() >= WHATSAPP_WINDOW_MS) return { status: "closed" };
-  const body = text.slice(0, MAX_TEXT);
-  const buttons = asks.length > 0 && asks.length <= 3 && asks.every((a) => a.length <= BUTTON_TITLE) && body.length <= BUTTON_BODY;
+  // Names in the words are other people's typing: formatting marks and links are taken out (whatsapp-text.ts).
+  const raw = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
+  const site = /^https?:\/\/\S+$/.test(raw) ? raw : null;
+  const safe = (t: string) => whatsAppSafeText(t, site);
+  const body = safe(text).slice(0, MAX_TEXT);
+  const labels = asks.map((a) => safe(a).trim() || "Ask");
+  const buttons = labels.length > 0 && labels.length <= 3 && labels.every((a) => a.length <= BUTTON_TITLE) && body.length <= BUTTON_BODY;
   const message = buttons
-    ? { to: to.waId, type: "interactive", interactive: { type: "button", body: { text: body }, action: { buttons: asks.map((title, i) => ({ type: "reply", reply: { id: `a${i + 1}`, title } })) } } }
-    : freeText(to.waId, asks.length ? `${body}\nReply: ${asks.map((a, i) => `${i + 1} ${a}`).join("  ")}`.slice(0, MAX_TEXT) : body);
-  return sendFree(workspaceId, to, message, perRecipient);
+    ? { to: to.waId, type: "interactive", interactive: { type: "button", body: { text: body }, action: { buttons: labels.map((title, i) => ({ type: "reply", reply: { id: `a${i + 1}`, title } })) } } }
+    : freeText(to.waId, labels.length ? `${body}\nReply: ${labels.map((a, i) => `${i + 1} ${a}`).join("  ")}`.slice(0, MAX_TEXT) : body);
+  return sendFree(workspaceId, to, message, perRecipient, stranger);
 }
 
 const NEWS_WORDS: Record<string, string> = { question: "question", task: "task", notice: "notice", alert: "alert", heads_up: "heads-up", decision: "decision", reply: "reply", checklist: "checklist item" };
