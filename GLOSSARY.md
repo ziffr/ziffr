@@ -1094,8 +1094,8 @@ _Avoid_: Home workspace, main workspace
 One person's account in one chat app (a Slack user, a Telegram account, a WhatsApp number) linked to their Ziffr person once, serving the Workspaces where they are a member and that use the app. Membership is read at every message, never remembered, so leaving a Workspace takes it away at once. Planned (spec 0112): until it is built, a chat link is still made per Workspace. It also serves Ask Ziffr: the chat account says who is asking.
 _Avoid_: Session, integration, account link
 
-**Ask Ziffr** (proposed in spec 0119, not built yet):
-Asking Ziffr a question in a direct message of a chat app: for a Round-up, a Metric's figure, your week or why a Metric changed it answers by itself; for open questions it answers with the Workspace's own Model Key. Read only, only in a direct message and only what the asker may see.
+**Ask Ziffr** (spec 0119):
+Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsApp is a preview, not yet): a Round-up, a Metric's figure for a period, your week, who has not answered, help and undo it answers by itself, free and without a model; a question is never recorded as a value. For open questions it is planned to answer with the Workspace's own Model Key (Phase 2, not built yet). Read only, only in a direct message and only what the asker may see.
 _Avoid_: Chatbot, AI assistant (the program a person connects over MCP), copilot, bot answers
 
 **Round-up**:
