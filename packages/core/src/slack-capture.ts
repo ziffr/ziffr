@@ -11,10 +11,11 @@
 import type { Actor } from "./actor";
 import { captureValue } from "./capture";
 import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
+import { answerUnasked } from "./chat-route";
 import { takeCaptureTurn } from "./capture-limit";
 import { chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
-import { listKeptMessages } from "./kept-messages";
+import { claimKeptMessage, discardKeptMessage, listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
 import { callSlack } from "./slack-api";
 import type { SlackBot } from "./slack-connection";
@@ -110,6 +111,12 @@ export async function takeUnaskedSlack(
     return "limited";
   }
   try {
+    // The router decides first (spec 0119): a question is never recorded as a value.
+    const routed = await answerUnasked(actor, "slack", text);
+    if (routed) {
+      for (const reply of routed) await say(bot, channel, user, said(reply));
+      return "asked";
+    }
     const { parts } = await captureValue(actor, { message: text, source: "slack", sender: `slack:${user}` }, effects);
     for (const reply of await captureReplies(actor, text, parts)) await say(bot, channel, user, said(reply));
     return captureWent(parts) ? "captured" : "asked";
@@ -174,6 +181,14 @@ export async function pressedSlackCapture(
   const no = await captureBarred(actor, "slack", destination);
   if (no) return no;
   if (!kept) return notice("refused", "That message is no longer kept.");
+  if (press.kind === "dismiss") {
+    // A Yes may be recording this message right now: then stay silent and leave it be.
+    if ((await claimKeptMessage(actor, kept.id)) === "busy") return "ignored";
+    await discardKeptMessage(actor, kept.id);
+    await clear(bot, channel, ts, said);
+    await say(bot, channel, user, plainly("Nothing was recorded."));
+    return "asked";
+  }
   const taken = await pressKept(actor, "slack", press, kept, `slack:${user}`, effects);
   if (!("replies" in taken)) return notice(taken.outcome, taken.notice);
   await clear(bot, channel, ts, said);

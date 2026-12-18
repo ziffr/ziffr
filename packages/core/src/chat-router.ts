@@ -1,0 +1,229 @@
+// The one router for a message written to Ziffr in a chat app (spec 0119, "How Ziffr decides what a message is";
+// GLOSSARY: Ask Ziffr, Chat Connection, Quick add, Metric): a fixed ladder, first fit wins, that Slack, Telegram, Teams
+// and WhatsApp all use, so the order cannot differ between apps. The adapters prove who wrote and send the answer; this
+// file decides only which step takes the message.
+// It is pure: text in, a decision out. It records nothing, reads no database and calls no model, and the Metric names
+// it is given are the person's own, held in memory and matched as plain text, never put into a query (AGENTS.md rule 4).
+// Security: a message that reads as a question is never a value (`unasked_value` is never returned for one); where it
+// holds one Metric and one number it is offered as "Did you mean to record 42 for Revenue?" and nothing is recorded
+// until a press of Yes, which goes through the existing Quick add choice button and its checks.
+import { CAPTURE_CHARS, figuresMentioned, readCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
+
+/** The chat apps. */
+export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
+
+/** The most characters a chat question may have; a longer message that is not a value goes to the last step. */
+export const CHAT_QUESTION_CHARS = 300;
+
+/** What a message is about, from the first fixed word. */
+export type ChatCommand = "workspace" | "stop" | "help" | "greeting" | "thanks" | "undo" | "round_up" | "my_week";
+
+/** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
+export type ChatShape = "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
+
+/** What the router decides. `step` is the rung of the ladder. */
+export type Routed =
+  /** 1: a reply or a button press to something Ziffr sent: the answer rules decide, nothing is guessed. */
+  | { step: 1 }
+  /** 2: a fixed word or command. `argument` is the rest after `workspace`; `period` the word of a Round-up. */
+  | { step: 2; command: ChatCommand; argument: string; period: "week" | "month" | null }
+  /** 3: a value sent without being asked, for Quick add to read (it is no question). */
+  | { step: 3; kind: "unasked_value" }
+  /** 3: a question that holds one Metric and one number: asked back, never recorded. `keep` is the Metric's name and
+   * the number as written, the message a yes records. */
+  | { step: 3; kind: "did_you_mean"; metricId: number; number: string; keep: string }
+  /** 4: a question of a known shape. `metricId` where it names one Metric of the person's; `periodWords` what was said of
+   * the period. `hasNumber` says the message holds a digit. */
+  | { step: 4; shape: ChatShape; metricId: number | null; periodWords: string; hasNumber: boolean }
+  /** 5: everything else (a model, where the Workspace has one; else the fixed reply). */
+  | { step: 5; hasNumber: boolean };
+
+/** What the router is given. */
+export type RouteInput = {
+  app: ChatApp;
+  text: string;
+  /** A reply to a message of Ziffr's, or a button press. */
+  reply: boolean;
+  /** The Metrics the person may name here, as Quick add reads them. */
+  figures: readonly CaptureFigure[];
+  context: CaptureContext;
+};
+
+const clean = (s: string) => s.normalize("NFKC").trim();
+const lower = (s: string) => clean(s).toLowerCase();
+const DIGIT = /\p{Nd}/u;
+const NUMBER_TOKEN = /[+\-−]?\p{Nd}(?:[\p{Nd}.,'’]*\p{Nd})?/gu;
+
+const QUESTION_WORDS = new Set([
+  "how", "what", "why", "who", "whom", "when", "where", "which", "is", "are", "do", "does", "did", "can", "should", "will",
+  "wie", "was", "warum", "wieso", "weshalb", "wer", "wann", "wo", "welche", "welcher", "ist", "sind", "hat", "haben", "kann", "soll", "wird",
+]);
+/** Words that may stand beside a Metric and a number without adding a meaning of their own. */
+const FILLER = new Set([
+  "a", "an", "the", "for", "of", "to", "in", "i", "me", "my", "we", "us", "our", "it", "record", "much", "many", "that", "this",
+  "der", "die", "das", "den", "dem", "für", "fuer", "von", "ein", "eine", "ich", "wir", "es", "viel", "viele", "auf", "zu", "im", "unser", "unsere",
+]);
+/** Words of a period, in English and German: what may stand beside a Metric's name for a lookup. */
+const PERIOD_WORDS = new Set([
+  "in", "of", "for", "last", "this", "past", "previous", "current", "week", "month", "year", "quarter", "yesterday", "today", "week", "im", "vom", "letzte", "letzten", "letzter", "diese", "diesen", "dieser", "dieses", "woche", "monat", "jahr", "quartal", "gestern", "heute", "vorige", "vorigen",
+  "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+  "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+  "januar", "februar", "märz", "maerz", "mai", "juni", "juli", "oktober", "dezember", "okt", "dez", "mär",
+]);
+
+const GREETING = /^\/?(?:(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening)|guten (?:morgen|tag|abend))(?:[\s,]+(?:there|ziffr))?[\s,!.]*)?(?:(?:help(?: me)?|hilfe|start|\?|(?:how can you|can you) help(?: me)?|what can you do|what do you do|who are you|how does (?:this|it) work)[\s!.?]*)?$/i;
+const THANKS = /^(?:thanks|thank you|thx|ty|danke|danke schön|danke sehr|vielen dank|dankeschön)(?:[\s,]+(?:ziffr|so much|a lot))?[\s!.]*$/i;
+const HELP = /^\/?(?:help|hilfe|\?)[\s!.?]*$/i;
+const UNDO = /^\/?(?:undo|rückgängig|rueckgaengig)[\s!.]*$/i;
+const ROUND_UP = /^(?:round-?up|round up)[\s!.]*$/i;
+const MY_WEEK = /^(?:my week|meine woche|my schedule|mein plan)[\s!.]*$/i;
+const WORKSPACE = /^\/?workspace(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i;
+const STOP = /^\/?stop(?:@\w{1,64})?(?:\s+all)?[\s!.]*$/i;
+
+const SHAPES: [ChatShape, RegExp][] = [
+  ["round_up", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
+  ["my_week", /\b(?:what(?:'s| is) due|what do i (?:owe|have to)|what is open for me|was ist f(?:ä|ae)llig|was muss ich|was ist offen)\b/i],
+  ["who_not_answered", /\bwho (?:has|have|hasn't|haven't)(?: not|n't)? (?:answered|replied|submitted|sent|responded)\b|\bwer hat (?:noch )?(?:nicht )?(?:geantwortet|geliefert|abgegeben|eingetragen)\b/i],
+];
+const WHY = /^(?:why|warum|wieso|weshalb)\b/i;
+const ONE = /^(?:how(?:'s| is| are)|what(?:'s| is| are)|wie (?:ist|steht|sind)|wie l(?:ä|ae)uft|was ist)\b/i;
+
+/** The words of a message that are not a Metric's name, with the Metric names (given longest first) taken out. */
+function without(text: string, names: string[]): string {
+  let rest = lower(text);
+  for (const n of names) rest = rest.split(n).join(" ");
+  return rest;
+}
+/** The names a figure answers to, lower case, longest first. */
+const namesOf = (figures: readonly CaptureFigure[]) =>
+  figures.flatMap((f) => [f.name, ...f.otherNames]).map(lower).filter(Boolean).sort((a, b) => b.length - a.length);
+
+/** Whether the message begins with a Metric's own name: then its first word is not read as a question word. */
+function startsWithName(text: string, figures: readonly CaptureFigure[]): boolean {
+  const t = lower(text);
+  return namesOf(figures).some((n) => t.startsWith(n) && !/[\p{L}\p{Nd}]/u.test(t.charAt(n.length)));
+}
+
+/** Whether a message reads as a question: it ends in a question mark, or begins with a question word that is not the
+ * start of a Metric's name (spec 0119, rule 1). */
+export function readsAsQuestion(text: string, figures: readonly CaptureFigure[]): boolean {
+  const t = clean(text);
+  if (/[?？]$/.test(t)) return true;
+  if (startsWithName(t, figures)) return false;
+  const first = /^[\p{L}']+/u.exec(t.toLowerCase())?.[0] ?? "";
+  return QUESTION_WORDS.has(first) || /^(?:how|what)'s$/.test(first);
+}
+
+/** The language a fixed reply is written in: German where the message holds German words, else English. */
+export function languageOf(text: string): "en" | "de" {
+  return /[äöüß]|\b(?:wie|was|warum|wieso|wer|wann|wo|welche|ist|sind|hat|haben|kann|soll|wird|hilfe|danke|meine|woche|monat|nicht|ich|wir|und|der|die|das|umsatz|rückgängig)\b/i.test(text) ? "de" : "en";
+}
+
+/** Whether a message is only a greeting or a call for help (spec 0076: the Teams app answers it with what it does). */
+export const isGreeting = (text: string): boolean => text !== "" && text.length <= 80 && GREETING.test(text);
+
+/** Looks for a fixed word or command. */
+function fixedWord(text: string): Extract<Routed, { step: 2 }> | null {
+  const t = clean(text);
+  const at = (command: ChatCommand, argument = "", period: "week" | "month" | null = null): Extract<Routed, { step: 2 }> => ({ step: 2, command, argument, period });
+  const ws = WORKSPACE.exec(t.slice(0, 600));
+  if (ws) return at("workspace", (ws[1] ?? "").trim().slice(0, 250));
+  if (STOP.test(t)) return at("stop");
+  if (UNDO.test(t)) return at("undo");
+  if (HELP.test(t)) return at("help");
+  const ask = /^\/ziffr(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i.exec(t);
+  if (ask) {
+    const arg = (ask[1] ?? "").trim().toLowerCase().replace(/[\s!.]+$/, "");
+    if (!arg) return at("round_up");
+    if (arg === "week" || arg === "month") return at("round_up", "", arg);
+    if (MY_WEEK.test(arg)) return at("my_week");
+    return null;
+  }
+  const bare = t.toLowerCase().replace(/[\s!.]+$/, "");
+  if (bare === "week" || bare === "woche") return at("round_up", "", "week");
+  if (bare === "month" || bare === "monat") return at("round_up", "", "month");
+  if (ROUND_UP.test(t)) return at("round_up");
+  if (MY_WEEK.test(t)) return at("my_week");
+  if (THANKS.test(t)) return at("thanks");
+  if (isGreeting(t)) return at("greeting");
+  return null;
+}
+
+/** The one Metric and the one number of a question, and the words a yes records, where the question holds nothing else
+ * (so a period or a unit is never dropped); null otherwise. The reading is Quick add's own, which records nothing. */
+function didYouMean(text: string, figures: readonly CaptureFigure[], context: CaptureContext): Extract<Routed, { step: 3; kind: "did_you_mean" }> | null {
+  const named = figuresMentioned(text, figures);
+  if (named.length !== 1) return null;
+  const [figure] = named;
+  const numbers = clean(text).match(NUMBER_TOKEN) ?? [];
+  if (numbers.length !== 1) return null;
+  const left = without(text, namesOf([figure])).replace(NUMBER_TOKEN, " ");
+  const words = left.split(/[^\p{L}]+/u).filter(Boolean);
+  if (!words.every((w) => QUESTION_WORDS.has(w) || FILLER.has(w))) return null;
+  const keep = `${figure.name} ${numbers[0]}`;
+  const read = readCapture(keep, figures, context);
+  return read.kind === "value" && read.figure === figure.id && read.period === null ? { step: 3, kind: "did_you_mean", metricId: figure.id, number: numbers[0], keep } : null;
+}
+
+/** The shape of a message for step 4, or null where none fits. */
+function shapeOf(text: string, figures: readonly CaptureFigure[], question: boolean): { shape: ChatShape; metricId: number | null; periodWords: string } | null {
+  const t = clean(text);
+  const named = figuresMentioned(t, figures);
+  const one = named.length === 1 ? named[0] : null;
+  if (question) {
+    for (const [shape, pattern] of SHAPES) if (pattern.test(t)) return { shape, metricId: null, periodWords: "" };
+    if (WHY.test(t) && one) return { shape: "why", metricId: one.id, periodWords: "" };
+  }
+  if (!one) return null;
+  // A Metric's name with a period beside it, with or without "how is": a lookup of its figure.
+  const left = without(t, namesOf([one])).replace(ONE, " ");
+  const words = left.split(/[^\p{L}]+/u).filter(Boolean);
+  if (!words.every((w) => PERIOD_WORDS.has(w) || FILLER.has(w) || QUESTION_WORDS.has(w))) return null;
+  if (!question && DIGIT.test(t)) return null;
+  return { shape: "one_metric", metricId: one.id, periodWords: words.filter((w) => PERIOD_WORDS.has(w) && w !== "in" && w !== "of" && w !== "for").join(" ") };
+}
+
+/** Decides which step of the ladder takes this message (spec 0119). First fit wins; nothing is read from outside and
+ * nothing is done. A message that reads as a question is never `unasked_value`. */
+export function routeMessage(input: RouteInput): Routed {
+  const { text, reply, figures, context } = input;
+  if (reply) return { step: 1 };
+  const t = clean(text);
+  const hasNumber = DIGIT.test(t);
+  const word = fixedWord(t);
+  if (word) return word;
+  const question = readsAsQuestion(t, figures);
+  if (!question) {
+    // A value attempt, even a muddled one, is Quick add's: its own answers stay. A message too long for Quick add is
+    // answered by it too, with its own words.
+    if (hasNumber) return { step: 3, kind: "unasked_value" };
+    if (t.length > CAPTURE_CHARS) return { step: 3, kind: "unasked_value" };
+  }
+  if (t.length > CHAT_QUESTION_CHARS) return { step: 5, hasNumber };
+  if (question && hasNumber) {
+    const maybe = didYouMean(t, figures, context);
+    if (maybe) return maybe;
+  }
+  const shape = shapeOf(t, figures, question);
+  return shape ? { step: 4, ...shape, hasNumber } : { step: 5, hasNumber };
+}
+
+/** The one reply where nothing fits and no step has code yet (spec 0119, rule 5): what works, where to go instead. */
+export function cannotAnswerHere(language: "en" | "de"): string {
+  return language === "de"
+    ? "Das kann ich hier nicht beantworten. Das geht: wie läuft es, meine Woche, der Name einer Metrik mit einem Monat, warum sich eine Metrik geändert hat, oder eine Zahl wie Bestellungen 42. Offene Fragen kann dein eigener Assistent über MCP beantworten: https://docs.ziffr.net/guides/mcp/"
+    : "I cannot answer that here. What works: how are we doing, my week, a Metric’s name with a month, why a Metric changed, or a number such as Orders 42. Your own assistant over MCP can answer open questions: https://docs.ziffr.net/guides/mcp/";
+}
+
+/** The short fixed answer to thanks. */
+export const thanksReply = (language: "en" | "de"): string => (language === "de" ? "Gern geschehen." : "You are welcome.");
+
+/** What the person is asked when a question holds a Metric and a number. */
+export const didYouMeanWords = (language: "en" | "de", number: string, metric: string): string =>
+  language === "de" ? `Meintest du, ${number} für ${metric} zu erfassen?` : `Did you mean to record ${number} for ${metric}?`;
+
+/** The steps that need no Metric (1 and 2) for a message, where the person's Metrics are not at hand yet: a reply, or a
+ * fixed word. Step 3 or later is answered as `unasked_value`, for the code that knows the person to route again. */
+export function routeWords(app: ChatApp, text: string, reply: boolean): Routed {
+  return routeMessage({ app, text, reply, figures: [], context: { style: "1,234.5", languages: [], today: "1970-01-01", yearStartOf: () => 1 } });
+}

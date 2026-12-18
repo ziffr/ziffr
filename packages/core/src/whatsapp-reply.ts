@@ -15,6 +15,7 @@ import { REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
 import { trialEnded } from "./trials";
 import { whatsAppSends, sendWhatsAppText } from "./whatsapp-send";
 import { whatsAppLinkOf } from "./whatsapp-people";
+import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
 
 /** The most replies one Delivery takes from WhatsApp. */
 export const MAX_WHATSAPP_REPLIES_PER_DELIVERY = 20;
@@ -129,6 +130,11 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   const stale = m.at !== undefined && Date.now() - m.at.getTime() > LONE_NUMBER_MS;
   const open = PLAIN_NUMBER.test(said) && !stale ? await openPromptDeliveries(ws, personId) : [];
   if (open.length === 1) return reply(ws, personId, open[0], said, m.waId);
-  await hint(ws, personId, REPLY_TO_MESSAGE);
+  // The router (chat-router.ts) names what the message is; WhatsApp takes no value unasked, so only the words differ.
+  const routed = routeWords("whatsapp", said, false);
+  const words = routed.step === 2 && routed.command === "thanks" ? thanksReply(languageOf(said))
+    : routed.step === 4 || routed.step === 5 || (routed.step === 2 && routed.command !== "greeting" && routed.command !== "help") ? cannotAnswerHere(languageOf(said))
+    : REPLY_TO_MESSAGE;
+  await hint(ws, personId, words);
   return { outcome: "hint", deliveryId: null };
 }

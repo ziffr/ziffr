@@ -11,12 +11,13 @@
 // anything; Undo still takes a value back.
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
+import { answerUnasked } from "./chat-route";
 import { captureValue, capturedWords, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
 import { captureAnswer } from "./capture-words";
 import { formatValue } from "./format";
 import { finishKeptMessage } from "./kept-message-finish";
-import { listKeptMessages, type KeptMessage } from "./kept-messages";
+import { claimKeptMessage, discardKeptMessage, listKeptMessages, type KeptMessage } from "./kept-messages";
 import { acceptMetricOffer, metricOffer, NO_LONGER_OFFERED } from "./metric-offer";
 import { periodLabel, periodStart, JANUARY } from "./periods";
 import { mayAnswer } from "./practice";
@@ -38,6 +39,9 @@ const UNDO = /^u:(\d{1,15}):(\d{8}):(\d{1,15})$/;
 /** A yes to a new Metric: the Kept Message, the part's place and a check of the words it was offered for. */
 const CREATE = /^n:([A-Za-z0-9_-]{22}):(\d{1,2}):([0-9a-f]{8})$/;
 
+/** A no to "Did you mean to record 42 for Revenue?": the Kept Message, which is let go, and nothing is recorded. */
+const DISMISS = /^x:([A-Za-z0-9_-]{22})$/;
+
 const packId = (uuid: string) => Buffer.from(uuid.replaceAll("-", ""), "hex").toString("base64url");
 const unpackId = (packed: string) => {
   const hex = Buffer.from(packed, "base64url").toString("hex");
@@ -51,18 +55,30 @@ const unpackDay = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)
 export type CapturePress =
   | { kind: "undo"; metricId: number; period: string; recording: number }
   | { kind: "choice"; keptId: string; part: number; metricId: string; day: string | null; check: string }
-  | { kind: "create"; keptId: string; part: number; check: string };
+  | { kind: "create"; keptId: string; part: number; check: string }
+  | { kind: "dismiss"; keptId: string };
 
 /** Reads what a button carries, which is untrusted: null for anything that is not exactly one of these buttons. */
 export function readCapturePress(data: string): CapturePress | null {
   const undo = UNDO.exec(data);
   if (undo) return { kind: "undo", metricId: Number(undo[1]), period: unpackDay(undo[2]), recording: Number(undo[3]) };
+  const dismiss = DISMISS.exec(data);
+  if (dismiss) return { kind: "dismiss", keptId: unpackId(dismiss[1]) };
   const create = CREATE.exec(data);
   if (create) return { kind: "create", keptId: unpackId(create[1]), part: Number(create[2]), check: create[3] };
   const choice = CHOICE.exec(data);
   if (!choice) return null;
   const [, packed, place, metricId, day, check] = choice;
   return { kind: "choice", keptId: unpackId(packed), part: Number(place), metricId, day: day ?? null, check };
+}
+
+/** The Yes and No buttons of "Did you mean to record ...?": a Yes is the ordinary choice button for the Kept Message
+ * holding `words` (a Metric's name and a number, which reads as one value), so it records only through the same checks. */
+export function didYouMeanButtons(keptId: string, metricId: number, words: string, labels: { yes: string; no: string }): CaptureButton[] {
+  return [
+    { label: labels.yes, data: `k:${packId(keptId)}:0:${metricId}::${checkOf(words)}` },
+    { label: labels.no, data: `x:${packId(keptId)}` },
+  ];
 }
 
 /** One button below an answer: what it says and what it carries. */
@@ -239,6 +255,12 @@ export async function takeAmong(
     return at("limited");
   }
   try {
+    // The router decides first (spec 0119): a question is never recorded as a value.
+    const routed = await answerUnasked(actor, chat, text);
+    if (routed) {
+      await say(actor, routed);
+      return at("asked");
+    }
     const { parts } = await captureValue(actor, { message: text, source: chat, sender }, effects);
     await say(actor, await captureReplies(actor, text, parts));
     return at(captureWent(parts) ? "captured" : "asked");
@@ -273,6 +295,18 @@ export async function pressAmong(senders: Actor[], press: CapturePress, from: Ca
       return undone.outcome === "refused" ? { ...undone, actor } : { outcome: "undone", actor, replies: [{ text: undone.said, buttons: [] }] };
     }
     return { outcome: "wrong_user" };
+  }
+  if (press.kind === "dismiss") {
+    for (const actor of senders) {
+      if (!(await listKeptMessages(actor)).some((k) => k.id === press.keptId)) continue;
+      const no = await captureBarred(actor, chat, destination);
+      if (no) return { outcome: no, actor };
+      // A Yes may be recording this message right now: then stay silent and leave it be.
+      if ((await claimKeptMessage(actor, press.keptId)) === "busy") return { outcome: "ignored", actor };
+      await discardKeptMessage(actor, press.keptId);
+      return { outcome: "asked", actor, replies: [{ text: "Nothing was recorded.", buttons: [] }] };
+    }
+    return { outcome: "refused", actor: senders[0], notice: "That message is no longer kept." };
   }
   for (const actor of senders) {
     // Only the person's own Kept Messages are looked at.
