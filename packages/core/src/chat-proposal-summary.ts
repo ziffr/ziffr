@@ -86,7 +86,7 @@ export function shownMetricName(name: string, key: string, writable: readonly { 
 export type BeforeState = { kind: "empty" } | { kind: "value"; value: number } | { kind: "exists" } | { kind: "unknown" };
 
 /** What the dry run of the core said would happen. */
-export type DryRunOutcome = "recorded" | "wait_for_approval" | "added_to_existing";
+export type DryRunOutcome = "recorded" | "wait_for_approval" | "may_wait_for_approval" | "added_to_existing";
 
 /** One value of a record proposal, as Ziffr holds it. */
 export type RecordSummaryItem = {
@@ -148,6 +148,7 @@ function line(i: RecordSummaryItem, ctx: SummaryContext, several: boolean): stri
   if (before) notes.push(before);
   const wait = i.outcome === "wait_for_approval" ? (several ? say(l, "waits for approval", "wartet auf Freigabe") : "") : "";
   if (wait) notes.push(wait);
+  if (i.outcome === "may_wait_for_approval" && several) notes.push(say(l, "may wait for approval", "wartet ggf. auf Freigabe"));
   const where = `${name(ctx, i.metricKey, i.metricName)}, ${escapeForChannel(i.periodLabel, ctx.channel, 40)}`;
   const adds = i.addsUp || i.outcome === "added_to_existing";
   const what = adds ? say(l, `adds ${shown} to what is there`, `fügt ${shown} zu dem hinzu, was da ist`) : shown;
@@ -155,12 +156,15 @@ function line(i: RecordSummaryItem, ctx: SummaryContext, several: boolean): stri
 }
 
 const approvalSentence = (l: SummaryLanguage) => say(l, "It will wait for approval.", "Es wartet auf Freigabe.");
+// Only unusual values are approved here and whether this one is unusual is decided when it is recorded, so nothing firmer is promised.
+const mayApprovalSentence = (l: SummaryLanguage) => say(l, "It may wait for approval if it looks unusual.", "Es wartet auf Freigabe, falls der Wert ungewöhnlich wirkt.");
 
 /** The summary of a proposal to record values: plain words from typed fields only, with Yes and No. */
 export function summariseRecord(items: readonly RecordSummaryItem[], ctx: SummaryContext): ProposalSummary {
   const l = ctx.language;
   const workspace = ctx.workspaceName ? [`${say(l, "Workspace", "Workspace")}: ${escapeForChannel(ctx.workspaceName, ctx.channel)}`] : [];
   const waits = items.some((i) => i.outcome === "wait_for_approval");
+  const mayWait = !waits && items.some((i) => i.outcome === "may_wait_for_approval");
   const yes = items.length > 1 ? say(l, "Yes, record all", "Ja, alle eintragen") : say(l, "Yes, record it", "Ja, eintragen");
   const no = say(l, "No", "Nein");
   if (items.length === 1) {
@@ -172,7 +176,7 @@ export function summariseRecord(items: readonly RecordSummaryItem[], ctx: Summar
     const token = i.token !== undefined && i.token !== "" && i.token !== plainShown ? ` ${say(l, `(you wrote "${escapeForChannel(i.token, ctx.channel, 24)}")`, `(du hast „${escapeForChannel(i.token, ctx.channel, 24)}“ geschrieben)`)}` : "";
     const head = adds ? say(l, `Add ${shown} to ${where}?`, `${shown} zu ${where} hinzufügen?`) : say(l, `Record ${shown} for ${where}?`, `${shown} für ${where} eintragen?`);
     const before = beforeWords(i, ctx);
-    const text = [`${head}${token}${before ? ` ${before.charAt(0).toUpperCase()}${before.slice(1)}.` : ""}${waits ? ` ${approvalSentence(l)}` : ""}`, ...workspace].join("\n");
+    const text = [`${head}${token}${before ? ` ${before.charAt(0).toUpperCase()}${before.slice(1)}.` : ""}${waits ? ` ${approvalSentence(l)}` : mayWait ? ` ${mayApprovalSentence(l)}` : ""}`, ...workspace].join("\n");
     return { text, yes, no };
   }
   const head = say(l, `${items.length} changes, ready to record:`, `${items.length} Änderungen, bereit zum Eintragen:`);

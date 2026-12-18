@@ -20,7 +20,7 @@ export type SeenState = { seen: "empty" | "value" | "unknown"; value?: number };
 
 /** The state of one Metric and period before a value is recorded, or the words that refuse it. */
 export type ChatRecordState =
-  | { ok: true; addsUp: boolean; waits: boolean; before: BeforeState; mayReadBefore: boolean; seen: SeenState }
+  | { ok: true; addsUp: boolean; waits: boolean; mayWait?: boolean; before: BeforeState; mayReadBefore: boolean; seen: SeenState }
   | { ok: false; words: string };
 
 /** A Metric the asker sees, or null: one they may not see answers as one that does not exist. */
@@ -29,6 +29,13 @@ async function visibleMetric(actor: Actor, slug: string) {
   const metric = metrics.find((m) => m.slug === slug);
   if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) return null;
   return metric;
+}
+
+/** Whether a value for the period `start` waits for approval, or may (an Approve step for unusual values only). Only a real Approver counts: `approver` is
+ * left empty where nobody but the asker is named, and then the value is recorded or self-checked at once. */
+export function approvalOutlook(outlook: Awaited<ReturnType<typeof valueOutlook>>, start: string): { waits: boolean; mayWait: boolean } {
+  const open = Boolean(outlook?.approver) && !outlook?.soFar?.(start);
+  return { waits: open && Boolean(outlook?.every), mayWait: open && !outlook?.every && outlook?.check != null };
 }
 
 /** What recording a value for this Metric and period would meet now: the rule for a second value, a locked period, the Approval rule and
@@ -50,8 +57,10 @@ export async function chatRecordState(actor: Actor, slug: string, start: string)
     } catch (e) { if (!(e instanceof Forbidden)) throw e; }
     if (before.kind !== "empty" && before.kind !== "unknown" && metric.submission_rule === "reject") return { ok: false, words: REFUSED.rejected_duplicate };
   }
-  const outlook = await valueOutlook(metric.id, actor.personId).catch(() => null);
-  return { ok: true, addsUp, waits: Boolean(outlook?.approves && outlook.every && !outlook.soFar?.(start)), before, mayReadBefore: before.kind === "value", seen };
+  // A Metric without a Workflow gives null (its values are published as they come); a failure to read is not "no approval": nothing is promised then.
+  let outlook: Awaited<ReturnType<typeof valueOutlook>>;
+  try { outlook = await valueOutlook(metric.id, actor.personId); } catch { return { ok: false, words: "I could not read how this Metric is approved, so I cannot prepare a value for it." }; }
+  return { ok: true, addsUp, ...approvalOutlook(outlook, start), before, mayReadBefore: before.kind === "value", seen };
 }
 
 /** The periods of this Metric that the person's message names, as first days: the same span, or a day inside one. A model's period counts only

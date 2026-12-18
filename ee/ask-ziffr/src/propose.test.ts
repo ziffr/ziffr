@@ -160,6 +160,13 @@ describe("the state before, read as the asker", () => {
     if (out.kind !== "proposal") throw new Error("no proposal");
     expect(out.summary.text).toMatch(/wait for approval/i);
   });
+  it("says it may wait for approval where only unusual values are approved", async () => {
+    const { e } = one({ recordState: async () => ({ ok: true, addsUp: false, waits: false, mayWait: true, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }) });
+    const out = await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] });
+    if (out.kind !== "proposal") throw new Error("no proposal");
+    expect(out.summary.text).toMatch(/may wait for approval/i);
+    expect(out.summary.text).not.toMatch(/will wait/i);
+  });
   it("makes no proposal where the state is refused (locked, a rule)", async () => {
     const { e, made } = one({ recordState: async () => ({ ok: false, words: "That period is locked, so I cannot prepare a value for it." }) });
     expect(await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] })).toEqual({ kind: "ask", words: "That period is locked, so I cannot prepare a value for it." });
@@ -193,6 +200,13 @@ describe("the period of a value comes from the person's message", () => {
     const other = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42, period: "2026-05-01" }] }, ["2026-11-01"]);
     expect(other.out).toEqual({ kind: "ask", words: "Which period?" });
     expect(other.made).toHaveLength(0);
+  });
+  it("takes \"current\" where the message names the current period, and asks where it names another", async () => {
+    const same = await sets("revenue 42 this month", { values: [{ slug: "revenue", value: 42, period: "current" }] }, ["2026-12-01"]);
+    expect(same.out.kind).toBe("proposal");
+    expect(same.made[0]).toMatchObject({ args: { items: [{ period: "2026-12-01" }] } });
+    const other = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42, period: "current" }] }, ["2026-11-01"]);
+    expect(other.out).toEqual({ kind: "ask", words: "Which period?" });
   });
   it("asks which period when the message names one and the model left it out", async () => {
     const left = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42 }] }, ["2026-11-01"]);

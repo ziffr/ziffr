@@ -1,7 +1,8 @@
 // The state a Chat Proposal reads before it is made, against the real database (GLOSSARY: Chat Proposal, Undo, In-period Aggregation):
 // what a person may read of what stands there, the add-up Metric that shows nothing, the rule for a second value and the recording an Undo takes back.
-import { afterEach, describe, expect, it } from "vitest";
-import "./workflow-engine";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as engine from "./workflow-engine";
+import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { submitObservation } from "./api-submissions";
 import { chatPeriodsNamed, chatRecordState, chatUndoTarget } from "./chat-proposal-state";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
@@ -23,8 +24,11 @@ async function setup(rule: SubmissionRule = "overwrite") {
   await w.share(m.id, ann);
   const actor = w.actor(ann, "member");
   const send = async (value: number) => expect(await submitObservation(actor, m.slug, { value, period }, quiet())).toMatchObject({ ok: true });
-  return { w, m, actor, send };
+  return { w, m, actor, send, owner };
 }
+
+// Lets one test make the outlook fail while every other call reads it for real.
+vi.mock("./workflow-engine", async (orig) => { const real = await orig<typeof import("./workflow-engine")>(); return { ...real, valueOutlook: vi.fn(real.valueOutlook) }; });
 
 describe("chatRecordState", () => {
   it("reads an empty period and a value the asker may read, as the asker", async () => {
@@ -50,6 +54,45 @@ describe("chatRecordState", () => {
     const stranger = s.w.actor(await s.w.person("member"), "member");
     expect(await chatRecordState(stranger, s.m.slug, period)).toMatchObject({ ok: false });
     expect(await chatUndoTarget(stranger, s.m.slug, null)).toBeNull();
+  });
+});
+
+describe("chatRecordState and approval", () => {
+  /** Ann submits Revenue; the Workflow's Approve step names `named` (people are made here, `ann` stands for the asker) with the given rule. */
+  async function flow(named: "ann" | "ben", values: "every" | "unusual") {
+    const s = await setup();
+    const ben = await s.w.person("admin");
+    const owner = s.w.actor(s.owner, "owner");
+    const steps = [...(values === "unusual" ? [{ type: "check" as const, changePct: 50, outsideTarget: false }] : []), { type: "approve" as const, approvers: [named === "ann" ? s.actor.personId : ben], values }, { type: "publish" as const, lock: false }];
+    const wf = await saveWorkflow(owner, null, "Close", { dueWorkingDays: 2, steps });
+    await setMetricWorkflow(owner, s.m.id, wf);
+    return s;
+  }
+  it("says no wait where the asker is the only Approver named and owns the Metric (nobody else can approve)", async () => {
+    const w = await workspace();
+    cleanups.push(w.cleanup);
+    const alice = await w.person("owner");
+    const m = await w.metric(alice, { submission_rule: "overwrite" });
+    const actor = w.actor(alice, "owner");
+    await setMetricWorkflow(actor, m.id, await saveWorkflow(actor, null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [alice], values: "every" }, { type: "publish", lock: false }] }));
+    expect(await chatRecordState(actor, m.slug, period)).toMatchObject({ ok: true, waits: false, mayWait: false });
+  });
+  it("says it waits where only the asker is named but the Metric's owner can approve instead", async () => {
+    const s = await flow("ann", "every");
+    expect(await chatRecordState(s.actor, s.m.slug, period)).toMatchObject({ ok: true, waits: true });
+  });
+  it("says it waits where another person approves every value", async () => {
+    const s = await flow("ben", "every");
+    expect(await chatRecordState(s.actor, s.m.slug, period)).toMatchObject({ ok: true, waits: true });
+  });
+  it("says it may wait where only unusual values are approved by another person", async () => {
+    const s = await flow("ben", "unusual");
+    expect(await chatRecordState(s.actor, s.m.slug, period)).toMatchObject({ ok: true, waits: false, mayWait: true });
+  });
+  it("refuses, and promises nothing, where the outlook cannot be read", async () => {
+    const s = await setup();
+    vi.mocked(engine.valueOutlook).mockRejectedValueOnce(new Error("down"));
+    expect(await chatRecordState(s.actor, s.m.slug, period)).toMatchObject({ ok: false, words: expect.stringContaining("could not read how this Metric is approved") });
   });
 });
 

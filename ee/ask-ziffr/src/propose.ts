@@ -148,16 +148,18 @@ async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSour
     // The period comes from the person's words, never from the model alone: the model's period counts only where the message names the same one; with no period in the message the current one is meant.
     const given = items[at].period;
     const named = await env.periodsNamed(actor, m, message);
-    if (given === undefined || given === "current" ? named.length > 0 : false) return { kind: "ask", words: whichPeriod(l) };
+    // No period from the model while the message names one: ask. "current" is resolved like any word and counts where the message names that very period ("this month").
+    if (given === undefined && named.length > 0) return { kind: "ask", words: whichPeriod(l) };
     const p = await env.period(actor, m, given ?? "current");
     if (!p.ok) return { kind: "ask", words: p.words };
-    if (given !== undefined && given !== "current" && !named.includes(p.start)) return { kind: "ask", words: whichPeriod(l) };
+    if (given !== undefined && named.length > 0 && !named.includes(p.start)) return { kind: "ask", words: whichPeriod(l) };
+    if (given !== undefined && given !== "current" && named.length === 0) return { kind: "ask", words: whichPeriod(l) };
     // What stands there now, as the asker may read it (never a value they may not), so the summary and the executor's stale check say the truth.
     const state = await env.recordState(actor, m, p.start);
     if (!state.ok) return { kind: "ask", words: state.words };
     args.items.push({ metric: m.slug, value: checked.values[at].value, period: p.start });
     seenItems.push({ metric: m.slug, period: p.start, ...state.seen });
-    summaryItems.push({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, value: checked.values[at].value, token: checked.values[at].token, unit: m.unit, before: state.before, mayReadBefore: state.mayReadBefore, addsUp: state.addsUp, outcome: state.waits ? "wait_for_approval" : state.addsUp ? "added_to_existing" : "recorded" });
+    summaryItems.push({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, value: checked.values[at].value, token: checked.values[at].token, unit: m.unit, before: state.before, mayReadBefore: state.mayReadBefore, addsUp: state.addsUp, outcome: state.waits ? "wait_for_approval" : state.mayWait ? "may_wait_for_approval" : state.addsUp ? "added_to_existing" : "recorded" });
   }
   const summary = summariseRecord(summaryItems, summaryCtx);
   const before = { items: seenItems };
