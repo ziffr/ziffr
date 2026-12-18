@@ -2,11 +2,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey: vi.fn(), saveAskKey: vi.fn(), setAskEnabled: vi.fn(), setAskLimits: vi.fn() }));
+vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey: vi.fn(), saveAskKey: vi.fn(), setAskEnabled: vi.fn(), setAskChatWrites: vi.fn(), setAskLimits: vi.fn() }));
 import { AskZiffrSection, privacyNotice, type AskZiffrView } from "./ask-ziffr";
 
 const html = (view: AskZiffrView) => renderToStaticMarkup(<AskZiffrSection view={view} />);
-const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", numberStyle: "1,234.5", enabled: true, capPerson: 30, capWorkspace: 300, usage: [], ...over });
+const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", numberStyle: "1,234.5", enabled: true, chatWrites: false, chatCaps: { personProposals: 20, workspaceProposals: 200, personWrites: 30, workspaceWrites: 300 }, capPerson: 30, capWorkspace: 300, usage: [], ...over });
 
 describe("AskZiffrSection", () => {
   it("says the plan does not include it and shows no key field", () => {
@@ -47,9 +47,20 @@ describe("AskZiffrSection", () => {
   });
 
   it("lists usage by person and day with questions and tokens, and no question text", () => {
-    const h = html(key({ usage: [{ day: "2026-12-16", person: "Anna", questions: 1, tokens: 1234 }, { day: "2026-12-15", person: null, questions: 2, tokens: 10 }] }));
+    const h = html(key({ usage: [{ day: "2026-12-16", person: "Anna", questions: 1, tokens: 1234, proposals: 2, writes: 3 }, { day: "2026-12-15", person: null, questions: 2, tokens: 10, proposals: 0, writes: 0 }] }));
     expect(h).toContain("16 Dec 2026 · Anna");
     expect(h).toContain("1 question · 1,234 tokens");
     expect(h).toContain("A person who left");
+    expect(h).toContain("2 prepared changes, 3 values");
+  });
+
+  it("shows Chat writes off to begin with, with the plain words and the daily limits", () => {
+    const h = html(key());
+    expect(h).toContain("Off: it only answers.");
+    expect(h).toContain("Chat writes are off.");
+    expect(h).toContain("Switch Chat writes on");
+    expect(h).toContain("20 prepared changes and 30 values");
+    expect(html(key({ chatWrites: true }))).toContain("Switch Chat writes off");
+    expect(html(key({ enabled: false }))).toMatch(/<button[^>]*disabled[^>]*>Switch Chat writes on/);
   });
 });

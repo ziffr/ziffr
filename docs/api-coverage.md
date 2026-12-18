@@ -870,6 +870,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `replaceModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `chatWritesRefusal` (model-key.ts): the check that stops a Chat Proposal from being confirmed (spec 0123, ticket 6); the chat apps reach it through the confirm step, not an API route
 - `openModelKeyForLoop` (model-key.ts): opens the sealed Model Key for one question of Ask Ziffr in a chat app (spec 0119, ticket 11); the key is never returned to a person, so no route reaches it
 - `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it
 - `recordAsk` (ask-usage.ts): counts one question of Ask Ziffr and writes its sealed log row (spec 0119, ticket 11); only the model loop calls it, so no route reaches it

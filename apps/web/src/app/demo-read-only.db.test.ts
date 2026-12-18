@@ -528,6 +528,7 @@ const CASES: Record<string, Case> = {
   "ask-ziffr-actions:replaceAskKey": { blocked: () => [{ provider: "anthropic", key: "sk-ant-demo", privacyAcknowledged: true }] },
   "ask-ziffr-actions:removeAskKey": { blocked: () => [] },
   "ask-ziffr-actions:setAskEnabled": { blocked: () => [false] },
+  "ask-ziffr-actions:setAskChatWrites": { blocked: () => [false] },
   "ask-ziffr-actions:setAskLimits": { blocked: () => [5, 50] },
   "settings-actions:renameOrganisation": { blocked: () => ["org-id", "Name"] },
   "organisation/people/actions:makeOrganisationAdmin": { blocked: () => ["person-id"] },

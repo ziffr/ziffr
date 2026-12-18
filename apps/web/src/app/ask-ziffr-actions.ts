@@ -7,7 +7,7 @@ import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { isModelProvider } from "@ziffr/core/model-provider";
-import { removeModelKey, replaceModelKey, saveModelKey, setModelKeyEnabled } from "@ziffr/core/model-key";
+import { removeModelKey, replaceModelKey, saveModelKey, setChatWrites, setModelKeyEnabled } from "@ziffr/core/model-key";
 import { setAskCaps } from "@ziffr/core/ask-usage";
 
 /** What the form sends to add or replace a key. */
@@ -70,6 +70,16 @@ export async function setAskLimits(person: number, workspace: number) {
     const actor = await currentActor();
     refuseInDemo(actor, "ask-ziffr-actions:setAskLimits");
     await setAskCaps(actor, { person: Number(person), workspace: Number(workspace) });
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Chat writes (spec 0123): lets Ask Ziffr prepare changes for people to confirm in chat; off by default. The core checks Owner or Admin and the plan. */
+export async function setAskChatWrites(on: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:setAskChatWrites");
+    await setChatWrites(actor, on === true);
     revalidatePath("/settings/workspace");
   });
 }

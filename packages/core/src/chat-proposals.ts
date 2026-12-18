@@ -13,6 +13,7 @@ import { workspaceCipher } from "./workspace-keys";
 import { isMemberOf } from "./page-data";
 import { personBlockedIn } from "./user-block";
 import { trialEnded } from "./trials";
+import { chatWritesRefusal } from "./model-key";
 import { askZiffrInstallationOn } from "./ask-ziffr-switch";
 import { refuseInDemo } from "./demo";
 import { assertNotMadeUp } from "./made-up-person";
@@ -47,9 +48,9 @@ export type ChatProposalExecutor = {
 /** A check that says no in plain words, or null where it has nothing against it. */
 export type ChatProposalGuards = (actor: Actor) => Promise<string | null>;
 
-/** Whether the Workspace's "chat writes" switch is on, as plain words for "off", else null. It is ticket 6's to implement (the setting does
- * not exist yet), so by default writes are OFF and nothing runs. Kept apart from the checks below so that replacing it cannot skip them. */
-export const defaultChatWritesOn: ChatProposalGuards = async () => "Recording in chat is switched off for this Workspace.";
+/** Whether the Workspace's Chat writes switch is on (with Ask Ziffr on, a key and the plan), as plain words for "off", else null. Kept apart
+ * from the checks below so that a test can replace it, but the default is the real check and says off on any error. */
+export const defaultChatWritesOn: ChatProposalGuards = (actor) => chatWritesRefusal(actor);
 
 /** The checks every press of Yes passes, in this order and always: the person is a member now, is not blocked (account or Organisation Block),
  * the trial or plan has not ended, Ask Ziffr is on for the installation, then the Workspace's chat writes switch. An extra guard from the caller

@@ -27,7 +27,7 @@ export type ModelKeyStatus =
       canManage: true; set: false; active: false;
     }
   | {
-      canManage: true; set: true; active: boolean; provider: ModelProviderId; lastFour: string; enabled: boolean;
+      canManage: true; set: true; active: boolean; provider: ModelProviderId; lastFour: string; enabled: boolean; chatWrites: boolean;
       capPerson: number; capWorkspace: number; setAt: string; setBy: string | null; lastOkAt: string | null; lastError: string | null; privacyAcknowledgedAt: string;
     };
 
@@ -41,7 +41,7 @@ async function mayManage(actor: Actor): Promise<void> {
 }
 
 /** The columns a status may read: the sealed key is not among them. */
-const STATUS_COLUMNS = "provider, last_four, enabled, daily_cap_person, daily_cap_workspace, set_at, set_by, last_ok_at, last_error, privacy_ack_at";
+const STATUS_COLUMNS = "provider, last_four, enabled, chat_writes, daily_cap_person, daily_cap_workspace, set_at, set_by, last_ok_at, last_error, privacy_ack_at";
 
 async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fetchImpl?: ModelFetch): Promise<void> {
   await mayManage(actor);
@@ -112,6 +112,35 @@ export async function setModelKeyEnabled(actor: Actor, enabled: boolean): Promis
   await audit(actor, { kind: enabled ? "ask_ziffr.enabled" : "ask_ziffr.disabled", object: { type: "workspace", id: actor.workspaceId } });
 }
 
+/** Chat writes (spec 0123): switches the Workspace's permission for Ask Ziffr to prepare changes for people to confirm in chat. Owner or Admin
+ * only; switching on needs the plan and Ask Ziffr itself on, switching off always works. OFF is the default. */
+export async function setChatWrites(actor: Actor, on: boolean): Promise<void> {
+  await mayManage(actor);
+  if (typeof on !== "boolean") throw new Error("That could not be changed. Try again in a moment.");
+  if (on) await assertFeature(actor, "ask_with_own_key");
+  const { data: row, error: readError } = await db().from("workspace_model_keys").select("enabled").eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (readError) throw new Error("That could not be changed. Try again in a moment.");
+  if (!row) throw new Error("There is no key yet. Add one first.");
+  if (on && !row.enabled) throw new Error("Switch Ask Ziffr on first.");
+  const { error } = await db().from("workspace_model_keys").update({ chat_writes: on }).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("That could not be changed. Try again in a moment.");
+  await audit(actor, { kind: on ? "ask_ziffr.chat_writes_on" : "ask_ziffr.chat_writes_off", object: { type: "workspace", id: actor.workspaceId } });
+}
+
+/** Plain words for why Chat writes are off for this Workspace, or null where they are on: Ask Ziffr switched on, the Workspace's Chat writes
+ * switch on, a key set and the plan. Any error reads as off (deny by default). The Installation switch is checked by the caller beside it. */
+export async function chatWritesRefusal(actor: Actor): Promise<string | null> {
+  const off = "Recording in chat is switched off for this Workspace.";
+  try {
+    const { data, error } = await db().from("workspace_model_keys").select("enabled, chat_writes").eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (error || !data || data.enabled !== true || data.chat_writes !== true) return off;
+    const plan = (await featureAccess(actor, "ask_with_own_key")).value;
+    return plan === false || plan === 0 || plan === null || plan === undefined ? off : null;
+  } catch {
+    return off;
+  }
+}
+
 /** What may be shown of the Workspace's key: for an Owner or Admin its last four characters, when it was set, on or off and the caps;
  * for anyone else only whether Ask Ziffr has a key in use. Never the key. */
 export async function modelKeyStatus(actor: Actor): Promise<ModelKeyStatus> {
@@ -121,7 +150,7 @@ export async function modelKeyStatus(actor: Actor): Promise<ModelKeyStatus> {
   if (!manage) return { canManage: false, active: !!data?.enabled };
   if (!data) return { canManage: true, set: false, active: false };
   return {
-    canManage: true, set: true, active: !!data.enabled, provider: data.provider as ModelProviderId, lastFour: String(data.last_four), enabled: !!data.enabled,
+    canManage: true, set: true, active: !!data.enabled, provider: data.provider as ModelProviderId, lastFour: String(data.last_four), enabled: !!data.enabled, chatWrites: data.chat_writes === true,
     capPerson: Number(data.daily_cap_person), capWorkspace: Number(data.daily_cap_workspace), setAt: String(data.set_at), setBy: (data.set_by as string | null) ?? null,
     lastOkAt: (data.last_ok_at as string | null) ?? null, lastError: (data.last_error as string | null) ?? null, privacyAcknowledgedAt: String(data.privacy_ack_at),
   };

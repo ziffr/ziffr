@@ -12,13 +12,15 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { removeAskKey, replaceAskKey, saveAskKey, setAskEnabled, setAskLimits } from "@/app/ask-ziffr-actions";
+import { removeAskKey, replaceAskKey, saveAskKey, setAskChatWrites, setAskEnabled, setAskLimits } from "@/app/ask-ziffr-actions";
 
 /** What the section needs, all read on the server for an Owner or Admin. */
 export type AskZiffrView =
   | { kind: "no-plan" }
   | { kind: "no-key"; providerName: string }
-  | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; capPerson: number; capWorkspace: number; usage: { day: string; person: string | null; questions: number; tokens: number }[] };
+  | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
+type ChatCaps = { personProposals: number; workspaceProposals: number; personWrites: number; workspaceWrites: number };
+type UsageRow = { day: string; person: string | null; questions: number; tokens: number; proposals: number; writes: number };
 
 const INTRO = "Ask Ziffr answers questions in your chat app. \"How are we doing\" is free and needs no key. For other open questions, add your own key from your model provider: it answers them there, only with what the person asking may see. The provider you choose is your own processor, not a sub-processor of Ziffr: Ziffr passes it only what is needed to answer a question, on your instruction.";
 
@@ -82,8 +84,24 @@ function Caps({ person, workspace }: { person: number; workspace: number }) {
   );
 }
 
+/** Chat writes: its own switch, off to begin with, and the fixed daily limits that go with it. */
+function ChatWrites({ on, askOn, caps: c }: { on: boolean; askOn: boolean; caps: ChatCaps }) {
+  const [pending, start] = useTransition();
+  const act = () => start(async () => {
+    try { unwrap(await setAskChatWrites(!on)); toast.success(on ? "Chat writes are off" : "Chat writes are on"); } catch (err) { toast.error("Not done", { description: shown(err) }); }
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">Chat writes</h3>
+      <p className="text-sm text-muted-foreground">Ask Ziffr may prepare changes for people to confirm in the chat. Off: it only answers. Chat writes are {on ? "on" : "off"}.</p>
+      <p className="text-sm text-muted-foreground">Each change is shown first, and nothing is recorded until the person who asked presses Yes. A day allows {c.personProposals} prepared changes and {c.personWrites} values for one person, and {c.workspaceProposals} changes and {c.workspaceWrites} values for the Workspace.</p>
+      <div><Button type="button" variant={on ? "outline" : "default"} className="min-h-11" disabled={pending || (!on && !askOn)} aria-pressed={on} onClick={act}>{on ? "Switch Chat writes off" : "Switch Chat writes on"}</Button></div>
+    </div>
+  );
+}
+
 /** The last 30 days, by person and day: questions and tokens, never a question's text. */
-function Usage({ rows, numberStyle }: { numberStyle: NumberStyle; rows: { day: string; person: string | null; questions: number; tokens: number }[] }) {
+function Usage({ rows, numberStyle }: { numberStyle: NumberStyle; rows: UsageRow[] }) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">Last 30 days</h3>
@@ -92,7 +110,7 @@ function Usage({ rows, numberStyle }: { numberStyle: NumberStyle; rows: { day: s
           {rows.map((r, i) => (
             <li key={`${r.day}-${r.person ?? "erased"}-${i}`} className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-0.5 py-1.5">
               <span className="min-w-0 break-words">{day(r.day)} · {r.person ?? "A person who left"}</span>
-              <span className="text-muted-foreground">{r.questions} {r.questions === 1 ? "question" : "questions"} · {formatNumber(r.tokens, 0, numberStyle)} tokens</span>
+              <span className="text-muted-foreground">{r.questions} {r.questions === 1 ? "question" : "questions"} · {formatNumber(r.tokens, 0, numberStyle)} tokens{r.proposals > 0 ? ` · ${r.proposals} prepared ${r.proposals === 1 ? "change" : "changes"}, ${r.writes} ${r.writes === 1 ? "value" : "values"}` : ""}</span>
             </li>
           ))}
         </ul>
@@ -132,6 +150,7 @@ function KeySet({ v }: { v: Extract<AskZiffrView, { kind: "key" }> }) {
       )}
       {replacing && <KeyForm providerName={v.providerName} replacing onDone={() => setReplacing(false)} />}
       <Caps person={v.capPerson} workspace={v.capWorkspace} />
+      <ChatWrites on={v.chatWrites} askOn={v.enabled} caps={v.chatCaps} />
       <Usage rows={v.usage} numberStyle={v.numberStyle} />
     </>
   );

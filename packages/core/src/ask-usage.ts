@@ -56,7 +56,7 @@ export async function recordAsk(actor: Actor, r: AskRecord, now = new Date()): P
 export const ASK_CAP_BOUNDS = { person: { min: 1, max: 1000 }, workspace: { min: 1, max: 10000 } } as const;
 
 /** One person's day: questions and tokens, no text. `person` is the name now, or null for a person who was erased. */
-export type AskUsageDay = { day: string; person: string | null; questions: number; tokens: number; refusals: number };
+export type AskUsageDay = { day: string; person: string | null; questions: number; tokens: number; refusals: number; proposals: number; writes: number };
 
 async function mayManage(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
@@ -85,7 +85,7 @@ export async function askUsageLast30Days(actor: Actor, now = new Date()): Promis
   assertCan(actor, "manage-members");
   if (actor.viaKey) throw new Forbidden("An Access Key cannot read Ask Ziffr usage.");
   const since = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
-  const { data, error } = await db().from("ask_usage_days").select("person_id, day, questions, input_tokens, output_tokens, refusals").eq("workspace_id", actor.workspaceId).gte("day", since).order("day", { ascending: false }).limit(5000);
+  const { data, error } = await db().from("ask_usage_days").select("person_id, day, questions, input_tokens, output_tokens, refusals, proposals, writes").eq("workspace_id", actor.workspaceId).gte("day", since).order("day", { ascending: false }).limit(5000);
   if (error) throw new Error("The usage could not be read. Try again in a moment.");
   const rows = data ?? [];
   const ids = [...new Set(rows.map((r) => r.person_id as string | null).filter((x): x is string => !!x))];
@@ -101,5 +101,5 @@ export async function askUsageLast30Days(actor: Actor, now = new Date()): Promis
       for (const x of people ?? []) names.set(x.id as string, String(x.name));
     }
   }
-  return rows.map((r) => ({ day: String(r.day), person: r.person_id ? names.get(r.person_id as string) ?? "A person who left" : null, questions: Number(r.questions), tokens: Number(r.input_tokens) + Number(r.output_tokens), refusals: Number(r.refusals) }));
+  return rows.map((r) => ({ day: String(r.day), person: r.person_id ? names.get(r.person_id as string) ?? "A person who left" : null, questions: Number(r.questions), tokens: Number(r.input_tokens) + Number(r.output_tokens), refusals: Number(r.refusals), proposals: Number(r.proposals), writes: Number(r.writes) }));
 }
