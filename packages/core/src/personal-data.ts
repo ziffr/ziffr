@@ -254,6 +254,17 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const groupIds = (await rows(budget, "groups", mine("group_members", "user_id"), "group_id")).map((g) => g.group_id as number);
   const groups = sight && groupIds.length ? (await rows(budget, "groups", () => db().from("groups").select("name").eq("workspace_id", ws).in("id", groupIds))).map((g) => g.name) : [];
 
+  // Ask Ziffr (spec 0119, Privacy): the person's own questions still in the log, opened, and the counts of their days. Only their own rows.
+  const askRows = await rows(budget, "questions to Ask Ziffr", mine("ask_log"));
+  const openAsk = new Map((sight ? await opened("ask_log", ws, askRows) ?? [] : []).map((r) => [r.id, r]));
+  const askCounts = await rows(budget, "Ask Ziffr counts", mine("ask_usage_days"), "day");
+  const askWords = (id: unknown) => {
+    try {
+      const w = JSON.parse(String(openAsk.get(id)?.words ?? "")) as Record<string, unknown>;
+      return { app: w.app, question: w.question, toolsUsed: w.tools, answer: w.answer, outcome: w.outcome };
+    } catch { return {}; }
+  };
+
   const list = async (what: string, table: string, order: string, column = "person_id") => rows(budget, what, mine(table, column), order);
   const keys = (await rows(budget, "access keys", mine("access_keys", "created_by", "id, name, kind, scopes, created_at, expires_on, revoked_at, last_used_at, feed_id"))).filter((k) => k.feed_id === null);
 
@@ -295,6 +306,8 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       const o = openSent.get(r.id);
       return { date: r.created_at, channel: r.connector, kind: r.kind, ...(o ? { subject: scrub(o.subject), ...(OWN_TEXT_KINDS.has(r.kind as string) ? { text: scrub(o.body) } : {}) } : {}) };
     }),
+    questionsToAskZiffr: askRows.map((r) => (openAsk.has(r.id) ? { date: r.asked_at, deletedAfter: r.delete_after, ...askWords(r.id) } : hidden(r.asked_at, "You asked Ask Ziffr a question."))),
+    askZiffrCounts: askCounts.map((r) => ({ day: r.day, questions: r.questions, inputTokens: r.input_tokens, outputTokens: r.output_tokens, refusals: r.refusals })),
     powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),
     personalWebhooks: (await rows(budget, "personal webhooks", mine("webhooks", "owner_id", "id, name, created_at, disabled_at"))).map((w) => ({ ...(sight ? { name: w.name } : {}), created: w.created_at, switchedOff: w.disabled_at })),

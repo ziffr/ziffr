@@ -150,6 +150,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
   ZIFFR_ANALYZE_LAYOUT: (v) => (v === "new" || v === "old" ? null : "Pick which Analyze layout people see."),
+  ZIFFR_ASK_ZIFFR: (v) => (v === "true" || v === "false" ? null : "Pick whether Ask Ziffr is on."),
   ZIFFR_ORGANISATION_ADMIN: (v) => (v === "true" || v === "false" ? null : "Pick whether the Organisation Admin screens are on."),
   ZIFFR_BILLING_AT_ORGANISATION: (v) => (v === "true" || v === "false" ? null : "Pick whether billing is at the Organisation."),
   ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),

@@ -44,11 +44,17 @@ export async function askUsageLast30Days(actor: Actor, now = new Date()): Promis
   if (error) throw new Error("The usage could not be read. Try again in a moment.");
   const rows = data ?? [];
   const ids = [...new Set(rows.map((r) => r.person_id as string | null).filter((x): x is string => !!x))];
+  // Names only for people who are members now: someone who left reads as "A person who left", as an erased person does not read at all.
   const names = new Map<string, string>();
   if (ids.length) {
-    const { data: people, error: e2 } = await db().from("profiles").select("id, name").in("id", ids);
-    if (e2) throw new Error("The usage could not be read. Try again in a moment.");
-    for (const x of people ?? []) names.set(x.id as string, String(x.name));
+    const { data: members, error: e1 } = await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).in("user_id", ids);
+    if (e1) throw new Error("The usage could not be read. Try again in a moment.");
+    const current = (members ?? []).map((m) => m.user_id as string);
+    if (current.length) {
+      const { data: people, error: e2 } = await db().from("profiles").select("id, name").in("id", current);
+      if (e2) throw new Error("The usage could not be read. Try again in a moment.");
+      for (const x of people ?? []) names.set(x.id as string, String(x.name));
+    }
   }
-  return rows.map((r) => ({ day: String(r.day), person: r.person_id ? names.get(r.person_id as string) ?? null : null, questions: Number(r.questions), tokens: Number(r.input_tokens) + Number(r.output_tokens), refusals: Number(r.refusals) }));
+  return rows.map((r) => ({ day: String(r.day), person: r.person_id ? names.get(r.person_id as string) ?? "A person who left" : null, questions: Number(r.questions), tokens: Number(r.input_tokens) + Number(r.output_tokens), refusals: Number(r.refusals) }));
 }
