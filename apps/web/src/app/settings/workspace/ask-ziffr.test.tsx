@@ -6,7 +6,7 @@ vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey
 import { AskZiffrSection, privacyNotice, type AskZiffrView } from "./ask-ziffr";
 
 const html = (view: AskZiffrView) => renderToStaticMarkup(<AskZiffrSection view={view} />);
-const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", enabled: true, capPerson: 30, capWorkspace: 300, usage: [], ...over });
+const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", numberStyle: "1,234.5", enabled: true, capPerson: 30, capWorkspace: 300, usage: [], ...over });
 
 describe("AskZiffrSection", () => {
   it("says the plan does not include it and shows no key field", () => {
@@ -28,9 +28,10 @@ describe("AskZiffrSection", () => {
 
   it("with a key shows only its last four and the date, the switch, Replace and Remove", () => {
     const h = html(key());
-    expect(h).toContain("ending …1234, set on 10 December 2026");
+    expect(h).toContain("ending …1234, set on 10 Dec 2026");
     expect(h).toContain("Ask Ziffr is on");
     expect(h).toContain("Switch off");
+    expect(h).toContain("not a sub-processor of Ziffr");
     expect(h).toContain("Replace key");
     expect(h).toContain("Remove key");
     expect(h).not.toContain('type="password"');
@@ -47,7 +48,7 @@ describe("AskZiffrSection", () => {
 
   it("lists usage by person and day with questions and tokens, and no question text", () => {
     const h = html(key({ usage: [{ day: "2026-12-16", person: "Anna", questions: 1, tokens: 1234 }, { day: "2026-12-15", person: null, questions: 2, tokens: 10 }] }));
-    expect(h).toContain("16 December 2026 · Anna");
+    expect(h).toContain("16 Dec 2026 · Anna");
     expect(h).toContain("1 question · 1,234 tokens");
     expect(h).toContain("A person who left");
   });

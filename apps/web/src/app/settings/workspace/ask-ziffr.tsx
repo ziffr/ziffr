@@ -5,6 +5,8 @@
 // only its last four characters show. The core checks every rule again.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { formatDate, formatNumber } from "@ziffr/core/format";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import { shown, unwrap } from "@/lib/action-error";
 import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
@@ -16,14 +18,14 @@ import { removeAskKey, replaceAskKey, saveAskKey, setAskEnabled, setAskLimits } 
 export type AskZiffrView =
   | { kind: "no-plan" }
   | { kind: "no-key"; providerName: string }
-  | { kind: "key"; providerName: string; lastFour: string; setAt: string; enabled: boolean; capPerson: number; capWorkspace: number; usage: { day: string; person: string | null; questions: number; tokens: number }[] };
+  | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; capPerson: number; capWorkspace: number; usage: { day: string; person: string | null; questions: number; tokens: number }[] };
 
-const INTRO = "Ask Ziffr answers questions in your chat app. \"How are we doing\" is free and needs no key. For other open questions, add your own key from your model provider: it answers them there, only with what the person asking may see.";
+const INTRO = "Ask Ziffr answers questions in your chat app. \"How are we doing\" is free and needs no key. For other open questions, add your own key from your model provider: it answers them there, only with what the person asking may see. The provider you choose is your own processor, not a sub-processor of Ziffr: Ziffr passes it only what is needed to answer a question, on your instruction.";
 
 /** The notice a person ticks before a key can be saved; the words are fixed by the spec. */
 export const privacyNotice = (provider: string) => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account. Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.`;
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const day = (iso: string) => formatDate(iso);
 
 /** The key form: used to add a key and to replace one. Not prefilled; Save stays off until the notice is ticked and a key is typed. */
 function KeyForm({ providerName, replacing, onDone }: { providerName: string; replacing: boolean; onDone: () => void }) {
@@ -42,10 +44,10 @@ function KeyForm({ providerName, replacing, onDone }: { providerName: string; re
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {providerName} key
-        <Input type="password" name="model-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={key} disabled={pending} onChange={(e) => setKey(e.target.value)} className="min-h-11 text-base" />
+        <Input type="password" name="model-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={key} disabled={pending} onChange={(e) => setKey(e.target.value)} className="min-h-11 border-muted-foreground/50 text-base dark:border-muted-foreground/60" />
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => setTicked(v === true)} className="mt-1" />
+        <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => setTicked(v === true)} className="mt-0.5 size-5 border-muted-foreground/50 dark:border-muted-foreground/60" />
         <span className="min-w-0">{privacyNotice(providerName)}</span>
       </label>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
@@ -81,7 +83,7 @@ function Caps({ person, workspace }: { person: number; workspace: number }) {
 }
 
 /** The last 30 days, by person and day: questions and tokens, never a question's text. */
-function Usage({ rows }: { rows: { day: string; person: string | null; questions: number; tokens: number }[] }) {
+function Usage({ rows, numberStyle }: { numberStyle: NumberStyle; rows: { day: string; person: string | null; questions: number; tokens: number }[] }) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">Last 30 days</h3>
@@ -90,7 +92,7 @@ function Usage({ rows }: { rows: { day: string; person: string | null; questions
           {rows.map((r, i) => (
             <li key={`${r.day}-${r.person ?? "erased"}-${i}`} className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-0.5 py-1.5">
               <span className="min-w-0 break-words">{day(r.day)} · {r.person ?? "A person who left"}</span>
-              <span className="text-muted-foreground">{r.questions} {r.questions === 1 ? "question" : "questions"} · {r.tokens.toLocaleString("en-GB")} tokens</span>
+              <span className="text-muted-foreground">{r.questions} {r.questions === 1 ? "question" : "questions"} · {formatNumber(r.tokens, 0, numberStyle)} tokens</span>
             </li>
           ))}
         </ul>
@@ -130,7 +132,7 @@ function KeySet({ v }: { v: Extract<AskZiffrView, { kind: "key" }> }) {
       )}
       {replacing && <KeyForm providerName={v.providerName} replacing onDone={() => setReplacing(false)} />}
       <Caps person={v.capPerson} workspace={v.capWorkspace} />
-      <Usage rows={v.usage} />
+      <Usage rows={v.usage} numberStyle={v.numberStyle} />
     </>
   );
 }
