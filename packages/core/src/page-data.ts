@@ -21,7 +21,9 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures } from "./access";
 import { readRecipe, recipeMetricIds } from "./pinned-analysis";
-import { ownLastCheckInNote } from "./value-notes";
+import { LAST_NOTE_MAX } from "./value-notes";
+import { firstSentence } from "./goal-tile";
+import { isPast, noteEntries, noteThreads } from "./value-note-store";
 import { getMetrics, getObservation, getSeriesOf, heldPeriods } from "./workspace-data";
 import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
@@ -50,7 +52,7 @@ import { standingInWords } from "./stand-in-words";
 import { noteFieldsOn } from "./form-submit";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
-import { ensureWorkspaceKey } from "./workspace-keys";
+import { ensureWorkspaceKey, isSealed } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
 import { personBlockedIn } from "./user-block";
 import { workspaceToday } from "./workspace-clock";
@@ -469,6 +471,29 @@ async function lateForOwner(ws: string, metric: { id: number; submission_rule: M
   return { current: metric.submission_rule === "keep_both" ? null : (latest?.value ?? null), accepting };
 }
 
+/** The note line of a form link holder's own last check-in, for the link's page, which has no signed-in person. Security: `token` must already be a
+ * verified Token row (read by the loader from its code, never built from browser ids); the holder is told only what they wrote themselves, about a value
+ * they sent themselves. Each check, in order, ends with null (no note):
+ *  1. the value (`row`) is the holder's own, of the Token's Metric and period: a row of another Submitter never counts;
+ *  2. the period is not held for Approval (or rejected, or locked): `heldPeriods`, the rule that keeps such a value from the holder's own page, too;
+ *  3. the note stands: not removed, not replaced with its value, not deleted for good (`isPast`);
+ *  4. the note is about that very value and its current words were written by the holder: a note by anyone else, or one the Metric Owner corrected, is not shown;
+ *  5. the words opened (a sealed text that did not open is null, never its ciphertext).
+ * Whatever goes wrong reading is also null. Only one sentence, plain text, cut to LAST_NOTE_MAX. */
+async function ownLastCheckInNote(token: { workspace_id: unknown; submitter_id: unknown }, metricId: number, row: { id: number; period_start: string }): Promise<string | null> {
+  try {
+    const ws = String(token.workspace_id); const submitterId = String(token.submitter_id); const period = row.period_start;
+    const { data: own } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("id", row.id).eq("submitter_id", submitterId).maybeSingle();
+    if (!own) return null; // 1
+    if ((await heldPeriods(ws, metricId)).has(period)) return null; // 2
+    const mine = noteThreads(await noteEntries(ws, metricId, period)).find((t) => !isPast(t) && t.first.observation_id === row.id && t.first.author_id === submitterId && t.latest.author_id === submitterId); // 3, 4
+    const words = mine?.latest.words;
+    return typeof words === "string" && !isSealed(words) ? firstSentence(words, LAST_NOTE_MAX) : null; // 5
+  } catch {
+    return null;
+  }
+}
+
 /** A personal form link's page, for anyone holding the code: the Metric, whose form it is, this period's value, and
  * the periods asked of this Token that still wait (asked-periods.ts). Security: of those, only the periods and their
  * names go out, never a value. Null when the code is unknown or a stand-in's link no longer works. `demoVisit` says whether the request carries a demo visit's
@@ -504,7 +529,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   const held = lastRows?.length ? await heldPeriods(String(token.workspace_id), metric.id) : new Set<string>();
   const lastRow = lastRows ? (await openRows("observations", String(token.workspace_id), lastRows as Record<string, unknown>[])).find((r) => !held.has(String(r.period_start)) && typeof r.value === "number") : undefined;
   // The note of that check-in (ownLastCheckInNote checks, one by one, that it is the holder's own, not held, not erased and opened; null otherwise).
-  const lastNote = lastRow ? await ownLastCheckInNote(String(token.workspace_id), metric.id, String(lastRow.period_start), Number(lastRow.id), token.submitter_id as string) : null;
+  const lastNote = lastRow ? await ownLastCheckInNote(token, metric.id, { id: Number(lastRow.id), period_start: String(lastRow.period_start) }) : null;
   const last = lastRow ? { period: String(lastRow.period_start), value: lastRow.value as number, note: lastNote } : null;
   const standingInFor = await standingInWords(String(token.workspace_id), token as Token);
   // A request that went by several ways and was answered on one says so on the others' form link (#613): the first answer

@@ -375,23 +375,3 @@ export async function lastCheckInNote(actor: Actor, metricId: number, period: st
     return null;
   }
 }
-
-/** The note line of a form link holder's own last check-in, for the link's page, which has no signed-in person. The holder is told only what they wrote
- * themselves, about a value they sent themselves. Each check, in order, ends with null (no note):
- *  1. the value (`observationId`) is the holder's own, of this Metric and period: a row of another Submitter never counts;
- *  2. the period is not held for Approval (or rejected, or locked): `heldPeriods`, the rule that keeps such a value from the holder's own page, too;
- *  3. the note stands: not removed, not replaced with its value, not deleted for good (`isPast`);
- *  4. the note is about that very value and its current words were written by the holder: a note by anyone else, or one the Metric Owner corrected, is not shown;
- *  5. the words opened (a sealed text that did not open is null, never its ciphertext).
- * Whatever goes wrong reading is also null. Only one sentence, plain text, cut to LAST_NOTE_MAX. */
-export async function ownLastCheckInNote(ws: string, metricId: number, period: string, observationId: number, submitterId: string): Promise<string | null> {
-  try {
-    const { data: own } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("id", observationId).eq("submitter_id", submitterId).maybeSingle();
-    if (!own) return null; // 1
-    if ((await heldPeriods(ws, metricId)).has(period)) return null; // 2
-    const mine = noteThreads(await noteEntries(ws, metricId, period)).find((t) => !isPast(t) && t.first.observation_id === observationId && t.first.author_id === submitterId && t.latest.author_id === submitterId); // 3, 4
-    return lineOf(mine?.latest.words); // 5
-  } catch {
-    return null;
-  }
-}
