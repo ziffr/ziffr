@@ -6,11 +6,11 @@ import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { assertFeature } from "./feature-access";
+import { assertFeature, featureAccess } from "./feature-access";
 import { assertNotMadeUp } from "./made-up-person";
 import { assertMayLeave } from "./practice";
 import { secretsKey } from "./secrets";
-import { sealRow } from "./sealed-columns";
+import { openOne, sealRow } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
 import { isModelProvider, keyHasShape, MODEL_KEY_WORDS, testModelKey, type ModelFetch, type ModelProviderId } from "./model-provider";
 
@@ -125,4 +125,33 @@ export async function modelKeyStatus(actor: Actor): Promise<ModelKeyStatus> {
     capPerson: Number(data.daily_cap_person), capWorkspace: Number(data.daily_cap_workspace), setAt: String(data.set_at), setBy: (data.set_by as string | null) ?? null,
     lastOkAt: (data.last_ok_at as string | null) ?? null, lastError: (data.last_error as string | null) ?? null, privacyAcknowledgedAt: String(data.privacy_ack_at),
   };
+}
+
+/** What the model loop gets: the provider, the opened key and the two daily caps. The key lives only in this value, for one question. */
+export type OpenedModelKey = { kind: "ready"; provider: ModelProviderId; key: string; capPerson: number; capWorkspace: number } | { kind: "off" };
+
+/** The ONE place the sealed key is opened (spec 0119, "The key"): for the model loop, as the asker, for one question. Returns "off"
+ * (no answer, the open-question reply follows) where the plan lacks `ask_with_own_key`, the Workspace is a Practice or Showcase one,
+ * there is no key, the switch is off, or the key cannot be opened. The key is never returned by any other function, logged or put in an error. */
+export async function openModelKeyForLoop(actor: Actor): Promise<OpenedModelKey> {
+  const off: OpenedModelKey = { kind: "off" };
+  try {
+    const access = await featureAccess(actor, "ask_with_own_key");
+    if (access.kind !== "flag" || !access.value) return off;
+    await assertMayLeave(actor.workspaceId, "ask_ziffr");
+    const { data, error } = await db().from("workspace_model_keys").select("workspace_id, provider, model_key, enabled, daily_cap_person, daily_cap_workspace").eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (error || !data || !data.enabled || !isModelProvider(data.provider)) return off;
+    const opened = await openOne("workspace_model_keys", actor.workspaceId, data);
+    const key = typeof opened?.model_key === "string" ? opened.model_key : "";
+    if (!keyHasShape(data.provider, key)) return off;
+    return { kind: "ready", provider: data.provider, key, capPerson: Number(data.daily_cap_person), capWorkspace: Number(data.daily_cap_workspace) };
+  } catch {
+    return off;
+  }
+}
+
+/** Remembers, in our own words only, that the provider refused the key or has no credit (shown to the Owner on the settings page), or that it worked. */
+export async function noteModelKeyOutcome(actor: Actor, outcome: "ok" | "refused" | "no_credit"): Promise<void> {
+  const patch = outcome === "ok" ? { last_ok_at: new Date().toISOString(), last_error: null } : { last_error: MODEL_KEY_WORDS[outcome] };
+  await db().from("workspace_model_keys").update(patch).eq("workspace_id", actor.workspaceId);
 }
