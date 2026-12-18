@@ -104,6 +104,8 @@ No new API or MCP. The widgets are Views of data the API already returns. A Dash
 
 ## Phone first (a hard requirement, owner 2026-12-18)
 
+**Phone mock-ups, approved by the owner on 2026-12-18:** the artboard "Phone" of the same canvas (https://claude.ai/artifact/2f1jmMK2djswWhXdJkAK6e): a Dashboard column at 390 wide in three screens, and the tightest cases at 320 wide. Builders match it; the rules below say what it shows.
+
 Every widget in this spec must render well on a phone, and a ticket is not done until it does. On a phone a Dashboard is one column, so each widget is as wide as the screen (320 to 430 px) and as tall as its content. The rules of `docs/guides/phone-screens.md` hold (no sideways page scroll, tap targets of 44 px, fields of 16 px, plain words); on top of them, per widget:
 
 - **Goal gauge (1):** at 320 the arc is about 110 px wide and sits **beside** the facts (Step in words, target verdict, last Step) instead of above them; the ends' words are dropped and only the Step in words remains. No text smaller than 12 px. The Bar/Gauge setting is a 44 px control.
@@ -111,7 +113,7 @@ Every widget in this spec must render well on a phone, and a ticket is not done 
 - **Goals heatmap (3):** the widest one, so it has its own rule. The Goal names stay in view in a column of about 110 px (two lines, wrapping) and the period cells (32 px, the Step written in them) scroll sideways **inside the widget's own box only**, starting at the latest period. At 320 the box opens on the last 5 periods. A cell is a tap target of its own where it has a note; a row opens the Metric page.
 - **What changed (4), Below target (5), Check-in status (6):** single-column lists; the right-hand words ("2 Steps short", "3 days late") drop **under** the name at 320. The small Scale bar in Below target flexes its segments to the width, so a 12-Step Scale still fits.
 - **Then and now (7):** the chart scales to the width; at 320 the axis words are dropped (the tones and the list underneath carry the meaning) and no label is under 11 px.
-- **Everywhere:** light and dark; a View Link, Snapshot and Deck draw the same layout at their size; large and wall-screen cards grow the widget through the widget scale. One browser check per ticket at **390 and 320 wide, light and dark** (screenshots in the pull request), and a phone mock-up of any widget whose phone layout is not obvious from the sketches above, drawn before it is built.
+- **Everywhere:** light and dark; a View Link, Snapshot and Deck draw the same layout at their size; large and wall-screen cards grow the widget through the widget scale. One browser check per ticket at **390 and 320 wide, light and dark** (screenshots in the pull request), and, where a widget's phone layout is not in the approved Phone artboard, a phone mock-up drawn and approved before it is built.
 
 ## Order of work (tickets)
 
