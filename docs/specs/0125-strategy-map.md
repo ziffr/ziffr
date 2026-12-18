@@ -30,7 +30,7 @@ Not a Derived Metric (a formula), not a Total (adds parts), not a Driver (found 
 
 - A link goes from a **contributing** Metric to the Metric it **contributes to**. A Metric may have several of either: the links form a directed graph. **No cycles** (a link that would close one is refused, with the path named).
 - Where a Derived Metric uses another as an input, the arrow is drawn on the map **automatically** and marked "calculated"; nobody enters it twice. A person-made link between the same two Metrics is not needed and is refused as a duplicate.
-- A link is stored in the Workspace of the Metric it contributes to... see "Offered Metrics" for the one case where the two differ. At most 12 links in and 12 out per Metric, and a set number per Workspace, so a map stays readable.
+- A link is stored in the Workspace that holds the Metric it contributes to (an Offered Metric can only be the contributing end, see section 4). At most 12 links in and 12 out per Metric, and a set number per Workspace, so a map stays readable.
 - Created, changed and removed through `packages/core` operations that take the Actor first, written to the Audit Log, available to the API and MCP.
 
 ### 2. Who may make and see a link
