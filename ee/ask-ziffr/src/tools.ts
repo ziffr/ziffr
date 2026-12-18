@@ -9,7 +9,7 @@ import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 /** The most values of one Metric a tool result holds. */
 export const MAX_VALUES = 40;
 /** The most characters of one tool result; a longer one is cut (what is sent to the provider stays small). */
-export const TOOL_RESULT_MAX_CHARS = 6_000;
+const TOOL_RESULT_MAX_CHARS = 6_000;
 /** The caps of one question (spec 0119): tool steps, input and output tokens, and wall time. */
 export const CAPS = { steps: 6, inputTokens: 20_000, outputTokens: 1_500, wallMs: 30_000 } as const;
 
@@ -35,7 +35,7 @@ export const READ_TOOLS: ReadonlySet<string> = new Set(TOOL_DEFS.map((t) => t.na
 /** A Metric as this question saw it: how to write its values, and the values a tool returned. */
 export type MetricFact = { slug: string; name: string; period: string; unit: string | null; unit_position: "before" | "after" | null; decimals: number | null; values: Map<string, number>; fetched: boolean };
 /** A Takeaway as this question saw it, to be inserted by Ziffr with its strength and footer. */
-export type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null };
+type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null };
 
 /** What one question has collected from its tool results: the only things its answer may show. */
 export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; numbers: Set<string>; tools: string[] };
@@ -53,7 +53,7 @@ export function numberForms(token: string): string[] {
 }
 
 /** Collects the numbers of a result: its number fields as they are, and the numbers written inside its sentences. */
-export function collectNumbers(v: unknown, into: Set<string>, depth = 0): void {
+function collectNumbers(v: unknown, into: Set<string>, depth = 0): void {
   if (depth > 6) return;
   if (typeof v === "number" && Number.isFinite(v)) into.add(String(v));
   else if (typeof v === "string") for (const m of v.matchAll(NUMBER_IN_TEXT)) for (const f of numberForms(m[0])) into.add(f);
@@ -75,7 +75,8 @@ export function giveResult(facts: Facts, name: string, value: unknown, checked: 
 export function noteTakeaway(facts: Facts, t: Takeaway): string {
   const ref = `t${facts.takeaways.size + 1}`;
   const text = t.kind === "answer" ? t.sentence : t.refusal;
-  collectNumbers([t.sentence, t.strengthText, t.footer], facts.numbers);
+  // Only the computed figures count, never the sentence: it holds Metric names and units, which people wrote.
+  collectNumbers([(t.figures ?? []).map((f) => f.value), t.range ? [t.range.lo, t.range.hi] : []], facts.numbers);
   facts.takeaways.set(ref, { ref, text: (text ?? "").slice(0, 600), strength: t.kind === "answer" ? t.strengthText : null, footer: t.kind === "answer" ? t.footer : null });
   return ref;
 }

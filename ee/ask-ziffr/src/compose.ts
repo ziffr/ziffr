@@ -10,7 +10,7 @@ export const UNCHECKED = "I could not check part of this";
 /** The fixed label over the model's own words. */
 export const READING_LABEL = "My reading (the assistant's words, not Ziffr's):";
 /** Said when nothing could be shown. */
-export const NOTHING_FOUND = "I could not find that in the numbers you may see.";
+const NOTHING_FOUND = "I could not find that in the numbers you may see.";
 
 /** What the model asked to show: figures of Metrics (by slug, a period start or none for the latest) and Takeaways (by the reference a tool gave). */
 export type Plan = { items: ({ type: "figure"; metric: string; period: string | null } | { type: "takeaway"; ref: string })[]; reading: string | null };
@@ -53,14 +53,14 @@ async function figureLine(w: Writer, facts: Facts, metric: string, period: strin
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
-const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
-/** Writes a text in its plain form first (fullwidth letters and digits become ASCII), so no check is bypassed by look-alike characters. */
-const plain = (s: string): string => s.normalize("NFKC").replace(INVISIBLE, "");
+const INVISIBLE = /(?![\n\t])[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}]/gu;
+/** Writes a text in its plain form first (fullwidth letters and digits become ASCII, soft hyphens, joiners and variation selectors are gone), so no check is bypassed by look-alike characters. */
+const plain = (s: string): string => s.replace(INVISIBLE, "").normalize("NFKC").replace(INVISIBLE, "");
 // A link in any form: a `scheme:` token, or a token with a dot between letters or digits ("evil.example/x", "a.b"). No list of endings: any such token.
 const SCHEME = /\b[a-z][a-z0-9+.-]*:\S+/gi;
 const DOTTED = /\S*[\p{L}\p{N}-]\.\p{L}{2,}\S*/gu;
 /** Whether the text holds anything that could be a link or an address. */
-export const hasLink = (s: string): boolean => new RegExp(SCHEME.source, "i").test(plain(s)) || new RegExp(DOTTED.source, "u").test(plain(s)) || /@\S/.test(plain(s));
+const hasLink = (s: string): boolean => new RegExp(SCHEME.source, "i").test(plain(s)) || new RegExp(DOTTED.source, "u").test(plain(s)) || /@\S/.test(plain(s));
 
 /** Removes links, images, markup, @mentions and invisible characters from the model's words. */
 export function stripMarkup(raw: string): string {
@@ -80,16 +80,30 @@ export function stripMarkup(raw: string): string {
 const CAUSE = /\b(caus(?:e|es|ed|ing)|because|due to|owing to|as a result|resulted? in|result of|led to|leads? to|responsible for|reason (?:is|was|for)|thanks to|driven by|explains? why|that is why|therefore|weil|wegen|deshalb|daher|aufgrund)\b/i;
 // Numbers written as words, English and German: they would get past a check on digits.
 const NUMBER_WORDS = /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen|null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|zwanzig|dreißig|vierzig|fünfzig|hundert|tausend)\b/i;
-// Magnitude words and suffixes: allowed only directly after a number that is checked itself.
-const MAGNITUDE = /(?<![\p{L}\p{N}])(thousand|million|billion|trillion|k|m|bn|mn|mio|mrd|tsd|tausend|millionen?|milliarden?)(?![\p{L}\p{N}])/giu;
+// Magnitude words and suffixes (English and German, plural and compound forms): a number with one is checked by its scaled value.
+const MAG_WORDS = "thousands?|millions?|billions?|trillions?|k|m|bn|mn|mio|mrd|tsd|tausend|tausende|millionen|milliarden?|billionen";
+const MAGNITUDE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${MAG_WORDS})(?![\\p{L}\\p{N}])`, "giu");
+const NUMBER_MAG = new RegExp(`(\\d+(?:[.,]\\d+)*)(?:\\s?(${MAG_WORDS})(?![\\p{L}\\p{N}]))?`, "giu");
+const SCALE = (w: string): number => { const x = w.toLowerCase(); return /^(k|thousands?|tsd|tausende?)$/.test(x) ? 1e3 : /^(m|millions?|millionen|mn|mio)$/.test(x) ? 1e6 : /^(bn|billions?|mrd|milliarden?)$/.test(x) ? 1e9 : 1e12; };
+
+/** A number written with a magnitude is read one way only: "1,500" is a grouped 1500, "1,5" and "1.5" are one and a half. */
+function readOne(token: string): number {
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(token)) return Number(token.replace(/[.,]/g, ""));
+  const last = Math.max(token.lastIndexOf(","), token.lastIndexOf("."));
+  return last < 0 ? Number(token) : Number(`${token.slice(0, last).replace(/[.,]/g, "")}.${token.slice(last + 1)}`);
+}
 
 /** Whether a sentence holds a number that the tools did not return. */
 function unchecked(s: string, allowed: Set<string>): boolean {
   // Digits of other scripts (Arabic-Indic and so on) are not read: they stay after NFKC and fail here.
   if (/[^\P{N}0-9]/u.test(s)) return true;
   if (NUMBER_WORDS.test(s)) return true;
-  for (const m of s.matchAll(MAGNITUDE)) if (!/\d\s?$/.test(s.slice(0, m.index))) return true;
-  return [...s.matchAll(NUMBER)].some((m) => !numberForms(m[0]).some((f) => allowed.has(f)));
+  for (const m of s.matchAll(NUMBER_MAG)) {
+    const scaled = m[2] ? [String(Math.round(readOne(m[1]) * SCALE(m[2]) * 1e6) / 1e6)] : numberForms(m[1]);
+    if (!scaled.some((f) => allowed.has(f))) return true;
+  }
+  // A magnitude word that follows no number is not accepted.
+  return [...s.replace(NUMBER_MAG, " ").matchAll(MAGNITUDE)].length > 0;
 }
 
 /** Checks the model's reading against this question's tool results: a sentence with a link, a number the tools did not return, or a cause is replaced by one "I could not check part of this". Null where nothing is left. */

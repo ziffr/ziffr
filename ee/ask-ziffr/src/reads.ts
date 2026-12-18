@@ -18,7 +18,7 @@ const text = (v: unknown, max: number): string => (typeof v === "string" ? v.sli
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The actor the reads run as: the asker, holding the scope to read and no other, so a function that changes data refuses it. */
-export const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
+const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
 
 /** The tool runner for one asker. A refusal or a missing Metric becomes words for the model, never an error with detail. */
 export function toolsAs(actor: Actor): RunTool {
