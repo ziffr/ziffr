@@ -5,6 +5,7 @@
 // functions), an import and a restore. It looks at the Workspace's own Metrics by id, so an Offered Metric (never a Rating) passes.
 // Only the ids of Metrics in this Workspace are read; nothing of a Metric goes back but the plain words.
 import { widgetMetricIds } from "./widget-metrics";
+import { MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating } from "./rating-widget-kinds";
 import { Refused } from "./actor";
 import { db } from "./db";
 
@@ -15,10 +16,10 @@ export const GOAL_TILE_NEEDS_A_RATING = "A Goal tile shows one Rating Metric.";
 /** What a person is told when a Goal tile is added on a plan without Ratings and Goals. */
 export const GOAL_TILE_NEEDS_A_PLAN = "Ratings and Goals are part of a paid plan.";
 
-/** The widget kinds (templates) that may hold a Rating, and need one: the only place that says so. Number widgets never do. */
-export const RATING_WIDGET_KINDS: readonly string[] = ["goal"];
-/** Whether a widget of this kind holds a Rating (a Goal tile). */
-export const holdsRating = (template: string | null | undefined): boolean => typeof template === "string" && RATING_WIDGET_KINDS.includes(template);
+/** What a person is told when a widget of many Ratings is given a Metric that is no Rating, or too many. */
+export const GOALS_OVERVIEW_NEEDS_RATINGS = `A Goals overview shows up to ${MANY_RATINGS_MAX} Rating Metrics.`;
+// The kinds that hold a Rating live in rating-widget-kinds.ts (pure); they are re-exported here for the callers that always imported them from the guard.
+export { RATING_WIDGET_KINDS, holdsRating };
 
 /** Which of these Metric ids are Ratings of this Workspace. Fails closed: when the database does not answer, the write is not made. */
 export async function ratingIdsAmong(workspaceId: string, ids: readonly number[]): Promise<number[]> {
@@ -36,8 +37,19 @@ export async function ratingIdsAmong(workspaceId: string, ids: readonly number[]
 export async function assertNoRatingOnWidget(workspaceId: string, ids: readonly number[], already: readonly number[] = [], template?: string | null): Promise<void> {
   const had = new Set(already);
   const fresh = ids.filter((n) => !had.has(n));
+  if (holdsManyRatings(template)) return assertManyRatings(workspaceId, ids, fresh);
   if (holdsRating(template)) return assertGoalTile(workspaceId, ids, fresh);
   if ((await ratingIdsAmong(workspaceId, fresh)).length) throw new Refused(RATING_NOT_ON_A_WIDGET);
+}
+
+/** The rule of a widget of many Ratings (a Goals overview): none (it then reads "all Ratings I may see" or waits to be set), or up to MANY_RATINGS_MAX
+ * Ratings of this Workspace and nothing else, and a plan that has Ratings and Goals for what is newly added. */
+async function assertManyRatings(workspaceId: string, ids: readonly number[], fresh: readonly number[]): Promise<void> {
+  const list = [...new Set(ids)];
+  if (list.length > MANY_RATINGS_MAX || (list.length && (await ratingIdsAmong(workspaceId, list)).length !== list.length)) throw new Refused(GOALS_OVERVIEW_NEEDS_RATINGS);
+  if (!fresh.length) return;
+  const { featureAccess } = await import("./feature-access"); // lazy: Feature Access reaches the Prompt code
+  if ((await featureAccess({ workspaceId } as never, "goals_ratings")).value === false) throw new Refused(GOAL_TILE_NEEDS_A_PLAN);
 }
 
 /** The Goal tile's own rule: one Rating of this Workspace, nothing else, and a plan that has Ratings and Goals for what is newly added. */
@@ -67,7 +79,7 @@ const goalShapes = (document: unknown) => (typeof (document as Shapes)?.store ==
  * Goal tile before. Malformed lists give an id no check accepts. */
 export async function assertGoalShapes(workspaceId: string, document: unknown, before: unknown): Promise<void> {
   const had = goalShapes(before).flatMap((r) => shapeIds(r));
-  for (const r of goalShapes(document)) await assertNoRatingOnWidget(workspaceId, shapeIds(r), had, "goal");
+  for (const r of goalShapes(document)) await assertNoRatingOnWidget(workspaceId, shapeIds(r), had, String(r.props?.template));
 }
 
 type Shape = NonNullable<ReturnType<typeof goalShapes>[number]>;

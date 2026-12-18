@@ -235,7 +235,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal";
+export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -324,6 +324,8 @@ export type WidgetSettings = {
   /** "All Metrics tagged X" instead of a fixed list (GLOSSARY: Tag; spec 0038): only for a view whose Metrics are one
    * "one or more" Slot. The widget's own `metric_ids` stay empty; each viewer's Metrics are worked out when it is drawn. */
   tagSource?: { id: string } | null;
+  /** "All Ratings I may see" instead of a fixed list (Goals overview, spec 0124): the widget's own `metric_ids` stay empty and each viewer's Ratings are read when it is drawn. */
+  ratingSource?: "all" | null;
   /** Set when a Tag widget is drawn, never stored: the Tag's name, how many more Metrics than drawn the viewer sees, and
    * whether the Tag was removed. Counts only what this viewer sees. */
   tagView?: { name: string | null; more: number; removed: boolean } | null;

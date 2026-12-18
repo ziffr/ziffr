@@ -1,0 +1,26 @@
+// Which widget kinds may hold a Rating (GLOSSARY: Rating, Widget, Goal tile, Goals overview; spec 0122, spec 0124). Pure, so templates, Packs, the
+// guard and a browser read the same list. A Rating is a Step on a Scale, so only a widget that draws Steps may hold one; every other View would
+// draw it as a number on an axis. A kind says in addition whether it holds ONE Rating (the Goal tile) or MANY (the widgets of spec 0124).
+
+/** The Goal tile: one Rating. */
+export const GOAL_KIND = "goal";
+/** The Goals overview: many Ratings, chosen or "all I may see". */
+export const GOALS_OVERVIEW_KIND = "goals-overview";
+
+/** The kinds that hold exactly one Rating. */
+export const ONE_RATING_KINDS: readonly string[] = [GOAL_KIND];
+/** The kinds that declare they may hold several Ratings. The next widgets of spec 0124 (heatmap, What changed ...) are added here, and only here. */
+export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND];
+/** Every kind that may hold a Rating: the only place that says so. */
+export const RATING_WIDGET_KINDS: readonly string[] = [...ONE_RATING_KINDS, ...MANY_RATINGS_KINDS];
+
+/** Whether a widget of this kind holds a Rating (one or several). */
+export const holdsRating = (template: string | null | undefined): boolean => typeof template === "string" && RATING_WIDGET_KINDS.includes(template);
+/** Whether a widget of this kind may hold several Ratings. */
+export const holdsManyRatings = (template: string | null | undefined): boolean => typeof template === "string" && MANY_RATINGS_KINDS.includes(template);
+
+/** Most Ratings one widget of many draws (spec 0124 "Questions left": between 12 and 30). */
+export const MANY_RATINGS_MAX = 24;
+
+/** The widget titles told when one of these is left out of a Dashboard template or a Pack, by kind. */
+export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview" };

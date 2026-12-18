@@ -83,6 +83,7 @@ const SETTINGS: Record<Exclude<keyof WidgetSettings, "tagView">, Check> = {
   // A pinned analysis is only a recipe (Method, ids, numbers): it is rebuilt by the one reader, so nothing else can be carried in it.
   analysis: (v) => readRecipe(v) ?? BAD,
   tagSource: shape({ id: text(64) }),
+  ratingSource: oneOf(["all"]),
 };
 
 /** The widget's settings rebuilt from the keys it is made of, every one of the type the table says, or the words to refuse them
