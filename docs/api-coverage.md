@@ -874,3 +874,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it
 - `recordAsk` (ask-usage.ts): counts one question of Ask Ziffr and writes its sealed log row (spec 0119, ticket 11); only the model loop calls it, so no route reaches it
 - `setAskCaps` (ask-usage.ts): the daily caps of Ask Ziffr (spec 0119, ticket 10); only an Owner or Admin signed in on the settings screen sets them, an Access Key is refused, so no route reaches it
+- `createChatProposal` (chat-proposals.ts): prepares a change for one person to confirm in a chat app (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
+- `openChatProposal` (chat-proposals.ts): makes a prepared change confirmable once its summary was sent (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
+- `declineChatProposal` (chat-proposals.ts): the press of No on a prepared change (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
+- `confirmChatProposal` (chat-proposals.ts): the press of Yes on a prepared change, bound to the person, conversation and message (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it

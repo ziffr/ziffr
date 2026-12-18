@@ -16,8 +16,8 @@ import type { ModelProviderId } from "./model-provider";
 /** Which way a question ended; the counts and the log keep it. */
 export type AskOutcome = "answered" | "cap_steps" | "cap_tokens" | "cap_time" | "refused" | "no_credit" | "unavailable" | "busy" | "daily_cap";
 
-/** The day it is in the Workspace (its time zone), and the time zone, for the words of a cap. */
-async function dayOf(workspaceId: string, now: Date): Promise<{ day: string; timeZone: string }> {
+/** The day it is in the Workspace (its time zone), and the time zone, for the words of a cap (Chat Proposals count on the same day). */
+export async function dayOf(workspaceId: string, now: Date): Promise<{ day: string; timeZone: string }> {
   const { data } = await db().from("workspaces").select("time_zone").eq("id", workspaceId).maybeSingle();
   const timeZone = (data?.time_zone as string | undefined) ?? "UTC";
   return { day: localTime(now, timeZone).day, timeZone };
