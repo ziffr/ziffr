@@ -1,0 +1,204 @@
+// The executor of Chat Proposals (GLOSSARY: Chat Proposal, Undo; spec 0123, ticket 3): what a claimed proposal DOES when its person pressed Yes.
+// It records values (up to 10) and undoes one, as the confirming person, through the SAME core functions the MCP Server reaches through the
+// API routes (`submitObservations` of /api/v1/observations, `undoObservation` of .../observations/undo, with the room check of the daily
+// limit), so every permission, Submission Rule, Value Note rule, Approval, lock, demo guard and Organisation Block applies unchanged: this
+// file holds no rule of its own about values. What a chat has no Access Key for, `once` (the Idempotency-Key), is the proposal's own progress
+// (chat_proposal_progress): a retried press carries on after the last item taken. The daily limit of a key (`admitValues`) has no key to
+// count for here; its stand-ins are the caps reserved when the proposal was made and the per-person and per-Workspace limits every value meets
+// in `submitValue` (value-admission.ts). Words are Ziffr's, composed from the core's real outcome, never from words of the model.
+import { randomUUID } from "node:crypto";
+import { Forbidden, Refused, type Actor } from "./actor";
+import { assertRoomForValues, resumedResults, submitObservations, undoObservation, type ApiItemResult, type ApiValueItem } from "./api-submissions";
+import { listObservations } from "./api";
+import { db } from "./db";
+import { escapeForChannel, type SummaryLanguage } from "./chat-proposal-summary";
+import { MAX_PROPOSAL_VALUES } from "./chat-proposal-check";
+import type { ChatProposalApp, ChatProposalExecutor } from "./chat-proposals";
+import { yearStartFor } from "./fiscal-year";
+import { isPeriodWord } from "./period-words";
+import { periodLabel } from "./periods";
+import { ValuesLimited } from "./value-admission";
+import { getMetrics } from "./workspace-data";
+import { wordedPeriod } from "./worded-period";
+import { visibleToPrograms } from "./access";
+
+/** How long an earlier run of a proposal may make no progress before a retried press takes it over (as BATCH_STALE_SECONDS for a key). */
+export const PROPOSAL_RUN_STALE_SECONDS = 60;
+
+/** The typed arguments of a proposal to record values: Metric slugs, never words of the model, and no Breakdown (it cannot be undone). */
+export type RecordArgs = { items: { metric: string; value: number; period?: string | null; note?: string | null }[] };
+/** The typed arguments of a proposal to undo: the Metric and the period (a first day or a period word). */
+export type UndoArgs = { metric: string; period: string };
+/** What the summary showed for one value, as the asker may read it: `seen` "unknown" for an add-up Metric, whose total a Submitter never sees. */
+export type SeenItem = { metric: string; period?: string | null; seen: "empty" | "value" | "exists" | "unknown"; value?: number };
+/** The state before, stored with a proposal (the summary's own facts, sealed). */
+export type SeenBefore = { items?: SeenItem[] };
+
+const say = (l: SummaryLanguage, en: string, de: string) => (l === "de" ? de : en);
+const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+
+const isRecordArgs = (a: unknown): a is RecordArgs => {
+  const items = (a as RecordArgs | null)?.items;
+  return Array.isArray(items) && items.length >= 1 && items.length <= MAX_PROPOSAL_VALUES && items.every((i) => i && typeof i === "object"
+    && typeof i.metric === "string" && SLUG.test(i.metric) && typeof i.value === "number" && Number.isFinite(i.value)
+    && (i.period == null || typeof i.period === "string") && (i.note == null || typeof i.note === "string")
+    && !("breakdown" in i));
+};
+const isUndoArgs = (a: unknown): a is UndoArgs => typeof (a as UndoArgs | null)?.metric === "string" && SLUG.test((a as UndoArgs).metric) && typeof (a as UndoArgs).period === "string";
+
+/** The compact record of one item a run took, kept in chat_proposal_progress: slug, status and period, never a value or the core's words. */
+type Taken = { metric: string; status: ApiItemResult["status"] | "undone"; period?: string; code?: string };
+
+async function begin(actor: Actor, proposalId: string): Promise<{ owner: string; done: Taken[]; resumed: boolean } | null> {
+  const owner = randomUUID();
+  const { data, error } = await db().rpc("chat_proposal_progress_start", { p_id: proposalId, p_workspace: actor.workspaceId, p_owner: owner, p_stale: PROPOSAL_RUN_STALE_SECONDS });
+  if (error) throw new Error("The change could not be started. Try again in a moment.");
+  if (!data) return null;
+  const r = data as { progress: Taken[]; resumed: boolean };
+  return { owner, done: Array.isArray(r.progress) ? r.progress : [], resumed: r.resumed };
+}
+const recordTaken = async (proposalId: string, owner: string, at: number, item: Taken) => {
+  const { data, error } = await db().rpc("chat_proposal_progress_append", { p_id: proposalId, p_owner: owner, p_index: at, p_item: item });
+  if (error) throw new Error("The progress of the change could not be stored.");
+  // Not this run's any more (taken over): it must stop and write nothing more.
+  if (!data) throw new Error("This change is being done by another run.");
+};
+
+async function metricOf(actor: Actor, slug: string) {
+  const metrics = await getMetrics(actor.workspaceId);
+  const metric = metrics.find((m) => m.slug === slug);
+  // Visibility: a Metric the person may not see answers as one that does not exist (as the API does).
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) return null;
+  return metric;
+}
+
+type Ran = Awaited<ReturnType<ChatProposalExecutor["run"]>>;
+
+/** The executor for one chat app and language: `stale` checks again what the summary showed, `run` writes it, once. */
+export function chatProposalExecutor(opts: { app: ChatProposalApp; language: SummaryLanguage }): ChatProposalExecutor {
+  const { app, language: l } = opts;
+  const nameOf = (n: string) => escapeForChannel(n, app, 80);
+  const NOT_FOUND = say(l, "I can't find that Metric. Nothing was recorded.", "Diese Kennzahl finde ich nicht. Es wurde nichts eingetragen.");
+  const CANNOT = say(l, "I can't do that. Ask me again.", "Das kann ich nicht tun. Frag mich bitte noch einmal.");
+  const BUSY: Ran = { sentence: "", result: {}, outcome: "busy" };
+
+  /** Why a change is no longer what the person was shown, in words that tell only what they may read; null where it still holds. */
+  async function stale(actor: Actor, args: unknown, before: unknown, proposalId: string): Promise<string | null> {
+    // A run that already took items is a retry: what its own items wrote must not make it look changed.
+    const { data: started } = await db().from("chat_proposal_progress").select("proposal_id").eq("proposal_id", proposalId).maybeSingle();
+    if (started) return null;
+    const seen = (before as SeenBefore | null)?.items ?? [];
+    const entries: { metric: string; period?: string | null; seen?: SeenItem }[] = isRecordArgs(args)
+      ? args.items.map((i, at) => ({ metric: i.metric, period: i.period, seen: seen[at] }))
+      : isUndoArgs(args) ? [{ metric: args.metric }] : [];
+    if (!entries.length) return CANNOT;
+    for (const e of entries) {
+      const metric = await metricOf(actor, e.metric);
+      if (!metric) return NOT_FOUND;
+      const shown = nameOf(metric.name);
+      if ((metric as { archived_at?: string | null }).archived_at) return say(l, `${shown} was archived in the meantime, so I did not record it.`, `${shown} wurde inzwischen archiviert, deshalb habe ich nichts eingetragen.`);
+      if (!e.period || e.seen === undefined || e.seen.seen === "unknown") continue;
+      let start = e.period;
+      if (isPeriodWord(start)) {
+        const worded = await wordedPeriod(actor.workspaceId, metric, start, true);
+        if (!worded.ok) return say(l, "That changed in the meantime, so I did not record it. Ask me again.", "Das hat sich inzwischen geändert, deshalb habe ich nichts eingetragen. Frag mich bitte noch einmal.");
+        start = worded.period;
+      }
+      // What the asker may read now, as the API shows it to them (visibility is listObservations' own).
+      let now: { value: number; state: string } | undefined;
+      try { now = (await listObservations(actor, e.metric, { from: start, to: start, limit: 1 })).items[0]; } catch (err) { if (err instanceof Forbidden) return NOT_FOUND; throw err; }
+      if (now?.state === "locked") return say(l, `That period of ${shown} is locked now, so I did not record it.`, `Dieser Zeitraum von ${shown} ist jetzt gesperrt, deshalb habe ich nichts eingetragen.`);
+      const was = e.seen.seen;
+      const differs = (was === "empty" && now) || ((was === "value" || was === "exists") && !now) || (was === "value" && now && e.seen.value !== undefined && now.value !== e.seen.value);
+      if (differs) {
+        const label = periodLabel(start, metric.period, await yearStartFor(actor.workspaceId, metric.period));
+        const words = now ? say(l, `is now ${now.value}`, `ist jetzt ${now.value}`) : say(l, "is now empty", "ist jetzt leer");
+        return say(l, `That changed while you were deciding: ${shown}, ${label} ${words}. Nothing was recorded. Say it again if you still want it.`, `Das hat sich geändert, während du entschieden hast: ${shown}, ${label} ${words}. Es wurde nichts eingetragen. Sag es noch einmal, wenn du es weiter willst.`);
+      }
+    }
+    return null;
+  }
+
+  async function recordValues(actor: Actor, args: RecordArgs, proposalId: string): Promise<Ran> {
+    const started = await begin(actor, proposalId);
+    if (!started) return BUSY;
+    // The daily limits on values: asked before any is taken, so a call that finds no room is refused whole and nothing is written. A run that
+    // took over keeps the room its first run asked for.
+    if (!started.resumed) {
+      try { await assertRoomForValues(actor, args.items.length); } catch (e) {
+        if (e instanceof ValuesLimited) return { sentence: say(l, `Nothing was recorded: ${e.message}`, `Es wurde nichts eingetragen: ${e.message}`), result: { refused: args.items.length }, outcome: "refused" };
+        throw e;
+      }
+    }
+    // Always asked which period when none was named: a chat never puts a value on a guess.
+    const items: ApiValueItem[] = args.items.map((i) => ({ metric: i.metric, value: i.value, ...(i.period ? { period: i.period } : {}), ...(i.note ? { note: i.note } : {}), ask_which_period: true }));
+    const prior = started.done.map((t): ApiItemResult => (t.status === "recorded" || t.status === "awaiting_approval" ? { metric: t.metric, status: t.status, period: t.period ?? "", value: 0, detail: "" } : t.status === "which_period" ? { metric: t.metric, status: "which_period", detail: "" } : { metric: t.metric, status: "refused", code: (t.code ?? "failed") as "failed", detail: "" }));
+    let at = started.done.length;
+    const taken = [...started.done];
+    const { results } = await submitObservations(actor, items, undefined, {
+      done: resumedResults({ done: prior, record: async () => {} }, items.length),
+      alive: async () => {
+        const { data } = await db().rpc("chat_proposal_progress_alive", { p_id: proposalId, p_owner: started.owner });
+        if (!data) throw new Error("This change is being done by another run.");
+      },
+      record: async (r) => {
+        const t: Taken = { metric: r.metric, status: r.status, ...("period" in r ? { period: r.period } : {}), ...("code" in r ? { code: r.code } : {}) };
+        await recordTaken(proposalId, started.owner, at, t);
+        at += 1;
+        taken.push(t);
+      },
+    });
+    const metrics = await getMetrics(actor.workspaceId);
+    const lines: string[] = [];
+    let recorded = 0, waiting = 0, refused = 0, uncertain = 0;
+    for (const [i, r] of results.entries()) {
+      const metric = metrics.find((m) => m.slug === r.metric);
+      const name = metric ? nameOf(metric.name) : nameOf(r.metric);
+      const when = "period" in r && r.period && metric ? `, ${escapeForChannel(periodLabel(r.period, metric.period, await yearStartFor(actor.workspaceId, metric.period)), app, 40)}` : "";
+      if (r.status === "recorded") { recorded += 1; lines.push(`${name}${when}: ${say(l, "recorded.", "eingetragen.")}`); }
+      else if (r.status === "awaiting_approval") { waiting += 1; lines.push(`${name}${when}: ${say(l, "recorded; it will wait for approval.", "eingetragen; es wartet auf Freigabe.")}`); }
+      else if (r.status === "which_period") { refused += 1; lines.push(`${name}: ${say(l, "not recorded, I need to know which period you mean.", "nicht eingetragen, ich muss wissen, welchen Zeitraum du meinst.")}`); }
+      else {
+        refused += 1;
+        if ("code" in r && r.code === "failed") uncertain += 1;
+        // The core's own sentence for a refusal (a rule, a lock, no right), as MCP says it to the same person; the words of a resumed item were not kept.
+        lines.push(`${name}${when}: ${say(l, "not recorded", "nicht eingetragen")}${i >= started.done.length && r.detail ? `: ${escapeForChannel(r.detail, app, 300)}` : "."}`);
+      }
+    }
+    const sentence = lines.join("\n");
+    const result = { recorded, waiting, refused, items: taken.map((t) => ({ metric: t.metric, status: t.status, ...(t.period ? { period: t.period } : {}) })) };
+    // Nothing written and nothing that may have been: the proposal ends refused and gives back what it held against the cap.
+    if (recorded + waiting === 0 && uncertain === 0 && !started.resumed) return { sentence, result, outcome: "refused" };
+    return { sentence, result, outcome: "done" };
+  }
+
+  async function undo(actor: Actor, args: UndoArgs, proposalId: string): Promise<Ran> {
+    const started = await begin(actor, proposalId);
+    if (!started) return BUSY;
+    const metric = await metricOf(actor, args.metric);
+    const name = nameOf(metric?.name ?? args.metric);
+    const said = say(l, `Took back the last value of ${name}.`, `Den letzten Wert von ${name} zurückgenommen.`);
+    // A run that took over finds the undo it already did: a second Undo would only say "already undone".
+    const earlier = started.done[0];
+    if (earlier?.status === "undone") return { sentence: said, result: { undone: 1, items: [{ metric: args.metric, status: "undone", period: earlier.period }] }, outcome: "done" };
+    try {
+      const done = await undoObservation(actor, args.metric, { period: args.period }, { type: app });
+      await recordTaken(proposalId, started.owner, 0, { metric: args.metric, status: "undone", period: done.period });
+      return { sentence: said, result: { undone: 1, items: [{ metric: args.metric, status: "undone", period: done.period }] }, outcome: "done" };
+    } catch (e) {
+      // The core's own words for why an Undo cannot be done (24 hours, another value since, approved, ...): nothing was changed.
+      if (e instanceof Refused) return { sentence: say(l, `Nothing was undone. ${e.message}`, `Es wurde nichts zurückgenommen. ${e.message}`), result: { refused: 1 }, outcome: "refused" };
+      if (e instanceof Forbidden) return { sentence: NOT_FOUND, result: { refused: 1 }, outcome: "refused" };
+      throw e;
+    }
+  }
+
+  return {
+    stale,
+    async run(actor, args, proposalId) {
+      if (isRecordArgs(args)) return recordValues(actor, args, proposalId);
+      if (isUndoArgs(args)) return undo(actor, args, proposalId);
+      return { sentence: CANNOT, result: { refused: 1 }, outcome: "refused" };
+    },
+  };
+}

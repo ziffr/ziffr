@@ -39,9 +39,11 @@ export type ChatPress = { app: ChatProposalApp; conversationId: string; messageI
 /** What the executor does for a proposal that is claimed (ticket 4 writes the real one; the tests use a stub). */
 export type ChatProposalExecutor = {
   /** Null while what the summary showed is still true, else the plain words for why it is not (the change is not run). */
-  stale(actor: Actor, args: unknown, before: unknown): Promise<string | null>;
-  /** Runs the change as the person; the sentence is what is said back, the result goes on the row (counts and ids, no values). */
-  run(actor: Actor, args: unknown, proposalId: string): Promise<{ sentence: string; result: Record<string, unknown> }>;
+  stale(actor: Actor, args: unknown, before: unknown, proposalId: string): Promise<string | null>;
+  /** Runs the change as the person; the sentence is what is said back, the result goes on the row (counts and ids, no values).
+   * `outcome` "refused": nothing was written (the proposal ends refused and gives back what it held against the cap); "busy": an earlier
+   * run of the same proposal still makes progress, so nothing runs and the proposal stays claimed for the retry. Default: "done". */
+  run(actor: Actor, args: unknown, proposalId: string): Promise<{ sentence: string; result: Record<string, unknown>; outcome?: "done" | "refused" | "busy" }>;
 };
 
 /** A check that says no in plain words, or null where it has nothing against it. */
@@ -188,8 +190,9 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
   const { data, error } = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: press.app, p_conversation: press.conversationId, p_message: press.messageId, p_event: press.eventId });
   if (error) throw new Error("That could not be saved. Try again in a moment.");
   const claim = data as Claim;
-  if (claim.outcome === "resume") return { sentence: SAID.busy, ran: false, ignored: false };
-  if (claim.outcome !== "claimed" || !claim.id || !claim.args || !claim.before || !claim.args_hash || !isKind(claim.kind)) {
+  // A retry of the very press that claimed it, while no result is on the row: the executor runs again, and its own `once`-like progress makes
+  // that safe (what was written is not written again).
+  if ((claim.outcome !== "claimed" && claim.outcome !== "resume") || !claim.id || !claim.args || !claim.before || !claim.args_hash || !isKind(claim.kind)) {
     if (claim.ended_now) await audit(actor, { kind: "ask_ziffr.proposal_expired", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "" } });
     return { sentence: sentenceFor(claim.outcome), ran: false, ignored: claim.outcome === "none" };
   }
@@ -209,11 +212,15 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
     const beforeText = typeof row?.before === "string" ? row.before : null;
     // What is run must be what was proposed: the keyed hash of the opened arguments must be the stored one.
     if (argsText === null || beforeText === null || !(await argsHashMatches(actor.workspaceId, claim.kind, argsText, claim.args_hash))) return await refuse("changed", SAID.none);
-    const stale = await deps.executor.stale(actor, JSON.parse(argsText), JSON.parse(beforeText));
+    const stale = await deps.executor.stale(actor, JSON.parse(argsText), JSON.parse(beforeText), id);
     if (stale) return await refuse("stale", stale);
     const done = await deps.executor.run(actor, JSON.parse(argsText), id);
+    // Another run of this proposal is still at work: nothing was done here, and the proposal stays claimed.
+    if (done.outcome === "busy") return { sentence: SAID.busy, ran: false, ignored: false };
+    if (done.outcome === "refused") return await refuse("not_written", done.sentence);
     await finish("confirmed", done.result);
-    await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind } });
+    const counts = Object.fromEntries(["recorded", "waiting", "refused"].flatMap((k) => (typeof done.result[k] === "number" ? [[k, done.result[k]]] : [])));
+    await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind, ...counts } });
     return { sentence: done.sentence, ran: true, ignored: false };
   } catch {
     // The change may or may not have been made: it stays counted, is never run again, and the person is told to check.
