@@ -172,11 +172,41 @@ function ambiguousReading(text: string): { asGroup: number; asDecimal: number } 
   return { asGroup: sign * Number(m[1] + m[3]), asDecimal: sign * Number(`${m[1]}.${m[3]}`) };
 }
 
-/** True when a sign stands before the number with only blanks or marks between: the sign may belong to it. */
-function signBehind(text: string, from: number): boolean {
+const SIGN_CHAR = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\ufe63\\uff0b\\uff0d]$", "u");
+const SKIPPED = new RegExp("^[ \\p{M}\\p{Sc}]$", "u");
+
+/** The index of the first character before `from` that is not a blank, a mark, a currency symbol or a currency code. */
+function beforeNumber(text: string, from: number): number {
   let i = from - 1;
-  while (i >= 0 && /^[ \p{M}]$/u.test(text[i])) i--;
-  return i >= 0 && /^[+\-\u2212]$/u.test(text[i]);
+  for (;;) {
+    if (i >= 0 && SKIPPED.test(text[i])) i--;
+    else if (i >= 2 && /^(?<![\p{L}])\p{Lu}{3}$/u.test(text.slice(i - 2, i + 1)) && !/\p{L}/u.test(text[i - 3] ?? "")) i -= 3;
+    else return i;
+  }
+}
+
+/** The index of the first character after `to` that is not a blank, a mark, a currency symbol or a currency code. */
+function afterNumber(text: string, to: number): number {
+  let i = to;
+  for (;;) {
+    if (i < text.length && SKIPPED.test(text[i])) i++;
+    else if (i + 3 <= text.length && /^\p{Lu}{3}$/u.test(text.slice(i, i + 3)) && !/\p{L}/u.test(text[i + 3] ?? "")) i += 3;
+    else return i;
+  }
+}
+
+/** True when a sign of any kind stands before the number, with only blanks, marks or currency between: it may belong
+ * to it ("-5", "- $5", an en dash). Fail closed: the person is asked to type the number again. */
+function signBehind(text: string, from: number): boolean {
+  const i = beforeNumber(text, from);
+  return i >= 0 && SIGN_CHAR.test(text[i]);
+}
+
+/** True when the number is wrapped in brackets, as an accounting loss is written: "(5)". */
+function bracketed(text: string, from: number, to: number): boolean {
+  const i = beforeNumber(text, from);
+  const k = afterNumber(text, to);
+  return i >= 0 && text[i] === "(" && text[k] === ")";
 }
 
 function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; sawYearOrDate: string | null } {
@@ -216,7 +246,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
-    else if (!/^[+\-\u2212]/u.test(n.text) && signBehind(work, n.from)) tokens.push({ ...base, state: "unreadable" });
+    else if ((!/^[+\-\u2212]/u.test(n.text) && signBehind(work, n.from)) || bracketed(work, n.from, n.to)) tokens.push({ ...base, state: "unreadable" });
     else if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
       sawYearOrDate ??= n.text;
       tokens.push({ ...base, state: "year" });

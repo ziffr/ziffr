@@ -221,4 +221,13 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(rev("Revenue 5 \u{1F468}\u200d\u{1F469} done", 5).ok).toBe(true);
     expect(rev("Re\u0301venue is not it, Revenue 5", 5).ok).toBe(true);
   });
+  it("refuses a sign that can be told apart only by its look, and a bracketed number", () => {
+    for (const m of ["-\u20ac5", "- $5", "\u20135", "\u20145", "\ufe635", "\uff0d5", "\u2212 EUR 5", "- EUR 5"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    expect(rev("Revenue (5)", 5).ok).toBe(false);
+    expect(rev("Revenue ($5)", 5).ok).toBe(false);
+    expect(rev("Revenue \u20ac5", 5).ok).toBe(true);
+    expect(rev("Revenue $ 5", 5).ok).toBe(true);
+    expect(rev("Revenue EUR 5", 5).ok).toBe(true);
+    expect(rev("Revenue 5", 5).ok).toBe(true);
+  });
 });
