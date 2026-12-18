@@ -11,6 +11,12 @@ export async function registerPaidAnalysesAtStart(): Promise<void> {
   registerPaidAnalyses();
 }
 
+/** Gives the open core the code that answers open questions with a Workspace's own Model Key (spec 0119); without `ee/ask-ziffr` step 5 gives its fixed reply. */
+export async function registerAskZiffrAtStart(): Promise<void> {
+  const { registerAskZiffr } = await import("@ziffr/ee-ask-ziffr");
+  registerAskZiffr();
+}
+
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */
 export async function announceSetupCode(): Promise<void> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;

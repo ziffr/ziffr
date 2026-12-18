@@ -1,0 +1,3 @@
+# ee/ask-ziffr
+
+Ask Ziffr with a Workspace's own Model Key (spec 0119, Phase 2): an open question in a chat app, answered by the model of the Workspace's own provider. The open core keeps the router, the Round-up, the gate (`ask_with_own_key` in `packages/core/src/feature-access.ts`) and the hook (`packages/core/src/ask-ziffr-hook.ts`); this package registers its answering code there at server start (`registerAskZiffr`). Without it, or on a plan without the key, step 5 gives its fixed reply. So far the package only registers the hook; key storage, the model loop and the caps follow. Ziffr Business License, see `../LICENSE`.

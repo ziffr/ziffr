@@ -151,6 +151,9 @@ importers:
       '@ziffr/ee-analyses':
         specifier: workspace:*
         version: link:../../ee/analyses
+      '@ziffr/ee-ask-ziffr':
+        specifier: workspace:*
+        version: link:../../ee/ask-ziffr
       '@ziffr/ee-goals':
         specifier: workspace:*
         version: link:../../ee/goals
@@ -286,6 +289,22 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
 
   ee/analyses:
+    dependencies:
+      '@ziffr/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
+
+  ee/ask-ziffr:
     dependencies:
       '@ziffr/core':
         specifier: workspace:*
