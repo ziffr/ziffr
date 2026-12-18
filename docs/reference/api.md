@@ -39,8 +39,8 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `items[].decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `items[].polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `items[].aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
-| `items[].target_min` | number or null | yes | The low end of its target, if any. |
-| `items[].target_max` | number or null | yes | The high end of its target, if any. |
+| `items[].target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
+| `items[].target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `items[].allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
 | `items[].allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
 | `items[].allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
@@ -131,8 +131,8 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
-| `target_min` | number or null | yes | The low end of its target, if any. |
-| `target_max` | number or null | yes | The high end of its target, if any. |
+| `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
+| `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
 | `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
 | `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
@@ -289,8 +289,8 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
-| `target_min` | number or null | yes | The low end of its target, if any. |
-| `target_max` | number or null | yes | The high end of its target, if any. |
+| `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
+| `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
 | `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
 | `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
@@ -389,8 +389,8 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"` | no | What a second value for a period does. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` (at most 7) | no | Its Sources, all of them: the ones left out are turned off. Not for a Derived Metric. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | no | Whether higher or lower values are better, or a range (target). |
-| `target_min` | number, -1000000000000000 to 1000000000000000 or null | no | The low end of its Target Range; null for none. |
-| `target_max` | number, -1000000000000000 to 1000000000000000 or null | no | The high end of its Target Range; null for none. |
+| `target_min` | number, -1000000000000000 to 1000000000000000 or null | no | The low end of its Target Range; null for none. A Rating (higher is better) takes the Step number to reach, one of its Scale's Steps and never -1 (Not applicable); a Rating has no target series. |
+| `target_max` | number, -1000000000000000 to 1000000000000000 or null | no | The high end of its Target Range; null for none. A Rating (lower is better) takes the Step number to reach, one of its Scale's Steps and never -1 (Not applicable). |
 | `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold (Allowed range); null for none. Only its owner. |
 | `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold (Allowed range); null for none. Only its owner. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; null follows the workspace's default. |
@@ -414,8 +414,8 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
-| `target_min` | number or null | yes | The low end of its target, if any. |
-| `target_max` | number or null | yes | The high end of its target, if any. |
+| `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
+| `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
 | `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
 | `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
@@ -552,8 +552,8 @@ Archives a Metric as the key's creator, when they are an Owner or Admin of the w
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
-| `target_min` | number or null | yes | The low end of its target, if any. |
-| `target_max` | number or null | yes | The high end of its target, if any. |
+| `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
+| `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
 | `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
 | `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |
@@ -609,8 +609,8 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
-| `target_min` | number or null | yes | The low end of its target, if any. |
-| `target_max` | number or null | yes | The high end of its target, if any. |
+| `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
+| `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
 | `allowed_range.status` | `"none"`, `"set"` | yes | Whether it has an Allowed range; always given. |
 | `allowed_range.min` | number or null | no | The lowest allowed value; only with the scope metrics:read. |

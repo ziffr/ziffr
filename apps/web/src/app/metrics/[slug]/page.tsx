@@ -3,7 +3,7 @@
 import { BackLink } from "@/components/back-link";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
-import { Suspense } from "react";
+import { Suspense, type ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Info, Lock, Sigma } from "lucide-react";
 import { getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
@@ -156,6 +156,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
   const visible = await visibleMetricIds(viewer, metrics);
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
+  const ownerName = peopleById[metric.owner_id]?.name ?? "the owner";
 
   const all = series[slug] ?? [];
   const points = metric.period === "day" ? all.slice(-DAILY_WINDOW) : all;
@@ -328,17 +329,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         </div>
       )}
 
-      {tab === "targets" && rating && <RatingTargetCard metricId={metric.id} scale={metric.scale} polarity={metric.polarity} targetMin={metric.target_min} targetMax={metric.target_max} canEdit={canEdit} ownerName={peopleById[metric.owner_id]?.name ?? "the owner"} />}
-
-      {tab === "targets" && !rating && (
-        <PageCard title="Targets and planned values" className="layout-reading">
-          <TargetsExplained metric={shown} style={numberStyle} />
-          {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
-            <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />
-          )}
-          {!canEdit && kind.ownTargets && <p className="mt-3 text-xs text-muted-foreground">Only {peopleById[metric.owner_id]?.name ?? "the owner"} and people it is shared with as Editor change them.</p>}
-        </PageCard>
-      )}
+      {tab === "targets" && (rating
+        ? <RatingTargetCard metricId={metric.id} scale={metric.scale} polarity={metric.polarity} targetMin={metric.target_min} targetMax={metric.target_max} canEdit={canEdit} ownerName={ownerName} />
+        : <NumberTargets metric={shown} numberStyle={numberStyle} kind={kind} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} ownerName={ownerName} />)}
 
       {tab === "history" && (
         <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
@@ -386,6 +379,19 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
       </DetailPage>
     </>
+  );
+}
+
+/** The Targets tab of a number: what its targets are, and the editor of its Target Series and Projections. */
+function NumberTargets({ metric, numberStyle, kind, targets, projections, canEdit, yearStart, today, ownerName }: { metric: ComponentProps<typeof TargetsEditor>["metric"] & ComponentProps<typeof TargetsExplained>["metric"]; numberStyle: ComponentProps<typeof TargetsEditor>["numberStyle"]; kind: { ownTargets: boolean; addedUp: ComponentProps<typeof NoOwnTargets>["addedUp"] }; targets: ComponentProps<typeof TargetsEditor>["targets"]; projections: ComponentProps<typeof TargetsEditor>["projections"]; canEdit: boolean; yearStart: ComponentProps<typeof TargetsEditor>["yearStart"]; today: ComponentProps<typeof TargetsEditor>["today"]; ownerName: string }) {
+  return (
+    <PageCard title="Targets and planned values" className="layout-reading">
+      <TargetsExplained metric={metric} style={numberStyle} />
+      {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
+        <TargetsEditor metric={metric} targets={targets} projections={projections} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />
+      )}
+      {!canEdit && kind.ownTargets && <p className="mt-3 text-xs text-muted-foreground">Only {ownerName} and people it is shared with as Editor change them.</p>}
+    </PageCard>
   );
 }
 

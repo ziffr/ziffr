@@ -20,7 +20,7 @@ const NONE = "none";
 const asTarget = (label: string, polarity: string) => `${label} ${polarity === "lower" ? "or lower" : "or better"}`;
 
 /** The picker: a list of the Scale's Steps with a clear "No target" first, and Save. Only for someone who may edit the Metric. */
-export function RatingTargetPicker({ metricId, scale, polarity, current }: { metricId: number; scale: unknown; polarity: string; current: number | null }) {
+function RatingTargetPicker({ metricId, scale, polarity, current }: { metricId: number; scale: unknown; polarity: string; current: number | null }) {
   const view = scaleView(scale, polarity);
   const [choice, setChoice] = useState(current === null ? NONE : String(current));
   const [pending, start] = useTransition();
