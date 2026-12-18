@@ -219,8 +219,16 @@ describe("Ask Ziffr by WhatsApp: abuse limits", () => {
 });
 
 describe("whatsAppSafeText", () => {
+  const site = "https://ziffr.example.test";
   it("takes formatting and links out of a name but keeps Ziffr's own address", () => {
-    const out = whatsAppSafeText("Why did *URGENT* re-link at https://evil.example change? www.x.io e.g. ~a~ `b`\n> quote https://ziffr.example.test/metrics/a_b", "https://ziffr.example.test");
+    const out = whatsAppSafeText("Why did *URGENT* re-link at https://evil.example change? www.x.io e.g. ~a~ `b`\n> quote https://ziffr.example.test/metrics/a_b", site);
     expect(out).toBe("Why did URGENT re-link at change? e.g. a b\nquote https://ziffr.example.test/metrics/a_b");
+  });
+  it("does not take a look-alike or a user-name address for Ziffr's own", () => {
+    expect(whatsAppSafeText("see https://ziffr.example.test.evil.example/x", site)).toBe("see ");
+    expect(whatsAppSafeText("see https://ziffr.example.test@evil.example/x", site)).toBe("see ");
+  });
+  it("finds a link that formatting marks or invisible characters hide", () => {
+    for (const hidden of ["evil.*com", "evil._com", "evil.\u200bcom", "ev*il.com"]) expect(whatsAppSafeText(`go ${hidden} now`, site)).toBe("go now");
   });
 });
