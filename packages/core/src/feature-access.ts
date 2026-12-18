@@ -45,6 +45,9 @@ export const FEATURES = {
   // The paid Analysis "Where does each stand?" (spec 0097, ee/peer-standing): the most peers one standing may use. The free 3 is a
   // taste, so `free` with a default of 3 (a License never lowers it); a grant gives more, up to 50; 0 switches the Analysis off.
   peer_standing_peers: { kind: "number", combine: "override_replaces_size", tier: "free", default: 3, description: "Peer standing: the most peers one standing (\"Where does each stand?\") may use; the free 3 is a taste." },
+  // Ask Ziffr answering open questions in a chat app with the Workspace's own Model Key (spec 0119, ee/ask-ziffr). Team, Business and the Trial
+  // carry it, not Free or Founder (Ziffr Cloud's data, as for the Analyses). The Round-up and the fixed answers are free and need no key.
+  ask_with_own_key: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Ask Ziffr with your own Model Key: open questions answered in a chat app." },
   // The Analyses of spec 0116: the twelve paid questions of the Method picker (analyses-gate.ts) and writing and running Analysis Recipes.
   // Founder has Recipes but not the twelve; the demo Workspace has both on (see featureAccess); the plan values are Ziffr Cloud's data.
   analyses_paid: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analyses: the twelve questions of the Method picker that are included in Business." },
