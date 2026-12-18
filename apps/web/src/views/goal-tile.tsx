@@ -39,11 +39,19 @@ export function GoalTile({ metric, data, scaleAs = "bar" }: { metric: Metric; da
   // the Step in words, "4 of 5" where the Scale has no words of its own, "No check-in yet" or "Not applicable" without a Step.
   const gauge = scaleAs === "gauge" && view.steps.length >= 3;
   const gaugeWords = naNow ? words : step ? (step.label.trim() === "" || /^\d+$/.test(step.label.trim()) ? `${step.label.trim() || step.value} of ${view.steps.length}` : words) : "No check-in yet";
+  // The target and the period before are lines of their own under a bar; beside a gauge they stand under the words, as in the approved mock-up.
+  const targetLine = target && (
+    <span data-testid="goal-target" className="break-words text-xs text-muted-foreground">
+      Target: {target.words}
+      {verdict && <> · <span className="inline-flex items-center gap-1 font-medium text-foreground"><span aria-hidden="true" className={`size-2 rounded-full ${TONE_FILL[RATING_TARGET_VERDICT_TONE[verdict]]}`} />{RATING_TARGET_VERDICT_WORDS[verdict]}</span></>}
+    </span>
+  );
+  const beforeLine = before && <span className="break-words text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>;
   return (
-    <div className="flex h-full min-w-0 flex-col justify-center gap-1.5 p-3 text-sm" data-testid="goal-tile">
+    <div className={`flex h-full min-w-0 flex-col justify-center text-sm ${gauge ? "gap-1 p-2 @[22rem]:gap-1.5 @[22rem]:p-3" : "gap-1.5 p-3"}`} data-testid="goal-tile">
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>
-        {words && (
+        {words && !gauge && (
           <span className="flex shrink-0 items-center gap-1.5 text-foreground">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${TONE_FILL[naNow ? "neutral" : facts.tone]}`} data-tone={naNow ? "neutral" : facts.tone} />
             <span>{words}</span>
@@ -55,29 +63,26 @@ export function GoalTile({ metric, data, scaleAs = "bar" }: { metric: Metric; da
         // The arc sits beside the facts on a narrow card (about 110 px at 320 wide) and grows with the card; the ends' words only where there is room.
         <div className="@container min-w-0">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="w-[110px] shrink-0 @[18rem]:w-36">
+            <div className="w-[100px] shrink-0 @[22rem]:w-36">
               <ScaleGauge view={view} current={current} now={words ?? undefined} target={target?.step ?? null} />
-              <div aria-hidden="true" className="hidden justify-between gap-2 text-xs text-muted-foreground @[18rem]:flex">
+              <div aria-hidden="true" className="hidden justify-between gap-2 text-xs text-muted-foreground @[22rem]:flex">
                 <span className="min-w-0 break-words">{view.ends.worst}</span>
                 <span className="min-w-0 break-words text-right">{view.ends.best}</span>
               </div>
             </div>
-            <div className="min-w-0 break-words" data-testid="goal-gauge-words">
+            <div className="flex min-w-0 flex-col gap-0.5 break-words" data-testid="goal-gauge-words">
               <div className="text-lg font-bold leading-tight text-foreground">{gaugeWords}</div>
+              {beforeLine && <div className="hidden @[22rem]:block">{beforeLine}</div>}
+              {targetLine && <div>{targetLine}</div>}
             </div>
           </div>
         </div>
       ) : (
         <ScaleBar view={view} current={current} now={words ?? undefined} target={target} />
       )}
-      {target && (
-        <span data-testid="goal-target" className="break-words text-xs text-muted-foreground">
-          Target: {target.words}
-          {verdict && <> · <span className="inline-flex items-center gap-1 font-medium text-foreground"><span aria-hidden="true" className={`size-2 rounded-full ${TONE_FILL[RATING_TARGET_VERDICT_TONE[verdict]]}`} />{RATING_TARGET_VERDICT_WORDS[verdict]}</span></>}
-        </span>
-      )}
+      {!gauge && targetLine}
       {!words && !gauge && <span className="text-xs text-muted-foreground">No check-in yet</span>}
-      {before && <span className="break-words text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>}
+      {!gauge && beforeLine}
       {note && <p className="line-clamp-2 break-words text-xs text-muted-foreground">{note}</p>}
       {facts.trend.length > 1 && (
         <div className="flex items-center gap-1" role="img" aria-label={`Last ${facts.trend.length} periods: ${facts.trend.map((t) => t.label).join(", ")}`}>
