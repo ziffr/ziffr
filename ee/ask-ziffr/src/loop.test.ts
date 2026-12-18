@@ -308,7 +308,9 @@ describe("proposals (spec 0123, ticket 7)", () => {
     writable: async () => [{ slug: "revenue", name: "Revenue", otherNames: [], percent: false, unit: { unit: "EUR", unit_position: "after", decimals: 0 } }],
     context: async () => ({ style: "1,234.5", today: "2026-12-18", yearStart: 1 as never }),
     period: async (_a, _m, p) => ({ ok: true, start: p === "current" ? "2026-12-01" : p, label: "December 2026" }),
-    recordingId: async () => null,
+    periodsNamed: async () => [],
+    recordState: async () => ({ ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }),
+    undoTarget: async (_a, _m, start) => ({ recording: 7, period: start ?? "2026-12-01", label: "December 2026" }),
     create: async (_a, input) => { made.push(input); return { ok: true, id: "prop-1" }; },
     ...over,
   });
