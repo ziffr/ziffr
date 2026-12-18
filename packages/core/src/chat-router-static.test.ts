@@ -1,0 +1,25 @@
+// The order of the ladder is decided in one place (spec 0119): a chat adapter that decides it itself fails here.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const ADAPTERS = ["slack-inbound.ts", "slack-capture.ts", "telegram-inbound.ts", "telegram-capture.ts", "teams-replies.ts", "teams-capture.ts", "whatsapp-reply.ts"];
+const read = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
+
+describe("chat adapters leave the order to the router", () => {
+  it.each(["telegram-inbound.ts", "teams-replies.ts", "whatsapp-reply.ts"])("%s asks the router for the fixed words", (file) => {
+    expect(read(file)).toMatch(/from "\.\/chat-router"/);
+  });
+  it.each(["slack-capture.ts"])("%s asks the router before capture", (file) => {
+    expect(read(file)).toMatch(/answerUnasked/);
+  });
+  it("the shared unasked path asks the router before capture", () => {
+    const text = read("capture-chat.ts");
+    expect(text.indexOf("answerUnasked(actor, chat, text)")).toBeGreaterThan(-1);
+    expect(text.indexOf("answerUnasked(actor, chat, text)")).toBeLessThan(text.indexOf("captureValue(actor, { message: text"));
+  });
+  it.each(ADAPTERS)("%s has no word lists or command readers of its own", (file) => {
+    const text = read(file);
+    expect(text).not.toMatch(/isTeamsGreeting|workspaceCommandOf\(/);
+    expect(text).not.toMatch(/["']how["'],\s*["']what["']|QUESTION_WORDS|\bwarum\b/);
+  });
+});

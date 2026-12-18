@@ -20,7 +20,7 @@ import { approve } from "./workflow-engine";
 import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramWebhookSecret } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
-import { workspaceCommandOf } from "./chat-workspace-command";
+import { routeWords } from "./chat-router";
 import { isCapturePress, pressedCapture, takeUnaskedTelegram, takeWorkspaceCommandTelegram } from "./telegram-capture";
 import { forgetTelegramUser, isTelegramId, linkTelegramByCode, personOfTelegramUser, type TelegramLinkOutcome } from "./telegram-people";
 import { isTelegramTestCode, takeTelegramTestAnswer, takeTelegramTestStart } from "./installation-telegram-test";
@@ -150,8 +150,8 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     return none("unlinked");
   }
   // /workspace: which Workspace the next value goes to (spec 0112). A command in a reply is no command.
-  const command = obj(msg.reply_to_message).message_id === undefined ? workspaceCommandOf(text) : null;
-  if (command && text.startsWith("/") && (await takeWorkspaceCommandTelegram({ userId, chatId, argument: command.argument, messageId: Number(msg.message_id) || undefined, quiet: () => quiet(userId) }))) return none("hint");
+  const routed = routeWords("telegram", text, obj(msg.reply_to_message).message_id !== undefined);
+  if (routed.step === 2 && routed.command === "workspace" && text.startsWith("/") && (await takeWorkspaceCommandTelegram({ userId, chatId, argument: routed.argument, messageId: Number(msg.message_id) || undefined, quiet: () => quiet(userId) }))) return none("hint");
   const repliedTo = obj(msg.reply_to_message).message_id;
   if (typeof repliedTo !== "number" || !Number.isSafeInteger(repliedTo) || repliedTo <= 0) {
     // The person's own words, replying to nothing, are a value sent without being asked. A forwarded message, one sent

@@ -25,7 +25,7 @@ export type TelegramCaptureOutcome = "captured" | "asked" | "undone" | "limited"
 export type TelegramCaptured = { outcome: TelegramCaptureOutcome; workspaceId: string | null; deliveryId: null };
 
 /** Whether a button press is one of this module's. */
-export const isCapturePress = (data: string) => /^[kun]:/.test(data);
+export const isCapturePress = (data: string) => /^[kunx]:/.test(data);
 
 const done = (outcome: TelegramCaptureOutcome, workspaceId: string | null = null): TelegramCaptured => ({ outcome, workspaceId, deliveryId: null });
 

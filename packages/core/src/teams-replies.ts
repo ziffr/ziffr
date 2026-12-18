@@ -17,10 +17,10 @@ import { routeReply, type RepliedDelivery, type RouteOutcome } from "./reply-rou
 import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
-import { workspaceCommandOf } from "./chat-workspace-command";
+import { routeWords } from "./chat-router";
 import { takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
-import { explainTeamsToPerson, explainTeamsToStranger, isTeamsGreeting } from "./teams-explain";
+import { explainTeamsToPerson, explainTeamsToStranger } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
 import { teamsAccountFor } from "./teams-people";
 import { replaceTeamsCard } from "./teams-replace";
@@ -215,12 +215,17 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
   // /workspace (or the word): which Workspace the next value goes to, for an account linked in several (spec 0112).
-  const command = workspaceCommandOf(event.text);
-  if (command && (await takeWorkspaceCommandTeams(request, event, links, activityKey, command.argument))) return;
+  // The router (chat-router.ts) decides the order for every chat app: a command, a greeting, then what Quick add takes.
+  const routed = routeWords("teams", event.text, false);
+  if (routed.step === 2 && routed.command === "workspace" && (await takeWorkspaceCommandTeams(request, event, links, activityKey, routed.argument))) return;
   // Before capture: a greeting is no value, and is answered with what the app does (teams-explain.ts).
-  if (isTeamsGreeting(event.text)) return explainTeamsToPerson(request, event, activityKey, links);
-  // Own words without a single digit hold no value: said so, rather than read as one.
-  if (event.own && !/\p{Nd}/u.test(event.text)) return hint(request, event, activityKey, links, TEAMS_NOT_UNDERSTOOD);
+  if (routed.step === 2 && (routed.command === "greeting" || routed.command === "help")) return explainTeamsToPerson(request, event, activityKey, links);
+  // Own words without a single digit hold no value: they are no value, so the router answers them (a question, a shape,
+  // the fixed reply) where a Workspace takes words unasked, and else they are said not to be understood.
+  if (event.own && !/\p{Nd}/u.test(event.text)) {
+    if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;
+    return hint(request, event, activityKey, links, TEAMS_NOT_UNDERSTOOD);
+  }
   const found = PLAIN_NUMBER.test(event.text) ? await onlyOpen(links) : null;
   if (!found || !(await itsOwn(found.delivery, event)) || (await personBlockedIn(found.delivery.recipient_id, found.delivery.workspace_id))) {
     if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;

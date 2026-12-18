@@ -1,0 +1,71 @@
+// The router's ladder, row by row from spec 0119 (no database, no model).
+import { describe, expect, it } from "vitest";
+import type { CaptureContext, CaptureFigure } from "./capture-reading";
+import { cannotAnswerHere, languageOf, readsAsQuestion, routeMessage, type Routed } from "./chat-router";
+
+const context: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de"], yearStartOf: () => 1 };
+let next = 0;
+const figure = (name: string, over: Partial<CaptureFigure> = {}): CaptureFigure => ({ id: ++next, name, otherNames: [], unit: "", format: "number", period: "month", rule: "overwrite", ...over });
+const revenue = figure("Revenue", { otherNames: ["Umsatz"] });
+const orders = figure("Orders");
+const churn = figure("Churn");
+const visits = figure("How many visits");
+const figures = [revenue, orders, churn, visits];
+const route = (text: string, reply = false): Routed => routeMessage({ app: "telegram", text, reply, figures, context });
+const at = (text: string) => { const r = route(text); return r.step === 3 ? r.kind : r.step === 2 ? `2:${r.command}` : r.step === 4 ? `4:${r.shape}` : `${r.step}`; };
+
+describe("routeMessage", () => {
+  it.each([
+    ["undo", "2:undo"], ["help", "2:help"], ["hilfe", "2:help"], ["/help", "2:help"], ["stop", "2:stop"],
+    ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
+    ["hi", "2:greeting"], ["Hallo", "2:greeting"], ["thanks!", "2:thanks"], ["danke", "2:thanks"],
+    ["/workspace Club", "2:workspace"], ["workspace", "2:workspace"],
+    ["Orders 42", "unasked_value"], ["Umsatz 1.234,50 August", "unasked_value"], ["42", "unasked_value"], ["revenue august 12", "unasked_value"],
+    ["how are we doing?", "4:round_up"], ["wie läuft es?", "4:round_up"], ["how is churn?", "4:one_metric"], ["revenue august", "4:one_metric"],
+    ["what is due", "4:my_week"], ["was ist fällig?", "4:my_week"], ["who has not answered?", "4:who_not_answered"],
+    ["why is churn up?", "4:why"], ["warum steigt Churn?", "4:why"],
+    ["what should we do about churn?", "5"], ["Was sollen wir gegen Abwanderung tun?", "5"], ["comment ça va ?", "5"], ["tell me a joke", "5"],
+    ["revenue 42?", "did_you_mean"], ["Umsatz 42?", "did_you_mean"], ["what is 42 for revenue", "did_you_mean"],
+  ])("%s -> %s", (text, expected) => expect(at(text)).toBe(expected));
+
+  it("a reply or button press is step 1, whatever it says", () => {
+    expect(route("why is churn up?", true)).toEqual({ step: 1 });
+  });
+
+  it("never returns unasked_value for a question", () => {
+    for (const q of ["revenue 42?", "what is 42?", "wie viel ist 42?", "is 5 ok", "Orders 5?"]) {
+      const r = route(q);
+      expect(r.step === 3 && r.kind === "unasked_value", q).toBe(false);
+    }
+  });
+
+  it("keeps the number and Metric of a did-you-mean", () => {
+    expect(route("revenue 42?")).toMatchObject({ step: 3, kind: "did_you_mean", metricId: revenue.id, number: "42", keep: "Revenue 42" });
+  });
+
+  it("does not offer a record where a period or a second number would be lost", () => {
+    expect(route("revenue 42 in august?")).not.toMatchObject({ kind: "did_you_mean" });
+    expect(route("revenue 42 or 43?")).not.toMatchObject({ kind: "did_you_mean" });
+  });
+
+  it("a Metric's own name that starts like a question word is a name", () => {
+    expect(readsAsQuestion("How many visits 12", figures)).toBe(false);
+    expect(at("How many visits 12")).toBe("unasked_value");
+    expect(at("How many visits 12?")).toBe("did_you_mean");
+  });
+
+  it("text without a digit that Quick add could not use goes to step 4 or 5, with a digit stays Quick add's", () => {
+    expect(at("some words")).toBe("5");
+    expect(at("something 7")).toBe("unasked_value");
+  });
+
+  it("long text is never a step 4 shape", () => {
+    expect(route(`how are we doing? ${"x".repeat(310)}`)).toMatchObject({ step: 5 });
+  });
+
+  it("the fixed reply is in the language of the question", () => {
+    expect(languageOf("wie läuft es?")).toBe("de");
+    expect(languageOf("how are we doing")).toBe("en");
+    expect(cannotAnswerHere("en")).toContain("I cannot answer that here");
+  });
+});
